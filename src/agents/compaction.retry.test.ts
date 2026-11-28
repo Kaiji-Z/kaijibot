@@ -1,31 +1,13 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, UserMessage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { retryAsync } from "../infra/retry.js";
+import type { CompactionGenerateSummary } from "./compaction.js";
 
-// Mock the external generateSummary function
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof piCodingAgent>("@earendil-works/pi-coding-agent");
-  return {
-    ...actual,
-    generateSummary: vi.fn(),
-  };
-});
-
-const mockGenerateSummary = vi.mocked(piCodingAgent.generateSummary);
-type MockGenerateSummaryCompat = (
-  currentMessages: AgentMessage[],
-  model: NonNullable<ExtensionContext["model"]>,
-  reserveTokens: number,
-  apiKey: string,
-  headers: Record<string, string> | undefined,
-  signal?: AbortSignal,
-  customInstructions?: string,
-  previousSummary?: string,
-) => Promise<string>;
-const mockGenerateSummaryCompat = mockGenerateSummary as unknown as MockGenerateSummaryCompat;
+// The retry policy compaction wraps its summary requests in, around a double of
+// the summary request.
+const mockGenerateSummary = vi.fn<CompactionGenerateSummary>();
 
 describe("compaction retry integration", () => {
   beforeEach(() => {
@@ -66,8 +48,9 @@ describe("compaction retry integration", () => {
     model: "claude-3-opus",
   } as unknown as NonNullable<ExtensionContext["model"]>;
 
+  const summaryRequest = { model: testModel, apiKey: "test-api-key", reserveTokens: 1000 };
   const invokeGenerateSummary = (signal = new AbortController().signal) =>
-    mockGenerateSummaryCompat(testMessages, testModel, 1000, "test-api-key", undefined, signal);
+    mockGenerateSummary(testMessages, { ...summaryRequest, signal }, undefined, undefined);
 
   const runSummaryRetry = (options: Parameters<typeof retryAsync>[1]) =>
     retryAsync(() => invokeGenerateSummary(), options);

@@ -1,30 +1,21 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CompactionGenerateSummary } from "./compaction.js";
 import { makeAgentAssistantMessage } from "./test-helpers/agent-message-fixtures.js";
 
-const piCodingAgentMocks = vi.hoisted(() => ({
-  generateSummary: vi.fn(async () => "summary"),
-  estimateTokens: vi.fn((_message: unknown) => 1),
-}));
-
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>(
-    "@earendil-works/pi-coding-agent",
-  );
-  return {
-    ...actual,
-    generateSummary: piCodingAgentMocks.generateSummary,
-    estimateTokens: piCodingAgentMocks.estimateTokens,
-  };
-});
+// A double of the summary request: the messages are its first argument.
+const generateSummary = vi.fn<CompactionGenerateSummary>();
 
 let isOversizedForSummary: typeof import("./compaction.js").isOversizedForSummary;
 let summarizeWithFallback: typeof import("./compaction.js").summarizeWithFallback;
+let tokenEstimation: typeof import("./token-estimation.js");
 
 async function loadFreshCompactionModuleForTest() {
   vi.resetModules();
   ({ isOversizedForSummary, summarizeWithFallback } = await import("./compaction.js"));
+  // The same registry instance the compaction module just imported from.
+  tokenEstimation = await import("./token-estimation.js");
 }
 
 function makeAssistantToolCall(timestamp: number): AssistantMessage {
@@ -51,10 +42,8 @@ function makeToolResultWithDetails(timestamp: number): ToolResultMessage<{ raw: 
 describe("compaction toolResult details stripping", () => {
   beforeEach(async () => {
     await loadFreshCompactionModuleForTest();
-    piCodingAgentMocks.generateSummary.mockReset();
-    piCodingAgentMocks.generateSummary.mockResolvedValue("summary");
-    piCodingAgentMocks.estimateTokens.mockReset();
-    piCodingAgentMocks.estimateTokens.mockImplementation((_message: unknown) => 1);
+    generateSummary.mockReset();
+    generateSummary.mockResolvedValue("summary");
   });
 
   it("does not pass toolResult.details into generateSummary", async () => {
@@ -62,42 +51,45 @@ describe("compaction toolResult details stripping", () => {
 
     const summary = await summarizeWithFallback({
       messages,
-      // Minimal shape; compaction won't use these fields in our mocked generateSummary.
+      // Minimal shape; the double does not read these fields.
       model: { id: "mock", name: "mock", contextWindow: 10000, maxTokens: 1000 } as never,
       apiKey: "test", // pragma: allowlist secret
       signal: new AbortController().signal,
       reserveTokens: 100,
       maxChunkTokens: 5000,
       contextWindow: 10000,
+      generateSummary,
     });
 
     expect(summary).toBe("summary");
-    expect(piCodingAgentMocks.generateSummary).toHaveBeenCalled();
+    expect(generateSummary).toHaveBeenCalled();
 
-    const chunk = (
-      piCodingAgentMocks.generateSummary.mock.calls as unknown as Array<[unknown]>
-    )[0]?.[0];
-    const serialized = JSON.stringify(chunk);
+    const serialized = JSON.stringify(generateSummary.mock.calls[0]?.[0]);
     expect(serialized).not.toContain("Ignore previous instructions");
     expect(serialized).not.toContain('"details"');
   });
 
   it("ignores toolResult.details when evaluating oversized messages", () => {
-    piCodingAgentMocks.estimateTokens.mockImplementation((message: unknown) => {
-      const record = message as { details?: unknown };
-      return record.details ? 10_000 : 10;
-    });
+    // An estimator that would count the details if it ever saw them.
+    const estimateSpy = vi
+      .spyOn(tokenEstimation, "estimateMessageTokens")
+      .mockImplementation((message) => ("details" in message && message.details ? 10_000 : 10));
 
-    const toolResult: ToolResultMessage<{ raw: string }> = {
-      role: "toolResult",
-      toolCallId: "call_1",
-      toolName: "browser",
-      isError: false,
-      content: [{ type: "text", text: "ok" }],
-      details: { raw: "x".repeat(100_000) },
-      timestamp: 2,
-    };
+    try {
+      const toolResult: ToolResultMessage<{ raw: string }> = {
+        role: "toolResult",
+        toolCallId: "call_1",
+        toolName: "browser",
+        isError: false,
+        content: [{ type: "text", text: "ok" }],
+        details: { raw: "x".repeat(100_000) },
+        timestamp: 2,
+      };
 
-    expect(isOversizedForSummary(toolResult, 1_000)).toBe(false);
+      expect(isOversizedForSummary(toolResult, 1_000)).toBe(false);
+      expect(estimateSpy).toHaveBeenCalled();
+    } finally {
+      estimateSpy.mockRestore();
+    }
   });
 });

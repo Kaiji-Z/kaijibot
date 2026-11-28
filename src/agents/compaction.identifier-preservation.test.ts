@@ -1,21 +1,19 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CompactionGenerateSummary } from "./compaction.js";
 
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof piCodingAgent>("@earendil-works/pi-coding-agent");
-  return {
-    ...actual,
-    generateSummary: vi.fn(),
-  };
-});
-
-const mockGenerateSummary = vi.mocked(piCodingAgent.generateSummary);
 type SummarizeInStagesInput = Parameters<typeof import("./compaction.js").summarizeInStages>[0];
 
 const { buildCompactionSummarizationInstructions, summarizeInStages } =
   await import("./compaction.js");
+
+// A double of the summary request: the instructions are its third argument.
+const generateSummary = vi.fn<CompactionGenerateSummary>();
+const instructionsOf = (call: readonly unknown[] | undefined): string => {
+  const instructions = call?.[2];
+  return typeof instructions === "string" ? instructions : "";
+};
 
 function makeMessage(index: number, size = 1200): AgentMessage {
   return {
@@ -38,11 +36,12 @@ describe("compaction identifier-preservation instructions", () => {
     maxChunkTokens: 8000,
     contextWindow: 200_000,
     signal: new AbortController().signal,
+    generateSummary,
   };
 
   beforeEach(() => {
-    mockGenerateSummary.mockReset();
-    mockGenerateSummary.mockResolvedValue("summary");
+    generateSummary.mockReset();
+    generateSummary.mockResolvedValue("summary");
   });
 
   async function runSummary(
@@ -52,19 +51,20 @@ describe("compaction identifier-preservation instructions", () => {
     await summarizeInStages({
       ...summarizeBase,
       ...overrides,
+      generateSummary,
       signal: new AbortController().signal,
       messages: Array.from({ length: messageCount }, (_unused, index) => makeMessage(index + 1)),
     });
   }
 
   function firstSummaryInstructions() {
-    return extractSummaryInstructions(mockGenerateSummary.mock.calls[0]);
+    return instructionsOf(generateSummary.mock.calls[0]);
   }
 
   it("injects identifier-preservation guidance even without custom instructions", async () => {
     await runSummary(2);
 
-    expect(mockGenerateSummary).toHaveBeenCalled();
+    expect(generateSummary).toHaveBeenCalled();
     expect(firstSummaryInstructions()).toContain(
       "Preserve all opaque identifiers exactly as written",
     );
@@ -92,11 +92,9 @@ describe("compaction identifier-preservation instructions", () => {
       minMessagesForSplit: 4,
     });
 
-    expect(mockGenerateSummary.mock.calls.length).toBeGreaterThan(1);
-    for (const call of mockGenerateSummary.mock.calls) {
-      expect(extractSummaryInstructions(call)).toContain(
-        "Preserve all opaque identifiers exactly as written",
-      );
+    expect(generateSummary.mock.calls.length).toBeGreaterThan(1);
+    for (const call of generateSummary.mock.calls) {
+      expect(instructionsOf(call)).toContain("Preserve all opaque identifiers exactly as written");
     }
   });
 
@@ -108,31 +106,12 @@ describe("compaction identifier-preservation instructions", () => {
       customInstructions: "Prioritize customer-visible regressions.",
     });
 
-    const mergedCall = mockGenerateSummary.mock.calls.at(-1);
-    const instructions = extractSummaryInstructions(mergedCall);
+    const instructions = instructionsOf(generateSummary.mock.calls.at(-1));
     expect(instructions).toContain("Merge these partial summaries into a single cohesive summary.");
     expect(instructions).toContain("Prioritize customer-visible regressions.");
     expect((instructions.match(/Additional focus:/g) ?? []).length).toBe(1);
   });
 });
-
-function extractSummaryInstructions(call: unknown[] | undefined): string {
-  if (!call) {
-    return "";
-  }
-  for (let index = call.length - 1; index >= 4; index -= 1) {
-    const arg = call[index];
-    if (
-      typeof arg === "string" &&
-      (arg.includes("Preserve all opaque identifiers exactly as written") ||
-        arg.includes("Merge these partial summaries into a single cohesive summary.") ||
-        arg.includes("Additional focus:"))
-    ) {
-      return arg;
-    }
-  }
-  return "";
-}
 
 describe("buildCompactionSummarizationInstructions", () => {
   it("returns base instructions when no custom text is provided", () => {

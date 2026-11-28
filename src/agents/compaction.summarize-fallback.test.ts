@@ -2,24 +2,12 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { UserMessage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const piCodingAgentMocks = vi.hoisted(() => ({
-  generateSummary: vi.fn(),
-  estimateTokens: vi.fn((_message: unknown) => 100),
-}));
-
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>(
-    "@earendil-works/pi-coding-agent",
-  );
-  return {
-    ...actual,
-    generateSummary: piCodingAgentMocks.generateSummary,
-    estimateTokens: piCodingAgentMocks.estimateTokens,
-  };
-});
+import type { CompactionGenerateSummary } from "./compaction.js";
 
 const { summarizeWithFallback } = await import("./compaction.js");
+
+// A double of the summary request that fails the way a dropped connection does.
+const generateSummary = vi.fn<CompactionGenerateSummary>();
 
 const testModel = {
   id: "test",
@@ -31,12 +19,8 @@ const testModel = {
 
 describe("summarizeWithFallback", () => {
   beforeEach(() => {
-    piCodingAgentMocks.generateSummary.mockReset();
-    piCodingAgentMocks.generateSummary.mockRejectedValue(
-      new Error("Summarization failed: fetch failed"),
-    );
-    piCodingAgentMocks.estimateTokens.mockReset();
-    piCodingAgentMocks.estimateTokens.mockImplementation(() => 100);
+    generateSummary.mockReset();
+    generateSummary.mockRejectedValue(new Error("Summarization failed: fetch failed"));
   });
 
   it("does not duplicate summarization when no messages were oversized", async () => {
@@ -56,23 +40,17 @@ describe("summarizeWithFallback", () => {
       reserveTokens: 1000,
       maxChunkTokens: 50_000,
       contextWindow: 200_000,
+      generateSummary,
     });
 
     expect(result).toContain("Context contained 1 messages");
     expect(result).toContain("0 oversized");
     // "fetch failed" is timeout-classed now, so summarizeChunks does not retry it.
-    expect(piCodingAgentMocks.generateSummary).toHaveBeenCalledTimes(1);
+    expect(generateSummary).toHaveBeenCalledTimes(1);
   });
 
   it("still attempts partial summarization when oversized messages were excluded", async () => {
-    piCodingAgentMocks.estimateTokens.mockImplementation((message: unknown) => {
-      const content =
-        typeof (message as { content?: unknown }).content === "string"
-          ? (message as { content: string }).content
-          : "";
-      return content.length > 10_000 ? 500_000 : 100;
-    });
-
+    // 500,000 ASCII characters are about 125,000 tokens: over half of the window.
     const messages: AgentMessage[] = [
       {
         role: "user",
@@ -94,10 +72,13 @@ describe("summarizeWithFallback", () => {
       reserveTokens: 1000,
       maxChunkTokens: 50_000,
       contextWindow: 200_000,
+      generateSummary,
     });
 
     expect(result).toContain("2 messages (1 oversized)");
     // Full attempt plus distinct partial transcript; timeout-classed failures do not retry.
-    expect(piCodingAgentMocks.generateSummary.mock.calls.length).toBe(2);
+    expect(generateSummary.mock.calls.length).toBe(2);
+    // The partial attempt summarizes the small message only.
+    expect(generateSummary.mock.calls[1]?.[0]).toEqual([messages[0]]);
   });
 });

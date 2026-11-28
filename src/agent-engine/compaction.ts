@@ -323,8 +323,12 @@ async function completeSummary(
   return texts.join("\n");
 }
 
-/** One summary, or an update of `previousSummary` that keeps what it had. */
-async function generateSummary(
+/**
+ * One summary, or an update of `previousSummary` that keeps what it had. This is
+ * pi's `generateSummary` with its request arguments as one object; the runner's
+ * own compaction orchestrator calls it too, so it is exported.
+ */
+export async function generateSummary(
   currentMessages: AgentMessage[],
   request: SummaryRequest,
   customInstructions: string | undefined,

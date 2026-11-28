@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { generateSummary as piGenerateSummary } from "@earendil-works/pi-coding-agent";
+import { generateSummary as engineGenerateSummary } from "../agent-engine/compaction.js";
+import { piAiStreamFn } from "../agent-engine/transport.js";
 import type { AgentCompactionIdentifierPolicy } from "../config/types.agent-defaults.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { retryAsync } from "../infra/retry.js";
@@ -45,29 +46,48 @@ export type CompactionSummarizationInstructions = {
   identifierInstructions?: string;
 };
 
-type GenerateSummaryCompat = {
-  (
-    currentMessages: AgentMessage[],
-    model: NonNullable<ExtensionContext["model"]>,
-    reserveTokens: number,
-    apiKey: string,
-    signal?: AbortSignal,
-    customInstructions?: string,
-    previousSummary?: string,
-  ): Promise<string>;
-  (
-    currentMessages: AgentMessage[],
-    model: NonNullable<ExtensionContext["model"]>,
-    reserveTokens: number,
-    apiKey: string,
-    headers: Record<string, string> | undefined,
-    signal?: AbortSignal,
-    customInstructions?: string,
-    previousSummary?: string,
-  ): Promise<string>;
+/** What a summary request needs besides the messages and the instructions. */
+export type CompactionSummaryRequestParams = {
+  model: NonNullable<ExtensionContext["model"]>;
+  apiKey: string;
+  headers?: Record<string, string>;
+  signal: AbortSignal;
+  reserveTokens: number;
 };
 
-const generateSummaryCompat = piGenerateSummary as unknown as GenerateSummaryCompat;
+/** Summarizes `currentMessages`, or updates `previousSummary` with them. */
+export type CompactionGenerateSummary = (
+  currentMessages: AgentMessage[],
+  params: CompactionSummaryRequestParams,
+  customInstructions: string | undefined,
+  previousSummary: string | undefined,
+) => Promise<string>;
+
+/**
+ * pi's `generateSummary` sends through pi-ai's `completeSimple` when it is
+ * given no stream function and no thinking level; the engine's port of it does
+ * the same here, so a summary request is the same bytes it was.
+ */
+const defaultGenerateSummary: CompactionGenerateSummary = (
+  currentMessages,
+  params,
+  customInstructions,
+  previousSummary,
+) =>
+  engineGenerateSummary(
+    currentMessages,
+    {
+      model: params.model,
+      reserveTokens: params.reserveTokens,
+      apiKey: params.apiKey,
+      headers: params.headers,
+      signal: params.signal,
+      thinkingLevel: "off",
+      streamFn: piAiStreamFn,
+    },
+    customInstructions,
+    previousSummary,
+  );
 
 function resolveIdentifierPreservationInstructions(
   instructions?: CompactionSummarizationInstructions,
@@ -301,6 +321,8 @@ async function summarizeChunks(params: {
   customInstructions?: string;
   summarizationInstructions?: CompactionSummarizationInstructions;
   previousSummary?: string;
+  /** Defaults to the engine's `generateSummary`; tests pass a double. */
+  generateSummary?: CompactionGenerateSummary;
 }): Promise<string> {
   if (params.messages.length === 0) {
     return params.previousSummary ?? DEFAULT_SUMMARY_FALLBACK;
@@ -314,19 +336,17 @@ async function summarizeChunks(params: {
     params.customInstructions,
     params.summarizationInstructions,
   );
+  const generateSummary = params.generateSummary ?? defaultGenerateSummary;
+  const request: CompactionSummaryRequestParams = {
+    model: params.model,
+    apiKey: params.apiKey,
+    headers: params.headers,
+    signal: params.signal,
+    reserveTokens: params.reserveTokens,
+  };
   for (const chunk of chunks) {
     summary = await retryAsync(
-      () =>
-        generateSummary(
-          chunk,
-          params.model,
-          params.reserveTokens,
-          params.apiKey,
-          params.headers,
-          params.signal,
-          effectiveInstructions,
-          summary,
-        ),
+      () => generateSummary(chunk, request, effectiveInstructions, summary),
       {
         attempts: 3,
         minDelayMs: 500,
@@ -339,39 +359,6 @@ async function summarizeChunks(params: {
   }
 
   return summary ?? DEFAULT_SUMMARY_FALLBACK;
-}
-
-function generateSummary(
-  currentMessages: AgentMessage[],
-  model: NonNullable<ExtensionContext["model"]>,
-  reserveTokens: number,
-  apiKey: string,
-  headers: Record<string, string> | undefined,
-  signal: AbortSignal,
-  customInstructions?: string,
-  previousSummary?: string,
-): Promise<string> {
-  if (piGenerateSummary.length >= 8) {
-    return generateSummaryCompat(
-      currentMessages,
-      model,
-      reserveTokens,
-      apiKey,
-      headers,
-      signal,
-      customInstructions,
-      previousSummary,
-    );
-  }
-  return generateSummaryCompat(
-    currentMessages,
-    model,
-    reserveTokens,
-    apiKey,
-    signal,
-    customInstructions,
-    previousSummary,
-  );
 }
 
 /**
@@ -390,6 +377,8 @@ export async function summarizeWithFallback(params: {
   customInstructions?: string;
   summarizationInstructions?: CompactionSummarizationInstructions;
   previousSummary?: string;
+  /** Defaults to the engine's `generateSummary`; tests pass a double. */
+  generateSummary?: CompactionGenerateSummary;
 }): Promise<string> {
   const { messages, contextWindow } = params;
 
@@ -456,6 +445,8 @@ export async function summarizeInStages(params: {
   previousSummary?: string;
   parts?: number;
   minMessagesForSplit?: number;
+  /** Defaults to the engine's `generateSummary`; tests pass a double. */
+  generateSummary?: CompactionGenerateSummary;
 }): Promise<string> {
   const { messages } = params;
   if (messages.length === 0) {
