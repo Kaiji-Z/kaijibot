@@ -4624,6 +4624,12 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 description:
                   "Embedded Pi runner hardening controls for how workspace-local Pi settings are trusted and applied in KaijiBot sessions.",
               },
+              nativeLoop: {
+                type: "boolean",
+                title: "Native Agent Loop",
+                description:
+                  "Run agent turns on KaijiBot's own loop (src/agent-engine) instead of pi's agent loop. Sessions keep their file format and pi-ai still carries model requests. Experimental: pi's built-in tools and compaction are not available on this path yet. Default: false.",
+              },
               thinkingDefault: {
                 anyOf: [
                   {
@@ -25976,6 +25982,11 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
       label: "Embedded Pi Project Settings Policy",
       help: 'How embedded Pi handles workspace-local `.pi/config/settings.json`: "sanitize" (default) strips shellPath/shellCommandPrefix, "ignore" disables project settings entirely, and "trusted" applies project settings as-is.',
       tags: ["access"],
+    },
+    "agents.defaults.nativeLoop": {
+      label: "Native Agent Loop",
+      help: "Run agent turns on KaijiBot's own loop (src/agent-engine) instead of pi's agent loop. Sessions keep their file format and pi-ai still carries model requests. Experimental: pi's built-in tools and compaction are not available on this path yet. Default: false.",
+      tags: ["advanced"],
     },
     "agents.defaults.heartbeat.includeSystemPromptSection": {
       label: "Heartbeat Include System Prompt Section",

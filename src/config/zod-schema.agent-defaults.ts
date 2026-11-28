@@ -160,6 +160,7 @@ export const AgentDefaultsSchema = z
       })
       .strict()
       .optional(),
+    nativeLoop: z.boolean().optional(),
     thinkingDefault: z
       .union([
         z.literal("off"),
