@@ -84,7 +84,7 @@ function setTempHome(base: string) {
   process.env.HOMEPATH = match[2] || "\\";
 }
 
-async function allocateTempHomeBase(prefix: string): Promise<string> {
+async function allocateTempHomeBase(prefix: string, caseIdWidth: number): Promise<string> {
   let state = SHARED_HOME_ROOTS.get(prefix);
   if (!state) {
     state = {
@@ -94,7 +94,8 @@ async function allocateTempHomeBase(prefix: string): Promise<string> {
     SHARED_HOME_ROOTS.set(prefix, state);
   }
   const root = await state.rootPromise;
-  const base = path.join(root, `case-${state.nextCaseId++}`);
+  const caseId = String(state.nextCaseId++).padStart(caseIdWidth, "0");
+  const base = path.join(root, `case-${caseId}`);
   await fs.mkdir(base, { recursive: true });
   return base;
 }
@@ -105,10 +106,17 @@ export async function withTempHome<T>(
     env?: Record<string, EnvValue>;
     prefix?: string;
     skipSessionCleanup?: boolean;
+    /**
+     * Zero-pads the case number of the home directory to this many digits, so
+     * that every home of the process has a path of the same length. For tests
+     * that compare path-dependent sizes across runs; the default keeps the
+     * plain counter.
+     */
+    caseIdWidth?: number;
   } = {},
 ): Promise<T> {
   const prefix = opts.prefix ?? "kaijibot-test-home-";
-  const base = await allocateTempHomeBase(prefix);
+  const base = await allocateTempHomeBase(prefix, opts.caseIdWidth ?? 1);
   const snapshot = snapshotEnv();
   const envKeys = Object.keys(opts.env ?? {});
   for (const key of envKeys) {

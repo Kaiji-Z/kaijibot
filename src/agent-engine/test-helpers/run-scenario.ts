@@ -5,6 +5,7 @@ import path from "node:path";
 import { withTempHome } from "../../../test/helpers/temp-home.js";
 import type { RecordedRequest, ScriptStep } from "./fake-model-server.js";
 import { startFakeModelServer, type FakeModelServer } from "./fake-model-server.js";
+import { PARITY_HOME_OPTIONS } from "./parity-home.js";
 
 /**
  * Scenario driver for engine parity tests.
@@ -514,7 +515,7 @@ export async function runScenario(options: ScenarioOptions): Promise<ScenarioArt
   const server = await startFakeModelServer();
   try {
     return await withTempHome(async (home) => await runScenarioInHome(options, server, home), {
-      prefix: "kaijibot-engine-parity-",
+      ...PARITY_HOME_OPTIONS,
       env: PARITY_ENV,
     });
   } finally {
