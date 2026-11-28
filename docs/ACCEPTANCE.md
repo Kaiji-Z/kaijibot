@@ -190,8 +190,51 @@
 
 ---
 
+## 8. In-House Agent Loop (自研循环, `agents.defaults.nativeLoop`)
+
+> Scope: the agent loop only — context assembly → model streaming → tool call →
+> execution → back-fill → final reply → session persistence. The transport stays
+> pi-ai behind a narrow interface and the on-disk session format (JSONL v3) does
+> not change. Unlike §1–§7 this workflow is verified by deterministic
+> transport-level assertions (the engine parity suite), not the LLM supervisor.
+
+### Happy path
+
+| Stage   | Condition                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Receive | 用户消息 → 网关 → `runEmbeddedPiAgent`; the flag only selects which loop runs behind that entry point                                             |
+| Context | 原生循环组装上下文: KaijiBot 系统提示 (人设 / 身份 / 记忆召回 / 纠错段) + 会话历史 + 工具定义, with the same system prompt text the pi loop sends |
+| Stream  | pi-ai 流式, same provider, model and thinking level as the pi loop                                                                                |
+| Tools   | 工具调用 → 执行 → 结果回填为 tool result → 继续, until the model ends the turn without tool calls                                                 |
+| Deliver | 最终回复 through the existing reply pipeline; only final replies leave the gateway                                                                |
+| Persist | 会话落盘 in JSONL v3 with the entry shapes the pi loop writes (model-snapshot, user, assistant, toolResult, bootstrap-context)                    |
+
+**Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
+
+### Positive criteria
+
+| #   | Criterion                                                                                | Evidence                                                                                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | 任意一轮模型请求的首条 system 消息 = KaijiBot 系统提示 (人设 / 身份 / 记忆召回 / 纠错段) | Transport probe: `expectKaijiBotSystemPrompt` in `src/agent-engine/engine-parity.test.ts` (S1, S15) asserts it on the recorded request body                                                                      |
+| P2  | 多步工具任务 (≥3 次工具调用) 完成率 ≥ pi 循环 — 同一组任务、同一模型、各 ≥20 轮          | Live A/B on the isolated dual gateway (M5); the parity suite only proves the loop mechanics (S2, S3)                                                                                                             |
+| P3  | 中断 / 排队消息 / 超时 / 会话让渡 (sessions_yield) 行为与 pi 循环一致                    | S4, S5a–S5c, S6, S7, S13 run on both engines; every artifact compared against the frozen pi baseline                                                                                                             |
+| P4  | 触发压缩后对话可继续; 会话文件仍能被记忆整合 / chat.history / checkpoint 正确读取        | S10, S10b, S10c on both engines, plus the gateway session readers (M2)                                                                                                                                           |
+| P5  | 相邻两轮请求前缀逐字节稳定; 每轮网关侧延迟不比 pi 循环慢 10% 以上                        | S15 (prefix stability) on both engines; latency is measured in the live A/B (M5), never in the unit suite                                                                                                        |
+| P6  | 开关关闭时模型请求 payload 与改动前逐字节一致                                            | Flag-off request baseline: `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` must stay byte-identical, plus `node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop` |
+
+### Reverse acceptance (MUST NEVER)
+
+- 任何一轮丢系统提示: a model request whose first message is not the KaijiBot system prompt.
+- 写坏已有会话文件, 或丢失用户消息: a user message the gateway accepted is missing from the session file after the turn.
+- 外部渠道收到流式或半截回复.
+- 工具结果没回填就结束回合: the turn ends while a tool call of that turn has no tool result.
+- 跨会话 / 跨用户串上下文: a request carries messages that belong to another session or user.
+
+---
+
 ## How these criteria are used
 
 - **Supervisor** (`test/helpers/eval/supervisor.ts`): the `expected` field of a `SupervisionInput` is drawn from a workflow's happy path above; the `actual` field is the run trace/output.
 - **Flag regression** (`scripts/regression-flag-diff.mjs`): confirms enabling a feature does not regress the suites covering these workflows.
+- **Engine parity** (`src/agent-engine/engine-parity.test.ts`): the frozen pi behavior that §8 is compared against, and the findings list it exposed — `docs/agent-engine/parity-baseline.md`.
 - **DoD (§6)**: a feature touching any of these workflows is done only when its happy-path regression passes under flag=on, the supervisor reaches threshold, and flag=off shows no regression — reproducible by one command.
