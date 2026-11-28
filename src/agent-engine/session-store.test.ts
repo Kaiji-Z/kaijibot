@@ -312,6 +312,8 @@ describe("SessionManager (persisted)", () => {
 
     const pi = PiSessionManager.open(file);
     expect(pi.getSessionId()).toBe(store.getSessionId());
+    expect(pi.getHeader()).toEqual(store.getHeader());
+    expect(pi.getLeafId()).toBe(store.getLeafId());
     expect(pi.getEntries()).toEqual(store.getEntries());
     expect(pi.buildSessionContext()).toEqual(store.buildSessionContext());
   });
@@ -328,6 +330,8 @@ describe("SessionManager (persisted)", () => {
 
     const store = SessionManager.open(file);
     expect(store.getEntries()).toEqual(pi.getEntries());
+    expect(store.getHeader()).toEqual(pi.getHeader());
+    expect(store.getLeafId()).toBe(pi.getLeafId());
     expect(store.buildSessionContext()).toEqual(pi.buildSessionContext());
     expect(store.getTree()).toEqual(pi.getTree());
   });

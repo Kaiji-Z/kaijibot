@@ -52,6 +52,10 @@ import type {
   StorableMessage,
 } from "./types.js";
 
+// Callers of the store take the on-disk format version from the same module,
+// as they did from pi-coding-agent.
+export { CURRENT_SESSION_VERSION } from "./session-entries.js";
+
 /**
  * Manages one conversation session. See the module doc for the tree model.
  *

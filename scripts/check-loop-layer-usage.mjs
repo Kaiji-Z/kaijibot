@@ -2,17 +2,20 @@
 
 // Gates how much of the repo may still depend on the pi loop-layer packages that
 // the in-house agent loop (src/agent-engine/) replaces. `pnpm check` runs it.
-// Limits only go down: M2 takes sessionManagerOutsideRunner to 0, M3
-// valueImportsOutsideRunner, M4 importingFilesOutsidePiPath and mockingTestFiles.
+// Limits only go down. `sessionManagerOutsideRunner` reached 0 in M2 (the gateway,
+// commands and memory read and write sessions through the engine's store);
+// M3 takes valueImportsOutsideRunner to 0, M4 importingFilesOutsidePiPath and
+// mockingTestFiles.
 //
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
 import { collectUsage, summarizeUsage } from "./lib/loop-layer-usage.mjs";
 import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 
-// Measured 2026-11-29 on main@6155e287c7 (source files; `dist/` is not scanned).
+// sessionManagerOutsideRunner: measured 2026-11-29 on main@6155e287c7; the
+// others: baseline limits until their milestone (source files; `dist/` is not scanned).
 const LIMITS = {
-  sessionManagerOutsideRunner: 9,
+  sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 17,
   importingFilesOutsidePiPath: 165,
   mockingTestFiles: 9,

@@ -25,7 +25,8 @@ vi.mock("@earendil-works/pi-ai", async () => {
   };
 });
 
-vi.mock("@earendil-works/pi-coding-agent", () => ({
+// btw.ts reads the transcript through the engine's session store.
+vi.mock("../agent-engine/session-store.js", () => ({
   SessionManager: {
     open: () => ({
       getLeafEntry: getLeafEntryMock,

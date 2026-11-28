@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import readline from "node:readline";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import { normalizeReplyPayload } from "../../auto-reply/reply/normalize-reply.js";
 import type { ThinkLevel, VerboseLevel } from "../../auto-reply/thinking.js";
 import {
