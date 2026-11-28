@@ -34,7 +34,10 @@ point `runEmbeddedPiAgent` and records everything observable:
   per-engine tests assert the pi expectations for both engines except where a
   scenario branches; the cross-engine block then runs the 18 scenarios that have
   no intentional difference on both and compares requests, replies, events, run
-  results and session content (`test-helpers/cross-engine.ts`).
+  results and session content (`test-helpers/cross-engine.ts`). The completion
+  events of parallel tool calls are compared per call, in start order: they
+  arrive in file-system order, which differs between two runs of the same
+  engine (`groupParallelCompletions`, unit-tested in `cross-engine.test.ts`).
 
 Commands:
 
@@ -278,3 +281,11 @@ that adds up.
   whenever the precheck compacts; the native loop lacks only pi's end-of-turn
   trigger in M1. The harness never sets `safeguard` mode: derived from the code,
   not reproduced.
+- Two parallel tool calls finish in file-system order, so the gateway events of
+  their completions (`item` end, then `tool` result) can arrive beta-then-alpha
+  in one run and alpha-then-beta in the next, on either engine; the session file
+  and the wire keep the call order. Measured 2026-11-29: before the comparison
+  grouped them per call, 1 of 7 runs of the cross-engine block differed (S3),
+  and one flag-diff run reported it as a pass-off/fail-on regression. The
+  flag-diff script deletes its own results, so read such a line after a few
+  rounds of `pnpm test src/agent-engine/engine-parity.test.ts -t "cross-engine"`.

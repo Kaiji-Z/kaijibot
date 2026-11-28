@@ -1,6 +1,6 @@
 import { asRecord, sessionMessages } from "./artifacts.js";
 import { normalizeValue } from "./normalize.js";
-import type { ScenarioArtifacts } from "./run-scenario.js";
+import type { RecordedAgentEvent, ScenarioArtifacts } from "./run-scenario.js";
 
 /**
  * The part of a scenario's artifacts that two engines must produce identically.
@@ -9,7 +9,8 @@ import type { ScenarioArtifacts } from "./run-scenario.js";
  *
  * What is left out differs between two runs of the same scenario rather than
  * between engines: wall-clock values, entry ids, the temp-home paths and the
- * engine name inside the run id.
+ * engine name inside the run id. The completion events of parallel tool calls
+ * are reordered per call (`groupParallelCompletions`) for the same reason.
  */
 
 /** Object keys whose values are wall-clock measurements. */
@@ -87,6 +88,91 @@ function keepAllowedTools(tools: unknown, allowedToolNames: ReadonlySet<string>)
   );
 }
 
+/** The tool call an event belongs to, when it names one. */
+function toolCallIdOf(event: RecordedAgentEvent | undefined): string | undefined {
+  const toolCallId = asRecord(event?.data).toolCallId;
+  return typeof toolCallId === "string" ? toolCallId : undefined;
+}
+
+/**
+ * The id of a finished tool call's event: a `tool` result or the `item` end of
+ * a tool. Undefined for every other event.
+ */
+function completionCallId(event: RecordedAgentEvent | undefined): string | undefined {
+  const phase = asRecord(event?.data).phase;
+  const isCompletion =
+    (event?.stream === "tool" && phase === "result") ||
+    (event?.stream === "item" && phase === "end");
+  return isCompletion ? toolCallIdOf(event) : undefined;
+}
+
+/**
+ * Parallel tool calls finish in file-system order, not in call order, and an
+ * engine reports each completion as it happens. The order of the completion
+ * events inside one parallel batch is timing, not engine behavior. They are
+ * grouped per tool call, and the groups go in the order the calls first
+ * appeared (their start events). Every other event keeps its place.
+ */
+export function groupParallelCompletions(
+  events: readonly RecordedAgentEvent[],
+): RecordedAgentEvent[] {
+  const firstSeen = new Map<string, number>();
+  events.forEach((event, index) => {
+    const id = toolCallIdOf(event);
+    if (id !== undefined && !firstSeen.has(id)) {
+      firstSeen.set(id, index);
+    }
+  });
+  // A call the events never started sorts after the started ones.
+  const rank = (id: string): number => firstSeen.get(id) ?? events.length;
+  const out: RecordedAgentEvent[] = [];
+  let index = 0;
+  while (index < events.length) {
+    // A run of completion events: its tool call ids and the events themselves.
+    const run: Array<{ id: string; event: RecordedAgentEvent }> = [];
+    while (index < events.length) {
+      const event = events[index];
+      const id = event === undefined ? undefined : completionCallId(event);
+      if (event === undefined || id === undefined) {
+        break;
+      }
+      run.push({ id, event });
+      index += 1;
+    }
+    if (run.length === 0) {
+      const event = events[index];
+      if (event) {
+        out.push(event);
+      }
+      index += 1;
+      continue;
+    }
+    const groups = new Map<string, RecordedAgentEvent[]>();
+    for (const { id, event } of run) {
+      const group = groups.get(id);
+      if (group) {
+        group.push(event);
+      } else {
+        groups.set(id, [event]);
+      }
+    }
+    if (groups.size < 2) {
+      for (const group of groups.values()) {
+        out.push(...group);
+      }
+      continue;
+    }
+    const ordered = [...groups.keys()].toSorted((left, right) => rank(left) - rank(right));
+    for (const id of ordered) {
+      const group = groups.get(id);
+      if (group) {
+        out.push(...group);
+      }
+    }
+  }
+  return out;
+}
+
 export type ComparableArtifacts = {
   /** Every model request in order, with only the allowed tool definitions. */
   requests: unknown[];
@@ -122,7 +208,7 @@ export function comparableArtifacts(
     skippedActions: turn.skippedActions,
     // Error messages can quote a path inside the temp home.
     error: normalizeComparable(turn.error, artifacts),
-    events: normalizeComparable(turn.events, artifacts),
+    events: normalizeComparable(groupParallelCompletions(turn.events), artifacts),
     toolResults: normalizeComparable(turn.toolResults, artifacts),
     result: normalizeComparable(turn.result, artifacts),
   }));
