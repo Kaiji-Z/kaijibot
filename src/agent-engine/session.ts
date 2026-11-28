@@ -11,10 +11,11 @@
  * MIT License, Copyright Mario Zechner,
  * https://github.com/earendil-works/pi). Left out on purpose: extension
  * commands, prompt templates and `/skill:` expansion (the runner sends
- * prompts verbatim, findings list F8). Compaction arrives with milestone 2.
+ * prompts verbatim, findings list F8), and manual compaction (the runner
+ * compacts through the store, `src/agents/pi-embedded-runner/compact.ts`).
  */
 
-import { clampThinkingLevel, isContextOverflow } from "@earendil-works/pi-ai";
+import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type {
   Api,
   AssistantMessage,
@@ -25,13 +26,22 @@ import type {
   Transport,
 } from "@earendil-works/pi-ai";
 import { EngineAgent } from "./agent.js";
+import {
+  DEFAULT_COMPACTION_SETTINGS,
+  compact,
+  prepareCompaction,
+  resolveCompactionTrigger,
+  type CompactionSettings,
+} from "./compaction.js";
 import { convertToLlm } from "./session-messages.js";
+import { DEFAULT_RETRY_SETTINGS, isRetryableError, type RetrySettings } from "./session-retry.js";
 import type { ModelTransport } from "./transport.js";
 import type {
   AgentEvent,
   AgentLoopConfig,
   AgentMessage,
   AgentTool,
+  CompactionReason,
   CustomMessageInput,
   LoopPromptOptions,
   LoopSession,
@@ -45,18 +55,13 @@ import type {
   ThinkingLevel,
 } from "./types.js";
 
-export interface RetrySettings {
-  enabled: boolean;
-  maxRetries: number;
-  baseDelayMs: number;
-}
+export { DEFAULT_RETRY_SETTINGS, type RetrySettings } from "./session-retry.js";
 
-/** Retry a transient model failure three times, waiting 2s, 4s, 8s. */
-export const DEFAULT_RETRY_SETTINGS: RetrySettings = {
-  enabled: true,
-  maxRetries: 3,
-  baseDelayMs: 2000,
-};
+/** Credentials for a summary request, as far as the caller could resolve them. */
+export interface CompactionAuth {
+  apiKey?: string;
+  headers?: Record<string, string>;
+}
 
 export interface EngineSessionOptions {
   model: Model<Api>;
@@ -70,6 +75,10 @@ export interface EngineSessionOptions {
   convertToLlm?: AgentLoopConfig["convertToLlm"];
   /** Auto-retry of transient model failures. */
   retry?: Partial<RetrySettings>;
+  /** Read whenever a run ends; the defaults are pi's. */
+  compactionSettings?: () => CompactionSettings;
+  /** Credentials for the summary request; without it the stream function resolves them. */
+  compactionAuth?: (model: Model<Api>) => Promise<CompactionAuth>;
   steeringMode?: QueueMode;
   followUpMode?: QueueMode;
   /** Wire protocol preference forwarded to the stream function. */
@@ -79,17 +88,6 @@ export interface EngineSessionOptions {
   /** Cap for provider-requested retry delays. */
   maxRetryDelayMs?: number;
 }
-
-const NON_RETRYABLE_PROVIDER_LIMIT_PATTERN =
-  /GoUsageLimitError|FreeUsageLimitError|Monthly usage limit reached|available balance|insufficient_quota|out of budget|quota exceeded|billing/iu;
-
-/**
- * Retryable failures: overloaded, rate limit, server errors, network and
- * connection errors, WebSocket closes, fetch failures, premature stream ends,
- * timeouts. Context overflow is not one (compaction handles it).
- */
-const RETRYABLE_ERROR_PATTERN =
-  /overloaded|provider.?returned.?error|rate.?limit|too many requests|429|500|502|503|504|service.?unavailable|server.?error|internal.?error|network.?error|connection.?error|connection.?refused|connection.?lost|websocket.?closed|websocket.?error|other side closed|fetch failed|upstream.?connect|reset before headers|socket hang up|ended without|stream ended before message_stop|http2 request did not get a response|timed? out|timeout|terminated|retry delay/iu;
 
 function isStorableMessage(message: AgentMessage): message is StorableMessage {
   const role = message.role;
@@ -144,6 +142,10 @@ export class EngineSession implements LoopSession {
   private retryAbortController: AbortController | undefined;
   private retryAttempt = 0;
   private readonly retrySettings: RetrySettings;
+  private readonly compactionSettingsSource: () => CompactionSettings;
+  private readonly compactionAuth: ((model: Model<Api>) => Promise<CompactionAuth>) | undefined;
+  private autoCompactionAbortController: AbortController | undefined;
+  private overflowRecoveryAttempted = false;
 
   /**
    * Prefer {@link createEngineSession}, which also records the model on a new
@@ -152,6 +154,9 @@ export class EngineSession implements LoopSession {
   constructor(options: EngineSessionOptions) {
     this.sessionManager = options.sessionManager;
     this.retrySettings = { ...DEFAULT_RETRY_SETTINGS, ...options.retry };
+    this.compactionSettingsSource =
+      options.compactionSettings ?? (() => DEFAULT_COMPACTION_SETTINGS);
+    this.compactionAuth = options.compactionAuth;
     this.agent = new EngineAgent({
       initialState: {
         systemPrompt: "",
@@ -193,9 +198,9 @@ export class EngineSession implements LoopSession {
     return this.agent.state.isStreaming;
   }
 
-  /** Compaction arrives with milestone 2. */
+  /** True while a compaction summarizes the session. */
   get isCompacting(): boolean {
-    return false;
+    return this.autoCompactionAbortController !== undefined;
   }
 
   /** All messages including custom types. */
@@ -226,6 +231,15 @@ export class EngineSession implements LoopSession {
         await this.queueSteer(text, options.images);
       }
       return;
+    }
+    // A reply that was aborted, or that failed for a reason the retry skipped,
+    // may still have left the context too large for the next prompt.
+    const lastAssistant = this.findLastAssistantMessage();
+    if (lastAssistant && (await this.checkCompaction(lastAssistant, false))) {
+      await this.agent.continue();
+      while (await this.handlePostAgentRun()) {
+        await this.agent.continue();
+      }
     }
     const messages: AgentMessage[] = [];
     const userContent: (TextContent | ImageContent)[] = [{ type: "text", text }];
@@ -326,8 +340,10 @@ export class EngineSession implements LoopSession {
     this.retryAbortController?.abort();
   }
 
-  /** Nothing to abort until compaction arrives with milestone 2. */
-  abortCompaction(): void {}
+  /** Cancel an in-progress compaction; the aborted compaction appends nothing. */
+  abortCompaction(): void {
+    this.autoCompactionAbortController?.abort();
+  }
 
   /** Remove all listeners and disconnect from the agent. */
   dispose(): void {
@@ -370,7 +386,10 @@ export class EngineSession implements LoopSession {
     if (!message) {
       return false;
     }
-    if (this.isRetryableError(message) && (await this.prepareRetry(message))) {
+    if (
+      isRetryableError(message, this.agent.state.model.contextWindow) &&
+      (await this.prepareRetry(message))
+    ) {
       return true;
     }
     if (message.stopReason === "error" && this.retryAttempt > 0) {
@@ -382,26 +401,167 @@ export class EngineSession implements LoopSession {
       });
       this.retryAttempt = 0;
     }
+    // A compaction may leave queued messages for a continuation, and an
+    // overflow recovery always asks for one.
+    if (await this.checkCompaction(message)) {
+      return true;
+    }
     // The agent loop drains both queues before emitting agent_end; anything
     // queued by an agent_end listener needs a continuation.
     return this.agent.hasQueuedMessages();
   }
 
-  /** Whether an error is retryable (overloaded, rate limit, server errors). */
-  private isRetryableError(message: AssistantMessage): boolean {
-    if (message.stopReason !== "error" || !message.errorMessage) {
-      return false;
+  /** The last assistant message in the context. */
+  private findLastAssistantMessage(): AssistantMessage | undefined {
+    const messages = this.agent.state.messages;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      if (message?.role === "assistant") {
+        return message;
+      }
     }
-    if (isContextOverflow(message, this.agent.state.model.contextWindow)) {
-      return false;
-    }
-    const error = message.errorMessage;
-    if (NON_RETRYABLE_PROVIDER_LIMIT_PATTERN.test(error)) {
-      return false;
-    }
-    return RETRYABLE_ERROR_PATTERN.test(error);
+    return undefined;
   }
 
+  /**
+   * Compact when the context a reply used is too large for the model's window
+   * (`resolveCompactionTrigger` decides which case applies).
+   *
+   * Overflow: the error reply leaves the context, the session is compacted and
+   * the turn runs again, once. Threshold: the session is compacted and the
+   * next prompt continues from the summary.
+   *
+   * @param skipAbortedCheck When false, an aborted reply is checked too (before
+   * a prompt); at the end of a run an aborted reply is left alone.
+   */
+  private async checkCompaction(
+    message: AssistantMessage,
+    skipAbortedCheck = true,
+  ): Promise<boolean> {
+    const trigger = resolveCompactionTrigger({
+      message,
+      messages: this.agent.state.messages,
+      branch: this.sessionManager.getBranch(),
+      model: this.agent.state.model,
+      settings: this.compactionSettingsSource(),
+      skipAbortedCheck,
+      overflowRecoveryAttempted: this.overflowRecoveryAttempted,
+    });
+    switch (trigger.kind) {
+      case "none":
+        return false;
+      case "threshold":
+        return await this.runAutoCompaction("threshold", false);
+      case "overflow":
+        if (trigger.alreadyAttempted) {
+          this.emit({
+            type: "compaction_end",
+            reason: "overflow",
+            result: undefined,
+            aborted: false,
+            willRetry: false,
+            errorMessage:
+              "Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.",
+          });
+          return false;
+        }
+        this.overflowRecoveryAttempted = true;
+        // The error reply stays in the session for the history, not in the
+        // context for the retry.
+        const messages = this.agent.state.messages;
+        if (messages.length > 0 && messages.at(-1)?.role === "assistant") {
+          this.agent.state.messages = messages.slice(0, -1);
+        }
+        return await this.runAutoCompaction("overflow", true);
+    }
+  }
+
+  /**
+   * Summarize the session and continue from the summary. Returns whether the
+   * turn should run again: after an overflow recovery, or when messages were
+   * queued while the compaction ran.
+   */
+  private async runAutoCompaction(
+    reason: Exclude<CompactionReason, "manual">,
+    willRetry: boolean,
+  ): Promise<boolean> {
+    this.emit({ type: "compaction_start", reason });
+    this.autoCompactionAbortController = new AbortController();
+    const signal = this.autoCompactionAbortController.signal;
+    try {
+      const model = this.agent.state.model;
+      const { apiKey, headers } = (await this.compactionAuth?.(model)) ?? {};
+      const pathEntries = this.sessionManager.getBranch();
+      const preparation = prepareCompaction(pathEntries, this.compactionSettingsSource());
+      if (!preparation) {
+        this.emit({
+          type: "compaction_end",
+          reason,
+          result: undefined,
+          aborted: false,
+          willRetry: false,
+        });
+        return false;
+      }
+      const result = await compact(preparation, {
+        model,
+        reserveTokens: preparation.settings.reserveTokens,
+        apiKey,
+        headers,
+        signal,
+        thinkingLevel: this.agent.state.thinkingLevel,
+        streamFn: this.agent.streamFn,
+      });
+      if (signal.aborted) {
+        this.emit({
+          type: "compaction_end",
+          reason,
+          result: undefined,
+          aborted: true,
+          willRetry: false,
+        });
+        return false;
+      }
+      this.sessionManager.appendCompaction(
+        result.summary,
+        result.firstKeptEntryId,
+        result.tokensBefore,
+        result.details,
+        false,
+      );
+      this.agent.state.messages = this.sessionManager.buildSessionContext().messages;
+      this.emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
+      if (willRetry) {
+        // The context is rebuilt without the error reply
+        const messages = this.agent.state.messages;
+        const lastMessage = messages.at(-1);
+        if (lastMessage?.role === "assistant" && lastMessage.stopReason === "error") {
+          this.agent.state.messages = messages.slice(0, -1);
+        }
+        return true;
+      }
+      // Compaction can finish while follow-up or steering messages are waiting
+      return this.agent.hasQueuedMessages();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "compaction failed";
+      this.emit({
+        type: "compaction_end",
+        reason,
+        result: undefined,
+        aborted: false,
+        willRetry: false,
+        errorMessage:
+          reason === "overflow"
+            ? `Context overflow recovery failed: ${errorMessage}`
+            : `Auto-compaction failed: ${errorMessage}`,
+      });
+      return false;
+    } finally {
+      this.autoCompactionAbortController = undefined;
+    }
+  }
+
+  /** Whether the agent's last reply makes the next run a retry. */
   private willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
     if (!this.retrySettings.enabled || this.retryAttempt >= this.retrySettings.maxRetries) {
       return false;
@@ -409,7 +569,7 @@ export class EngineSession implements LoopSession {
     for (let index = event.messages.length - 1; index >= 0; index -= 1) {
       const message = event.messages[index];
       if (message?.role === "assistant") {
-        return this.isRetryableError(message);
+        return isRetryableError(message, this.agent.state.model.contextWindow);
       }
     }
     return false;
@@ -462,6 +622,7 @@ export class EngineSession implements LoopSession {
     // A delivered queued message leaves the queue before listeners hear of it,
     // so they see the updated queue state.
     if (event.type === "message_start" && event.message.role === "user") {
+      this.overflowRecoveryAttempted = false;
       const messageText = getUserMessageText(event.message);
       if (messageText) {
         const steeringIndex = this.steeringMessages.indexOf(messageText);
@@ -500,6 +661,9 @@ export class EngineSession implements LoopSession {
     }
     if (message.role === "assistant") {
       this.lastAssistantMessage = message;
+      if (message.stopReason !== "error") {
+        this.overflowRecoveryAttempted = false;
+      }
       // A good response ends a retry sequence
       if (message.stopReason !== "error" && this.retryAttempt > 0) {
         this.emit({ type: "auto_retry_end", success: true, attempt: this.retryAttempt });

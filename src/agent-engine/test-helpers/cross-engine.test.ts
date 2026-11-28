@@ -172,4 +172,27 @@ describe("comparableArtifacts", () => {
     expect(betaStartedFirst.turns).not.toEqual(alphaFirst.turns);
     expect(betaNeverFinished.turns).not.toEqual(alphaFirst.turns);
   });
+
+  it("compares the entry a compaction keeps by its position, not by its generated id", () => {
+    // A session header, two entries and a compaction that keeps `keptId`.
+    const withCompaction = (keptId: string, ids: readonly string[]): ScenarioArtifacts => {
+      const artifacts = artifactsOf([]);
+      artifacts.sessionEntries = [
+        { type: "session", id: "session-1" },
+        { type: "model_change", id: ids[0], parentId: null },
+        { type: "message", id: ids[1], parentId: ids[0] },
+        { type: "compaction", id: "compaction-1", parentId: ids[1], firstKeptEntryId: keptId },
+      ];
+      return artifacts;
+    };
+    const first = comparableArtifacts(withCompaction("aaa1", ["aaa1", "aaa2"]), options);
+    const samePosition = comparableArtifacts(withCompaction("bbb1", ["bbb1", "bbb2"]), options);
+    const otherEntry = comparableArtifacts(withCompaction("bbb2", ["bbb1", "bbb2"]), options);
+    const unresolved = comparableArtifacts(withCompaction("zzz9", ["ccc1", "ccc2"]), options);
+
+    expect(first.session.entries.at(-1)).toMatchObject({ kind: "compaction", firstKeptEntry: 1 });
+    expect(samePosition.session).toEqual(first.session);
+    expect(otherEntry.session).not.toEqual(first.session);
+    expect(unresolved.session).not.toEqual(first.session);
+  });
 });

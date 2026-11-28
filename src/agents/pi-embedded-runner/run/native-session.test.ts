@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import {
   createDefaultNativeSessionDeps,
+  createNativeCompactionAuth,
   createNativeConvertToLlm,
   createNativeSessionStreamFn,
   resolveNativeSessionTools,
@@ -36,6 +37,11 @@ const PLACEHOLDER = "Image reading is disabled.";
 function createSettings(overrides: Partial<NativeSessionSettings> = {}): NativeSessionSettings {
   return {
     getBlockImages: () => false,
+    getCompactionSettings: () => ({
+      enabled: true,
+      reserveTokens: 16_384,
+      keepRecentTokens: 20_000,
+    }),
     getEnableInstallTelemetry: () => false,
     getFollowUpMode: () => "one-at-a-time",
     getHttpIdleTimeoutMs: () => 120_000,
@@ -327,5 +333,32 @@ describe("createNativeConvertToLlm", () => {
     // The setting is read per call, so a change takes effect mid-session.
     blocked = false;
     expect(convert(messages)).toEqual(messages);
+  });
+});
+
+describe("createNativeCompactionAuth", () => {
+  type Registry = Parameters<typeof createNativeCompactionAuth>[0];
+
+  it("hands the summary request the registry's key and headers", async () => {
+    const getApiKeyAndHeaders = vi.fn<Registry["getApiKeyAndHeaders"]>().mockResolvedValue({
+      ok: true,
+      apiKey: "key-1",
+      headers: { "x-project": "9" },
+    });
+
+    await expect(createNativeCompactionAuth({ getApiKeyAndHeaders })(MODEL)).resolves.toEqual({
+      apiKey: "key-1",
+      headers: { "x-project": "9" },
+    });
+    expect(getApiKeyAndHeaders).toHaveBeenCalledWith(MODEL);
+  });
+
+  it("resolves nothing when the registry has no key", async () => {
+    const getApiKeyAndHeaders = vi.fn<Registry["getApiKeyAndHeaders"]>().mockResolvedValue({
+      ok: false,
+      error: 'No API key found for provider "parity".',
+    });
+
+    await expect(createNativeCompactionAuth({ getApiKeyAndHeaders })(MODEL)).resolves.toEqual({});
   });
 });

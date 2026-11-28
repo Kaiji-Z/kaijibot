@@ -212,6 +212,14 @@ export function comparableArtifacts(
     toolResults: normalizeComparable(turn.toolResults, artifacts),
     result: normalizeComparable(turn.result, artifacts),
   }));
+  // Entry ids are generated per run, and a compaction names the entry it keeps
+  // by id: that reference is compared by the position of the entry it names.
+  const entryIndexById = new Map(
+    artifacts.sessionEntries.flatMap((entry, index) => {
+      const id = asRecord(entry).id;
+      return typeof id === "string" ? [[id, index] as const] : [];
+    }),
+  );
   const entries = artifacts.sessionEntries.map((entry) => {
     const record = asRecord(entry);
     // Custom entries carry their type in a field; keep it so two different
@@ -220,10 +228,19 @@ export function comparableArtifacts(
       record.type === "custom" || record.type === "custom_message"
         ? `${String(record.type)}:${String(record.customType)}`
         : record.type;
-    const { id, parentId, ...rest } = record;
+    const { id, parentId, firstKeptEntryId, ...rest } = record;
     void id;
     void parentId;
-    return { kind, ...normalizeComparable(rest, artifacts) };
+    let kept: Record<string, unknown> = {};
+    if (firstKeptEntryId !== undefined) {
+      const keptIndex =
+        typeof firstKeptEntryId === "string" ? entryIndexById.get(firstKeptEntryId) : undefined;
+      kept = {
+        firstKeptEntry:
+          keptIndex === undefined ? `unresolved:${String(firstKeptEntryId)}` : keptIndex,
+      };
+    }
+    return { kind, ...kept, ...normalizeComparable(rest, artifacts) };
   });
   return {
     requests,

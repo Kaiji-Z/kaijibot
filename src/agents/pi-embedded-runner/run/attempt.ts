@@ -220,6 +220,7 @@ import { detectAndLoadPromptImages } from "./images.js";
 import { buildAttemptReplayMetadata } from "./incomplete-turn.js";
 import { resolveLlmIdleTimeoutMs, streamWithIdleTimeout } from "./llm-idle-timeout.js";
 import {
+  createNativeCompactionAuth,
   createNativeConvertToLlm,
   createNativeSessionStreamFn,
   resolveNativeSessionTools,
@@ -971,6 +972,8 @@ export async function runEmbeddedAttempt(
             modelRegistry: params.modelRegistry,
             settingsManager,
           }),
+          compactionSettings: () => settingsManager.getCompactionSettings(),
+          compactionAuth: createNativeCompactionAuth(params.modelRegistry),
           convertToLlm: createNativeConvertToLlm(settingsManager),
           retry: settingsManager.getRetrySettings(),
           steeringMode: settingsManager.getSteeringMode(),

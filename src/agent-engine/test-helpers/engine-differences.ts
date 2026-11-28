@@ -31,15 +31,12 @@ import { SUMMARY_REPLY } from "./scenarios.js";
  * 1. Tools. pi activates its own default built-ins next to whatever the runner
  *    passes, so `bash`, `edit` and `write` are offered and `bash` is pi's own
  *    (findings list, F1). The native loop runs exactly the tools it is given.
- * 2. pi's end-of-turn threshold compaction. pi summarizes a turn as soon as its
- *    reported context crosses `contextWindow - reserveTokens`. The native loop
- *    has no engine-level compaction yet (milestone 2); only KaijiBot's overflow
- *    precheck compacts.
- * 3. The configured compaction reserve (F14). pi's resource loader reloads the
+ * 2. The configured compaction reserve (F14). pi's resource loader reloads the
  *    settings right after KaijiBot applied `agents.defaults.compaction` to them,
- *    so the precheck always runs on pi's default 16384. The native loop loads no
- *    pi resources and the configured value survives.
- * 4. Session files without an assistant message (F2). pi creates the file
+ *    so the precheck and pi's own compaction always run on pi's default 16384.
+ *    The native loop loads no pi resources and the configured value survives,
+ *    so the same scenario can compact on one engine and not on the other.
+ * 3. Session files without an assistant message (F2). pi creates the file
  *    exclusively and fails with `EEXIST` once the runner emptied it; such a
  *    session can never be written. The native store replaces the empty file.
  */
@@ -58,7 +55,7 @@ export function defaultToolNames(engine: EngineKind): string[] {
 }
 
 /**
- * The reserve the overflow precheck ran on (difference 3): pi's default, or
+ * The reserve the overflow precheck ran on (difference 2): pi's default, or
  * the configured one on the native loop.
  */
 export function precheckReserveTokens(engine: EngineKind, configuredReserveTokens: number): number {
@@ -165,63 +162,20 @@ export function expectEngineOwnHeader(artifacts: ScenarioArtifacts): void {
 }
 
 /**
- * S10 on the native loop: turn 0 is not summarized when it ends (difference
- * 2). Turn 1 starts from the usage the model reported, KaijiBot's precheck
- * holds the prompt back, and the runner compacts once: nothing can be cut from
- * a single exchange, so the summary describes an empty conversation and the
- * retried request carries it ahead of the untouched history.
+ * The entry the engine writes when S10c's first turn ends on the native loop:
+ * the question was the prefix of a split turn, so it was summarized into the
+ * turn-context section of a summary that has no prior history.
  */
-export function expectNativePrecheckCompactionInsteadOfEndOfTurn(
-  artifacts: ScenarioArtifacts,
-): void {
-  const reserveTokens = precheckReserveTokens("native", 20_000);
-  const requests = artifacts.requests;
-
-  expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 2, 1]);
-  expect(toolNames(requests[0]?.body)).toEqual(defaultToolNames("native"));
-  expect(toolNames(requests[1]?.body)).toEqual([]);
-  expect(requests[1]?.body?.max_completion_tokens).toBe(4096);
-  expect(
-    artifacts.turns.map((_, index) => runOutcome(artifacts, index).agentMeta.compactionCount),
-  ).toEqual([undefined, 1, undefined]);
-  // F15 (runner behavior, the same on pi in S10c): the attempt the precheck
-  // refused made no model call, so the run total falls back to the last
-  // assistant usage in the history and counts the previous turn again.
-  expect(runOutcome(artifacts, 1).agentMeta.usage).toMatchObject({
-    input: 20_020,
-    output: 107,
-    total: 27,
-  });
-  expectPrecheckLog(artifacts, 1, { contextWindowTokens: 32_000, reserveTokens, attempt: 1 });
-
-  // The compaction entry sits ahead of turn 1's prompt, after the turn's snapshots.
-  expect(sessionEntryTypes(artifacts)).toEqual([
-    "session",
-    "model_change",
-    "thinking_level_change",
-    "custom",
-    "message",
-    "message",
-    "custom",
-    "custom",
-    "custom",
-    "compaction",
-    "custom",
-    "message",
-    "message",
-    "custom",
-    "custom",
-    "message",
-    "message",
-    "custom",
-  ]);
-  expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/EEXIST/u));
-}
+const S10C_SPLIT_TURN_SUMMARY = `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${SUMMARY_REPLY}`;
 
 /**
- * S10c on the native loop: the configured reserve of 24000 reaches the precheck
- * (difference 3), which leaves 8000 of a 32000 window. The context cannot be
- * cut below that, so the runner compacts three times and then refuses the turn.
+ * S10c on the native loop: the configured reserve of 24000 reaches both the
+ * engine's own check and the precheck (difference 2), which leaves 8000 of a
+ * 32000 window. The first reply reports 12000 tokens, so the engine compacts
+ * when its turn ends: the question is summarized as the prefix of a split turn
+ * and the long reply is kept whole, because a single message cannot be cut. The
+ * next prompt is still over the budget. The runner compacts three more times
+ * without removing anything, then refuses the turn.
  */
 export function expectNativeRefusedAfterThreeCompactionAttempts(
   artifacts: ScenarioArtifacts,
@@ -229,8 +183,21 @@ export function expectNativeRefusedAfterThreeCompactionAttempts(
   const reserveTokens = precheckReserveTokens("native", 24_000);
   const summaryRequests = artifacts.turns[1]?.requests ?? [];
 
-  expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 3]);
-  // Every attempt asks for a summary; each one describes an empty conversation.
+  expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([2, 3]);
+
+  // The engine's own compaction asks for one summary: of the turn's prefix.
+  const engineSummary = artifacts.turns[0]?.requests[1];
+  expect(engineSummary?.response).toBe("sse");
+  expect(toolNames(engineSummary?.body)).toEqual([]);
+  expect(wireMessages(engineSummary?.body)[0]?.content).toMatch(
+    /^You are a context summarization assistant\./u,
+  );
+  const engineSummaryPrompt = wireMessages(engineSummary?.body)[1]?.content ?? "";
+  expect(engineSummaryPrompt).toContain("<conversation>\n[User]: first question\n</conversation>");
+  expect(engineSummaryPrompt).toContain("This is the PREFIX of a turn that was too large to keep.");
+
+  // Every precheck attempt asks for a summary; each one describes an empty
+  // conversation and carries the summary written before it.
   for (const request of summaryRequests) {
     expect(toolNames(request.body)).toEqual([]);
     expect(request.response).toBe("sse");
@@ -239,8 +206,14 @@ export function expectNativeRefusedAfterThreeCompactionAttempts(
     );
     expect(wireMessages(request.body)[1]?.content).toContain("<conversation>\n\n</conversation>");
   }
-  expect(wireMessages(summaryRequests[1]?.body)[1]?.content).toContain("<previous-summary>");
-  expect(wireMessages(summaryRequests[2]?.body)[1]?.content).toContain("<previous-summary>");
+  expect(wireMessages(summaryRequests[0]?.body)[1]?.content).toContain(
+    `<previous-summary>\n${S10C_SPLIT_TURN_SUMMARY}\n</previous-summary>`,
+  );
+  for (const request of summaryRequests.slice(1)) {
+    expect(wireMessages(request.body)[1]?.content).toContain(
+      `<previous-summary>\n${SUMMARY_REPLY}\n</previous-summary>`,
+    );
+  }
 
   expect(replyTexts(artifacts, 1)).toEqual([]);
   expect(artifacts.turns[1]?.error).toBeNull();
@@ -257,21 +230,37 @@ export function expectNativeRefusedAfterThreeCompactionAttempts(
   }
   expect(countTurnLogs(artifacts, 1, "attempting auto-compaction")).toBe(3);
 
-  // Three compaction entries, none of which cut anything; the prompt itself was
-  // never appended.
+  // Four compaction entries — the engine's, then three by the precheck — all of
+  // which keep the long reply; the prompt itself was never appended.
+  const longReplyEntry = artifacts.sessionEntries[5];
+  expect(longReplyEntry?.type).toBe("message");
   const compactions = sessionEntries(artifacts, "compaction");
-  expect(compactions).toHaveLength(3);
-  for (const compaction of compactions) {
+  expect(compactions).toHaveLength(4);
+  expect(compactions[0]).toMatchObject({
+    type: "compaction",
+    summary: S10C_SPLIT_TURN_SUMMARY,
+    firstKeptEntryId: longReplyEntry?.id,
+    tokensBefore: 12_000,
+    fromHook: false,
+    details: { readFiles: [], modifiedFiles: [] },
+  });
+  for (const compaction of compactions.slice(1)) {
     expect(compaction).toMatchObject({
       type: "compaction",
       summary: SUMMARY_REPLY,
-      firstKeptEntryId: artifacts.sessionEntries[1]?.id,
+      firstKeptEntryId: longReplyEntry?.id,
       tokensBefore: 12_000,
       fromHook: false,
     });
   }
   expect(sessionMessages(artifacts).map((message) => message.role)).toEqual(["user", "assistant"]);
   expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/EEXIST/u));
+
+  // The refused turn made no model call of its own and reports no usage at all
+  // (the same turn on pi counts the previous turn's usage again, F15).
+  expect(
+    asRecord(asRecord(asRecord(artifacts.turns[1]?.result).meta).agentMeta).usage,
+  ).toBeUndefined();
 }
 
 /** A turn answered normally and persisted (no F2 on the native loop). */

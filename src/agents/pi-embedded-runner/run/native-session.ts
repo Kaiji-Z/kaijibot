@@ -21,6 +21,7 @@ import type {
   ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { convertToLlm as convertSessionMessagesToLlm } from "../../../agent-engine/session-messages.js";
+import type { CompactionAuth } from "../../../agent-engine/session.js";
 import type {
   AgentLoopConfig,
   AgentMessage,
@@ -32,6 +33,7 @@ import type {
 export type NativeSessionSettings = Pick<
   SettingsManager,
   | "getBlockImages"
+  | "getCompactionSettings"
   | "getEnableInstallTelemetry"
   | "getFollowUpMode"
   | "getHttpIdleTimeoutMs"
@@ -202,6 +204,20 @@ export function createNativeSessionStreamFn(
         options?.headers,
       ),
     });
+  };
+}
+
+/**
+ * Credentials for a compaction's summary request, resolved the way pi's
+ * session resolves them for a stream function of its own: best effort from the
+ * registry. The stream function resolves them again.
+ */
+export function createNativeCompactionAuth(
+  modelRegistry: NativeSessionRegistry,
+): (model: Model<Api>) => Promise<CompactionAuth> {
+  return async (model) => {
+    const auth = await modelRegistry.getApiKeyAndHeaders(model);
+    return auth.ok ? { apiKey: auth.apiKey, headers: auth.headers } : {};
   };
 }
 

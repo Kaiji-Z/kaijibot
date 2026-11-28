@@ -23,7 +23,6 @@ import {
   expectNativeBuiltInBashAbsent,
   expectNativeEmptyFileSessionWorks,
   expectNativeHeaderOnlySessionWorks,
-  expectNativePrecheckCompactionInsteadOfEndOfTurn,
   expectNativeRefusedAfterThreeCompactionAttempts,
   expectNativeSessionRecoversAfterRefusal,
   expectNativeUnansweredPromptIsDropped,
@@ -552,26 +551,20 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     ]);
   });
 
-  it("S10: pi's end-of-turn threshold compaction", { timeout: TEST_TIMEOUT_MS }, async () => {
+  it("S10: end-of-turn threshold compaction", { timeout: TEST_TIMEOUT_MS }, async () => {
     const artifacts = await run(engine, "s10", scenarios.endOfTurnCompaction());
     const requests = artifacts.requests;
 
     // Wire: the first turn is a plain exchange.
     expect(toolNames(requests[0]?.body)).toEqual(defaultToolNames(engine));
 
-    if (engine === "pi") {
-      // Turn 1 answers, then pi summarizes the turn it just completed: the
-      // reported context (20100) exceeds contextWindow - 16384. Nothing can be
-      // cut from a single exchange, so the summary describes an empty
-      // conversation and the whole history stays in the context.
-      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([2, 1, 1]);
-      expect(toolNames(requests[1]?.body)).toEqual([]);
-      expect(requests[1]?.body?.max_completion_tokens).toBe(4096);
-    } else {
-      // The native loop has no end-of-turn compaction. The same summary
-      // request is made once instead by the overflow precheck, ahead of turn 1.
-      expectNativePrecheckCompactionInsteadOfEndOfTurn(artifacts);
-    }
+    // Turn 1 answers, then the engine summarizes the turn it just completed: the
+    // reported context (20100) exceeds contextWindow - 16384. Nothing can be
+    // cut from a single exchange, so the summary describes an empty conversation
+    // and the whole history stays in the context.
+    expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([2, 1, 1]);
+    expect(toolNames(requests[1]?.body)).toEqual([]);
+    expect(requests[1]?.body?.max_completion_tokens).toBe(4096);
     expect(systemPromptOf(artifacts, 1)).toMatch(/^You are a context summarization assistant\./u);
     expect(wireMessages(requests[1]?.body)[1]?.content).toContain(
       "<conversation>\n\n</conversation>",
@@ -583,32 +576,30 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     ]);
     expect(artifacts.turns.map((turn) => turn.error)).toEqual([null, null, null]);
     expect(agentMetaOf(artifacts, 0)).toMatchObject({ promptTokens: 20_000 });
-    // pi's own compaction is not counted as an automatic one.
+    // The engine's own compaction is not counted as an automatic one.
     expect(
       artifacts.turns.map((_, index) => agentMetaOf(artifacts, index)?.compactionCount),
-    ).toEqual(engine === "pi" ? [undefined, undefined, undefined] : [undefined, 1, undefined]);
+    ).toEqual([undefined, undefined, undefined]);
 
-    if (engine === "pi") {
-      // The compaction entry sits between turn 1's reply and its bootstrap marker.
-      expect(sessionEntryTypes(artifacts)).toEqual([
-        "session",
-        "model_change",
-        "thinking_level_change",
-        "custom",
-        "message",
-        "message",
-        "compaction",
-        "custom",
-        "custom",
-        "message",
-        "message",
-        "custom",
-        "custom",
-        "message",
-        "message",
-        "custom",
-      ]);
-    }
+    // The compaction entry sits between turn 1's reply and its bootstrap marker.
+    expect(sessionEntryTypes(artifacts)).toEqual([
+      "session",
+      "model_change",
+      "thinking_level_change",
+      "custom",
+      "message",
+      "message",
+      "compaction",
+      "custom",
+      "custom",
+      "message",
+      "message",
+      "custom",
+      "custom",
+      "message",
+      "message",
+      "custom",
+    ]);
     expectSingleCompactionEntry(artifacts, {
       summary: scenarios.SUMMARY_REPLY,
       tokensBefore: 20_100,
@@ -637,12 +628,8 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     ]);
 
     // The prompt that follows a compaction is not compacted again by the
-    // overflow precheck (pi), and no compaction event reaches the gateway (F13).
-    if (engine === "pi") {
-      expect(turnLogs(artifacts)).not.toContain(
-        expect.stringContaining("context-overflow-precheck"),
-      );
-    }
+    // overflow precheck, and no compaction event reaches the gateway (F13).
+    expect(turnLogs(artifacts)).not.toContain(expect.stringContaining("context-overflow-precheck"));
     for (const index of artifacts.turns.keys()) {
       expectLifecycle(artifacts, index);
     }
@@ -701,17 +688,16 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     async () => {
       const spec = scenarios.preemptiveCompaction();
       if (engine === "native" && Array.isArray(spec.turns)) {
-        // The native loop keeps the configured reserve, so the runner compacts
-        // on every attempt: three summaries are requested, not one.
-        const secondTurn = spec.turns[1] as ScenarioTurn;
-        spec.turns[1] = {
-          ...secondTurn,
-          scripts: [
-            scenarios.textScript(scenarios.SUMMARY_REPLY),
-            scenarios.textScript(scenarios.SUMMARY_REPLY),
-            scenarios.textScript(scenarios.SUMMARY_REPLY),
-          ],
-        };
+        // The native loop keeps the configured reserve (budget 8000): the engine
+        // compacts when the first turn ends and the runner on every attempt, so
+        // four summaries are requested, not one.
+        const [firstTurn, secondTurn] = spec.turns as [ScenarioTurn, ScenarioTurn];
+        const summary = (): ReturnType<typeof scenarios.textScript> =>
+          scenarios.textScript(scenarios.SUMMARY_REPLY);
+        spec.turns = [
+          { ...firstTurn, scripts: [...firstTurn.scripts, summary()] },
+          { ...secondTurn, scripts: [summary(), summary(), summary()] },
+        ];
       }
       const artifacts = await run(engine, "s10c", spec);
 
@@ -1136,6 +1122,7 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
     [...PARITY_DEFAULT_ALLOWED_TOOLS],
   ],
   ["s9", scenarios.unknownToolCall, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
+  ["s10", scenarios.endOfTurnCompaction, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
   ["s12", scenarios.transientRun, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
   ["s13", scenarios.sessionsYield, [...PARITY_DEFAULT_ALLOWED_TOOLS, "sessions_yield"]],
   ["s14", scenarios.missingApiKey, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
@@ -1151,8 +1138,8 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
  * It lives in this file on purpose. vitest runs test files in parallel workers,
  * and two workers running real turns at once slowed every scenario from under a
  * second to about twenty (measured 2026-11-29), besides paying the warm-up
- * twice. Scenarios with a deliberate difference (the S10 family, S11, S16) are
- * asserted per engine instead; see `test-helpers/engine-differences.ts`.
+ * twice. Scenarios with a deliberate difference (the S10b–e family, S11, S16)
+ * are asserted per engine instead; see `test-helpers/engine-differences.ts`.
  */
 if (ENGINES.includes("pi") && ENGINES.includes("native")) {
   describe("engine parity — cross-engine", () => {

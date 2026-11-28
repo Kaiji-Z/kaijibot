@@ -319,15 +319,20 @@ function compactionSettings(config: ConfigObject, settings: ConfigObject): void 
 }
 
 /**
- * pi's own threshold compaction at its default settings: a turn whose reported
- * context exceeds `contextWindow - 16384` (the default reserve — the configured
- * one never reaches pi, F14) is summarized as soon as it ends. The session is
- * too short to cut anything, so the summary describes an empty conversation and
- * the whole history stays in the context.
+ * The engine's own threshold compaction at pi's default settings: a turn whose
+ * reported context exceeds `contextWindow - 16384` is summarized as soon as it
+ * ends. The session is too short to cut anything, so the summary describes an
+ * empty conversation and the whole history stays in the context.
+ *
+ * No reserve is configured and the floor is 0, so both engines run on pi's
+ * 16384: a configured value never reaches pi (F14) and would differ.
  */
 export function endOfTurnCompaction(): ScenarioSpec {
   return {
-    configure: (config) => smallWindowModel(config, 32_000),
+    configure: (config) => {
+      smallWindowModel(config, 32_000);
+      compactionSettings(config, {});
+    },
     captureLogs: true,
     turns: [
       {

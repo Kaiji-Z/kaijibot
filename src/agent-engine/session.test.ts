@@ -1,6 +1,7 @@
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { ToolCall } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_COMPACTION_SETTINGS } from "./compaction.js";
 import { COMPACTION_SUMMARY_PREFIX, COMPACTION_SUMMARY_SUFFIX } from "./session-messages.js";
 import { SessionManager } from "./session-store.js";
 import {
@@ -235,7 +236,11 @@ describe("EngineSession", () => {
     ["an invalid request", "400 invalid request: bad role"],
   ])("does not retry %s", async (_label, errorMessage) => {
     const fake = createFakeStreamFn([errorResponse(errorMessage), textResponse("never requested")]);
-    const { session, store, events } = createHarness(fake);
+    // A context overflow is not retried either: compaction handles it
+    // (`session-compaction.test.ts`), so compaction is off here.
+    const { session, store, events } = createHarness(fake, {
+      compactionSettings: () => ({ ...DEFAULT_COMPACTION_SETTINGS, enabled: false }),
+    });
 
     await session.prompt("hi");
 
