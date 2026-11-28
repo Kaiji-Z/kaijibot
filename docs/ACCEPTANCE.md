@@ -217,11 +217,12 @@
 > byte-identical to M0). **P4 holds for the in-house loop**: its end-of-turn
 > compaction is ported and both of its compaction modes compare identical (the
 > engine's own summary in S10, the compaction safeguard in S17); the gateway and
-> command session readers and writers (chat.history, checkpoints, abort, `/new`,
-> `/export-session`) open sessions through the engine's store on both engines,
-> and that store reads what pi wrote while pi reads what it wrote — same header,
-> entries, leaf and context; memory consolidation reads the files as JSONL text
-> and the format is unchanged. **One exception remains**: S10c — when the
+> command session readers and writers that use a session store (checkpoints,
+> abort, `/new`, `/export-session`) open sessions through the engine's store on
+> both engines, and that store reads what pi wrote while pi reads what it wrote
+> — same header, entries, leaf and context; chat.history and memory
+> consolidation read the files as JSONL text and the format is unchanged.
+> **One exception remains**: S10c — when the
 > configured reserve exceeds the usable window, the in-house loop refuses the
 > turn. That is the mirror of F14 (pi ignores the configured reserve), not a
 > defect; see `docs/agent-engine/parity-baseline.md`. The precheck still

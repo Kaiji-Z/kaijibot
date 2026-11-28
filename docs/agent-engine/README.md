@@ -5,9 +5,9 @@
 > `agents.defaults.nativeLoop` (default `false`, so production is untouched).
 >
 > Status: milestones M1 and M2 complete (2026-11-29). The engine core is wired
-> into the runner, compaction is ported, and the gateway, commands and memory
-> read and write sessions through the engine's store on both engines: 20 of the
-> 27 parity scenarios produce artifacts identical to pi's and the other 7 assert
+> into the runner, compaction is ported, and the session readers and writers
+> outside a run go through the engine's store on both engines: 20 of the 27
+> parity scenarios produce artifacts identical to pi's and the other 7 assert
 > deliberate differences. What is still pi's is listed under
 > [Not in this milestone](#not-in-this-milestone).
 >
@@ -163,13 +163,16 @@ gateway.
   end-of-turn compaction is ported (S10 is identical on both engines) and runs
   the compaction safeguard when `agents.defaults.compaction.mode` is
   `"safeguard"` (S17 is identical too); the precheck's compactions run it on
-  both engines. Every session read and write outside a run goes through the
-  engine's store (`session-store.ts`) on both engines — the gateway's chat
-  history, checkpoints, abort and `/new` paths, `/export-session`, `/btw`, the
-  ACP transcript, and the runner's transcript rewrite, tool-result truncation
-  and post-compaction truncation — so `sessionManagerOutsideRunner` is 0 and
-  gated. The store is checked against pi in both directions: each reads the
-  other's files with the same header, entries, leaf and context.
+  both engines. Every session read and write outside a run that goes through a
+  session store uses the engine's (`session-store.ts`) on both engines — the
+  gateway's checkpoints, abort and `/new` paths and chat.send's media-path
+  rewrite, `/export-session`, `/btw`, the ACP transcript, and the runner's
+  transcript rewrite, tool-result truncation and post-compaction truncation — so
+  `sessionManagerOutsideRunner` is 0 and gated. chat.history and memory
+  consolidation never used a session store: they read the files as JSONL text,
+  whose format is unchanged. The store is checked against pi in both
+  directions: each reads the other's files with the same header, entries, leaf
+  and context.
   Still open: cache-TTL extensions and context pruning, and the precheck, which
   still compacts through a pi `AgentSession` (and opens its session through
   pi's `SessionManager`).
