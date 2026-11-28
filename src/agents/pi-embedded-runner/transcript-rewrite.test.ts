@@ -1,6 +1,8 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager as PiSessionManager } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SessionManager as EngineSessionManager } from "../../agent-engine/session-store.js";
+import type { SessionStore } from "../../agent-engine/types.js";
 import {
   buildSessionWriteLockModuleMock,
   resetModulesWithSessionWriteLockDoMock,
@@ -33,23 +35,28 @@ async function loadFreshTranscriptRewriteModuleForTest() {
     await import("./transcript-rewrite.js"));
 }
 
-type AppendMessage = Parameters<SessionManager["appendMessage"]>[0];
+// Files are opened through the engine's store. The rewrite itself runs on the
+// `SessionStore` seam, so it is checked on pi's store as well as on the engine's.
+type StoreFactory = { inMemory(): SessionStore };
+const STORES: ReadonlyArray<readonly [string, StoreFactory]> = [
+  ["pi", PiSessionManager],
+  ["engine", EngineSessionManager],
+];
+
+type AppendMessage = Parameters<SessionStore["appendMessage"]>[0];
 
 function asAppendMessage(message: unknown): AppendMessage {
   return message as AppendMessage;
 }
 
-function getBranchMessages(sessionManager: SessionManager): AgentMessage[] {
+function getBranchMessages(sessionManager: SessionStore): AgentMessage[] {
   return sessionManager
     .getBranch()
     .filter((entry) => entry.type === "message")
     .map((entry) => entry.message);
 }
 
-function appendSessionMessages(
-  sessionManager: SessionManager,
-  messages: AppendMessage[],
-): string[] {
+function appendSessionMessages(sessionManager: SessionStore, messages: AppendMessage[]): string[] {
   return messages.map((message) => sessionManager.appendMessage(message));
 }
 
@@ -57,8 +64,8 @@ function createTextContent(text: string) {
   return [{ type: "text", text }];
 }
 
-function createReadRewriteSession(options?: { tailAssistantText?: string }) {
-  const sessionManager = SessionManager.inMemory();
+function createReadRewriteSession(store: StoreFactory, options?: { tailAssistantText?: string }) {
+  const sessionManager = store.inMemory();
   const entryIds = appendSessionMessages(sessionManager, [
     asAppendMessage({
       role: "user",
@@ -91,8 +98,7 @@ function createReadRewriteSession(options?: { tailAssistantText?: string }) {
   };
 }
 
-function createExecRewriteSession() {
-  const sessionManager = SessionManager.inMemory();
+function appendExecRewriteSession(sessionManager: SessionStore) {
   const entryIds = appendSessionMessages(sessionManager, [
     asAppendMessage({
       role: "user",
@@ -113,10 +119,12 @@ function createExecRewriteSession() {
       timestamp: 3,
     }),
   ]);
-  return {
-    sessionManager,
-    toolResultEntryId: entryIds[1],
-  };
+  return { toolResultEntryId: entryIds[1] };
+}
+
+function createExecRewriteSession(store: StoreFactory) {
+  const sessionManager = store.inMemory();
+  return { sessionManager, ...appendExecRewriteSession(sessionManager) };
 }
 
 function createToolResultReplacement(toolName: string, text: string, timestamp: number) {
@@ -130,7 +138,7 @@ function createToolResultReplacement(toolName: string, text: string, timestamp: 
   } as AgentMessage;
 }
 
-function findAssistantEntryByText(sessionManager: SessionManager, text: string) {
+function findAssistantEntryByText(sessionManager: SessionStore, text: string) {
   return sessionManager
     .getBranch()
     .find(
@@ -148,9 +156,9 @@ beforeEach(async () => {
   await loadFreshTranscriptRewriteModuleForTest();
 });
 
-describe("rewriteTranscriptEntriesInSessionManager", () => {
+describe.each(STORES)("rewriteTranscriptEntriesInSessionManager (%s store)", (_name, store) => {
   it("branches from the first replaced message and re-appends the remaining suffix", () => {
-    const { sessionManager, toolResultEntryId } = createReadRewriteSession();
+    const { sessionManager, toolResultEntryId } = createReadRewriteSession(store);
 
     const result = rewriteTranscriptEntriesInSessionManager({
       sessionManager,
@@ -182,7 +190,7 @@ describe("rewriteTranscriptEntriesInSessionManager", () => {
   });
 
   it("preserves active-branch labels after rewritten entries are re-appended", () => {
-    const { sessionManager, toolResultEntryId } = createReadRewriteSession();
+    const { sessionManager, toolResultEntryId } = createReadRewriteSession(store);
     const summaryEntry = findAssistantEntryByText(sessionManager, "summarized");
     expect(summaryEntry).toBeDefined();
     sessionManager.appendLabelChange(summaryEntry!.id, "bookmark");
@@ -209,7 +217,7 @@ describe("rewriteTranscriptEntriesInSessionManager", () => {
       sessionManager,
       toolResultEntryId,
       tailAssistantEntryId: keptAssistantEntryId,
-    } = createReadRewriteSession({ tailAssistantText: "keep me" });
+    } = createReadRewriteSession(store, { tailAssistantText: "keep me" });
     sessionManager.appendCompaction("summary", keptAssistantEntryId, 123);
 
     const result = rewriteTranscriptEntriesInSessionManager({
@@ -240,7 +248,7 @@ describe("rewriteTranscriptEntriesInSessionManager", () => {
   });
 
   it("bypasses persistence hooks when replaying rewritten messages", () => {
-    const { sessionManager, toolResultEntryId } = createExecRewriteSession();
+    const { sessionManager, toolResultEntryId } = createExecRewriteSession(store);
     installSessionToolResultGuard(sessionManager, {
       transformToolResultForPersistence: (message) => ({
         ...(message as Extract<AgentMessage, { role: "toolResult" }>),
@@ -280,11 +288,13 @@ describe("rewriteTranscriptEntriesInSessionManager", () => {
 describe("rewriteTranscriptEntriesInSessionFile", () => {
   it("emits transcript updates when the active branch changes", async () => {
     const sessionFile = "/tmp/session.jsonl";
-    const { sessionManager, toolResultEntryId } = createExecRewriteSession();
-
-    const openSpy = vi
-      .spyOn(SessionManager, "open")
-      .mockReturnValue(sessionManager as unknown as ReturnType<typeof SessionManager.open>);
+    const sessionManager = EngineSessionManager.inMemory();
+    const { toolResultEntryId } = appendExecRewriteSession(sessionManager);
+    // `beforeEach` re-imports the module under test after a module reset, so the
+    // store class it uses is the one the registry holds now.
+    const { SessionManager: StoreUnderRewrite } =
+      await import("../../agent-engine/session-store.js");
+    const openSpy = vi.spyOn(StoreUnderRewrite, "open").mockReturnValue(sessionManager);
     const listener = vi.fn();
     const cleanup = onSessionTranscriptUpdate(listener);
 

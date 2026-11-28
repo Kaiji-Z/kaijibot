@@ -211,16 +211,22 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1 complete (2026-11-29), M2 in progress. P1 and the prefix half of P5
-> hold on both engines; P3 holds (20 scenarios compare identical across engines,
-> S4, S5a–c, S6, S7, S13 among them); P6 holds (the flag-off snapshot is
-> byte-identical to M0). **P4 is not met for the in-house loop yet**: its
-> end-of-turn compaction is ported and both of its compaction modes compare
-> identical (the engine's own summary in S10, the compaction safeguard in S17),
-> S10c is refused there (the configured reserve reaches the in-house engine as
-> well as the precheck, see `docs/agent-engine/parity-baseline.md`), but the
-> gateway session readers still open sessions through pi's `SessionManager` —
-> the rest of M2. P2 and the latency half of P5 need the live A/B of M5.
+> Status M1 and M2 complete (2026-11-29). P1 and the prefix half of P5 hold on
+> both engines; P3 holds (20 scenarios compare identical across engines, S4,
+> S5a–c, S6, S7, S13 among them); P6 holds (the flag-off snapshot is
+> byte-identical to M0). **P4 holds for the in-house loop**: its end-of-turn
+> compaction is ported and both of its compaction modes compare identical (the
+> engine's own summary in S10, the compaction safeguard in S17); the gateway and
+> command session readers and writers (chat.history, checkpoints, abort, `/new`,
+> `/export-session`) open sessions through the engine's store on both engines,
+> and that store reads what pi wrote while pi reads what it wrote — same header,
+> entries, leaf and context; memory consolidation reads the files as JSONL text
+> and the format is unchanged. **One exception remains**: S10c — when the
+> configured reserve exceeds the usable window, the in-house loop refuses the
+> turn. That is the mirror of F14 (pi ignores the configured reserve), not a
+> defect; see `docs/agent-engine/parity-baseline.md`. The precheck still
+> compacts through a pi `AgentSession`. P2 and the latency half of P5 need the
+> live A/B of M5.
 
 ### Positive criteria
 

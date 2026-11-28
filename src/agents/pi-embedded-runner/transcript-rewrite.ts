@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import type { SessionEntry, SessionStore } from "../../agent-engine/types.js";
 import type {
   TranscriptRewriteReplacement,

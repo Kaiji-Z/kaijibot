@@ -6,7 +6,7 @@
 > [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > The in-house loop itself is described in [README.md](README.md).
 >
-> Status: milestone M1 (2026-11-29), M2 in progress. The pi expectations were
+> Status: milestones M1 and M2 (2026-11-29). The pi expectations were
 > frozen in M0 (2026-11-28) and are unchanged since — the flag-off snapshot in
 > `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
 > to the M0 commit. The native loop (`agents.defaults.nativeLoop`) is asserted by
@@ -305,12 +305,12 @@ turn precedes the refused turn, which reports no `usage` at all.
   native loop.
 - The compaction safeguard (`agents.defaults.compaction.mode: "safeguard"`, a
   `session_before_compact` hook in `src/agents/pi-hooks/compaction-safeguard.ts`)
-  is registered by the overflow precheck on a pi session of its own
-  (`src/agents/pi-embedded-runner/compact.ts`), so it runs on both engines
-  whenever the precheck compacts. pi's end-of-turn compaction goes through the
-  same hook; the in-house loop's end-of-turn compaction does not call it yet
-  (M2, in progress). The harness never sets `safeguard` mode: derived from the
-  code, not reproduced.
+  runs on both engines wherever a compaction happens: pi's end-of-turn
+  compaction through its own extension runner, the precheck's compactions on a
+  pi session of their own (`src/agents/pi-embedded-runner/compact.ts`), and the
+  in-house loop's end-of-turn compaction through the session's `beforeCompact`
+  hook, which hands the hook the same preparation and applies results with
+  pi's semantics. S17 sets `safeguard` mode and compares identical.
 - Two parallel tool calls finish in file-system order, so the gateway events of
   their completions (`item` end, then `tool` result) can arrive beta-then-alpha
   in one run and alpha-then-beta in the next, on either engine; the session file

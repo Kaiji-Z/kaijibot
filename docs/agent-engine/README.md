@@ -4,9 +4,10 @@
 > tool calls, a final reply and a persisted session. It runs behind
 > `agents.defaults.nativeLoop` (default `false`, so production is untouched).
 >
-> Status: milestone M1 complete (2026-11-29), M2 in progress. The engine core
-> is wired into the runner and compaction is ported: 20 of the 27 parity
-> scenarios produce artifacts identical to pi's and the other 7 assert
+> Status: milestones M1 and M2 complete (2026-11-29). The engine core is wired
+> into the runner, compaction is ported, and the gateway, commands and memory
+> read and write sessions through the engine's store on both engines: 20 of the
+> 27 parity scenarios produce artifacts identical to pi's and the other 7 assert
 > deliberate differences. What is still pi's is listed under
 > [Not in this milestone](#not-in-this-milestone).
 >
@@ -162,10 +163,16 @@ gateway.
   end-of-turn compaction is ported (S10 is identical on both engines) and runs
   the compaction safeguard when `agents.defaults.compaction.mode` is
   `"safeguard"` (S17 is identical too); the precheck's compactions run it on
-  both engines. Still open: cache-TTL extensions and context pruning, the
-  precheck still compacting through a pi `AgentSession`, and the gateway's
-  session readers and writers (chat.history, memory consolidation, checkpoints)
-  on the native store instead of pi's `SessionManager`.
+  both engines. Every session read and write outside a run goes through the
+  engine's store (`session-store.ts`) on both engines — the gateway's chat
+  history, checkpoints, abort and `/new` paths, `/export-session`, `/btw`, the
+  ACP transcript, and the runner's transcript rewrite, tool-result truncation
+  and post-compaction truncation — so `sessionManagerOutsideRunner` is 0 and
+  gated. The store is checked against pi in both directions: each reads the
+  other's files with the same header, entries, leaf and context.
+  Still open: cache-TTL extensions and context pruning, and the precheck, which
+  still compacts through a pi `AgentSession` (and opens its session through
+  pi's `SessionManager`).
 - **M3 — the rest of the pi surface.** Model registry over pi-ai, port of the
   read / write / edit / truncate tools and the file-mutation queue, a settings
   reader. Until then the native loop borrows pi's model registry, settings
