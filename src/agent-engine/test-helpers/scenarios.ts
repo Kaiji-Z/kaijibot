@@ -1,0 +1,627 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { ScriptStep } from "./fake-model-server.js";
+import {
+  PARITY_DEFAULT_ALLOWED_TOOLS,
+  PARITY_SESSION_ID,
+  type ScenarioActionContext,
+  type ScenarioOptions,
+  type ScenarioPaths,
+  type ScenarioTurn,
+} from "./run-scenario.js";
+
+/**
+ * The parity scenario set. Every builder returns the scenario without an
+ * engine; the test runs the same scenario on each engine and compares.
+ *
+ * Numbering is stable (referenced from docs/ACCEPTANCE.md §8 and the findings
+ * list): S1 plain text, S2 single tool call, S3 multi-step + parallel tool
+ * calls, S4 mid-turn steer, S5 abort, S6 idle timeout, S7 model HTTP error,
+ * S8 implicit prompt handling, S9 unknown tool, S10 compaction (S10 pi's own
+ * threshold compaction, S10b window too small for the system prompt, S10c
+ * preemptive compaction, S10d configured reserve ignored, S10e overflow
+ * refusal on a fresh session), S11 pre-existing session file, S12
+ * transient run, S13 sessions_yield, S14 missing API key, S15 request prefix
+ * stability, S16 pi's built-in bash tool.
+ */
+
+export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
+export type TurnActionRun = (ctx: ScenarioActionContext) => void | Promise<void>;
+
+export const WORKSPACE_FILES = {
+  "alpha.txt": "PARITY-ALPHA-3c91\n",
+  "beta.txt": "PARITY-BETA-8d27\n",
+  "gamma.txt": "PARITY-GAMMA-e540\n",
+} as const;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** A model reply made of plain text. */
+export function textScript(
+  reply: string,
+  usage?: { promptTokens: number; completionTokens: number },
+): ScriptStep[] {
+  return [
+    ...(usage ? [{ type: "usage" as const, ...usage }] : []),
+    { type: "text", text: reply },
+    { type: "finish", reason: "stop" },
+  ];
+}
+
+type ToolCallSpec = { id: string; name: string; args: Record<string, unknown> };
+
+/** A model reply that requests tool calls. */
+export function toolCallScript(calls: ToolCallSpec[]): ScriptStep[] {
+  return [
+    ...calls.map((call) => ({ type: "toolCall" as const, ...call })),
+    { type: "finish", reason: "tool_calls" },
+  ];
+}
+
+function fileIn(paths: ScenarioPaths, name: keyof typeof WORKSPACE_FILES): string {
+  return path.join(paths.workspaceDir, name);
+}
+
+function readCall(id: string, paths: ScenarioPaths, name: keyof typeof WORKSPACE_FILES) {
+  return { id, name: "read", args: { path: fileIn(paths, name) } };
+}
+
+async function writeWorkspaceFiles(paths: ScenarioPaths): Promise<void> {
+  for (const [name, content] of Object.entries(WORKSPACE_FILES)) {
+    await fs.writeFile(path.join(paths.workspaceDir, name), content);
+  }
+}
+
+type ConfigObject = Record<string, unknown>;
+
+function nestedObject(parent: ConfigObject, key: string): ConfigObject {
+  const existing = parent[key];
+  if (existing !== undefined && typeof existing === "object" && existing !== null) {
+    return existing as ConfigObject;
+  }
+  const created: ConfigObject = {};
+  parent[key] = created;
+  return created;
+}
+
+/** `agents.defaults` of the scenario config, created on demand. */
+export function agentDefaults(config: ConfigObject): ConfigObject {
+  return nestedObject(nestedObject(config, "agents"), "defaults");
+}
+
+/** Widens the tool allowlist of a scenario (the default exposes only `read`). */
+export function allowTools(config: ConfigObject, ...names: string[]): void {
+  config.tools = { allow: [...PARITY_DEFAULT_ALLOWED_TOOLS, ...names] };
+}
+
+function textTurn(prompt: string, reply: string): ScenarioTurn[] {
+  return [{ prompt, scripts: [textScript(reply)] }];
+}
+
+// --- S1 ---------------------------------------------------------------------
+
+export function plainText(prompt = "hello parity", reply = "Hello from fake"): ScenarioSpec {
+  return { turns: textTurn(prompt, reply) };
+}
+
+// --- S2 ---------------------------------------------------------------------
+
+export function singleToolCall(): ScenarioSpec {
+  return {
+    setup: writeWorkspaceFiles,
+    turns: (paths) => [
+      {
+        prompt: "Read alpha.txt and tell me the marker",
+        scripts: [
+          toolCallScript([readCall("call_alpha", paths, "alpha.txt")]),
+          textScript("The marker is PARITY-ALPHA-3c91"),
+        ],
+      },
+    ],
+  };
+}
+
+// --- S3 ---------------------------------------------------------------------
+
+export function multiToolCalls(): ScenarioSpec {
+  return {
+    setup: writeWorkspaceFiles,
+    turns: (paths) => [
+      {
+        prompt: "Read all three files, then summarize",
+        scripts: [
+          // Two calls in one reply must both execute before the next request.
+          toolCallScript([
+            readCall("call_alpha", paths, "alpha.txt"),
+            readCall("call_beta", paths, "beta.txt"),
+          ]),
+          toolCallScript([readCall("call_gamma", paths, "gamma.txt")]),
+          textScript("Summary: alpha, beta, gamma"),
+        ],
+      },
+    ],
+  };
+}
+
+// --- S4 ---------------------------------------------------------------------
+
+export type SteerScenario = {
+  spec: ScenarioSpec;
+  /** What `queueEmbeddedPiMessage` returned for the steer. */
+  state: { queued: boolean | undefined };
+};
+
+export function steerMidTurn(): SteerScenario {
+  const state = { queued: undefined as boolean | undefined };
+  const run: TurnActionRun = async ({ queueMessage }) => {
+    state.queued = queueMessage(PARITY_SESSION_ID, "STEER-NOTE: also mention beta");
+  };
+  return {
+    state,
+    spec: {
+      setup: writeWorkspaceFiles,
+      turns: (paths) => [
+        {
+          prompt: "Start the task",
+          scripts: [
+            toolCallScript([readCall("call_alpha", paths, "alpha.txt")]),
+            textScript("Task done"),
+          ],
+          actions: [{ afterRequest: 1, run }],
+        },
+      ],
+    },
+  };
+}
+
+// --- S5 ---------------------------------------------------------------------
+
+const abortableScript: ScriptStep[][] = [
+  [
+    { type: "text", text: "partial text" },
+    { type: "delay", ms: 3000 },
+    { type: "text", text: " never delivered" },
+    { type: "finish", reason: "stop" },
+  ],
+];
+
+/** Aborted through the run-level `abortSignal` param while the model streams. */
+export function abortBySignalMidStream(): ScenarioSpec {
+  const controller = new AbortController();
+  const run: TurnActionRun = async () => {
+    await sleep(150);
+    controller.abort();
+  };
+  return {
+    turns: [
+      {
+        prompt: "abort me",
+        scripts: abortableScript,
+        actions: [{ afterRequest: 1, run }],
+        params: { abortSignal: controller.signal },
+      },
+    ],
+  };
+}
+
+/** Aborted through the gateway's `abortEmbeddedPiRun` while the model streams. */
+export function abortByGatewayMidStream(): ScenarioSpec {
+  const run: TurnActionRun = async ({ abortRun }) => {
+    await sleep(150);
+    abortRun(PARITY_SESSION_ID);
+  };
+  return {
+    turns: [{ prompt: "abort me", scripts: abortableScript, actions: [{ afterRequest: 1, run }] }],
+  };
+}
+
+/** Aborted through the gateway while a tool is still executing. */
+export function abortDuringTool(): ScenarioSpec {
+  const run: TurnActionRun = async ({ abortRun }) => {
+    await sleep(500);
+    abortRun(PARITY_SESSION_ID);
+  };
+  return {
+    configure: (config) => allowTools(config, "exec"),
+    turns: [
+      {
+        prompt: "run the long command",
+        scripts: [
+          toolCallScript([{ id: "call_sleep", name: "exec", args: { command: "sleep 20" } }]),
+          textScript("command finished"),
+        ],
+        actions: [{ afterRequest: 1, run }],
+      },
+    ],
+  };
+}
+
+// --- S6 ---------------------------------------------------------------------
+
+export function idleTimeout(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      agentDefaults(config).llm = { idleTimeoutSeconds: 1 };
+    },
+    turns: [
+      {
+        prompt: "go quiet mid-stream",
+        scripts: [
+          [
+            { type: "text", text: "first chunk" },
+            { type: "delay", ms: 8000 },
+            { type: "text", text: " late chunk" },
+            { type: "finish", reason: "stop" },
+          ],
+        ],
+      },
+    ],
+  };
+}
+
+// --- S7 ---------------------------------------------------------------------
+
+const serverError: ScriptStep[] = [
+  {
+    type: "httpError",
+    status: 500,
+    body: { error: { message: "parity boom", type: "server_error" } },
+  },
+];
+
+export function modelHttpError(): ScenarioSpec {
+  return {
+    turns: [
+      // More scripts than requests are expected: leftovers reveal retry counts.
+      { prompt: "fail please", scripts: [serverError, serverError, serverError, serverError] },
+    ],
+  };
+}
+
+// --- S9 ---------------------------------------------------------------------
+
+export function unknownToolCall(): ScenarioSpec {
+  return {
+    turns: [
+      {
+        prompt: "do the thing",
+        scripts: [
+          toolCallScript([{ id: "call_unknown", name: "no_such_tool", args: { x: 1 } }]),
+          textScript("Recovered"),
+        ],
+      },
+    ],
+  };
+}
+
+// --- S10 --------------------------------------------------------------------
+
+export const SUMMARY_REPLY = "PARITY-SUMMARY-1: the first question was asked and answered.";
+const summaryScript: ScriptStep[] = textScript(SUMMARY_REPLY);
+
+/** Shrinks the parity model's context window (128k by default). */
+function smallWindowModel(config: ConfigObject, contextWindow: number): void {
+  const providers = nestedObject(nestedObject(config, "models"), "providers");
+  const parity = nestedObject(providers, "parity");
+  const models = parity.models as Array<Record<string, unknown>>;
+  models[0] = { ...models[0], contextWindow };
+}
+
+function compactionSettings(config: ConfigObject, settings: ConfigObject): void {
+  agentDefaults(config).compaction = {
+    reserveTokensFloor: 0,
+    memoryFlush: { enabled: false },
+    ...settings,
+  };
+}
+
+/**
+ * pi's own threshold compaction at its default settings: a turn whose reported
+ * context exceeds `contextWindow - 16384` (the default reserve — the configured
+ * one never reaches pi, F14) is summarized as soon as it ends. The session is
+ * too short to cut anything, so the summary describes an empty conversation and
+ * the whole history stays in the context.
+ */
+export function endOfTurnCompaction(): ScenarioSpec {
+  return {
+    configure: (config) => smallWindowModel(config, 32_000),
+    captureLogs: true,
+    turns: [
+      {
+        prompt: "first question",
+        scripts: [
+          textScript("First answer", { promptTokens: 20_000, completionTokens: 100 }),
+          summaryScript,
+        ],
+      },
+      { prompt: "second question", scripts: [textScript("Second answer")] },
+      { prompt: "third question", scripts: [textScript("Third answer")] },
+    ],
+  };
+}
+
+// --- S10b -------------------------------------------------------------------
+
+/**
+ * On a 16k window even the system prompt does not fit under the default
+ * reserve: the runner refuses the turn before any model request, with nothing
+ * to compact. A second turn shows that every later turn is refused the same
+ * way.
+ */
+export function contextOverflow(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 16_000);
+      compactionSettings(config, { reserveTokens: 14_000, keepRecentTokens: 2_000 });
+    },
+    captureLogs: true,
+    turns: [
+      { prompt: "overflow question", scripts: [textScript("unreachable")] },
+      // The fake server keeps unused scripts, so turn 1's script answers this.
+      { prompt: "next question", scripts: [] },
+    ],
+  };
+}
+
+// --- S10c -------------------------------------------------------------------
+
+/** A reply long enough to dominate the estimated prompt of a 32k-window model. */
+export const LONG_REPLY = "PARITY-LONG-LINE ".repeat(1_500);
+
+/**
+ * KaijiBot's preemptive compaction: the estimated prompt of the second turn
+ * (anchored on the usage the model reported) exceeds `contextWindow - reserve`,
+ * so the prompt is held back, the session compacted and the prompt retried.
+ * The config asks for a 24k reserve; the run logs show the engine using pi's
+ * default 16384 instead (F14). Nothing can be cut from a single exchange, so
+ * the summary describes an empty conversation.
+ */
+export function preemptiveCompaction(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 32_000);
+      compactionSettings(config, { reserveTokens: 24_000, keepRecentTokens: 2_000 });
+    },
+    captureLogs: true,
+    turns: [
+      {
+        prompt: "first question",
+        scripts: [textScript(LONG_REPLY, { promptTokens: 11_000, completionTokens: 1_000 })],
+      },
+      {
+        prompt: "second question",
+        scripts: [summaryScript, textScript("Second answer")],
+      },
+    ],
+  };
+}
+
+// --- S10d -------------------------------------------------------------------
+
+/**
+ * The consequence of F14: with a 30k reserve on a 32k window a 5k context should
+ * be compacted, but both pi's threshold and the overflow precheck run on the
+ * default 16384 reserve, so nothing is compacted at all.
+ */
+export function configuredReserveIgnored(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 32_000);
+      compactionSettings(config, { reserveTokens: 30_000, keepRecentTokens: 2_000 });
+    },
+    captureLogs: true,
+    turns: [
+      {
+        prompt: "first question",
+        scripts: [textScript("First answer", { promptTokens: 5_000, completionTokens: 100 })],
+      },
+      { prompt: "second question", scripts: [textScript("Second answer")] },
+    ],
+  };
+}
+
+// --- S10e -------------------------------------------------------------------
+
+/** A first prompt far beyond what a 32k window can hold. */
+export const OVERSIZED_PROMPT = "PARITY-OVERSIZED-LINE ".repeat(7_500);
+
+/**
+ * A fresh session whose first turn is refused for context overflow: there is
+ * nothing to compact, so the user gets the overflow message. The session file
+ * is left without an assistant message — the F2 state — so the next, normal
+ * turn is answered by the model and then fails to persist.
+ */
+export function overflowRefusalBricksSession(): ScenarioSpec {
+  return {
+    configure: (config) => smallWindowModel(config, 32_000),
+    captureLogs: true,
+    turns: [
+      { prompt: OVERSIZED_PROMPT, scripts: [textScript("unreachable")] },
+      // The fake server keeps unused scripts, so turn 1's script answers this.
+      { prompt: "next question", scripts: [] },
+    ],
+  };
+}
+
+// --- S11 --------------------------------------------------------------------
+
+/** A session header as the reset service writes it (`process.cwd()` as cwd). */
+function sessionHeader(cwd: string): string {
+  return `${JSON.stringify({
+    type: "session",
+    version: 3,
+    id: PARITY_SESSION_ID,
+    timestamp: "2026-11-28T00:00:00.000Z",
+    cwd,
+  })}\n`;
+}
+
+function sessionMessage(
+  entryId: string,
+  parentId: string | null,
+  role: "user",
+  content: string,
+): string {
+  return `${JSON.stringify({
+    type: "message",
+    id: entryId,
+    parentId,
+    timestamp: "2026-11-28T00:00:01.000Z",
+    message: { role, content, timestamp: 1_793_846_401_000 },
+  })}\n`;
+}
+
+function preCreateSessionFile(lines: (paths: ScenarioPaths) => string[]) {
+  return async (paths: ScenarioPaths): Promise<void> => {
+    await fs.writeFile(paths.sessionFile, lines(paths).join(""));
+  };
+}
+
+/**
+ * The session file exists but holds only its header — exactly what `/new`
+ * leaves behind (`src/gateway/session-reset-service.ts` writes the header,
+ * with the process cwd, before the next turn runs). A second turn follows so
+ * the test can see whether the session recovers.
+ */
+export function headerOnlySessionFile(): ScenarioSpec {
+  return {
+    setup: preCreateSessionFile(() => [sessionHeader(process.cwd())]),
+    turns: [
+      ...textTurn("first message after /new", "First reply"),
+      ...textTurn("second message", "Second reply"),
+    ],
+  };
+}
+
+/** The session file exists but is empty (what a failed first turn can leave). */
+export function emptySessionFile(): ScenarioSpec {
+  return {
+    setup: preCreateSessionFile(() => [""]),
+    turns: textTurn("continue after empty file", "Continued"),
+  };
+}
+
+/**
+ * The session file holds a header and the previous user prompt, but no
+ * assistant reply (the previous run failed before the model answered).
+ */
+export function unansweredUserMessageSessionFile(): ScenarioSpec {
+  return {
+    setup: preCreateSessionFile(() => [
+      sessionHeader(process.cwd()),
+      sessionMessage("aaaa0001", null, "user", "UNANSWERED-PREVIOUS-PROMPT"),
+    ]),
+    turns: textTurn("try again", "Retried"),
+  };
+}
+
+// --- S12 --------------------------------------------------------------------
+
+export function transientRun(): ScenarioSpec {
+  return {
+    turns: [{ ...textTurn("ephemeral", "Transient reply")[0], params: { transient: true } }],
+  };
+}
+
+// --- S13 --------------------------------------------------------------------
+
+export const YIELD_MESSAGE = "waiting for subagent";
+/** What the sessions_yield tool returns to the model (pretty-printed JSON). */
+export const YIELD_RESULT_TEXT = JSON.stringify(
+  { status: "yielded", message: YIELD_MESSAGE },
+  null,
+  2,
+);
+
+export function sessionsYield(): ScenarioSpec {
+  return {
+    configure: (config) => allowTools(config, "sessions_yield"),
+    turns: [
+      {
+        prompt: "wait for the subagent",
+        scripts: [
+          toolCallScript([
+            { id: "call_yield", name: "sessions_yield", args: { message: YIELD_MESSAGE } },
+          ]),
+          textScript("resumed after the follow-up event"),
+        ],
+      },
+    ],
+  };
+}
+
+// --- S14 --------------------------------------------------------------------
+
+/**
+ * A provider that needs a key and has none. The base URL must not be local:
+ * loopback providers get a synthetic local auth and send no Authorization
+ * header at all, which is a different (working) path.
+ */
+export function missingApiKey(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      const providers = nestedObject(nestedObject(config, "models"), "providers");
+      const parity = nestedObject(providers, "parity");
+      parity.baseUrl = "http://parity.invalid/v1";
+      delete parity.apiKey;
+    },
+    turns: textTurn("no key configured", "unreachable"),
+  };
+}
+
+// --- S16 --------------------------------------------------------------------
+
+export type BuiltInBashScenario = {
+  spec: ScenarioSpec;
+  /** Content of the file the `bash` call writes, read after the run; null when absent. */
+  state: { bashFileContent: string | null };
+};
+
+/** The model calls pi's built-in `bash` tool, which no KaijiBot config enabled. */
+export function builtInBashTool(): BuiltInBashScenario {
+  const state = { bashFileContent: null as string | null };
+  return {
+    state,
+    spec: {
+      turns: [
+        {
+          prompt: "write the marker with bash",
+          scripts: [
+            toolCallScript([
+              {
+                id: "call_bash",
+                name: "bash",
+                args: { command: "echo parity-bash > bash.txt" },
+              },
+            ]),
+            textScript("Marker written"),
+          ],
+        },
+      ],
+      afterRun: async (paths) => {
+        try {
+          state.bashFileContent = await fs.readFile(
+            path.join(paths.workspaceDir, "bash.txt"),
+            "utf8",
+          );
+        } catch {
+          state.bashFileContent = null;
+        }
+      },
+    },
+  };
+}
+
+// --- S15 --------------------------------------------------------------------
+
+export function prefixStability(): ScenarioSpec {
+  return {
+    turns: [
+      ...textTurn("first question", "First answer"),
+      ...textTurn("second question", "Second answer"),
+    ],
+  };
+}
