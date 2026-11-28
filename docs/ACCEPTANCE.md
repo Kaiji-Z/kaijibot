@@ -211,6 +211,16 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
+> Status M1 (2026-11-29), engine core only. P1 and the prefix half of P5 hold on
+> both engines; P3 holds (18 scenarios compare identical across engines, S4,
+> S5a–c, S6, S7, S13 among them); P6 holds (the flag-off snapshot is byte-identical
+> to M0). **P4 is not met for the in-house loop yet**: it has no engine-level
+> compaction, only KaijiBot's overflow precheck, and the compaction scenarios
+> assert deliberate differences per engine (S10 continues after a compaction,
+> S10c is refused, see `docs/agent-engine/parity-baseline.md`) until M2 brings
+> compaction parity and moves the gateway session readers to the in-house store.
+> P2 and the latency half of P5 need the live A/B of M5.
+
 ### Positive criteria
 
 | #   | Criterion                                                                                | Evidence                                                                                                                                                                                                         |
@@ -236,5 +246,5 @@
 
 - **Supervisor** (`test/helpers/eval/supervisor.ts`): the `expected` field of a `SupervisionInput` is drawn from a workflow's happy path above; the `actual` field is the run trace/output.
 - **Flag regression** (`scripts/regression-flag-diff.mjs`): confirms enabling a feature does not regress the suites covering these workflows.
-- **Engine parity** (`src/agent-engine/engine-parity.test.ts`): the frozen pi behavior that §8 is compared against, and the findings list it exposed — `docs/agent-engine/parity-baseline.md`.
+- **Engine parity** (`src/agent-engine/engine-parity.test.ts`): the frozen pi behavior that §8 is compared against, asserted on both engines, and the findings list it exposed — `docs/agent-engine/parity-baseline.md`. The in-house loop itself: `docs/agent-engine/README.md`.
 - **DoD (§6)**: a feature touching any of these workflows is done only when its happy-path regression passes under flag=on, the supervisor reaches threshold, and flag=off shows no regression — reproducible by one command.

@@ -4,17 +4,23 @@
 > recorded before the in-house loop replaces it, plus the findings the recording
 > exposed. The acceptance criteria this baseline serves are in
 > [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
+> The in-house loop itself is described in [README.md](README.md).
 >
-> Status: milestone M0 (2026-11-28), pi engine only. Every expectation below is
-> asserted by `src/agent-engine/engine-parity.test.ts`; that file is the source
-> of truth, this page explains it.
+> Status: milestone M1 (2026-11-29). The pi expectations were frozen in M0
+> (2026-11-28) and are unchanged since — the flag-off snapshot in
+> `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
+> to the M0 commit. The native loop (`agents.defaults.nativeLoop`) is asserted by
+> the same suite: identical artifacts on 18 scenarios, its own expectations on
+> the 9 where it deliberately differs (`src/agent-engine/test-helpers/engine-differences.ts`).
+> `src/agent-engine/engine-parity.test.ts` is the source of truth; this page
+> explains it.
 
 ## How the parity harness works
 
 `src/agent-engine/test-helpers/` drives real turns through the production entry
 point `runEmbeddedPiAgent` and records everything observable:
 
-- **Zero mocks.** Real pi session → pi-ai transport → a local fake
+- **Zero mocks.** Real session → pi-ai transport → a local fake
   OpenAI-completions server (`fake-model-server.ts`). Every request body is
   recorded; each scripted model reply is consumed in order, and unused scripts
   roll over to the next turn.
@@ -24,57 +30,73 @@ point `runEmbeddedPiAgent` and records everything observable:
 - **Hermetic.** Temp home, empty bundled-plugin directory, one allowlisted skill
   (`weather`) so the system prompt does not embed the machine's `~/.agents/skills`.
 - **Same scenario, either engine.** A scenario never names the engine; the test
-  runs it once per entry of `KAIJIBOT_PARITY_ENGINES` (default `pi`).
+  runs it once per entry of `KAIJIBOT_PARITY_ENGINES` (default: both). The
+  per-engine tests assert the pi expectations for both engines except where a
+  scenario branches; the cross-engine block then runs the 18 scenarios that have
+  no intentional difference on both and compares requests, replies, events, run
+  results and session content (`test-helpers/cross-engine.ts`).
 
 Commands:
 
 ```bash
-pnpm test src/agent-engine                                   # pi engine only (M0)
-KAIJIBOT_PARITY_ENGINES=pi,native pnpm test src/agent-engine # both engines (M1)
-KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine  # write raw artifacts
-KAIJIBOT_PARITY_LOG_LEVEL=info pnpm test src/agent-engine    # deeper captured logs
+pnpm test src/agent-engine                                 # both engines + the cross-engine comparison (~4 min)
+KAIJIBOT_PARITY_ENGINES=pi pnpm test src/agent-engine      # the frozen pi baseline only
+KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine # write raw artifacts
+KAIJIBOT_PARITY_LOG_LEVEL=info pnpm test src/agent-engine   # deeper captured logs
 ```
+
+Pass an existing file or directory as the target: a bare substring such as
+`src/agent-engine/engine-parity` matches nothing in the test router, which then
+exits 0 with "No test files found".
 
 Cost: the first scenario in a process pays a one-time ~40 s warm-up (the plugin
 SDK alias is transpiled through jiti), every later scenario takes 0.3–1 s. The
-warm-up runs in `beforeAll` so it is never attributed to a scenario.
+warm-up runs in `beforeAll` so it is never attributed to a scenario. The whole
+parity suite lives in one test file on purpose: vitest runs test files in
+parallel workers, and two workers running real turns at once slowed every
+scenario to about twenty seconds and paid the warm-up twice (measured
+2026-11-29).
 
 Adding a scenario: write a builder in `scenarios.ts` (returns `ScenarioSpec`),
-add one `it` block that runs it and asserts the artifacts. Name it with the next
-free `S` number; the numbers are stable and referenced here and in
-`ACCEPTANCE.md` §8.
+add one `it` block that runs it and asserts the artifacts, and list it in
+`STABLE_SCENARIOS` when the engines must not differ. Name it with the next free
+`S` number; the numbers are stable and referenced here and in `ACCEPTANCE.md` §8.
 
 ## Scenario catalog
 
-| Scenario          | Exercises                                                                                              | Frozen expectation (summary)                                                                                                                                                                                                                                                                                                                 | Findings |
-| ----------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| S1                | plain text turn                                                                                        | one `POST /v1/chat/completions`; body keys `model, messages, stream, store:false, tools`; tools `read, bash, edit, write`; first message is the KaijiBot system prompt; reply block, lifecycle `start, end`; session = header, `model_change`, `thinking_level_change`, `model-snapshot`, user, assistant, `kaijibot:bootstrap-context:full` | F11      |
-| S2                | single tool call                                                                                       | `read` runs, result fed back, final reply; tool-call ids are alphanumeric on the wire, original in the session file                                                                                                                                                                                                                          | F4       |
-| S3                | multi-step and parallel tool calls                                                                     | tool results appended in call order; the request prefix is unchanged turn to turn                                                                                                                                                                                                                                                            | —        |
-| S4                | mid-turn steer                                                                                         | `queueEmbeddedPiMessage` becomes a user message right after the pending tool results, inside the same turn                                                                                                                                                                                                                                   | F12      |
-| S5a               | abort by run `abortSignal` mid-stream                                                                  | timeout payload (`isError`), `aborted: true`, partial text streamed but never a reply; session keeps an `aborted` assistant with the partial text plus a `kaijibot:prompt-error` entry                                                                                                                                                       | F6       |
-| S5b               | abort by gateway mid-stream                                                                            | same session state; no payload at all                                                                                                                                                                                                                                                                                                        | F6       |
-| S5c               | abort by gateway during a tool call                                                                    | the running command is killed (`Command aborted by signal SIGTERM`), the turn ends `aborted` with `stopReason: "toolUse"`                                                                                                                                                                                                                    | F6       |
-| S6                | LLM idle timeout                                                                                       | idle-timeout payload after the 1 s idle timeout; the streamed partial reached the client, the persisted assistant content is empty                                                                                                                                                                                                           | F7       |
-| S7                | model HTTP 500                                                                                         | one attempt plus three retries about 2 s, 4 s, 8 s apart; every failed attempt persists an `error` assistant message; final payload is the provider error                                                                                                                                                                                    | F5       |
-| S8a–d             | implicit prompt handling                                                                               | `/help`, `/skill:…`, `{{template}}` all reach the model verbatim                                                                                                                                                                                                                                                                             | F8       |
-| S9                | unknown tool call                                                                                      | the call fails (`Tool no_such_tool not found`), but neither the call nor the error reaches the model: the next request is a clean `system, user` pair                                                                                                                                                                                        | F3       |
-| S10               | pi's end-of-turn threshold compaction                                                                  | a turn whose reported context exceeds `contextWindow − 16384` is summarized when it ends; nothing is cut from a single exchange, so the summary describes an empty conversation and the full history stays; a `compaction` entry is written before the turn's bootstrap marker                                                               | F10, F13 |
-| S10b              | window too small for the system prompt (16k)                                                           | every turn is refused before any model request with the overflow message; nothing is persisted beyond the session header                                                                                                                                                                                                                     | F9, F14  |
-| S10c              | preemptive (precheck) compaction                                                                       | the prompt is held back, the session compacted, the prompt retried; one summary request, `compactionCount: 1`; the run log shows `reserveTokens=16384` although the config asked for 24000                                                                                                                                                   | F10, F14 |
-| S10d              | configured reserve ignored                                                                             | `reserveTokens: 30000` on a 32k window, 5100-token context: nothing is compacted                                                                                                                                                                                                                                                             | F14      |
-| S10e              | overflow refusal on a fresh session                                                                    | the oversized first prompt is refused; the next, normal prompt is answered by the model and then the run rejects with `EEXIST`, leaving the session file empty                                                                                                                                                                               | F2, F9   |
-| S11a–c            | pre-existing session file without assistant message (header only, unanswered user message, empty file) | every turn: the model is called, the reply block is emitted, the run rejects with `EEXIST`, the file is left empty                                                                                                                                                                                                                           | F2       |
-| S12               | transient run                                                                                          | no session file; `agentMeta.sessionId` is a random UUID                                                                                                                                                                                                                                                                                      | —        |
-| S13               | `sessions_yield`                                                                                       | one request, no payload, `stopReason: "end_turn"`; the session keeps the tool call, its result and a hidden `kaijibot.sessions_yield` message                                                                                                                                                                                                | —        |
-| S14               | missing API key                                                                                        | `runEmbeddedPiAgent` throws `No API key found for provider …`                                                                                                                                                                                                                                                                                | —        |
-| S15               | request prefix stability                                                                               | each request starts with the bytes of the previous one                                                                                                                                                                                                                                                                                       | —        |
-| S16               | pi's built-in `bash`                                                                                   | offered to the model although no KaijiBot config enables it; a call really executes; the command output never reaches the model and the call is not persisted                                                                                                                                                                                | F1, F3   |
-| flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                               | —        |
+"Identical" in the last column means the cross-engine block compared every
+recorded artifact of the scenario and found no difference.
+
+| Scenario          | Exercises                                                                                              | Frozen pi expectation (summary)                                                                                                                                                                                                                                                                                                              | Findings      | Native loop (M1)                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1                | plain text turn                                                                                        | one `POST /v1/chat/completions`; body keys `model, messages, stream, store:false, tools`; tools `read, bash, edit, write`; first message is the KaijiBot system prompt; reply block, lifecycle `start, end`; session = header, `model_change`, `thinking_level_change`, `model-snapshot`, user, assistant, `kaijibot:bootstrap-context:full` | F11           | identical, except the tools: `read` only                                                                                                                                                                                                                            |
+| S2                | single tool call                                                                                       | `read` runs, result fed back, final reply; tool-call ids are alphanumeric on the wire, original in the session file                                                                                                                                                                                                                          | F4            | identical                                                                                                                                                                                                                                                           |
+| S3                | multi-step and parallel tool calls                                                                     | tool results appended in call order; the request prefix is unchanged turn to turn                                                                                                                                                                                                                                                            | —             | identical                                                                                                                                                                                                                                                           |
+| S4                | mid-turn steer                                                                                         | `queueEmbeddedPiMessage` becomes a user message right after the pending tool results, inside the same turn                                                                                                                                                                                                                                   | F12           | identical                                                                                                                                                                                                                                                           |
+| S5a               | abort by run `abortSignal` mid-stream                                                                  | timeout payload (`isError`), `aborted: true`, partial text streamed but never a reply; session keeps an `aborted` assistant with the partial text plus a `kaijibot:prompt-error` entry                                                                                                                                                       | F6            | identical                                                                                                                                                                                                                                                           |
+| S5b               | abort by gateway mid-stream                                                                            | same session state; no payload at all                                                                                                                                                                                                                                                                                                        | F6            | identical                                                                                                                                                                                                                                                           |
+| S5c               | abort by gateway during a tool call                                                                    | the running command is killed (`Command aborted by signal SIGTERM`), the turn ends `aborted` with `stopReason: "toolUse"`                                                                                                                                                                                                                    | F6            | identical                                                                                                                                                                                                                                                           |
+| S6                | LLM idle timeout                                                                                       | idle-timeout payload after the 1 s idle timeout; the streamed partial reached the client, the persisted assistant content is empty                                                                                                                                                                                                           | F7            | identical                                                                                                                                                                                                                                                           |
+| S7                | model HTTP 500                                                                                         | one attempt plus three retries about 2 s, 4 s, 8 s apart; every failed attempt persists an `error` assistant message; final payload is the provider error                                                                                                                                                                                    | F5            | identical                                                                                                                                                                                                                                                           |
+| S8a–d             | implicit prompt handling                                                                               | `/help`, `/skill:…`, `{{template}}` all reach the model verbatim                                                                                                                                                                                                                                                                             | F8            | identical                                                                                                                                                                                                                                                           |
+| S9                | unknown tool call                                                                                      | the call fails (`Tool no_such_tool not found`), but neither the call nor the error reaches the model: the next request is a clean `system, user` pair                                                                                                                                                                                        | F3            | identical                                                                                                                                                                                                                                                           |
+| S10               | pi's end-of-turn threshold compaction                                                                  | a turn whose reported context exceeds `contextWindow − 16384` is summarized when it ends; nothing is cut from a single exchange, so the summary describes an empty conversation and the full history stays; a `compaction` entry is written before the turn's bootstrap marker                                                               | F10, F13, F15 | no end-of-turn compaction. The overflow precheck compacts once before turn 1 instead (reserve 20000, budget 12000, estimate 27624 anchored on the reported usage); same summary request, same compaction entry, same later requests, `compactionCount: 1` on turn 1 |
+| S10b              | window too small for the system prompt (16k)                                                           | every turn is refused before any model request with the overflow message; nothing is persisted beyond the session header                                                                                                                                                                                                                     | F9, F14       | same refusals; the precheck runs on the configured 14000 (`promptBudgetBeforeReserve=2000`)                                                                                                                                                                         |
+| S10c              | preemptive (precheck) compaction                                                                       | the prompt is held back, the session compacted, the prompt retried; one summary request, `compactionCount: 1`; the run log shows `reserveTokens=16384` although the config asked for 24000                                                                                                                                                   | F10, F14, F15 | the configured 24000 applies (budget 8000). The context cannot be cut below it: the runner compacts three times, then refuses the turn with the overflow message                                                                                                    |
+| S10d              | configured reserve ignored                                                                             | `reserveTokens: 30000` on a 32k window, 5100-token context: nothing is compacted                                                                                                                                                                                                                                                             | F14           | the configured 30000 applies (budget 2000): both turns are refused before any request                                                                                                                                                                               |
+| S10e              | overflow refusal on a fresh session                                                                    | the oversized first prompt is refused; the next, normal prompt is answered by the model and then the run rejects with `EEXIST`, leaving the session file empty                                                                                                                                                                               | F2, F9        | the first prompt is refused the same way (reserve 20000); the next one is answered and persisted — no `EEXIST`                                                                                                                                                      |
+| S11a–c            | pre-existing session file without assistant message (header only, unanswered user message, empty file) | every turn: the model is called, the reply block is emitted, the run rejects with `EEXIST`, the file is left empty                                                                                                                                                                                                                           | F2            | every turn is answered and persisted. S11a keeps the header it was given; S11b drops the unanswered prompt with the file reset; S11c gets a new header with a generated session id                                                                                  |
+| S12               | transient run                                                                                          | no session file; `agentMeta.sessionId` is a random UUID                                                                                                                                                                                                                                                                                      | —             | identical                                                                                                                                                                                                                                                           |
+| S13               | `sessions_yield`                                                                                       | one request, no payload, `stopReason: "end_turn"`; the session keeps the tool call, its result and a hidden `kaijibot.sessions_yield` message                                                                                                                                                                                                | —             | identical                                                                                                                                                                                                                                                           |
+| S14               | missing API key                                                                                        | `runEmbeddedPiAgent` throws `No API key found for provider …`                                                                                                                                                                                                                                                                                | —             | identical                                                                                                                                                                                                                                                           |
+| S15               | request prefix stability                                                                               | each request starts with the bytes of the previous one                                                                                                                                                                                                                                                                                       | —             | identical                                                                                                                                                                                                                                                           |
+| S16               | pi's built-in `bash`                                                                                   | offered to the model although no KaijiBot config enables it; a call really executes; the command output never reaches the model and the call is not persisted                                                                                                                                                                                | F1, F3        | `bash` is not offered. The call fails with `Tool bash not found`, nothing is written, and the follow-up request is a clean `system, user` pair                                                                                                                      |
+| cross-engine      | S1–S9, S12–S15 on both engines                                                                         | requests (allowlisted tools only), replies, events, run results and session content are equal                                                                                                                                                                                                                                                | —             | the 18 comparisons above                                                                                                                                                                                                                                            |
+| flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                               | —             | not applicable (pi only)                                                                                                                                                                                                                                            |
 
 Scenario → acceptance criterion (ACCEPTANCE.md §8): P1 ← S1, S15. P3 ← S4,
 S5a–c, S6, S7, S13. P4 ← S10, S10b–e. P5 ← S15. P6 ← the flag-off baseline
-snapshot (`src/agent-engine/__snapshots__/engine-parity.test.ts.snap`) plus
+snapshot plus
 `node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`.
 P2 (multi-step task completion) and the latency half of P5 need the live A/B of
 M5 and are not covered here.
@@ -83,9 +105,27 @@ M5 and are not covered here.
 
 Each finding is the current behavior of the pi loop. "Confirmed" means the
 parity suite reproduces it from the production entry point; the suite is the
-regression test. None of these is changed by the loop swap itself: a fix is a
-separate commit with its own characterization test, because it changes what the
-flag-off engine sends.
+regression test. None of these is changed by the loop swap itself: a fix on the
+pi path is a separate commit with its own characterization test, because it
+changes what the flag-off engine sends.
+
+| Finding                                                                       | pi      | Native loop (M1)                                               |
+| ----------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- |
+| F1 — pi's built-in `bash` bypasses the tool policy                            | present | absent (S16)                                                   |
+| F2 — a session file without an assistant message cannot be written            | present | absent (S10e, S11a–c)                                          |
+| F3 — tool calls outside KaijiBot's tool list run but are never replayed       | present | present (S9; the failed `bash` call in S16)                    |
+| F4 — replayed tool-call ids are sanitized                                     | present | present                                                        |
+| F5 — model errors are retried three times with backoff                        | present | present                                                        |
+| F6 — the abort outcome depends on the entry point                             | present | present                                                        |
+| F7 — idle-timeout partial text is streamed but not persisted                  | present | present                                                        |
+| F8 — the engine does not expand commands, skills or templates                 | present | present                                                        |
+| F9 — context overflow refuses the turn before any request                     | present | present (S10b, S10e)                                           |
+| F10 — preemptive compaction with nothing to cut still "compacts"              | present | present, through the precheck (S10; three times in S10c)       |
+| F11 — `tools.allow` governs only KaijiBot tools                               | present | absent (the tools are the allowlist)                           |
+| F12 — a steer becomes a user message after the pending tool results           | present | present                                                        |
+| F13 — the gateway never sees compaction events                                | present | present (the runner's compaction emits none either)            |
+| F14 — the configured compaction reserve never reaches the engine              | present | absent for `reserveTokens` (S10b–e); `keepRecentTokens` unused |
+| F15 — a turn with a model-less attempt counts the previous turn's usage again | present | present (S10)                                                  |
 
 ### F1 — pi's built-in `bash` tool bypasses the tool policy (S16, S1)
 
@@ -95,6 +135,11 @@ set `read, bash, edit, write`. KaijiBot's wrappers override `read`, `edit` and
 `tools.allow` / deny rules, which only govern KaijiBot tools (`exec`, …).
 Confirmed. Fixing it changes the request `tools` array (criterion P6), so it
 needs a deliberate snapshot update.
+
+The same mechanism has a consequence the suite does not exercise: KaijiBot drops
+its `edit` and `write` wrappers in sandbox mode, and pi's registry keeps a
+built-in unless a same-name tool replaces it, so pi's own unsandboxed `edit` and
+`write` should stay active there. Derived from the code, not reproduced.
 
 ### F2 — a session file without an assistant message cannot be written (S11a–c, S10e)
 
@@ -149,9 +194,9 @@ handling happens upstream of the engine. Informational.
 
 The precheck refuses a prompt that cannot fit, with nothing to compact, and the
 prompt is not persisted. On a 16k window every turn is refused the same way, and
-the session header is pi's own: a generated session id instead of the requested
-one and the process cwd instead of the workspace.
-Informational; the consequence is F2 (S10e).
+the session header is the one the store wrote when it opened the file: a
+generated session id instead of the requested one and the process cwd instead
+of the workspace. Informational; the consequence is F2 (S10e).
 
 ### F10 — preemptive compaction with nothing to cut still "compacts" (S10, S10c)
 
@@ -167,7 +212,7 @@ The base tool set is pi's default; see F1.
 
 ### F12 — a steer becomes a user message after the pending tool results (S4)
 
-Informational; the in-house loop must reproduce it.
+Informational; the in-house loop reproduces it.
 
 ### F13 — the gateway never sees compaction events (S10, S10c)
 
@@ -188,12 +233,48 @@ files. Confirmed twice: S10c's run log prints `reserveTokens=16384` for a config
 of 24000, and S10d shows a 5100-token context that is never compacted although
 30000 tokens were reserved.
 
+The native loop does not load pi resources, so the configured `reserveTokens`
+(floored at `reserveTokensFloor`) reaches the precheck: S10b–d are the same
+scenarios with the configured values in the log. A deployment that set this key
+has been running on the default and will get the configured behavior once it
+switches engines.
+
+### F15 — a turn with a model-less attempt counts the previous turn's usage again (S10c, S10)
+
+When the precheck holds a prompt back, the first attempt makes no model call and
+reports no usage; the run then falls back to the last assistant usage in the
+history (`attempt.attemptUsage ?? lastAssistantUsage` in
+`src/agents/pi-embedded-runner/run.ts`) and adds it to the turn's total. S10c
+reports `usage.input` 11020 for a turn whose only model call used 20; the native
+loop's S10 reports 20020. `lastCallUsage` and `promptTokens` are not affected.
+Confirmed on both engines; informational until `agentMeta.usage` feeds something
+that adds up.
+
 ## Observations that are not defects
 
 - After a compaction the overflow precheck no longer trusts the usage of
-  assistant messages from before the compaction boundary, so the prompt that
+  assistant messages from before the compaction boundary
+  (`stripStaleAssistantUsageBeforeLatestCompaction`), so the prompt that
   follows is not compacted a second time.
 - When pi's end-of-turn summary request itself fails, no `compaction` entry is
   written and the next prompt is compacted by the precheck instead.
 - pi's own compaction is not counted in `agentMeta.compactionCount`; only
   runner-initiated compactions are.
+- A pre-existing **empty** session file has no header to adopt, and the runner
+  only renames a session whose file did not exist, so the session keeps the
+  generated id of the header the store created (S11c on the native loop; the
+  same code runs on pi behind F2). The gateway addresses a session by its own
+  id (the file name), but the header id and `agentMeta.sessionId` are not the
+  requested one.
+- The tool events of a call to an unknown or absent tool carry the name the
+  gateway's alias table maps it to: `bash` is reported as `exec`
+  (`TOOL_NAME_ALIASES` in `src/agents/tool-policy-shared.ts`, applied when the
+  subscription receives a tool event, before any lookup). Seen in S16 on the
+  native loop.
+- The compaction safeguard (`agents.defaults.compaction.mode: "safeguard"`, a
+  `session_before_compact` hook in `src/agents/pi-hooks/compaction-safeguard.ts`)
+  is registered by the overflow precheck on a pi session of its own
+  (`src/agents/pi-embedded-runner/compact.ts`), so it runs on both engines
+  whenever the precheck compacts; the native loop lacks only pi's end-of-turn
+  trigger in M1. The harness never sets `safeguard` mode: derived from the code,
+  not reproduced.

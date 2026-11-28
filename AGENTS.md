@@ -26,6 +26,7 @@ Before developing any feature or changing any code, read and follow `VERIFICATIO
   - `mode-router.ts` — classifies turns into task/insight/hybrid/proactive modes (Chinese + English pattern matching)
   - `context-writer.ts` — builds cognitive mode prompt sections for system prompt injection
 - **`src/infra/openclaw-migrator/`** — OpenClaw → KaijiBot migration: auto-detect OpenClaw installation, import agents/workspace/skills/config with dry-run support, onboard wizard integration
+- **`src/agent-engine/`** — KaijiBot's own agent loop, behind `agents.defaults.nativeLoop` (default `false`, so pi's loop runs). Ports of pi 0.79.4's agent loop and session store behind three structural seams (`LoopAgent`, `LoopSession`, `SessionStore`), so one runner serves both engines; `engine-parity.test.ts` runs every scenario on both. Overview: `docs/agent-engine/README.md`; frozen pi behavior and findings: `docs/agent-engine/parity-baseline.md`. Do not edit the flag-off snapshot `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` to make a check pass — a change to it means the unflagged engine's requests changed.
 - **`src/commands/migrate.ts`** — `kaijibot migrate` CLI command
 - **`extensions/`** — bundled plugins. Ground-truth categories as of the current tree:
   - **Channels — first-class** (own package, project focus, China-oriented): **feishu**, **wechat**. These are the ONLY two channels with source code in this repo.
