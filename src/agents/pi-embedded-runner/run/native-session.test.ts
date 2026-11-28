@@ -1,21 +1,21 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import {
+  createAssistantMessageEventStream,
+  streamSimple as piStreamSimple,
+  type Api,
+  type Model,
+} from "@earendil-works/pi-ai";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import {
+  createDefaultNativeSessionDeps,
   createNativeConvertToLlm,
   createNativeSessionStreamFn,
   resolveNativeSessionTools,
+  type NativeSessionDeps,
   type NativeSessionSettings,
 } from "./native-session.js";
-
-const streamSimple = vi.hoisted(() => vi.fn());
-
-vi.mock("@earendil-works/pi-ai", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@earendil-works/pi-ai")>();
-  return { ...actual, streamSimple };
-});
 
 const MODEL: Model<Api> = {
   id: "parity-model",
@@ -66,6 +66,16 @@ function definition(name: string, execute?: ToolDefinition["execute"]): ToolDefi
         details: {},
       })),
   };
+}
+
+type StreamFnParams = Parameters<typeof createNativeSessionStreamFn>[0];
+
+// The pi-ai call is injected rather than mocked: in a non-isolated lane another
+// test file may have loaded `native-session.ts` with the real binding already.
+const streamSimple = vi.fn<NativeSessionDeps["streamSimple"]>();
+
+function createStreamFn(params: StreamFnParams) {
+  return createNativeSessionStreamFn(params, { streamSimple });
 }
 
 beforeEach(() => {
@@ -122,8 +132,12 @@ describe("createNativeSessionStreamFn", () => {
     tools: [],
   };
 
+  it("ends in pi-ai's streamSimple when the caller injects nothing", () => {
+    expect(createDefaultNativeSessionDeps().streamSimple).toBe(piStreamSimple);
+  });
+
   it("throws the registry's error when the model has no credentials, before any request", async () => {
-    const streamFn = createNativeSessionStreamFn({
+    const streamFn = createStreamFn({
       modelRegistry: { getApiKeyAndHeaders: async () => ({ ok: false, error: MISSING_KEY }) },
       settingsManager: createSettings(),
     });
@@ -133,8 +147,9 @@ describe("createNativeSessionStreamFn", () => {
   });
 
   it("streams through pi-ai with the registry key and the settings' limits", async () => {
-    streamSimple.mockResolvedValue("stream");
-    const streamFn = createNativeSessionStreamFn({
+    const stream = createAssistantMessageEventStream();
+    streamSimple.mockReturnValue(stream);
+    const streamFn = createStreamFn({
       modelRegistry: {
         getApiKeyAndHeaders: async () => ({
           ok: true,
@@ -146,7 +161,7 @@ describe("createNativeSessionStreamFn", () => {
       settingsManager: createSettings({ getHttpIdleTimeoutMs: () => 0 }),
     });
 
-    await expect(streamFn(MODEL, context, { sessionId: "session-1" })).resolves.toBe("stream");
+    await expect(streamFn(MODEL, context, { sessionId: "session-1" })).resolves.toBe(stream);
 
     expect(streamSimple).toHaveBeenCalledTimes(1);
     expect(streamSimple).toHaveBeenCalledWith(MODEL, context, {
@@ -161,8 +176,8 @@ describe("createNativeSessionStreamFn", () => {
   });
 
   it("keeps the timeouts and retries the caller asks for", async () => {
-    streamSimple.mockResolvedValue("stream");
-    const streamFn = createNativeSessionStreamFn({
+    streamSimple.mockReturnValue(createAssistantMessageEventStream());
+    const streamFn = createStreamFn({
       modelRegistry: { getApiKeyAndHeaders: async () => ({ ok: true, apiKey: "key-1" }) },
       settingsManager: createSettings({
         getHttpIdleTimeoutMs: () => 30_000,
@@ -184,8 +199,8 @@ describe("createNativeSessionStreamFn", () => {
   });
 
   it("falls back to the provider retry timeout when the caller sets none", async () => {
-    streamSimple.mockResolvedValue("stream");
-    const streamFn = createNativeSessionStreamFn({
+    streamSimple.mockReturnValue(createAssistantMessageEventStream());
+    const streamFn = createStreamFn({
       modelRegistry: { getApiKeyAndHeaders: async () => ({ ok: true, apiKey: "key-1" }) },
       settingsManager: createSettings({
         getProviderRetrySettings: () => ({
@@ -206,7 +221,7 @@ describe("createNativeSessionStreamFn", () => {
   });
 
   it("adds pi's attribution headers only where pi adds them and only with telemetry on", async () => {
-    streamSimple.mockResolvedValue("stream");
+    streamSimple.mockReturnValue(createAssistantMessageEventStream());
     const openrouterModel: Model<Api> = {
       ...MODEL,
       provider: "openrouter",
@@ -220,7 +235,7 @@ describe("createNativeSessionStreamFn", () => {
       }),
     };
 
-    const withTelemetry = createNativeSessionStreamFn({
+    const withTelemetry = createStreamFn({
       modelRegistry,
       settingsManager: createSettings({ getEnableInstallTelemetry: () => true }),
     });

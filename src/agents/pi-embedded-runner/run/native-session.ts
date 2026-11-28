@@ -150,15 +150,31 @@ function mergeProviderAttributionHeaders(
 }
 
 /**
+ * What the stream function takes from outside itself. Tests substitute the
+ * pi-ai call; the runner passes nothing and gets `createDefaultNativeSessionDeps`.
+ */
+export type NativeSessionDeps = {
+  streamSimple: typeof streamSimple;
+};
+
+export function createDefaultNativeSessionDeps(): NativeSessionDeps {
+  return { streamSimple };
+}
+
+/**
  * The stream function pi's `createAgentSession` gave its agent: registry auth,
  * then pi-ai's `streamSimple` with the settings' timeouts, retry limits and
  * attribution headers. A missing key throws here, as the first turn's error.
  */
-export function createNativeSessionStreamFn(params: {
-  modelRegistry: NativeSessionRegistry;
-  settingsManager: NativeSessionSettings;
-}): StreamFn {
+export function createNativeSessionStreamFn(
+  params: {
+    modelRegistry: NativeSessionRegistry;
+    settingsManager: NativeSessionSettings;
+  },
+  deps: NativeSessionDeps = createDefaultNativeSessionDeps(),
+): StreamFn {
   const { modelRegistry, settingsManager } = params;
+  const { streamSimple: stream } = deps;
   return async (model, context, options) => {
     const auth = await modelRegistry.getApiKeyAndHeaders(model);
     if (!auth.ok) {
@@ -171,7 +187,7 @@ export function createNativeSessionStreamFn(params: {
     const timeoutMs = options?.timeoutMs ?? providerRetrySettings.timeoutMs ?? effectiveTimeoutMs;
     const websocketConnectTimeoutMs =
       options?.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs();
-    return streamSimple(model, context, {
+    return stream(model, context, {
       ...options,
       apiKey: auth.apiKey,
       timeoutMs,
