@@ -2,6 +2,7 @@ import type { AssistantMessageEvent, ToolCall, Usage } from "@earendil-works/pi-
 import { describe, expect, it } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "./compaction-utils.js";
 import { DEFAULT_COMPACTION_SETTINGS } from "./compaction.js";
+import type { BeforeCompactEvent } from "./session-compaction.js";
 import { SessionManager } from "./session-store.js";
 import { createEngineSession, type EngineSession, type EngineSessionOptions } from "./session.js";
 import {
@@ -382,6 +383,135 @@ describe("EngineSession compaction", () => {
     expect(roles(session.messages)).toEqual(["user", "assistant"]);
     expect(ofType(events, "compaction_end")).toMatchObject([
       { reason: "threshold", aborted: true, willRetry: false },
+    ]);
+  });
+
+  it("stops when the beforeCompact hook cancels, and tells it what would be summarized", async () => {
+    const seen: BeforeCompactEvent[] = [];
+    const { session, store, events, fake } = createHarness(
+      [reportedResponse("First answer", fakeUsage(20_000, 100))],
+      {
+        beforeCompact: (event) => {
+          seen.push(event);
+          return { cancel: true };
+        },
+      },
+    );
+
+    await session.prompt("first question");
+
+    expect(fake.calls).toHaveLength(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      type: "session_before_compact",
+      preparation: {
+        tokensBefore: 20_100,
+        firstKeptEntryId: store.getEntries()[0]?.id,
+        messagesToSummarize: [],
+        turnPrefixMessages: [],
+        isSplitTurn: false,
+      },
+      customInstructions: undefined,
+    });
+    expect(seen[0]?.branchEntries.map((entry) => entry.type)).toEqual([
+      "model_change",
+      "thinking_level_change",
+      "message",
+      "message",
+    ]);
+    expect(seen[0]?.signal.aborted).toBe(false);
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "threshold", result: undefined, aborted: true, willRetry: false },
+    ]);
+  });
+
+  it("appends the compaction the beforeCompact hook provides instead of asking for a summary", async () => {
+    const { session, store, events, fake } = createHarness(
+      [reportedResponse("First answer", fakeUsage(20_000, 100))],
+      {
+        beforeCompact: (event) => ({
+          compaction: {
+            summary: "HOOK SUMMARY",
+            firstKeptEntryId: event.preparation.firstKeptEntryId,
+            tokensBefore: event.preparation.tokensBefore,
+            details: { readFiles: ["notes.txt"], modifiedFiles: ["plan.md"] },
+          },
+        }),
+      },
+    );
+
+    await session.prompt("first question");
+
+    expect(fake.calls).toHaveLength(1);
+    expect(compactionEntries(store)).toMatchObject([
+      {
+        summary: "HOOK SUMMARY",
+        tokensBefore: 20_100,
+        fromHook: true,
+        details: { readFiles: ["notes.txt"], modifiedFiles: ["plan.md"] },
+      },
+    ]);
+    expect(roles(session.messages)).toEqual(["compactionSummary", "user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      {
+        reason: "threshold",
+        aborted: false,
+        result: { summary: "HOOK SUMMARY", tokensBefore: 20_100 },
+      },
+    ]);
+  });
+
+  it("fails the compaction when the beforeCompact hook rejects", async () => {
+    const { session, store, events, fake } = createHarness(
+      [reportedResponse("First answer", fakeUsage(20_000, 100))],
+      {
+        beforeCompact: async () => {
+          throw new Error("hook failed");
+        },
+      },
+    );
+
+    await session.prompt("first question");
+
+    expect(fake.calls).toHaveLength(1);
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "threshold", aborted: false, errorMessage: "Auto-compaction failed: hook failed" },
+    ]);
+  });
+
+  it("appends nothing from the hook once the compaction was aborted", async () => {
+    const fake = createFakeStreamFn([reportedResponse("First answer", fakeUsage(20_000, 100))]);
+    let session: EngineSession;
+    session = createEngineSession({
+      model: SMALL_WINDOW_MODEL,
+      thinkingLevel: "off",
+      tools: [],
+      sessionManager: SessionManager.inMemory(),
+      streamFn: fake.streamFn,
+      beforeCompact: (event) => {
+        session.abortCompaction();
+        return {
+          compaction: {
+            summary: "TOO LATE",
+            firstKeptEntryId: event.preparation.firstKeptEntryId,
+            tokensBefore: event.preparation.tokensBefore,
+          },
+        };
+      },
+    });
+    const events: LoopSessionEvent[] = [];
+    session.subscribe((event) => {
+      events.push(event);
+    });
+
+    await session.prompt("question");
+
+    expect(compactionEntries(session.sessionManager as SessionManager)).toHaveLength(0);
+    expect(roles(session.messages)).toEqual(["user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "threshold", result: undefined, aborted: true, willRetry: false },
     ]);
   });
 });

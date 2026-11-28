@@ -22,7 +22,7 @@ import {
  * preemptive compaction, S10d configured reserve ignored, S10e overflow
  * refusal on a fresh session), S11 pre-existing session file, S12
  * transient run, S13 sessions_yield, S14 missing API key, S15 request prefix
- * stability, S16 pi's built-in bash tool.
+ * stability, S16 pi's built-in bash tool, S17 the compaction safeguard.
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -627,6 +627,54 @@ export function prefixStability(): ScenarioSpec {
     turns: [
       ...textTurn("first question", "First answer"),
       ...textTurn("second question", "Second answer"),
+    ],
+  };
+}
+
+// --- S17 --------------------------------------------------------------------
+
+export const SAFEGUARD_SUMMARY_REPLY =
+  "PARITY-SAFEGUARD-SUMMARY: the user asked a first question and received a long answer.";
+
+/** About 20000 tokens by the engine's estimate; `keepRecentTokens` keeps 20000. */
+export const SAFEGUARD_LONG_REPLY = "PARITY-SAFEGUARD-LINE ".repeat(3_640);
+
+/**
+ * The compaction safeguard (`compaction.mode: "safeguard"`): KaijiBot's own
+ * summary prompt, identifier rules and split-turn context instead of the
+ * engine's. The sixth reply reports a context over the threshold, and the cut
+ * point lands on the long fifth reply: the four first exchanges are the history
+ * to summarize and the turn that is split gets a prefix summary. The safeguard
+ * asks the model for both, keeps the three latest exchanges of the history
+ * verbatim and summarizes the oldest. A seventh prompt shows the conversation
+ * continuing from the summary.
+ *
+ * No reserve is configured and the floor is 0, so both engines run on pi's
+ * 16384 (F14).
+ */
+export function safeguardCompaction(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 48_000);
+      compactionSettings(config, { mode: "safeguard" });
+    },
+    captureLogs: true,
+    turns: [
+      ...textTurn("first question", "First answer"),
+      ...textTurn("second question", "Second answer"),
+      ...textTurn("third question", "Third answer"),
+      ...textTurn("fourth question", "Fourth answer"),
+      { prompt: "fifth question", scripts: [textScript(SAFEGUARD_LONG_REPLY)] },
+      {
+        prompt: "sixth question",
+        scripts: [
+          textScript("Sixth answer", { promptTokens: 32_000, completionTokens: 100 }),
+          // One summary for the history, one for the prefix of the split turn.
+          textScript(SAFEGUARD_SUMMARY_REPLY),
+          textScript(SAFEGUARD_SUMMARY_REPLY),
+        ],
+      },
+      { prompt: "seventh question", scripts: [textScript("Seventh answer")] },
     ],
   };
 }

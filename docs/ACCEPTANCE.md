@@ -212,15 +212,15 @@
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
 > Status M1 complete (2026-11-29), M2 in progress. P1 and the prefix half of P5
-> hold on both engines; P3 holds (19 scenarios compare identical across engines,
+> hold on both engines; P3 holds (20 scenarios compare identical across engines,
 > S4, S5a–c, S6, S7, S13 among them); P6 holds (the flag-off snapshot is
 > byte-identical to M0). **P4 is not met for the in-house loop yet**: its
-> end-of-turn compaction is ported and S10 compares identical, but the compaction
-> safeguard does not run on the in-house loop's end-of-turn compactions, S10c is
-> refused there (the configured reserve reaches the in-house engine as well as
-> the precheck, see `docs/agent-engine/parity-baseline.md`), and the gateway
-> session readers still open sessions through pi's `SessionManager` — the rest
-> of M2. P2 and the latency half of P5 need the live A/B of M5.
+> end-of-turn compaction is ported and both of its compaction modes compare
+> identical (the engine's own summary in S10, the compaction safeguard in S17),
+> S10c is refused there (the configured reserve reaches the in-house engine as
+> well as the precheck, see `docs/agent-engine/parity-baseline.md`), but the
+> gateway session readers still open sessions through pi's `SessionManager` —
+> the rest of M2. P2 and the latency half of P5 need the live A/B of M5.
 
 ### Positive criteria
 

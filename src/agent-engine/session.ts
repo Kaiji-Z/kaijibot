@@ -28,11 +28,14 @@ import type {
 import { EngineAgent } from "./agent.js";
 import {
   DEFAULT_COMPACTION_SETTINGS,
-  compact,
-  prepareCompaction,
   resolveCompactionTrigger,
   type CompactionSettings,
 } from "./compaction.js";
+import {
+  runAutoCompaction,
+  type BeforeCompactHook,
+  type CompactionAuth,
+} from "./session-compaction.js";
 import { convertToLlm } from "./session-messages.js";
 import { DEFAULT_RETRY_SETTINGS, isRetryableError, type RetrySettings } from "./session-retry.js";
 import type { ModelTransport } from "./transport.js";
@@ -56,12 +59,13 @@ import type {
 } from "./types.js";
 
 export { DEFAULT_RETRY_SETTINGS, type RetrySettings } from "./session-retry.js";
-
-/** Credentials for a summary request, as far as the caller could resolve them. */
-export interface CompactionAuth {
-  apiKey?: string;
-  headers?: Record<string, string>;
-}
+export type {
+  AutoCompactionHost,
+  BeforeCompactEvent,
+  BeforeCompactHook,
+  BeforeCompactResult,
+  CompactionAuth,
+} from "./session-compaction.js";
 
 export interface EngineSessionOptions {
   model: Model<Api>;
@@ -79,6 +83,12 @@ export interface EngineSessionOptions {
   compactionSettings?: () => CompactionSettings;
   /** Credentials for the summary request; without it the stream function resolves them. */
   compactionAuth?: (model: Model<Api>) => Promise<CompactionAuth>;
+  /**
+   * Runs before an automatic compaction summarizes: it may cancel the
+   * compaction or provide the compaction itself (pi's `session_before_compact`
+   * handlers, such as the compaction safeguard).
+   */
+  beforeCompact?: BeforeCompactHook;
   steeringMode?: QueueMode;
   followUpMode?: QueueMode;
   /** Wire protocol preference forwarded to the stream function. */
@@ -144,6 +154,7 @@ export class EngineSession implements LoopSession {
   private readonly retrySettings: RetrySettings;
   private readonly compactionSettingsSource: () => CompactionSettings;
   private readonly compactionAuth: ((model: Model<Api>) => Promise<CompactionAuth>) | undefined;
+  private readonly beforeCompact: BeforeCompactHook | undefined;
   private autoCompactionAbortController: AbortController | undefined;
   private overflowRecoveryAttempted = false;
 
@@ -157,6 +168,7 @@ export class EngineSession implements LoopSession {
     this.compactionSettingsSource =
       options.compactionSettings ?? (() => DEFAULT_COMPACTION_SETTINGS);
     this.compactionAuth = options.compactionAuth;
+    this.beforeCompact = options.beforeCompact;
     this.agent = new EngineAgent({
       initialState: {
         systemPrompt: "",
@@ -451,7 +463,7 @@ export class EngineSession implements LoopSession {
       case "none":
         return false;
       case "threshold":
-        return await this.runAutoCompaction("threshold", false);
+        return await this.compactAutomatically("threshold", false);
       case "overflow":
         if (trigger.alreadyAttempted) {
           this.emit({
@@ -472,7 +484,7 @@ export class EngineSession implements LoopSession {
         if (messages.length > 0 && messages.at(-1)?.role === "assistant") {
           this.agent.state.messages = messages.slice(0, -1);
         }
-        return await this.runAutoCompaction("overflow", true);
+        return await this.compactAutomatically("overflow", true);
     }
   }
 
@@ -481,81 +493,26 @@ export class EngineSession implements LoopSession {
    * turn should run again: after an overflow recovery, or when messages were
    * queued while the compaction ran.
    */
-  private async runAutoCompaction(
+  private async compactAutomatically(
     reason: Exclude<CompactionReason, "manual">,
     willRetry: boolean,
   ): Promise<boolean> {
     this.emit({ type: "compaction_start", reason });
     this.autoCompactionAbortController = new AbortController();
-    const signal = this.autoCompactionAbortController.signal;
     try {
-      const model = this.agent.state.model;
-      const { apiKey, headers } = (await this.compactionAuth?.(model)) ?? {};
-      const pathEntries = this.sessionManager.getBranch();
-      const preparation = prepareCompaction(pathEntries, this.compactionSettingsSource());
-      if (!preparation) {
-        this.emit({
-          type: "compaction_end",
-          reason,
-          result: undefined,
-          aborted: false,
-          willRetry: false,
-        });
-        return false;
-      }
-      const result = await compact(preparation, {
-        model,
-        reserveTokens: preparation.settings.reserveTokens,
-        apiKey,
-        headers,
-        signal,
-        thinkingLevel: this.agent.state.thinkingLevel,
-        streamFn: this.agent.streamFn,
-      });
-      if (signal.aborted) {
-        this.emit({
-          type: "compaction_end",
-          reason,
-          result: undefined,
-          aborted: true,
-          willRetry: false,
-        });
-        return false;
-      }
-      this.sessionManager.appendCompaction(
-        result.summary,
-        result.firstKeptEntryId,
-        result.tokensBefore,
-        result.details,
-        false,
-      );
-      this.agent.state.messages = this.sessionManager.buildSessionContext().messages;
-      this.emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
-      if (willRetry) {
-        // The context is rebuilt without the error reply
-        const messages = this.agent.state.messages;
-        const lastMessage = messages.at(-1);
-        if (lastMessage?.role === "assistant" && lastMessage.stopReason === "error") {
-          this.agent.state.messages = messages.slice(0, -1);
-        }
-        return true;
-      }
-      // Compaction can finish while follow-up or steering messages are waiting
-      return this.agent.hasQueuedMessages();
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "compaction failed";
-      this.emit({
-        type: "compaction_end",
+      return await runAutoCompaction(
+        {
+          agent: this.agent,
+          sessionManager: this.sessionManager,
+          compactionSettings: this.compactionSettingsSource,
+          compactionAuth: this.compactionAuth,
+          beforeCompact: this.beforeCompact,
+          emit: (event) => this.emit(event),
+        },
+        this.autoCompactionAbortController.signal,
         reason,
-        result: undefined,
-        aborted: false,
-        willRetry: false,
-        errorMessage:
-          reason === "overflow"
-            ? `Context overflow recovery failed: ${errorMessage}`
-            : `Auto-compaction failed: ${errorMessage}`,
-      });
-      return false;
+        willRetry,
+      );
     } finally {
       this.autoCompactionAbortController = undefined;
     }

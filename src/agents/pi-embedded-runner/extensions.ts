@@ -77,6 +77,50 @@ function resolveCompactionMode(cfg?: KaijiBotConfig): "default" | "safeguard" {
   return compaction?.mode === "safeguard" ? "safeguard" : "default";
 }
 
+/**
+ * The compaction safeguard for one session: the runtime state its handler
+ * reads, keyed by the session store, and the extension itself. Undefined unless
+ * `compaction.mode` is `safeguard` or a compaction provider is configured.
+ *
+ * pi's session gets the extension through the resource loader
+ * (`buildEmbeddedExtensionFactories`); the in-house loop runs it as its
+ * compaction hook (`run/native-compaction-hook.ts`). Both read the same state.
+ */
+export function buildCompactionSafeguard(params: {
+  cfg: KaijiBotConfig | undefined;
+  sessionManager: object;
+  provider: string;
+  modelId: string;
+  model: ProviderRuntimeModel | undefined;
+}): ExtensionFactory | undefined {
+  if (resolveCompactionMode(params.cfg) !== "safeguard") {
+    return undefined;
+  }
+  const compactionCfg = params.cfg?.agents?.defaults?.compaction;
+  const qualityGuardCfg = compactionCfg?.qualityGuard;
+  const contextWindowInfo = resolveContextWindowInfo({
+    cfg: params.cfg,
+    provider: params.provider,
+    modelId: params.modelId,
+    modelContextTokens: params.model?.contextTokens,
+    modelContextWindow: params.model?.contextWindow,
+    defaultTokens: DEFAULT_CONTEXT_TOKENS,
+  });
+  setCompactionSafeguardRuntime(params.sessionManager, {
+    maxHistoryShare: compactionCfg?.maxHistoryShare,
+    contextWindowTokens: contextWindowInfo.tokens,
+    identifierPolicy: compactionCfg?.identifierPolicy,
+    identifierInstructions: compactionCfg?.identifierInstructions,
+    customInstructions: compactionCfg?.customInstructions,
+    qualityGuardEnabled: qualityGuardCfg?.enabled ?? false,
+    qualityGuardMaxRetries: qualityGuardCfg?.maxRetries,
+    model: params.model,
+    recentTurnsPreserve: compactionCfg?.recentTurnsPreserve,
+    provider: compactionCfg?.provider,
+  });
+  return compactionSafeguardExtension;
+}
+
 export function buildEmbeddedExtensionFactories(params: {
   cfg: KaijiBotConfig | undefined;
   sessionManager: SessionManager;
@@ -85,30 +129,9 @@ export function buildEmbeddedExtensionFactories(params: {
   model: ProviderRuntimeModel | undefined;
 }): ExtensionFactory[] {
   const factories: ExtensionFactory[] = [];
-  if (resolveCompactionMode(params.cfg) === "safeguard") {
-    const compactionCfg = params.cfg?.agents?.defaults?.compaction;
-    const qualityGuardCfg = compactionCfg?.qualityGuard;
-    const contextWindowInfo = resolveContextWindowInfo({
-      cfg: params.cfg,
-      provider: params.provider,
-      modelId: params.modelId,
-      modelContextTokens: params.model?.contextTokens,
-      modelContextWindow: params.model?.contextWindow,
-      defaultTokens: DEFAULT_CONTEXT_TOKENS,
-    });
-    setCompactionSafeguardRuntime(params.sessionManager, {
-      maxHistoryShare: compactionCfg?.maxHistoryShare,
-      contextWindowTokens: contextWindowInfo.tokens,
-      identifierPolicy: compactionCfg?.identifierPolicy,
-      identifierInstructions: compactionCfg?.identifierInstructions,
-      customInstructions: compactionCfg?.customInstructions,
-      qualityGuardEnabled: qualityGuardCfg?.enabled ?? false,
-      qualityGuardMaxRetries: qualityGuardCfg?.maxRetries,
-      model: params.model,
-      recentTurnsPreserve: compactionCfg?.recentTurnsPreserve,
-      provider: compactionCfg?.provider,
-    });
-    factories.push(compactionSafeguardExtension);
+  const safeguard = buildCompactionSafeguard(params);
+  if (safeguard) {
+    factories.push(safeguard);
   }
   const pruningFactory = buildContextPruningFactory(params);
   if (pruningFactory) {

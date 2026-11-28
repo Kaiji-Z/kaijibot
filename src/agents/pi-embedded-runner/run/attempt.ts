@@ -219,6 +219,7 @@ import { pruneProcessedHistoryImages } from "./history-image-prune.js";
 import { detectAndLoadPromptImages } from "./images.js";
 import { buildAttemptReplayMetadata } from "./incomplete-turn.js";
 import { resolveLlmIdleTimeoutMs, streamWithIdleTimeout } from "./llm-idle-timeout.js";
+import { createNativeCompactionHook } from "./native-compaction-hook.js";
 import {
   createNativeCompactionAuth,
   createNativeConvertToLlm,
@@ -904,10 +905,9 @@ export async function runEmbeddedAttempt(
         contextEngineInfo: params.contextEngine?.info,
       });
 
-      // Sets compaction/pruning runtime state and returns extension factories
-      // that must be passed to the resource loader for the safeguard to be active.
-      // pi extensions only run inside pi's session; the native loop gets compaction
-      // and pruning with milestone 2.
+      // pi extensions run only inside pi's session: on pi the resource loader
+      // loads the compaction safeguard and the context pruning. The native loop
+      // runs the safeguard as its compaction hook (below) and has no pruning.
       let resourceLoader: DefaultResourceLoader | undefined;
       if (!nativeLoop) {
         const extensionFactories = buildEmbeddedExtensionFactories({
@@ -974,6 +974,14 @@ export async function runEmbeddedAttempt(
           }),
           compactionSettings: () => settingsManager.getCompactionSettings(),
           compactionAuth: createNativeCompactionAuth(params.modelRegistry),
+          beforeCompact: createNativeCompactionHook({
+            cfg: params.config,
+            sessionManager,
+            provider: params.provider,
+            modelId: params.modelId,
+            model: params.model,
+            modelRegistry: params.modelRegistry,
+          }),
           convertToLlm: createNativeConvertToLlm(settingsManager),
           retry: settingsManager.getRetrySettings(),
           steeringMode: settingsManager.getSteeringMode(),

@@ -20,8 +20,8 @@ import type {
   SettingsManager,
   ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
+import type { CompactionAuth } from "../../../agent-engine/session-compaction.js";
 import { convertToLlm as convertSessionMessagesToLlm } from "../../../agent-engine/session-messages.js";
-import type { CompactionAuth } from "../../../agent-engine/session.js";
 import type {
   AgentLoopConfig,
   AgentMessage,

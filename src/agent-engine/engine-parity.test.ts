@@ -95,6 +95,24 @@ function systemPromptOf(artifacts: ScenarioArtifacts, requestIndex = 0): string 
   return wireMessages(artifacts.requests[requestIndex]?.body)[0]?.content ?? "";
 }
 
+/** The entry of the first message whose text is `text`. */
+function messageEntryId(artifacts: ScenarioArtifacts, text: string): string | undefined {
+  const entry = artifacts.sessionEntries.find((candidate) => {
+    if (candidate.type !== "message") {
+      return false;
+    }
+    const content = asRecord(candidate.message).content;
+    return (
+      Array.isArray(content) &&
+      content.some((block: unknown) => {
+        const record = asRecord(block);
+        return record.type === "text" && record.text === text;
+      })
+    );
+  });
+  return typeof entry?.id === "string" ? entry.id : undefined;
+}
+
 /** Asserts the first message is KaijiBot's system prompt (acceptance §8, P1). */
 function expectKaijiBotSystemPrompt(artifacts: ScenarioArtifacts): void {
   const system = systemPromptOf(artifacts);
@@ -1038,6 +1056,98 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
       ]);
     },
   );
+
+  it(
+    "S17: the compaction safeguard summarizes instead of the engine",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const artifacts = await run(engine, "s17", scenarios.safeguardCompaction());
+
+      // Five answers, a turn that asks for two summaries when it ends, an answer.
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 1, 1, 1, 1, 3, 1]);
+      expect(replyTexts(artifacts, 5)).toEqual(["Sixth answer"]);
+      const summaryRequests = artifacts.turns[5]?.requests.slice(1) ?? [];
+      for (const request of summaryRequests) {
+        expect(toolNames(request.body)).toEqual([]);
+        expect(request.response).toBe("sse");
+        expect(request.body.max_completion_tokens).toBe(4096);
+      }
+      const [historySummary, prefixSummary] = summaryRequests.map((request) =>
+        wireMessages(request.body),
+      );
+      // The safeguard's instructions, where the engine would send its own prompt
+      for (const messages of [historySummary, prefixSummary]) {
+        expect(messages[0]?.content).toMatch(/^You are a context summarization assistant\./u);
+        expect(messages[1]?.content).toContain(
+          "Produce a compact, factual summary with these exact section headings:\n## Decisions\n## Open TODOs\n## Constraints/Rules\n## Pending user asks\n## Exact identifiers",
+        );
+        expect(messages[1]?.content).toContain(
+          "Preserve all opaque identifiers exactly as written",
+        );
+      }
+      // The cut point is the long reply. Of the history before it, the three
+      // latest exchanges are kept verbatim and the first is summarized; the long
+      // reply is the prefix of the turn that was split.
+      expect(historySummary[1]?.content).toContain(
+        "<conversation>\n[User]: first question\n\n[Assistant]: First answer\n</conversation>",
+      );
+      expect(historySummary[1]?.content).not.toContain("second question");
+      expect(prefixSummary[1]?.content).toContain(
+        "<conversation>\n[User]: fifth question\n</conversation>",
+      );
+      expect(prefixSummary[1]?.content).toContain(
+        "This summary covers the prefix of a split turn.",
+      );
+
+      const compaction = sessionEntry(artifacts, "compaction");
+      expect(compaction).toMatchObject({
+        summary: [
+          scenarios.SAFEGUARD_SUMMARY_REPLY,
+          "",
+          "**Turn Context (split turn):**",
+          "",
+          scenarios.SAFEGUARD_SUMMARY_REPLY,
+          "",
+          "## Recent turns preserved verbatim",
+          "- User: second question",
+          "- Assistant: Second answer",
+          "- User: third question",
+          "- Assistant: Third answer",
+          "- User: fourth question",
+          "- Assistant: Fourth answer",
+        ].join("\n"),
+        firstKeptEntryId: messageEntryId(artifacts, scenarios.SAFEGUARD_LONG_REPLY),
+        tokensBefore: 32_100,
+        fromHook: true,
+        details: { readFiles: [], modifiedFiles: [] },
+      });
+
+      // The conversation continues from the summary: the preserved exchanges are
+      // gone from the context, the long reply and what followed it stay.
+      const lastRequest = wireMessages(artifacts.requests.at(-1)?.body);
+      expect(lastRequest.map((message) => message.role)).toEqual([
+        "system",
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+        "user",
+      ]);
+      expect(lastRequest[1]?.content).toContain(
+        "The conversation history before this point was compacted into the following summary",
+      );
+      expect(lastRequest[1]?.content).toContain(`<summary>\n${compaction.summary}\n</summary>`);
+      expect(lastRequest[2]?.content).toBe(scenarios.SAFEGUARD_LONG_REPLY);
+      expect(lastRequest.slice(3).map((message) => [message.role, message.content])).toEqual([
+        ["user", "sixth question"],
+        ["assistant", "Sixth answer"],
+        ["user", "seventh question"],
+      ]);
+      expect(replyTexts(artifacts, 6)).toEqual(["Seventh answer"]);
+      // The engine's own compaction is not counted, on either engine (F13).
+      expect(agentMetaOf(artifacts, 5).compactionCount).toBeUndefined();
+    },
+  );
 });
 
 /**
@@ -1127,6 +1237,7 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
   ["s13", scenarios.sessionsYield, [...PARITY_DEFAULT_ALLOWED_TOOLS, "sessions_yield"]],
   ["s14", scenarios.missingApiKey, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
   ["s15", scenarios.prefixStability, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
+  ["s17", scenarios.safeguardCompaction, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
 ];
 
 /**
@@ -1134,6 +1245,8 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
  * same requests, replies, events, run results and session content. The blocks
  * above assert the pi expectations for both engines; this adds a direct
  * comparison, so anything the explicit expectations do not cover is caught too.
+ * Compaction is covered twice: by the engine's own summary (S10) and by the
+ * compaction safeguard (S17).
  *
  * It lives in this file on purpose. vitest runs test files in parallel workers,
  * and two workers running real turns at once slowed every scenario from under a
