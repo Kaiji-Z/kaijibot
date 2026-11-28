@@ -1,5 +1,5 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { LoopSession } from "../../agent-engine/types.js";
 import type { MemoryCitationsMode } from "../../config/types.memory.js";
 import type { ResolvedTimeFormat } from "../date-time.js";
 import type { EmbeddedContextFile } from "../pi-embedded-helpers.js";
@@ -95,11 +95,16 @@ export function createSystemPromptOverride(
 }
 
 export function applySystemPromptOverrideToSession(
-  session: AgentSession,
+  session: LoopSession,
   override: string | ((defaultPrompt?: string) => string),
 ) {
   const prompt = typeof override === "function" ? override() : override.trim();
   session.agent.state.systemPrompt = prompt;
+  if (session.setBaseSystemPrompt) {
+    session.setBaseSystemPrompt(prompt);
+    return;
+  }
+  // pi's AgentSession rebuilds its prompt from private fields; pin them.
   const mutableSession = session as unknown as {
     _baseSystemPrompt?: string;
     _rebuildSystemPrompt?: (toolNames: string[]) => string;

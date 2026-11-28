@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionStore } from "../../agent-engine/types.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
   sanitizeProviderReplayHistoryWithPlugin,
@@ -298,7 +298,7 @@ function ensureAssistantUsageSnapshots(messages: AgentMessage[]): AgentMessage[]
 }
 
 function createProviderReplaySessionState(
-  sessionManager: SessionManager,
+  sessionManager: SessionStore,
 ): ProviderReplaySessionState {
   return {
     getCustomEntries() {
@@ -333,7 +333,7 @@ function createProviderReplaySessionState(
   };
 }
 
-function readLastModelSnapshot(sessionManager: SessionManager): ModelSnapshotEntry | null {
+function readLastModelSnapshot(sessionManager: SessionStore): ModelSnapshotEntry | null {
   try {
     const entries = sessionManager.getEntries();
     for (let i = entries.length - 1; i >= 0; i -= 1) {
@@ -352,7 +352,7 @@ function readLastModelSnapshot(sessionManager: SessionManager): ModelSnapshotEnt
   return null;
 }
 
-function appendModelSnapshot(sessionManager: SessionManager, data: ModelSnapshotEntry): void {
+function appendModelSnapshot(sessionManager: SessionStore, data: ModelSnapshotEntry): void {
   try {
     sessionManager.appendCustomEntry(MODEL_SNAPSHOT_CUSTOM_TYPE, data);
   } catch {
@@ -396,7 +396,7 @@ export async function sanitizeSessionHistory(params: {
   workspaceDir?: string;
   env?: NodeJS.ProcessEnv;
   model?: ProviderRuntimeModel;
-  sessionManager: SessionManager;
+  sessionManager: SessionStore;
   sessionId: string;
   policy?: TranscriptPolicy;
 }): Promise<AgentMessage[]> {

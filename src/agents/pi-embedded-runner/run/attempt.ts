@@ -6,6 +6,9 @@ import {
   DefaultResourceLoader,
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
+import { SessionManager as EngineSessionManager } from "../../../agent-engine/session-store.js";
+import { createEngineSession } from "../../../agent-engine/session.js";
+import type { LoopSession } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
 import { formatErrorMessage } from "../../../infra/errors.js";
@@ -86,7 +89,10 @@ import { registerProviderStreamForModel } from "../../provider-stream.js";
 import { resolveSandboxContext } from "../../sandbox.js";
 import { resolveSandboxRuntimeStatus } from "../../sandbox/runtime-status.js";
 import { repairSessionFileIfNeeded } from "../../session-file-repair.js";
-import { guardSessionManager } from "../../session-tool-result-guard-wrapper.js";
+import {
+  guardSessionManager,
+  type GuardedSessionManager,
+} from "../../session-tool-result-guard-wrapper.js";
 import { sanitizeToolUseResultPairing } from "../../session-transcript-repair.js";
 import {
   acquireSessionWriteLock,
@@ -214,6 +220,11 @@ import { detectAndLoadPromptImages } from "./images.js";
 import { buildAttemptReplayMetadata } from "./incomplete-turn.js";
 import { resolveLlmIdleTimeoutMs, streamWithIdleTimeout } from "./llm-idle-timeout.js";
 import {
+  createNativeConvertToLlm,
+  createNativeSessionStreamFn,
+  resolveNativeSessionTools,
+} from "./native-session.js";
+import {
   PREEMPTIVE_OVERFLOW_ERROR_TEXT,
   shouldPreemptivelyCompactBeforePrompt,
 } from "./preemptive-compaction.js";
@@ -319,6 +330,17 @@ function summarizeSessionContext(messages: AgentMessage[]): {
     totalImageBlocks,
     maxMessageTextChars,
   };
+}
+
+/**
+ * pi's extensions and its agent session run only on pi's own store class. The
+ * native engine never reaches those callers; this fails loudly if it ever does.
+ */
+function asPiSessionStore(store: GuardedSessionManager): SessionManager {
+  if (!(store instanceof SessionManager)) {
+    throw new Error("The pi engine requires pi's SessionManager as its session store.");
+  }
+  return store;
 }
 
 export async function runEmbeddedAttempt(
@@ -792,9 +814,12 @@ export async function runEmbeddedAttempt(
     const systemPromptOverride = createSystemPromptOverride(appendPrompt);
     let systemPromptText = systemPromptOverride();
 
-    let sessionManager: ReturnType<typeof guardSessionManager> | undefined;
-    let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
+    let sessionManager: GuardedSessionManager | undefined;
+    let session: LoopSession | undefined;
     let removeToolResultContextGuard: (() => void) | undefined;
+    // KaijiBot's own loop instead of pi's (`agents.defaults.nativeLoop`).
+    const nativeLoop = params.engine === "native";
+    const SessionStoreManager = nativeLoop ? EngineSessionManager : SessionManager;
     try {
       const transcriptPolicy = resolveTranscriptPolicy({
         modelApi: params.model?.api,
@@ -807,7 +832,7 @@ export async function runEmbeddedAttempt(
       });
 
       if (params.transient) {
-        sessionManager = guardSessionManager(SessionManager.inMemory(), {
+        sessionManager = guardSessionManager(SessionStoreManager.inMemory(), {
           agentId: sessionAgentId,
           sessionKey: params.sessionKey,
           inputProvenance: params.inputProvenance,
@@ -825,7 +850,7 @@ export async function runEmbeddedAttempt(
           .catch(() => false);
 
         await prewarmSessionFile(params.sessionFile);
-        sessionManager = guardSessionManager(SessionManager.open(params.sessionFile), {
+        sessionManager = guardSessionManager(SessionStoreManager.open(params.sessionFile), {
           agentId: sessionAgentId,
           sessionKey: params.sessionKey,
           inputProvenance: params.inputProvenance,
@@ -880,24 +905,28 @@ export async function runEmbeddedAttempt(
 
       // Sets compaction/pruning runtime state and returns extension factories
       // that must be passed to the resource loader for the safeguard to be active.
-      const extensionFactories = buildEmbeddedExtensionFactories({
-        cfg: params.config,
-        sessionManager,
-        provider: params.provider,
-        modelId: params.modelId,
-        model: params.model,
-      });
-      // Only create an explicit resource loader when there are extension factories
-      // to register; otherwise let createAgentSession use its built-in default.
+      // pi extensions only run inside pi's session; the native loop gets compaction
+      // and pruning with milestone 2.
       let resourceLoader: DefaultResourceLoader | undefined;
-      if (extensionFactories.length > 0) {
-        resourceLoader = new DefaultResourceLoader({
-          cwd: resolvedWorkspace,
-          agentDir,
-          settingsManager,
-          extensionFactories,
+      if (!nativeLoop) {
+        const extensionFactories = buildEmbeddedExtensionFactories({
+          cfg: params.config,
+          sessionManager: asPiSessionStore(sessionManager),
+          provider: params.provider,
+          modelId: params.modelId,
+          model: params.model,
         });
-        await resourceLoader.reload();
+        // Only create an explicit resource loader when there are extension factories
+        // to register; otherwise let createAgentSession use its built-in default.
+        if (extensionFactories.length > 0) {
+          resourceLoader = new DefaultResourceLoader({
+            cwd: resolvedWorkspace,
+            agentDir,
+            settingsManager,
+            extensionFactories,
+          });
+          await resourceLoader.reload();
+        }
       }
 
       // Get hook runner early so it's available when creating tools
@@ -932,19 +961,39 @@ export async function runEmbeddedAttempt(
 
       const allCustomTools = [...customTools, ...clientToolDefs];
 
-      ({ session } = await createAgentSession({
-        cwd: resolvedWorkspace,
-        agentDir,
-        authStorage: params.authStorage,
-        modelRegistry: params.modelRegistry,
-        model: params.model,
-        thinkingLevel: mapThinkingLevel(params.thinkLevel),
-        tools: resolveSessionToolsParam(builtInTools),
-        customTools: allCustomTools,
-        sessionManager,
-        settingsManager,
-        resourceLoader,
-      }));
+      if (nativeLoop) {
+        session = createEngineSession({
+          model: params.model,
+          thinkingLevel: mapThinkingLevel(params.thinkLevel),
+          tools: resolveNativeSessionTools(allCustomTools),
+          sessionManager,
+          streamFn: createNativeSessionStreamFn({
+            modelRegistry: params.modelRegistry,
+            settingsManager,
+          }),
+          convertToLlm: createNativeConvertToLlm(settingsManager),
+          retry: settingsManager.getRetrySettings(),
+          steeringMode: settingsManager.getSteeringMode(),
+          followUpMode: settingsManager.getFollowUpMode(),
+          transport: settingsManager.getTransport(),
+          thinkingBudgets: settingsManager.getThinkingBudgets(),
+          maxRetryDelayMs: settingsManager.getProviderRetrySettings().maxRetryDelayMs,
+        });
+      } else {
+        ({ session } = await createAgentSession({
+          cwd: resolvedWorkspace,
+          agentDir,
+          authStorage: params.authStorage,
+          modelRegistry: params.modelRegistry,
+          model: params.model,
+          thinkingLevel: mapThinkingLevel(params.thinkLevel),
+          tools: resolveSessionToolsParam(builtInTools),
+          customTools: allCustomTools,
+          sessionManager: asPiSessionStore(sessionManager),
+          settingsManager,
+          resourceLoader,
+        }));
+      }
       applySystemPromptOverrideToSession(session, systemPromptText);
       if (!session) {
         throw new Error("Embedded agent session missing");

@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { TextContent } from "@earendil-works/pi-ai";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionStore } from "../../agent-engine/types.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { emitSessionTranscriptUpdate } from "../../sessions/transcript-events.js";
 import { normalizeLowercaseStringOrEmpty } from "../../shared/string-coerce.js";
@@ -524,7 +525,7 @@ export function estimateToolResultReductionPotential(params: {
 }
 
 function truncateOversizedToolResultsInExistingSessionManager(params: {
-  sessionManager: SessionManager;
+  sessionManager: SessionStore;
   contextWindowTokens: number;
   sessionFile?: string;
   sessionId?: string;
@@ -575,7 +576,7 @@ function truncateOversizedToolResultsInExistingSessionManager(params: {
 }
 
 export function truncateOversizedToolResultsInSessionManager(params: {
-  sessionManager: SessionManager;
+  sessionManager: SessionStore;
   contextWindowTokens: number;
   sessionFile?: string;
   sessionId?: string;

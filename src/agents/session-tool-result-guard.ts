@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionStore } from "../agent-engine/types.js";
 import type {
   PluginHookBeforeMessageWriteEvent,
   PluginHookBeforeMessageWriteResult,
@@ -65,7 +65,7 @@ function normalizePersistedToolResultName(
 export { getRawSessionAppendMessage };
 
 export function installSessionToolResultGuard(
-  sessionManager: SessionManager,
+  sessionManager: SessionStore,
   opts?: {
     /** Optional session key for transcript update broadcasts. */
     sessionKey?: string;
@@ -260,7 +260,7 @@ export function installSessionToolResultGuard(
   };
 
   // Monkey-patch appendMessage with our guarded version.
-  sessionManager.appendMessage = guardedAppend as SessionManager["appendMessage"];
+  sessionManager.appendMessage = guardedAppend as SessionStore["appendMessage"];
 
   return {
     flushPendingToolResults,

@@ -1,5 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionEntry, SessionStore } from "../../agent-engine/types.js";
 import type {
   TranscriptRewriteReplacement,
   TranscriptRewriteRequest,
@@ -11,8 +12,7 @@ import { getRawSessionAppendMessage } from "../session-raw-append-message.js";
 import { acquireSessionWriteLock } from "../session-write-lock.js";
 import { log } from "./logger.js";
 
-type SessionManagerLike = ReturnType<typeof SessionManager.open>;
-type SessionBranchEntry = ReturnType<SessionManagerLike["getBranch"]>[number];
+type SessionBranchEntry = SessionEntry;
 
 function estimateMessageBytes(message: AgentMessage): number {
   return Buffer.byteLength(JSON.stringify(message), "utf8");
@@ -29,10 +29,10 @@ function remapEntryId(
 }
 
 function appendBranchEntry(params: {
-  sessionManager: SessionManagerLike;
+  sessionManager: SessionStore;
   entry: SessionBranchEntry;
   rewrittenEntryIds: ReadonlyMap<string, string>;
-  appendMessage: SessionManagerLike["appendMessage"];
+  appendMessage: SessionStore["appendMessage"];
 }): string {
   const { sessionManager, entry, rewrittenEntryIds, appendMessage } = params;
   if (entry.type === "message") {
@@ -89,7 +89,7 @@ function appendBranchEntry(params: {
  * from the first rewritten message's parent and re-appending the suffix.
  */
 export function rewriteTranscriptEntriesInSessionManager(params: {
-  sessionManager: SessionManagerLike;
+  sessionManager: SessionStore;
   replacements: TranscriptRewriteReplacement[];
 }): TranscriptRewriteResult {
   const replacementsById = new Map(
@@ -177,7 +177,7 @@ export function rewriteTranscriptEntriesInSessionManager(params: {
             rewrittenEntryIds,
             appendMessage,
           })
-        : appendMessage(replacement as Parameters<typeof params.sessionManager.appendMessage>[0]);
+        : appendMessage(replacement as Parameters<typeof appendMessage>[0]);
     rewrittenEntryIds.set(entry.id, newEntryId);
   }
 

@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionStore } from "../agent-engine/types.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import {
   applyInputProvenanceToUserMessage,
@@ -7,19 +7,24 @@ import {
 } from "../sessions/input-provenance.js";
 import { installSessionToolResultGuard } from "./session-tool-result-guard.js";
 
-export type GuardedSessionManager = SessionManager & {
+/** Teardown helpers the tool-result guard adds to a session store. */
+export type SessionStoreGuardExtras = {
   /** Flush any synthetic tool results for pending tool calls. Idempotent. */
   flushPendingToolResults?: () => void;
   /** Clear pending tool calls without persisting synthetic tool results. Idempotent. */
   clearPendingToolResults?: () => void;
 };
 
+/** A session store of either loop with the tool-result guard installed. */
+export type GuardedSessionManager = SessionStore & SessionStoreGuardExtras;
+
 /**
  * Apply the tool-result guard to a SessionManager exactly once and expose
- * a flush method on the instance for easy teardown handling.
+ * a flush method on the instance for easy teardown handling. The store keeps
+ * its own type, so a pi `SessionManager` stays usable where pi's class is required.
  */
-export function guardSessionManager(
-  sessionManager: SessionManager,
+export function guardSessionManager<T extends SessionStore>(
+  sessionManager: T,
   opts?: {
     agentId?: string;
     sessionKey?: string;
@@ -27,14 +32,15 @@ export function guardSessionManager(
     allowSyntheticToolResults?: boolean;
     allowedToolNames?: Iterable<string>;
   },
-): GuardedSessionManager {
-  if (typeof (sessionManager as GuardedSessionManager).flushPendingToolResults === "function") {
-    return sessionManager as GuardedSessionManager;
+): T & SessionStoreGuardExtras {
+  const guarded = sessionManager as T & SessionStoreGuardExtras;
+  if (typeof guarded.flushPendingToolResults === "function") {
+    return guarded;
   }
 
   const hookRunner = getGlobalHookRunner();
   const beforeMessageWrite = hookRunner?.hasHooks("before_message_write")
-    ? (event: { message: import("@earendil-works/pi-agent-core").AgentMessage }) => {
+    ? (event: { message: AgentMessage }) => {
         return hookRunner.runBeforeMessageWrite(event, {
           agentId: opts?.agentId,
           sessionKey: opts?.sessionKey,
@@ -74,7 +80,7 @@ export function guardSessionManager(
     allowedToolNames: opts?.allowedToolNames,
     beforeMessageWriteHook: beforeMessageWrite,
   });
-  (sessionManager as GuardedSessionManager).flushPendingToolResults = guard.flushPendingToolResults;
-  (sessionManager as GuardedSessionManager).clearPendingToolResults = guard.clearPendingToolResults;
-  return sessionManager as GuardedSessionManager;
+  guarded.flushPendingToolResults = guard.flushPendingToolResults;
+  guarded.clearPendingToolResults = guard.clearPendingToolResults;
+  return guarded;
 }

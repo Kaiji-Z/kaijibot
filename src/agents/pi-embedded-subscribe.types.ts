@@ -1,4 +1,4 @@
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { LoopSession } from "../agent-engine/types.js";
 import type { ReasoningLevel, VerboseLevel } from "../auto-reply/thinking.js";
 import type { ReplyPayload } from "../auto-reply/types.js";
 import type { KaijiBotConfig } from "../config/types.kaijibot.js";
@@ -9,8 +9,14 @@ import type { BlockReplyPayload } from "./pi-embedded-payloads.js";
 
 export type ToolResultFormat = "markdown" | "plain";
 
+/** What the subscription layer needs from a session; the session of either loop satisfies it. */
+export type SubscribableSession = Pick<
+  LoopSession,
+  "subscribe" | "isCompacting" | "abortCompaction" | "messages" | "sessionFile"
+>;
+
 export type SubscribeEmbeddedPiSessionParams = {
-  session: AgentSession;
+  session: SubscribableSession;
   runId: string;
   hookRunner?: HookRunner;
   verboseLevel?: VerboseLevel;
