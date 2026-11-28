@@ -140,10 +140,16 @@ pnpm test src/agent-engine            # engine unit tests + parity suite on both
 KAIJIBOT_PARITY_ENGINES=pi pnpm test src/agent-engine             # the frozen pi baseline only
 KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine       # write every scenario's raw artifacts
 node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop
+node scripts/check-loop-layer-usage.mjs --list   # what still depends on the two loop-layer packages
 ```
 
 The first real turn in a process pays a ~40 s warm-up (the plugin SDK alias is
 transpiled through jiti); it runs in `beforeAll`.
+
+`scripts/check-loop-layer-usage.mjs` also runs at the end of `pnpm check`. It
+counts where the repo still uses `@earendil-works/pi-agent-core` and
+`@earendil-works/pi-coding-agent`; each count has a limit and the limits only go
+down as the milestones remove the packages.
 
 To try the loop on a real model without touching production, set
 `agents.defaults.nativeLoop: true` in a **copy** of the state directory and point
