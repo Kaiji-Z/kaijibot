@@ -397,3 +397,19 @@ undefined` and `CompactionPreparation.previousSummary: string | undefined`
   (`src/agents/skills/local-loader.ts`) sets `source`, and no skill object of
   pi's reaches KaijiBot's `Skill`-typed code, so the engine's `Skill` keeps
   `source` required, as this repo's effective type had it.
+- The loop vocabulary outside `src/` (2026-11-29, M4): 30 files of the bundled
+  provider extensions took `StreamFn` and `AgentToolResult` from pi-agent-core,
+  and two provider tests typed their fake registry as pi's `ModelRegistry`
+  class. They are written against the engine's types now — the extensions
+  through `kaijibot/plugin-sdk/agent-harness-runtime`, since an extension does
+  not import `src/` — and the fakes are typed as the registry a provider
+  plugin is handed
+  (`ProviderResolveDynamicModelContext["modelRegistry"]` from
+  `kaijibot/plugin-sdk/plugin-entry`), which pi's class satisfies. The emitted
+  JavaScript did not change in 31 of the 32 changed TypeScript files. The one
+  that differs is the OpenRouter live test, which builds the engine's
+  `AuthStorage` and `ModelRegistry` instead of pi's; the registry is only
+  passed through to the plugin's `resolveDynamicModel`, and the part of that
+  test before the network call gives the same answers with either registry.
+  The SDK API baseline did not move: it locks 25 entrypoints, and
+  `agent-harness-runtime` is not one of them.

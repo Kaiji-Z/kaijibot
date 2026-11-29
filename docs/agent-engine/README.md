@@ -31,7 +31,7 @@
 | Session / SDK         | `@earendil-works/pi-coding-agent` | same: session store, tool adapter, settings, compaction, auth storage and model registry are ported, and the compaction safeguard runs through a hook; the file tools are ported too and serve both engines (M3); other extensions are not |
 | Terminal UI           | `@earendil-works/pi-tui`          | stays (not part of the loop)                                                                                                                                                                                                               |
 
-**Where to import the loop's types from.** `src/` takes `AgentMessage`, `StreamFn`, `AgentTool`, `AgentToolResult`, `AgentToolUpdateCallback` and `AgentEvent` from `src/agent-engine/types.ts`, not from `@earendil-works/pi-agent-core` (since M4). The engine's `AgentMessage` is the same union pi-agent-core has in this repo — pi-ai's LLM messages plus the four session-level messages pi-coding-agent adds: bash executions, extension notes, compaction and branch summaries — and `type-compat.ts` fails to compile when either side changes a member. `node scripts/check-loop-layer-usage.mjs --list` names the files that still mention either loop-layer package.
+**Where to import the loop's types from.** `src/` takes `AgentMessage`, `StreamFn`, `AgentTool`, `AgentToolResult`, `AgentToolUpdateCallback` and `AgentEvent` from `src/agent-engine/types.ts`, not from `@earendil-works/pi-agent-core` (since M4). Extensions take the same names from `kaijibot/plugin-sdk/agent-harness-runtime`, which re-exports them; an extension does not import `src/` directly. The engine's `AgentMessage` is the same union pi-agent-core has in this repo — pi-ai's LLM messages plus the four session-level messages pi-coding-agent adds: bash executions, extension notes, compaction and branch summaries — and `type-compat.ts` fails to compile when either side changes a member. `node scripts/check-loop-layer-usage.mjs --list` names the files that still mention either loop-layer package.
 
 **The bundled hooks and the skills have engine types of their own.** The hooks
 in `src/agents/pi-hooks/` take `ExtensionAPI`, `ExtensionContext`,
@@ -340,14 +340,16 @@ gateway.
   provider attribution headers** (OpenRouter, NVIDIA NIM, Cloudflare, opencode)
   exactly as pi does; whose identity the native loop should report is an open
   decision.
-- **M4 / M5 — removal.** In progress. `src/` no longer takes types from
-  either loop-layer package outside its tests: the loop vocabulary comes from
-  the engine (`types.ts`), and so do the bundled hooks' extension types and the
-  tool definition (`extensions.ts`) and the skill type (`skills.ts`). The
-  files outside the pi path that still mention either package fell from 152 to
-  53: what remains is tests that drive pi's own classes, and the extensions.
-  Next: extensions onto SDK types, then the two loop-layer packages leave the
-  dependency tree and the flag's default flips.
+- **M4 / M5 — removal.** In progress. Outside its tests, neither `src/` nor the
+  extensions take types from either loop-layer package: the loop vocabulary
+  comes from the engine (`types.ts`) — through
+  `kaijibot/plugin-sdk/agent-harness-runtime` for extensions — and so do the
+  bundled hooks' extension types and the tool definition (`extensions.ts`) and
+  the skill type (`skills.ts`). The files outside the pi path that still
+  mention either package fell from 152 to 22: tests and test helpers in `src/`
+  that drive pi's own classes or are compared with them. Next: those tests,
+  then the two loop-layer packages leave the dependency tree and the flag's
+  default flips.
 
 ## Provenance
 
