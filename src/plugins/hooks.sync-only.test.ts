@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { describe, expect, it, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import { createHookRunner, type HookRunnerLogger } from "./hooks.js";
 import { createMockPluginRegistry } from "./hooks.test-helpers.js";
 

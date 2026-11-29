@@ -1,5 +1,5 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Api, Model } from "@earendil-works/pi-ai";
+import type { StreamFn } from "../agent-engine/types.js";
 import { createAnthropicMessagesTransportStreamFn } from "./anthropic-transport-stream.js";
 import { createGoogleGenerativeAiTransportStreamFn } from "./google-transport-stream.js";
 import {

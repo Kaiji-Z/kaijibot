@@ -15,6 +15,7 @@ import type {
   AgentEvent as PiAgentEvent,
   AgentLoopConfig as PiAgentLoopConfig,
   AgentLoopTurnUpdate as PiAgentLoopTurnUpdate,
+  AgentMessage as PiAgentMessage,
   AgentState as PiAgentState,
   AgentTool as PiAgentTool,
   AgentToolCall as PiAgentToolCall,
@@ -54,6 +55,7 @@ import type {
   AgentEvent,
   AgentLoopConfig,
   AgentLoopTurnUpdate,
+  AgentMessage,
   AgentState,
   AgentTool,
   AgentToolCall,
@@ -99,6 +101,12 @@ type Assert<Check extends true> = Check;
 
 // ── Loop vocabulary ─────────────────────────────────────────────────────────
 
+/**
+ * The transcript message is a union, and the engine now declares its
+ * session-level members itself (`CustomAgentMessages` in `types.ts`): both
+ * unions have to carry the same members, in either direction.
+ */
+export type AgentMessageMatchesPi = Assert<MutuallyAssignable<AgentMessage, PiAgentMessage>>;
 export type StreamFnMatchesPi = Assert<MutuallyAssignable<StreamFn, PiStreamFn>>;
 export type ToolExecutionModeMatchesPi = Assert<
   MutuallyAssignable<ToolExecutionMode, PiToolExecutionMode>

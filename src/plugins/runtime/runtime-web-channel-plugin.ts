@@ -1,5 +1,5 @@
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import { createJiti } from "jiti";
+import type { AgentToolResult } from "../../agent-engine/types.js";
 import type { ChannelAgentTool } from "../../channels/plugins/types.core.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {

@@ -1,5 +1,5 @@
-import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
+import type { AgentTool, AgentToolResult } from "../../agent-engine/types.js";
 
 export function createStubTool(name: string): AgentTool {
   return {

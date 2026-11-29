@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { expect, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import type { TranscriptPolicy } from "./transcript-policy.js";
 
 export type SessionEntry = { type: string; customType: string; data: unknown };

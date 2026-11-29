@@ -5,8 +5,9 @@
 // Limits only go down. `sessionManagerOutsideRunner` reached 0 in M2 (the gateway,
 // commands and memory read and write sessions through the engine's store);
 // `valueImportsOutsideRunner` reached 0 in M3 (model discovery builds the
-// engine's registry and auth storage); M4 takes importingFilesOutsidePiPath and
-// mockingTestFiles.
+// engine's registry and auth storage); `importingFilesOutsidePiPath` fell from
+// 165 to 67 when `src/` took the loop vocabulary from the engine's `types.ts`
+// (M4); M4 takes it and `mockingTestFiles` the rest of the way.
 
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
@@ -14,12 +15,13 @@ import { collectUsage, summarizeUsage } from "./lib/loop-layer-usage.mjs";
 import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 
 // sessionManagerOutsideRunner and valueImportsOutsideRunner: measured
-// 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; the others: baseline limits
-// until their milestone (source files; `dist/` is not scanned).
+// 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; importingFilesOutsidePiPath:
+// measured 2026-11-29 in M4; mockingTestFiles: baseline limit until its
+// milestone (source files; `dist/` is not scanned).
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 0,
-  importingFilesOutsidePiPath: 165,
+  importingFilesOutsidePiPath: 67,
   mockingTestFiles: 9,
 };
 

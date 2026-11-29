@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import {
   onSessionTranscriptUpdate,
   type SessionTranscriptUpdate,

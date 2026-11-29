@@ -1,6 +1,6 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentTool } from "../agent-engine/types.js";
 
 const mocks = vi.hoisted(() => ({
   logDebug: vi.fn(),

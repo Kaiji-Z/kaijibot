@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "../../agent-engine/types.js";
 
 type OpenAIThinkingBlock = {
   type?: unknown;

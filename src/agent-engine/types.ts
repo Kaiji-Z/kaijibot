@@ -12,12 +12,15 @@
  *    `SessionStore`). They name only what the runner uses, so the pi engine
  *    and the in-house engine both satisfy them and the runner branches once,
  *    where the session is created.
+ * 3. The transcript message, `AgentMessage`: an LLM message or one of the
+ *    session-level messages below. It, too, is the same union as
+ *    pi-agent-core's here.
  *
  * Message types come from `@earendil-works/pi-ai`, which stays: it is the
- * transport layer, not the loop.
+ * transport layer, not the loop. Nothing in this file comes from the two
+ * loop-layer packages; `type-compat.ts` is the one place that compares.
  */
 
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
   Api,
   AssistantMessage,
@@ -35,8 +38,31 @@ import type {
   streamSimple,
 } from "@earendil-works/pi-ai";
 import type { Static, TSchema } from "typebox";
+import type {
+  BashExecutionMessage,
+  BranchSummaryMessage,
+  CompactionSummaryMessage,
+  CustomMessage,
+} from "./session-messages.js";
 
-export type { AgentMessage };
+// ── Messages ─────────────────────────────────────────────────────────────────
+
+/**
+ * Session-level messages that are not LLM messages: bash executions, notes an
+ * extension injects, and compaction and branch summaries. pi-agent-core names
+ * the same table `CustomAgentMessages` and pi-coding-agent fills it with these
+ * four; the engine declares the same ones, so the transcript type below is the
+ * same union on both sides (`type-compat.ts`).
+ */
+export interface CustomAgentMessages {
+  bashExecution: BashExecutionMessage;
+  custom: CustomMessage;
+  branchSummary: BranchSummaryMessage;
+  compactionSummary: CompactionSummaryMessage;
+}
+
+/** A transcript message: an LLM message or one of the session-level ones above. */
+export type AgentMessage = Message | CustomAgentMessages[keyof CustomAgentMessages];
 
 // ── Loop vocabulary ─────────────────────────────────────────────────────────
 

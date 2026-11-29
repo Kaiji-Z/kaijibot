@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type {
   AssistantMessage,
   AssistantMessageEvent,
@@ -7,6 +6,7 @@ import type {
   StopReason,
 } from "@earendil-works/pi-ai";
 import * as piAi from "@earendil-works/pi-ai";
+import type { StreamFn } from "../agent-engine/types.js";
 /**
  * OpenAI WebSocket StreamFn Integration
  *

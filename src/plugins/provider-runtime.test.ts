@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import type { ModelProviderConfig } from "../config/types.js";
 import {
   expectAugmentedCodexCatalog,

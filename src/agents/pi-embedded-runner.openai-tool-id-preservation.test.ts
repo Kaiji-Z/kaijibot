@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import {
   loadSanitizeSessionHistoryWithCleanMocks,
   makeInMemorySessionManager,

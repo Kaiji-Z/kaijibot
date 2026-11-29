@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { describe, it, expect } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import { sanitizeToolCallInputs } from "./session-transcript-repair.js";
 import { castAgentMessage, castAgentMessages } from "./test-helpers/agent-message-fixtures.js";
 

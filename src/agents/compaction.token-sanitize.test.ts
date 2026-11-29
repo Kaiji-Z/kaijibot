@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import { chunkMessagesByMaxTokens, splitMessagesByTokenShare } from "./compaction.js";
 import { estimateMessageTokens } from "./token-estimation.js";
 

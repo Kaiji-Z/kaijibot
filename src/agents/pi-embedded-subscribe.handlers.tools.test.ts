@@ -1,5 +1,5 @@
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
 import { describe, expect, it, vi } from "vitest";
+import type { AgentEvent } from "../agent-engine/types.js";
 import type { MessagingToolSend } from "./pi-embedded-messaging.js";
 import {
   handleToolExecutionEnd,

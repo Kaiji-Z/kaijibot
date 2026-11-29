@@ -1,7 +1,7 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { UserMessage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import type { CompactionGenerateSummary } from "./compaction.js";
 
 const { summarizeWithFallback } = await import("./compaction.js");

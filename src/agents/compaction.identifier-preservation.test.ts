@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentMessage } from "../agent-engine/types.js";
 import type { CompactionGenerateSummary } from "./compaction.js";
 
 type SummarizeInStagesInput = Parameters<typeof import("./compaction.js").summarizeInStages>[0];

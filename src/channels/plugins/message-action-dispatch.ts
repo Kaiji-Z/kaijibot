@@ -1,4 +1,4 @@
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
+import type { AgentToolResult } from "../../agent-engine/types.js";
 import { getChannelPlugin } from "./index.js";
 import type { ChannelMessageActionContext } from "./types.js";
 

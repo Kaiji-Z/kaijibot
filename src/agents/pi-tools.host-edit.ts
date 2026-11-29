@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import type { AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
+import type { AgentToolResult, AgentToolUpdateCallback } from "../agent-engine/types.js";
 import { getToolParamsRecord } from "./pi-tools.params.js";
 import type { AnyAgentTool } from "./pi-tools.types.js";
 
@@ -160,7 +160,7 @@ export function wrapEditToolWithRecovery(
       toolCallId: string,
       params: unknown,
       signal: AbortSignal | undefined,
-      onUpdate?: AgentToolUpdateCallback<unknown>,
+      onUpdate?: AgentToolUpdateCallback,
     ) => {
       const { pathParam, edits } = readEditToolParams(params);
       const absolutePath =

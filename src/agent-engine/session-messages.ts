@@ -40,12 +40,24 @@ export interface CompactionSummaryMessage {
   timestamp: number;
 }
 
+/** A `!` command's execution, kept in the transcript. */
+export interface BashExecutionMessage {
+  role: "bashExecution";
+  command: string;
+  output: string;
+  exitCode: number | undefined;
+  cancelled: boolean;
+  truncated: boolean;
+  fullOutputPath?: string;
+  timestamp: number;
+  /** If true, this message is excluded from LLM context (!! prefix) */
+  excludeFromContext?: boolean;
+}
+
 /** A user message made from prompt text. */
 export function createUserMessage(text: string): UserMessage {
   return { role: "user", content: text, timestamp: Date.now() };
 }
-
-type BashExecutionMessage = Extract<AgentMessage, { role: "bashExecution" }>;
 
 function toTimestampMs(value: number | string): number {
   return typeof value === "number" ? value : new Date(value).getTime();

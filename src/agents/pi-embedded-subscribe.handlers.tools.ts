@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
+import type { AgentEvent } from "../agent-engine/types.js";
 import type {
   AgentApprovalEventData,
   AgentCommandOutputEventData,

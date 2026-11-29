@@ -1,5 +1,5 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import { describe, expect, it } from "vitest";
+import type { StreamFn } from "../agent-engine/types.js";
 import {
   buildProviderStreamFamilyHooks,
   composeProviderStreamWrappers,

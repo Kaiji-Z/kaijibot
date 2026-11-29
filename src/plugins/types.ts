@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { Command } from "commander";
 import type { ModelRegistryLike } from "../agent-engine/model-registry.js";
+import type { AgentMessage, StreamFn } from "../agent-engine/types.js";
 import type {
   ApiKeyCredential,
   AuthProfileCredential,

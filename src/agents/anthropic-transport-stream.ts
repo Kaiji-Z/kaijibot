@@ -1,5 +1,4 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import {
   calculateCost,
   getEnvApiKey,
@@ -11,6 +10,7 @@ import {
   type ThinkingLevel,
 } from "@earendil-works/pi-ai";
 import { IsObject } from "typebox";
+import type { StreamFn } from "../agent-engine/types.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 import {
   applyAnthropicPayloadPolicyToParams,

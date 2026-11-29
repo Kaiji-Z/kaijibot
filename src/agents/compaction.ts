@@ -1,7 +1,7 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { generateSummary as engineGenerateSummary } from "../agent-engine/compaction.js";
 import { piAiStreamFn } from "../agent-engine/transport.js";
+import type { AgentMessage } from "../agent-engine/types.js";
 import type { AgentCompactionIdentifierPolicy } from "../config/types.agent-defaults.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { retryAsync } from "../infra/retry.js";
