@@ -6,11 +6,17 @@ import { PARITY_HOME_OPTIONS } from "./parity-home.js";
 describe("parity home options", () => {
   it("give every scenario a home path of the same length, across digits of the case number", async () => {
     const homes: string[] = [];
-    // More than ten, so that the case number gains a digit on the way.
+    // More than ten, so that the case number gains a digit on the way. The case
+    // number counts per prefix inside a worker, so the parity suite and this
+    // test would share one counter when both land in the same worker; this
+    // test keeps to a prefix of its own and starts at zero whichever file ran
+    // before it.
+    const prefix = `${PARITY_HOME_OPTIONS.prefix}home-`;
     for (let index = 0; index < 12; index += 1) {
       homes.push(
         await withTempHome(async (home) => home, {
           ...PARITY_HOME_OPTIONS,
+          prefix,
           skipSessionCleanup: true,
         }),
       );
