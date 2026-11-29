@@ -11,9 +11,9 @@ const mocks = vi.hoisted(() => ({
   operations: undefined as CapturedEditOperations | undefined,
 }));
 
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>(
-    "@earendil-works/pi-coding-agent",
+vi.mock("../agent-engine/tools/edit.js", async () => {
+  const actual = await vi.importActual<typeof import("../agent-engine/tools/edit.js")>(
+    "../agent-engine/tools/edit.js",
   );
   return {
     ...actual,

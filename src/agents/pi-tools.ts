@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { createCodingTools, createReadTool } from "@earendil-works/pi-coding-agent";
+import { createReadTool } from "../agent-engine/tools/read.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import type { ModelCompatConfig } from "../config/types.models.js";
 import type { ToolLoopDetectionConfig } from "../config/types.tools.js";
@@ -311,7 +311,6 @@ export function createKaijiBotCodingTools(options?: {
   /** Callback invoked when sessions_yield tool is called. */
   onYield?: (message: string) => Promise<void> | void;
 }): AnyAgentTool[] {
-  const execToolName = "exec";
   const sandbox = options?.sandbox?.enabled ? options.sandbox : undefined;
   const isMemoryFlushRun = options?.trigger === "memory";
   if (isMemoryFlushRun && !options?.memoryFlushWritePath) {
@@ -408,49 +407,36 @@ export function createKaijiBotCodingTools(options?: {
   }
   const imageSanitization = resolveImageSanitizationLimits(options?.config);
 
-  const base = (createCodingTools(workspaceRoot) as unknown as AnyAgentTool[]).flatMap((tool) => {
-    if (tool.name === "read") {
-      if (sandboxRoot) {
-        const sandboxed = createSandboxedReadTool({
-          root: sandboxRoot,
-          bridge: sandboxFsBridge!,
-          modelContextWindowTokens: options?.modelContextWindowTokens,
-          imageSanitization,
-        });
-        return [
-          workspaceOnly
-            ? wrapToolWorkspaceRootGuardWithOptions(sandboxed, sandboxRoot, {
-                containerWorkdir: sandbox.containerWorkdir,
-              })
-            : sandboxed,
-        ];
-      }
-      const freshReadTool = createReadTool(workspaceRoot) as unknown as AnyAgentTool;
-      const wrapped = createKaijiBotReadTool(freshReadTool, {
-        modelContextWindowTokens: options?.modelContextWindowTokens,
-        imageSanitization,
-      });
-      return [workspaceOnly ? wrapToolWorkspaceRootGuard(wrapped, workspaceRoot) : wrapped];
-    }
-    if (tool.name === "bash" || tool.name === execToolName) {
-      return [];
-    }
-    if (tool.name === "write") {
-      if (sandboxRoot) {
-        return [];
-      }
-      const wrapped = createHostWorkspaceWriteTool(workspaceRoot, { workspaceOnly });
-      return [workspaceOnly ? wrapToolWorkspaceRootGuard(wrapped, workspaceRoot) : wrapped];
-    }
-    if (tool.name === "edit") {
-      if (sandboxRoot) {
-        return [];
-      }
-      const wrapped = createHostWorkspaceEditTool(workspaceRoot, { workspaceOnly });
-      return [workspaceOnly ? wrapToolWorkspaceRootGuard(wrapped, workspaceRoot) : wrapped];
-    }
-    return [tool];
-  });
+  // pi's coding tools come as read, bash, edit and write. Bash is never offered
+  // here, a sandbox replaces edit and write with its own further down, and the
+  // tools that remain are the ported ones wrapped for KaijiBot.
+  const base: AnyAgentTool[] = [];
+  // The check above makes the two sandbox values travel together
+  if (sandboxRoot && sandboxFsBridge) {
+    const sandboxed = createSandboxedReadTool({
+      root: sandboxRoot,
+      bridge: sandboxFsBridge,
+      modelContextWindowTokens: options?.modelContextWindowTokens,
+      imageSanitization,
+    });
+    base.push(
+      workspaceOnly
+        ? wrapToolWorkspaceRootGuardWithOptions(sandboxed, sandboxRoot, {
+            containerWorkdir: sandbox.containerWorkdir,
+          })
+        : sandboxed,
+    );
+  } else {
+    const read = createKaijiBotReadTool(createReadTool(workspaceRoot) as unknown as AnyAgentTool, {
+      modelContextWindowTokens: options?.modelContextWindowTokens,
+      imageSanitization,
+    });
+    base.push(workspaceOnly ? wrapToolWorkspaceRootGuard(read, workspaceRoot) : read);
+    const edit = createHostWorkspaceEditTool(workspaceRoot, { workspaceOnly });
+    base.push(workspaceOnly ? wrapToolWorkspaceRootGuard(edit, workspaceRoot) : edit);
+    const write = createHostWorkspaceWriteTool(workspaceRoot, { workspaceOnly });
+    base.push(workspaceOnly ? wrapToolWorkspaceRootGuard(write, workspaceRoot) : write);
+  }
   const { cleanupMs: cleanupMsOverride, ...execDefaults } = options?.exec ?? {};
   const execTool = createExecTool({
     ...execDefaults,

@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
-import { createEditTool, createReadTool, createWriteTool } from "@earendil-works/pi-coding-agent";
+import { createEditTool } from "../agent-engine/tools/edit.js";
+import { createReadTool } from "../agent-engine/tools/read.js";
+import { createWriteTool } from "../agent-engine/tools/write.js";
 import {
   appendFileWithinRoot,
   SafeOpenError,

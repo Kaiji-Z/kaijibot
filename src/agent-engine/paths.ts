@@ -1,31 +1,68 @@
 /**
- * Path helpers of the session store, ported from pi-coding-agent 0.79.4
- * (`dist/utils/paths.js`, MIT License, Copyright Mario Zechner,
- * https://github.com/earendil-works/pi) so both engines resolve a session
- * path to the same absolute file.
+ * Path helpers of the session store and the file tools, ported from
+ * pi-coding-agent 0.79.4 (`dist/utils/paths.js`, MIT License, Copyright Mario
+ * Zechner, https://github.com/earendil-works/pi) so both engines resolve a
+ * session or file path to the same absolute file.
  */
 
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Expands a leading `~` and converts `file://` URLs; other inputs come back unchanged. */
-export function normalizePath(input: string): string {
-  const home = homedir();
-  if (input === "~") {
-    return home;
+/** Unicode space characters that `normalizeUnicodeSpaces` replaces with a regular space. */
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+
+export interface NormalizePathOptions {
+  /** Trim the whole input before anything else. */
+  trim?: boolean;
+  /** Replace Unicode space characters with a regular space. */
+  normalizeUnicodeSpaces?: boolean;
+  /** Drop a leading `@`. */
+  stripAtPrefix?: boolean;
+  /** Expand a leading `~`. On unless set to `false`. */
+  expandTilde?: boolean;
+  /** Home directory used for the expansion; the process home directory by default. */
+  homeDir?: string;
+}
+
+/**
+ * Expands a leading `~` and converts `file://` URLs; with the options it also
+ * trims, replaces Unicode spaces and drops a leading `@`. Other inputs come
+ * back unchanged.
+ */
+export function normalizePath(input: string, options?: NormalizePathOptions): string {
+  let normalized = options?.trim ? input.trim() : input;
+  if (options?.normalizeUnicodeSpaces) {
+    normalized = normalized.replace(UNICODE_SPACES, " ");
   }
-  if (input.startsWith("~/") || (process.platform === "win32" && input.startsWith("~\\"))) {
-    return join(home, input.slice(2));
+  if (options?.stripAtPrefix && normalized.startsWith("@")) {
+    normalized = normalized.slice(1);
   }
-  if (input.startsWith("file://")) {
-    return fileURLToPath(input);
+  if (options?.expandTilde ?? true) {
+    const home = options?.homeDir ?? homedir();
+    if (normalized === "~") {
+      return home;
+    }
+    if (
+      normalized.startsWith("~/") ||
+      (process.platform === "win32" && normalized.startsWith("~\\"))
+    ) {
+      return join(home, normalized.slice(2));
+    }
   }
-  return input;
+  if (normalized.startsWith("file://")) {
+    return fileURLToPath(normalized);
+  }
+  return normalized;
 }
 
 /** Resolves a path against `baseDir` (the process cwd by default). */
-export function resolvePath(input: string, baseDir = process.cwd()): string {
-  const normalized = normalizePath(input);
-  return isAbsolute(normalized) ? resolve(normalized) : resolve(normalizePath(baseDir), normalized);
+export function resolvePath(
+  input: string,
+  baseDir = process.cwd(),
+  options?: NormalizePathOptions,
+): string {
+  const normalized = normalizePath(input, options);
+  const normalizedBaseDir = normalizePath(baseDir);
+  return isAbsolute(normalized) ? resolve(normalized) : resolve(normalizedBaseDir, normalized);
 }

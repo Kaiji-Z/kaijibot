@@ -22,7 +22,8 @@ import {
  * preemptive compaction, S10d configured reserve ignored, S10e overflow
  * refusal on a fresh session), S11 pre-existing session file, S12
  * transient run, S13 sessions_yield, S14 missing API key, S15 request prefix
- * stability, S16 pi's built-in bash tool, S17 the compaction safeguard.
+ * stability, S16 pi's built-in bash tool, S17 the compaction safeguard, S18
+ * the file tools (write, edit, read).
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -676,5 +677,74 @@ export function safeguardCompaction(): ScenarioSpec {
       },
       { prompt: "seventh question", scripts: [textScript("Seventh answer")] },
     ],
+  };
+}
+
+// --- S18 --------------------------------------------------------------------
+
+export const FILE_TOOLS_ORIGINAL = "PARITY-NOTES first line\nreplace this line\nlast line\n";
+export const FILE_TOOLS_EDITED = "PARITY-NOTES first line\nPARITY-EDITED line\nlast line\n";
+export const FILE_TOOLS_REPLY = "The note reads: first line, PARITY-EDITED line, last line";
+
+export type FileToolsScenario = {
+  spec: ScenarioSpec;
+  /** Content of the file the model wrote and edited, read after the run; null when absent. */
+  state: { fileContent: string | null };
+};
+
+/**
+ * The ported `write`, `edit` and `read` tools in one turn: the model creates a
+ * file in a new directory, replaces one line of it and reads it back. The three
+ * tools replace pi's own built-ins of the same name, so pi adds only `bash`
+ * next to them (F1).
+ */
+export function fileToolsRoundTrip(): FileToolsScenario {
+  const state = { fileContent: null as string | null };
+  return {
+    state,
+    spec: {
+      configure: (config) => {
+        allowTools(config, "edit", "write");
+      },
+      turns: (paths) => {
+        const file = path.join(paths.workspaceDir, "notes", "todo.txt");
+        return [
+          {
+            prompt: "Create notes/todo.txt, fix its second line, then read it back",
+            scripts: [
+              toolCallScript([
+                {
+                  id: "call_write",
+                  name: "write",
+                  args: { path: file, content: FILE_TOOLS_ORIGINAL },
+                },
+              ]),
+              toolCallScript([
+                {
+                  id: "call_edit",
+                  name: "edit",
+                  args: {
+                    path: file,
+                    edits: [{ oldText: "replace this line", newText: "PARITY-EDITED line" }],
+                  },
+                },
+              ]),
+              toolCallScript([{ id: "call_read", name: "read", args: { path: file } }]),
+              textScript(FILE_TOOLS_REPLY),
+            ],
+          },
+        ];
+      },
+      afterRun: async (paths) => {
+        try {
+          state.fileContent = await fs.readFile(
+            path.join(paths.workspaceDir, "notes", "todo.txt"),
+            "utf8",
+          );
+        } catch {
+          state.fileContent = null;
+        }
+      },
+    },
   };
 }

@@ -1148,6 +1148,71 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
       expect(agentMetaOf(artifacts, 5).compactionCount).toBeUndefined();
     },
   );
+
+  it("S18: write, edit and read a file", { timeout: TEST_TIMEOUT_MS }, async () => {
+    const { spec, state } = scenarios.fileToolsRoundTrip();
+    const artifacts = await run(engine, "s18", spec);
+    const file = path.join(artifacts.paths.workspaceDir, "notes", "todo.txt");
+    const written = `Successfully wrote ${scenarios.FILE_TOOLS_ORIGINAL.length} bytes to ${file}`;
+    const replaced = `Successfully replaced 1 block(s) in ${file}.`;
+    const prompt = "Create notes/todo.txt, fix its second line, then read it back";
+
+    // Wire: KaijiBot's ported tools replace pi's built-ins of the same names,
+    // so only pi's `bash` is left next to them (F1).
+    expect(toolNames(artifacts.requests[0]?.body)).toEqual(
+      engine === "pi" ? ["read", "bash", "edit", "write"] : ["read", "edit", "write"],
+    );
+    expect(artifacts.requests).toHaveLength(4);
+    // The request that produces the final answer carries the three tool results.
+    const last = wireMessages(artifacts.requests[3]?.body);
+    expect(last.map((message) => message.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+      "tool",
+      "assistant",
+      "tool",
+    ]);
+    expect(
+      last.filter((message) => message.role === "tool").map((message) => message.content),
+    ).toEqual([written, replaced, scenarios.FILE_TOOLS_EDITED]);
+
+    // The tools did their work on disk.
+    expect(state.fileContent).toBe(scenarios.FILE_TOOLS_EDITED);
+
+    // Gateway-facing outcome and events.
+    expect(replyTexts(artifacts)).toEqual([scenarios.FILE_TOOLS_REPLY]);
+    expectCleanRun(artifacts);
+    expectLifecycle(artifacts);
+    expect(eventsOf(artifacts, 0, "tool")).toMatchObject([
+      { phase: "start", name: "write", toolCallId: "call_write" },
+      { phase: "result", name: "write", toolCallId: "call_write" },
+      { phase: "start", name: "edit", toolCallId: "call_edit" },
+      { phase: "result", name: "edit", toolCallId: "call_edit" },
+      { phase: "start", name: "read", toolCallId: "call_read" },
+      { phase: "result", name: "read", toolCallId: "call_read" },
+    ]);
+
+    // Session file keeps the three calls and what the tools answered.
+    const toolUse = (id: string, name: "write" | "edit" | "read") => ({
+      role: "assistant",
+      content: "",
+      stopReason: "toolUse",
+      toolCalls: [{ id, name, arguments: expect.any(Object) }],
+    });
+    expect(sessionMessages(artifacts)).toEqual([
+      { role: "user", content: prompt },
+      toolUse("call_write", "write"),
+      { role: "toolResult", content: written },
+      toolUse("call_edit", "edit"),
+      { role: "toolResult", content: replaced },
+      toolUse("call_read", "read"),
+      { role: "toolResult", content: scenarios.FILE_TOOLS_EDITED },
+      { role: "assistant", content: scenarios.FILE_TOOLS_REPLY, stopReason: "stop" },
+    ]);
+  });
 });
 
 /**
@@ -1238,6 +1303,11 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
   ["s14", scenarios.missingApiKey, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
   ["s15", scenarios.prefixStability, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
   ["s17", scenarios.safeguardCompaction, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
+  [
+    "s18",
+    () => scenarios.fileToolsRoundTrip().spec,
+    [...PARITY_DEFAULT_ALLOWED_TOOLS, "edit", "write"],
+  ],
 ];
 
 /**
@@ -1246,7 +1316,7 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
  * above assert the pi expectations for both engines; this adds a direct
  * comparison, so anything the explicit expectations do not cover is caught too.
  * Compaction is covered twice: by the engine's own summary (S10) and by the
- * compaction safeguard (S17).
+ * compaction safeguard (S17); the file tools by S18.
  *
  * It lives in this file on purpose. vitest runs test files in parallel workers,
  * and two workers running real turns at once slowed every scenario from under a
@@ -1263,8 +1333,9 @@ if (ENGINES.includes("pi") && ENGINES.includes("native")) {
         const pi = await runScenario({ engine: "pi", ...build() });
         const native = await runScenario({ engine: "native", ...build() });
 
-        // The tools are the one wire-level difference: pi adds its default
-        // built-ins, the native loop offers exactly what is allowed.
+        // The tools are the one wire-level difference: pi adds the default
+        // built-ins KaijiBot's list does not replace, the native loop offers
+        // exactly what is allowed.
         const allowed = new Set(allowedToolNames);
         const firstPiRequest = pi.requests[0];
         if (firstPiRequest) {
@@ -1274,7 +1345,7 @@ if (ENGINES.includes("pi") && ENGINES.includes("native")) {
           expect(
             toolNames(firstPiRequest.body).filter((tool) => !allowed.has(tool)),
             "tools pi adds beyond the allowlist",
-          ).toEqual(PI_EXTRA_BUILT_IN_TOOLS);
+          ).toEqual(PI_EXTRA_BUILT_IN_TOOLS.filter((tool) => !allowed.has(tool)));
         }
 
         const options = { allowedToolNames };
