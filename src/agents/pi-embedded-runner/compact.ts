@@ -124,6 +124,7 @@ import { hardenManualCompactionBoundary } from "./manual-compaction-boundary.js"
 import { buildEmbeddedMessageActionDiscoveryInput } from "./message-action-discovery-input.js";
 import { readPiModelContextTokens } from "./model-context-tokens.js";
 import { buildModelAliasLines, resolveModelAsync } from "./model.js";
+import { asPiModelAccess } from "./pi-model-access-bridge.js";
 import { createPiSettingsManager } from "./pi-settings-bridge.js";
 import { sanitizeSessionHistory, validateReplayTurns } from "./replay-history.js";
 import { shouldUseOpenAIWebSocketTransport } from "./run/attempt.thread-helpers.js";
@@ -400,11 +401,14 @@ export async function compactEmbeddedPiSessionDirect(
   };
   const agentDir = params.agentDir ?? resolveKaijiBotAgentDir();
   await ensureKaijiBotModelsJson(params.config, agentDir);
+  // The compaction session is pi's on both loops and runs on pi's own auth
+  // storage and registry; the runtime auth exchange below sets keys on the same storage.
   const { model, error, authStorage, modelRegistry } = await resolveModelAsync(
     provider,
     modelId,
     agentDir,
     params.config,
+    { modelAccessEngine: "pi" },
   );
   if (!model) {
     const reason = error ?? `Unknown model: ${provider}/${modelId}`;
@@ -881,11 +885,12 @@ export async function compactEmbeddedPiSessionDirect(
         attemptedThinking.add(thinkLevel);
         let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
         try {
+          const piModelAccess = asPiModelAccess({ authStorage, modelRegistry });
           const createdSession = await createAgentSession({
             cwd: effectiveWorkspace,
             agentDir,
-            authStorage,
-            modelRegistry,
+            authStorage: piModelAccess.authStorage,
+            modelRegistry: piModelAccess.modelRegistry,
             model: effectiveModel,
             thinkingLevel: mapThinkingLevel(thinkLevel),
             tools: resolveSessionToolsParam(builtInTools),

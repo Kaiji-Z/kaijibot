@@ -1,7 +1,8 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
-import type { AuthStorage, ModelRegistry } from "@earendil-works/pi-coding-agent";
+import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
 import type { LoopEngine } from "../../../agent-engine/engine-selection.js";
+import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { ThinkLevel } from "../../../auto-reply/thinking.js";
 import type { SessionSystemPromptReport } from "../../../config/sessions/types.js";
 import type { ContextEngine, ContextEnginePromptCacheInfo } from "../../../context-engine/types.js";
@@ -31,8 +32,8 @@ export type EmbeddedRunAttemptParams = EmbeddedRunAttemptBase & {
   provider: string;
   modelId: string;
   model: Model<Api>;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  authStorage: AuthStorageLike;
+  modelRegistry: ModelRegistryLike;
   thinkLevel: ThinkLevel;
   /** Which loop runs the turn; pi's unless `agents.defaults.nativeLoop` is set. */
   engine?: LoopEngine;

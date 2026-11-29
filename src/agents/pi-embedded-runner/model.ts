@@ -1,5 +1,8 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { AuthStorage, ModelRegistry } from "@earendil-works/pi-coding-agent";
+import type { AuthStorageLike } from "../../agent-engine/auth-storage.js";
+import { resolveLoopEngine } from "../../agent-engine/engine-selection.js";
+import type { LoopEngine } from "../../agent-engine/engine-selection.js";
+import type { ModelRegistryLike } from "../../agent-engine/model-registry.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
   applyProviderResolvedModelCompatWithPlugins,
@@ -36,6 +39,7 @@ import {
   sanitizeModelHeaders,
 } from "./model.inline-provider.js";
 import { normalizeResolvedProviderModel } from "./model.provider-normalization.js";
+import { type ModelAccess, resolveModelDiscoveryClasses } from "./pi-model-access-bridge.js";
 
 type ProviderRuntimeHooks = {
   applyProviderResolvedModelCompatWithPlugins?: (
@@ -343,7 +347,7 @@ function applyConfiguredProviderOverrides(params: {
 function resolveExplicitModelWithRegistry(params: {
   provider: string;
   modelId: string;
-  modelRegistry: ModelRegistry;
+  modelRegistry: ModelRegistryLike;
   cfg?: KaijiBotConfig;
   agentDir?: string;
   runtimeHooks?: ProviderRuntimeHooks;
@@ -424,7 +428,7 @@ function resolveExplicitModelWithRegistry(params: {
 function resolvePluginDynamicModelWithRegistry(params: {
   provider: string;
   modelId: string;
-  modelRegistry: ModelRegistry;
+  modelRegistry: ModelRegistryLike;
   cfg?: KaijiBotConfig;
   agentDir?: string;
   workspaceDir?: string;
@@ -580,7 +584,7 @@ function preferProviderRuntimeResolvedModel(params: {
 export function resolveModelWithRegistry(params: {
   provider: string;
   modelId: string;
-  modelRegistry: ModelRegistry;
+  modelRegistry: ModelRegistryLike;
   cfg?: KaijiBotConfig;
   agentDir?: string;
   runtimeHooks?: ProviderRuntimeHooks;
@@ -630,30 +634,55 @@ export function resolveModelWithRegistry(params: {
   return resolveConfiguredFallbackModel(normalizedParams);
 }
 
+type ModelAccessOptions = {
+  authStorage?: AuthStorageLike;
+  modelRegistry?: ModelRegistryLike;
+  /** The loop whose classes build the auth storage and registry; the configured loop unless set. */
+  modelAccessEngine?: LoopEngine;
+};
+
+/**
+ * The auth storage and model registry of a run. Ones handed in win; otherwise
+ * discovery builds them from the classes of the loop: pi's own on pi's loop,
+ * because pi's session runs on pi's instances, the engine's on the native loop.
+ */
+function resolveModelAccess(
+  agentDir: string,
+  cfg: KaijiBotConfig | undefined,
+  options: ModelAccessOptions | undefined,
+): ModelAccess {
+  const discoveryClasses = resolveModelDiscoveryClasses(
+    options?.modelAccessEngine ?? resolveLoopEngine(cfg),
+  );
+  const authStorage =
+    options?.authStorage ?? discoverAuthStorage(agentDir, discoveryClasses?.authStorage);
+  const modelRegistry =
+    options?.modelRegistry ??
+    discoverModels(authStorage, agentDir, discoveryClasses?.modelRegistry);
+  return { authStorage, modelRegistry };
+}
+
 export function resolveModel(
   provider: string,
   modelId: string,
   agentDir?: string,
   cfg?: KaijiBotConfig,
-  options?: {
-    authStorage?: AuthStorage;
-    modelRegistry?: ModelRegistry;
+  options?: ModelAccessOptions & {
     runtimeHooks?: ProviderRuntimeHooks;
     skipProviderRuntimeHooks?: boolean;
   },
 ): {
   model?: Model<Api>;
   error?: string;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  authStorage: AuthStorageLike;
+  modelRegistry: ModelRegistryLike;
 } {
   const normalizedRef = {
     provider,
     model: normalizeStaticProviderModelId(normalizeProviderId(provider), modelId),
   };
   const resolvedAgentDir = agentDir ?? resolveKaijiBotAgentDir();
-  const authStorage = options?.authStorage ?? discoverAuthStorage(resolvedAgentDir);
-  const modelRegistry = options?.modelRegistry ?? discoverModels(authStorage, resolvedAgentDir);
+  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, cfg, options);
   const runtimeHooks = resolveRuntimeHooks(options);
   const model = resolveModelWithRegistry({
     provider: normalizedRef.provider,
@@ -685,9 +714,7 @@ export async function resolveModelAsync(
   modelId: string,
   agentDir?: string,
   cfg?: KaijiBotConfig,
-  options?: {
-    authStorage?: AuthStorage;
-    modelRegistry?: ModelRegistry;
+  options?: ModelAccessOptions & {
     retryTransientProviderRuntimeMiss?: boolean;
     runtimeHooks?: ProviderRuntimeHooks;
     skipProviderRuntimeHooks?: boolean;
@@ -695,16 +722,15 @@ export async function resolveModelAsync(
 ): Promise<{
   model?: Model<Api>;
   error?: string;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  authStorage: AuthStorageLike;
+  modelRegistry: ModelRegistryLike;
 }> {
   const normalizedRef = {
     provider,
     model: normalizeStaticProviderModelId(normalizeProviderId(provider), modelId),
   };
   const resolvedAgentDir = agentDir ?? resolveKaijiBotAgentDir();
-  const authStorage = options?.authStorage ?? discoverAuthStorage(resolvedAgentDir);
-  const modelRegistry = options?.modelRegistry ?? discoverModels(authStorage, resolvedAgentDir);
+  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, cfg, options);
   const runtimeHooks = resolveRuntimeHooks(options);
   const explicitModel = resolveExplicitModelWithRegistry({
     provider: normalizedRef.provider,

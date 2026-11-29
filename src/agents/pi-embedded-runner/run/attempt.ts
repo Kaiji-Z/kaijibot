@@ -123,6 +123,7 @@ import { prepareGooglePromptCacheStreamFn } from "../google-prompt-cache.js";
 import { getDmHistoryLimitFromSessionKey, limitHistoryTurns } from "../history.js";
 import { log } from "../logger.js";
 import { buildEmbeddedMessageActionDiscoveryInput } from "../message-action-discovery-input.js";
+import { asPiModelAccess } from "../pi-model-access-bridge.js";
 import { createPiSettingsManager } from "../pi-settings-bridge.js";
 import {
   collectPromptCacheToolNames,
@@ -1008,11 +1009,13 @@ export async function runEmbeddedAttempt(
           maxRetryDelayMs: engineSettingsManager.getProviderRetrySettings().maxRetryDelayMs,
         });
       } else {
+        // pi's session takes pi's own auth storage and registry, which `resolveModel` built on this loop
+        const piModelAccess = asPiModelAccess(params);
         ({ session } = await createAgentSession({
           cwd: resolvedWorkspace,
           agentDir,
-          authStorage: params.authStorage,
-          modelRegistry: params.modelRegistry,
+          authStorage: piModelAccess.authStorage,
+          modelRegistry: piModelAccess.modelRegistry,
           model: params.model,
           thinkingLevel: mapThinkingLevel(params.thinkLevel),
           tools: resolveSessionToolsParam(builtInTools),

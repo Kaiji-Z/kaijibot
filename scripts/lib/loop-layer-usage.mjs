@@ -168,7 +168,8 @@ function isPiPathFile(file) {
  * - `sessionManagerOutsideRunner`: non-test files outside the runner and the engine
  *   that import pi-coding-agent and reference `SessionManager` (M2 brings it to 0).
  * - `valueImportsOutsideRunner`: non-test files outside the runner with a runtime
- *   import of either package (M3 brings it to 0).
+ *   import of either package (0 since M3: model discovery builds the engine's
+ *   registry and auth storage, and the runner builds pi's own for pi's loop).
  * - `importingFilesOutsidePiPath`: any file with any import of either package that is
  *   not the pi path (M4 brings it to 0).
  * - `mockingTestFiles`: tests that `vi.mock` either package (M4 brings it to 0).

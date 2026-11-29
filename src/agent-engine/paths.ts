@@ -66,3 +66,20 @@ export function resolvePath(
   const normalizedBaseDir = normalizePath(baseDir);
   return isAbsolute(normalized) ? resolve(normalized) : resolve(normalizedBaseDir, normalized);
 }
+
+/** The environment variable that moves pi's agent directory (`dist/config.js`). */
+export const ENV_AGENT_DIR = "PI_CODING_AGENT_DIR";
+
+/**
+ * pi's agent directory, where `auth.json` and `models.json` live by default:
+ * `PI_CODING_AGENT_DIR` when set, else `~/.pi/agent`. KaijiBot points the
+ * variable at its own agent directory (`ensureKaijiBotAgentEnv`) and passes
+ * the paths explicitly, so this is the fallback of a default argument.
+ */
+export function getAgentDir(env: NodeJS.ProcessEnv = process.env): string {
+  const envDir = env[ENV_AGENT_DIR];
+  if (envDir) {
+    return normalizePath(envDir);
+  }
+  return join(homedir(), ".pi", "agent");
+}

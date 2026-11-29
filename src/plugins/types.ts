@@ -2,8 +2,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import type { Command } from "commander";
+import type { ModelRegistryLike } from "../agent-engine/model-registry.js";
 import type {
   ApiKeyCredential,
   AuthProfileCredential,
@@ -369,7 +369,8 @@ export type ProviderResolveDynamicModelContext = {
   workspaceDir?: string;
   provider: string;
   modelId: string;
-  modelRegistry: ModelRegistry;
+  /** The run's model registry: the engine's, or pi's own on pi's loop. */
+  modelRegistry: ModelRegistryLike;
   providerConfig?: ProviderRuntimeProviderConfig;
 };
 

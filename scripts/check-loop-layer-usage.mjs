@@ -4,19 +4,21 @@
 // the in-house agent loop (src/agent-engine/) replaces. `pnpm check` runs it.
 // Limits only go down. `sessionManagerOutsideRunner` reached 0 in M2 (the gateway,
 // commands and memory read and write sessions through the engine's store);
-// M3 takes valueImportsOutsideRunner to 0, M4 importingFilesOutsidePiPath and
+// `valueImportsOutsideRunner` reached 0 in M3 (model discovery builds the
+// engine's registry and auth storage); M4 takes importingFilesOutsidePiPath and
 // mockingTestFiles.
-//
+
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
 import { collectUsage, summarizeUsage } from "./lib/loop-layer-usage.mjs";
 import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 
-// sessionManagerOutsideRunner: measured 2026-11-29 on main@6155e287c7; the
-// others: baseline limits until their milestone (source files; `dist/` is not scanned).
+// sessionManagerOutsideRunner and valueImportsOutsideRunner: measured
+// 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; the others: baseline limits
+// until their milestone (source files; `dist/` is not scanned).
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
-  valueImportsOutsideRunner: 17,
+  valueImportsOutsideRunner: 0,
   importingFilesOutsidePiPath: 165,
   mockingTestFiles: 9,
 };

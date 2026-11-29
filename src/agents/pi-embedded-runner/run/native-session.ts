@@ -1,9 +1,9 @@
 /**
  * Bridges the runner to KaijiBot's own agent loop (`src/agent-engine/`).
  *
- * The loop, the session store and the settings manager are the engine's. What
- * still comes from pi-coding-agent in this milestone is handed in from the
- * runner: the model registry (API keys, request headers) and the tool
+ * The loop, the session store, the settings manager and the model registry
+ * (API keys, request headers) are the engine's. What still comes from
+ * pi-coding-agent in this milestone is handed in from the runner: the tool
  * definitions. The helpers below reproduce what pi's
  * `createAgentSession` and `AgentSession` did with those inputs, ported from
  * pi-coding-agent 0.79.4 (`dist/core/sdk.js`, `dist/core/agent-session.js`,
@@ -15,7 +15,8 @@
 
 import { streamSimple } from "@earendil-works/pi-ai";
 import type { Api, ImageContent, Message, Model, TextContent } from "@earendil-works/pi-ai";
-import type { ModelRegistry, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { CompactionAuth } from "../../../agent-engine/session-compaction.js";
 import { convertToLlm as convertSessionMessagesToLlm } from "../../../agent-engine/session-messages.js";
 import type { SettingsManager } from "../../../agent-engine/settings.js";
@@ -42,8 +43,8 @@ export type NativeSessionSettings = Pick<
   | "getWebSocketConnectTimeoutMs"
 >;
 
-/** Where requests get their credentials and headers; pi's `ModelRegistry` satisfies it. */
-export type NativeSessionRegistry = Pick<ModelRegistry, "getApiKeyAndHeaders">;
+/** Where requests get their credentials and headers: the engine's model registry. */
+export type NativeSessionRegistry = Pick<ModelRegistryLike, "getApiKeyAndHeaders">;
 
 /** pi's session activates these built-in tools first, in this order. */
 const PI_DEFAULT_ACTIVE_TOOL_NAMES = ["read", "bash", "edit", "write"];
