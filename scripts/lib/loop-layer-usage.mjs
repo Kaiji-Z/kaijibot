@@ -171,8 +171,9 @@ function isPiPathFile(file) {
  *   import of either package (0 since M3: model discovery builds the engine's
  *   registry and auth storage, and the runner builds pi's own for pi's loop).
  * - `importingFilesOutsidePiPath`: any file with any import of either package that is
- *   not the pi path (M4 brings it to 0).
- * - `mockingTestFiles`: tests that `vi.mock` either package (M4 brings it to 0).
+ *   not the pi path (0 since M4).
+ * - `mockingTestFiles`: tests that `vi.mock` either package (1 since M4: the runner's
+ *   own attempt harness, which mocks the package it exercises until the pi path goes).
  */
 export function summarizeUsage(entries) {
   const files = {

@@ -1,13 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { SkillStatusEntry, SkillStatusReport } from "../agents/skills-status.js";
 import { createEmptyInstallChecks } from "./requirements-test-fixtures.js";
 import { formatSkillInfo, formatSkillsCheck, formatSkillsList } from "./skills-cli.format.js";
-
-// Unit tests: don't pay the runtime cost of loading/parsing the real skills loader.
-vi.mock("@earendil-works/pi-coding-agent", () => ({
-  loadSkillsFromDir: () => ({ skills: [] }),
-  formatSkillsForPrompt: () => "",
-}));
 
 function createMockSkill(overrides: Partial<SkillStatusEntry> = {}): SkillStatusEntry {
   return {

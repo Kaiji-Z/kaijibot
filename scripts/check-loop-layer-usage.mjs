@@ -14,7 +14,9 @@
 // store, and to 0 when the tests that hold the engine's ports against pi's
 // own classes started taking them from one module on the pi path and the
 // runner's end-to-end test moved into the runner directory (M4).
-// `mockingTestFiles` is the last counter above its floor.
+// `mockingTestFiles` went from 9 to 1 in the same milestone: what remains is
+// the runner's own attempt harness, which mocks the package it exercises and
+// goes with the pi path.
 
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
@@ -22,14 +24,14 @@ import { collectUsage, summarizeUsage } from "./lib/loop-layer-usage.mjs";
 import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 
 // sessionManagerOutsideRunner and valueImportsOutsideRunner: measured
-// 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; importingFilesOutsidePiPath:
-// 0 since 2026-11-30 (M4); mockingTestFiles: baseline limit until the last
-// dead mock goes (source files; `dist/` is not scanned).
+// 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; importingFilesOutsidePiPath
+// and mockingTestFiles: 0 and 1 since 2026-11-30 (M4; source files; `dist/` is
+// not scanned).
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 0,
   importingFilesOutsidePiPath: 0,
-  mockingTestFiles: 9,
+  mockingTestFiles: 1,
 };
 
 async function main() {
