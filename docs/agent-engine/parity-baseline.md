@@ -376,3 +376,24 @@ parameters, execute` and drops `prepareArguments`, and the native loop takes
   `AgentMessage` (`CustomAgentMessages` in `src/agent-engine/types.ts`) is
   that same union; `type-compat.ts` fails when either side changes a member
   (checked with four mutations).
+- The extension seam (2026-11-29, M4): the bundled hooks
+  (`src/agents/pi-hooks/`) were written against pi-coding-agent's
+  `ExtensionAPI` and `ExtensionContext` and use two events
+  (`session_before_compact`, `context`) and three context members. They are
+  written against the engine's narrow types now
+  (`src/agent-engine/extensions.ts`); pi's `ExtensionAPI` satisfies them, so
+  pi's session loads the hooks unchanged. Two findings on the way: (1) pi's
+  `SessionBeforeCompactEvent` was not assignable to the engine's
+  `BeforeCompactEvent` — the engine declared `customInstructions: string |
+undefined` and `CompactionPreparation.previousSummary: string | undefined`
+  where pi declares optional properties, and TypeScript does not treat an
+  optional property as a required one that may be undefined; both are optional
+  now, and reads are unchanged (`string | undefined`). (2) pi's root does not
+  export `SessionBeforeCompactResult` or `ContextEventResult`; what a handler
+  returns for pi's session is covered by the API-level proof instead. Also
+  recorded: `pi-module-augmentations.d.ts` declares `Skill.source: string`
+  ("returned by pi skill loaders"), but pi 0.79.4's own loaders never set it —
+  they record the origin in `sourceInfo.source`. Only KaijiBot's loader
+  (`src/agents/skills/local-loader.ts`) sets `source`, and no skill object of
+  pi's reaches KaijiBot's `Skill`-typed code, so the engine's `Skill` keeps
+  `source` required, as this repo's effective type had it.
