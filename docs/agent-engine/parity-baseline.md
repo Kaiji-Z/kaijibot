@@ -426,3 +426,72 @@ undefined` and `CompactionPreparation.previousSummary: string | undefined`
   moving under `src/agents/`, where the unit lane would no longer collect it
   — neither would `pnpm test src/agent-engine`. The tool-result guards' tests
   use the engine's in-memory store for the same reason.
+- pi's own classes reach the tests through one module (2026-11-30, M4): the
+  tests that hold the engine's ports against pi — `session-store.test.ts`,
+  `auth-storage-reference.test.ts`, `model-registry-reference.test.ts`,
+  `settings-reference.test.ts`, `tools/pi-reference.test.ts` and
+  `src/agents/skills/compact-format.test.ts` — import pi's classes from
+  `src/agents/pi-embedded-runner/pi-reference.test-support.ts`. Nothing about
+  what they compare changed: each import statement names the module on the pi
+  path instead of the package, and the module re-exports the same classes. The
+  tests therefore stay in the engine's suite — CI's unit shard,
+  `pnpm test src/agent-engine` and the flag diff — until the packages go, and
+  the usage gate's `importingFilesOutsidePiPath` is 0. The runner's
+  end-to-end test moved into the runner directory for the same reason: it only
+  exercises the pi runner. Its relative specifiers moved up one level, and its
+  entry in `config/secrets.baseline` follows it.
+- A starved machine fails the suite before it fails a comparison (2026-11-30):
+  with the load average near 20 (an unrelated batch job on the same machine),
+  the two per-engine suites' `beforeAll` warm-up — a real turn, about a minute
+  normally — hit its 180 s timeout twice (`Failed Suites 2`; 60 scenarios
+  skipped), and the cross-engine `s5a` comparison read `clientAborted`
+  differently on the two engines in that contended process. The same tree
+  passed 558 of 558 in 167 s once the machine was idle, and 48 further `s5a`
+  runs — unstressed, under CPU stress and with deliberate 3.3 s stalls of the
+  event loop before and after the abort — gave the same flag on both engines
+  every time. `warmUpParityHarness()` is not memoized: each per-engine suite
+  runs a whole warm-up scenario, and a starved first one makes the second
+  overlap it.
+- `clientAborted` can read false on a loaded machine — on either engine
+  (2026-11-30, M4 round 5). Three engine-suite runs failed on that flag: the
+  cross-engine `s5a` comparison (`pi` true, `native` false) in the run that
+  also lost two warm-up hooks to a load average near 20 (previous bullet);
+  `engine parity — native > S6: idle timeout` on an otherwise idle machine;
+  and the cross-engine `s6` comparison (`pi` true, `native` false) under a
+  load average of 13–16 with the proxy variables unset. Nothing was skipped
+  in the last two, and the flag diff around the second ran 558 of 558 twice.
+  Temporary probes (server and client side, deleted afterwards) traced it,
+  and it is not the loop. The flag is set in the fake server's response
+  `close` handler, which fires only after the server has processed the
+  client's FIN and its own close — at least two event-loop polls after the
+  engine aborted. A plain-node check shows the client socket destroyed inside
+  the abort dispatch (0–2 ms, also under a 20–60 ms CPU spin), the server
+  seeing the end 1–5 ms later, and the response `close` still pending at the
+  next `setImmediate` in 15 of 15 rounds; and the harness's `close()`
+  (`closeAllConnections()` then `server.close()`) resolves one tick before
+  the `close` of the connection it destroys (4 of 4). So when the post-abort
+  path and the scenario's teardown reach `closeAllConnections()` before the
+  server got those polls — which a loaded machine makes likely — the server
+  never sees the client's end, the harness destroys the connection itself,
+  and the flag reads `false`. The transport teardown is the same code on both
+  engines. Two things were measured on top of that. First, a proxy makes it
+  likelier: `runEmbeddedAttempt` installs undici's `EnvHttpProxyAgent`
+  whenever a proxy variable is set, and that agent honors a `NO_PROXY` entry
+  only as `*`, an exact host or `*.suffix` — `127.*` does not match
+  `127.0.0.1` — so on the development machine (`HTTP_PROXY` set,
+  `NO_PROXY=…,127.*,localhost,…`) every parity request to the fake server
+  connects to the local proxy (`127.0.0.1:7897`, verified per request), which
+  relays the abort from another process; under six CPU hogs the probe then
+  read `false` in 5 of 200 rounds (pi 1 of 100, native 4 of 100, the server
+  never seeing the client's end before `closeAllConnections()` in each).
+  Second, the proxy is not the only cause: with the proxy variables unset the
+  probe connected straight to the fake server and read `true` in 120 of 120
+  rounds under those hogs, yet the full suite run the same way under a load
+  average of 13–16 lost the cross-engine `s6` comparison exactly as above.
+  CI sets no proxy variable and is not loaded this way. The fix belongs to
+  the harness — `close()` waiting for each connection's `close`, or asserting
+  on the flag through a poll — and was not made in M4 (a harness change is
+  the operator's call). Until then, on a machine with a proxy variable, run
+  the suite with the proxy variables unset on a machine that is not otherwise
+  loaded:
+  `env -u HTTP_PROXY -u http_proxy -u HTTPS_PROXY -u https_proxy pnpm test src/agent-engine`.

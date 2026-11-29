@@ -211,7 +211,10 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1, M2 and M3 complete (2026-11-29). P1 and the prefix half
+> Status M1, M2, M3 and M4 complete (M4 on 2026-11-30: outside the pi path —
+> the runner directory and `type-compat.ts` — no file names either loop-layer
+> package any more, and `scripts/check-loop-layer-usage.mjs` gates it). P1 and
+> the prefix half
 > of P5 hold on both engines; P3 holds (23 scenarios compare identical across
 > engines, S4, S5a–c, S6, S7, S13, the file tools in S18 and the settings-file
 > compaction in S19 among them); P6

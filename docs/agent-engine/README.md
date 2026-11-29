@@ -4,7 +4,9 @@
 > tool calls, a final reply and a persisted session. It runs behind
 > `agents.defaults.nativeLoop` (default `false`, so production is untouched).
 >
-> Status: milestones M1, M2 and M3 complete (2026-11-29). The engine
+> Status: milestones M1, M2, M3 and M4 complete (M4 on 2026-11-30). Outside
+> the pi path — the runner directory and `type-compat.ts` — no file names
+> either loop-layer package any more, and the usage gate keeps it so. The engine
 > core is wired into the runner, compaction is ported, and the session readers
 > and writers outside a run go through the engine's store on both engines: 23 of
 > the 30 parity scenarios produce artifacts identical to pi's and the other 7
@@ -27,7 +29,7 @@
 | Layer                 | Package                           | M1                                                                                                                                                                                                                                         |
 | --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Transport (model I/O) | `@earendil-works/pi-ai`           | stays. Message types, `streamSimple`, providers, retry, thinking levels                                                                                                                                                                    |
-| Agent loop            | `@earendil-works/pi-agent-core`   | replaced by `src/agent-engine/` when the flag is on; the package is still a dependency until M4                                                                                                                                            |
+| Agent loop            | `@earendil-works/pi-agent-core`   | replaced by `src/agent-engine/` when the flag is on; the package stays a dependency until the pi path is removed (M5)                                                                                                                      |
 | Session / SDK         | `@earendil-works/pi-coding-agent` | same: session store, tool adapter, settings, compaction, auth storage and model registry are ported, and the compaction safeguard runs through a hook; the file tools are ported too and serve both engines (M3); other extensions are not |
 | Terminal UI           | `@earendil-works/pi-tui`          | stays (not part of the loop)                                                                                                                                                                                                               |
 
@@ -294,12 +296,32 @@ pnpm test src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts   # the 
 ```
 
 The first real turn in a process pays a ~40 s warm-up (the plugin SDK alias is
-transpiled through jiti); it runs in `beforeAll`.
+transpiled through jiti); it runs in `beforeAll`. Run the suite on a machine
+that is not otherwise loaded: under a load average near 20 the two per-engine
+suites' warm-up hooks once hit their 180 s timeout (`Failed Suites 2` in the
+log, 60 scenarios skipped) and a cross-engine comparison diverged in the
+contended process, while the same tree passed in under three minutes once the
+machine was free. Read `Failed Suites` and `Hook timed out` before a diff.
+
+A red whose only failure is `clientAborted` (`expected false to be true`, or
+`pi` true and `native` false in a cross-engine comparison) is the fake server
+observing an abort late, not a loop difference: the flag needs two event-loop
+polls after the engine aborted, and the harness's `close()` resolves before
+the `close` of the connection it destroys. A loaded machine makes it likely,
+and a proxy variable makes it likelier — the runner's global
+`EnvHttpProxyAgent` sends the loopback requests to the proxy unless
+`NO_PROXY` names `127.0.0.1` exactly (it honors `*`, exact hosts and
+`*.suffix`, not `127.*`). Run the suite on a machine that is not otherwise
+loaded and, where a proxy variable is set, with the proxy variables unset:
+`env -u HTTP_PROXY -u http_proxy -u HTTPS_PROXY -u https_proxy pnpm test src/agent-engine`.
+The evidence is in `parity-baseline.md`.
 
 `scripts/check-loop-layer-usage.mjs` also runs at the end of `pnpm check`. It
 counts where the repo still uses `@earendil-works/pi-agent-core` and
 `@earendil-works/pi-coding-agent`; each count has a limit and the limits only go
-down as the milestones remove the packages.
+down as the milestones remove the packages. Since M4 every file that still
+names either package belongs to the pi path: the runner directory and
+`src/agent-engine/type-compat.ts`.
 
 To try the loop on a real model without touching production, set
 `agents.defaults.nativeLoop: true` in a **copy** of the state directory and point
@@ -333,7 +355,7 @@ gateway.
   storage and model registry (see [Model access](#model-access)) are ported. No
   file outside the runner loads either loop-layer package at runtime any more
   (`valueImportsOutsideRunner` is 0 and gated); the type imports and test mocks
-  that remain are M4's. Inside the runner, pi's `DefaultResourceLoader` and
+  that remained left in M4. Inside the runner, pi's `DefaultResourceLoader` and
   `createAgentSession` are reached only when the attempt runs pi's loop — not
   when extension factories are registered for pi and the attempt runs the native
   loop — which `run/attempt.engine-path.test.ts` pins with a full run on each
@@ -341,20 +363,23 @@ gateway.
   provider attribution headers** (OpenRouter, NVIDIA NIM, Cloudflare, opencode)
   exactly as pi does; whose identity the native loop should report is an open
   decision.
-- **M4 / M5 — removal.** In progress. Outside its tests, neither `src/` nor the
-  extensions take types from either loop-layer package: the loop vocabulary
-  comes from the engine (`types.ts`) — through
-  `kaijibot/plugin-sdk/agent-harness-runtime` for extensions — and so do the
-  bundled hooks' extension types and the tool definition (`extensions.ts`) and
-  the skill type (`skills.ts`). The tests that build or read session files go
-  through the engine's store as well, and the one that compares the store with
-  pi's takes pi's class from the pi path
-  (`src/agents/pi-embedded-runner/pi-reference.test-support.ts`), so the
-  engine's directory names neither package. The files outside the pi path that
-  still mention either package fell from 152 to 6: four tests that compare the
-  engine's ports with pi's own classes, the runner's end-to-end test and one
-  skill-format test. Next: those tests, then the two loop-layer packages leave
-  the dependency tree and the flag's default flips.
+- **M4 — types and tests off the packages (complete); M5 — removal.** Outside
+  the pi path (`src/agents/pi-embedded-runner/`), no file takes a type from
+  either loop-layer package: the loop vocabulary comes from the engine
+  (`types.ts`) — through `kaijibot/plugin-sdk/agent-harness-runtime` for
+  extensions — and so do the bundled hooks' extension types and the tool
+  definition (`extensions.ts`) and the skill type (`skills.ts`). The tests that
+  build or read session files go through the engine's store, and the ones that
+  hold the engine's ports against pi's own classes — the session store, the
+  auth storage, the model registry, the settings manager, the file tools and
+  the skills formatter — take pi from one module on the pi path
+  (`src/agents/pi-embedded-runner/pi-reference.test-support.ts`), so they stay
+  in the engine's suite and in CI until the packages go.
+  `node scripts/check-loop-layer-usage.mjs` keeps it that way:
+  `importingFilesOutsidePiPath` is 0 and `mockingTestFiles` is 1 (the runner's
+  own attempt harness, which mocks the package it exercises). Next: M5 — the
+  real-model A/B, then the two loop-layer packages leave the dependency tree
+  and the flag's default flips.
 
 ## Provenance
 
