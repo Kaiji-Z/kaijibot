@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import "./test-helpers/fast-coding-tools.js";
+import "../test-helpers/fast-coding-tools.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildEmbeddedRunnerAssistant,
@@ -12,7 +12,7 @@ import {
   type EmbeddedPiRunnerTestWorkspace,
   immediateEnqueue,
   makeEmbeddedRunnerAttempt,
-} from "./test-helpers/pi-embedded-runner-e2e-fixtures.js";
+} from "../test-helpers/pi-embedded-runner-e2e-fixtures.js";
 
 const runEmbeddedAttemptMock = vi.fn();
 const disposeSessionMcpRuntimeMock = vi.fn<(sessionId: string) => Promise<void>>(async () => {
@@ -83,25 +83,25 @@ vi.mock("@earendil-works/pi-ai", async () => {
 });
 
 const installRunEmbeddedMocks = () => {
-  vi.doMock("../plugins/hook-runner-global.js", () => ({
+  vi.doMock("../../plugins/hook-runner-global.js", () => ({
     getGlobalHookRunner: vi.fn(() => undefined),
     getGlobalPluginRegistry: vi.fn(() => null),
     hasGlobalHooks: vi.fn(() => false),
     initializeGlobalHookRunner: vi.fn(),
     resetGlobalHookRunner: vi.fn(),
   }));
-  vi.doMock("../context-engine/index.js", () => ({
+  vi.doMock("../../context-engine/index.js", () => ({
     ensureContextEnginesInitialized: vi.fn(),
     resolveContextEngine: vi.fn(async () => ({
       dispose: async () => undefined,
     })),
   }));
-  vi.doMock("./runtime-plugins.js", () => ({
+  vi.doMock("../runtime-plugins.js", () => ({
     ensureRuntimePluginsLoaded: vi.fn(),
   }));
-  vi.doMock("./command/session.js", async () => {
+  vi.doMock("../command/session.js", async () => {
     const actual =
-      await vi.importActual<typeof import("./command/session.js")>("./command/session.js");
+      await vi.importActual<typeof import("../command/session.js")>("../command/session.js");
     return {
       ...actual,
       resolveSessionKeyForRequest: (opts: unknown) => resolveSessionKeyForRequestMock(opts),
@@ -109,10 +109,8 @@ const installRunEmbeddedMocks = () => {
         resolveStoredSessionKeyForSessionIdMock(opts),
     };
   });
-  vi.doMock("./pi-embedded-runner/logger.js", async () => {
-    const actual = await vi.importActual<typeof import("./pi-embedded-runner/logger.js")>(
-      "./pi-embedded-runner/logger.js",
-    );
+  vi.doMock("./logger.js", async () => {
+    const actual = await vi.importActual<typeof import("./logger.js")>("./logger.js");
     return {
       ...actual,
       log: {
@@ -121,23 +119,21 @@ const installRunEmbeddedMocks = () => {
       },
     };
   });
-  vi.doMock("./pi-embedded-runner/run/attempt.js", () => ({
+  vi.doMock("./run/attempt.js", () => ({
     runEmbeddedAttempt: (params: unknown) => runEmbeddedAttemptMock(params),
   }));
-  vi.doMock("./pi-bundle-mcp-tools.js", () => ({
+  vi.doMock("../pi-bundle-mcp-tools.js", () => ({
     disposeSessionMcpRuntime: (sessionId: string) => disposeSessionMcpRuntimeMock(sessionId),
   }));
-  vi.doMock("./pi-embedded-runner/model.js", async () => {
-    const actual = await vi.importActual<typeof import("./pi-embedded-runner/model.js")>(
-      "./pi-embedded-runner/model.js",
-    );
+  vi.doMock("./model.js", async () => {
+    const actual = await vi.importActual<typeof import("./model.js")>("./model.js");
     return {
       ...actual,
       resolveModelAsync: async (provider: string, modelId: string) =>
         createResolvedEmbeddedRunnerModel(provider, modelId),
     };
   });
-  vi.doMock("./pi-embedded-runner/run/auth-controller.js", () => ({
+  vi.doMock("./run/auth-controller.js", () => ({
     createEmbeddedRunAuthController: () => ({
       advanceAuthProfile: vi.fn(async () => false),
       initializeAuthProfile: vi.fn(async () => undefined),
@@ -147,17 +143,17 @@ const installRunEmbeddedMocks = () => {
       stopRuntimeAuthRefreshTimer: vi.fn(),
     }),
   }));
-  vi.doMock("../plugins/provider-runtime.js", async () => {
-    const actual = await vi.importActual<typeof import("../plugins/provider-runtime.js")>(
-      "../plugins/provider-runtime.js",
+  vi.doMock("../../plugins/provider-runtime.js", async () => {
+    const actual = await vi.importActual<typeof import("../../plugins/provider-runtime.js")>(
+      "../../plugins/provider-runtime.js",
     );
     return {
       ...actual,
       prepareProviderRuntimeAuth: vi.fn(async () => undefined),
     };
   });
-  vi.doMock("./models-config.js", async () => {
-    const mod = await vi.importActual<typeof import("./models-config.js")>("./models-config.js");
+  vi.doMock("../models-config.js", async () => {
+    const mod = await vi.importActual<typeof import("../models-config.js")>("../models-config.js");
     return {
       ...mod,
       ensureKaijiBotModelsJson: vi.fn(async () => ({ wrote: false })),
@@ -165,7 +161,7 @@ const installRunEmbeddedMocks = () => {
   });
 };
 
-let runEmbeddedPiAgent: typeof import("./pi-embedded-runner/run.js").runEmbeddedPiAgent;
+let runEmbeddedPiAgent: typeof import("./run.js").runEmbeddedPiAgent;
 let SessionManager: typeof import("@earendil-works/pi-coding-agent").SessionManager;
 let e2eWorkspace: EmbeddedPiRunnerTestWorkspace | undefined;
 let agentDir: string;
@@ -177,7 +173,7 @@ beforeAll(async () => {
   vi.useRealTimers();
   vi.resetModules();
   installRunEmbeddedMocks();
-  ({ runEmbeddedPiAgent } = await import("./pi-embedded-runner/run.js"));
+  ({ runEmbeddedPiAgent } = await import("./run.js"));
   ({ SessionManager } = await import("@earendil-works/pi-coding-agent"));
   e2eWorkspace = await createEmbeddedPiRunnerTestWorkspace("kaijibot-embedded-agent-");
   ({ agentDir, workspaceDir } = e2eWorkspace);

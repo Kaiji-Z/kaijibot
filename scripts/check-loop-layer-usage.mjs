@@ -9,9 +9,12 @@
 // 165 to 67 when `src/` took the loop vocabulary from the engine's `types.ts`,
 // to 53 when its hooks, tool adapter, skill modules and SDK entry stopped
 // naming pi-coding-agent, to 22 when the extensions took `StreamFn` and the
-// other loop types from `kaijibot/plugin-sdk/agent-harness-runtime`, and to 6
+// other loop types from `kaijibot/plugin-sdk/agent-harness-runtime`, to 6
 // when the tests that build and read session files went through the engine's
-// store (M4); M4 takes it and `mockingTestFiles` the rest of the way.
+// store, and to 0 when the tests that hold the engine's ports against pi's
+// own classes started taking them from one module on the pi path and the
+// runner's end-to-end test moved into the runner directory (M4).
+// `mockingTestFiles` is the last counter above its floor.
 
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
@@ -20,12 +23,12 @@ import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 
 // sessionManagerOutsideRunner and valueImportsOutsideRunner: measured
 // 2026-11-29 on main@6155e287c7 and main@26e0b2a9c4; importingFilesOutsidePiPath:
-// measured 2026-11-29 in M4; mockingTestFiles: baseline limit until its
-// milestone (source files; `dist/` is not scanned).
+// 0 since 2026-11-30 (M4); mockingTestFiles: baseline limit until the last
+// dead mock goes (source files; `dist/` is not scanned).
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 0,
-  importingFilesOutsidePiPath: 6,
+  importingFilesOutsidePiPath: 0,
   mockingTestFiles: 9,
 };
 
