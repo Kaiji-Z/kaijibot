@@ -6,7 +6,8 @@
 > [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > The in-house loop itself is described in [README.md](README.md).
 >
-> Status: milestones M1 and M2 (2026-11-29). The pi expectations were
+> Status: milestones M1 and M2 complete, M3 in progress (2026-11-29). The pi
+> expectations were
 > frozen in M0 (2026-11-28) and are unchanged since — the flag-off snapshot in
 > `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
 > to the M0 commit. The native loop (`agents.defaults.nativeLoop`) is asserted by
@@ -343,3 +344,13 @@ parameters, execute` and drops `prepareArguments`, and the native loop takes
   changed — who parses the files into the snapshot: pi's own manager is still
   built from the files (policy `trusted`, no plugin settings) or from the
   snapshot, by `src/agents/pi-embedded-runner/pi-settings-bridge.ts`.
+- The auth storage and the model registry are ports of pi's since M3
+  (`src/agent-engine/auth-storage.ts`, `model-registry.ts`). On the pi path
+  nothing moved: pi's session gets pi's own instances, built by
+  `src/agents/pi-embedded-runner/pi-model-access-bridge.ts`, because pi's code
+  runs on them (the runtime auth controller and the session share one
+  auth-storage object). The native loop gets the engine's, and model discovery
+  outside a run builds the engine's on both engines. No scenario changed with
+  it; `src/agent-engine/auth-storage-reference.test.ts` and
+  `src/agent-engine/model-registry-reference.test.ts` check the two ports
+  against pi's classes while pi is installed.

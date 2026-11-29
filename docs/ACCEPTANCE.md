@@ -229,7 +229,10 @@
 > configured reserve exceeds the usable window, the in-house loop refuses the
 > turn. That is the mirror of F14 (pi ignores the configured reserve), not a
 > defect; see `docs/agent-engine/parity-baseline.md`. The precheck still
-> compacts through a pi `AgentSession`. P2 and the latency half of P5 need the
+> compacts through a pi `AgentSession`. Since M3 the model registry and the auth
+> storage the native loop uses are the engine's ports (checked against pi's
+> classes; no parity scenario changed), so no file outside the runner loads
+> either loop-layer package at runtime. P2 and the latency half of P5 need the
 > live A/B of M5.
 
 ### Positive criteria
