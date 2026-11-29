@@ -1,4 +1,4 @@
-import type { Skill as CanonicalSkill, SourceInfo } from "@earendil-works/pi-coding-agent";
+import type { Skill as CanonicalSkill, SourceInfo } from "../../agent-engine/skills.js";
 
 export type SourceScope = "user" | "project" | "temporary";
 export type SourceOrigin = "package" | "top-level";

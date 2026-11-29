@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  FileOperations,
-} from "@earendil-works/pi-coding-agent";
+import type { CompactionFileOps } from "../../agent-engine/compaction-utils.js";
+import type { ExtensionAPI, ExtensionContext } from "../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../agent-engine/types.js";
 import { extractSections } from "../../auto-reply/reply/post-compaction-context.js";
 import { openBoundaryFile } from "../../infra/boundary-file-read.js";
@@ -353,7 +350,7 @@ function formatToolFailuresSection(failures: ToolFailure[]): string {
   return `\n\n## Tool Failures\n${lines.join("\n")}`;
 }
 
-function computeFileLists(fileOps: FileOperations): {
+function computeFileLists(fileOps: CompactionFileOps): {
   readFiles: string[];
   modifiedFiles: string[];
 } {

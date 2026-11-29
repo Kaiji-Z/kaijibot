@@ -430,7 +430,8 @@ export interface CompactionPreparation {
   turnPrefixMessages: AgentMessage[];
   isSplitTurn: boolean;
   tokensBefore: number;
-  previousSummary: string | undefined;
+  /** The summary of the previous compaction, when there was one. */
+  previousSummary?: string;
   fileOps: CompactionFileOps;
   settings: CompactionSettings;
 }

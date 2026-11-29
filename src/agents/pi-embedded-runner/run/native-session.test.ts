@@ -4,9 +4,9 @@ import {
   type Api,
   type Model,
 } from "@earendil-works/pi-ai";
-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToolDefinition } from "../../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import {
   createDefaultNativeSessionDeps,

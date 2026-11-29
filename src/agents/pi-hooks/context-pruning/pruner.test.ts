@@ -1,5 +1,5 @@
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
+import type { ExtensionContext } from "../../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import { pruneContextMessages } from "./pruner.js";
 import { DEFAULT_CONTEXT_PRUNING_SETTINGS } from "./settings.js";

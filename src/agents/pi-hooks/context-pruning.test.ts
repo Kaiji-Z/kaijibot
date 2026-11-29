@@ -1,6 +1,6 @@
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
+import type { ExtensionAPI, ExtensionContext } from "../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../agent-engine/types.js";
 import {
   computeEffectiveSettings,

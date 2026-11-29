@@ -2,9 +2,9 @@
  * Bridges the runner to KaijiBot's own agent loop (`src/agent-engine/`).
  *
  * The loop, the session store, the settings manager and the model registry
- * (API keys, request headers) are the engine's. What still comes from
- * pi-coding-agent in this milestone is handed in from the runner: the tool
- * definitions. The helpers below reproduce what pi's
+ * (API keys, request headers) are the engine's, and so is the type of the tool
+ * definitions; the runner builds those definitions and hands them in. The
+ * helpers below reproduce what pi's
  * `createAgentSession` and `AgentSession` did with those inputs, ported from
  * pi-coding-agent 0.79.4 (`dist/core/sdk.js`, `dist/core/agent-session.js`,
  * `dist/core/extensions/wrapper.js`, `dist/core/provider-attribution.js`,
@@ -15,7 +15,7 @@
 
 import { streamSimple } from "@earendil-works/pi-ai";
 import type { Api, ImageContent, Message, Model, TextContent } from "@earendil-works/pi-ai";
-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ToolDefinition } from "../../../agent-engine/extensions.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { CompactionAuth } from "../../../agent-engine/session-compaction.js";
 import { convertToLlm as convertSessionMessagesToLlm } from "../../../agent-engine/session-messages.js";

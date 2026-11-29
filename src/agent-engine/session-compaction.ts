@@ -41,7 +41,7 @@ export interface BeforeCompactEvent {
   type: "session_before_compact";
   preparation: CompactionPreparation;
   branchEntries: SessionEntry[];
-  customInstructions: string | undefined;
+  customInstructions?: string;
   signal: AbortSignal;
 }
 

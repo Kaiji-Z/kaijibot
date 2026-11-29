@@ -1,5 +1,5 @@
 import type { ImageContent, TextContent, ToolResultMessage } from "@earendil-works/pi-ai";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "../../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import { CHARS_PER_TOKEN_ESTIMATE, estimateStringChars } from "../../../utils/cjk-chars.js";
 import { dropThinkingBlocks } from "../../pi-embedded-runner/thinking.js";

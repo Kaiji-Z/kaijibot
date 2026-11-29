@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ToolDefinition } from "../agent-engine/extensions.js";
 import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "../agent-engine/types.js";
 import { logDebug, logError } from "../logger.js";
 import { redactToolDetail } from "../logging/redact.js";

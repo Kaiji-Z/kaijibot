@@ -1,11 +1,7 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type {
-  ExtensionContext,
-  ExtensionFactory,
-  SessionBeforeCompactEvent,
-} from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, vi } from "vitest";
 import type { CompactionPreparation } from "../../../agent-engine/compaction.js";
+import type { ExtensionContext, ExtensionFactory } from "../../../agent-engine/extensions.js";
 import type {
   BeforeCompactEvent,
   BeforeCompactHook,
@@ -196,9 +192,9 @@ describe("runBeforeCompactHandlers", () => {
   });
 
   it("ignores handlers of other events and passes the event and the context as they are", async () => {
-    const seen: Array<{ event: SessionBeforeCompactEvent; ctx: ExtensionContext }> = [];
+    const seen: Array<{ event: BeforeCompactEvent; ctx: ExtensionContext }> = [];
     const factory: ExtensionFactory = (api) => {
-      api.on("session_start", () => {});
+      api.on("context", () => {});
       api.on("session_before_compact", async (received, ctx) => {
         seen.push({ event: received, ctx });
         return compaction("A");
@@ -217,7 +213,7 @@ describe("runBeforeCompactHandlers", () => {
 
   it("runs nothing when the extension has no compaction handler", async () => {
     const factory: ExtensionFactory = (api) => {
-      api.on("session_start", () => {});
+      api.on("context", () => {});
     };
     const hook: BeforeCompactHook = runBeforeCompactHandlers(factory, context);
 

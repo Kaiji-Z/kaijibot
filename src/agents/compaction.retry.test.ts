@@ -1,6 +1,6 @@
 import type { AssistantMessage, UserMessage } from "@earendil-works/pi-ai";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExtensionContext } from "../agent-engine/extensions.js";
 import type { AgentMessage } from "../agent-engine/types.js";
 import { retryAsync } from "../infra/retry.js";
 import type { CompactionGenerateSummary } from "./compaction.js";

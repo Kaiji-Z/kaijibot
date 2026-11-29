@@ -7,7 +7,9 @@
 // `valueImportsOutsideRunner` reached 0 in M3 (model discovery builds the
 // engine's registry and auth storage); `importingFilesOutsidePiPath` fell from
 // 165 to 67 when `src/` took the loop vocabulary from the engine's `types.ts`
-// (M4); M4 takes it and `mockingTestFiles` the rest of the way.
+// and to 53 when its hooks, tool adapter, skill modules and SDK entry stopped
+// naming pi-coding-agent (M4); M4 takes it and `mockingTestFiles` the rest of
+// the way.
 
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
@@ -21,7 +23,7 @@ import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 0,
-  importingFilesOutsidePiPath: 67,
+  importingFilesOutsidePiPath: 53,
   mockingTestFiles: 9,
 };
 

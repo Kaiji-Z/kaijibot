@@ -1,25 +1,26 @@
 /**
  * The compaction safeguard on the in-house loop.
  *
- * The safeguard is an extension written against pi's `ExtensionAPI` and
- * `ExtensionContext` (`src/agents/pi-hooks/compaction-safeguard.ts`), and it
- * reads KaijiBot's runtime state with the session store as its key. The
- * in-house engine has no extension runner; it hands an automatic compaction to
- * a hook (`beforeCompact` on `EngineSession`). This module runs the
- * extension's `session_before_compact` handler for that hook the way pi's
- * extension runner does (pi-coding-agent 0.79.4
- * `dist/core/extensions/runner.js`, `emit`): handlers run one after another, a
- * cancel ends the compaction at once, the last compaction returned wins, and a
- * handler that throws is logged and skipped.
+ * The safeguard is an extension written against the engine's `ExtensionAPI`
+ * and `ExtensionContext` (`src/agent-engine/extensions.ts`;
+ * `src/agents/pi-hooks/compaction-safeguard.ts`), and it reads KaijiBot's
+ * runtime state with the session store as its key. The in-house engine has no
+ * extension runner; it hands an automatic compaction to a hook (`beforeCompact`
+ * on `EngineSession`). This module runs the extension's `session_before_compact`
+ * handler for that hook the way pi's extension runner does (pi-coding-agent
+ * 0.79.4 `dist/core/extensions/runner.js`, `emit`): handlers run one after
+ * another, a cancel ends the compaction at once, the last compaction returned
+ * wins, and a handler that throws is logged and skipped.
  */
 
 import type {
   ExtensionAPI,
   ExtensionContext,
   ExtensionFactory,
-  SessionBeforeCompactEvent,
-} from "@earendil-works/pi-coding-agent";
+  ExtensionHandler,
+} from "../../../agent-engine/extensions.js";
 import type {
+  BeforeCompactEvent,
   BeforeCompactHook,
   BeforeCompactResult,
 } from "../../../agent-engine/session-compaction.js";
@@ -31,16 +32,13 @@ import { buildCompactionSafeguard } from "../extensions.js";
 import { log } from "../logger.js";
 import type { NativeSessionRegistry } from "./native-session.js";
 
-type BeforeCompactHandler = (
-  event: SessionBeforeCompactEvent,
-  ctx: ExtensionContext,
-) => ReturnType<BeforeCompactHook>;
+type BeforeCompactHandler = ExtensionHandler<BeforeCompactEvent, BeforeCompactResult>;
 
 /**
- * The part of pi's `ExtensionContext` the safeguard reads: the store its
- * runtime state is keyed by, the registry it resolves credentials with, and
- * the model it summarizes with. The rest of the context describes a pi session
- * (UI, mode, shutdown) and has no counterpart on the in-house loop.
+ * The part of the context the safeguard reads, with the runner's own types: the
+ * store its runtime state is keyed by, the registry it resolves credentials
+ * with, and the model it summarizes with. It satisfies the engine's
+ * `ExtensionContext`, which asks for less.
  */
 export interface SafeguardContext {
   sessionManager: SessionStore;
@@ -58,18 +56,17 @@ export function runBeforeCompactHandlers(
   context: SafeguardContext,
 ): BeforeCompactHook {
   const handlers: BeforeCompactHandler[] = [];
-  // A stand-in for pi's `ExtensionAPI` that keeps only the compaction handler;
-  // `on` is a set of overloads there, which is why the cast goes through
-  // `unknown`.
-  const api = {
-    on: (type: string, handler: unknown): void => {
+  // The engine's whole `ExtensionAPI`, with room for one event: a registration
+  // for any other event is ignored.
+  const api: ExtensionAPI = {
+    on: (type: string, handler: unknown) => {
       if (type === "session_before_compact") {
         handlers.push(handler as BeforeCompactHandler);
       }
     },
-  } as unknown as ExtensionAPI;
+  };
   factory(api);
-  const ctx = context as unknown as ExtensionContext;
+  const ctx: ExtensionContext = context;
   return async (event) => {
     let result: BeforeCompactResult | undefined;
     for (const handler of handlers) {

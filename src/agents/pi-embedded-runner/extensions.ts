@@ -1,4 +1,5 @@
-import type { ExtensionFactory, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { ExtensionFactory } from "../../agent-engine/extensions.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import type { ProviderRuntimeModel } from "../../plugins/types.js";
 import { resolveContextWindowInfo } from "../context-window-guard.js";
@@ -82,9 +83,11 @@ function resolveCompactionMode(cfg?: KaijiBotConfig): "default" | "safeguard" {
  * reads, keyed by the session store, and the extension itself. Undefined unless
  * `compaction.mode` is `safeguard` or a compaction provider is configured.
  *
- * pi's session gets the extension through the resource loader
- * (`buildEmbeddedExtensionFactories`); the in-house loop runs it as its
- * compaction hook (`run/native-compaction-hook.ts`). Both read the same state.
+ * The extension is written against the engine's `ExtensionAPI`. pi's session
+ * gets it through the resource loader (`buildEmbeddedExtensionFactories`; pi's
+ * API satisfies the engine's, `agent-engine/type-compat.ts`), and the
+ * in-house loop runs it as its compaction hook (`run/native-compaction-hook.ts`).
+ * Both read the same state.
  */
 export function buildCompactionSafeguard(params: {
   cfg: KaijiBotConfig | undefined;

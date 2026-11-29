@@ -6,7 +6,10 @@
  * pi-agent-core's and (2) pi's runtime objects satisfy the seams. Both are
  * asserted here; `pnpm tsgo` fails the moment either breaks.
  *
- * Remove the pi-side assertions in M4, when the two loop-layer packages go.
+ * The bundled hooks are covered the same way: pi's `ExtensionAPI` and
+ * `ExtensionContext` have to satisfy the engine's (`extensions.ts`).
+ *
+ * Remove the pi-side assertions in M5b, when the two loop-layer packages go.
  */
 
 import type {
@@ -38,18 +41,30 @@ import type {
 import type {
   BranchSummaryEntry as PiBranchSummaryEntry,
   CompactionEntry as PiCompactionEntry,
+  ContextEvent as PiContextEvent,
   CustomEntry as PiCustomEntry,
   CustomMessageEntry as PiCustomMessageEntry,
+  ExtensionAPI as PiExtensionAPI,
+  ExtensionContext as PiExtensionContext,
   FileEntry as PiFileEntry,
+  FileOperations as PiFileOperations,
   ModelChangeEntry as PiModelChangeEntry,
+  SessionBeforeCompactEvent as PiSessionBeforeCompactEvent,
   SessionContext as PiSessionContext,
   SessionEntry as PiSessionEntry,
   SessionHeader as PiSessionHeader,
   SessionInfoEntry as PiSessionInfoEntry,
   SessionManager as PiSessionManager,
   SessionMessageEntry as PiSessionMessageEntry,
+  Skill as PiSkill,
+  SourceInfo as PiSourceInfo,
   ThinkingLevelChangeEntry as PiThinkingLevelChangeEntry,
+  ToolDefinition as PiToolDefinition,
 } from "@earendil-works/pi-coding-agent";
+import type { CompactionFileOps } from "./compaction-utils.js";
+import type { ContextEvent, ExtensionAPI, ExtensionContext, ToolDefinition } from "./extensions.js";
+import type { BeforeCompactEvent } from "./session-compaction.js";
+import type { Skill, SourceInfo } from "./skills.js";
 import type {
   AgentContext,
   AgentEvent,
@@ -198,3 +213,35 @@ export type PiAgentSessionSatisfiesLoopSession = Assert<
 export type PiSessionManagerSatisfiesSessionStore = Assert<
   PiSessionManager extends SessionStore ? true : false
 >;
+
+// ── Extension seam ──────────────────────────────────────────────────────────
+
+/**
+ * The bundled hooks (`src/agents/pi-hooks/`) are written against the engine's
+ * `ExtensionAPI` and `ExtensionContext`. pi's session loads them through its
+ * own runner, so pi's side has to satisfy the engine's: pi hands a handler a
+ * context that satisfies the engine's, pi's API answers every event the engine
+ * declares, and what a handler returns for pi fits what its session reads. The
+ * API proof covers all three; pi does not export its result types, so the
+ * events are also compared on their own.
+ */
+export type PiExtensionContextSatisfiesExtensionContext = Assert<
+  PiExtensionContext extends ExtensionContext ? true : false
+>;
+export type PiExtensionAPISatisfiesExtensionAPI = Assert<
+  PiExtensionAPI extends ExtensionAPI ? true : false
+>;
+/** The two events have the same shape on both sides. */
+export type BeforeCompactEventMatchesPi = Assert<
+  MutuallyAssignable<BeforeCompactEvent, PiSessionBeforeCompactEvent>
+>;
+export type ContextEventMatchesPi = Assert<MutuallyAssignable<ContextEvent, PiContextEvent>>;
+export type FileOperationsMatchesPi = Assert<
+  MutuallyAssignable<CompactionFileOps, PiFileOperations>
+>;
+/** Tools the runner adapts go to pi's session and to the engine's. */
+export type EngineToolDefinitionIsPiToolDefinition = Assert<
+  ToolDefinition extends PiToolDefinition ? true : false
+>;
+export type SkillMatchesPi = Assert<MutuallyAssignable<Skill, PiSkill>>;
+export type SourceInfoMatchesPi = Assert<MutuallyAssignable<SourceInfo, PiSourceInfo>>;
