@@ -14,11 +14,11 @@ import path from "node:path";
 import { findEnvKeys, getModels, resetApiProviders } from "@earendil-works/pi-ai";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   AuthStorage as PiAuthStorage,
   ModelRegistry as PiModelRegistry,
-} from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+} from "../agents/pi-embedded-runner/pi-reference.test-support.js";
 import { AuthStorage, type AuthStorageData } from "./auth-storage.js";
 import { type ModelRegistryLike, ModelRegistry } from "./model-registry.js";
 import { clearConfigValueCache } from "./resolve-config-value.js";

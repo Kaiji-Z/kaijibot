@@ -11,6 +11,8 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import sharp from "sharp";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   createEditTool as piCreateEditTool,
   createReadTool as piCreateReadTool,
@@ -19,9 +21,7 @@ import {
   truncateHead as piTruncateHead,
   truncateLine as piTruncateLine,
   truncateTail as piTruncateTail,
-} from "@earendil-works/pi-coding-agent";
-import sharp from "sharp";
-import { afterEach, describe, expect, it } from "vitest";
+} from "../../agents/pi-embedded-runner/pi-reference.test-support.js";
 import { createEditTool } from "./edit.js";
 import { createReadTool } from "./read.js";
 import { formatSize, truncateHead, truncateLine, truncateTail } from "./truncate.js";

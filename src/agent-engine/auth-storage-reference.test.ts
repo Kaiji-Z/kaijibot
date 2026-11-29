@@ -21,11 +21,11 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findEnvKeys } from "@earendil-works/pi-ai";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   AuthStorage as PiAuthStorage,
   FileAuthStorageBackend as PiFileAuthStorageBackend,
-} from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+} from "../agents/pi-embedded-runner/pi-reference.test-support.js";
 import {
   AuthStorage,
   type AuthCredential,

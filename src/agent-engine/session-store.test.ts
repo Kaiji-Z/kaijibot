@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // pi's own store, for the two cross-read cases at the end of the file. The
 // engine's tests take pi's classes from the pi path and nowhere else, so this
 // directory names neither loop-layer package.
-import { PiSessionManager } from "../agents/pi-embedded-runner/pi-reference.test-support.js";
+import { SessionManager as PiSessionManager } from "../agents/pi-embedded-runner/pi-reference.test-support.js";
 import {
   CURRENT_SESSION_VERSION,
   assertValidSessionId,

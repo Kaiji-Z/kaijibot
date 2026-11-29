@@ -12,8 +12,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
-import { SettingsManager as PiSettingsManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
+import { SettingsManager as PiSettingsManager } from "../agents/pi-embedded-runner/pi-reference.test-support.js";
 import type { Settings, SettingsManagerCreateOptions } from "./settings-types.js";
 import { SettingsManager } from "./settings.js";
 
