@@ -45,6 +45,10 @@ type SessionManagerMocks = {
 type AttemptSpawnWorkspaceHoisted = {
   spawnSubagentDirectMock: UnknownMock;
   createAgentSessionMock: UnknownMock;
+  /** Every `new DefaultResourceLoader(…)` the runner performs, with its arguments. */
+  defaultResourceLoaderConstructorMock: UnknownMock;
+  /** What KaijiBot's extension registry hands the pi loop; none unless a test says otherwise. */
+  buildEmbeddedExtensionFactoriesMock: UnknownMock;
   sessionManagerOpenMock: UnknownMock;
   resolveSandboxContextMock: UnknownMock;
   subscribeEmbeddedPiSessionMock: Mock<SubscribeEmbeddedPiSessionFn>;
@@ -62,12 +66,16 @@ type AttemptSpawnWorkspaceHoisted = {
     (sessionKey: string | undefined, config: unknown) => number | undefined
   >;
   limitHistoryTurnsMock: Mock<<T>(messages: T, limit: number | undefined) => T>;
+  /** The pi `SessionManager` the mock below exports; `sessionManager` is its shared instance. */
+  piSessionManager: new () => SessionManagerMocks;
   sessionManager: SessionManagerMocks;
 };
 
 const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   const spawnSubagentDirectMock = vi.fn();
   const createAgentSessionMock = vi.fn();
+  const defaultResourceLoaderConstructorMock = vi.fn();
+  const buildEmbeddedExtensionFactoriesMock = vi.fn((): unknown[] => []);
   const sessionManagerOpenMock = vi.fn();
   const resolveSandboxContextMock = vi.fn();
   const installToolResultContextGuardMock = vi.fn(() => () => {});
@@ -114,18 +122,22 @@ const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   const limitHistoryTurnsMock = vi.fn<<T>(messages: T, limit: number | undefined) => T>(
     (messages) => messages,
   );
-  const sessionManager = {
-    getLeafEntry: vi.fn(() => null),
-    branch: vi.fn(),
-    resetLeaf: vi.fn(),
-    buildSessionContext: vi.fn<() => { messages: AgentMessage[] }>(() => ({ messages: [] })),
-    appendCustomEntry: vi.fn(),
-    flushPendingToolResults: vi.fn(),
-    clearPendingToolResults: vi.fn(),
-  };
+  // The pi loop accepts only pi's own `SessionManager` class as its session
+  // store, so the shared instance has to be of the class the mock exports.
+  class PiSessionManager {
+    getLeafEntry = vi.fn(() => null);
+    branch = vi.fn();
+    resetLeaf = vi.fn();
+    buildSessionContext = vi.fn<() => { messages: AgentMessage[] }>(() => ({ messages: [] }));
+    appendCustomEntry = vi.fn();
+    flushPendingToolResults = vi.fn();
+    clearPendingToolResults = vi.fn();
+  }
   return {
     spawnSubagentDirectMock,
     createAgentSessionMock,
+    defaultResourceLoaderConstructorMock,
+    buildEmbeddedExtensionFactoriesMock,
     sessionManagerOpenMock,
     resolveSandboxContextMock,
     subscribeEmbeddedPiSessionMock,
@@ -141,7 +153,8 @@ const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
     runContextEngineMaintenanceMock,
     getDmHistoryLimitFromSessionKeyMock,
     limitHistoryTurnsMock,
-    sessionManager,
+    piSessionManager: PiSessionManager,
+    sessionManager: new PiSessionManager(),
   };
 });
 
@@ -155,6 +168,9 @@ vi.mock("@earendil-works/pi-coding-agent", async () => {
   );
   class AuthStorage {}
   class DefaultResourceLoader {
+    constructor(...args: unknown[]) {
+      hoisted.defaultResourceLoaderConstructorMock(...args);
+    }
     async reload() {}
   }
   class ModelRegistry {}
@@ -167,9 +183,9 @@ vi.mock("@earendil-works/pi-coding-agent", async () => {
     estimateTokens: () => 0,
     generateSummary: async () => "",
     ModelRegistry,
-    SessionManager: {
+    SessionManager: Object.assign(hoisted.piSessionManager, {
       open: (...args: unknown[]) => hoisted.sessionManagerOpenMock(...args),
-    },
+    }),
   };
 });
 
@@ -239,19 +255,20 @@ vi.mock("../../docs-path.js", () => ({
   resolveKaijiBotDocsPath: async () => undefined,
 }));
 
-vi.mock("../../pi-project-settings.js", () => ({
-  createPreparedEmbeddedPiSettingsManager: () => ({
-    settingsManager: {
-      getCompactionReserveTokens: () => 0,
-      getCompactionKeepRecentTokens: () => 40_000,
-      getGlobalSettings: () => ({}),
-      getProjectSettings: () => ({}),
-      applyOverrides: () => {},
-      setCompactionEnabled: () => {},
-    },
-    source: { kind: "snapshot", settings: {} },
-  }),
-}));
+// The engine's real settings manager over a snapshot, so whichever loop the
+// attempt runs finds every getter it asks for; the two compaction numbers the
+// tests were written against are kept.
+vi.mock("../../pi-project-settings.js", async () => {
+  const { SettingsManager } = await import("../../../agent-engine/settings.js");
+  return {
+    createPreparedEmbeddedPiSettingsManager: () => ({
+      settingsManager: SettingsManager.inMemory({
+        compaction: { reserveTokens: 0, keepRecentTokens: 40_000 },
+      }),
+      source: { kind: "snapshot", settings: {} },
+    }),
+  };
+});
 
 // pi's own settings manager, which the pi path builds from the prepared source
 vi.mock("../pi-settings-bridge.js", () => ({
@@ -269,9 +286,16 @@ vi.mock("../../pi-settings.js", () => ({
   applyPiAutoCompactionGuard: () => {},
 }));
 
-vi.mock("../extensions.js", () => ({
-  buildEmbeddedExtensionFactories: () => [],
-}));
+// The compaction safeguard stays real — the native loop builds it as its own
+// compaction hook. Only the registry the pi loop reads is a knob of the test.
+vi.mock("../extensions.js", async () => {
+  const actual = await vi.importActual<typeof import("../extensions.js")>("../extensions.js");
+  return {
+    ...actual,
+    buildEmbeddedExtensionFactories: (...args: unknown[]) =>
+      hoisted.buildEmbeddedExtensionFactoriesMock(...args),
+  };
+});
 
 vi.mock("../replay-history.js", () => ({
   sanitizeSessionHistory: async ({ messages }: { messages: unknown[] }) => messages,
@@ -411,6 +435,12 @@ vi.mock("../../../image-generation/runtime.js", () => ({
   listRuntimeImageGenerationProviders: () => [],
 }));
 
+// Building the speech prompt hint loads the speech plugin's public surface
+// through the plugin loader; speech takes no part in these tests.
+vi.mock("../../../tts/tts.js", () => ({
+  buildTtsSystemPromptHint: () => undefined,
+}));
+
 vi.mock("../../model-selection.js", () => ({
   normalizeProviderId: (providerId?: string) => normalizeLowercaseStringOrEmpty(providerId),
   resolveDefaultModelForAgent: () => ({ provider: "openai", model: "gpt-test" }),
@@ -435,6 +465,30 @@ vi.mock("../../model-tool-support.js", () => ({
 vi.mock("../../provider-stream.js", () => ({
   registerProviderStreamForModel: vi.fn(),
 }));
+
+// Asking the provider plugins for their system prompt contribution starts the
+// whole plugin registry; no provider plugin takes part in these tests.
+vi.mock("../../../plugins/provider-runtime.js", async () => {
+  const actual = await vi.importActual<typeof import("../../../plugins/provider-runtime.js")>(
+    "../../../plugins/provider-runtime.js",
+  );
+  return {
+    ...actual,
+    resolveProviderSystemPromptContribution: () => undefined,
+  };
+});
+
+// Whether a provider tags its reasoning is the provider plugin's answer, and
+// asking for it starts the same plugin registry.
+vi.mock("../../../utils/provider-utils.js", async () => {
+  const actual = await vi.importActual<typeof import("../../../utils/provider-utils.js")>(
+    "../../../utils/provider-utils.js",
+  );
+  return {
+    ...actual,
+    isReasoningTagProvider: () => false,
+  };
+});
 
 vi.mock("../../owner-display.js", () => ({
   resolveOwnerDisplaySetting: () => ({
@@ -563,12 +617,16 @@ vi.mock("../tool-name-allowlist.js", () => ({
   collectAllowedToolNames: () => undefined,
 }));
 
-vi.mock("../tool-split.js", () => ({
-  splitSdkTools: ({ tools }: { tools: unknown[] }) => ({
-    builtInTools: [],
-    customTools: tools,
-  }),
-}));
+vi.mock("../tool-split.js", async () => {
+  const actual = await vi.importActual<typeof import("../tool-split.js")>("../tool-split.js");
+  return {
+    ...actual,
+    splitSdkTools: ({ tools }: { tools: unknown[] }) => ({
+      builtInTools: [],
+      customTools: tools,
+    }),
+  };
+});
 
 vi.mock("../utils.js", () => ({
   describeUnknownError: (error: unknown) => formatErrorMessage(error),
@@ -684,6 +742,8 @@ export function resetEmbeddedAttemptHarness(
     });
   }
   hoisted.createAgentSessionMock.mockReset();
+  hoisted.defaultResourceLoaderConstructorMock.mockReset();
+  hoisted.buildEmbeddedExtensionFactoriesMock.mockReset().mockReturnValue([]);
   hoisted.sessionManagerOpenMock.mockReset().mockReturnValue(hoisted.sessionManager);
   hoisted.resolveSandboxContextMock.mockReset();
   hoisted.subscribeEmbeddedPiSessionMock
