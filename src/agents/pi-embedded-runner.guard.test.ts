@@ -1,5 +1,5 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
+import { SessionManager } from "../agent-engine/session-store.js";
 import type { AgentMessage } from "../agent-engine/types.js";
 import { guardSessionManager } from "./session-tool-result-guard-wrapper.js";
 import { sanitizeToolUseResultPairing } from "./session-transcript-repair.js";

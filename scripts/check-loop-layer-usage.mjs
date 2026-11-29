@@ -8,9 +8,10 @@
 // engine's registry and auth storage); `importingFilesOutsidePiPath` fell from
 // 165 to 67 when `src/` took the loop vocabulary from the engine's `types.ts`,
 // to 53 when its hooks, tool adapter, skill modules and SDK entry stopped
-// naming pi-coding-agent, and to 22 when the extensions took `StreamFn` and
-// the other loop types from `kaijibot/plugin-sdk/agent-harness-runtime` (M4);
-// M4 takes it and `mockingTestFiles` the rest of the way.
+// naming pi-coding-agent, to 22 when the extensions took `StreamFn` and the
+// other loop types from `kaijibot/plugin-sdk/agent-harness-runtime`, and to 6
+// when the tests that build and read session files went through the engine's
+// store (M4); M4 takes it and `mockingTestFiles` the rest of the way.
 
 // Usage: node scripts/check-loop-layer-usage.mjs [--list]
 
@@ -24,7 +25,7 @@ import { resolveRepoRoot, runAsScript } from "./lib/ts-guard-utils.mjs";
 const LIMITS = {
   sessionManagerOutsideRunner: 0,
   valueImportsOutsideRunner: 0,
-  importingFilesOutsidePiPath: 22,
+  importingFilesOutsidePiPath: 6,
   mockingTestFiles: 9,
 };
 

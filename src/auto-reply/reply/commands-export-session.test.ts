@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { SessionManager as PiSessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withTempHome } from "../../../test/helpers/temp-home.js";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
   resolveDefaultSessionStorePath,
@@ -44,9 +44,8 @@ afterEach(() => {
   restoreVendorSpy = undefined;
 });
 
-// /export-session reads the transcript through the engine's session store. pi's
-// SessionManager writes the file here, so the export must carry exactly what
-// pi reads back from it.
+// /export-session reads the transcript through the engine's session store: the
+// export must carry exactly what the store reads back from the file.
 
 const SESSION_ID = "export-session";
 const SESSION_KEY = "agent:main:main";
@@ -74,14 +73,14 @@ const assistantMessage = (text: string): AssistantMessage => ({
 const cfg = { commands: { text: true } } as KaijiBotConfig;
 
 describe("buildExportSessionReply", () => {
-  it("exports a transcript pi wrote with the entries, header and leaf pi reads", async () => {
+  it("exports a transcript with its entries, header and leaf", async () => {
     await withTempHome(async (home) => {
       const sessionFile = resolveSessionFilePath(SESSION_ID, undefined, { agentId: "main" });
-      const pi = PiSessionManager.open(sessionFile);
-      pi.appendMessage({ role: "user", content: "first", timestamp: 1 });
-      pi.appendMessage(assistantMessage("reply one"));
-      pi.appendMessage({ role: "user", content: "second", timestamp: 2 });
-      pi.appendMessage(assistantMessage("reply two"));
+      const transcript = SessionManager.open(sessionFile);
+      transcript.appendMessage({ role: "user", content: "first", timestamp: 1 });
+      transcript.appendMessage(assistantMessage("reply one"));
+      transcript.appendMessage({ role: "user", content: "second", timestamp: 2 });
+      transcript.appendMessage(assistantMessage("reply two"));
       const storePath = resolveDefaultSessionStorePath("main");
       fs.writeFileSync(
         storePath,
@@ -113,9 +112,9 @@ describe("buildExportSessionReply", () => {
         ].join("\n"),
       );
       const expectedData = {
-        header: pi.getHeader(),
-        entries: pi.getEntries(),
-        leafId: pi.getLeafId(),
+        header: transcript.getHeader(),
+        entries: transcript.getEntries(),
+        leafId: transcript.getLeafId(),
         systemPrompt: SYSTEM_PROMPT,
         tools: TOOLS,
       };

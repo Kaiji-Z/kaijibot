@@ -2,13 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { SessionManager as PiSessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import { appendInjectedAssistantMessageToTranscript } from "./chat-transcript-inject.js";
 
-// The gateway appends through the engine's session store. pi's SessionManager is
-// the reference on both sides: it writes the transcript the store reads, and it
-// reads back what the store wrote.
+// The gateway appends through the engine's session store. The same store
+// writes the transcript here and reads back what the gateway appended. That
+// pi reads the files this store writes identically is asserted once for the
+// store itself (src/agent-engine/session-store.test.ts, against pi's class).
 
 const assistantMessage = (text: string): AssistantMessage => ({
   role: "assistant",
@@ -40,17 +41,17 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function writePiTranscript(): PiSessionManager {
-  const pi = PiSessionManager.open(transcriptPath);
-  pi.appendMessage({ role: "user", content: "write a report", timestamp: 1 });
-  pi.appendMessage(assistantMessage("First half."));
-  return pi;
+function writeTranscript(): SessionManager {
+  const transcript = SessionManager.open(transcriptPath);
+  transcript.appendMessage({ role: "user", content: "write a report", timestamp: 1 });
+  transcript.appendMessage(assistantMessage("First half."));
+  return transcript;
 }
 
 describe("appendInjectedAssistantMessageToTranscript", () => {
-  it("attaches the injected message to the leaf of a transcript pi wrote", () => {
-    const pi = writePiTranscript();
-    const leafBefore = pi.getLeafId();
+  it("attaches the injected message to the leaf of an existing transcript", () => {
+    const transcript = writeTranscript();
+    const leafBefore = transcript.getLeafId();
 
     const result = appendInjectedAssistantMessageToTranscript({
       transcriptPath,
@@ -59,9 +60,9 @@ describe("appendInjectedAssistantMessageToTranscript", () => {
     });
 
     expect(result.ok).toBe(true);
-    const reread = PiSessionManager.open(transcriptPath);
+    const reread = SessionManager.open(transcriptPath);
     const entries = reread.getEntries();
-    expect(entries.slice(0, 2)).toEqual(pi.getEntries());
+    expect(entries.slice(0, 2)).toEqual(transcript.getEntries());
     expect(entries.at(-1)).toMatchObject({
       type: "message",
       parentId: leafBefore,
@@ -82,7 +83,7 @@ describe("appendInjectedAssistantMessageToTranscript", () => {
   });
 
   it("keeps content blocks, labels the first text and marks aborts", () => {
-    writePiTranscript();
+    writeTranscript();
     const audio = { type: "audio", data: "QUJD", mimeType: "audio/mpeg" };
 
     const result = appendInjectedAssistantMessageToTranscript({
@@ -95,7 +96,7 @@ describe("appendInjectedAssistantMessageToTranscript", () => {
     });
 
     expect(result.ok).toBe(true);
-    const leaf = PiSessionManager.open(transcriptPath).getLeafEntry();
+    const leaf = SessionManager.open(transcriptPath).getLeafEntry();
     expect(leaf).toMatchObject({
       type: "message",
       message: {

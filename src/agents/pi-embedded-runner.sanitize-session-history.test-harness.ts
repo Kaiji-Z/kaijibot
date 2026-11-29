@@ -1,5 +1,5 @@
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { expect, vi } from "vitest";
+import type { SessionManager } from "../agent-engine/session-store.js";
 import type { AgentMessage } from "../agent-engine/types.js";
 import type { TranscriptPolicy } from "./transcript-policy.js";
 

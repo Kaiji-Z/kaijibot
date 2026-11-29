@@ -1,4 +1,3 @@
-import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { cloneFirstTemplateModel, matchesExactOrPrefix } from "./provider-model-helpers.js";
 import type { ProviderResolveDynamicModelContext, ProviderRuntimeModel } from "./types.js";
@@ -13,7 +12,7 @@ function createContext(models: ProviderRuntimeModel[]): ProviderResolveDynamicMo
           models.find((model) => model.provider === providerId && model.id === modelId) ?? null
         );
       },
-    } as ModelRegistry,
+    } as ProviderResolveDynamicModelContext["modelRegistry"],
   };
 }
 

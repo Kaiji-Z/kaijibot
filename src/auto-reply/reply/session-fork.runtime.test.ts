@@ -2,14 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { SessionManager as PiSessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
 import { forkSessionFromParentRuntime } from "./session-fork.runtime.js";
 
-// /new forks through the engine's session store. pi's SessionManager is the
-// reference on both sides: it writes the parent the store reads, and it reads
-// back the fork the store wrote.
+// /new forks through the engine's session store: the fork must carry the
+// parent's entries and context, and the parent file must stay as it was.
 
 const assistantMessage = (text: string): AssistantMessage => ({
   role: "assistant",
@@ -52,8 +51,8 @@ function forkParent() {
 }
 
 describe("forkSessionFromParentRuntime", () => {
-  it("branches a transcript pi wrote and leaves the parent untouched", () => {
-    const parent = PiSessionManager.open(parentFile);
+  it("branches an existing transcript and leaves the parent untouched", () => {
+    const parent = SessionManager.open(parentFile);
     parent.appendMessage({ role: "user", content: "first", timestamp: 1 });
     parent.appendMessage(assistantMessage("reply one"));
     parent.appendMessage({ role: "user", content: "second", timestamp: 2 });
@@ -63,7 +62,7 @@ describe("forkSessionFromParentRuntime", () => {
     const fork = forkParent();
 
     expect(fork?.sessionId).toEqual(expect.stringMatching(/^[0-9a-f-]{36}$/u));
-    const branched = PiSessionManager.open(fork?.sessionFile ?? path.join(sessionsDir, "missing"));
+    const branched = SessionManager.open(fork?.sessionFile ?? path.join(sessionsDir, "missing"));
     expect(branched.getHeader()).toMatchObject({
       type: "session",
       version: 3,
@@ -95,7 +94,7 @@ describe("forkSessionFromParentRuntime", () => {
     const fork = forkParent();
 
     expect(fork?.sessionId).toEqual(expect.stringMatching(/^[0-9a-f-]{36}$/u));
-    const empty = PiSessionManager.open(fork?.sessionFile ?? path.join(sessionsDir, "missing"));
+    const empty = SessionManager.open(fork?.sessionFile ?? path.join(sessionsDir, "missing"));
     expect(empty.getHeader()).toMatchObject({
       version: 3,
       id: fork?.sessionId,

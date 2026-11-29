@@ -1,5 +1,5 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SessionManager } from "../agent-engine/session-store.js";
 import type { AgentMessage } from "../agent-engine/types.js";
 import { flushPendingToolResultsAfterIdle } from "./pi-embedded-runner/wait-for-idle-before-flush.js";
 import { guardSessionManager } from "./session-tool-result-guard-wrapper.js";

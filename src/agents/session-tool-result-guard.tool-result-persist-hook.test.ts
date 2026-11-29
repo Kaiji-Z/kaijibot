@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, afterEach } from "vitest";
+import { SessionManager } from "../agent-engine/session-store.js";
 import type { AgentMessage } from "../agent-engine/types.js";
 import {
   initializeGlobalHookRunner,

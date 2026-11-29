@@ -3,9 +3,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AssistantMessage, UserMessage } from "@earendil-works/pi-ai";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
+import { SessionManager } from "../agent-engine/session-store.js";
 import { clearConfigCache, clearRuntimeConfigSnapshot } from "../config/config.js";
 import { loadConfig } from "../config/config.js";
 import { withSessionStoreLockForTest } from "../config/sessions/store.js";
@@ -227,7 +227,7 @@ async function writeSingleLineSession(dir: string, sessionId: string, content: s
 }
 
 function createCheckpointFixture(dir: string) {
-  const session = SessionManager.create(dir, dir);
+  const session = SessionManager.open(path.join(dir, "checkpoint-fixture.jsonl"), dir, dir);
   const userMessage: UserMessage = {
     role: "user",
     content: "before compaction",

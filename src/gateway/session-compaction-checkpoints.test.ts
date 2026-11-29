@@ -3,8 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AssistantMessage, UserMessage } from "@earendil-works/pi-ai";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, test } from "vitest";
+import { SessionManager } from "../agent-engine/session-store.js";
 import {
   captureCompactionCheckpointSnapshot,
   cleanupCompactionCheckpointSnapshot,
@@ -21,7 +21,7 @@ describe("session-compaction-checkpoints", () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-checkpoint-"));
     tempDirs.push(dir);
 
-    const session = SessionManager.create(dir, dir);
+    const session = SessionManager.open(path.join(dir, "session.jsonl"), dir, dir);
     const userMessage: UserMessage = {
       role: "user",
       content: "before compaction",
