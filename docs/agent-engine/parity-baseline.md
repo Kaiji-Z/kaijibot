@@ -6,7 +6,7 @@
 > [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > The in-house loop itself is described in [README.md](README.md).
 >
-> Status: milestones M1 and M2 complete, M3 in progress (2026-11-29). The pi
+> Status: milestones M1, M2 and M3 complete (2026-11-29). The pi
 > expectations were
 > frozen in M0 (2026-11-28) and are unchanged since — the flag-off snapshot in
 > `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
@@ -354,3 +354,13 @@ parameters, execute` and drops `prepareArguments`, and the native loop takes
   it; `src/agent-engine/auth-storage-reference.test.ts` and
   `src/agent-engine/model-registry-reference.test.ts` check the two ports
   against pi's classes while pi is installed.
+- Which session a run builds follows the loop the attempt runs and nothing
+  else, since M3
+  (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`). A run on
+  the native loop calls the engine's `createEngineSession` once and never pi's
+  `createAgentSession` or `DefaultResourceLoader`, with or without extension
+  factories registered for pi; a run on pi's loop calls `createAgentSession`
+  once and builds a resource loader only when the registry returns factories,
+  which it then hands to the session. Checked 2026-11-29 by mutation: building
+  the loader on the native loop, creating pi's session there and constructing
+  a loader there each fail two of the four cases.

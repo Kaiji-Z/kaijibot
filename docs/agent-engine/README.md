@@ -4,7 +4,7 @@
 > tool calls, a final reply and a persisted session. It runs behind
 > `agents.defaults.nativeLoop` (default `false`, so production is untouched).
 >
-> Status: milestones M1 and M2 complete, M3 in progress (2026-11-29). The engine
+> Status: milestones M1, M2 and M3 complete (2026-11-29). The engine
 > core is wired into the runner, compaction is ported, and the session readers
 > and writers outside a run go through the engine's store on both engines: 23 of
 > the 30 parity scenarios produce artifacts identical to pi's and the other 7
@@ -12,7 +12,9 @@
 > ported and are the ones KaijiBot offers on **both** engines (see
 > [File tools](#file-tools)); the engine reads pi's settings files with its own
 > manager (see [Settings](#settings)) and finds its models and keys with its own
-> auth storage and model registry (see [Model access](#model-access)). What is
+> auth storage and model registry (see [Model access](#model-access)). A run on
+> the native loop builds its session through the engine and never constructs
+> pi's `DefaultResourceLoader` or calls pi's `createAgentSession`. What is
 > still pi's is listed under
 > [Not in this milestone](#not-in-this-milestone).
 >
@@ -271,6 +273,7 @@ KAIJIBOT_PARITY_ENGINES=pi pnpm test src/agent-engine             # the frozen p
 KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine       # write every scenario's raw artifacts
 node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop
 node scripts/check-loop-layer-usage.mjs --list   # what still depends on the two loop-layer packages
+pnpm test src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts   # the runner on each loop: which session it builds
 ```
 
 The first real turn in a process pays a ~40 s warm-up (the plugin SDK alias is
@@ -304,14 +307,19 @@ gateway.
   and context.
   Still open: cache-TTL extensions and context pruning, and the precheck, which
   still compacts through a pi `AgentSession` (and opens its session through
-  pi's `SessionManager`).
+  pi's `SessionManager`) on both engines, so it has to move to the engine's
+  session before the two packages can be removed.
 - **M3 — the rest of the pi surface.** The settings reader (see
   [Settings](#settings)), the read / write / edit tools with the file-mutation
   queue and the truncation helpers (see [File tools](#file-tools)), and the auth
   storage and model registry (see [Model access](#model-access)) are ported. No
   file outside the runner loads either loop-layer package at runtime any more
   (`valueImportsOutsideRunner` is 0 and gated); the type imports and test mocks
-  that remain are M4's. The requests the native loop sends still carry **pi's
+  that remain are M4's. Inside the runner, pi's `DefaultResourceLoader` and
+  `createAgentSession` are reached only when the attempt runs pi's loop — not
+  when extension factories are registered for pi and the attempt runs the native
+  loop — which `run/attempt.engine-path.test.ts` pins with a full run on each
+  loop. The requests the native loop sends still carry **pi's
   provider attribution headers** (OpenRouter, NVIDIA NIM, Cloudflare, opencode)
   exactly as pi does; whose identity the native loop should report is an open
   decision.

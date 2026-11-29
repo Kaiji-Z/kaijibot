@@ -211,7 +211,7 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1 and M2 complete, M3 in progress (2026-11-29). P1 and the prefix half
+> Status M1, M2 and M3 complete (2026-11-29). P1 and the prefix half
 > of P5 hold on both engines; P3 holds (23 scenarios compare identical across
 > engines, S4, S5a–c, S6, S7, S13, the file tools in S18 and the settings-file
 > compaction in S19 among them); P6
@@ -229,11 +229,15 @@
 > configured reserve exceeds the usable window, the in-house loop refuses the
 > turn. That is the mirror of F14 (pi ignores the configured reserve), not a
 > defect; see `docs/agent-engine/parity-baseline.md`. The precheck still
-> compacts through a pi `AgentSession`. Since M3 the model registry and the auth
-> storage the native loop uses are the engine's ports (checked against pi's
-> classes; no parity scenario changed), so no file outside the runner loads
-> either loop-layer package at runtime. P2 and the latency half of P5 need the
-> live A/B of M5.
+> compacts through a pi `AgentSession` on both engines and has to move to the
+> engine's session before the packages are removed. Since M3 the model registry
+> and the auth storage the native loop uses are the engine's ports (checked
+> against pi's classes; no parity scenario changed), so no file outside the
+> runner loads either loop-layer package at runtime, and a run on the native
+> loop builds its session through the engine without reaching pi's
+> `DefaultResourceLoader` or `createAgentSession`
+> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`). P2 and
+> the latency half of P5 need the live A/B of M5.
 
 ### Positive criteria
 
