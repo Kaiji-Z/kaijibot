@@ -1,4 +1,3 @@
-import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import type {
   ProviderResolveDynamicModelContext,
   ProviderRuntimeModel,
@@ -31,7 +30,7 @@ function createDynamicContext(params: {
           ) ?? null
         );
       },
-    } as ModelRegistry,
+    } as ProviderResolveDynamicModelContext["modelRegistry"],
   };
 }
 

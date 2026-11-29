@@ -1,3 +1,4 @@
+import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import {
   registerProviderPlugin,
   registerSingleProviderPlugin,
@@ -197,16 +198,12 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("injects provider routing into compat before applying stream wrappers", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     let capturedPayload: Record<string, unknown> | undefined;
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload: Record<string, unknown> = {};
-        void args[2]?.onPayload?.(payload, args[0]);
-        capturedPayload = payload;
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload: Record<string, unknown> = {};
+      void args[2]?.onPayload?.(payload, args[0]);
+      capturedPayload = payload;
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const wrapped = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -297,14 +294,10 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("does not inject OpenRouter reasoning for Hunter Alpha", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     let capturedPayload: Record<string, unknown> | undefined;
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        void args[2]?.onPayload?.({}, args[0]);
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      void args[2]?.onPayload?.({}, args[0]);
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const wrapped = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -336,23 +329,19 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("skips DeepSeek V4 reasoning_content on OpenRouter tool-call replay turns", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     let capturedPayload: Record<string, unknown> | undefined;
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = {
-          messages: [
-            { role: "user", content: "read file" },
-            { role: "assistant", tool_calls: [{ id: "call_1", type: "function" }] },
-            { role: "tool", content: "ok" },
-            { role: "assistant", content: "done" },
-          ],
-        };
-        void args[2]?.onPayload?.(payload, args[0]);
-        capturedPayload = payload;
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = {
+        messages: [
+          { role: "user", content: "read file" },
+          { role: "assistant", tool_calls: [{ id: "call_1", type: "function" }] },
+          { role: "tool", content: "ok" },
+          { role: "assistant", content: "done" },
+        ],
+      };
+      void args[2]?.onPayload?.(payload, args[0]);
+      capturedPayload = payload;
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const wrapped = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -390,16 +379,12 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("keeps OpenRouter DeepSeek V4 reasoning_effort within OpenRouter values", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = { messages: [] };
-        void args[2]?.onPayload?.(payload, args[0]);
-        payloads.push(payload);
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = { messages: [] };
+      void args[2]?.onPayload?.(payload, args[0]);
+      payloads.push(payload);
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     for (const thinkingLevel of ["minimal", "low", "medium", "high", "xhigh", "max"] as const) {
       const wrapped = provider.wrapStreamFn?.({
@@ -434,18 +419,14 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("recognizes full OpenRouter DeepSeek V4 refs but skips custom proxy routes", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = {
-          messages: [{ role: "assistant", tool_calls: [{ id: "call_1", type: "function" }] }],
-        };
-        void args[2]?.onPayload?.(payload, args[0]);
-        payloads.push(payload);
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = {
+        messages: [{ role: "assistant", tool_calls: [{ id: "call_1", type: "function" }] }],
+      };
+      void args[2]?.onPayload?.(payload, args[0]);
+      payloads.push(payload);
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const fullRef = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -497,21 +478,17 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("strips OpenRouter-routed Anthropic assistant prefill when reasoning is enabled", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     let capturedPayload: Record<string, unknown> | undefined;
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = {
-          messages: [
-            { role: "user", content: "Return JSON." },
-            { role: "assistant", content: "{" },
-          ],
-        };
-        void args[2]?.onPayload?.(payload, args[0]);
-        capturedPayload = payload;
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = {
+        messages: [
+          { role: "user", content: "Return JSON." },
+          { role: "assistant", content: "{" },
+        ],
+      };
+      void args[2]?.onPayload?.(payload, args[0]);
+      capturedPayload = payload;
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const wrapped = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -547,16 +524,12 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
         content: [{ type: "tool_use", id: "toolu_1", name: "lookup", input: {} }],
       },
     ];
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = { messages: [...messages] };
-        void args[2]?.onPayload?.(payload, args[0]);
-        capturedPayload = payload;
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = { messages: [...messages] };
+      void args[2]?.onPayload?.(payload, args[0]);
+      capturedPayload = payload;
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const wrapped = provider.wrapStreamFn?.({
       provider: "openrouter",
@@ -585,21 +558,17 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
   it("keeps OpenRouter Anthropic prefill when reasoning is disabled or the route is custom", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
     const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn = vi.fn(
-      (
-        ...args: Parameters<import("@earendil-works/pi-agent-core").StreamFn>
-      ): ReturnType<import("@earendil-works/pi-agent-core").StreamFn> => {
-        const payload = {
-          messages: [
-            { role: "user", content: "Return JSON." },
-            { role: "assistant", content: "{" },
-          ],
-        };
-        void args[2]?.onPayload?.(payload, args[0]);
-        payloads.push(payload);
-        return { async *[Symbol.asyncIterator]() {} } as never;
-      },
-    );
+    const baseStreamFn = vi.fn((...args: Parameters<StreamFn>): ReturnType<StreamFn> => {
+      const payload = {
+        messages: [
+          { role: "user", content: "Return JSON." },
+          { role: "assistant", content: "{" },
+        ],
+      };
+      void args[2]?.onPayload?.(payload, args[0]);
+      payloads.push(payload);
+      return { async *[Symbol.asyncIterator]() {} } as never;
+    });
 
     const disabled = provider.wrapStreamFn?.({
       provider: "openrouter",

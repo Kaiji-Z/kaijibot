@@ -18,7 +18,17 @@ import { truncateUtf16Safe } from "../utils.js";
 
 export const TOOL_PROGRESS_OUTPUT_MAX_CHARS = 8_000;
 
-export type { AgentMessage } from "../agent-engine/types.js";
+// -- The loop's vocabulary (src/agent-engine/types.ts): providers that wrap a
+//    model stream or build a tool take these names from here --
+
+export type {
+  AgentEvent,
+  AgentMessage,
+  AgentTool,
+  AgentToolResult,
+  AgentToolUpdateCallback,
+  StreamFn,
+} from "../agent-engine/types.js";
 // -- Types from existing KaijiBot modules --
 
 export type {

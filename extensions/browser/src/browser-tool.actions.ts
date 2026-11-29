@@ -1,4 +1,4 @@
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
+import type { AgentToolResult } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import { normalizeOptionalString, readStringValue } from "kaijibot/plugin-sdk/text-runtime";
 import {
   DEFAULT_AI_SNAPSHOT_MAX_CHARS,

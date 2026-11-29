@@ -1,4 +1,4 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
+import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import type { ProviderWrapStreamFnContext } from "kaijibot/plugin-sdk/plugin-entry";
 import { normalizeProviderId } from "kaijibot/plugin-sdk/provider-model-shared";
 

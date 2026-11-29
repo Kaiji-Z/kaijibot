@@ -1,4 +1,3 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import { streamSimple } from "@earendil-works/pi-ai";
 import type { ProviderWrapStreamFnContext } from "@kaijibot/plugin-sdk/plugin-entry";
 import {
@@ -6,6 +5,7 @@ import {
   createHtmlEntityToolCallArgumentDecodingWrapper,
   createToolStreamWrapper,
 } from "@kaijibot/plugin-sdk/provider-stream-shared";
+import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 
 const XAI_FAST_MODEL_IDS = new Map<string, string>([
   ["grok-3", "grok-3-fast"],

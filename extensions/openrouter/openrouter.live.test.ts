@@ -1,10 +1,11 @@
-import { AuthStorage, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import {
   registerProviderPlugin,
   requireRegisteredProvider,
 } from "kaijibot/plugin-sdk/plugin-test-runtime";
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
+import { AuthStorage } from "../../src/agent-engine/auth-storage.js";
+import { ModelRegistry } from "../../src/agent-engine/model-registry.js";
 import plugin from "./index.js";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY ?? "";
