@@ -413,3 +413,16 @@ undefined` and `CompactionPreparation.previousSummary: string | undefined`
   test before the network call gives the same answers with either registry.
   The SDK API baseline did not move: it locks 25 entrypoints, and
   `agent-harness-runtime` is not one of them.
+- Session files in the tests of shared code (2026-11-30, M4): the tests of the
+  gateway's transcript injection, `/new` and `/export-session`, of the
+  compaction checkpoints and of the sessions gateway built their session files
+  with pi's `SessionManager` and had pi read back what the engine's store had
+  written — M2's evidence that those call sites could move to the engine's
+  store. They build and read with the engine's store now. The comparison with
+  pi stays where it carries: on the store itself. `session-store.test.ts`
+  reads files pi wrote and has pi read files the engine wrote; it takes pi's
+  class from the pi path
+  (`src/agents/pi-embedded-runner/pi-reference.test-support.ts`) rather than
+  moving under `src/agents/`, where the unit lane would no longer collect it
+  — neither would `pnpm test src/agent-engine`. The tool-result guards' tests
+  use the engine's in-memory store for the same reason.

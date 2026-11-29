@@ -320,8 +320,9 @@ gateway.
   `sessionManagerOutsideRunner` is 0 and gated. chat.history and memory
   consolidation never used a session store: they read the files as JSONL text,
   whose format is unchanged. The store is checked against pi in both
-  directions: each reads the other's files with the same header, entries, leaf
-  and context.
+  directions (`session-store.test.ts`, which takes pi's class from the pi
+  path): each reads the other's files with the same header, entries, leaf and
+  context.
   Still open: cache-TTL extensions and context pruning, and the precheck, which
   still compacts through a pi `AgentSession` (and opens its session through
   pi's `SessionManager`) on both engines, so it has to move to the engine's
@@ -345,11 +346,15 @@ gateway.
   comes from the engine (`types.ts`) — through
   `kaijibot/plugin-sdk/agent-harness-runtime` for extensions — and so do the
   bundled hooks' extension types and the tool definition (`extensions.ts`) and
-  the skill type (`skills.ts`). The files outside the pi path that still
-  mention either package fell from 152 to 22: tests and test helpers in `src/`
-  that drive pi's own classes or are compared with them. Next: those tests,
-  then the two loop-layer packages leave the dependency tree and the flag's
-  default flips.
+  the skill type (`skills.ts`). The tests that build or read session files go
+  through the engine's store as well, and the one that compares the store with
+  pi's takes pi's class from the pi path
+  (`src/agents/pi-embedded-runner/pi-reference.test-support.ts`), so the
+  engine's directory names neither package. The files outside the pi path that
+  still mention either package fell from 152 to 6: four tests that compare the
+  engine's ports with pi's own classes, the runner's end-to-end test and one
+  skill-format test. Next: those tests, then the two loop-layer packages leave
+  the dependency tree and the flag's default flips.
 
 ## Provenance
 
