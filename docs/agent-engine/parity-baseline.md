@@ -364,3 +364,15 @@ parameters, execute` and drops `prepareArguments`, and the native loop takes
   which it then hands to the session. Checked 2026-11-29 by mutation: building
   the loader on the native loop, creating pi's session there and constructing
   a loader there each fail two of the four cases.
+- `AgentMessage` as pi-agent-core defines it in this repo (2026-11-29, M4):
+  pi-ai's three LLM messages plus the four session-level ones pi-coding-agent
+  declares — bash executions, extension notes, compaction and branch
+  summaries. KaijiBot's own augmentation of `compactionSummary`
+  (`src/agents/pi-embedded-runner/pi-module-augmentations.d.ts`: a wider
+  shape with `tokensAfter`, `firstKeptEntryId` and `details`) has no effect:
+  pi's declaration is always bound first, the duplicate property is
+  tolerated only because `skipLibCheck` is on, and a type probe read the
+  effective shape as pi's (`timestamp: number`, no extras). The engine's
+  `AgentMessage` (`CustomAgentMessages` in `src/agent-engine/types.ts`) is
+  that same union; `type-compat.ts` fails when either side changes a member
+  (checked with four mutations).
