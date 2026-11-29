@@ -6,11 +6,12 @@
 >
 > Status: milestones M1 and M2 complete, M3 in progress (2026-11-29). The engine
 > core is wired into the runner, compaction is ported, and the session readers
-> and writers outside a run go through the engine's store on both engines: 21 of
-> the 28 parity scenarios produce artifacts identical to pi's and the other 7
+> and writers outside a run go through the engine's store on both engines: 23 of
+> the 30 parity scenarios produce artifacts identical to pi's and the other 7
 > assert deliberate differences. The file tools (`read`, `write`, `edit`) are
 > ported and are the ones KaijiBot offers on **both** engines (see
-> [File tools](#file-tools)). What is still pi's is listed under
+> [File tools](#file-tools)), and the engine reads pi's settings files with its
+> own manager (see [Settings](#settings)). What is still pi's is listed under
 > [Not in this milestone](#not-in-this-milestone).
 >
 > Acceptance criteria: [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
@@ -41,6 +42,7 @@
 | `compaction-trigger.ts`                                                                                                                          | when a context is too large: token estimation, the overflow and threshold decisions                                                                                     | pi-coding-agent `compaction/compaction.js`, `agent-session.js`                                                     |
 | `compaction.ts`                                                                                                                                  | cut points, the summary prompts and requests, the compaction that is then stored                                                                                        | pi-coding-agent `compaction/compaction.js`                                                                         |
 | `compaction-utils.ts`                                                                                                                            | files the summarized tool calls touched; the conversation as text; the summarization system prompt                                                                      | pi-coding-agent `compaction/utils.js`                                                                              |
+| `settings-types.ts`, `settings-storage.ts`, `settings.ts`                                                                                        | the embedded agent's settings: pi's two settings files and an in-memory snapshot, merged with pi's defaults, the legacy migrations and the compaction write             | pi-coding-agent `core/settings-manager.js`                                                                         |
 | `paths.ts`, `uuid.ts`                                                                                                                            | path resolution of the session store and the file tools, UUIDv7 session ids                                                                                             | pi `paths.js`, `uuid.js`                                                                                           |
 | `tools/read.ts`, `tools/write.ts`, `tools/edit.ts`                                                                                               | the file tools KaijiBot offers on both engines: schemas, truncation and continuation notices, image handling, exact-text replacement with the diff and patch it reports | pi-coding-agent `core/tools/read.js`, `write.js`, `edit.js`                                                        |
 | `tools/truncate.ts`, `tools/path-utils.ts`, `tools/file-mutation-queue.ts`, `tools/edit-diff.ts`, `tools/image-mime.ts`, `tools/image-resize.ts` | the pieces the three tools are built from                                                                                                                               | `truncate.js`, `path-utils.js`, `file-mutation-queue.js`, `edit-diff.js`, `utils/mime.js`, `utils/image-resize.js` |
@@ -57,7 +59,9 @@ headers), the tool adapter and the block-images conversion that pi's
 same requests from the same settings. Next to it,
 `run/native-compaction-hook.ts` runs the compaction safeguard — an extension
 written for pi — as the in-house loop's `beforeCompact` hook, with pi's
-extension-runner semantics.
+extension-runner semantics. The settings a run reads are prepared outside the
+runner by `src/agents/pi-project-settings.ts`, with the engine's settings
+manager (see [Settings](#settings)).
 
 ## Seams
 
@@ -144,6 +148,33 @@ Known differences from pi's tools, the same on both engines:
    diff and the patch are byte-equal to jsdiff's (fixed, 3000 random and large
    cases).
 
+## Settings
+
+The settings an agent run reads are pi's: the global `<agentDir>/settings.json`
+merged with the project `<cwd>/.pi/settings.json`, with pi's defaults where a
+value is missing (`settings-types.ts`, `settings-storage.ts`, `settings.ts`,
+ported from pi-coding-agent's `core/settings-manager.js`). Both engines read
+the same files:
+
+- `src/agents/pi-project-settings.ts` decides what the run reads — pi's own
+  files, or a snapshot built from them with the plugin settings merged in and
+  the project settings sanitized or dropped — and hands the engine's manager to
+  the native loop.
+- pi's session calls nearly a hundred methods of pi's own `SettingsManager`, so
+  the pi path builds that class from the same files or snapshot
+  (`src/agents/pi-embedded-runner/pi-settings-bridge.ts`). KaijiBot's compaction
+  precheck, which runs through a pi session on both engines, uses it too.
+
+The engine's manager differs from pi's only in how it writes a file: the file
+is replaced in one step (pi rewrote it in place, which let a concurrent reader
+see half of it), and its lock is taken without `proper-lockfile`, a dependency
+KaijiBot never declared — as a `<file>.lock` directory with pi's 10 s stale
+threshold, so a lock either engine leaves is seen by the other. Reads, the
+legacy migrations, the defaults, overrides and `reload()` dropping them (F14)
+and the compaction write are compared with pi's class in
+`settings-reference.test.ts` for as long as pi is installed. S19 runs a
+compaction whose thresholds come from the settings file, on both engines.
+
 ## Intentional differences from pi
 
 The parity suite asserts these per engine
@@ -216,11 +247,12 @@ gateway.
   Still open: cache-TTL extensions and context pruning, and the precheck, which
   still compacts through a pi `AgentSession` (and opens its session through
   pi's `SessionManager`).
-- **M3 — the rest of the pi surface.** Model registry over pi-ai and a settings
-  reader. The read / write / edit tools, the file-mutation queue and the
-  truncation helpers are ported (see [File tools](#file-tools)). Until the rest
-  lands the native loop borrows pi's model registry and settings manager, and
-  **sends pi's provider attribution headers**
+- **M3 — the rest of the pi surface.** Model registry over pi-ai. The settings
+  reader (see [Settings](#settings)) and the read / write / edit tools, the
+  file-mutation queue and the truncation helpers (see
+  [File tools](#file-tools)) are ported. Until the registry lands the native
+  loop borrows pi's model registry and **sends pi's provider attribution
+  headers**
   (OpenRouter, NVIDIA NIM, Cloudflare, opencode) exactly as pi does; whose
   identity the native loop should report is an open decision.
 - **M4 / M5 — removal.** Type-import codemod, extensions onto SDK types, then
