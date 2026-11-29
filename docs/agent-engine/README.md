@@ -4,11 +4,13 @@
 > tool calls, a final reply and a persisted session. It runs behind
 > `agents.defaults.nativeLoop` (default `false`, so production is untouched).
 >
-> Status: milestones M1 and M2 complete (2026-11-29). The engine core is wired
-> into the runner, compaction is ported, and the session readers and writers
-> outside a run go through the engine's store on both engines: 20 of the 27
-> parity scenarios produce artifacts identical to pi's and the other 7 assert
-> deliberate differences. What is still pi's is listed under
+> Status: milestones M1 and M2 complete, M3 in progress (2026-11-29). The engine
+> core is wired into the runner, compaction is ported, and the session readers
+> and writers outside a run go through the engine's store on both engines: 21 of
+> the 28 parity scenarios produce artifacts identical to pi's and the other 7
+> assert deliberate differences. The file tools (`read`, `write`, `edit`) are
+> ported and are the ones KaijiBot offers on **both** engines (see
+> [File tools](#file-tools)). What is still pi's is listed under
 > [Not in this milestone](#not-in-this-milestone).
 >
 > Acceptance criteria: [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
@@ -17,33 +19,36 @@
 
 ## What stays pi and what does not
 
-| Layer                 | Package                           | M1                                                                                                                                                     |
-| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Transport (model I/O) | `@earendil-works/pi-ai`           | stays. Message types, `streamSimple`, providers, retry, thinking levels                                                                                |
-| Agent loop            | `@earendil-works/pi-agent-core`   | replaced by `src/agent-engine/` when the flag is on; the package is still a dependency until M4                                                        |
-| Session / SDK         | `@earendil-works/pi-coding-agent` | same: session store, tool adapter, settings and compaction are ported, and the compaction safeguard runs through a hook; other extensions are not (M3) |
-| Terminal UI           | `@earendil-works/pi-tui`          | stays (not part of the loop)                                                                                                                           |
+| Layer                 | Package                           | M1                                                                                                                                                                                                           |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Transport (model I/O) | `@earendil-works/pi-ai`           | stays. Message types, `streamSimple`, providers, retry, thinking levels                                                                                                                                      |
+| Agent loop            | `@earendil-works/pi-agent-core`   | replaced by `src/agent-engine/` when the flag is on; the package is still a dependency until M4                                                                                                              |
+| Session / SDK         | `@earendil-works/pi-coding-agent` | same: session store, tool adapter, settings and compaction are ported, and the compaction safeguard runs through a hook; the file tools are ported too and serve both engines (M3); other extensions are not |
+| Terminal UI           | `@earendil-works/pi-tui`          | stays (not part of the loop)                                                                                                                                                                                 |
 
 ## Layout
 
-| File                                        | Responsibility                                                                                                            | Ported from (pi 0.79.4, MIT)                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `loop.ts`                                   | the turn loop: model turn → tool calls → next turn; steering and follow-up queues drain here                              | pi-agent-core `agent-loop.js`                                  |
-| `tool-runtime.ts`                           | tool call validation, before/after hooks, parallel or serial execution, tool-result messages                              | pi-agent-core `agent-loop.js`                                  |
-| `agent.ts`                                  | `EngineAgent`: transcript state, queues, lifecycle events, run failure                                                    | pi-agent-core `agent.js`                                       |
-| `session.ts`                                | `EngineSession`: prompt / steer / followUp / abort, persistence as it happens, automatic retry, compaction, events        | pi-coding-agent `agent-session.js`, `sdk.js`                   |
-| `session-retry.ts`                          | which model failures are retried, how often and how long the session waits                                                | pi-coding-agent `agent-session.js`                             |
-| `session-compaction.ts`                     | the automatic compaction, and the engine's one extension seam: a `beforeCompact` hook may cancel it or provide its result | pi-coding-agent `agent-session.js`, `extensions/runner.js`     |
-| `session-store.ts`                          | JSONL v3 session tree: append, branch, leaf, context rebuild, file writes                                                 | pi-coding-agent `session-manager.js`                           |
-| `session-entries.ts`, `session-messages.ts` | entry parsing and migration; custom, compaction and branch-summary messages                                               | pi-coding-agent `session-manager.js`, `messages.js`            |
-| `compaction-trigger.ts`                     | when a context is too large: token estimation, the overflow and threshold decisions                                       | pi-coding-agent `compaction/compaction.js`, `agent-session.js` |
-| `compaction.ts`                             | cut points, the summary prompts and requests, the compaction that is then stored                                          | pi-coding-agent `compaction/compaction.js`                     |
-| `compaction-utils.ts`                       | files the summarized tool calls touched; the conversation as text; the summarization system prompt                        | pi-coding-agent `compaction/utils.js`                          |
-| `paths.ts`, `uuid.ts`                       | path resolution and UUIDv7 session ids                                                                                    | pi `paths.js`, `uuid.js`                                       |
-| `transport.ts`                              | `ModelTransport` (the narrow seam) and the pi-ai adapter over `streamSimple`                                              | —                                                              |
-| `types.ts`                                  | the loop's vocabulary and the seams `LoopAgent`, `LoopSession`, `SessionStore`                                            | structurally identical to pi-agent-core's types                |
-| `type-compat.ts`                            | compile-time proof that pi's runtime objects satisfy the seams and the vocabularies match                                 | —                                                              |
-| `engine-selection.ts`                       | `agents.defaults.nativeLoop` → `"pi"` or `"native"`                                                                       | —                                                              |
+| File                                                                                                                                             | Responsibility                                                                                                                                                          | Ported from (pi 0.79.4, MIT)                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `loop.ts`                                                                                                                                        | the turn loop: model turn → tool calls → next turn; steering and follow-up queues drain here                                                                            | pi-agent-core `agent-loop.js`                                                                                      |
+| `tool-runtime.ts`                                                                                                                                | tool call validation, before/after hooks, parallel or serial execution, tool-result messages                                                                            | pi-agent-core `agent-loop.js`                                                                                      |
+| `agent.ts`                                                                                                                                       | `EngineAgent`: transcript state, queues, lifecycle events, run failure                                                                                                  | pi-agent-core `agent.js`                                                                                           |
+| `session.ts`                                                                                                                                     | `EngineSession`: prompt / steer / followUp / abort, persistence as it happens, automatic retry, compaction, events                                                      | pi-coding-agent `agent-session.js`, `sdk.js`                                                                       |
+| `session-retry.ts`                                                                                                                               | which model failures are retried, how often and how long the session waits                                                                                              | pi-coding-agent `agent-session.js`                                                                                 |
+| `session-compaction.ts`                                                                                                                          | the automatic compaction, and the engine's one extension seam: a `beforeCompact` hook may cancel it or provide its result                                               | pi-coding-agent `agent-session.js`, `extensions/runner.js`                                                         |
+| `session-store.ts`                                                                                                                               | JSONL v3 session tree: append, branch, leaf, context rebuild, file writes                                                                                               | pi-coding-agent `session-manager.js`                                                                               |
+| `session-entries.ts`, `session-messages.ts`                                                                                                      | entry parsing and migration; custom, compaction and branch-summary messages                                                                                             | pi-coding-agent `session-manager.js`, `messages.js`                                                                |
+| `compaction-trigger.ts`                                                                                                                          | when a context is too large: token estimation, the overflow and threshold decisions                                                                                     | pi-coding-agent `compaction/compaction.js`, `agent-session.js`                                                     |
+| `compaction.ts`                                                                                                                                  | cut points, the summary prompts and requests, the compaction that is then stored                                                                                        | pi-coding-agent `compaction/compaction.js`                                                                         |
+| `compaction-utils.ts`                                                                                                                            | files the summarized tool calls touched; the conversation as text; the summarization system prompt                                                                      | pi-coding-agent `compaction/utils.js`                                                                              |
+| `paths.ts`, `uuid.ts`                                                                                                                            | path resolution of the session store and the file tools, UUIDv7 session ids                                                                                             | pi `paths.js`, `uuid.js`                                                                                           |
+| `tools/read.ts`, `tools/write.ts`, `tools/edit.ts`                                                                                               | the file tools KaijiBot offers on both engines: schemas, truncation and continuation notices, image handling, exact-text replacement with the diff and patch it reports | pi-coding-agent `core/tools/read.js`, `write.js`, `edit.js`                                                        |
+| `tools/truncate.ts`, `tools/path-utils.ts`, `tools/file-mutation-queue.ts`, `tools/edit-diff.ts`, `tools/image-mime.ts`, `tools/image-resize.ts` | the pieces the three tools are built from                                                                                                                               | `truncate.js`, `path-utils.js`, `file-mutation-queue.js`, `edit-diff.js`, `utils/mime.js`, `utils/image-resize.js` |
+| `tools/line-diff.ts`                                                                                                                             | the line diff and unified patch behind the edit tool's `details` (pi used the `diff` package, a dependency KaijiBot never declared)                                     | — (jsdiff's algorithm and tie-breaking, reimplemented)                                                             |
+| `transport.ts`                                                                                                                                   | `ModelTransport` (the narrow seam) and the pi-ai adapter over `streamSimple`                                                                                            | —                                                                                                                  |
+| `types.ts`                                                                                                                                       | the loop's vocabulary and the seams `LoopAgent`, `LoopSession`, `SessionStore`                                                                                          | structurally identical to pi-agent-core's types                                                                    |
+| `type-compat.ts`                                                                                                                                 | compile-time proof that pi's runtime objects satisfy the seams and the vocabularies match                                                                               | —                                                                                                                  |
+| `engine-selection.ts`                                                                                                                            | `agents.defaults.nativeLoop` → `"pi"` or `"native"`                                                                                                                     | —                                                                                                                  |
 
 The runner side of the bridge is `src/agents/pi-embedded-runner/run/native-session.ts`:
 the default stream function (auth, timeouts, retry settings, provider attribution
@@ -103,6 +108,41 @@ gateway → runEmbeddedPiAgent → run.ts (outer loop: retries, compaction, fail
 
 Nothing is mocked in either engine: the same `runEmbeddedPiAgent`, the same
 pi-ai transport, the same fake model server.
+
+## File tools
+
+`read`, `write` and `edit` are ports of pi's coding tools and live in
+`tools/`. KaijiBot builds its tool list from them on **both** engines
+(`src/agents/pi-tools.ts`, `src/agents/pi-tools.read.ts`); the sandbox and
+host wrappers, the workspace guards and the image sanitation around them are
+unchanged. So the flag-off engine runs these tools as well, with the same
+schemas, descriptions and answers on the wire.
+
+While pi is installed, `tools/pi-reference.test.ts` compares the port with the
+real pi tools: identical name, label, description and schema; the same answer
+and the same files left behind for the same call on identical directories
+(text, truncation and offset cases, the four image types, CRLF, BOM, fuzzy
+matching, every error, 150 random multi-edit rounds); the truncation helpers
+against pi's exported ones. `tools/file-tools.test.ts` and
+`tools/file-tools-units.test.ts` pin the behavior without pi and stay when the
+packages go; the reference test retires with them.
+
+Known differences from pi's tools, the same on both engines:
+
+1. **Resized images have different bytes.** pi decodes and encodes with Photon
+   (WASM), a dependency KaijiBot never declared. The port keeps pi's limits
+   and candidate order but encodes with KaijiBot's own image pipeline
+   (`src/media/image-ops.ts`): the same type at the same size (asserted for
+   one oversized image in the reference test), other bytes. An image inside
+   the limits is passed through byte for byte.
+2. **Very large images are omitted.** Above the image pipeline's input limit of
+   25 million pixels an image is reported as not resizable; pi resized it.
+3. **A very large edit gets a coarser patch.** The line diff stops after
+   `MAX_SEARCH_STEPS` (3 million, about 0.4 s per search; an edit searches
+   once for the diff and once for the patch) and reports one replacement for
+   the span between the common head and the common tail. Below the budget the
+   diff and the patch are byte-equal to jsdiff's (fixed, 3000 random and large
+   cases).
 
 ## Intentional differences from pi
 
@@ -176,10 +216,11 @@ gateway.
   Still open: cache-TTL extensions and context pruning, and the precheck, which
   still compacts through a pi `AgentSession` (and opens its session through
   pi's `SessionManager`).
-- **M3 — the rest of the pi surface.** Model registry over pi-ai, port of the
-  read / write / edit / truncate tools and the file-mutation queue, a settings
-  reader. Until then the native loop borrows pi's model registry, settings
-  manager and file tools, and **sends pi's provider attribution headers**
+- **M3 — the rest of the pi surface.** Model registry over pi-ai and a settings
+  reader. The read / write / edit tools, the file-mutation queue and the
+  truncation helpers are ported (see [File tools](#file-tools)). Until the rest
+  lands the native loop borrows pi's model registry and settings manager, and
+  **sends pi's provider attribution headers**
   (OpenRouter, NVIDIA NIM, Cloudflare, opencode) exactly as pi does; whose
   identity the native loop should report is an open decision.
 - **M4 / M5 — removal.** Type-import codemod, extensions onto SDK types, then

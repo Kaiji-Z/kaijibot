@@ -211,10 +211,11 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1 and M2 complete (2026-11-29). P1 and the prefix half of P5 hold on
-> both engines; P3 holds (20 scenarios compare identical across engines, S4,
-> S5a–c, S6, S7, S13 among them); P6 holds (the flag-off snapshot is
-> byte-identical to M0). **P4 holds for the in-house loop**: its end-of-turn
+> Status M1 and M2 complete, M3 in progress (2026-11-29). P1 and the prefix half
+> of P5 hold on both engines; P3 holds (21 scenarios compare identical across
+> engines, S4, S5a–c, S6, S7, S13 and the file tools in S18 among them); P6
+> holds (the flag-off snapshot is byte-identical to M0). **P4 holds for the
+> in-house loop**: its end-of-turn
 > compaction is ported and both of its compaction modes compare identical (the
 > engine's own summary in S10, the compaction safeguard in S17); the gateway and
 > command session readers and writers that use a session store (checkpoints,

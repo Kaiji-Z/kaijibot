@@ -10,9 +10,10 @@
 > frozen in M0 (2026-11-28) and are unchanged since — the flag-off snapshot in
 > `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
 > to the M0 commit. The native loop (`agents.defaults.nativeLoop`) is asserted by
-> the same suite: identical artifacts on 20 scenarios (S10 joined when its
+> the same suite: identical artifacts on 21 scenarios (S10 joined when its
 > end-of-turn compaction was ported, S17 when the compaction safeguard was wired
-> to it), its own expectations on the 7 where it deliberately differs
+> to it, S18 when the file tools were ported), its own expectations on the 7
+> where it deliberately differs
 > (`src/agent-engine/test-helpers/engine-differences.ts`).
 > `src/agent-engine/engine-parity.test.ts` is the source of truth; this page
 > explains it.
@@ -104,7 +105,8 @@ recorded artifact of the scenario and found no difference.
 | S15               | request prefix stability                                                                               | each request starts with the bytes of the previous one                                                                                                                                                                                                                                                                                                                                         | —             | identical                                                                                                                                                                                                                                                                                                         |
 | S16               | pi's built-in `bash`                                                                                   | offered to the model although no KaijiBot config enables it; a call really executes; the command output never reaches the model and the call is not persisted                                                                                                                                                                                                                                  | F1, F3        | `bash` is not offered. The call fails with `Tool bash not found`, nothing is written, and the follow-up request is a clean `system, user` pair                                                                                                                                                                    |
 | S17               | the compaction safeguard                                                                               | `compaction.mode: "safeguard"`: when the sixth reply's reported context crosses the threshold, the safeguard asks the model for two summaries — the oldest exchange of the history and the prefix of the split turn — and keeps the three latest exchanges verbatim; the `compaction` entry has `fromHook: true`; the next prompt starts from the summary, the long reply and what followed it | —             | identical                                                                                                                                                                                                                                                                                                         |
-| cross-engine      | S1–S10, S12–S15, S17 on both engines                                                                   | requests (allowlisted tools only), replies, events, run results and session content are equal                                                                                                                                                                                                                                                                                                  | —             | the 20 comparisons above                                                                                                                                                                                                                                                                                          |
+| S18               | the file tools: write, edit, read                                                                      | the model writes a file in a new directory, replaces one line of it and reads it back; KaijiBot's ported `write`, `edit` and `read` replace pi's built-ins of the same names, so only pi's `bash` is offered next to them; every tool answers with its own text and the file on disk holds the edited content                                                                                  | —             | identical: the same requests (tools, replayed calls and results), events, session content and file                                                                                                                                                                                                                |
+| cross-engine      | S1–S10, S12–S15, S17, S18 on both engines                                                              | requests (allowlisted tools only), replies, events, run results and session content are equal                                                                                                                                                                                                                                                                                                  | —             | the 21 comparisons above                                                                                                                                                                                                                                                                                          |
 | flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                                                                                 | —             | not applicable (pi only)                                                                                                                                                                                                                                                                                          |
 
 Scenario → acceptance criterion (ACCEPTANCE.md §8): P1 ← S1, S15. P3 ← S4,
@@ -112,7 +114,8 @@ S5a–c, S6, S7, S13. P4 ← S10, S10b–e, S17. P5 ← S15. P6 ← the flag-off
 snapshot plus
 `node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`.
 P2 (multi-step task completion) and the latency half of P5 need the live A/B of
-M5 and are not covered here.
+M5 and are not covered here. S18 runs three file tools in one turn, which is
+loop mechanics, not a completion rate.
 
 ## Findings
 
@@ -319,3 +322,15 @@ turn precedes the refused turn, which reports no `usage` at all.
   and one flag-diff run reported it as a pass-off/fail-on regression. The
   flag-diff script deletes its own results, so read such a line after a few
   rounds of `pnpm test src/agent-engine/engine-parity.test.ts -t "cross-engine"`.
+- The file tools are ports of pi's since M3 (`src/agent-engine/tools/`) and
+  serve both engines: S18 compares identical, and
+  `src/agent-engine/tools/pi-reference.test.ts` checks the port against the real
+  pi tools while they are installed. One gap the swap leaves as it was:
+  KaijiBot's tool adapter (`toToolDefinitions` in
+  `src/agents/pi-tool-definition-adapter.ts`) builds `name, label, description,
+parameters, execute` and drops `prepareArguments`, and the native loop takes
+  its tools from the same adapter. The edit tool's repair of a JSON-string
+  `edits` — or of the old `oldText` / `newText` shape — therefore never runs on
+  either engine; a model that sends one of those shapes gets the schema
+  validation error. Confirmed at the adapter with a scratch probe
+  (2026-11-29); no scenario sends such arguments.
