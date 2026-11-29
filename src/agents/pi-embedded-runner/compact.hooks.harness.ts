@@ -516,6 +516,14 @@ export async function loadCompactHooksHarness(): Promise<{
 
   vi.doMock("../pi-project-settings.js", () => ({
     createPreparedEmbeddedPiSettingsManager: vi.fn(() => ({
+      settingsManager: { getGlobalSettings: vi.fn(() => ({})) },
+      source: { kind: "snapshot", settings: {} },
+    })),
+  }));
+
+  // pi's own settings manager, which compaction builds from the prepared source
+  vi.doMock("./pi-settings-bridge.js", () => ({
+    createPiSettingsManager: vi.fn(() => ({
       getGlobalSettings: vi.fn(() => ({})),
     })),
   }));

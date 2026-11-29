@@ -90,6 +90,11 @@ async function run(engine: EngineKind, name: string, spec: ScenarioSpec) {
   return artifacts;
 }
 
+/** Whether any turn logged the overflow precheck. */
+function hasPrecheckLog(artifacts: ScenarioArtifacts): boolean {
+  return turnLogs(artifacts).some((line) => line.includes("[context-overflow-precheck]"));
+}
+
 /** The system prompt of the first request of a scenario (normalized). */
 function systemPromptOf(artifacts: ScenarioArtifacts, requestIndex = 0): string {
   return wireMessages(artifacts.requests[requestIndex]?.body)[0]?.content ?? "";
@@ -647,7 +652,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
 
     // The prompt that follows a compaction is not compacted again by the
     // overflow precheck, and no compaction event reaches the gateway (F13).
-    expect(turnLogs(artifacts)).not.toContain(expect.stringContaining("context-overflow-precheck"));
+    expect(hasPrecheckLog(artifacts)).toBe(false);
     for (const index of artifacts.turns.keys()) {
       expectLifecycle(artifacts, index);
     }
@@ -1213,6 +1218,86 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
       { role: "assistant", content: scenarios.FILE_TOOLS_REPLY, stopReason: "stop" },
     ]);
   });
+
+  it(
+    "S19: compaction thresholds from the settings file",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      // Control: without the file the first turn's 12.1k stay under the 15.6k
+      // the default 16k reserve draws, so the engine does not summarize that
+      // turn. KaijiBot's overflow precheck does before the second one, whose
+      // prompt it estimates at 18k.
+      const control = await run(engine, "s19-control", scenarios.settingsFileCompactionControl());
+      expect(control.turns.map((turn) => turn.requests.length)).toEqual([1, 2, 1]);
+      expect(control.turns[1]?.logs).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(
+            /\[context-overflow-precheck\].*route=compact_only .*reserveTokens=16384 /u,
+          ),
+        ]),
+      );
+      expect(systemPromptOf(control, 1)).toMatch(/^You are a context summarization assistant\./u);
+
+      const { spec, state } = scenarios.settingsFileCompaction();
+      const artifacts = await run(engine, "s19", spec);
+      const requests = artifacts.requests;
+      // The engine's own summary made the precheck unnecessary.
+      expect(hasPrecheckLog(artifacts)).toBe(false);
+
+      // Wire: with the file's 20k reserve the 32k window leaves 12k, and the
+      // 12.1k the first turn reports is over it. The engine summarizes the turn
+      // it just completed; nothing can be cut from a single exchange, so the
+      // summary describes an empty conversation and the whole history stays.
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([2, 1, 1]);
+      expect(agentMetaOf(artifacts, 0)).toMatchObject({ promptTokens: 12_000 });
+      expect(toolNames(requests[1]?.body)).toEqual([]);
+      expect(systemPromptOf(artifacts, 1)).toMatch(/^You are a context summarization assistant\./u);
+      expect(wireMessages(requests[1]?.body)[1]?.content).toContain(
+        "<conversation>\n\n</conversation>",
+      );
+      expect(artifacts.turns.map((_, index) => replyTexts(artifacts, index))).toEqual([
+        ["First answer"],
+        ["Second answer"],
+        ["Third answer"],
+      ]);
+      expect(artifacts.turns.map((turn) => turn.error)).toEqual([null, null, null]);
+      expectSingleCompactionEntry(artifacts, {
+        summary: scenarios.SUMMARY_REPLY,
+        tokensBefore: 12_100,
+      });
+
+      // Every later request carries the summary ahead of the untouched history.
+      const summaryMessage =
+        "The conversation history before this point was compacted into the following summary:\n\n" +
+        `<summary>\n${scenarios.SUMMARY_REPLY}\n</summary>`;
+      const prefix = [
+        ["system", systemPromptOf(artifacts)],
+        ["user", summaryMessage],
+        ["user", "first question"],
+        ["assistant", "First answer"],
+      ];
+      expect(
+        wireMessages(requests[2]?.body).map((message) => [message.role, message.content]),
+      ).toEqual([...prefix, ["user", "second question"]]);
+      expect(
+        wireMessages(requests[3]?.body).map((message) => [message.role, message.content]),
+      ).toEqual([
+        ...prefix,
+        ["user", "second question"],
+        ["assistant", "Second answer"],
+        ["user", "third question"],
+      ]);
+      for (const index of artifacts.turns.keys()) {
+        expectLifecycle(artifacts, index);
+      }
+      expect(turnEventStreams(artifacts)).not.toContain("compaction");
+
+      // The run read the file and left it as the scenario wrote it.
+      expect(state.settingsFile === null ? null : JSON.parse(state.settingsFile)).toEqual({
+        compaction: scenarios.SETTINGS_FILE_COMPACTION,
+      });
+    },
+  );
 });
 
 /**
@@ -1308,6 +1393,8 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
     () => scenarios.fileToolsRoundTrip().spec,
     [...PARITY_DEFAULT_ALLOWED_TOOLS, "edit", "write"],
   ],
+  ["s19", () => scenarios.settingsFileCompaction().spec, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
+  ["s19 control", scenarios.settingsFileCompactionControl, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
 ];
 
 /**
@@ -1315,8 +1402,9 @@ const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
  * same requests, replies, events, run results and session content. The blocks
  * above assert the pi expectations for both engines; this adds a direct
  * comparison, so anything the explicit expectations do not cover is caught too.
- * Compaction is covered twice: by the engine's own summary (S10) and by the
- * compaction safeguard (S17); the file tools by S18.
+ * Compaction is covered three times: by the engine's own summary (S10), by the
+ * compaction safeguard (S17) and with the thresholds of the settings file
+ * (S19); the file tools by S18.
  *
  * It lives in this file on purpose. vitest runs test files in parallel workers,
  * and two workers running real turns at once slowed every scenario from under a

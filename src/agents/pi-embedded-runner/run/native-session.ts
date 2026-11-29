@@ -1,10 +1,10 @@
 /**
  * Bridges the runner to KaijiBot's own agent loop (`src/agent-engine/`).
  *
- * The loop and the session store are the engine's. What still comes from
- * pi-coding-agent in this milestone is handed in from the runner: the model
- * registry (API keys, request headers), the settings manager (retry, timeouts,
- * queue modes) and the tool definitions. The helpers below reproduce what pi's
+ * The loop, the session store and the settings manager are the engine's. What
+ * still comes from pi-coding-agent in this milestone is handed in from the
+ * runner: the model registry (API keys, request headers) and the tool
+ * definitions. The helpers below reproduce what pi's
  * `createAgentSession` and `AgentSession` did with those inputs, ported from
  * pi-coding-agent 0.79.4 (`dist/core/sdk.js`, `dist/core/agent-session.js`,
  * `dist/core/extensions/wrapper.js`, `dist/core/provider-attribution.js`,
@@ -15,13 +15,10 @@
 
 import { streamSimple } from "@earendil-works/pi-ai";
 import type { Api, ImageContent, Message, Model, TextContent } from "@earendil-works/pi-ai";
-import type {
-  ModelRegistry,
-  SettingsManager,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+import type { ModelRegistry, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { CompactionAuth } from "../../../agent-engine/session-compaction.js";
 import { convertToLlm as convertSessionMessagesToLlm } from "../../../agent-engine/session-messages.js";
+import type { SettingsManager } from "../../../agent-engine/settings.js";
 import type {
   AgentLoopConfig,
   AgentMessage,
@@ -29,7 +26,7 @@ import type {
   StreamFn,
 } from "../../../agent-engine/types.js";
 
-/** The settings the engine session reads; pi's `SettingsManager` satisfies it. */
+/** The settings the engine session reads: the part of the engine's `SettingsManager` a session consumes. */
 export type NativeSessionSettings = Pick<
   SettingsManager,
   | "getBlockImages"

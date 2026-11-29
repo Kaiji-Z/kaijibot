@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { SettingsManager } from "@earendil-works/pi-coding-agent";
+import type { Settings } from "../agent-engine/settings-types.js";
+import { SettingsManager } from "../agent-engine/settings.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import { applyMergePatch } from "../config/merge-patch.js";
 import { openBoundaryFileSync } from "../infra/boundary-file-read.js";
@@ -22,7 +23,8 @@ export const SANITIZED_PROJECT_PI_KEYS = ["shellPath", "shellCommandPrefix"] as 
 
 export type EmbeddedPiProjectSettingsPolicy = "trusted" | "sanitize" | "ignore";
 
-type PiSettingsSnapshot = ReturnType<SettingsManager["getGlobalSettings"]> & {
+/** pi's settings plus the MCP servers KaijiBot bundles hand the embedded agent. */
+type PiSettingsSnapshot = Settings & {
   mcpServers?: Record<string, BundleMcpServerConfig>;
 };
 
@@ -159,39 +161,65 @@ export function buildEmbeddedPiSettingsSnapshot(params: {
   return applyMergePatch(withPluginSettings, effectiveProjectSettings) as PiSettingsSnapshot;
 }
 
-export function createEmbeddedPiSettingsManager(params: {
+/**
+ * What the embedded agent's settings are read from: pi's own settings files,
+ * or a snapshot built from them (plugin settings merged in, the project
+ * settings sanitized or dropped).
+ */
+export type EmbeddedPiSettingsSource =
+  | { kind: "files"; cwd: string; agentDir: string }
+  | { kind: "snapshot"; settings: PiSettingsSnapshot };
+
+export type PreparedEmbeddedPiSettings = {
+  /** The engine's settings manager; KaijiBot's own loop reads it. */
+  settingsManager: SettingsManager;
+  /** What the pi path builds pi's own settings manager from. */
+  source: EmbeddedPiSettingsSource;
+};
+
+/** Reads the settings files and decides what the embedded agent runs on. */
+export function resolveEmbeddedPiSettingsSource(params: {
   cwd: string;
   agentDir: string;
   cfg?: KaijiBotConfig;
-}): SettingsManager {
-  const fileSettingsManager = SettingsManager.create(params.cwd, params.agentDir);
+}): EmbeddedPiSettingsSource {
   const policy = resolveEmbeddedPiProjectSettingsPolicy(params.cfg);
   const pluginSettings = loadEnabledBundlePiSettingsSnapshot({
     cwd: params.cwd,
     cfg: params.cfg,
   });
-  const hasPluginSettings = Object.keys(pluginSettings).length > 0;
-  if (policy === "trusted" && !hasPluginSettings) {
-    return fileSettingsManager;
+  if (policy === "trusted" && Object.keys(pluginSettings).length === 0) {
+    return { kind: "files", cwd: params.cwd, agentDir: params.agentDir };
   }
-  const settings = buildEmbeddedPiSettingsSnapshot({
-    globalSettings: fileSettingsManager.getGlobalSettings(),
-    pluginSettings,
-    projectSettings: fileSettingsManager.getProjectSettings(),
-    policy,
-  });
-  return SettingsManager.inMemory(settings);
+  const fileSettingsManager = SettingsManager.create(params.cwd, params.agentDir);
+  return {
+    kind: "snapshot",
+    settings: buildEmbeddedPiSettingsSnapshot({
+      globalSettings: fileSettingsManager.getGlobalSettings(),
+      pluginSettings,
+      projectSettings: fileSettingsManager.getProjectSettings(),
+      policy,
+    }),
+  };
+}
+
+/** The engine's settings manager over the embedded agent's settings. */
+export function createEmbeddedPiSettingsManager(source: EmbeddedPiSettingsSource): SettingsManager {
+  return source.kind === "files"
+    ? SettingsManager.create(source.cwd, source.agentDir)
+    : SettingsManager.inMemory(source.settings);
 }
 
 export function createPreparedEmbeddedPiSettingsManager(params: {
   cwd: string;
   agentDir: string;
   cfg?: KaijiBotConfig;
-}): SettingsManager {
-  const settingsManager = createEmbeddedPiSettingsManager(params);
+}): PreparedEmbeddedPiSettings {
+  const source = resolveEmbeddedPiSettingsSource(params);
+  const settingsManager = createEmbeddedPiSettingsManager(source);
   applyPiCompactionSettingsFromConfig({
     settingsManager,
     cfg: params.cfg,
   });
-  return settingsManager;
+  return { settingsManager, source };
 }

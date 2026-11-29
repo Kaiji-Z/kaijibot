@@ -124,6 +124,7 @@ import { hardenManualCompactionBoundary } from "./manual-compaction-boundary.js"
 import { buildEmbeddedMessageActionDiscoveryInput } from "./message-action-discovery-input.js";
 import { readPiModelContextTokens } from "./model-context-tokens.js";
 import { buildModelAliasLines, resolveModelAsync } from "./model.js";
+import { createPiSettingsManager } from "./pi-settings-bridge.js";
 import { sanitizeSessionHistory, validateReplayTurns } from "./replay-history.js";
 import { shouldUseOpenAIWebSocketTransport } from "./run/attempt.thread-helpers.js";
 import { buildEmbeddedSandboxInfo } from "./sandbox-info.js";
@@ -815,9 +816,14 @@ export async function compactEmbeddedPiSessionDirect(
       });
       compactionSessionManager = sessionManager;
       trackSessionManagerAccess(params.sessionFile);
-      const settingsManager = createPreparedEmbeddedPiSettingsManager({
-        cwd: effectiveWorkspace,
-        agentDir,
+      // KaijiBot's compaction runs through pi's session on both engines, so it
+      // reads pi's own settings manager.
+      const settingsManager = createPiSettingsManager({
+        source: createPreparedEmbeddedPiSettingsManager({
+          cwd: effectiveWorkspace,
+          agentDir,
+          cfg: params.config,
+        }).source,
         cfg: params.config,
       });
       // Sets compaction/pruning runtime state and returns extension factories

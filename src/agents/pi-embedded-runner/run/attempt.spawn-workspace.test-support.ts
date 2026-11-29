@@ -241,8 +241,25 @@ vi.mock("../../docs-path.js", () => ({
 
 vi.mock("../../pi-project-settings.js", () => ({
   createPreparedEmbeddedPiSettingsManager: () => ({
+    settingsManager: {
+      getCompactionReserveTokens: () => 0,
+      getCompactionKeepRecentTokens: () => 40_000,
+      getGlobalSettings: () => ({}),
+      getProjectSettings: () => ({}),
+      applyOverrides: () => {},
+      setCompactionEnabled: () => {},
+    },
+    source: { kind: "snapshot", settings: {} },
+  }),
+}));
+
+// pi's own settings manager, which the pi path builds from the prepared source
+vi.mock("../pi-settings-bridge.js", () => ({
+  createPiSettingsManager: () => ({
     getCompactionReserveTokens: () => 0,
     getCompactionKeepRecentTokens: () => 40_000,
+    getGlobalSettings: () => ({}),
+    getProjectSettings: () => ({}),
     applyOverrides: () => {},
     setCompactionEnabled: () => {},
   }),

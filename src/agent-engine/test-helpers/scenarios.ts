@@ -23,7 +23,8 @@ import {
  * refusal on a fresh session), S11 pre-existing session file, S12
  * transient run, S13 sessions_yield, S14 missing API key, S15 request prefix
  * stability, S16 pi's built-in bash tool, S17 the compaction safeguard, S18
- * the file tools (write, edit, read).
+ * the file tools (write, edit, read), S19 compaction thresholds from the
+ * settings file.
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -746,5 +747,86 @@ export function fileToolsRoundTrip(): FileToolsScenario {
         }
       },
     },
+  };
+}
+
+// --- S19 --------------------------------------------------------------------
+
+/** What the settings file of S19 asks the engine's compaction to use. */
+export const SETTINGS_FILE_COMPACTION = { reserveTokens: 20_000, keepRecentTokens: 2_000 };
+
+/** The turns of S19 on a 32k-window model: the first turn reports 12.1k of context. */
+function lowContextTurns(): ScenarioTurn[] {
+  return [
+    {
+      prompt: "first question",
+      scripts: [
+        textScript("First answer", { promptTokens: 12_000, completionTokens: 100 }),
+        summaryScript,
+      ],
+    },
+    { prompt: "second question", scripts: [textScript("Second answer")] },
+    { prompt: "third question", scripts: [textScript("Third answer")] },
+  ];
+}
+
+export type SettingsFileScenario = {
+  spec: ScenarioSpec;
+  /** The settings file as the run left it; null when it is gone. */
+  state: { settingsFile: string | null };
+};
+
+/**
+ * The compaction thresholds come from pi's settings file
+ * (`<agentDir>/settings.json`), which both engines read. With the file's 20k
+ * reserve the 32k window leaves 12k, and the first turn's 12.1k of context is
+ * over that line: the engine summarizes the turn it just completed, as in
+ * S10. `settingsFileCompactionControl` runs the same turns without the file.
+ */
+export function settingsFileCompaction(): SettingsFileScenario {
+  const state = { settingsFile: null as string | null };
+  return {
+    state,
+    spec: {
+      configure: (config) => {
+        smallWindowModel(config, 32_000);
+        compactionSettings(config, {});
+      },
+      captureLogs: true,
+      setup: async (paths) => {
+        await fs.writeFile(
+          path.join(paths.agentDir, "settings.json"),
+          JSON.stringify({ compaction: SETTINGS_FILE_COMPACTION }, null, 2),
+        );
+      },
+      turns: lowContextTurns(),
+      afterRun: async (paths) => {
+        try {
+          state.settingsFile = await fs.readFile(
+            path.join(paths.agentDir, "settings.json"),
+            "utf8",
+          );
+        } catch {
+          state.settingsFile = null;
+        }
+      },
+    },
+  };
+}
+
+/**
+ * S19's turns with no settings file: the first turn's 12.1k of context stay
+ * under the 15.6k that the default 16k reserve draws on a 32k window, so the
+ * engine does not summarize that turn. KaijiBot's overflow precheck summarizes
+ * before the second one instead: it estimates that prompt at 18k.
+ */
+export function settingsFileCompactionControl(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 32_000);
+      compactionSettings(config, {});
+    },
+    captureLogs: true,
+    turns: lowContextTurns(),
   };
 }

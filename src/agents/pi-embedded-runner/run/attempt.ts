@@ -5,9 +5,11 @@ import {
   createAgentSession,
   DefaultResourceLoader,
   SessionManager,
+  type SettingsManager as PiSettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { SessionManager as EngineSessionManager } from "../../../agent-engine/session-store.js";
 import { createEngineSession } from "../../../agent-engine/session.js";
+import type { SettingsManager } from "../../../agent-engine/settings.js";
 import type { LoopSession } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
@@ -121,6 +123,7 @@ import { prepareGooglePromptCacheStreamFn } from "../google-prompt-cache.js";
 import { getDmHistoryLimitFromSessionKey, limitHistoryTurns } from "../history.js";
 import { log } from "../logger.js";
 import { buildEmbeddedMessageActionDiscoveryInput } from "../message-action-discovery-input.js";
+import { createPiSettingsManager } from "../pi-settings-bridge.js";
 import {
   collectPromptCacheToolNames,
   beginPromptCacheObservation,
@@ -895,11 +898,24 @@ export async function runEmbeddedAttempt(
         });
       }
 
-      const settingsManager = createPreparedEmbeddedPiSettingsManager({
+      const preparedSettings = createPreparedEmbeddedPiSettingsManager({
         cwd: effectiveWorkspace,
         agentDir,
         cfg: params.config,
       });
+      // pi's session reads pi's own settings manager; the native loop reads the
+      // engine's. Both are built from the same settings files or snapshot.
+      let piSettingsManager: PiSettingsManager | undefined;
+      const usePiSettingsManager = (): PiSettingsManager => {
+        piSettingsManager ??= createPiSettingsManager({
+          source: preparedSettings.source,
+          cfg: params.config,
+        });
+        return piSettingsManager;
+      };
+      const settingsManager: SettingsManager | PiSettingsManager = nativeLoop
+        ? preparedSettings.settingsManager
+        : usePiSettingsManager();
       applyPiAutoCompactionGuard({
         settingsManager,
         contextEngineInfo: params.contextEngine?.info,
@@ -923,7 +939,7 @@ export async function runEmbeddedAttempt(
           resourceLoader = new DefaultResourceLoader({
             cwd: resolvedWorkspace,
             agentDir,
-            settingsManager,
+            settingsManager: usePiSettingsManager(),
             extensionFactories,
           });
           await resourceLoader.reload();
@@ -963,6 +979,7 @@ export async function runEmbeddedAttempt(
       const allCustomTools = [...customTools, ...clientToolDefs];
 
       if (nativeLoop) {
+        const { settingsManager: engineSettingsManager } = preparedSettings;
         session = createEngineSession({
           model: params.model,
           thinkingLevel: mapThinkingLevel(params.thinkLevel),
@@ -970,9 +987,9 @@ export async function runEmbeddedAttempt(
           sessionManager,
           streamFn: createNativeSessionStreamFn({
             modelRegistry: params.modelRegistry,
-            settingsManager,
+            settingsManager: engineSettingsManager,
           }),
-          compactionSettings: () => settingsManager.getCompactionSettings(),
+          compactionSettings: () => engineSettingsManager.getCompactionSettings(),
           compactionAuth: createNativeCompactionAuth(params.modelRegistry),
           beforeCompact: createNativeCompactionHook({
             cfg: params.config,
@@ -982,13 +999,13 @@ export async function runEmbeddedAttempt(
             model: params.model,
             modelRegistry: params.modelRegistry,
           }),
-          convertToLlm: createNativeConvertToLlm(settingsManager),
-          retry: settingsManager.getRetrySettings(),
-          steeringMode: settingsManager.getSteeringMode(),
-          followUpMode: settingsManager.getFollowUpMode(),
-          transport: settingsManager.getTransport(),
-          thinkingBudgets: settingsManager.getThinkingBudgets(),
-          maxRetryDelayMs: settingsManager.getProviderRetrySettings().maxRetryDelayMs,
+          convertToLlm: createNativeConvertToLlm(engineSettingsManager),
+          retry: engineSettingsManager.getRetrySettings(),
+          steeringMode: engineSettingsManager.getSteeringMode(),
+          followUpMode: engineSettingsManager.getFollowUpMode(),
+          transport: engineSettingsManager.getTransport(),
+          thinkingBudgets: engineSettingsManager.getThinkingBudgets(),
+          maxRetryDelayMs: engineSettingsManager.getProviderRetrySettings().maxRetryDelayMs,
         });
       } else {
         ({ session } = await createAgentSession({
@@ -1001,7 +1018,7 @@ export async function runEmbeddedAttempt(
           tools: resolveSessionToolsParam(builtInTools),
           customTools: allCustomTools,
           sessionManager: asPiSessionStore(sessionManager),
-          settingsManager,
+          settingsManager: usePiSettingsManager(),
           resourceLoader,
         }));
       }
