@@ -211,55 +211,50 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1, M2, M3, M4 and M5a complete; M5b is under way (M4 on 2026-11-30:
-> outside the pi path —
-> the runner directory and `type-compat.ts` — no file names either loop-layer
-> package any more, and `scripts/check-loop-layer-usage.mjs` gates it). P1 and
-> the prefix half
-> of P5 hold on both engines; P3 holds (23 scenarios compare identical across
-> engines, S4, S5a–c, S6, S7, S13, the file tools in S18 and the settings-file
-> compaction in S19 among them); P6
-> holds (the flag-off snapshot is byte-identical to M0). **P4 holds for the
-> in-house loop**: its end-of-turn
-> compaction is ported and its compaction modes compare identical (the
-> engine's own summary in S10, the compaction safeguard in S17, the thresholds
-> of the settings file in S19); the gateway and
-> command session readers and writers that use a session store (checkpoints,
-> abort, `/new`, `/export-session`) open sessions through the engine's store on
-> both engines, and that store reads what pi wrote while pi reads what it wrote
-> — same header, entries, leaf and context; chat.history and memory
-> consolidation read the files as JSONL text and the format is unchanged.
-> **One exception remains**: S10c — when the
-> configured reserve exceeds the usable window, the in-house loop refuses the
-> turn. That is the mirror of F14 (pi ignores the configured reserve), not a
-> defect; see `docs/agent-engine/parity-baseline.md`. Since M5b step B2
-> (2026-11-30) the runner's compaction — `/compact`, the overflow precheck and
-> the other callers of `compactEmbeddedPiSession` — runs on the session of the
-> configured loop: on the in-house loop it is the engine's session
-> (`EngineSession.compact()`;
-> `src/agents/pi-embedded-runner/compact.native.test.ts`,
-> `src/agent-engine/session-compaction.test.ts`) and S10c's artifacts are
-> unchanged. Since M3 the model registry
-> and the auth storage the native loop uses are the engine's ports (checked
-> against pi's classes; no parity scenario changed), so no file outside the
-> runner loads either loop-layer package at runtime, and a run on the native
-> loop builds its session through the engine without reaching pi's
-> `DefaultResourceLoader` or `createAgentSession`
-> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`).
-> **P2 and the latency half of P5 are measured, and judged by the operator's
-> decision of 2026-11-30** (real-model A/B of
-> M5a; `docs/agent-engine/parity-baseline.md#real-model-ab-m5a`).
-> On the recorded pass — 24 rounds per engine on `zai/glm-5.3-flash` — both
-> engines passed 19 of 24, and the in-house loop's median and p90 were within
-> 1.10 of pi's for the wall-clock (1.069 / 0.867) and for the gateway's run
-> duration (1.099 / 0.882). The pilot pass before it failed both p90 ratios
-> (1.465 / 1.479) on two slow model turns; the loop's own time was 1 ms per
-> step on both engines in both passes. The operator accepted that judgement
-> and the four disclosed deviations and gave the go for M5b, which is under
-> way (B1: the runner directory's loop types and test session files off the
-> packages; B2: the runner's compaction on the engine's session; B3, on the
-> same day: the default). pi's loop still runs with
-> `agents.defaults.nativeLoop: false`, until the pi path is deleted.
+> Status M1–M5 complete (2026-11-30). KaijiBot's own loop is the only agent
+> loop: pi's loop, the flag-off snapshot and the two loop-layer packages were
+> removed in M5b, and `agents.defaults.nativeLoop` is a deprecated key with no
+> effect. Evidence per criterion, all on the in-house loop:
+>
+> - **P1** holds: `expectKaijiBotSystemPrompt` asserts the first system
+>   message of the request in S1 and S15 (`src/agent-engine/engine-parity.test.ts`).
+> - **P2** and the latency half of **P5** are the real-model A/B of M5a,
+>   judged by the operator's decision of 2026-11-30
+>   (`docs/agent-engine/parity-baseline.md#real-model-ab-m5a`). On the
+>   recorded pass — 24 rounds per loop on `zai/glm-5.3-flash` — both loops
+>   passed 19 of 24, and the in-house loop's median and p90 were within
+>   1.10 of pi's for the wall-clock (1.069 / 0.867) and for the gateway's run
+>   duration (1.099 / 0.882). The pilot pass before it failed both p90
+>   ratios (1.465 / 1.479) on two slow model turns; the loop's own time was
+>   1 ms per step on both loops in both passes.
+> - **P3** holds: S4, S5a–c, S6, S7 and S13 produce the artifacts recorded
+>   from pi's loop.
+> - **P4** holds: the end-of-turn compaction is ported and its modes produce
+>   pi's artifacts (the engine's own summary in S10, the compaction safeguard
+>   in S17, the thresholds of the settings file in S19); every session reader
+>   and writer that uses a session store goes through the engine's store —
+>   checkpoints, abort, `/new`, `/export-session` and the runner's compaction
+>   among them — and chat.history and memory consolidation read the files as
+>   JSONL text, whose format is unchanged. The store was checked against pi's
+>   own in both directions until that test retired with the packages (same
+>   header, entries, leaf and context). One deliberate difference remains:
+>   S10c — when the configured reserve exceeds the usable window, the loop
+>   refuses the turn. That is the mirror of F14 (pi ignored the configured
+>   reserve), not a defect; see `docs/agent-engine/parity-baseline.md`.
+> - **P5**'s prefix half holds: S15 asserts that each request starts with
+>   the bytes of the previous one.
+> - **P6** held until the pi path was deleted: the flag-off snapshot
+>   `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` was
+>   byte-identical to the M0 commit (`bbc01e5fda60b81a`) through every commit
+>   of M1–M5a, and
+>   `node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`
+>   reported `REGRESSIONS: 0` at each milestone and on the commit that removed
+>   pi's loop (562 of 562 tests on both sides). With the flag gone the
+>   command compares the loop with itself; the recorded pi expectations stay
+>   asserted in `engine-parity.test.ts`.
+>
+> The operator accepted that judgement and the four disclosed deviations on
+> 2026-11-30 and gave the go for M5b, which removed the pi path the same day.
 
 ### Positive criteria
 

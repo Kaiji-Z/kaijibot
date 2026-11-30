@@ -1,12 +1,12 @@
 /**
- * The file lock pi's settings manager and auth storage take through
+ * The file lock pi's settings manager and auth storage took through
  * `proper-lockfile`: the lock is a `<file>.lock` directory, created with one
  * atomic `mkdir`, and a lock directory that stopped being updated counts as
  * stale. Ported from proper-lockfile 4.1.2 (`lib/lockfile.js`,
- * `lib/mtime-precision.js`, MIT License, Copyright (c) 2015 André Cruz) as
- * pi-coding-agent 0.79.4 calls it (`dist/core/settings-manager.js`,
- * `dist/core/auth-storage.js`). KaijiBot does not depend on proper-lockfile,
- * so the parts pi reaches live here; the lock directory convention is kept, so
+ * `lib/mtime-precision.js`; MIT License, Copyright (c) 2018 Made With MOXY
+ * Lda) as pi-coding-agent 0.79.4 called it (`dist/core/settings-manager.js`,
+ * `dist/core/auth-storage.js`). KaijiBot never declared proper-lockfile, so
+ * the parts pi reached live here; the lock directory convention is kept, so
  * a lock either library leaves is seen by the other.
  */
 

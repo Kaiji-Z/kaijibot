@@ -1,26 +1,25 @@
 # Agent Loop Parity Baseline
 
 > Frozen behavior of the pi-based agent loop (`src/agents/pi-embedded-runner/`),
-> recorded before the in-house loop replaces it, plus the findings the recording
-> exposed. The acceptance criteria this baseline serves are in
+> recorded before the in-house loop replaced it (2026-11-30), plus the findings
+> the recording exposed. The acceptance criteria this baseline serves are in
 > [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > The in-house loop itself is described in [README.md](README.md).
 >
-> Status: milestones M1, M2 and M3 complete (2026-11-29). The pi
-> expectations were
-> frozen in M0 (2026-11-28) and are unchanged since — the flag-off snapshot in
-> `src/agent-engine/__snapshots__/engine-parity.test.ts.snap` is byte-identical
-> to the M0 commit. The native loop (`agents.defaults.nativeLoop`) is asserted by
-> the same suite: identical artifacts on 23 scenarios (S10 joined when its
-> end-of-turn compaction was ported, S17 when the compaction safeguard was wired
-> to it, S18 when the file tools were ported, S19 and its control when the
-> settings reader was ported), its own expectations on the 7
-> where it deliberately differs
-> (`src/agent-engine/test-helpers/engine-differences.ts`).
+> Status: milestones M1 to M5 complete (2026-11-30). The pi expectations
+> were frozen in M0 (2026-11-28) and are unchanged since: the flag-off snapshot
+> stayed byte-identical to the M0 commit (`bbc01e5fda60b81a`) through every
+> commit until it was deleted with the pi path in M5b. The same suite now
+> asserts the in-house loop alone: the frozen pi expectations on the 23
+> scenarios that have no intentional difference (S10 joined when its
+> end-of-turn compaction was ported, S17 when the compaction safeguard was
+> wired to it, S18 when the file tools were ported, S19 and its control when
+> the settings reader was ported) and its own expectations on the 7 where it
+> deliberately differs (`src/agent-engine/test-helpers/engine-differences.ts`).
 > `src/agent-engine/engine-parity.test.ts` is the source of truth; this page
 > explains it. The real-model A/B that covers completion (P2) and the latency
 > half of P5 is recorded below ([Real-model A/B (M5a)](#real-model-ab-m5a),
-> run 2026-11-30). The flag's default is still `false`.
+> run 2026-11-30).
 
 ## How the parity harness works
 
@@ -40,24 +39,17 @@ point `runEmbeddedPiAgent` and records everything observable:
   (zero-padded case numbers, `test-helpers/parity-home.ts`): the system prompt
   embeds the workspace path and the run result reports its size, so a path one
   digit longer would read as a difference.
-- **Same scenario, either engine.** A scenario never names the engine; the test
-  runs it once per entry of `KAIJIBOT_PARITY_ENGINES` (default: both). The
-  per-engine tests assert the pi expectations for both engines except where a
-  scenario branches; the cross-engine block then runs the 20 scenarios that have
-  no intentional difference on both and compares requests, replies, events, run
-  results and session content (`test-helpers/cross-engine.ts`). Entry ids are
-  generated per run, so each entry's `id` and `parentId` are left out and the
-  entry a compaction keeps (`firstKeptEntryId`) is compared by its position. The
-  completion events of parallel tool calls are compared per call, in start
-  order: they arrive in file-system order, which differs between two runs of
-  the same engine (`groupParallelCompletions`). Both are unit-tested in
-  `cross-engine.test.ts`.
+- **One loop.** A scenario never names the engine; the test runs it once and
+  asserts the artifacts. Until M5b it ran once per entry of
+  `KAIJIBOT_PARITY_ENGINES` (default: both) and a cross-engine block compared
+  requests, replies, events, run results and session content between the two
+  runs (`test-helpers/cross-engine.ts`, deleted with pi's loop); what that
+  comparison found is recorded below.
 
 Commands:
 
 ```bash
-pnpm test src/agent-engine                                 # both engines + the cross-engine comparison (~4 min)
-KAIJIBOT_PARITY_ENGINES=pi pnpm test src/agent-engine      # the frozen pi baseline only
+pnpm test src/agent-engine                                 # the engine's tests + the parity suite (~2 min on a quiet machine)
 KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine # write raw artifacts
 KAIJIBOT_PARITY_LOG_LEVEL=info pnpm test src/agent-engine   # deeper captured logs
 ```
@@ -75,14 +67,14 @@ scenario to about twenty seconds and paid the warm-up twice (measured
 2026-11-29).
 
 Adding a scenario: write a builder in `scenarios.ts` (returns `ScenarioSpec`),
-add one `it` block that runs it and asserts the artifacts, and list it in
-`STABLE_SCENARIOS` when the engines must not differ. Name it with the next free
-`S` number; the numbers are stable and referenced here and in `ACCEPTANCE.md` §8.
+add one `it` block that runs it and asserts the artifacts, and record what pi's
+loop did in the catalog below. Name it with the next free `S` number; the
+numbers are stable and referenced here and in `ACCEPTANCE.md` §8.
 
 ## Scenario catalog
 
-"Identical" in the last column means the cross-engine block compared every
-recorded artifact of the scenario and found no difference.
+"Identical" in the last column means the cross-engine comparison, while it
+existed, found no difference in any recorded artifact of the scenario.
 
 | Scenario          | Exercises                                                                                              | Frozen pi expectation (summary)                                                                                                                                                                                                                                                                                                                                                                | Findings      | Native loop                                                                                                                                                                                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,25 +103,28 @@ recorded artifact of the scenario and found no difference.
 | S17               | the compaction safeguard                                                                               | `compaction.mode: "safeguard"`: when the sixth reply's reported context crosses the threshold, the safeguard asks the model for two summaries — the oldest exchange of the history and the prefix of the split turn — and keeps the three latest exchanges verbatim; the `compaction` entry has `fromHook: true`; the next prompt starts from the summary, the long reply and what followed it | —             | identical                                                                                                                                                                                                                                                                                                         |
 | S18               | the file tools: write, edit, read                                                                      | the model writes a file in a new directory, replaces one line of it and reads it back; KaijiBot's ported `write`, `edit` and `read` replace pi's built-ins of the same names, so only pi's `bash` is offered next to them; every tool answers with its own text and the file on disk holds the edited content                                                                                  | —             | identical: the same requests (tools, replayed calls and results), events, session content and file                                                                                                                                                                                                                |
 | S19               | compaction thresholds from the settings file                                                           | `<agentDir>/settings.json` asks for a 20k reserve on a 32k window, so the 12.1k of context the first turn reports is over the line: the turn is summarized when it ends, as in S10, and the precheck does not run afterwards                                                                                                                                                                   | —             | identical. The control — the same turns without the file — is identical too: the first turn is not summarized (12.1k is under the 15.6k the default 16384 draws) and the overflow precheck summarizes before the second one, at `reserveTokens=16384`                                                             |
-| cross-engine      | S1–S10, S12–S15, S17–S19 on both engines                                                               | requests (allowlisted tools only), replies, events, run results and session content are equal                                                                                                                                                                                                                                                                                                  | —             | the 23 comparisons above                                                                                                                                                                                                                                                                                          |
-| flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                                                                                 | —             | not applicable (pi only)                                                                                                                                                                                                                                                                                          |
+| cross-engine      | S1–S10, S12–S15, S17–S19 on both engines                                                               | requests (allowlisted tools only), replies, events, run results and session content are equal                                                                                                                                                                                                                                                                                                  | —             | held: the 23 comparisons above, until the block was deleted with pi's loop                                                                                                                                                                                                                                        |
+| flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                                                                                 | —             | held: byte-identical to M0 until the snapshot was deleted with pi's loop                                                                                                                                                                                                                                          |
 
 Scenario → acceptance criterion (ACCEPTANCE.md §8): P1 ← S1, S15. P3 ← S4,
-S5a–c, S6, S7, S13. P4 ← S10, S10b–e, S17, S19. P5 ← S15. P6 ← the flag-off baseline
-snapshot plus
-`node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`.
+S5a–c, S6, S7, S13. P4 ← S10, S10b–e, S17, S19. P5 ← S15. P6 ← the flag-off
+baseline snapshot, byte-identical to the M0 commit until it was deleted with
+pi's path (`node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`
+still runs and reports `REGRESSIONS: 0`; the key has no effect now).
 P2 (multi-step task completion) and the latency half of P5 come from the
 real-model A/B: [Real-model A/B (M5a)](#real-model-ab-m5a). S18 runs three file
 tools in one turn, which is loop mechanics, not a completion rate.
 
 ## Real-model A/B (M5a)
 
-The parity suite compares the two loops against a scripted model. Completion
+The parity suite ran both loops against a scripted model. Completion
 (P2) and latency (P5) depend on a real model working with the tools, so they
 were measured in an A/B: the same tasks on both loops, on the same model, every
 deliverable checked by code. The driver lives in `src/agent-engine/ab/`
 ([README](README.md#real-model-ab)); it is run by hand and calls the real
-model.
+model. Since M5b the harness's `pi` gateway runs the same loop as its `native`
+one — the key it sets no longer selects anything — so it is kept as the record
+of how these numbers were produced.
 
 ### Method
 
