@@ -1,10 +1,10 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ToolResultMessage, UserMessage } from "@earendil-works/pi-ai";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../agent-engine/session-store.js";
+import type { AgentMessage } from "../../agent-engine/types.js";
 import { makeAgentAssistantMessage } from "../test-helpers/agent-message-fixtures.js";
 
 let truncateToolResultText: typeof import("./tool-result-truncation.js").truncateToolResultText;
@@ -90,6 +90,11 @@ function getFirstToolResultText(message: AgentMessage | ToolResultMessage): stri
 async function createTmpDir(): Promise<string> {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tool-result-truncation-test-"));
   return tmpDir;
+}
+
+/** A session with its own file under `dir`, empty until its first message is appended. */
+function newSession(dir: string): SessionManager {
+  return SessionManager.open(path.join(dir, "session.jsonl"), dir, dir);
 }
 
 describe("truncateToolResultText", () => {
@@ -370,7 +375,7 @@ describe("truncateOversizedToolResultsInMessages", () => {
 describe("truncateOversizedToolResultsInSession", () => {
   it("readably truncates aggregate medium tool results in a session file", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
     sm.appendMessage(makeUserMessage("hello"));
     sm.appendMessage(makeAssistantMessage("calling tools"));
     const medium = "alpha beta gamma delta epsilon ".repeat(600);
@@ -426,7 +431,7 @@ describe("truncateOversizedToolResultsInSession", () => {
 
   it("prefers truncating newer aggregate tool-result entries before older larger ones", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
     sm.appendMessage(makeUserMessage("hello"));
     sm.appendMessage(makeAssistantMessage("calling tools"));
     const olderLarge = "older-large ".repeat(2_000);
@@ -466,7 +471,7 @@ describe("truncateOversizedToolResultsInSession", () => {
 
   it("allows persisted-session recovery truncation to shrink below the old 2k floor", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
     sm.appendMessage(makeUserMessage("hello"));
     sm.appendMessage(makeAssistantMessage("calling tools"));
     sm.appendMessage(makeToolResult("x".repeat(500_000), "call_1"));
@@ -492,7 +497,7 @@ describe("truncateOversizedToolResultsInSession", () => {
   });
   it("combines oversized and aggregate recovery truncation in the same session rewrite", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
     sm.appendMessage(makeUserMessage("hello"));
     sm.appendMessage(makeAssistantMessage("calling tools"));
     sm.appendMessage(makeToolResult("x".repeat(500_000), "call_1"));

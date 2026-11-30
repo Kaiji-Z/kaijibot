@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../agent-engine/session-store.js";
 import { makeAgentAssistantMessage } from "../test-helpers/agent-message-fixtures.js";
 import { truncateSessionAfterCompaction } from "./session-truncation.js";
 
@@ -11,6 +11,11 @@ let tmpDir: string;
 async function createTmpDir(): Promise<string> {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "session-truncation-test-"));
   return tmpDir;
+}
+
+/** A session with its own file under `dir`, empty until its first message is appended. */
+function newSession(dir: string): SessionManager {
+  return SessionManager.open(path.join(dir, "session.jsonl"), dir, dir);
 }
 
 afterEach(async () => {
@@ -27,7 +32,7 @@ function makeAssistant(text: string, timestamp: number) {
 }
 
 function createSessionWithCompaction(sessionDir: string): string {
-  const sm = SessionManager.create(sessionDir, sessionDir);
+  const sm = newSession(sessionDir);
   // Add messages before compaction
   sm.appendMessage({ role: "user", content: "hello", timestamp: 1 });
   sm.appendMessage(makeAssistant("hi there", 2));
@@ -82,7 +87,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("skips truncation when no compaction entry exists", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
     // appendMessage implicitly creates the session file
     sm.appendMessage({ role: "user", content: "hello", timestamp: 1 });
     sm.appendMessage(makeAssistant("hi", 2));
@@ -129,7 +134,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("handles multiple compaction cycles (#39953)", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
 
     // First cycle: messages + compaction
     sm.appendMessage({ role: "user", content: "cycle 1 message 1", timestamp: 1 });
@@ -179,7 +184,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("preserves non-message session state during truncation", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
 
     // Messages before compaction
     sm.appendMessage({ role: "user", content: "hello", timestamp: 1 });
@@ -235,7 +240,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("drops label entries whose target message was truncated", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
 
     // Messages before compaction
     sm.appendMessage({ role: "user", content: "hello", timestamp: 1 });
@@ -276,7 +281,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("preserves the firstKeptEntryId unsummarized tail", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
 
     // Build a conversation where firstKeptEntryId is NOT the last message
     sm.appendMessage({ role: "user", content: "msg1", timestamp: 1 });
@@ -313,7 +318,7 @@ describe("truncateSessionAfterCompaction", () => {
 
   it("preserves unsummarized sibling branches during truncation", async () => {
     const dir = await createTmpDir();
-    const sm = SessionManager.create(dir, dir);
+    const sm = newSession(dir);
 
     // Build main conversation
     sm.appendMessage({ role: "user", content: "hello", timestamp: 1 });

@@ -162,7 +162,7 @@ const installRunEmbeddedMocks = () => {
 };
 
 let runEmbeddedPiAgent: typeof import("./run.js").runEmbeddedPiAgent;
-let SessionManager: typeof import("@earendil-works/pi-coding-agent").SessionManager;
+let SessionManager: typeof import("../../agent-engine/session-store.js").SessionManager;
 let e2eWorkspace: EmbeddedPiRunnerTestWorkspace | undefined;
 let agentDir: string;
 let workspaceDir: string;
@@ -174,7 +174,7 @@ beforeAll(async () => {
   vi.resetModules();
   installRunEmbeddedMocks();
   ({ runEmbeddedPiAgent } = await import("./run.js"));
-  ({ SessionManager } = await import("@earendil-works/pi-coding-agent"));
+  ({ SessionManager } = await import("../../agent-engine/session-store.js"));
   e2eWorkspace = await createEmbeddedPiRunnerTestWorkspace("kaijibot-embedded-agent-");
   ({ agentDir, workspaceDir } = e2eWorkspace);
 }, 180_000);

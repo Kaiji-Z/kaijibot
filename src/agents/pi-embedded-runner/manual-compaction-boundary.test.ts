@@ -1,10 +1,10 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../agent-engine/session-store.js";
+import type { AgentMessage } from "../../agent-engine/types.js";
 import { hardenManualCompactionBoundary } from "./manual-compaction-boundary.js";
 
 let tmpDir = "";
@@ -12,6 +12,11 @@ let tmpDir = "";
 async function makeTmpDir(): Promise<string> {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "manual-compaction-boundary-"));
   return tmpDir;
+}
+
+/** A session with its own file under `dir`, empty until the first message is appended. */
+function newSession(dir: string): SessionManager {
+  return SessionManager.open(path.join(dir, "session.jsonl"), dir, dir);
 }
 
 afterEach(async () => {
@@ -71,7 +76,7 @@ function messageText(message: AgentMessage): string {
 describe("hardenManualCompactionBoundary", () => {
   it("turns manual compaction into a true checkpoint for rebuilt context", async () => {
     const dir = await makeTmpDir();
-    const session = SessionManager.create(dir, dir);
+    const session = newSession(dir);
 
     session.appendMessage({ role: "user", content: "old question", timestamp: 1 });
     session.appendMessage(createAssistantTextMessage("very long old answer", 2));
@@ -120,7 +125,7 @@ describe("hardenManualCompactionBoundary", () => {
 
   it("is a no-op when the latest leaf is not a compaction entry", async () => {
     const dir = await makeTmpDir();
-    const session = SessionManager.create(dir, dir);
+    const session = newSession(dir);
     session.appendMessage({ role: "user", content: "hello", timestamp: 1 });
     session.appendMessage(createAssistantTextMessage("hi", 2));
     const sessionFile = session.getSessionFile();

@@ -1,8 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { SessionManager as PiSessionManager } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionManager as EngineSessionManager } from "../../agent-engine/session-store.js";
-import type { SessionStore } from "../../agent-engine/types.js";
+import type { SessionStore, AgentMessage } from "../../agent-engine/types.js";
 import {
   buildSessionWriteLockModuleMock,
   resetModulesWithSessionWriteLockDoMock,
@@ -36,13 +34,7 @@ async function loadFreshTranscriptRewriteModuleForTest() {
 }
 
 // Files are opened through the engine's store. The rewrite itself runs on the
-// `SessionStore` seam, so it is checked on pi's store as well as on the engine's.
-type StoreFactory = { inMemory(): SessionStore };
-const STORES: ReadonlyArray<readonly [string, StoreFactory]> = [
-  ["pi", PiSessionManager],
-  ["engine", EngineSessionManager],
-];
-
+// `SessionStore` seam, so the helpers below only rely on that seam.
 type AppendMessage = Parameters<SessionStore["appendMessage"]>[0];
 
 function asAppendMessage(message: unknown): AppendMessage {
@@ -64,8 +56,8 @@ function createTextContent(text: string) {
   return [{ type: "text", text }];
 }
 
-function createReadRewriteSession(store: StoreFactory, options?: { tailAssistantText?: string }) {
-  const sessionManager = store.inMemory();
+function createReadRewriteSession(options?: { tailAssistantText?: string }) {
+  const sessionManager = EngineSessionManager.inMemory();
   const entryIds = appendSessionMessages(sessionManager, [
     asAppendMessage({
       role: "user",
@@ -122,8 +114,8 @@ function appendExecRewriteSession(sessionManager: SessionStore) {
   return { toolResultEntryId: entryIds[1] };
 }
 
-function createExecRewriteSession(store: StoreFactory) {
-  const sessionManager = store.inMemory();
+function createExecRewriteSession() {
+  const sessionManager = EngineSessionManager.inMemory();
   return { sessionManager, ...appendExecRewriteSession(sessionManager) };
 }
 
@@ -156,9 +148,9 @@ beforeEach(async () => {
   await loadFreshTranscriptRewriteModuleForTest();
 });
 
-describe.each(STORES)("rewriteTranscriptEntriesInSessionManager (%s store)", (_name, store) => {
+describe("rewriteTranscriptEntriesInSessionManager", () => {
   it("branches from the first replaced message and re-appends the remaining suffix", () => {
-    const { sessionManager, toolResultEntryId } = createReadRewriteSession(store);
+    const { sessionManager, toolResultEntryId } = createReadRewriteSession();
 
     const result = rewriteTranscriptEntriesInSessionManager({
       sessionManager,
@@ -190,7 +182,7 @@ describe.each(STORES)("rewriteTranscriptEntriesInSessionManager (%s store)", (_n
   });
 
   it("preserves active-branch labels after rewritten entries are re-appended", () => {
-    const { sessionManager, toolResultEntryId } = createReadRewriteSession(store);
+    const { sessionManager, toolResultEntryId } = createReadRewriteSession();
     const summaryEntry = findAssistantEntryByText(sessionManager, "summarized");
     expect(summaryEntry).toBeDefined();
     sessionManager.appendLabelChange(summaryEntry!.id, "bookmark");
@@ -217,7 +209,7 @@ describe.each(STORES)("rewriteTranscriptEntriesInSessionManager (%s store)", (_n
       sessionManager,
       toolResultEntryId,
       tailAssistantEntryId: keptAssistantEntryId,
-    } = createReadRewriteSession(store, { tailAssistantText: "keep me" });
+    } = createReadRewriteSession({ tailAssistantText: "keep me" });
     sessionManager.appendCompaction("summary", keptAssistantEntryId, 123);
 
     const result = rewriteTranscriptEntriesInSessionManager({
@@ -248,7 +240,7 @@ describe.each(STORES)("rewriteTranscriptEntriesInSessionManager (%s store)", (_n
   });
 
   it("bypasses persistence hooks when replaying rewritten messages", () => {
-    const { sessionManager, toolResultEntryId } = createExecRewriteSession(store);
+    const { sessionManager, toolResultEntryId } = createExecRewriteSession();
     installSessionToolResultGuard(sessionManager, {
       transformToolResultForPersistence: (message) => ({
         ...(message as Extract<AgentMessage, { role: "toolResult" }>),
