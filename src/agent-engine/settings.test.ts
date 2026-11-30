@@ -1,7 +1,7 @@
 /**
- * The engine's settings storage and manager on their own: the answers both
- * engines share are pinned against pi in `settings-reference.test.ts`, which
- * retires with the loop-layer packages. This file stays.
+ * The engine's settings storage and manager on their own. The comparison with
+ * pi's own class (`settings-reference.test.ts`) retired with the loop-layer
+ * packages; this file pins the behavior without pi.
  */
 
 import {

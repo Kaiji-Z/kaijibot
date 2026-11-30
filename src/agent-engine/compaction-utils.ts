@@ -4,8 +4,7 @@
  *
  * Ported from pi-coding-agent 0.79.4 (`dist/core/compaction/utils.js`, MIT
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi).
- * `SUMMARIZATION_SYSTEM_PROMPT` is byte-identical, so both engines summarize
- * with the same system prompt.
+ * `SUMMARIZATION_SYSTEM_PROMPT` is byte-identical to pi's.
  */
 
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";

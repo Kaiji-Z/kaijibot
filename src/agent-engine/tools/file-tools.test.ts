@@ -1,7 +1,8 @@
 /**
  * Behavior of the ported file tools (read, write, edit), of the queue that
- * serializes file mutations and of their path helpers, pinned without pi.
- * The comparison with the real pi tools lives in `pi-reference.test.ts`.
+ * serializes file mutations and of their path helpers, pinned without pi: the
+ * comparison with the real pi tools (`pi-reference.test.ts`) retired with the
+ * loop-layer packages.
  */
 
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";

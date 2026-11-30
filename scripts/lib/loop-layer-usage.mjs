@@ -4,8 +4,9 @@ import ts from "typescript";
 
 /**
  * What the repo still takes from the pi loop-layer packages that the in-house
- * agent loop (`src/agent-engine/`) replaces. Pure analysis plus a file walker;
- * `scripts/check-loop-layer-usage.mjs` turns the counters into a gate.
+ * agent loop (`src/agent-engine/`) replaced: nothing since pi's loop was
+ * removed, and `scripts/check-loop-layer-usage.mjs` keeps it so. Pure analysis
+ * plus a file walker.
  */
 
 /** Both packages, including their subpaths. */
@@ -16,11 +17,6 @@ const SOURCE_FILE = /\.(?:ts|tsx|mts|mjs)$/u;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
 /** Test files and the helpers only tests import (`a.test.ts`, `a.test-helpers.ts`, …). */
 const TEST_FILE = /\.test\.tsx?$|\.(?:test|e2e)-[a-z-]+\.tsx?$|\/test-helpers\/|\/__tests__\//u;
-/** The runner: its files serve the pi path until that path is deleted. */
-const RUNNER_DIR = "src/agents/pi-embedded-runner/";
-const ENGINE_DIR = "src/agent-engine/";
-/** Files allowed to keep importing the packages while the pi path exists. */
-const PI_PATH_FILES = new Set([`${ENGINE_DIR}type-compat.ts`]);
 const MOCK_PATTERN = /vi\.mock\(\s*["']@earendil-works\/pi-(?:coding-agent|agent-core)/u;
 
 const byText = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -119,7 +115,6 @@ export function analyzeSource(content, fileName) {
   return {
     imports,
     valueImport: imports.some((entry) => !entry.typeOnly),
-    referencesSessionManager: /\bSessionManager\b/u.test(content),
     mocksLoopLayer: MOCK_PATTERN.test(content),
   };
 }
@@ -159,50 +154,24 @@ export async function collectUsage(repoRoot) {
   return entries;
 }
 
-function isPiPathFile(file) {
-  return file.startsWith(RUNNER_DIR) || PI_PATH_FILES.has(file);
-}
-
 /**
- * The four gates, each as the list of files it counts:
- * - `sessionManagerOutsideRunner`: non-test files outside the runner and the engine
- *   that import pi-coding-agent and reference `SessionManager` (M2 brings it to 0).
- * - `valueImportsOutsideRunner`: non-test files outside the runner with a runtime
- *   import of either package (0 since M3: model discovery builds the engine's
- *   registry and auth storage, and the runner builds pi's own for pi's loop).
- * - `importingFilesOutsidePiPath`: any file with any import of either package that is
- *   not the pi path (0 since M4).
- * - `mockingTestFiles`: tests that `vi.mock` either package (1 since M4: the runner's
- *   own attempt harness, which mocks the package it exercises until the pi path goes).
+ * The two gates, each as the list of files it counts. Both have been at 0
+ * since pi's loop was removed (2026-11-30), and no file is exempt:
+ * - `importingFiles`: any file with any import of either package, type-only
+ *   or at runtime.
+ * - `mockingTestFiles`: tests that `vi.mock` either package.
  */
 export function summarizeUsage(entries) {
   const files = {
-    sessionManagerOutsideRunner: [],
-    valueImportsOutsideRunner: [],
-    importingFilesOutsidePiPath: [],
+    importingFiles: [],
     mockingTestFiles: [],
   };
   for (const entry of entries) {
     const { file } = entry;
-    const isTest = TEST_FILE.test(file);
-    const inRunner = file.startsWith(RUNNER_DIR);
-    const inEngine = file.startsWith(ENGINE_DIR);
-    if ((entry.valueImport || entry.imports.length > 0) && !isPiPathFile(file)) {
-      files.importingFilesOutsidePiPath.push(file);
+    if (entry.imports.length > 0) {
+      files.importingFiles.push(file);
     }
-    if (!isTest && entry.valueImport && !inRunner) {
-      files.valueImportsOutsideRunner.push(file);
-    }
-    if (
-      !isTest &&
-      entry.referencesSessionManager &&
-      !inRunner &&
-      !inEngine &&
-      entry.imports.some((item) => item.specifier.startsWith("@earendil-works/pi-coding-agent"))
-    ) {
-      files.sessionManagerOutsideRunner.push(file);
-    }
-    if (isTest && entry.mocksLoopLayer) {
+    if (TEST_FILE.test(file) && entry.mocksLoopLayer) {
       files.mockingTestFiles.push(file);
     }
   }

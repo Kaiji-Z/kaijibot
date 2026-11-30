@@ -11,8 +11,8 @@ import {
 } from "./run-scenario.js";
 
 /**
- * The parity scenario set. Every builder returns the scenario without an
- * engine; the test runs the same scenario on each engine and compares.
+ * The parity scenario set. Every builder returns the scenario on its own;
+ * `engine-parity.test.ts` runs it and asserts what it leaves behind.
  *
  * Numbering is stable (referenced from docs/ACCEPTANCE.md §8 and the findings
  * list): S1 plain text, S2 single tool call, S3 multi-step + parallel tool
@@ -326,8 +326,9 @@ function compactionSettings(config: ConfigObject, settings: ConfigObject): void 
  * ends. The session is too short to cut anything, so the summary describes an
  * empty conversation and the whole history stays in the context.
  *
- * No reserve is configured and the floor is 0, so both engines run on pi's
- * 16384: a configured value never reaches pi (F14) and would differ.
+ * No reserve is configured and the floor is 0, so the loop runs on pi's
+ * default 16384, the value the recorded pi expectation was taken at: a
+ * configured value never reached pi (F14) and would differ.
  */
 export function endOfTurnCompaction(): ScenarioSpec {
   return {
@@ -651,8 +652,8 @@ export const SAFEGUARD_LONG_REPLY = "PARITY-SAFEGUARD-LINE ".repeat(3_640);
  * verbatim and summarizes the oldest. A seventh prompt shows the conversation
  * continuing from the summary.
  *
- * No reserve is configured and the floor is 0, so both engines run on pi's
- * 16384 (F14).
+ * No reserve is configured and the floor is 0, so the loop runs on pi's
+ * default 16384, the value the recorded pi expectation was taken at (F14).
  */
 export function safeguardCompaction(): ScenarioSpec {
   return {
@@ -778,7 +779,7 @@ export type SettingsFileScenario = {
 
 /**
  * The compaction thresholds come from pi's settings file
- * (`<agentDir>/settings.json`), which both engines read. With the file's 20k
+ * (`<agentDir>/settings.json`), which the engine reads. With the file's 20k
  * reserve the 32k window leaves 12k, and the first turn's 12.1k of context is
  * over that line: the engine summarizes the turn it just completed, as in
  * S10. `settingsFileCompactionControl` runs the same turns without the file.

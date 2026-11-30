@@ -6,8 +6,8 @@
  *
  * Ported from pi-coding-agent 0.79.4 (`dist/core/compaction/compaction.js`,
  * MIT License, Copyright Mario Zechner, https://github.com/earendil-works/pi).
- * The prompts are byte-identical, so both engines summarize the same session
- * with the same request. Branch summarization
+ * The prompts are byte-identical to pi's, so a session is summarized with the
+ * request pi's loop sent. Branch summarization
  * (`compaction/branch-summarization.js`) is not ported.
  */
 

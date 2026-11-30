@@ -5,7 +5,7 @@
  *
  * Ported from pi-coding-agent 0.79.4 (`dist/core/session-manager.js`, MIT
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi) so
- * sessions written by either engine are the same files.
+ * the files pi's loop wrote stay valid and are written the same way.
  */
 
 import { randomUUID } from "node:crypto";

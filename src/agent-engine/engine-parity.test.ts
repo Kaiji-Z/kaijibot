@@ -17,12 +17,12 @@ import {
 import {
   CONTEXT_OVERFLOW_TEXT,
   expectEngineOwnHeader,
-  expectNativeBuiltInBashAbsent,
-  expectNativeEmptyFileSessionWorks,
-  expectNativeHeaderOnlySessionWorks,
-  expectNativeRefusedAfterThreeCompactionAttempts,
-  expectNativeSessionRecoversAfterRefusal,
-  expectNativeUnansweredPromptIsDropped,
+  expectBuiltInBashAbsent,
+  expectEmptyFileSessionWorks,
+  expectHeaderOnlySessionWorks,
+  expectRefusedAfterThreeCompactionAttempts,
+  expectSessionRecoversAfterRefusal,
+  expectUnansweredPromptIsDropped,
   expectSingleCompactionEntry,
   expectTurnRefusedWithoutHistory,
   precheckBudget,
@@ -688,7 +688,7 @@ describe("engine parity", () => {
     }
     const artifacts = await run("s10c", spec);
 
-    expectNativeRefusedAfterThreeCompactionAttempts(artifacts);
+    expectRefusedAfterThreeCompactionAttempts(artifacts);
   });
 
   it(
@@ -718,7 +718,7 @@ describe("engine parity", () => {
       const artifacts = await run("s10e", scenarios.overflowRefusalBricksSession());
 
       // The next turn is answered and the session is persisted.
-      expectNativeSessionRecoversAfterRefusal(artifacts);
+      expectSessionRecoversAfterRefusal(artifacts);
     },
   );
 
@@ -726,7 +726,7 @@ describe("engine parity", () => {
     const artifacts = await run("s11a", scenarios.headerOnlySessionFile());
 
     // The session becomes usable and keeps the header it was given.
-    expectNativeHeaderOnlySessionWorks(artifacts);
+    expectHeaderOnlySessionWorks(artifacts);
   });
 
   it(
@@ -735,14 +735,14 @@ describe("engine parity", () => {
     async () => {
       const artifacts = await run("s11b", scenarios.unansweredUserMessageSessionFile());
 
-      expectNativeUnansweredPromptIsDropped(artifacts);
+      expectUnansweredPromptIsDropped(artifacts);
     },
   );
 
   it("S11c: pre-existing empty session file", { timeout: TEST_TIMEOUT_MS }, async () => {
     const artifacts = await run("s11c", scenarios.emptySessionFile());
 
-    expectNativeEmptyFileSessionWorks(artifacts);
+    expectEmptyFileSessionWorks(artifacts);
   });
 
   it("S12: transient run leaves no session file", { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -846,7 +846,7 @@ describe("engine parity", () => {
       const artifacts = await run("s16", spec);
 
       // The loop offers exactly the configured tools: `bash` is not among them.
-      expectNativeBuiltInBashAbsent(artifacts, state);
+      expectBuiltInBashAbsent(artifacts, state);
     },
   );
 

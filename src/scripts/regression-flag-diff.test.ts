@@ -99,7 +99,7 @@ describe("regression-flag-diff support", () => {
   });
 
   it("refuses to compare runs where a side executed nothing", () => {
-    const params = { target: "src/agent-engine", flagPath: "agents.defaults.nativeLoop" };
+    const params = { target: "src/agent-engine", flagPath: "cognitive.enabled" };
     const ran = new Map([["a.test.ts :: works", "passed"]]);
 
     expect(() => assertComparableRuns(new Map(), new Map(), params)).toThrow(
@@ -140,14 +140,14 @@ describe("regression-flag-diff support", () => {
   });
 
   it("toggles a nested boolean flag without touching the input config", () => {
-    const config = { agents: { defaults: { nativeLoop: false, timeoutSeconds: 300 } } };
-    const enabled = setFlagByPath(config, "agents.defaults.nativeLoop", true);
+    const config = { cognitive: { proactive: { enabled: false, maxDailyInsights: 2 } } };
+    const enabled = setFlagByPath(config, "cognitive.proactive.enabled", true);
     expect(enabled).toEqual({
-      agents: { defaults: { nativeLoop: true, timeoutSeconds: 300 } },
+      cognitive: { proactive: { enabled: true, maxDailyInsights: 2 } },
     });
-    expect(config.agents.defaults.nativeLoop).toBe(false);
-    expect(getFlagByPath(enabled, "agents.defaults.nativeLoop")).toBe(true);
-    expect(getFlagByPath(enabled, "agents.defaults.missing")).toBeUndefined();
+    expect(config.cognitive.proactive.enabled).toBe(false);
+    expect(getFlagByPath(enabled, "cognitive.proactive.enabled")).toBe(true);
+    expect(getFlagByPath(enabled, "cognitive.proactive.missing")).toBeUndefined();
   });
 
   it("merges the JSON reports of several run specs", () => {
@@ -165,9 +165,10 @@ describe("regression-flag-diff support", () => {
       target: "src/cognitive",
       flagPath: "cognitive.enabled",
     });
-    expect(parseFlagDiffArgs(["src/agent-engine", "--flag", "agents.defaults.nativeLoop"])).toEqual(
-      { target: "src/agent-engine", flagPath: "agents.defaults.nativeLoop" },
-    );
+    expect(parseFlagDiffArgs(["src/cognitive", "--flag", "cognitive.proactive.enabled"])).toEqual({
+      target: "src/cognitive",
+      flagPath: "cognitive.proactive.enabled",
+    });
     expect(() => parseFlagDiffArgs(["--flag", "not a path"])).toThrow(FlagDiffError);
     expect(() => parseFlagDiffArgs(["--flag", "1abc"])).toThrow(FlagDiffError);
   });

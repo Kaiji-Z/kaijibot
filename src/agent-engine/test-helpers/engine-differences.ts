@@ -146,9 +146,7 @@ const S10C_SPLIT_TURN_SUMMARY = `No prior history.\n\n---\n\n**Turn Context (spl
  * over the budget. The runner compacts three more times without removing
  * anything, then refuses the turn.
  */
-export function expectNativeRefusedAfterThreeCompactionAttempts(
-  artifacts: ScenarioArtifacts,
-): void {
+export function expectRefusedAfterThreeCompactionAttempts(artifacts: ScenarioArtifacts): void {
   const reserveTokens = 24_000;
   const summaryRequests = artifacts.turns[1]?.requests ?? [];
 
@@ -256,7 +254,7 @@ function expectNoPersistFailure(artifacts: ScenarioArtifacts): void {
 }
 
 /** S10e: the session is usable again after a refused turn. */
-export function expectNativeSessionRecoversAfterRefusal(artifacts: ScenarioArtifacts): void {
+export function expectSessionRecoversAfterRefusal(artifacts: ScenarioArtifacts): void {
   expectTurnRefusedWithoutHistory(artifacts, 0, {
     contextWindowTokens: 32_000,
     reserveTokens: 20_000,
@@ -280,7 +278,7 @@ export function expectNativeSessionRecoversAfterRefusal(artifacts: ScenarioArtif
 }
 
 /** S11a: a header-only session (what `/new` leaves) works. */
-export function expectNativeHeaderOnlySessionWorks(artifacts: ScenarioArtifacts): void {
+export function expectHeaderOnlySessionWorks(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(2);
   expect(replyTexts(artifacts, 0)).toEqual(["First reply"]);
   expect(replyTexts(artifacts, 1)).toEqual(["Second reply"]);
@@ -325,7 +323,7 @@ export function expectNativeHeaderOnlySessionWorks(artifacts: ScenarioArtifacts)
  * got a reply is dropped when the file is reset (`prepareSessionManagerForRun`
  * keeps only the header).
  */
-export function expectNativeUnansweredPromptIsDropped(artifacts: ScenarioArtifacts): void {
+export function expectUnansweredPromptIsDropped(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(1);
   expect(wireRoles(artifacts.requests[0]?.body)).toEqual(["system", "user"]);
   expectTurnPersisted(artifacts, 0, "try again", "Retried");
@@ -351,7 +349,7 @@ export function expectNativeUnansweredPromptIsDropped(artifacts: ScenarioArtifac
  * adopt, so the session gets a generated id instead of the requested one (the
  * runner only renames sessions whose file did not exist).
  */
-export function expectNativeEmptyFileSessionWorks(artifacts: ScenarioArtifacts): void {
+export function expectEmptyFileSessionWorks(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(1);
   expectTurnPersisted(artifacts, 0, "continue after empty file", "Continued");
   expect(sessionEntryTypes(artifacts)).toEqual([
@@ -381,7 +379,7 @@ export function expectNativeEmptyFileSessionWorks(artifacts: ScenarioArtifacts):
  * found", the file is never written, and the follow-up request is a clean
  * `system, user` pair.
  */
-export function expectNativeBuiltInBashAbsent(
+export function expectBuiltInBashAbsent(
   artifacts: ScenarioArtifacts,
   state: { bashFileContent: string | null },
 ): void {

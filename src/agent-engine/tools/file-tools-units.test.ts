@@ -1,8 +1,9 @@
 /**
  * The pieces the ported file tools are built from, pinned without pi:
  * truncation, the line diff and its unified patch, edit matching, image type
- * detection and image resizing. `pi-reference.test.ts` compares the tools that
- * use them with the real pi tools while pi is installed.
+ * detection and image resizing. `pi-reference.test.ts`, which compared the
+ * tools that use them with the real pi tools, retired with the loop-layer
+ * packages.
  */
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

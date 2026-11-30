@@ -13,10 +13,10 @@
  *
  * Ported from pi-coding-agent 0.79.4 (`dist/core/session-manager.js`, MIT
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi) so
- * sessions written by either engine are the same files. The session-listing
- * helpers are left out: KaijiBot lists sessions in its gateway code. One
- * deliberate difference, marked at `_persist`: a file the caller emptied on
- * purpose is replaced instead of failing with EEXIST.
+ * the files pi's loop wrote stay valid and are written the same way. The
+ * session-listing helpers are left out: KaijiBot lists sessions in its gateway
+ * code. One deliberate difference, marked at `_persist`: a file the caller
+ * emptied on purpose is replaced instead of failing with EEXIST.
  */
 
 import {

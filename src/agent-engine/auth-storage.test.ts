@@ -1,7 +1,7 @@
 /**
- * The engine's auth storage on its own: the answers both engines share are
- * pinned against pi in `auth-storage-reference.test.ts`, which retires with the
- * loop-layer packages. This file stays.
+ * The engine's auth storage on its own. The comparison with pi's own class
+ * (`auth-storage-reference.test.ts`) retired with the loop-layer packages;
+ * this file pins the behavior without pi.
  */
 
 import { existsSync } from "node:fs";

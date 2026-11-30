@@ -9,8 +9,8 @@
  * pi-coding-agent 0.79.4 (`dist/core/sdk.js`, `dist/core/agent-session.js`,
  * `dist/core/extensions/wrapper.js`, `dist/core/provider-attribution.js`,
  * `dist/core/telemetry.js`; MIT License, Copyright Mario Zechner,
- * https://github.com/earendil-works/pi) so that both loops send the same
- * requests.
+ * https://github.com/earendil-works/pi) so that a run sends the same requests
+ * pi's loop sent.
  */
 
 import { streamSimple } from "@earendil-works/pi-ai";

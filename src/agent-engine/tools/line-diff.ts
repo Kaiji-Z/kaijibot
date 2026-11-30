@@ -6,7 +6,8 @@
  * implements the same greedy O(ND) edit-path search ("An O(ND) Difference
  * Algorithm and its Variations", Myers, 1986) with the tie-breaking rules jsdiff
  * applies, so an edit yields the same two strings. `pi-reference.test.ts`
- * compares them with the real pi tool, randomized cases included.
+ * compared them with the real pi tool, randomized cases included, until it
+ * retired with the loop-layer packages.
  *
  * One deliberate difference: the search stops after `MAX_SEARCH_STEPS` steps and
  * reports the span between the common head and the common tail as one

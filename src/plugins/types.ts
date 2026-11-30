@@ -368,7 +368,7 @@ export type ProviderResolveDynamicModelContext = {
   workspaceDir?: string;
   provider: string;
   modelId: string;
-  /** The run's model registry: the engine's, or pi's own on pi's loop. */
+  /** The run's model registry: the engine's. */
   modelRegistry: ModelRegistryLike;
   providerConfig?: ProviderRuntimeProviderConfig;
 };

@@ -3,7 +3,8 @@
  * `<agentDir>/settings.json`, merged with the project `<cwd>/.pi/settings.json`
  * — ported from pi-coding-agent 0.79.4 (`dist/core/settings-manager.js`, MIT
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi).
- * `settings-reference.test.ts` compares this class with pi's own.
+ * `settings.test.ts` pins its behavior; the comparison with pi's own class
+ * retired with the loop-layer packages.
  *
  * pi's terminal-only settings (theme, editor, tree view, analytics) are part
  * of the file and travel through unchanged; the engine reads what an agent

@@ -1,7 +1,6 @@
 import os from "node:os";
 import { describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../../config/config.js";
-import { formatSkillsForPrompt as upstreamFormatSkillsForPrompt } from "../pi-embedded-runner/pi-reference.test-support.js";
 import { createCanonicalFixtureSkill } from "../skills.test-helpers.js";
 import { formatSkillsForPrompt, type Skill } from "./skill-contract.js";
 import type { SkillEntry } from "./types.js";
@@ -51,12 +50,32 @@ function buildPrompt(
 }
 
 describe("formatSkillsCompact", () => {
-  it("keeps the full-format XML output aligned with the upstream formatter for visible skills", () => {
+  it("keeps the full-format XML output at what pi's formatter produced for visible skills", () => {
     const skills = [
       makeSkill("weather", "Get weather <data> & forecasts"),
       makeSkill("notes", "Summarize notes", "/tmp/notes/SKILL.md"),
     ];
-    expect(formatSkillsForPrompt(skills)).toBe(upstreamFormatSkillsForPrompt(skills));
+    // pi's own formatSkillsForPrompt (pi-coding-agent 0.79.4) answered exactly
+    // this for the two skills: recorded on 2026-11-30, before the package left
+    // the repo.
+    expect(formatSkillsForPrompt(skills)).toBe(`
+
+The following skills provide specialized instructions for specific tasks.
+Use the read tool to load a skill's file when the task matches its description.
+When a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.
+
+<available_skills>
+  <skill>
+    <name>weather</name>
+    <description>Get weather &lt;data&gt; &amp; forecasts</description>
+    <location>/skills/weather/SKILL.md</location>
+  </skill>
+  <skill>
+    <name>notes</name>
+    <description>Summarize notes</description>
+    <location>/tmp/notes/SKILL.md</location>
+  </skill>
+</available_skills>`);
   });
 
   it("renders all passed skills in the full formatter without reapplying visibility policy", () => {

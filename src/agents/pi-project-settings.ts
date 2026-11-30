@@ -173,7 +173,7 @@ export type EmbeddedPiSettingsSource =
 export type PreparedEmbeddedPiSettings = {
   /** The engine's settings manager; KaijiBot's own loop reads it. */
   settingsManager: SettingsManager;
-  /** What the pi path builds pi's own settings manager from. */
+  /** What the settings manager was built from: the files, or a snapshot of them. */
   source: EmbeddedPiSettingsSource;
 };
 

@@ -9,7 +9,7 @@ import type { BlockReplyPayload } from "./pi-embedded-payloads.js";
 
 export type ToolResultFormat = "markdown" | "plain";
 
-/** What the subscription layer needs from a session; the session of either loop satisfies it. */
+/** What the subscription layer needs from a session; the engine session satisfies it. */
 export type SubscribableSession = Pick<
   LoopSession,
   "subscribe" | "isCompacting" | "abortCompaction" | "messages" | "sessionFile"

@@ -3,8 +3,7 @@
  * `<agentDir>/settings.json` and of the project `<cwd>/.pi/settings.json` —
  * ported from pi-coding-agent 0.79.4 (`dist/core/settings-manager.d.ts`, MIT
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi). The
- * engine reads the same files pi reads, so both engines run on one set of
- * settings.
+ * engine reads the files pi's loop read, so existing settings keep applying.
  */
 
 import type { Transport } from "@earendil-works/pi-ai";
@@ -79,7 +78,7 @@ export type PackageSource =
       themes?: string[];
     };
 
-/** One settings file. Fields neither engine reads travel through unchanged. */
+/** One settings file. Fields the engine does not read travel through unchanged. */
 export interface Settings {
   lastChangelogVersion?: string;
   defaultProvider?: string;

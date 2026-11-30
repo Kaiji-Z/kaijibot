@@ -6,9 +6,8 @@
  * `ExtensionAPI`, which offers about forty events, and its `ExtensionContext`,
  * which describes a whole pi session (UI, mode, shutdown, ...). The hooks use
  * two events and three context members. This module is that slice, under the
- * same names: a hook imports it from the engine, pi's session still loads the
- * hook because pi's API satisfies this one (`type-compat.ts`), and the
- * in-house loop, which has no extension runner, provides exactly this much
+ * same names: a hook imports it from the engine, and the loop, which has no
+ * extension runner, provides exactly this much
  * (`src/agents/pi-embedded-runner/run/native-compaction-hook.ts`).
  *
  * Ported from pi-coding-agent 0.79.4 `dist/core/extensions/types.d.ts`, MIT

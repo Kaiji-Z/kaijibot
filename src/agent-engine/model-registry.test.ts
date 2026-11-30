@@ -1,7 +1,7 @@
 /**
- * The engine's model registry on its own: the answers both engines share are
- * pinned against pi in `model-registry-reference.test.ts`, which retires with
- * the loop-layer packages. This file stays.
+ * The engine's model registry on its own. The comparison with pi's own class
+ * (`model-registry-reference.test.ts`) retired with the loop-layer packages;
+ * this file pins the behavior without pi.
  */
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

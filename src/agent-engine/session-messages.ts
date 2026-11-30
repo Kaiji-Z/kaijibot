@@ -4,7 +4,7 @@
  *
  * Ported from pi-coding-agent 0.79.4 (`dist/core/messages.js`, MIT License,
  * Copyright Mario Zechner, https://github.com/earendil-works/pi) so a session
- * written by either engine is replayed to the model the same way.
+ * pi's loop wrote is replayed to the model the same way.
  */
 
 import type { ImageContent, Message, TextContent, UserMessage } from "@earendil-works/pi-ai";

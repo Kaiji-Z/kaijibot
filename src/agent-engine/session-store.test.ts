@@ -1,12 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-// pi's own store, for the two cross-read cases at the end of the file. The
-// engine's tests take pi's classes from the pi path and nowhere else, so this
-// directory names neither loop-layer package.
-import { SessionManager as PiSessionManager } from "../agents/pi-embedded-runner/pi-reference.test-support.js";
 import {
   CURRENT_SESSION_VERSION,
   assertValidSessionId,
@@ -23,18 +18,6 @@ const userMessage = (text: string): StorableMessage => ({
 });
 const assistantMessage = (text: string): StorableMessage =>
   fakeAssistantMessage({ content: [{ type: "text", text }] });
-const toolCallMessage = (toolCallId: string, name: string): AssistantMessage => ({
-  ...fakeAssistantMessage({ content: [], stopReason: "toolUse" }),
-  content: [{ type: "toolCall", id: toolCallId, name, arguments: { path: "alpha.txt" } }],
-});
-const toolResultMessage = (toolCallId: string, text: string): StorableMessage => ({
-  role: "toolResult",
-  toolCallId,
-  toolName: "read",
-  content: [{ type: "text", text }],
-  isError: false,
-  timestamp: 1,
-});
 
 let dir: string;
 let file: string;
@@ -302,41 +285,6 @@ describe("SessionManager (persisted)", () => {
     expect(v2Store.buildSessionContext().messages).toEqual([
       expect.objectContaining({ role: "custom", customType: "old", content: "note" }),
     ]);
-  });
-
-  it("writes files pi's SessionManager reads back identically", () => {
-    const store = SessionManager.open(file);
-    store.appendMessage(userMessage("read alpha"));
-    store.appendMessage(toolCallMessage("call_alpha", "read"));
-    store.appendMessage(toolResultMessage("call_alpha", "PARITY-ALPHA\n"));
-    store.appendMessage(assistantMessage("the marker"));
-    store.appendCustomMessageEntry("kaijibot.sessions_yield", "waiting", false, { source: "test" });
-    store.appendCustomEntry("model-snapshot", { model: FAKE_MODEL.id });
-
-    const pi = PiSessionManager.open(file);
-    expect(pi.getSessionId()).toBe(store.getSessionId());
-    expect(pi.getHeader()).toEqual(store.getHeader());
-    expect(pi.getLeafId()).toBe(store.getLeafId());
-    expect(pi.getEntries()).toEqual(store.getEntries());
-    expect(pi.buildSessionContext()).toEqual(store.buildSessionContext());
-  });
-
-  it("reads files pi's SessionManager wrote identically", () => {
-    const pi = PiSessionManager.open(file);
-    pi.appendMessage(userMessage("read alpha"));
-    pi.appendMessage(toolCallMessage("call_alpha", "read"));
-    pi.appendMessage(toolResultMessage("call_alpha", "PARITY-ALPHA\n"));
-    pi.appendMessage(assistantMessage("the marker"));
-    pi.appendCustomMessageEntry("kaijibot.sessions_yield", "waiting", false, { source: "test" });
-    pi.appendCompaction("summary", pi.getEntries()[0]?.id ?? "", 10);
-    pi.appendMessage(userMessage("after compaction"));
-
-    const store = SessionManager.open(file);
-    expect(store.getEntries()).toEqual(pi.getEntries());
-    expect(store.getHeader()).toEqual(pi.getHeader());
-    expect(store.getLeafId()).toBe(pi.getLeafId());
-    expect(store.buildSessionContext()).toEqual(pi.buildSessionContext());
-    expect(store.getTree()).toEqual(pi.getTree());
   });
 
   it("forks a session under a new id with the full history", () => {

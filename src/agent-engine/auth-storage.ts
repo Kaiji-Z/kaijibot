@@ -4,8 +4,8 @@
  * Mario Zechner, https://github.com/earendil-works/pi): a JSON file per
  * provider, read and written under a file lock so that concurrent processes
  * refresh a token once; runtime overrides, environment variables and a
- * fallback resolver behind it. `auth-storage-reference.test.ts` compares this
- * class with pi's own.
+ * fallback resolver behind it. `auth-storage.test.ts` pins its behavior; the
+ * comparison with pi's own class retired with the loop-layer packages.
  *
  * Two of pi's dependencies are replaced: the lock is `./file-lock.ts` (pi
  * calls `proper-lockfile`), and a write replaces the file atomically
@@ -54,9 +54,8 @@ export interface AuthStorageBackend {
 }
 
 /**
- * What a consumer may call on an auth storage whichever loop built it: the
- * engine's class, or pi's own on pi's loop (the two are different nominal
- * types with the same surface).
+ * What a consumer may call on an auth storage. A structural contract on
+ * purpose: consumers name the surface, not the engine's class.
  */
 export interface AuthStorageLike {
   setRuntimeApiKey(provider: string, apiKey: string): void;

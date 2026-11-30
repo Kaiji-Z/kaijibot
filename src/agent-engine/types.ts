@@ -1,24 +1,20 @@
 /**
- * Types of the in-house agent loop.
+ * Types of KaijiBot's agent loop.
  *
- * Two kinds of types live here:
+ * Three kinds of types live here:
  *
  * 1. The loop's own vocabulary (tools, state, events, stream function). Every
- *    one is structurally identical to its counterpart in
- *    `@earendil-works/pi-agent-core`, so values typed by either side flow
- *    between the runner and the engine without casts. `type-compat.ts` asserts
- *    that identity at compile time.
+ *    one is structurally identical to its counterpart in pi-agent-core, which
+ *    the loop was ported from, so the runner uses these names unchanged.
  * 2. The seams the runner drives a loop through (`LoopAgent`, `LoopSession`,
- *    `SessionStore`). They name only what the runner uses, so the pi engine
- *    and the in-house engine both satisfy them and the runner branches once,
- *    where the session is created.
+ *    `SessionStore`). They name only what the runner uses; the engine's
+ *    `EngineAgent` and `EngineSession` satisfy them.
  * 3. The transcript message, `AgentMessage`: an LLM message or one of the
- *    session-level messages below. It, too, is the same union as
- *    pi-agent-core's here.
+ *    session-level messages below — the same union pi-agent-core had.
  *
  * Message types come from `@earendil-works/pi-ai`, which stays: it is the
- * transport layer, not the loop. Nothing in this file comes from the two
- * loop-layer packages; `type-compat.ts` is the one place that compares.
+ * transport layer, not the loop. Nothing in this file comes from the
+ * loop-layer packages pi-agent-core and pi-coding-agent.
  */
 
 import type {
@@ -52,7 +48,7 @@ import type {
  * extension injects, and compaction and branch summaries. pi-agent-core names
  * the same table `CustomAgentMessages` and pi-coding-agent fills it with these
  * four; the engine declares the same ones, so the transcript type below is the
- * same union on both sides (`type-compat.ts`).
+ * union pi's loop had.
  */
 export interface CustomAgentMessages {
   bashExecution: BashExecutionMessage;

@@ -11,8 +11,6 @@ export type SourceUsage = {
   imports: LoopLayerImport[];
   /** At least one import loads a loop-layer module at runtime. */
   valueImport: boolean;
-  /** The text names pi's `SessionManager`. */
-  referencesSessionManager: boolean;
   /** The text mocks a loop-layer package with `vi.mock`. */
   mocksLoopLayer: boolean;
 };
@@ -22,11 +20,7 @@ export type UsageEntry = SourceUsage & {
   file: string;
 };
 
-export type UsageGate =
-  | "sessionManagerOutsideRunner"
-  | "valueImportsOutsideRunner"
-  | "importingFilesOutsidePiPath"
-  | "mockingTestFiles";
+export type UsageGate = "importingFiles" | "mockingTestFiles";
 
 export type UsageSummary = {
   counters: Record<UsageGate, number>;

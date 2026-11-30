@@ -3,8 +3,9 @@
  * of `models.json`, and the API key and headers a request to a model sends —
  * ported from pi-coding-agent 0.79.4 (`dist/core/model-registry.js`,
  * `dist/core/provider-display-names.js`; MIT License, Copyright Mario Zechner,
- * https://github.com/earendil-works/pi). `model-registry-reference.test.ts`
- * compares this class with pi's own.
+ * https://github.com/earendil-works/pi). `model-registry.test.ts` pins its
+ * behavior; the comparison with pi's own class retired with the loop-layer
+ * packages.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -84,9 +85,8 @@ export interface ProviderConfigInput {
 }
 
 /**
- * What a consumer may call on a model registry whichever loop built it: the
- * engine's class, or pi's own on pi's loop (the two are different nominal
- * types with the same surface).
+ * What a consumer may call on a model registry. A structural contract on
+ * purpose: consumers name the surface, not the engine's class.
  */
 export interface ModelRegistryLike {
   refresh(): void;

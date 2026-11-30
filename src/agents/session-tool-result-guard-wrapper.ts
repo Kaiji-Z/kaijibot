@@ -14,7 +14,7 @@ export type SessionStoreGuardExtras = {
   clearPendingToolResults?: () => void;
 };
 
-/** A session store of either loop with the tool-result guard installed. */
+/** A session store with the tool-result guard installed. */
 export type GuardedSessionManager = SessionStore & SessionStoreGuardExtras;
 
 /**

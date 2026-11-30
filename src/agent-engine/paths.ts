@@ -1,8 +1,8 @@
 /**
  * Path helpers of the session store and the file tools, ported from
  * pi-coding-agent 0.79.4 (`dist/utils/paths.js`, MIT License, Copyright Mario
- * Zechner, https://github.com/earendil-works/pi) so both engines resolve a
- * session or file path to the same absolute file.
+ * Zechner, https://github.com/earendil-works/pi) so a session or file path
+ * resolves to the same absolute file pi's loop resolved it to.
  */
 
 import { homedir } from "node:os";

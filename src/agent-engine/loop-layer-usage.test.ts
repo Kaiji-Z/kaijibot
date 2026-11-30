@@ -7,9 +7,10 @@ import {
 } from "../../scripts/lib/loop-layer-usage.mjs";
 
 /**
- * `scripts/check-loop-layer-usage.mjs` gates the removal of the pi loop-layer
- * packages (docs/agent-engine/README.md). The test lives with the engine because
- * CI's unit shard collects `src/agent-engine/`; `src/scripts/` is not run by CI.
+ * `scripts/check-loop-layer-usage.mjs` gates that nothing depends on the pi
+ * loop-layer packages again (docs/agent-engine/README.md). The test lives with
+ * the engine because CI's unit shard collects `src/agent-engine/`;
+ * `src/scripts/` is not run by CI.
  */
 
 const CORE = "@earendil-works/pi-agent-core";
@@ -20,7 +21,6 @@ function entry(file: string, overrides: Partial<UsageEntry> = {}): UsageEntry {
     file,
     imports: [],
     valueImport: false,
-    referencesSessionManager: false,
     mocksLoopLayer: false,
     ...overrides,
   };
@@ -36,9 +36,7 @@ function typeUse(specifier: string): Pick<UsageEntry, "imports" | "valueImport">
 
 function gates(): Record<UsageGate, string[]> {
   return {
-    sessionManagerOutsideRunner: [],
-    valueImportsOutsideRunner: [],
-    importingFilesOutsidePiPath: [],
+    importingFiles: [],
     mockingTestFiles: [],
   };
 }
@@ -101,58 +99,44 @@ describe("analyzeSource", () => {
     expect(analyzeSource(source, fileName).valueImport).toBe(valueImport);
   });
 
-  it("sees a SessionManager reference and a loop-layer mock", () => {
-    const usage = analyzeSource(
-      `vi.mock("${CODING}", () => ({}));\nconst open = (manager: SessionManager) => manager;`,
-      "sample.test.ts",
-    );
+  it("sees a loop-layer mock, which is not an import", () => {
+    const usage = analyzeSource(`vi.mock("${CODING}", () => ({}));`, "sample.test.ts");
 
-    expect(usage.referencesSessionManager).toBe(true);
+    expect(usage.imports).toEqual([]);
     expect(usage.mocksLoopLayer).toBe(true);
   });
 });
 
 describe("summarizeUsage", () => {
-  it("sorts every file into the gates that count it", () => {
+  it("sorts every file into the gates that count it, with no file exempt", () => {
     const summary = summarizeUsage([
-      entry("src/gateway/sessions.ts", {
-        ...valueUse(CODING),
-        referencesSessionManager: true,
-      }),
-      // The pi path: counted by no gate.
+      entry("src/gateway/sessions.ts", valueUse(CODING)),
+      // Nothing is exempt: the runner and the engine count like every other directory.
       entry("src/agents/pi-embedded-runner/run/attempt.ts", valueUse(CODING)),
-      entry("src/agent-engine/type-compat.ts", typeUse(CORE)),
+      entry("src/agent-engine/types.ts", typeUse(CORE)),
       entry("extensions/foo/src/bar.ts", typeUse(CORE)),
-      entry("src/agents/tool.ts", valueUse(CORE)),
-      // A test helper is test code for the production gates, source for the import gate.
+      // A type-only import counts, and so does a helper only tests import.
       entry("src/gateway/server-methods/chat.test-helpers.ts", valueUse(CODING)),
-      // Under test/, only a test-like name is excluded from the production gates.
       entry("test/helpers/eval/sample-driver.ts", valueUse(CORE)),
       entry("src/agents/x.test.ts", { mocksLoopLayer: true }),
+      entry("src/agents/y.test.ts", { ...valueUse(CORE), mocksLoopLayer: true }),
+      // Not a test: the import gate counts it, the mock gate does not.
+      entry("src/agents/mock-setup.ts", { mocksLoopLayer: true }),
     ]);
 
     const expected = gates();
-    expected.sessionManagerOutsideRunner = ["src/gateway/sessions.ts"];
-    expected.valueImportsOutsideRunner = [
-      "src/agents/tool.ts",
-      "src/gateway/sessions.ts",
-      "test/helpers/eval/sample-driver.ts",
-    ];
-    expected.importingFilesOutsidePiPath = [
+    expected.importingFiles = [
       "extensions/foo/src/bar.ts",
-      "src/agents/tool.ts",
+      "src/agent-engine/types.ts",
+      "src/agents/pi-embedded-runner/run/attempt.ts",
+      "src/agents/y.test.ts",
       "src/gateway/server-methods/chat.test-helpers.ts",
       "src/gateway/sessions.ts",
       "test/helpers/eval/sample-driver.ts",
     ];
-    expected.mockingTestFiles = ["src/agents/x.test.ts"];
+    expected.mockingTestFiles = ["src/agents/x.test.ts", "src/agents/y.test.ts"];
 
     expect(summary.files).toEqual(expected);
-    expect(summary.counters).toEqual({
-      sessionManagerOutsideRunner: 1,
-      valueImportsOutsideRunner: 3,
-      importingFilesOutsidePiPath: 5,
-      mockingTestFiles: 1,
-    });
+    expect(summary.counters).toEqual({ importingFiles: 7, mockingTestFiles: 2 });
   });
 });
