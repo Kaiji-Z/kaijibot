@@ -45,6 +45,8 @@ type SessionManagerMocks = {
 type AttemptSpawnWorkspaceHoisted = {
   spawnSubagentDirectMock: UnknownMock;
   createAgentSessionMock: UnknownMock;
+  /** `createEngineSession` of the engine: what the attempt calls on KaijiBot's own loop. */
+  createEngineSessionMock: UnknownMock;
   /** Every `new DefaultResourceLoader(…)` the runner performs, with its arguments. */
   defaultResourceLoaderConstructorMock: UnknownMock;
   /** What KaijiBot's extension registry hands the pi loop; none unless a test says otherwise. */
@@ -74,6 +76,7 @@ type AttemptSpawnWorkspaceHoisted = {
 const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   const spawnSubagentDirectMock = vi.fn();
   const createAgentSessionMock = vi.fn();
+  const createEngineSessionMock = vi.fn();
   const defaultResourceLoaderConstructorMock = vi.fn();
   const buildEmbeddedExtensionFactoriesMock = vi.fn((): unknown[] => []);
   const sessionManagerOpenMock = vi.fn();
@@ -136,6 +139,7 @@ const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   return {
     spawnSubagentDirectMock,
     createAgentSessionMock,
+    createEngineSessionMock,
     defaultResourceLoaderConstructorMock,
     buildEmbeddedExtensionFactoriesMock,
     sessionManagerOpenMock,
@@ -188,6 +192,12 @@ vi.mock("@earendil-works/pi-coding-agent", async () => {
     }),
   };
 });
+
+// The seam of KaijiBot's own loop: the attempt builds its session here and
+// hands it everything it resolved, so the fake below stands in for the session.
+vi.mock("../../../agent-engine/session.js", () => ({
+  createEngineSession: (...args: unknown[]) => hoisted.createEngineSessionMock(...args),
+}));
 
 vi.mock("../../subagent-spawn.js", () => ({
   SUBAGENT_SPAWN_MODES: ["run", "session"],
@@ -742,6 +752,7 @@ export function resetEmbeddedAttemptHarness(
     });
   }
   hoisted.createAgentSessionMock.mockReset();
+  hoisted.createEngineSessionMock.mockReset();
   hoisted.defaultResourceLoaderConstructorMock.mockReset();
   hoisted.buildEmbeddedExtensionFactoriesMock.mockReset().mockReturnValue([]);
   hoisted.sessionManagerOpenMock.mockReset().mockReturnValue(hoisted.sessionManager);
@@ -960,6 +971,13 @@ export async function createContextEngineAttemptRunner(params: {
       prompt: params.sessionPrompt,
     }),
   }));
+  // The native loop's session is what `createEngineSession` returns itself.
+  hoisted.createEngineSessionMock.mockImplementation(() =>
+    createDefaultEmbeddedSession({
+      initialMessages: seedMessages,
+      prompt: params.sessionPrompt,
+    }),
+  );
 
   return await (
     await loadRunEmbeddedAttempt()
@@ -969,7 +987,9 @@ export async function createContextEngineAttemptRunner(params: {
     sessionFile,
     workspaceDir,
     agentDir,
-    config: {},
+    // These tests are about the runner around the session: it runs KaijiBot's
+    // own loop unless an override names the other one.
+    config: { agents: { defaults: { nativeLoop: true } } },
     prompt: "hello",
     timeoutMs: 10_000,
     runId: "run-context-engine-forwarding",

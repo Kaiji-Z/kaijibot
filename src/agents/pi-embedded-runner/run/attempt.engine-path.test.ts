@@ -2,14 +2,8 @@ import { afterEach, afterAll, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { LoopEngine } from "../../../agent-engine/engine-selection.js";
 
 // The seam that tells the loops apart inside the runner: the native loop
-// builds its session here, the pi loop through pi's `createAgentSession`.
-const native = vi.hoisted(() => ({
-  createEngineSession: vi.fn<(session: unknown) => unknown>(),
-}));
-
-vi.mock("../../../agent-engine/session.js", () => ({
-  createEngineSession: (session: unknown) => native.createEngineSession(session),
-}));
+// builds its session through the engine (`createEngineSession`, faked by the
+// harness), the pi loop through pi's `createAgentSession`.
 
 type AttemptHarness = typeof import("./attempt.spawn-workspace.test-support.js");
 
@@ -53,8 +47,9 @@ function expectRunReachedThePrompt(result: Awaited<ReturnType<typeof runAttempt>
 describe("the loop an attempt runs picks the session it builds", () => {
   beforeEach(() => {
     harness.resetEmbeddedAttemptHarness();
-    native.createEngineSession
-      .mockReset()
+    harness
+      .getHoisted()
+      .createEngineSessionMock.mockReset()
       .mockImplementation(() => harness.createDefaultEmbeddedSession());
   });
 
@@ -67,7 +62,7 @@ describe("the loop an attempt runs picks the session it builds", () => {
     const hoisted = harness.getHoisted();
 
     expectRunReachedThePrompt(result);
-    expect(native.createEngineSession).toHaveBeenCalledTimes(1);
+    expect(hoisted.createEngineSessionMock).toHaveBeenCalledTimes(1);
     expect(hoisted.createAgentSessionMock).not.toHaveBeenCalled();
     expect(hoisted.defaultResourceLoaderConstructorMock).not.toHaveBeenCalled();
   });
@@ -81,7 +76,7 @@ describe("the loop an attempt runs picks the session it builds", () => {
     expectRunReachedThePrompt(result);
     expect(hoisted.buildEmbeddedExtensionFactoriesMock).not.toHaveBeenCalled();
     expect(hoisted.defaultResourceLoaderConstructorMock).not.toHaveBeenCalled();
-    expect(native.createEngineSession).toHaveBeenCalledTimes(1);
+    expect(hoisted.createEngineSessionMock).toHaveBeenCalledTimes(1);
     expect(hoisted.createAgentSessionMock).not.toHaveBeenCalled();
   });
 
@@ -91,7 +86,7 @@ describe("the loop an attempt runs picks the session it builds", () => {
 
     expectRunReachedThePrompt(result);
     expect(hoisted.createAgentSessionMock).toHaveBeenCalledTimes(1);
-    expect(native.createEngineSession).not.toHaveBeenCalled();
+    expect(hoisted.createEngineSessionMock).not.toHaveBeenCalled();
     expect(hoisted.defaultResourceLoaderConstructorMock).not.toHaveBeenCalled();
     expect(hoisted.createAgentSessionMock.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ resourceLoader: undefined }),
@@ -112,6 +107,6 @@ describe("the loop an attempt runs picks the session it builds", () => {
     expect(hoisted.createAgentSessionMock.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ resourceLoader: expect.any(Object) }),
     );
-    expect(native.createEngineSession).not.toHaveBeenCalled();
+    expect(hoisted.createEngineSessionMock).not.toHaveBeenCalled();
   });
 });
