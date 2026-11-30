@@ -18,7 +18,9 @@
 > the native loop builds its session through the engine and never constructs
 > pi's `DefaultResourceLoader` or calls pi's `createAgentSession`. What is
 > still pi's is listed under
-> [Not in this milestone](#not-in-this-milestone).
+> [Not in this milestone](#not-in-this-milestone). The real-model A/B of M5a
+> ran on 2026-11-30 ([results](parity-baseline.md#real-model-ab-m5a)); the
+> default stays `false` and the pi path stays in place until M5b.
 >
 > Acceptance criteria: [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > Frozen pi behavior and the findings the recording exposed:
@@ -77,6 +79,7 @@ stand-in no longer goes through `as unknown as`.
 | `skills.ts`                                                                                                                                      | `Skill` and `SourceInfo`: a skill as the prompt lists it                                                                                                                                                                                           | pi-coding-agent `core/skills.d.ts`, `core/source-info.d.ts`                                                        |
 | `type-compat.ts`                                                                                                                                 | compile-time proof that pi's runtime objects satisfy the seams and the vocabularies match                                                                                                                                                          | —                                                                                                                  |
 | `engine-selection.ts`                                                                                                                            | `agents.defaults.nativeLoop` → `"pi"` or `"native"`                                                                                                                                                                                                | —                                                                                                                  |
+| `ab/`                                                                                                                                            | the real-model A/B of M5a: 24 checked tasks, two isolated gateways on copies of the state directory, the driver and the statistics (see [Real-model A/B](#real-model-ab))                                                                          | —                                                                                                                  |
 
 The runner side of the bridge is `src/agents/pi-embedded-runner/run/native-session.ts`:
 the default stream function (auth, timeouts, retry settings, provider attribution
@@ -293,6 +296,7 @@ KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine       # write every 
 node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop
 node scripts/check-loop-layer-usage.mjs --list   # what still depends on the two loop-layer packages
 pnpm test src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts   # the runner on each loop: which session it builds
+bun src/agent-engine/ab/run.ts all    # the real-model A/B on two isolated gateways (see Real-model A/B)
 ```
 
 The first real turn in a process pays a ~40 s warm-up (the plugin SDK alias is
@@ -323,10 +327,117 @@ down as the milestones remove the packages. Since M4 every file that still
 names either package belongs to the pi path: the runner directory and
 `src/agent-engine/type-compat.ts`.
 
-To try the loop on a real model without touching production, set
-`agents.defaults.nativeLoop: true` in a **copy** of the state directory and point
-a second gateway at it (see the M5 plan); do not flip the flag on the running
-gateway.
+## Real-model A/B
+
+`src/agent-engine/ab/` measures what the parity suite cannot: whether the
+native loop completes multi-step tool tasks as often as pi's, and how long a
+turn takes on each (criteria P2 and the latency half of P5). It is a driver
+around two real gateways, not a test — it calls the real model, so it is run by
+hand and never by `pnpm test`. The pass recorded for the acceptance is in
+[parity-baseline.md](parity-baseline.md#real-model-ab-m5a).
+
+**Two copies of the state directory, two gateways.** `run.ts all` copies
+`~/.kaijibot` to `/tmp/kb-ab/state-pi` and `/tmp/kb-ab/state-native` and
+rewrites each copy's config: every channel is off (a second gateway with the
+same app identity would answer real users twice), cognitive, proactive
+delivery, tasks and cron are off, the heartbeat is off, the gateway binds to
+loopback on port 18795 (pi) or 18796 (native) with a fresh token, and every
+path is moved into the copy. Only the native copy sets
+`agents.defaults.nativeLoop: true`. The gateway's home, state directory and
+config path are pinned by environment as well, because much of the code builds
+`~/.kaijibot/...` from the home directory. Both gateways are started from the
+working tree's `dist/` the way production starts (`node kaijibot.mjs
+gateway`), so run `pnpm build` first. `src/agent-engine/ab/isolation.ts`
+asserts before the first turn, after every round and after the run that no
+gateway listens on a production port (18789, 18790, 18791, the CDP range from 18800) and that neither holds a file open under the real state directory; the
+run id must not appear in a path or a session key there.
+
+**The tasks (`ab/tasks/`).** 24 tasks: 19 file tasks — CSV and log
+aggregates, JSON merges, validation, time zones, units, semver order, a Caesar
+cipher, templates, stock across nested directories, a join of two CSVs with an
+orphan row, mentions across notes with decoys, anagrams, deduplication — and
+5 code tasks on CommonJS fixtures (fix `stats.cjs`, fix `range.cjs`, implement
+`fizzbuzz.cjs`, implement `validate.cjs`, rename a function across three
+files). Each is built from a per-round seed, has a reference solution, and is
+checked by code, never by a model: `ab.test.ts` proves for every task and
+three seeds that the check fails on the untouched fixture, passes after the
+reference solution, and that no output of the reference solution is empty (a
+reference that counts nothing passes its own check — that is how the first
+pass caught a token offset in the log-counting task), and for that task it
+counts the log a second way and checks the result against the check. A round
+passes when its checks pass; no deliverable exists unless a tool wrote it, so
+a passing round always ran the loop. The tasks are built to need three or more
+tool calls when the files are read and written one by one; a model may
+shortcut through the shell and need fewer, and those rounds are counted and
+reported, not failed.
+
+**What is measured.** One turn per engine per round, the same task, the same
+prompt text, the same model and thinking level; the order alternates (pi first
+in odd rounds, native first in even ones) and only one turn runs at a time.
+Two latencies per turn: the wall-clock from the driver's `chat.send` to the
+final `chat` event, and the gateway's own `embedded run done` duration. The
+population is every turn that reached a final reply; turns that errored or
+timed out count as failures for P2 and are left out of P5. Quantiles are
+nearest-rank; P5 passes when the native median and p90 of both latencies are
+at most 1.10 times pi's. A turn that hits the model API's rate limit is
+retried after 60 s and 120 s in a fresh session; each turn waits for a 1-min
+load of 5 or less (up to 10 minutes) and records the load it ran under.
+
+A turn's time is the model's, mostly, so the summary also says where it went.
+Both engines write the same session format, and its timestamps split a turn: an
+assistant message is created when its request starts and written when its
+answer is complete, a tool result when its tool has run. From that come the
+model's response time per request, the tools' time and the loop's own time per
+step (a tool result written to the next request started); from the gateway's
+`embedded run` log lines, the time before the run and before the first request;
+and, paired by round — the same task on both engines — how often native's
+wall-clock was the lower one and the median of the per-round ratios. These are
+informational; the verdict rests on the criteria above.
+
+One thing the copies cannot pin: every gateway on the machine writes its file
+log to `/tmp/kaijibot/kaijibot-<date>.log` (`logging.file` is read by the
+daemon status command only), so an A/B gateway's warn and error lines land in
+the file production's gateway writes too.
+
+**Run end.** A run normally ends with the gateway's `chat` event carrying
+`state: "final"` or `"error"`. `ab/run-tracker.ts` also reads the agent
+lifecycle stream: when the gateway reports a lifecycle `error` and neither a
+retry nor a final event follows within 30 s, the turn ends as an error there
+instead of waiting for the 600 s turn timeout. The case it guards against was
+read from the gateway's code, not observed: its agent-event handler skips the
+chat error final for a `chat.send` run that is still active, and the dispatch
+path emits one only when the run's promise rejects (see
+[the A/B notes in parity-baseline.md](parity-baseline.md#real-model-ab-m5a)).
+
+**Commands** (from the repo root; `AB_GATEWAY_TOKEN` holds the token the
+copies are made with, the API key is whatever the copied state already has):
+
+```bash
+AB_GATEWAY_TOKEN="$(openssl rand -hex 24)" bun src/agent-engine/ab/run.ts setup    # make the two copies
+AB_GATEWAY_TOKEN="$(openssl rand -hex 24)" bun src/agent-engine/ab/run.ts all      # copies, gateways, probes, all rounds
+bun src/agent-engine/ab/run.ts all --rounds 1 --fresh     # a smoke pass: probe + one round, fresh run
+bun src/agent-engine/ab/run.ts report                     # rebuild summary.md from rounds.jsonl
+bun src/agent-engine/ab/run.ts clean                      # remove the copies and the token, keep the results
+```
+
+`all` resumes a run: rounds already in `<root>/rounds.jsonl` are skipped. The
+results are `<root>/rounds.jsonl` (one row per turn), `<root>/summary.md`
+(the tables) and `<root>/run.json` (code revision, dist build time, model, the
+loop flag each gateway reported, network). A resumed run needs the same token
+as the copies were made with. The copies hold real credentials, so `clean`
+them when the run is over.
+
+**The proxy.** The gateways inherit the shell's proxy variables.
+`AB_DIRECT_MODEL_HOSTS=api.z.ai,…` appends those hosts to `NO_PROXY` for the
+gateways alone: on 2026-11-30 Node's connections through this machine's proxy
+to `api.z.ai` were reset (`ECONNRESET`, with either ALPN), while a direct
+connection answered, so the A/B sends model traffic to those hosts directly.
+Both engines use the same path; the first run recorded it in its results.
+
+**Unit tests.** `pnpm test src/agent-engine/ab.test.ts` covers the task set
+(count, determinism, every check, informative reference solutions), the config
+sanitization, the run tracker, the environment rewrite, the transcript
+accounting and the statistics.
 
 ## Not in this milestone
 
@@ -377,9 +488,11 @@ gateway.
   in the engine's suite and in CI until the packages go.
   `node scripts/check-loop-layer-usage.mjs` keeps it that way:
   `importingFilesOutsidePiPath` is 0 and `mockingTestFiles` is 1 (the runner's
-  own attempt harness, which mocks the package it exercises). Next: M5 — the
-  real-model A/B, then the two loop-layer packages leave the dependency tree
-  and the flag's default flips.
+  own attempt harness, which mocks the package it exercises). The real-model
+  A/B of M5a ran on 2026-11-30
+  ([results](parity-baseline.md#real-model-ab-m5a)). M5b — the flag's default
+  flips; the pi path, the flag-off snapshot and the two loop-layer packages go
+  — waits for the operator's confirmation of the A/B.
 
 ## Provenance
 

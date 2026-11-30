@@ -239,8 +239,16 @@
 > runner loads either loop-layer package at runtime, and a run on the native
 > loop builds its session through the engine without reaching pi's
 > `DefaultResourceLoader` or `createAgentSession`
-> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`). P2 and
-> the latency half of P5 need the live A/B of M5.
+> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`). **P2 and
+> the latency half of P5 are measured, not yet judged** (real-model A/B of
+> M5a, 2026-11-30; `docs/agent-engine/parity-baseline.md#real-model-ab-m5a`).
+> On the recorded pass — 24 rounds per engine on `zai/glm-5.3-flash` — both
+> engines passed 19 of 24, and the in-house loop's median and p90 were within
+> 1.10 of pi's for the wall-clock (1.069 / 0.867) and for the gateway's run
+> duration (1.099 / 0.882). The pilot pass before it failed both p90 ratios
+> (1.465 / 1.479) on two slow model turns; the loop's own time was 1 ms per
+> step on both engines in both passes. The default stays `false` until the
+> operator confirms M5b.
 
 ### Positive criteria
 

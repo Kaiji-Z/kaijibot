@@ -18,7 +18,9 @@
 > where it deliberately differs
 > (`src/agent-engine/test-helpers/engine-differences.ts`).
 > `src/agent-engine/engine-parity.test.ts` is the source of truth; this page
-> explains it.
+> explains it. The real-model A/B that covers completion (P2) and the latency
+> half of P5 is recorded below ([Real-model A/B (M5a)](#real-model-ab-m5a),
+> run 2026-11-30). The flag's default is still `false`.
 
 ## How the parity harness works
 
@@ -116,9 +118,197 @@ Scenario → acceptance criterion (ACCEPTANCE.md §8): P1 ← S1, S15. P3 ← S4
 S5a–c, S6, S7, S13. P4 ← S10, S10b–e, S17, S19. P5 ← S15. P6 ← the flag-off baseline
 snapshot plus
 `node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop`.
-P2 (multi-step task completion) and the latency half of P5 need the live A/B of
-M5 and are not covered here. S18 runs three file tools in one turn, which is
-loop mechanics, not a completion rate.
+P2 (multi-step task completion) and the latency half of P5 come from the
+real-model A/B: [Real-model A/B (M5a)](#real-model-ab-m5a). S18 runs three file
+tools in one turn, which is loop mechanics, not a completion rate.
+
+## Real-model A/B (M5a)
+
+The parity suite compares the two loops against a scripted model. Completion
+(P2) and latency (P5) depend on a real model working with the tools, so they
+were measured in an A/B: the same tasks on both loops, on the same model, every
+deliverable checked by code. The driver lives in `src/agent-engine/ab/`
+([README](README.md#real-model-ab)); it is run by hand and calls the real
+model.
+
+### Method
+
+- **Gateways.** Both started from the `dist/` of `4f16286cbf` (the M4 tree;
+  `dist` built 2026-11-29 20:11 UTC) the way production starts them
+  (`node kaijibot.mjs gateway`), on loopback: pi on port 18795 with
+  `agents.defaults.nativeLoop` absent, the native loop on 18796 with it `true`.
+  Each read its own copy of the state directory, with every channel, the
+  cognitive layer, cron and the heartbeat switched off and a fresh token. The
+  production gateway was not touched: before the first turn, after every round
+  and after the run, the driver checked that the two gateways listened on no
+  production port, held no file open under the real state directory, and left
+  no path or session key carrying the run id there.
+- **Model.** `zai/glm-5.3-flash` on both, thinking level unset (the sessions
+  record `off`), `tools.profile: "full"`, Node 22.22.2. The model used four
+  tools: `read`, `write`, `edit` and `exec`.
+- **Tasks.** The 24 tasks of `src/agent-engine/ab/tasks/`: 19 file tasks — CSV,
+  JSON, log and note aggregation, validation, time zones, unit conversion, a
+  matrix product, semver order, a Caesar cipher, a template, joins over several
+  files, anagrams, deduplication — and 5 code tasks against a test. Each
+  round's files come from a seed per run and round, so both loops got the same
+  input. A deliverable is checked against what the harness's own reference
+  solution produces from the same files.
+- **Procedure.** One warm-up turn per gateway, then 24 rounds: the same task on
+  both loops, one turn at a time, pi first in odd rounds and the native loop
+  first in even ones. Every turn ran in a fresh session. Only the model API's
+  rate limit retried a turn (after 60 s, then 120 s); a turn waited for a
+  1-minute load of 5 or less.
+- **Scoring.** A round passes when its checks pass. The tasks are built to need
+  three or more tool calls; a model may shortcut through the shell, so rounds
+  under three calls are reported, not failed.
+- **Latency.** Two measures per turn: the driver's wall-clock from `chat.send`
+  to the final `chat` event, and the gateway's own run duration (its
+  `embedded run done` log line). P5 passes when the native loop's median and
+  p90 are at most 1.10 times pi's on both, over the turns that reached a final
+  reply.
+- **Network.** The gateways kept the machine's proxy variables. Through that
+  proxy the model API was unreachable from this build on 2026-11-30 (every
+  request to `api.z.ai` ended in `ECONNRESET`), so `api.z.ai` and
+  `open.bigmodel.cn` were carved out of the proxy for the two A/B gateways
+  only. Both loops used the same route.
+
+### Results
+
+Two full passes ran, both on 2026-11-30 (UTC+8). The first — the pilot,
+`ab-20261129-2123`, 05:23–05:50 — exposed two defects in the harness
+([below](#what-changed-after-the-pilot)); the second — `ab-20261129-2206`,
+06:06–06:29, highest 1-minute load before a turn 0.53 — is the recorded pass.
+In neither did a turn error, get retried or hit a tool error.
+
+Completion, P2 — rounds passed out of 24:
+
+| Pass               | pi      | native  | Verdict |
+| ------------------ | ------- | ------- | ------- |
+| Pilot, as recorded | 17 / 24 | 20 / 24 | PASS    |
+| Pilot, re-scored   | 19 / 24 | 21 / 24 | PASS    |
+| Recorded pass      | 19 / 24 | 19 / 24 | PASS    |
+
+Latency, P5 — median / p90 over 24 turns, then the ratio native / pi:
+
+| Pass          | pi wall-clock | native wall-clock | Ratio         | pi run duration | native run duration | Ratio         | Verdict |
+| ------------- | ------------- | ----------------- | ------------- | --------------- | ------------------- | ------------- | ------- |
+| Pilot         | 18.7s / 24.4s | 17.2s / 35.8s     | 0.919 / 1.465 | 18.2s / 23.9s   | 16.7s / 35.3s       | 0.916 / 1.479 | FAIL    |
+| Recorded pass | 17.2s / 26.0s | 18.4s / 22.5s     | 1.069 / 0.867 | 16.6s / 25.6s   | 18.3s / 22.5s       | 1.099 / 0.882 | PASS    |
+
+The recorded pass, the one run with the final harness, meets both criteria:
+**P2 PASS, P5 PASS.** The two passes do not agree on the p90 and the pilot's
+is a fail; [where the time goes](#where-the-time-goes) explains why.
+
+### Where the time goes
+
+Both loops write the same session format, so a turn can be split on the
+transcript's own clock. An assistant message is created when its request starts
+and written when its answer is complete; a tool result is written when its tool
+has run; the next request starts right after — or should. Summed over the 24
+turns of a pass:
+
+| Pass          | Loop   | Wall-clock | Model responses | Tools | Loop (steps) | Rest  |
+| ------------- | ------ | ---------- | --------------- | ----- | ------------ | ----- |
+| Pilot         | pi     | 473.4s     | 419.8s (88.7%)  | 8.2s  | 50ms (61)    | 45.3s |
+| Pilot         | native | 513.3s     | 461.4s (89.9%)  | 6.7s  | 34ms (58)    | 45.2s |
+| Recorded pass | pi     | 475.4s     | 423.6s (89.1%)  | 8.1s  | 31ms (58)    | 43.7s |
+| Recorded pass | native | 457.2s     | 407.5s (89.1%)  | 6.5s  | 27ms (56)    | 43.2s |
+
+"Loop" is the time from a tool result written to the next request started —
+what the loop itself adds between two steps: 1 ms per step on both loops in
+both passes, 3 ms at most in any turn. "Rest" is everything outside the
+transcript. In the recorded pass it was, per turn, a median 0.85s from
+`chat.send` to the gateway's run start, 0.93s from there to the user message
+entering the session and 9 ms to the first request — the same on both loops,
+1.8s per turn.
+
+The slow turns are slow in the model. The pilot's p90 fails on two turns of the
+native loop: t18 took 77.7s, 75.8s of them five model responses (loop 1ms over
+four steps), and t05 took 37.1s, 35.4s of them model responses. In the recorded
+pass the slow turns are pi's: t06 at 42.3s, 40.3s of them model responses, and
+t19 at 40.1s, 38.1s. With 24 turns per loop the p90 is the 22nd-smallest turn,
+so two or three turns move it across the limit either way. At the level of the
+loop there is no latency difference to measure: its share of a turn is 1 ms per
+step on both sides, and the rest per turn is equal.
+
+### Per-round results of the recorded pass
+
+Each cell is the verdict, the number of tool calls and the wall-clock.
+
+| Round | Task                                               | pi                   | native               |
+| ----- | -------------------------------------------------- | -------------------- | -------------------- |
+| 1     | t01 CSV total and top line item                    | ok, 3 calls, 17.0s   | ok, 3 calls, 10.9s   |
+| 2     | t02 Sales total per region                         | ok, 3 calls, 20.6s   | ok, 3 calls, 21.9s   |
+| 3     | t03 Deep merge two JSON objects                    | ok, 3 calls, 14.1s   | ok, 3 calls, 14.8s   |
+| 4     | t04 Find invalid records                           | ok, 3 calls, 16.0s   | ok, 3 calls, 16.4s   |
+| 5     | t05 Top IPs in an access log                       | fail, 3 calls, 15.8s | ok, 3 calls, 22.5s   |
+| 6     | t06 Top words in an article                        | fail, 4 calls, 42.3s | fail, 3 calls, 35.6s |
+| 7     | t07 Local times to UTC                             | ok, 3 calls, 19.0s   | ok, 3 calls, 18.4s   |
+| 8     | t08 Imperial to metric conversion                  | fail, 3 calls, 19.4s | ok, 3 calls, 21.7s   |
+| 9     | t09 Matrix product                                 | ok, 3 calls, 17.2s   | ok, 3 calls, 16.5s   |
+| 10    | t10 Sort semantic versions                         | ok, 3 calls, 24.1s   | fail, 3 calls, 18.7s |
+| 11    | t11 Decode a Caesar cipher                         | fail, 3 calls, 26.0s | fail, 3 calls, 19.8s |
+| 12    | t12 Render a template                              | ok, 3 calls, 10.3s   | ok, 3 calls, 12.7s   |
+| 13    | t13 Low-stock report over six files                | ok, 8 calls, 14.6s   | ok, 9 calls, 19.5s   |
+| 14    | t14 Join orders with customers                     | ok, 4 calls, 16.3s   | ok, 4 calls, 14.6s   |
+| 15    | t15 Whole-word mentions over five notes            | fail, 7 calls, 17.8s | fail, 7 calls, 19.1s |
+| 16    | t16 Rename plan from mapping and file list         | ok, 4 calls, 15.1s   | ok, 4 calls, 16.3s   |
+| 17    | t17 Anagram groups with exclusions                 | ok, 4 calls, 17.1s   | fail, 4 calls, 19.0s |
+| 18    | t18 Deduplicate an event log                       | ok, 3 calls, 18.3s   | ok, 3 calls, 18.1s   |
+| 19    | t19 Level counts and error lines from a log        | ok, 4 calls, 40.1s   | ok, 3 calls, 24.7s   |
+| 20    | t20 Fix mean and median                            | ok, 5 calls, 25.3s   | ok, 4 calls, 21.8s   |
+| 21    | t21 Fix three range helpers                        | ok, 3 calls, 17.2s   | ok, 4 calls, 17.7s   |
+| 22    | t22 Implement fizzbuzz against a test              | ok, 4 calls, 16.9s   | ok, 4 calls, 17.2s   |
+| 23    | t23 Implement a validator against a test           | ok, 4 calls, 20.1s   | ok, 4 calls, 17.8s   |
+| 24    | t24 Rename an exported function across three files | ok, 2 calls, 14.8s   | ok, 7 calls, 21.3s   |
+
+The ten failed turns, five on each loop, are the model's mistakes, of the same
+kind on both: a count off (t05, t06, t15), a distance off by 0.02 km (t08), a
+line too many (t10), a wrong Caesar decoding (t11) and an anagram group wrong
+(t17). Both loops failed t06, t11 and t15; pi alone t05 and t08; the
+native loop alone t10 and t17. pi made 89 tool calls (`read` 38, `write` 37,
+`exec` 10, `edit` 4), the native loop 93 (`read` 43, `write` 37, `exec` 7,
+`edit` 6). One round finished under three calls: pi's t24, in two `exec` calls
+with every check passing. Paired by round, the native loop's wall-clock was the
+lower in 11 of 24, with a median per-round ratio of 1.016.
+
+### What changed after the pilot
+
+- **t19's check counted the wrong token.** The reference read the second
+  whitespace-separated token of each log line as the level; that token is the
+  time, so the reference was all zeros and both loops "failed" a task they had
+  done — the archived outputs count DEBUG 15, ERROR 13, INFO 30 and WARN 12 on
+  both. The check matches the level word now, and a test counts the log a
+  second way.
+- **Three tool calls were required for a pass.** pi finished t24 in two `exec`
+  calls with every check passing and was failed for it. A round passes on its
+  checks now. Of the two changes this is the one that favors a loop, and it
+  favors pi: under the old rule the recorded pass reads pi 18 / 24, native
+  19 / 24. P2 passes either way, in both passes.
+- **The time split was added after the recorded pass.** It moved no verdict
+  number: wall-clock, run duration, checks and successes are as recorded; only
+  the rows that explain them were derived afterwards, from the transcripts.
+
+### Two things outside the loop
+
+Neither is changed here; both belong to the gateway.
+
+- **A failed `chat.send` turn may end without a terminal `chat` event.** The
+  agent-event handler skips its chat error final while the run is still
+  registered as an active `chat.send` (`skipChatErrorFinal` in
+  `src/gateway/server-chat.ts`); the registry lookup that would lift the skip
+  is filled from tests only. The dispatch path of `chat.send` broadcasts a
+  chat error of its own when the run's promise rejects (`broadcastChatError` in
+  `src/gateway/server-methods/chat.ts`), so a client can count on the terminal
+  event only in that case. Read from the code — no A/B turn failed. The driver
+  also ends a turn on the lifecycle stream, after a grace period
+  (`src/agent-engine/ab/run-tracker.ts`), so that it cannot hang on this.
+- **Every gateway on the machine writes to one log file.** The gateway's warn
+  and error lines go to `/tmp/kaijibot/kaijibot-<date>.log`
+  (`src/logging/logger.ts`); `logging.file` is read by the daemon status
+  command only (`src/logging/log-file-path.ts`). The A/B gateways wrote there
+  too — 11 lines naming the copies on 2026-11-30 — although each copy's config
+  sets `logging.file`.
 
 ## Findings
 
