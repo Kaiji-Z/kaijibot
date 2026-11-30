@@ -664,6 +664,11 @@ export interface LoopSession {
   /** Abort the current operation and wait for the agent to become idle. */
   abort(): Promise<void>;
   abortCompaction(): void;
+  /**
+   * Summarize the session on request and continue from the summary. Rejects
+   * when there is nothing to summarize or the compaction was cancelled.
+   */
+  compact(customInstructions?: string): Promise<CompactionResult>;
   dispose(): void;
   /**
    * Pin the system prompt every later prompt starts from. The in-house

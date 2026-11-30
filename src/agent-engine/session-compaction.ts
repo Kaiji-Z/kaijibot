@@ -1,13 +1,15 @@
 /**
- * Automatic compaction of a session: what pi's `AgentSession` does once its
- * checks decided to compact (ported from pi-coding-agent 0.79.4
- * `dist/core/agent-session.js`, MIT License, Copyright Mario Zechner,
- * https://github.com/earendil-works/pi).
+ * Compaction of a session: what pi's `AgentSession` does once its checks
+ * decided to compact, and what it does on request (`compact()`). Ported from
+ * pi-coding-agent 0.79.4 `dist/core/agent-session.js`, MIT License, Copyright
+ * Mario Zechner, https://github.com/earendil-works/pi.
  *
  * When to compact is `compaction-trigger.ts`, and what a summary request looks
- * like is `compaction.ts`. This module is also the engine's one seam where pi
- * runs extensions before summarizing: a hook may cancel the compaction or
- * provide the compaction itself.
+ * like is `compaction.ts`. Both ways share one attempt (`attemptCompaction`),
+ * which is also the engine's one seam where pi runs extensions before
+ * summarizing: a hook may cancel the compaction or provide the compaction
+ * itself. They differ in how the outcome is reported: an automatic compaction
+ * emits it and never throws, a requested one rejects.
  */
 
 import type { Api, Model } from "@earendil-works/pi-ai";
@@ -60,8 +62,18 @@ export type BeforeCompactHook = (
   event: BeforeCompactEvent,
 ) => BeforeCompactResult | undefined | Promise<BeforeCompactResult | undefined>;
 
-/** What the automatic compaction reads from its session. */
-export interface AutoCompactionHost {
+/**
+ * Why a requested compaction rejected. The texts are pi's: callers and their
+ * tests read them.
+ */
+export const MANUAL_COMPACTION_ERRORS = {
+  alreadyCompacted: "Already compacted",
+  nothingToCompact: "Nothing to compact (session too small)",
+  cancelled: "Compaction cancelled",
+} as const;
+
+/** What a compaction reads from its session. */
+export interface CompactionHost {
   agent: EngineAgent;
   sessionManager: SessionStore;
   /** Read when the compaction starts. */
@@ -71,59 +83,55 @@ export interface AutoCompactionHost {
   emit: (event: LoopSessionEvent) => void;
 }
 
+/** What one compaction attempt came to, before its caller reports it. */
+export type CompactionAttempt =
+  /** The branch ends with a compaction, or carries nothing to cut. */
+  | { kind: "nothing-to-compact"; alreadyCompacted: boolean }
+  /** The hook or the abort signal stopped it; nothing was appended. */
+  | { kind: "cancelled" }
+  /** A summary was appended and the agent's context rebuilt from the store. */
+  | { kind: "compacted"; result: CompactionResult<CompactionDetails>; fromHook: boolean };
+
 /**
- * Summarize the session and continue from the summary. Returns whether the
- * turn should run again: after an overflow recovery, or when messages were
- * queued while the compaction ran.
+ * Summarize the session as far as its outcome: nothing to summarize, stopped
+ * before appending, or appended with the agent's context rebuilt from the
+ * store. Reporting it (events, an error, a retry) is the caller's.
  */
-export async function runAutoCompaction(
-  host: AutoCompactionHost,
+async function attemptCompaction(
+  host: CompactionHost,
   signal: AbortSignal,
-  reason: Exclude<CompactionReason, "manual">,
-  willRetry: boolean,
-): Promise<boolean> {
+  customInstructions: string | undefined,
+): Promise<CompactionAttempt> {
   const { agent } = host;
-  try {
-    const model = agent.state.model;
-    const { apiKey, headers } = (await host.compactionAuth?.(model)) ?? {};
-    const pathEntries = host.sessionManager.getBranch();
-    const preparation = prepareCompaction(pathEntries, host.compactionSettings());
-    if (!preparation) {
-      host.emit({
-        type: "compaction_end",
-        reason,
-        result: undefined,
-        aborted: false,
-        willRetry: false,
-      });
-      return false;
-    }
-    const hookResult = host.beforeCompact
-      ? await host.beforeCompact({
-          type: "session_before_compact",
-          preparation,
-          branchEntries: pathEntries,
-          customInstructions: undefined,
-          signal,
-        })
-      : undefined;
-    if (hookResult?.cancel) {
-      host.emit({
-        type: "compaction_end",
-        reason,
-        result: undefined,
-        aborted: true,
-        willRetry: false,
-      });
-      return false;
-    }
-    let result: CompactionResult<CompactionDetails>;
-    let fromHook = false;
-    if (hookResult?.compaction) {
-      result = hookResult.compaction;
-      fromHook = true;
-    } else {
-      result = await compact(preparation, {
+  const model = agent.state.model;
+  const { apiKey, headers } = (await host.compactionAuth?.(model)) ?? {};
+  const pathEntries = host.sessionManager.getBranch();
+  const preparation = prepareCompaction(pathEntries, host.compactionSettings());
+  if (!preparation) {
+    const lastEntry = pathEntries.at(-1);
+    return { kind: "nothing-to-compact", alreadyCompacted: lastEntry?.type === "compaction" };
+  }
+  const hookResult = host.beforeCompact
+    ? await host.beforeCompact({
+        type: "session_before_compact",
+        preparation,
+        branchEntries: pathEntries,
+        customInstructions,
+        signal,
+      })
+    : undefined;
+  if (hookResult?.cancel) {
+    return { kind: "cancelled" };
+  }
+  let result: CompactionResult<CompactionDetails>;
+  let fromHook = false;
+  if (hookResult?.compaction) {
+    result = hookResult.compaction;
+    fromHook = true;
+  } else {
+    result = await compact(
+      preparation,
+      {
         model,
         reserveTokens: preparation.settings.reserveTokens,
         apiKey,
@@ -131,27 +139,56 @@ export async function runAutoCompaction(
         signal,
         thinkingLevel: agent.state.thinkingLevel,
         streamFn: agent.streamFn,
-      });
-    }
-    if (signal.aborted) {
+      },
+      customInstructions,
+    );
+  }
+  if (signal.aborted) {
+    return { kind: "cancelled" };
+  }
+  host.sessionManager.appendCompaction(
+    result.summary,
+    result.firstKeptEntryId,
+    result.tokensBefore,
+    result.details,
+    fromHook,
+  );
+  agent.state.messages = host.sessionManager.buildSessionContext().messages;
+  return { kind: "compacted", result, fromHook };
+}
+
+/**
+ * Summarize the session and continue from the summary. Returns whether the
+ * turn should run again: after an overflow recovery, or when messages were
+ * queued while the compaction ran. Never rejects: a failed compaction is
+ * reported in its `compaction_end` event.
+ */
+export async function runAutoCompaction(
+  host: CompactionHost,
+  signal: AbortSignal,
+  reason: Exclude<CompactionReason, "manual">,
+  willRetry: boolean,
+): Promise<boolean> {
+  const { agent } = host;
+  try {
+    const attempt = await attemptCompaction(host, signal, undefined);
+    if (attempt.kind !== "compacted") {
       host.emit({
         type: "compaction_end",
         reason,
         result: undefined,
-        aborted: true,
+        aborted: attempt.kind === "cancelled",
         willRetry: false,
       });
       return false;
     }
-    host.sessionManager.appendCompaction(
-      result.summary,
-      result.firstKeptEntryId,
-      result.tokensBefore,
-      result.details,
-      fromHook,
-    );
-    agent.state.messages = host.sessionManager.buildSessionContext().messages;
-    host.emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
+    host.emit({
+      type: "compaction_end",
+      reason,
+      result: attempt.result,
+      aborted: false,
+      willRetry,
+    });
     if (willRetry) {
       // The context is rebuilt without the error reply
       const messages = agent.state.messages;
@@ -177,5 +214,30 @@ export async function runAutoCompaction(
           : `Auto-compaction failed: ${errorMessage}`,
     });
     return false;
+  }
+}
+
+/**
+ * Summarize the session on request. Rejects with a message from
+ * {@link MANUAL_COMPACTION_ERRORS} when there is nothing to summarize or the
+ * compaction was cancelled; nothing is appended then.
+ */
+export async function runManualCompaction(
+  host: CompactionHost,
+  signal: AbortSignal,
+  customInstructions?: string,
+): Promise<CompactionResult> {
+  const attempt = await attemptCompaction(host, signal, customInstructions);
+  switch (attempt.kind) {
+    case "nothing-to-compact":
+      throw new Error(
+        attempt.alreadyCompacted
+          ? MANUAL_COMPACTION_ERRORS.alreadyCompacted
+          : MANUAL_COMPACTION_ERRORS.nothingToCompact,
+      );
+    case "cancelled":
+      throw new Error(MANUAL_COMPACTION_ERRORS.cancelled);
+    case "compacted":
+      return attempt.result;
   }
 }

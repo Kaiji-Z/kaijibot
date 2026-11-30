@@ -11,8 +11,8 @@
  * MIT License, Copyright Mario Zechner,
  * https://github.com/earendil-works/pi). Left out on purpose: extension
  * commands, prompt templates and `/skill:` expansion (the runner sends
- * prompts verbatim, findings list F8), and manual compaction (the runner
- * compacts through the store, `src/agents/pi-embedded-runner/compact.ts`).
+ * prompts verbatim, findings list F8), and the `session_compact` event pi
+ * emits after a compaction (hooks only run before one).
  */
 
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
@@ -32,9 +32,12 @@ import {
   type CompactionSettings,
 } from "./compaction.js";
 import {
+  MANUAL_COMPACTION_ERRORS,
   runAutoCompaction,
+  runManualCompaction,
   type BeforeCompactHook,
   type CompactionAuth,
+  type CompactionHost,
 } from "./session-compaction.js";
 import { convertToLlm } from "./session-messages.js";
 import { DEFAULT_RETRY_SETTINGS, isRetryableError, type RetrySettings } from "./session-retry.js";
@@ -45,6 +48,7 @@ import type {
   AgentMessage,
   AgentTool,
   CompactionReason,
+  CompactionResult,
   CustomMessageInput,
   LoopPromptOptions,
   LoopSession,
@@ -60,11 +64,11 @@ import type {
 
 export { DEFAULT_RETRY_SETTINGS, type RetrySettings } from "./session-retry.js";
 export type {
-  AutoCompactionHost,
   BeforeCompactEvent,
   BeforeCompactHook,
   BeforeCompactResult,
   CompactionAuth,
+  CompactionHost,
 } from "./session-compaction.js";
 
 export interface EngineSessionOptions {
@@ -156,7 +160,9 @@ export class EngineSession implements LoopSession {
   private readonly compactionAuth: ((model: Model<Api>) => Promise<CompactionAuth>) | undefined;
   private readonly beforeCompact: BeforeCompactHook | undefined;
   private autoCompactionAbortController: AbortController | undefined;
+  private manualCompactionAbortController: AbortController | undefined;
   private overflowRecoveryAttempted = false;
+  private disposed = false;
 
   /**
    * Prefer {@link createEngineSession}, which also records the model on a new
@@ -210,9 +216,12 @@ export class EngineSession implements LoopSession {
     return this.agent.state.isStreaming;
   }
 
-  /** True while a compaction summarizes the session. */
+  /** True while a compaction, automatic or requested, summarizes the session. */
   get isCompacting(): boolean {
-    return this.autoCompactionAbortController !== undefined;
+    return (
+      this.autoCompactionAbortController !== undefined ||
+      this.manualCompactionAbortController !== undefined
+    );
   }
 
   /** All messages including custom types. */
@@ -352,13 +361,67 @@ export class EngineSession implements LoopSession {
     this.retryAbortController?.abort();
   }
 
-  /** Cancel an in-progress compaction; the aborted compaction appends nothing. */
+  /** Cancel an in-progress compaction, automatic or requested; it appends nothing. */
   abortCompaction(): void {
     this.autoCompactionAbortController?.abort();
+    this.manualCompactionAbortController?.abort();
+  }
+
+  /**
+   * Summarize the session on request (pi's `AgentSession.compact`) and return
+   * the summary's entry. A running turn is aborted first, and what it had
+   * streamed is not persisted. Rejects when there is nothing to summarize or
+   * the compaction was cancelled (a hook, or `abortCompaction()`); nothing is
+   * appended then. The `compaction_end` event says which it was.
+   */
+  async compact(customInstructions?: string): Promise<CompactionResult> {
+    // What the aborted turn still emits must not reach the store
+    this.unsubscribeAgent?.();
+    this.unsubscribeAgent = undefined;
+    await this.abort();
+    const abortController = new AbortController();
+    this.manualCompactionAbortController = abortController;
+    this.emit({ type: "compaction_start", reason: "manual" });
+    try {
+      const result = await runManualCompaction(
+        this.compactionHost,
+        abortController.signal,
+        customInstructions,
+      );
+      this.emit({
+        type: "compaction_end",
+        reason: "manual",
+        result,
+        aborted: false,
+        willRetry: false,
+      });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const aborted =
+        message === MANUAL_COMPACTION_ERRORS.cancelled ||
+        (error instanceof Error && error.name === "AbortError");
+      this.emit({
+        type: "compaction_end",
+        reason: "manual",
+        result: undefined,
+        aborted,
+        willRetry: false,
+        errorMessage: aborted ? undefined : `Compaction failed: ${message}`,
+      });
+      throw error;
+    } finally {
+      this.manualCompactionAbortController = undefined;
+      // A session disposed meanwhile stays disconnected
+      if (!this.disposed) {
+        this.unsubscribeAgent ??= this.agent.subscribe(this.handleAgentEvent);
+      }
+    }
   }
 
   /** Remove all listeners and disconnect from the agent. */
   dispose(): void {
+    this.disposed = true;
     try {
       this.abortRetry();
       this.abortCompaction();
@@ -501,14 +564,7 @@ export class EngineSession implements LoopSession {
     this.autoCompactionAbortController = new AbortController();
     try {
       return await runAutoCompaction(
-        {
-          agent: this.agent,
-          sessionManager: this.sessionManager,
-          compactionSettings: this.compactionSettingsSource,
-          compactionAuth: this.compactionAuth,
-          beforeCompact: this.beforeCompact,
-          emit: (event) => this.emit(event),
-        },
+        this.compactionHost,
         this.autoCompactionAbortController.signal,
         reason,
         willRetry,
@@ -516,6 +572,18 @@ export class EngineSession implements LoopSession {
     } finally {
       this.autoCompactionAbortController = undefined;
     }
+  }
+
+  /** What an automatic and a requested compaction read from the session. */
+  private get compactionHost(): CompactionHost {
+    return {
+      agent: this.agent,
+      sessionManager: this.sessionManager,
+      compactionSettings: this.compactionSettingsSource,
+      compactionAuth: this.compactionAuth,
+      beforeCompact: this.beforeCompact,
+      emit: (event) => this.emit(event),
+    };
   }
 
   /** Whether the agent's last reply makes the next run a retry. */

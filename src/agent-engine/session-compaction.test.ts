@@ -1,5 +1,10 @@
-import type { AssistantMessageEvent, ToolCall, Usage } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import {
+  createAssistantMessageEventStream,
+  type AssistantMessageEvent,
+  type ToolCall,
+  type Usage,
+} from "@earendil-works/pi-ai";
+import { describe, expect, it, vi } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "./compaction-utils.js";
 import { DEFAULT_COMPACTION_SETTINGS } from "./compaction.js";
 import type { BeforeCompactEvent } from "./session-compaction.js";
@@ -513,5 +518,397 @@ describe("EngineSession compaction", () => {
     expect(ofType(events, "compaction_end")).toMatchObject([
       { reason: "threshold", result: undefined, aborted: true, willRetry: false },
     ]);
+  });
+});
+
+/**
+ * A requested compaction on a two-exchange session. The second exchange is
+ * 400-character messages (about 200 tokens), so a 150-token keep setting cuts
+ * exactly what precedes it.
+ */
+const KEEP_LAST_EXCHANGE = { ...DEFAULT_COMPACTION_SETTINGS, keepRecentTokens: 150 };
+const SECOND_EXCHANGE_TEXT = "second ".repeat(50);
+
+function createManualCompactionHarness(
+  scripts: AssistantMessageEvent[][],
+  overrides: Partial<EngineSessionOptions> = {},
+) {
+  const harness = createHarness(scripts, {
+    compactionSettings: () => KEEP_LAST_EXCHANGE,
+    ...overrides,
+  });
+  return harness;
+}
+
+describe("EngineSession compact()", () => {
+  it("summarizes what precedes the recent exchange and continues from the summary", async () => {
+    const { session, store, events, fake } = createManualCompactionHarness([
+      textResponse("First answer"),
+      textResponse(SECOND_EXCHANGE_TEXT),
+      textResponse("MANUAL SUMMARY"),
+      textResponse("Third answer"),
+    ]);
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+
+    const result = await session.compact("keep the decisions");
+
+    // One summary request, with the instructions and the summarized exchange only
+    expect(fake.calls).toHaveLength(3);
+    const summaryRequest = fake.calls[2]?.context;
+    expect(summaryRequest?.systemPrompt).toBe(SUMMARIZATION_SYSTEM_PROMPT);
+    expect(summaryRequest?.messages).toHaveLength(1);
+    const promptText = JSON.stringify(summaryRequest?.messages[0]);
+    expect(promptText).toContain("Additional focus: keep the decisions");
+    expect(promptText).toContain("first question");
+    expect(promptText).toContain("First answer");
+    expect(promptText).not.toContain(SECOND_EXCHANGE_TEXT);
+    // The second question's entry is the first one kept
+    const secondQuestion = store
+      .getEntries()
+      .filter((entry) => entry.type === "message")
+      .at(2);
+    expect(secondQuestion).toMatchObject({ message: { role: "user" } });
+    expect(compactionEntries(store)).toMatchObject([
+      {
+        summary: expect.stringContaining("MANUAL SUMMARY"),
+        firstKeptEntryId: secondQuestion?.id,
+        fromHook: false,
+      },
+    ]);
+    expect(result).toMatchObject({
+      summary: expect.stringContaining("MANUAL SUMMARY"),
+      firstKeptEntryId: secondQuestion?.id,
+    });
+    expect(roles(session.messages)).toEqual(["compactionSummary", "user", "assistant"]);
+    expect(ofType(events, "compaction_start")).toMatchObject([{ reason: "manual" }]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", aborted: false, willRetry: false, result: { summary: result.summary } },
+    ]);
+
+    // The next prompt starts from the summary
+    await session.prompt("third question");
+    expect(roles(fake.calls[3]?.context.messages ?? [])).toEqual([
+      "user",
+      "user",
+      "assistant",
+      "user",
+    ]);
+  });
+
+  it("rejects with Already compacted once the branch ends with a compaction", async () => {
+    const { session, store, events, fake } = createManualCompactionHarness([
+      textResponse("First answer"),
+      textResponse(SECOND_EXCHANGE_TEXT),
+      textResponse("MANUAL SUMMARY"),
+    ]);
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+    await session.compact();
+
+    await expect(session.compact()).rejects.toThrow("Already compacted");
+
+    expect(fake.calls).toHaveLength(3);
+    expect(compactionEntries(store)).toHaveLength(1);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", aborted: false },
+      {
+        reason: "manual",
+        result: undefined,
+        aborted: false,
+        errorMessage: "Compaction failed: Already compacted",
+      },
+    ]);
+  });
+
+  it("rejects when the entries carry no ids to cut at", async () => {
+    const { session, store, events, fake } = createManualCompactionHarness([
+      textResponse("First answer"),
+    ]);
+    await session.prompt("first question");
+    // A session that needs migration: pi's store leaves the ids empty
+    const withoutIds = store.getBranch().map((entry) => ({ ...entry, id: "" }));
+    vi.spyOn(store, "getBranch").mockReturnValue(withoutIds);
+
+    await expect(session.compact()).rejects.toThrow("Nothing to compact (session too small)");
+
+    expect(fake.calls).toHaveLength(1);
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      {
+        reason: "manual",
+        aborted: false,
+        errorMessage: "Compaction failed: Nothing to compact (session too small)",
+      },
+    ]);
+  });
+
+  it("summarizes an empty conversation when nothing precedes what it keeps", async () => {
+    // pi's own behavior (findings list F10): a session too small to cut is
+    // still "compacted", for an empty conversation, and nothing leaves the context
+    const { session, store, events, fake } = createManualCompactionHarness([
+      textResponse("First answer"),
+      textResponse("MANUAL SUMMARY"),
+    ]);
+    await session.prompt("first question");
+
+    const result = await session.compact();
+
+    expect(fake.calls).toHaveLength(2);
+    const promptText = JSON.stringify(fake.calls[1]?.context.messages[0]);
+    expect(promptText).toContain("<conversation>\\n\\n</conversation>");
+    expect(result).toMatchObject({
+      summary: expect.stringContaining("MANUAL SUMMARY"),
+      // The settings entries ahead of the first message move with it
+      firstKeptEntryId: store.getEntries()[0]?.id,
+    });
+    expect(roles(session.messages)).toEqual(["compactionSummary", "user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", aborted: false, result: { summary: result.summary } },
+    ]);
+  });
+
+  it("hands the custom instructions to the beforeCompact hook, which may cancel", async () => {
+    const seen: BeforeCompactEvent[] = [];
+    const { session, store, events, fake } = createManualCompactionHarness(
+      [textResponse("First answer"), textResponse(SECOND_EXCHANGE_TEXT)],
+      {
+        beforeCompact: (event) => {
+          seen.push(event);
+          return { cancel: true };
+        },
+      },
+    );
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+
+    await expect(session.compact("focus on decisions")).rejects.toThrow("Compaction cancelled");
+
+    expect(seen).toMatchObject([
+      { type: "session_before_compact", customInstructions: "focus on decisions" },
+    ]);
+    expect(seen[0]?.preparation.messagesToSummarize.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(seen[0]?.signal.aborted).toBe(false);
+    expect(fake.calls).toHaveLength(2);
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(roles(session.messages)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", result: undefined, aborted: true, willRetry: false },
+    ]);
+    // As in pi's event, the property is present and empty
+    expect(ofType(events, "compaction_end")[0]?.errorMessage).toBeUndefined();
+  });
+
+  it("appends the compaction the beforeCompact hook provides instead of asking for a summary", async () => {
+    const { session, store, events, fake } = createManualCompactionHarness(
+      [textResponse("First answer"), textResponse(SECOND_EXCHANGE_TEXT)],
+      {
+        beforeCompact: (event) => ({
+          compaction: {
+            summary: "HOOK SUMMARY",
+            firstKeptEntryId: event.preparation.firstKeptEntryId,
+            tokensBefore: event.preparation.tokensBefore,
+            details: { readFiles: ["notes.txt"], modifiedFiles: [] },
+          },
+        }),
+      },
+    );
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+
+    const result = await session.compact();
+
+    expect(result).toEqual({
+      summary: "HOOK SUMMARY",
+      firstKeptEntryId: store.getEntries().find((entry) => entry.type === "compaction")
+        ?.firstKeptEntryId,
+      tokensBefore: expect.any(Number),
+      details: { readFiles: ["notes.txt"], modifiedFiles: [] },
+    });
+    expect(fake.calls).toHaveLength(2);
+    expect(compactionEntries(store)).toMatchObject([{ summary: "HOOK SUMMARY", fromHook: true }]);
+    expect(roles(session.messages)).toEqual(["compactionSummary", "user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", aborted: false, result: { summary: "HOOK SUMMARY" } },
+    ]);
+  });
+
+  it("aborts an in-flight compaction and appends nothing", async () => {
+    const fake = createFakeStreamFn([
+      textResponse("First answer"),
+      textResponse(SECOND_EXCHANGE_TEXT),
+      textResponse("LATE SUMMARY"),
+    ]);
+    let session: EngineSession;
+    let summarySignal: AbortSignal | undefined;
+    const aborting: StreamFn = (model, context, options) => {
+      const stream = fake.streamFn(model, context, options);
+      if (context.systemPrompt === SUMMARIZATION_SYSTEM_PROMPT) {
+        summarySignal = options?.signal;
+        session.abortCompaction();
+      }
+      return stream;
+    };
+    session = createEngineSession({
+      model: SMALL_WINDOW_MODEL,
+      thinkingLevel: "off",
+      tools: [],
+      sessionManager: SessionManager.inMemory(),
+      streamFn: aborting,
+      compactionSettings: () => KEEP_LAST_EXCHANGE,
+    });
+    const events: LoopSessionEvent[] = [];
+    session.subscribe((event) => {
+      events.push(event);
+    });
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+
+    await expect(session.compact()).rejects.toThrow("Compaction cancelled");
+
+    expect(summarySignal?.aborted).toBe(true);
+    expect(compactionEntries(session.sessionManager as SessionManager)).toHaveLength(0);
+    expect(roles(session.messages)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "manual", result: undefined, aborted: true, willRetry: false },
+    ]);
+  });
+
+  it("reports a failed summary request and leaves the session as it was", async () => {
+    const { session, store, events, fake } = createManualCompactionHarness([
+      textResponse("First answer"),
+      textResponse(SECOND_EXCHANGE_TEXT),
+      errorResponse("boom"),
+    ]);
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+
+    await expect(session.compact()).rejects.toThrow("Summarization failed: boom");
+
+    // The two turns and the one failed summary request
+    expect(fake.calls).toHaveLength(3);
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(roles(session.messages)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(session.isCompacting).toBe(false);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      {
+        reason: "manual",
+        aborted: false,
+        errorMessage: "Compaction failed: Summarization failed: boom",
+      },
+    ]);
+  });
+
+  it("is compacting while its summary request is in flight", async () => {
+    const fake = createFakeStreamFn([
+      textResponse("First answer"),
+      textResponse(SECOND_EXCHANGE_TEXT),
+      textResponse("MANUAL SUMMARY"),
+    ]);
+    const compactingAtSummary: boolean[] = [];
+    let session: EngineSession;
+    const recording: StreamFn = (model, context, options) => {
+      if (context.systemPrompt === SUMMARIZATION_SYSTEM_PROMPT) {
+        compactingAtSummary.push(session.isCompacting);
+      }
+      return fake.streamFn(model, context, options);
+    };
+    session = createEngineSession({
+      model: SMALL_WINDOW_MODEL,
+      thinkingLevel: "off",
+      tools: [],
+      sessionManager: SessionManager.inMemory(),
+      streamFn: recording,
+      compactionSettings: () => KEEP_LAST_EXCHANGE,
+    });
+    await session.prompt("first question");
+    await session.prompt(SECOND_EXCHANGE_TEXT);
+    expect(session.isCompacting).toBe(false);
+
+    await session.compact();
+
+    expect(compactingAtSummary).toEqual([true]);
+    expect(session.isCompacting).toBe(false);
+  });
+
+  it("aborts a running turn first, and does not persist what it had streamed", async () => {
+    const fake = createFakeStreamFn([textResponse("First answer"), textResponse("MANUAL SUMMARY")]);
+    const abortedPartial = fakeAssistantMessage({
+      content: [{ type: "text", text: "partial answer" }],
+      stopReason: "aborted",
+    });
+    let session: EngineSession;
+    const abortable: StreamFn = (model, context, options) => {
+      const isSummary = context.systemPrompt === SUMMARIZATION_SYSTEM_PROMPT;
+      if (isSummary || fake.calls.length === 0) {
+        return fake.streamFn(model, context, options);
+      }
+      // A real transport only sees the abort once the request is under way
+      const stream = createAssistantMessageEventStream();
+      options?.signal?.addEventListener("abort", () => {
+        stream.push({ type: "error", reason: "aborted", error: abortedPartial });
+      });
+      return stream;
+    };
+    session = createEngineSession({
+      model: SMALL_WINDOW_MODEL,
+      thinkingLevel: "off",
+      tools: [],
+      sessionManager: SessionManager.inMemory(),
+      streamFn: abortable,
+      compactionSettings: () => KEEP_LAST_EXCHANGE,
+    });
+    await session.prompt("first question");
+    const running = session.prompt(SECOND_EXCHANGE_TEXT);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(session.isStreaming).toBe(true);
+
+    const result = await session.compact();
+    await running;
+
+    // The second question was stored when its turn began; the aborted reply never was
+    expect(entryTypes(session.sessionManager as SessionManager)).toEqual([
+      "model_change",
+      "thinking_level_change",
+      "message",
+      "message",
+      "message",
+      "compaction",
+    ]);
+    expect(JSON.stringify(session.messages)).not.toContain("partial answer");
+    expect(result.summary).toContain("MANUAL SUMMARY");
+    expect(session.isStreaming).toBe(false);
+  });
+
+  it("stays disconnected from the agent when it was disposed during the compaction", async () => {
+    const scripts = [textResponse("First answer"), textResponse(SECOND_EXCHANGE_TEXT)];
+    const run = async (disposeInHook: boolean) => {
+      let session: EngineSession;
+      const harness = createHarness(
+        scripts.map((script) => [...script]),
+        {
+          compactionSettings: () => KEEP_LAST_EXCHANGE,
+          beforeCompact: () => {
+            if (disposeInHook) {
+              session.dispose();
+            }
+            return { cancel: true };
+          },
+        },
+      );
+      session = harness.session;
+      const resubscriptions = vi.spyOn(session.agent, "subscribe");
+      await session.prompt("first question");
+      await session.prompt(SECOND_EXCHANGE_TEXT);
+      await expect(session.compact()).rejects.toThrow("Compaction cancelled");
+      return resubscriptions;
+    };
+
+    // An undisposed session hears the agent again; a disposed one does not
+    expect((await run(false)).mock.calls.length).toBe(1);
+    expect((await run(true)).mock.calls.length).toBe(0);
   });
 });
