@@ -16,11 +16,14 @@
 > manager (see [Settings](#settings)) and finds its models and keys with its own
 > auth storage and model registry (see [Model access](#model-access)). A run on
 > the native loop builds its session through the engine and never constructs
-> pi's `DefaultResourceLoader` or calls pi's `createAgentSession`. What is
-> still pi's is listed under
-> [Not in this milestone](#not-in-this-milestone). The real-model A/B of M5a
-> ran on 2026-11-30 ([results](parity-baseline.md#real-model-ab-m5a)); the
-> default stays `false` and the pi path stays in place until M5b.
+> pi's `DefaultResourceLoader` or calls pi's `createAgentSession`, and since
+> M5b step B2 (2026-11-30) neither does a compaction of the runner's (`/compact`
+> and the overflow precheck): it runs on an engine session. What is still pi's
+> is listed under [Not in this milestone](#not-in-this-milestone). The
+> real-model A/B of M5a ran on 2026-11-30
+> ([results](parity-baseline.md#real-model-ab-m5a)) and the operator accepted
+> it the same day, so M5b — the removal — is under way: B1 and B2 are done and
+> B3–B6 are open. The default stays `false` until the pi path is deleted.
 >
 > Acceptance criteria: [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > Frozen pi behavior and the findings the recording exposed:
@@ -444,8 +447,10 @@ accounting and the statistics.
 - **M2 — the compaction safeguard and transcript surgery.** The engine's
   end-of-turn compaction is ported (S10 is identical on both engines) and runs
   the compaction safeguard when `agents.defaults.compaction.mode` is
-  `"safeguard"` (S17 is identical too); the precheck's compactions run it on
-  both engines. Every session read and write outside a run that goes through a
+  `"safeguard"` (S17 is identical too); the runner's own compactions run it on
+  both engines — through pi's extension runner on pi's loop, through the
+  engine session's `beforeCompact` hook on the native loop. Every session read
+  and write outside a run that goes through a
   session store uses the engine's (`session-store.ts`) on both engines — the
   gateway's checkpoints, abort and `/new` paths and chat.send's media-path
   rewrite, `/export-session`, `/btw`, the ACP transcript, and the runner's
@@ -456,10 +461,16 @@ accounting and the statistics.
   directions (`session-store.test.ts`, which takes pi's class from the pi
   path): each reads the other's files with the same header, entries, leaf and
   context.
-  Still open: cache-TTL extensions and context pruning, and the precheck, which
-  still compacts through a pi `AgentSession` (and opens its session through
-  pi's `SessionManager`) on both engines, so it has to move to the engine's
-  session before the two packages can be removed.
+  Still open: cache-TTL extensions and context pruning. The runner's
+  compaction (`/compact`, the overflow precheck and the other callers of
+  `compactEmbeddedPiSession`) used to run through a pi `AgentSession` on both
+  engines; since M5b step B2 (2026-11-30) it runs on the session of the
+  configured loop. On the native loop that is an engine session —
+  `EngineSession.compact()` in `src/agent-engine/session-compaction.ts`, a
+  port of pi's `AgentSession.compact()`, with the engine's settings and model
+  registry and the safeguard as the session's `beforeCompact` hook
+  (`compact.native.test.ts`) — and on pi's loop it is pi's session, as before
+  (`compact.hooks.test.ts`).
 - **M3 — the rest of the pi surface.** The settings reader (see
   [Settings](#settings)), the read / write / edit tools with the file-mutation
   queue and the truncation helpers (see [File tools](#file-tools)), and the auth
@@ -490,9 +501,15 @@ accounting and the statistics.
   `importingFilesOutsidePiPath` is 0 and `mockingTestFiles` is 1 (the runner's
   own attempt harness, which mocks the package it exercises). The real-model
   A/B of M5a ran on 2026-11-30
-  ([results](parity-baseline.md#real-model-ab-m5a)). M5b — the flag's default
-  flips; the pi path, the flag-off snapshot and the two loop-layer packages go
-  — waits for the operator's confirmation of the A/B.
+  ([results](parity-baseline.md#real-model-ab-m5a)) and the operator accepted
+  it the same day, so M5b — the removal — is under way. In the runner
+  directory the loop types come from the engine and the tests build their
+  session files on the engine's store (B1, 2026-11-30); the files that still
+  name one of the two packages are the pi path itself (`run/attempt.ts`,
+  `compact.ts` and their bridges), the harnesses that mock the package they
+  exercise, and `pi-reference.test-support.ts`, which the engine's suite takes
+  pi's classes from until the packages go. The flag's default flips next, then
+  the pi path, the flag-off snapshot and the two loop-layer packages go.
 
 ## Provenance
 

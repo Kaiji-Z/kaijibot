@@ -423,6 +423,21 @@ is one question and one long reply. The cut lands between them, so the question
 is summarized as the prefix of a split turn and the reply — a single message —
 is kept whole. The three precheck compactions that follow remove nothing.
 
+That shape did not change when the runner's compaction moved to the engine's
+session (M5b step B2, 2026-11-30). `EngineSession.compact()`
+(`src/agent-engine/session-compaction.ts`) is a port of pi's
+`AgentSession.compact()`, and `compactEmbeddedPiSessionDirect` builds the
+session of the configured loop, so the native loop no longer compacts through
+a pi session. The extra requests come from the engine honoring the configured
+reserve where pi does not (F14), not from the session class that runs the
+precheck's compactions: S10c's artifacts on the native loop are the same
+before and after B2 (5 requests, 4 `compaction` entries, the turn refused
+after three attempts). What B2 changed is covered by its own tests:
+`src/agent-engine/session-compaction.test.ts` for the session method and
+`src/agents/pi-embedded-runner/compact.native.test.ts` for the runner on the
+native loop (summary request, cut point, file entries and the context after
+the compaction, beside the pi-side cases of `compact.hooks.test.ts`).
+
 ### F11 — `tools.allow` governs only KaijiBot tools (S1)
 
 The base tool set is pi's default; see F1.
@@ -502,8 +517,10 @@ turn precedes the refused turn, which reports no `usage` at all.
 - The compaction safeguard (`agents.defaults.compaction.mode: "safeguard"`, a
   `session_before_compact` hook in `src/agents/pi-hooks/compaction-safeguard.ts`)
   runs on both engines wherever a compaction happens: pi's end-of-turn
-  compaction through its own extension runner, the precheck's compactions on a
-  pi session of their own (`src/agents/pi-embedded-runner/compact.ts`), and the
+  compaction through its own extension runner, the runner's own compactions
+  (`src/agents/pi-embedded-runner/compact.ts`: on a pi session of their own
+  when the loop is pi's, on an engine session through its `beforeCompact`
+  hook when the loop is the native one), and the
   in-house loop's end-of-turn compaction through the session's `beforeCompact`
   hook, which hands the hook the same preparation and applies results with
   pi's semantics. S17 sets `safeguard` mode and compares identical.

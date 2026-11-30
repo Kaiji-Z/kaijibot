@@ -211,7 +211,8 @@
 
 **Passes iff**: all six positive criteria hold and no reverse-acceptance behavior occurs.
 
-> Status M1, M2, M3 and M4 complete (M4 on 2026-11-30: outside the pi path —
+> Status M1, M2, M3, M4 and M5a complete; M5b is under way (M4 on 2026-11-30:
+> outside the pi path —
 > the runner directory and `type-compat.ts` — no file names either loop-layer
 > package any more, and `scripts/check-loop-layer-usage.mjs` gates it). P1 and
 > the prefix half
@@ -231,24 +232,33 @@
 > **One exception remains**: S10c — when the
 > configured reserve exceeds the usable window, the in-house loop refuses the
 > turn. That is the mirror of F14 (pi ignores the configured reserve), not a
-> defect; see `docs/agent-engine/parity-baseline.md`. The precheck still
-> compacts through a pi `AgentSession` on both engines and has to move to the
-> engine's session before the packages are removed. Since M3 the model registry
+> defect; see `docs/agent-engine/parity-baseline.md`. Since M5b step B2
+> (2026-11-30) the runner's compaction — `/compact`, the overflow precheck and
+> the other callers of `compactEmbeddedPiSession` — runs on the session of the
+> configured loop: on the in-house loop it is the engine's session
+> (`EngineSession.compact()`;
+> `src/agents/pi-embedded-runner/compact.native.test.ts`,
+> `src/agent-engine/session-compaction.test.ts`) and S10c's artifacts are
+> unchanged. Since M3 the model registry
 > and the auth storage the native loop uses are the engine's ports (checked
 > against pi's classes; no parity scenario changed), so no file outside the
 > runner loads either loop-layer package at runtime, and a run on the native
 > loop builds its session through the engine without reaching pi's
 > `DefaultResourceLoader` or `createAgentSession`
-> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`). **P2 and
-> the latency half of P5 are measured, not yet judged** (real-model A/B of
-> M5a, 2026-11-30; `docs/agent-engine/parity-baseline.md#real-model-ab-m5a`).
+> (`src/agents/pi-embedded-runner/run/attempt.engine-path.test.ts`).
+> **P2 and the latency half of P5 are measured, and judged by the operator's
+> decision of 2026-11-30** (real-model A/B of
+> M5a; `docs/agent-engine/parity-baseline.md#real-model-ab-m5a`).
 > On the recorded pass — 24 rounds per engine on `zai/glm-5.3-flash` — both
 > engines passed 19 of 24, and the in-house loop's median and p90 were within
 > 1.10 of pi's for the wall-clock (1.069 / 0.867) and for the gateway's run
 > duration (1.099 / 0.882). The pilot pass before it failed both p90 ratios
 > (1.465 / 1.479) on two slow model turns; the loop's own time was 1 ms per
-> step on both engines in both passes. The default stays `false` until the
-> operator confirms M5b.
+> step on both engines in both passes. The operator accepted that judgement
+> and the four disclosed deviations and gave the go for M5b, which is under
+> way (B1: the runner directory's loop types and test session files off the
+> packages; B2: the runner's compaction on the engine's session). The default
+> stays `false` until the pi path is deleted.
 
 ### Positive criteria
 
