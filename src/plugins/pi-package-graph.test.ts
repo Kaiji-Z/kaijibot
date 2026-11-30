@@ -9,12 +9,7 @@ type RootPackageManifest = {
   };
 };
 
-const PI_PACKAGE_NAMES = [
-  "@earendil-works/pi-agent-core",
-  "@earendil-works/pi-ai",
-  "@earendil-works/pi-coding-agent",
-  "@earendil-works/pi-tui",
-] as const;
+const PI_PACKAGE_NAMES = ["@earendil-works/pi-ai", "@earendil-works/pi-tui"] as const;
 
 function readRootManifest(): RootPackageManifest {
   const manifestPath = path.resolve(process.cwd(), "package.json");
