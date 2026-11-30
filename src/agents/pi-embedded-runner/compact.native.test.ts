@@ -101,7 +101,7 @@ const branchEntryTypes = (sessionFile: string): string[] =>
     .map((entry) => entry.type);
 
 beforeAll(async () => {
-  const loaded = await loadCompactHooksHarness({ nativeLoop: true });
+  const loaded = await loadCompactHooksHarness();
   compactEmbeddedPiSessionDirect = loaded.compactEmbeddedPiSessionDirect;
 });
 

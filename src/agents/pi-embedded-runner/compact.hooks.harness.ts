@@ -2,21 +2,20 @@ import { vi, type Mock } from "vitest";
 import { SettingsManager as EngineSettingsManager } from "../../agent-engine/settings.js";
 
 /**
- * `nativeLoop` runs the compaction the way KaijiBot's own loop does
- * (`agents.defaults.nativeLoop`): the session is the engine's
- * (`createEngineSession`, not mocked), the settings are the engine's, the
- * store is the real one behind the real guard, and creating pi's session
- * fails the test.
+ * The compaction the way KaijiBot's own loop runs it: the session is the
+ * engine's (`createEngineSession`, not mocked), the settings are the engine's,
+ * the store is the real one behind the real guard, and the compaction
+ * safeguard is a stand-in wired as the session's hook. pi's session path must
+ * not be reached: every test of this harness runs on KaijiBot's own loop, and
+ * the mocks of pi's package below throw when it is.
  */
-export interface CompactHarnessOptions {
-  nativeLoop?: boolean;
-}
 
-/** The engine settings of the native harness: short enough that a history is cut. */
+/** The engine settings of the harness: short enough that a history is cut. */
 export const NATIVE_COMPACTION_SETTINGS = {
   compaction: { enabled: true, reserveTokens: 16384, keepRecentTokens: 150 },
 };
 
+/** pi's session builder: reached only when a compaction leaves KaijiBot's own loop. */
 export const piCreateAgentSessionOnNativeLoop = vi.fn(async () => {
   throw new Error("pi's session was created on the native loop");
 });
@@ -68,12 +67,6 @@ export const resolveModelMock: Mock<
   authStorage: { setRuntimeApiKey: vi.fn() },
   modelRegistry: {},
 }));
-export const sessionCompactImpl = vi.fn(async () => ({
-  summary: "summary",
-  firstKeptEntryId: "entry-1",
-  tokensBefore: 120,
-  details: { ok: true },
-}));
 export const triggerInternalHook: Mock<(event?: unknown) => void> = vi.fn();
 export const sanitizeSessionHistoryMock = vi.fn(
   async (params: { messages: unknown[] }) => params.messages,
@@ -95,6 +88,7 @@ export const resolveMemorySearchConfigMock = vi.fn(() => ({
 }));
 export const resolveSessionAgentIdMock = vi.fn(() => "main");
 export const estimateTokensMock = vi.fn((_message?: unknown) => 10);
+/** A scripted transcript for the helpers that take messages. */
 export const sessionMessages: unknown[] = [
   { role: "user", content: "hello", timestamp: 1 },
   { role: "assistant", content: [{ type: "text", text: "hi" }], timestamp: 2 },
@@ -107,38 +101,9 @@ export const sessionMessages: unknown[] = [
     timestamp: 3,
   },
 ];
+/** The spy a test hands to the compaction safety timeout as its cancel callback. */
 export const sessionAbortCompactionMock: Mock<(reason?: unknown) => void> = vi.fn();
 
-/** pi's session builder, for the compaction on pi's loop: a session with the scripted messages. */
-export const piCreateAgentSessionMock = vi.fn(async () => {
-  const session = {
-    sessionId: "session-1",
-    messages: sessionMessages.map((message) =>
-      typeof structuredClone === "function"
-        ? structuredClone(message)
-        : JSON.parse(JSON.stringify(message)),
-    ),
-    agent: {
-      streamFn: vi.fn(),
-      transport: "sse",
-      state: {
-        get messages() {
-          return session.messages;
-        },
-        set messages(messages: unknown[]) {
-          session.messages = [...(messages as typeof session.messages)];
-        },
-      },
-    },
-    compact: vi.fn(async () => {
-      session.messages.splice(1);
-      return await sessionCompactImpl();
-    }),
-    abortCompaction: sessionAbortCompactionMock,
-    dispose: vi.fn(),
-  };
-  return { session };
-});
 export const createKaijiBotCodingToolsMock = vi.fn(() => []);
 export const resolveEmbeddedAgentStreamFnMock: Mock<
   (params?: unknown) => MockEmbeddedAgentStreamFn
@@ -229,25 +194,16 @@ export function resetCompactHooksHarnessMocks(): void {
     modelRegistry: {},
   });
 
-  sessionCompactImpl.mockReset();
-  sessionCompactImpl.mockResolvedValue({
-    summary: "summary",
-    firstKeptEntryId: "entry-1",
-    tokensBefore: 120,
-    details: { ok: true },
-  });
-
   triggerInternalHook.mockReset();
   resetCompactSessionStateMocks();
   createKaijiBotCodingToolsMock.mockReset();
   createKaijiBotCodingToolsMock.mockReturnValue([]);
-  piCreateAgentSessionMock.mockClear();
   piCreateAgentSessionOnNativeLoop.mockClear();
   nativeCompactionHookMock.mockReset();
   nativeCompactionHookMock.mockReturnValue(undefined);
 }
 
-export async function loadCompactHooksHarness(options: CompactHarnessOptions = {}): Promise<{
+export async function loadCompactHooksHarness(): Promise<{
   compactEmbeddedPiSessionDirect: typeof import("./compact.js").compactEmbeddedPiSessionDirect;
   compactEmbeddedPiSession: typeof import("./compact.js").compactEmbeddedPiSession;
   __testing: typeof import("./compact.js").__testing;
@@ -289,36 +245,35 @@ export async function loadCompactHooksHarness(options: CompactHarnessOptions = {
     };
   });
 
+  // pi's package, as the compaction module still imports it for pi's loop:
+  // every entry point throws, so a compaction that leaves the native loop
+  // fails the test where it happens
   vi.doMock("@earendil-works/pi-coding-agent", () => ({
     AuthStorage: class AuthStorage {},
     ModelRegistry: class ModelRegistry {},
-    createAgentSession: options.nativeLoop
-      ? piCreateAgentSessionOnNativeLoop
-      : piCreateAgentSessionMock,
-    DefaultResourceLoader: class DefaultResourceLoader {},
-    // A class, so that the pi path's store check (`instanceof`) has something to ask
+    createAgentSession: piCreateAgentSessionOnNativeLoop,
+    DefaultResourceLoader: class DefaultResourceLoader {
+      constructor() {
+        throw new Error("pi's resource loader was built on the native loop");
+      }
+    },
     SessionManager: class SessionManager {
       static open(): SessionManager {
-        return new SessionManager();
+        throw new Error("pi's session store was opened on the native loop");
       }
     },
     SettingsManager: {
-      create: vi.fn(() => ({})),
+      create: vi.fn(() => {
+        throw new Error("pi's settings manager was created on the native loop");
+      }),
     },
     estimateTokens: estimateTokensMock,
   }));
 
-  if (!options.nativeLoop) {
-    // The store is whatever pi's mock opened; the guard itself has its own tests
-    vi.doMock("../session-tool-result-guard-wrapper.js", () => ({
-      guardSessionManager: vi.fn(<T extends object>(store: T) => store),
-    }));
-  } else {
-    // The safeguard itself has its own tests; here it only has to be wired.
-    vi.doMock("./run/native-compaction-hook.js", () => ({
-      createNativeCompactionHook: nativeCompactionHookMock,
-    }));
-  }
+  // The safeguard itself has its own tests; here it only has to be wired.
+  vi.doMock("./run/native-compaction-hook.js", () => ({
+    createNativeCompactionHook: nativeCompactionHookMock,
+  }));
 
   vi.doMock("../pi-settings.js", () => ({
     ensurePiCompactionReserveTokens: vi.fn(),
@@ -569,20 +524,11 @@ export async function loadCompactHooksHarness(options: CompactHarnessOptions = {
     validateGeminiTurns: vi.fn((m: unknown[]) => m),
   }));
 
+  // The native loop reads the engine's settings manager
   vi.doMock("../pi-project-settings.js", () => ({
     createPreparedEmbeddedPiSettingsManager: vi.fn(() => ({
-      // The native loop reads the engine's settings manager
-      settingsManager: options.nativeLoop
-        ? EngineSettingsManager.inMemory(NATIVE_COMPACTION_SETTINGS)
-        : { getGlobalSettings: vi.fn(() => ({})) },
+      settingsManager: EngineSettingsManager.inMemory(NATIVE_COMPACTION_SETTINGS),
       source: { kind: "snapshot", settings: {} },
-    })),
-  }));
-
-  // pi's own settings manager, which compaction builds from the prepared source
-  vi.doMock("./pi-settings-bridge.js", () => ({
-    createPiSettingsManager: vi.fn(() => ({
-      getGlobalSettings: vi.fn(() => ({})),
     })),
   }));
 
