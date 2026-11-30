@@ -4,8 +4,12 @@ import {
   createAgentSession,
   DefaultResourceLoader,
   SessionManager,
+  type SettingsManager as PiSettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type { AgentMessage, SessionEntry } from "../../agent-engine/types.js";
+import { resolveLoopEngine } from "../../agent-engine/engine-selection.js";
+import { SessionManager as EngineSessionManager } from "../../agent-engine/session-store.js";
+import { createEngineSession } from "../../agent-engine/session.js";
+import type { AgentMessage, LoopSession, SessionEntry } from "../../agent-engine/types.js";
 import type { ReasoningLevel, ThinkLevel } from "../../auto-reply/thinking.js";
 import { resolveChannelCapabilities } from "../../config/channel-capabilities.js";
 import type { KaijiBotConfig } from "../../config/config.js";
@@ -124,9 +128,17 @@ import { buildEmbeddedMessageActionDiscoveryInput } from "./message-action-disco
 import { readPiModelContextTokens } from "./model-context-tokens.js";
 import { buildModelAliasLines, resolveModelAsync } from "./model.js";
 import { asPiModelAccess } from "./pi-model-access-bridge.js";
+import { asPiSessionStore } from "./pi-session-store-bridge.js";
 import { createPiSettingsManager } from "./pi-settings-bridge.js";
 import { sanitizeSessionHistory, validateReplayTurns } from "./replay-history.js";
 import { shouldUseOpenAIWebSocketTransport } from "./run/attempt.thread-helpers.js";
+import { createNativeCompactionHook } from "./run/native-compaction-hook.js";
+import {
+  createNativeCompactionAuth,
+  createNativeConvertToLlm,
+  createNativeSessionStreamFn,
+  resolveNativeSessionTools,
+} from "./run/native-session.js";
 import { buildEmbeddedSandboxInfo } from "./sandbox-info.js";
 import { prewarmSessionFile, trackSessionManagerAccess } from "./session-manager-cache.js";
 import { truncateSessionAfterCompaction } from "./session-truncation.js";
@@ -220,6 +232,15 @@ function hasRealConversationContent(
 
 function createCompactionDiagId(): string {
   return `cmp-${Date.now().toString(36)}-${generateSecureToken(4)}`;
+}
+
+/**
+ * The session store of the configured loop, the one its compaction session
+ * runs on: the engine's on the native loop (`agents.defaults.nativeLoop`),
+ * pi's otherwise.
+ */
+function resolveCompactionSessionStore(config: KaijiBotConfig | undefined) {
+  return resolveLoopEngine(config) === "native" ? EngineSessionManager : SessionManager;
 }
 
 function prepareCompactionSessionAgent(params: {
@@ -400,14 +421,17 @@ export async function compactEmbeddedPiSessionDirect(
   };
   const agentDir = params.agentDir ?? resolveKaijiBotAgentDir();
   await ensureKaijiBotModelsJson(params.config, agentDir);
-  // The compaction session is pi's on both loops and runs on pi's own auth
-  // storage and registry; the runtime auth exchange below sets keys on the same storage.
+  // The compaction session belongs to the configured loop, like the turn's
+  // session, and runs on that loop's own auth storage and registry; the
+  // runtime auth exchange below sets keys on the same storage.
+  const nativeLoop = resolveLoopEngine(params.config) === "native";
+  const SessionStoreManager = resolveCompactionSessionStore(params.config);
   const { model, error, authStorage, modelRegistry } = await resolveModelAsync(
     provider,
     modelId,
     agentDir,
     params.config,
-    { modelAccessEngine: "pi" },
+    { modelAccessEngine: nativeLoop ? "native" : "pi" },
   );
   if (!model) {
     const reason = error ?? `Unknown model: ${provider}/${modelId}`;
@@ -807,7 +831,7 @@ export async function compactEmbeddedPiSessionDirect(
         env: process.env,
         model,
       });
-      const sessionManager = guardSessionManager(SessionManager.open(params.sessionFile), {
+      const sessionManager = guardSessionManager(SessionStoreManager.open(params.sessionFile), {
         agentId: sessionAgentId,
         sessionKey: params.sessionKey,
         allowSyntheticToolResults: transcriptPolicy.allowSyntheticToolResults,
@@ -819,36 +843,44 @@ export async function compactEmbeddedPiSessionDirect(
       });
       compactionSessionManager = sessionManager;
       trackSessionManagerAccess(params.sessionFile);
-      // KaijiBot's compaction runs through pi's session on both engines, so it
-      // reads pi's own settings manager.
-      const settingsManager = createPiSettingsManager({
-        source: createPreparedEmbeddedPiSettingsManager({
-          cwd: effectiveWorkspace,
-          agentDir,
+      const preparedSettings = createPreparedEmbeddedPiSettingsManager({
+        cwd: effectiveWorkspace,
+        agentDir,
+        cfg: params.config,
+      });
+      // pi's session reads pi's own settings manager; the native loop reads the
+      // engine's (below). Both are built from the same settings files or snapshot.
+      let piSettingsManager: PiSettingsManager | undefined;
+      const usePiSettingsManager = (): PiSettingsManager => {
+        piSettingsManager ??= createPiSettingsManager({
+          source: preparedSettings.source,
           cfg: params.config,
-        }).source,
-        cfg: params.config,
-      });
-      // Sets compaction/pruning runtime state and returns extension factories
-      // that must be passed to the resource loader for the safeguard to be active.
-      const extensionFactories = buildEmbeddedExtensionFactories({
-        cfg: params.config,
-        sessionManager,
-        provider,
-        modelId,
-        model,
-      });
-      // Only create an explicit resource loader when there are extension factories
-      // to register; otherwise let createAgentSession use its built-in default.
-      let resourceLoader: DefaultResourceLoader | undefined;
-      if (extensionFactories.length > 0) {
-        resourceLoader = new DefaultResourceLoader({
-          cwd: resolvedWorkspace,
-          agentDir,
-          settingsManager,
-          extensionFactories,
         });
-        await resourceLoader.reload();
+        return piSettingsManager;
+      };
+      // pi extensions run only inside pi's session: on pi the resource loader
+      // loads the compaction safeguard and the context pruning. The native loop
+      // runs the safeguard as its compaction hook (below) and has no pruning.
+      let resourceLoader: DefaultResourceLoader | undefined;
+      if (!nativeLoop) {
+        const extensionFactories = buildEmbeddedExtensionFactories({
+          cfg: params.config,
+          sessionManager,
+          provider,
+          modelId,
+          model,
+        });
+        // Only create an explicit resource loader when there are extension factories
+        // to register; otherwise let createAgentSession use its built-in default.
+        if (extensionFactories.length > 0) {
+          resourceLoader = new DefaultResourceLoader({
+            cwd: resolvedWorkspace,
+            agentDir,
+            settingsManager: usePiSettingsManager(),
+            extensionFactories,
+          });
+          await resourceLoader.reload();
+        }
       }
 
       const { builtInTools, customTools } = splitSdkTools({
@@ -882,23 +914,54 @@ export async function compactEmbeddedPiSessionDirect(
         // Rebuild the compaction session on retry so provider wrappers, payload
         // shaping, and the embedded system prompt all reflect the fallback level.
         attemptedThinking.add(thinkLevel);
-        let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
+        let session: LoopSession | undefined;
         try {
-          const piModelAccess = asPiModelAccess({ authStorage, modelRegistry });
-          const createdSession = await createAgentSession({
-            cwd: effectiveWorkspace,
-            agentDir,
-            authStorage: piModelAccess.authStorage,
-            modelRegistry: piModelAccess.modelRegistry,
-            model: effectiveModel,
-            thinkingLevel: mapThinkingLevel(thinkLevel),
-            tools: resolveSessionToolsParam(builtInTools),
-            customTools,
-            sessionManager,
-            settingsManager,
-            resourceLoader,
-          });
-          session = createdSession.session;
+          if (nativeLoop) {
+            const { settingsManager: engineSettingsManager } = preparedSettings;
+            session = createEngineSession({
+              model: effectiveModel,
+              thinkingLevel: mapThinkingLevel(thinkLevel),
+              tools: resolveNativeSessionTools(customTools),
+              sessionManager,
+              streamFn: createNativeSessionStreamFn({
+                modelRegistry,
+                settingsManager: engineSettingsManager,
+              }),
+              compactionSettings: () => engineSettingsManager.getCompactionSettings(),
+              compactionAuth: createNativeCompactionAuth(modelRegistry),
+              beforeCompact: createNativeCompactionHook({
+                cfg: params.config,
+                sessionManager,
+                provider,
+                modelId,
+                model,
+                modelRegistry,
+              }),
+              convertToLlm: createNativeConvertToLlm(engineSettingsManager),
+              retry: engineSettingsManager.getRetrySettings(),
+              steeringMode: engineSettingsManager.getSteeringMode(),
+              followUpMode: engineSettingsManager.getFollowUpMode(),
+              transport: engineSettingsManager.getTransport(),
+              thinkingBudgets: engineSettingsManager.getThinkingBudgets(),
+              maxRetryDelayMs: engineSettingsManager.getProviderRetrySettings().maxRetryDelayMs,
+            });
+          } else {
+            // pi's session takes pi's own auth storage and registry, which `resolveModel` built on this loop
+            const piModelAccess = asPiModelAccess({ authStorage, modelRegistry });
+            ({ session } = await createAgentSession({
+              cwd: effectiveWorkspace,
+              agentDir,
+              authStorage: piModelAccess.authStorage,
+              modelRegistry: piModelAccess.modelRegistry,
+              model: effectiveModel,
+              thinkingLevel: mapThinkingLevel(thinkLevel),
+              tools: resolveSessionToolsParam(builtInTools),
+              customTools,
+              sessionManager: asPiSessionStore(sessionManager),
+              settingsManager: usePiSettingsManager(),
+              resourceLoader,
+            }));
+          }
           applySystemPromptOverrideToSession(session, buildSystemPromptOverride(thinkLevel)());
           // Compaction builds the same embedded system prompt, so it must flow
           // through the same transport/payload shaping stack as normal turns.
@@ -1010,7 +1073,7 @@ export async function compactEmbeddedPiSessionDirect(
               // don't benefit from LLM summarization but still need size reduction.
               const keepCount = Math.min(20, messageCountOriginal);
               try {
-                const truncSm = SessionManager.open(params.sessionFile);
+                const truncSm = SessionStoreManager.open(params.sessionFile);
                 const truncHeader = truncSm.getHeader();
                 const allEntries = truncSm.getEntries();
                 if (truncHeader && allEntries.length > keepCount) {
@@ -1358,6 +1421,7 @@ export async function compactEmbeddedPiSession(
       let checkpointSnapshotRetained = false;
       try {
         const agentDir = params.agentDir ?? resolveKaijiBotAgentDir();
+        const SessionStoreManager = resolveCompactionSessionStore(params.config);
         const resolvedCompactionTarget = resolveEmbeddedCompactionTarget({
           config: params.config,
           provider: params.provider,
@@ -1392,7 +1456,7 @@ export async function compactEmbeddedPiSession(
         const engineOwnsCompaction = contextEngine.info.ownsCompaction === true;
         checkpointSnapshot = engineOwnsCompaction
           ? captureCompactionCheckpointSnapshot({
-              sessionManager: SessionManager.open(params.sessionFile),
+              sessionManager: SessionStoreManager.open(params.sessionFile),
               sessionFile: params.sessionFile,
             })
           : null;
@@ -1470,7 +1534,7 @@ export async function compactEmbeddedPiSession(
         if (result.ok && result.compacted) {
           if (params.config && params.sessionKey && checkpointSnapshot) {
             try {
-              const postCompactionSession = SessionManager.open(params.sessionFile);
+              const postCompactionSession = SessionStoreManager.open(params.sessionFile);
               const postLeafId = postCompactionSession.getLeafId() ?? undefined;
               const storedCheckpoint = await persistSessionCompactionCheckpoint({
                 cfg: params.config,

@@ -123,6 +123,7 @@ import { getDmHistoryLimitFromSessionKey, limitHistoryTurns } from "../history.j
 import { log } from "../logger.js";
 import { buildEmbeddedMessageActionDiscoveryInput } from "../message-action-discovery-input.js";
 import { asPiModelAccess } from "../pi-model-access-bridge.js";
+import { asPiSessionStore } from "../pi-session-store-bridge.js";
 import { createPiSettingsManager } from "../pi-settings-bridge.js";
 import {
   collectPromptCacheToolNames,
@@ -335,17 +336,6 @@ function summarizeSessionContext(messages: AgentMessage[]): {
     totalImageBlocks,
     maxMessageTextChars,
   };
-}
-
-/**
- * pi's extensions and its agent session run only on pi's own store class. The
- * native engine never reaches those callers; this fails loudly if it ever does.
- */
-function asPiSessionStore(store: GuardedSessionManager): SessionManager {
-  if (!(store instanceof SessionManager)) {
-    throw new Error("The pi engine requires pi's SessionManager as its session store.");
-  }
-  return store;
 }
 
 export async function runEmbeddedAttempt(

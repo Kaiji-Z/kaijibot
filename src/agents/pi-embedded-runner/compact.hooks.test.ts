@@ -8,6 +8,7 @@ import {
   getMemorySearchManagerMock,
   hookRunner,
   loadCompactHooksHarness,
+  piCreateAgentSessionMock,
   registerProviderStreamForModelMock,
   resolveContextEngineMock,
   resolveEmbeddedAgentStreamFnMock,
@@ -210,6 +211,24 @@ describe("compactEmbeddedPiSessionDirect hooks", () => {
       config: undefined,
       workspaceDir: "/tmp/workspace",
       allowGatewaySubagentBinding: true,
+    });
+  });
+
+  it("compacts on pi's session when the loop is not the native one", async () => {
+    const result = await compactEmbeddedPiSessionDirect(
+      wrappedCompactionArgs({ trigger: "overflow" }),
+    );
+
+    expect(piCreateAgentSessionMock).toHaveBeenCalledTimes(1);
+    expect(piCreateAgentSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: expect.objectContaining({ provider: "openai", id: "fake" }),
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      compacted: true,
+      result: { summary: "summary", firstKeptEntryId: "entry-1" },
     });
   });
 
