@@ -2,7 +2,8 @@
 
 > KaijiBot's own agent loop: the part that turns a prompt into model requests,
 > tool calls, a final reply and a persisted session. It runs behind
-> `agents.defaults.nativeLoop` (default `false`, so production is untouched).
+> `agents.defaults.nativeLoop` (the default since 2026-11-30; `false` keeps
+> pi's loop until the pi path is removed).
 >
 > Status: milestones M1, M2, M3 and M4 complete (M4 on 2026-11-30). Outside
 > the pi path — the runner directory and `type-compat.ts` — no file names
@@ -22,8 +23,9 @@
 > is listed under [Not in this milestone](#not-in-this-milestone). The
 > real-model A/B of M5a ran on 2026-11-30
 > ([results](parity-baseline.md#real-model-ab-m5a)) and the operator accepted
-> it the same day, so M5b — the removal — is under way: B1 and B2 are done and
-> B3–B6 are open. The default stays `false` until the pi path is deleted.
+> it the same day, so M5b — the removal — is under way: B1 and B2 are done, B3
+> flipped the default, and B4–B6 are open. pi's loop still runs with
+> `agents.defaults.nativeLoop: false`, until the pi path is deleted.
 >
 > Acceptance criteria: [ACCEPTANCE.md §8](../ACCEPTANCE.md#8-in-house-agent-loop-自研循环-agentsdefaultsnativeloop).
 > Frozen pi behavior and the findings the recording exposed:
@@ -508,8 +510,9 @@ accounting and the statistics.
   name one of the two packages are the pi path itself (`run/attempt.ts`,
   `compact.ts` and their bridges), the harnesses that mock the package they
   exercise, and `pi-reference.test-support.ts`, which the engine's suite takes
-  pi's classes from until the packages go. The flag's default flips next, then
-  the pi path, the flag-off snapshot and the two loop-layer packages go.
+  pi's classes from until the packages go. The flag's default is `true` since
+  B3 (2026-11-30); the pi path, the flag-off snapshot and the two loop-layer
+  packages go next.
 
 ## Provenance
 

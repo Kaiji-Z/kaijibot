@@ -257,8 +257,9 @@
 > step on both engines in both passes. The operator accepted that judgement
 > and the four disclosed deviations and gave the go for M5b, which is under
 > way (B1: the runner directory's loop types and test session files off the
-> packages; B2: the runner's compaction on the engine's session). The default
-> stays `false` until the pi path is deleted.
+> packages; B2: the runner's compaction on the engine's session; B3, on the
+> same day: the default). pi's loop still runs with
+> `agents.defaults.nativeLoop: false`, until the pi path is deleted.
 
 ### Positive criteria
 
