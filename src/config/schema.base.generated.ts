@@ -4282,7 +4282,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                     ],
                     title: "Context Pruning Mode",
                     description:
-                      'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL).',
+                      'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL). Not in effect yet: pruning ran on pi\'s agent loop, which is gone, and has not been ported to KaijiBot\'s own loop; the settings are accepted and kept but change nothing.',
                   },
                   ttl: {
                     type: "string",
@@ -4628,7 +4628,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 type: "boolean",
                 title: "Native Agent Loop",
                 description:
-                  "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
+                  "Deprecated and ignored: KaijiBot's own loop (src/agent-engine) is the only agent loop; pi's, which this flag selected, has been removed. Remove it from your kaijibot.json.",
               },
               thinkingDefault: {
                 anyOf: [
@@ -25985,7 +25985,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.defaults.nativeLoop": {
       label: "Native Agent Loop",
-      help: "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
+      help: "Deprecated and ignored: KaijiBot's own loop (src/agent-engine) is the only agent loop; pi's, which this flag selected, has been removed. Remove it from your kaijibot.json.",
       tags: ["advanced"],
     },
     "agents.defaults.heartbeat.includeSystemPromptSection": {
@@ -27948,7 +27948,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.defaults.contextPruning.mode": {
       label: "Context Pruning Mode",
-      help: 'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL).',
+      help: 'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL). Not in effect yet: pruning ran on pi\'s agent loop, which is gone, and has not been ported to KaijiBot\'s own loop; the settings are accepted and kept but change nothing.',
       tags: ["advanced"],
     },
     "agents.defaults.contextPruning.ttl": {

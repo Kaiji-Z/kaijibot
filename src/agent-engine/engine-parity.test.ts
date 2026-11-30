@@ -13,12 +13,9 @@ import {
   toolNames,
   wireMessages,
   wireRoles,
-  type RecordOf,
 } from "./test-helpers/artifacts.js";
-import { comparableArtifacts } from "./test-helpers/cross-engine.js";
 import {
   CONTEXT_OVERFLOW_TEXT,
-  defaultToolNames,
   expectEngineOwnHeader,
   expectNativeBuiltInBashAbsent,
   expectNativeEmptyFileSessionWorks,
@@ -29,18 +26,14 @@ import {
   expectSingleCompactionEntry,
   expectTurnRefusedWithoutHistory,
   precheckBudget,
-  precheckReserveTokens,
   turnLogs,
 } from "./test-helpers/engine-differences.js";
-import { parityEngines } from "./test-helpers/engines.js";
-import { normalizeValue } from "./test-helpers/normalize.js";
 import {
   PARITY_DEFAULT_ALLOWED_TOOLS,
   PARITY_MODEL_ID,
   PARITY_PROVIDER_ID,
   PARITY_SESSION_ID,
   disposeParityHarness,
-  type EngineKind,
   type ScenarioArtifacts,
   type ScenarioTurn,
   runScenario,
@@ -50,13 +43,6 @@ import * as scenarios from "./test-helpers/scenarios.js";
 import type { ScenarioSpec } from "./test-helpers/scenarios.js";
 
 const TEST_TIMEOUT_MS = 180_000;
-
-/**
- * Engines under test (`KAIJIBOT_PARITY_ENGINES`, both when unset). Every
- * scenario runs on each and asserts the same artifacts, except where the
- * in-house loop deliberately differs (see `test-helpers/engine-differences.ts`).
- */
-const ENGINES: EngineKind[] = parityEngines();
 
 /**
  * Tool-call ids as they come back on the wire: replayed history is sanitized
@@ -78,14 +64,11 @@ async function dumpArtifacts(name: string, artifacts: ScenarioArtifacts): Promis
   if (!dir) {
     return;
   }
-  await fs.writeFile(
-    path.join(dir, `${name}.${artifacts.engine}.json`),
-    JSON.stringify(artifacts, null, 2),
-  );
+  await fs.writeFile(path.join(dir, `${name}.json`), JSON.stringify(artifacts, null, 2));
 }
 
-async function run(engine: EngineKind, name: string, spec: ScenarioSpec) {
-  const artifacts = await runScenario({ engine, ...spec });
+async function run(name: string, spec: ScenarioSpec) {
+  const artifacts = await runScenario(spec);
   await dumpArtifacts(name, artifacts);
   return artifacts;
 }
@@ -161,7 +144,7 @@ function turnEventStreams(artifacts: ScenarioArtifacts): string[] {
 function expectPromptErrorEntry(artifacts: ScenarioArtifacts): void {
   const entry = sessionEntry(artifacts, "kaijibot:prompt-error");
   expect(entry.data).toMatchObject({
-    runId: expect.stringMatching(/^parity-(pi|native)-\d+$/u),
+    runId: expect.stringMatching(/^parity-\d+$/u),
     sessionId: PARITY_SESSION_ID,
     provider: PARITY_PROVIDER_ID,
     model: PARITY_MODEL_ID,
@@ -185,27 +168,13 @@ function expectAbortedMidStreamSession(artifacts: ScenarioArtifacts): void {
   expect(sessionEntries(artifacts, "kaijibot:bootstrap-context:full")).toHaveLength(0);
 }
 
-/** Current behavior of F2 on pi: every turn rejects with EEXIST and nothing persists. */
-function expectSessionPersistFailure(artifacts: ScenarioArtifacts): void {
-  for (const [index, turn] of artifacts.turns.entries()) {
-    expect(turn.error?.name, `turn ${index + 1} error`).toBe("Error");
-    expect(turn.error?.message, `turn ${index + 1} error`).toMatch(
-      /^EEXIST: file already exists, open /u,
-    );
-    expect(turn.result, `turn ${index + 1} result`).toBeUndefined();
-    expect(lifecyclePhases(artifacts, index), `turn ${index + 1} lifecycle`).toEqual(["start"]);
-  }
-  expect(artifacts.sessionFileExists).toBe(true);
-  expect(artifacts.sessionJsonl).toBe("");
-}
-
-describe.each(ENGINES)("engine parity — %s", (engine) => {
+describe("engine parity", () => {
   beforeAll(async () => {
     await warmUpParityHarness();
   }, TEST_TIMEOUT_MS);
 
   it("S1: plain text turn", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s1", scenarios.plainText());
+    const artifacts = await run("s1", scenarios.plainText());
 
     // Wire: one chat.completions request, KaijiBot's system prompt first.
     expect(artifacts.requests).toHaveLength(1);
@@ -215,9 +184,8 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     expect(request?.bearer).toBe("Bearer test");
     expect(request?.response).toBe("sse");
     expect(request?.clientAborted).toBe(false);
-    // pi offers its default built-ins next to the allowlisted tool (F1); the
-    // native loop offers exactly what the config allows.
-    expect(toolNames(request?.body)).toEqual(defaultToolNames(engine));
+    // The loop offers exactly the tools the config allows.
+    expect(toolNames(request?.body)).toEqual([...PARITY_DEFAULT_ALLOWED_TOOLS]);
     expectKaijiBotSystemPrompt(artifacts);
     expect(wireMessages(request?.body)[1]).toEqual({ role: "user", content: "hello parity" });
 
@@ -264,7 +232,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S2: single tool call", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s2", scenarios.singleToolCall());
+    const artifacts = await run("s2", scenarios.singleToolCall());
     const requests = artifacts.requests;
 
     // Wire: the tool result is fed back before the second request.
@@ -330,7 +298,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S3: multi-step and parallel tool calls", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s3", scenarios.multiToolCalls());
+    const artifacts = await run("s3", scenarios.multiToolCalls());
 
     expect(artifacts.requests).toHaveLength(3);
     const second = wireMessages(artifacts.requests[1]?.body);
@@ -379,7 +347,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
 
   it("S4: mid-turn steer", { timeout: TEST_TIMEOUT_MS }, async () => {
     const { spec, state } = scenarios.steerMidTurn();
-    const artifacts = await run(engine, "s4", spec);
+    const artifacts = await run("s4", spec);
 
     expect(state.queued).toBe(true);
     expect(artifacts.requests).toHaveLength(2);
@@ -406,7 +374,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S5a: abort by run abortSignal mid-stream", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s5a", scenarios.abortBySignalMidStream());
+    const artifacts = await run("s5a", scenarios.abortBySignalMidStream());
 
     expect(artifacts.requests).toHaveLength(1);
     expect(artifacts.requests[0]?.clientAborted).toBe(true);
@@ -419,7 +387,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S5b: abort by gateway mid-stream", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s5b", scenarios.abortByGatewayMidStream());
+    const artifacts = await run("s5b", scenarios.abortByGatewayMidStream());
 
     expect(artifacts.requests).toHaveLength(1);
     expect(artifacts.requests[0]?.clientAborted).toBe(true);
@@ -430,7 +398,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S5c: abort by gateway during a tool call", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s5c", scenarios.abortDuringTool());
+    const artifacts = await run("s5c", scenarios.abortDuringTool());
     const turn = artifacts.turns[0];
 
     expect(artifacts.requests).toHaveLength(1);
@@ -458,7 +426,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S6: idle timeout", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s6", scenarios.idleTimeout());
+    const artifacts = await run("s6", scenarios.idleTimeout());
     const turn = artifacts.turns[0];
 
     expect(artifacts.requests).toHaveLength(1);
@@ -481,7 +449,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S7: model HTTP error", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s7", scenarios.modelHttpError());
+    const artifacts = await run("s7", scenarios.modelHttpError());
 
     // One attempt plus three retries, each waiting about twice as long.
     expect(artifacts.requests).toHaveLength(4);
@@ -538,7 +506,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     "S8 (%s): implicit prompt handling — %s",
     { timeout: TEST_TIMEOUT_MS },
     async (name, _label, prompt) => {
-      const artifacts = await run(engine, name, scenarios.plainText(prompt));
+      const artifacts = await run(name, scenarios.plainText(prompt));
 
       // Nothing is expanded in the embedded runner: `/`-prefixed commands,
       // `/skill:` and `{{template}}` all reach the model verbatim. Command
@@ -554,7 +522,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   );
 
   it("S9: unknown tool call", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s9", scenarios.unknownToolCall());
+    const artifacts = await run("s9", scenarios.unknownToolCall());
 
     // The failed call is not replayed: the follow-up request is a clean
     // system + user pair, and the session keeps only the error result (F3).
@@ -575,11 +543,11 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S10: end-of-turn threshold compaction", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s10", scenarios.endOfTurnCompaction());
+    const artifacts = await run("s10", scenarios.endOfTurnCompaction());
     const requests = artifacts.requests;
 
     // Wire: the first turn is a plain exchange.
-    expect(toolNames(requests[0]?.body)).toEqual(defaultToolNames(engine));
+    expect(toolNames(requests[0]?.body)).toEqual([...PARITY_DEFAULT_ALLOWED_TOOLS]);
 
     // Turn 1 answers, then the engine summarizes the turn it just completed: the
     // reported context (20100) exceeds contextWindow - 16384. Nothing can be
@@ -663,11 +631,10 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     "S10b: a model window too small for the system prompt refuses every turn",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
-      const artifacts = await run(engine, "s10b", scenarios.contextOverflow());
+      const artifacts = await run("s10b", scenarios.contextOverflow());
 
-      // pi runs the precheck on its default reserve: the configured 14000 is
-      // lost to the settings reload (F14). The native loop keeps it.
-      const reserveTokens = precheckReserveTokens(engine, 14_000);
+      // The precheck runs on the configured reserve.
+      const reserveTokens = 14_000;
       const promptBudget = precheckBudget(16_000, reserveTokens);
 
       // Both turns are refused before any model request, with the same
@@ -705,241 +672,81 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     },
   );
 
+  it("S10c: preemptive compaction", { timeout: TEST_TIMEOUT_MS }, async () => {
+    const spec = scenarios.preemptiveCompaction();
+    if (Array.isArray(spec.turns)) {
+      // The loop keeps the configured reserve (budget 8000): the engine
+      // compacts when the first turn ends and the runner on every attempt, so
+      // four summaries are requested, not one.
+      const [firstTurn, secondTurn] = spec.turns as [ScenarioTurn, ScenarioTurn];
+      const summary = (): ReturnType<typeof scenarios.textScript> =>
+        scenarios.textScript(scenarios.SUMMARY_REPLY);
+      spec.turns = [
+        { ...firstTurn, scripts: [...firstTurn.scripts, summary()] },
+        { ...secondTurn, scripts: [summary(), summary(), summary()] },
+      ];
+    }
+    const artifacts = await run("s10c", spec);
+
+    expectNativeRefusedAfterThreeCompactionAttempts(artifacts);
+  });
+
   it(
-    "S10c: preemptive compaction (characterizes F10 and F14)",
+    "S10d: a reserve that leaves no room for the system prompt refuses every turn",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
-      const spec = scenarios.preemptiveCompaction();
-      if (engine === "native" && Array.isArray(spec.turns)) {
-        // The native loop keeps the configured reserve (budget 8000): the engine
-        // compacts when the first turn ends and the runner on every attempt, so
-        // four summaries are requested, not one.
-        const [firstTurn, secondTurn] = spec.turns as [ScenarioTurn, ScenarioTurn];
-        const summary = (): ReturnType<typeof scenarios.textScript> =>
-          scenarios.textScript(scenarios.SUMMARY_REPLY);
-        spec.turns = [
-          { ...firstTurn, scripts: [...firstTurn.scripts, summary()] },
-          { ...secondTurn, scripts: [summary(), summary(), summary()] },
-        ];
+      const artifacts = await run("s10d", scenarios.configuredReserveIgnored());
+
+      // The configured reserve of 30000 reaches the precheck: 2000 tokens are
+      // left for a prompt whose system prompt alone costs more, so every
+      // turn is refused before any model request.
+      expect(artifacts.requests).toHaveLength(0);
+      for (const index of artifacts.turns.keys()) {
+        expectTurnRefusedWithoutHistory(artifacts, index, {
+          contextWindowTokens: 32_000,
+          reserveTokens: 30_000,
+        });
       }
-      const artifacts = await run(engine, "s10c", spec);
-
-      if (engine === "native") {
-        expectNativeRefusedAfterThreeCompactionAttempts(artifacts);
-        return;
-      }
-
-      // The estimated prompt overflows the budget, so the second prompt is held
-      // back and a summary is requested — but for an empty conversation, so
-      // nothing is removed from the context.
-      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 2]);
-      expect(toolNames(artifacts.requests[1]?.body)).toEqual([]);
-      const summaryRequest = wireMessages(artifacts.requests[1]?.body)[1]?.content ?? "";
-      expect(summaryRequest).toContain("<conversation>\n\n</conversation>");
-      const retried = wireMessages(artifacts.requests[2]?.body);
-      expect(retried.map((message) => [message.role, message.content])).toEqual([
-        ["system", systemPromptOf(artifacts)],
-        ["user", expect.stringContaining("compacted into the following summary")],
-        ["user", "first question"],
-        ["assistant", scenarios.LONG_REPLY],
-        ["user", "second question"],
-      ]);
-      const compaction = sessionEntry(artifacts, "compaction");
-      expect(compaction.firstKeptEntryId).toBe(artifacts.sessionEntries[1]?.id);
-      expect(agentMetaOf(artifacts, 1)).toMatchObject({ compactionCount: 1 });
-      expect(replyTexts(artifacts, 1)).toEqual(["Second answer"]);
-
-      // F14: the config asked for a 24k reserve, the engine ran on pi's default.
-      const logs = artifacts.turns[1]?.logs ?? [];
-      expect(logs).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(
-            /\[context-overflow-precheck\].*route=compact_only estimatedPromptTokens=\d+ promptBudgetBeforeReserve=15616 overflowTokens=\d+ toolResultReducibleChars=0 reserveTokens=16384/u,
-          ),
-          expect.stringMatching(
-            /context overflow detected \(attempt 1\/3\); attempting auto-compaction/u,
-          ),
-        ]),
-      );
-
-      // F15: the attempt the precheck refused made no model call, so the run
-      // total falls back to the last assistant usage in the history and counts
-      // the previous turn again.
-      expect(agentMetaOf(artifacts, 1).usage).toMatchObject({
-        input: 11_020,
-        output: 1_007,
-        total: 27,
-      });
+      expectEngineOwnHeader(artifacts);
     },
   );
 
   it(
-    "S10d: the configured compaction reserve never reaches the engine (characterizes F14)",
+    "S10e: a refused turn on a fresh session leaves the session usable",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
-      const artifacts = await run(engine, "s10d", scenarios.configuredReserveIgnored());
+      const artifacts = await run("s10e", scenarios.overflowRefusalBricksSession());
 
-      if (engine === "native") {
-        // The configured reserve of 30000 reaches the precheck: 2000 tokens are
-        // left for a prompt whose system prompt alone costs more, so every
-        // turn is refused before any model request.
-        expect(artifacts.requests).toHaveLength(0);
-        for (const index of artifacts.turns.keys()) {
-          expectTurnRefusedWithoutHistory(artifacts, index, {
-            contextWindowTokens: 32_000,
-            reserveTokens: 30_000,
-          });
-        }
-        expectEngineOwnHeader(artifacts);
-        return;
-      }
-
-      // With a 30k reserve on a 32k window a 5100-token context crosses both
-      // thresholds (pi's and the precheck's). Nothing is compacted: both run on
-      // pi's default reserve of 16384.
-      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 1]);
-      for (const request of artifacts.requests) {
-        expect(toolNames(request.body)).toEqual(defaultToolNames(engine));
-      }
-      expect(artifacts.turns.map((_, index) => replyTexts(artifacts, index))).toEqual([
-        ["First answer"],
-        ["Second answer"],
-      ]);
-      expect(sessionEntries(artifacts, "compaction")).toHaveLength(0);
-      expect(sessionMessages(artifacts)).toEqual([
-        { role: "user", content: "first question" },
-        { role: "assistant", content: "First answer", stopReason: "stop" },
-        { role: "user", content: "second question" },
-        { role: "assistant", content: "Second answer", stopReason: "stop" },
-      ]);
-      expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/compact/u));
-      expect(turnEventStreams(artifacts)).not.toContain("compaction");
+      // The next turn is answered and the session is persisted.
+      expectNativeSessionRecoversAfterRefusal(artifacts);
     },
   );
+
+  it("S11a: pre-existing header-only session file", { timeout: TEST_TIMEOUT_MS }, async () => {
+    const artifacts = await run("s11a", scenarios.headerOnlySessionFile());
+
+    // The session becomes usable and keeps the header it was given.
+    expectNativeHeaderOnlySessionWorks(artifacts);
+  });
 
   it(
-    "S10e: overflow refusal on a fresh session, then the session cannot be persisted (characterizes F2)",
+    "S11b: pre-existing session file holding an unanswered user prompt",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
-      const artifacts = await run(engine, "s10e", scenarios.overflowRefusalBricksSession());
+      const artifacts = await run("s11b", scenarios.unansweredUserMessageSessionFile());
 
-      if (engine === "native") {
-        // F2 does not exist on the native loop: the next turn is answered and
-        // the session is persisted.
-        expectNativeSessionRecoversAfterRefusal(artifacts);
-        return;
-      }
-
-      // pi runs the precheck on its default reserve (F14).
-      const reserveTokens = precheckReserveTokens(engine, 20_000);
-      const promptBudget = precheckBudget(32_000, reserveTokens);
-
-      // Turn 1: a fresh session has nothing to compact, so the oversized
-      // prompt is refused before any model request.
-      expect(artifacts.turns[0]?.requests).toHaveLength(0);
-      expect(runOutcome(artifacts).payloads).toEqual([
-        { text: CONTEXT_OVERFLOW_TEXT, isError: true },
-      ]);
-      expect(artifacts.turns[0]?.error).toBeNull();
-      expect(artifacts.turns[0]?.logs).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(
-            new RegExp(
-              `\\[context-overflow-precheck\\].*route=compact_only estimatedPromptTokens=\\d+ ` +
-                `promptBudgetBeforeReserve=${promptBudget} .*reserveTokens=${reserveTokens}`,
-              "u",
-            ),
-          ),
-          expect.stringMatching(
-            /auto-compaction failed for parity\/parity-model: no real conversation messages/u,
-          ),
-        ]),
-      );
-
-      // Turn 2: a normal prompt is answered, but the run rejects with EEXIST and
-      // the session file ends up empty — the session stays unusable until it is
-      // reset elsewhere.
-      const next = artifacts.turns[1];
-      expect(next?.requests).toHaveLength(1);
-      expect(
-        wireMessages(next?.requests[0]?.body).map((message) => [message.role, message.content]),
-      ).toEqual([
-        ["system", systemPromptOf(artifacts)],
-        ["user", "next question"],
-      ]);
-      expect(replyTexts(artifacts, 1)).toEqual(["unreachable"]);
-      expect(next?.error?.name).toBe("Error");
-      expect(next?.error?.message).toMatch(/^EEXIST: file already exists, open /u);
-      expect(next?.result).toBeUndefined();
-      expect(lifecyclePhases(artifacts, 1)).toEqual(["start"]);
-      expect(artifacts.sessionFileExists).toBe(true);
-      expect(artifacts.sessionJsonl).toBe("");
-      expect(next?.logs).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/failed to persist prompt error entry: Error: EEXIST/u),
-        ]),
-      );
+      expectNativeUnansweredPromptIsDropped(artifacts);
     },
   );
 
-  it(
-    "S11a: pre-existing header-only session file (characterizes F2)",
-    { timeout: TEST_TIMEOUT_MS },
-    async () => {
-      const artifacts = await run(engine, "s11a", scenarios.headerOnlySessionFile());
+  it("S11c: pre-existing empty session file", { timeout: TEST_TIMEOUT_MS }, async () => {
+    const artifacts = await run("s11c", scenarios.emptySessionFile());
 
-      if (engine === "native") {
-        // F2 does not exist on the native loop: the session becomes usable and
-        // keeps the header it was given.
-        expectNativeHeaderOnlySessionWorks(artifacts);
-        return;
-      }
-
-      // Current behavior: each turn replies, then rejects with EEXIST and the
-      // file is left empty, so nothing is ever persisted in this session.
-      expect(artifacts.requests).toHaveLength(2);
-      expect(replyTexts(artifacts, 0)).toEqual(["First reply"]);
-      expect(replyTexts(artifacts, 1)).toEqual(["Second reply"]);
-      expect(wireRoles(artifacts.requests[1]?.body)).toEqual(["system", "user"]);
-      expectSessionPersistFailure(artifacts);
-    },
-  );
-
-  it(
-    "S11b: pre-existing session file holding an unanswered user prompt (characterizes F2)",
-    { timeout: TEST_TIMEOUT_MS },
-    async () => {
-      const artifacts = await run(engine, "s11b", scenarios.unansweredUserMessageSessionFile());
-
-      if (engine === "native") {
-        expectNativeUnansweredPromptIsDropped(artifacts);
-        return;
-      }
-
-      // Current behavior: the turn is not persisted and the earlier prompt is lost.
-      expect(replyTexts(artifacts)).toEqual(["Retried"]);
-      expectSessionPersistFailure(artifacts);
-    },
-  );
-
-  it(
-    "S11c: pre-existing empty session file (characterizes F2)",
-    { timeout: TEST_TIMEOUT_MS },
-    async () => {
-      const artifacts = await run(engine, "s11c", scenarios.emptySessionFile());
-
-      if (engine === "native") {
-        expectNativeEmptyFileSessionWorks(artifacts);
-        return;
-      }
-
-      expect(replyTexts(artifacts)).toEqual(["Continued"]);
-      expectSessionPersistFailure(artifacts);
-    },
-  );
+    expectNativeEmptyFileSessionWorks(artifacts);
+  });
 
   it("S12: transient run leaves no session file", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s12", scenarios.transientRun());
+    const artifacts = await run("s12", scenarios.transientRun());
 
     expect(replyTexts(artifacts)).toEqual(["Transient reply"]);
     expectCleanRun(artifacts);
@@ -952,7 +759,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S13: sessions_yield ends the turn", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s13", scenarios.sessionsYield());
+    const artifacts = await run("s13", scenarios.sessionsYield());
 
     expect(artifacts.requests).toHaveLength(1);
     expect(toolNames(artifacts.requests[0]?.body)).toContain("sessions_yield");
@@ -994,7 +801,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S14: missing API key", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s14", scenarios.missingApiKey());
+    const artifacts = await run("s14", scenarios.missingApiKey());
 
     expect(artifacts.requests).toHaveLength(0);
     expect(artifacts.sessionFileExists).toBe(false);
@@ -1006,7 +813,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it("S15: request prefix is stable across turns", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const artifacts = await run(engine, "s15", scenarios.prefixStability());
+    const artifacts = await run("s15", scenarios.prefixStability());
 
     expect(artifacts.requests).toHaveLength(2);
     const first = wireMessages(artifacts.requests[0]?.body);
@@ -1032,33 +839,14 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   });
 
   it(
-    "S16: pi's built-in bash tool is exposed and executes (characterizes F1)",
+    "S16: a tool outside the configured list is neither offered nor executed",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
       const { spec, state } = scenarios.builtInBashTool();
-      const artifacts = await run(engine, "s16", spec);
+      const artifacts = await run("s16", spec);
 
-      if (engine === "native") {
-        // The native loop offers exactly the configured tools: `bash` is not
-        // among them.
-        expectNativeBuiltInBashAbsent(artifacts, state);
-        return;
-      }
-
-      // No KaijiBot config enables bash, yet it is offered and really runs.
-      expect(toolNames(artifacts.requests[0]?.body)).toContain("bash");
-      expect(state.bashFileContent).toBe("parity-bash\n");
-      expect(replyTexts(artifacts)).toEqual(["Marker written"]);
-      expectCleanRun(artifacts);
-      // Being outside KaijiBot's tool list, the call is never replayed or
-      // persisted as an assistant tool call (F3).
-      expect(artifacts.requests).toHaveLength(2);
-      expect(wireRoles(artifacts.requests[1]?.body)).toEqual(["system", "user"]);
-      expect(sessionMessages(artifacts)).toEqual([
-        { role: "user", content: "write the marker with bash" },
-        { role: "toolResult", content: "(no output)" },
-        { role: "assistant", content: "Marker written", stopReason: "stop" },
-      ]);
+      // The loop offers exactly the configured tools: `bash` is not among them.
+      expectNativeBuiltInBashAbsent(artifacts, state);
     },
   );
 
@@ -1066,7 +854,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
     "S17: the compaction safeguard summarizes instead of the engine",
     { timeout: TEST_TIMEOUT_MS },
     async () => {
-      const artifacts = await run(engine, "s17", scenarios.safeguardCompaction());
+      const artifacts = await run("s17", scenarios.safeguardCompaction());
 
       // Five answers, a turn that asks for two summaries when it ends, an answer.
       expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 1, 1, 1, 1, 3, 1]);
@@ -1149,24 +937,21 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
         ["user", "seventh question"],
       ]);
       expect(replyTexts(artifacts, 6)).toEqual(["Seventh answer"]);
-      // The engine's own compaction is not counted, on either engine (F13).
+      // The engine's own compaction is not counted.
       expect(agentMetaOf(artifacts, 5).compactionCount).toBeUndefined();
     },
   );
 
   it("S18: write, edit and read a file", { timeout: TEST_TIMEOUT_MS }, async () => {
     const { spec, state } = scenarios.fileToolsRoundTrip();
-    const artifacts = await run(engine, "s18", spec);
+    const artifacts = await run("s18", spec);
     const file = path.join(artifacts.paths.workspaceDir, "notes", "todo.txt");
     const written = `Successfully wrote ${scenarios.FILE_TOOLS_ORIGINAL.length} bytes to ${file}`;
     const replaced = `Successfully replaced 1 block(s) in ${file}.`;
     const prompt = "Create notes/todo.txt, fix its second line, then read it back";
 
-    // Wire: KaijiBot's ported tools replace pi's built-ins of the same names,
-    // so only pi's `bash` is left next to them (F1).
-    expect(toolNames(artifacts.requests[0]?.body)).toEqual(
-      engine === "pi" ? ["read", "bash", "edit", "write"] : ["read", "edit", "write"],
-    );
+    // Wire: the tools of the allowlist, in its order.
+    expect(toolNames(artifacts.requests[0]?.body)).toEqual(["read", "edit", "write"]);
     expect(artifacts.requests).toHaveLength(4);
     // The request that produces the final answer carries the three tool results.
     const last = wireMessages(artifacts.requests[3]?.body);
@@ -1227,7 +1012,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
       // the default 16k reserve draws, so the engine does not summarize that
       // turn. KaijiBot's overflow precheck does before the second one, whose
       // prompt it estimates at 18k.
-      const control = await run(engine, "s19-control", scenarios.settingsFileCompactionControl());
+      const control = await run("s19-control", scenarios.settingsFileCompactionControl());
       expect(control.turns.map((turn) => turn.requests.length)).toEqual([1, 2, 1]);
       expect(control.turns[1]?.logs).toEqual(
         expect.arrayContaining([
@@ -1239,7 +1024,7 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
       expect(systemPromptOf(control, 1)).toMatch(/^You are a context summarization assistant\./u);
 
       const { spec, state } = scenarios.settingsFileCompaction();
-      const artifacts = await run(engine, "s19", spec);
+      const artifacts = await run("s19", spec);
       const requests = artifacts.requests;
       // The engine's own summary made the precheck unnecessary.
       expect(hasPrecheckLog(artifacts)).toBe(false);
@@ -1300,155 +1085,8 @@ describe.each(ENGINES)("engine parity — %s", (engine) => {
   );
 });
 
-/**
- * Request payloads with the flag off (`agents.defaults.nativeLoop: false`).
- * This is the regression gate for every later milestone: the unflagged engine
- * must keep sending exactly these payloads. A change that alters them has to
- * update this snapshot deliberately.
- */
-function flagOffRequestBaseline(artifacts: ScenarioArtifacts): RecordOf {
-  const systemPrompt = normalizeValue(systemPromptOf(artifacts), artifacts.paths);
-  const requests = artifacts.requests.map((request) => {
-    const body = normalizeValue(request.body, artifacts.paths) as RecordOf;
-    const messages = Array.isArray(body.messages) ? body.messages : [];
-    return {
-      ...body,
-      // The system prompt is snapshotted once; it is identical in every request.
-      messages: messages.map((message) =>
-        message?.role === "system" && message?.content === systemPrompt
-          ? { ...message, content: "<SYSTEM PROMPT>" }
-          : message,
-      ),
-    };
-  });
-  return { systemPrompt, requests };
-}
-
-if (ENGINES.includes("pi")) {
-  describe("engine parity — flag-off request baseline", () => {
-    beforeAll(async () => {
-      await warmUpParityHarness();
-    }, TEST_TIMEOUT_MS);
-
-    it(
-      "keeps the unflagged engine's request payloads byte-stable",
-      { timeout: TEST_TIMEOUT_MS },
-      async () => {
-        const specs: Array<[string, () => ScenarioSpec]> = [
-          ["s1", scenarios.plainText],
-          ["s2", scenarios.singleToolCall],
-          ["s3", scenarios.multiToolCalls],
-          ["s15", scenarios.prefixStability],
-        ];
-        const snapshot: RecordOf = {};
-        for (const [name, build] of specs) {
-          const artifacts = await runScenario({ engine: "pi", ...build() });
-          expect(artifacts.turns.every((turn) => turn.error === null)).toBe(true);
-          snapshot[name] = flagOffRequestBaseline(artifacts);
-        }
-        expect(snapshot).toMatchSnapshot();
-      },
-    );
-  });
-}
-
-/**
- * pi's default built-ins that KaijiBot's tool list does not replace (F1). They
- * are the only tools that may differ between the engines' requests.
- */
-const PI_EXTRA_BUILT_IN_TOOLS = ["bash", "edit", "write"];
-
-/** Scenarios with no intentional engine difference, and the tools each allows. */
-const STABLE_SCENARIOS: Array<[string, () => ScenarioSpec, string[]]> = [
-  ["s1", () => scenarios.plainText(), [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s2", scenarios.singleToolCall, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s3", scenarios.multiToolCalls, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s4", () => scenarios.steerMidTurn().spec, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s5a", scenarios.abortBySignalMidStream, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s5b", scenarios.abortByGatewayMidStream, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s5c", scenarios.abortDuringTool, [...PARITY_DEFAULT_ALLOWED_TOOLS, "exec"]],
-  ["s6", scenarios.idleTimeout, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s7", scenarios.modelHttpError, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s8a", () => scenarios.plainText("/help please"), [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  [
-    "s8b",
-    () => scenarios.plainText("/skill:no-such-skill do it"),
-    [...PARITY_DEFAULT_ALLOWED_TOOLS],
-  ],
-  ["s8c", () => scenarios.plainText("{{no_such_template}} hi"), [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  [
-    "s8d",
-    () => scenarios.plainText("/skill:weather in Shanghai"),
-    [...PARITY_DEFAULT_ALLOWED_TOOLS],
-  ],
-  ["s9", scenarios.unknownToolCall, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s10", scenarios.endOfTurnCompaction, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s12", scenarios.transientRun, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s13", scenarios.sessionsYield, [...PARITY_DEFAULT_ALLOWED_TOOLS, "sessions_yield"]],
-  ["s14", scenarios.missingApiKey, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s15", scenarios.prefixStability, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s17", scenarios.safeguardCompaction, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  [
-    "s18",
-    () => scenarios.fileToolsRoundTrip().spec,
-    [...PARITY_DEFAULT_ALLOWED_TOOLS, "edit", "write"],
-  ],
-  ["s19", () => scenarios.settingsFileCompaction().spec, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-  ["s19 control", scenarios.settingsFileCompactionControl, [...PARITY_DEFAULT_ALLOWED_TOOLS]],
-];
-
-/**
- * The two engines on the scenarios that have no intentional difference: the
- * same requests, replies, events, run results and session content. The blocks
- * above assert the pi expectations for both engines; this adds a direct
- * comparison, so anything the explicit expectations do not cover is caught too.
- * Compaction is covered three times: by the engine's own summary (S10), by the
- * compaction safeguard (S17) and with the thresholds of the settings file
- * (S19); the file tools by S18.
- *
- * It lives in this file on purpose. vitest runs test files in parallel workers,
- * and two workers running real turns at once slowed every scenario from under a
- * second to about twenty (measured 2026-11-29), besides paying the warm-up
- * twice. Scenarios with a deliberate difference (the S10b–e family, S11, S16)
- * are asserted per engine instead; see `test-helpers/engine-differences.ts`.
- */
-if (ENGINES.includes("pi") && ENGINES.includes("native")) {
-  describe("engine parity — cross-engine", () => {
-    it.each(STABLE_SCENARIOS)(
-      "%s: both engines produce the same artifacts",
-      { timeout: TEST_TIMEOUT_MS },
-      async (_name, build, allowedToolNames) => {
-        const pi = await runScenario({ engine: "pi", ...build() });
-        const native = await runScenario({ engine: "native", ...build() });
-
-        // The tools are the one wire-level difference: pi adds the default
-        // built-ins KaijiBot's list does not replace, the native loop offers
-        // exactly what is allowed.
-        const allowed = new Set(allowedToolNames);
-        const firstPiRequest = pi.requests[0];
-        if (firstPiRequest) {
-          expect(toolNames(native.requests[0]?.body), "native tool names").toEqual(
-            allowedToolNames,
-          );
-          expect(
-            toolNames(firstPiRequest.body).filter((tool) => !allowed.has(tool)),
-            "tools pi adds beyond the allowlist",
-          ).toEqual(PI_EXTRA_BUILT_IN_TOOLS.filter((tool) => !allowed.has(tool)));
-        }
-
-        const options = { allowedToolNames };
-        const expected = comparableArtifacts(pi, options);
-        const actual = comparableArtifacts(native, options);
-        expect(actual.requests, "requests").toEqual(expected.requests);
-        expect(actual.turns, "events, replies and run results").toEqual(expected.turns);
-        expect(actual.session, "session file").toEqual(expected.session);
-      },
-    );
-  });
-}
-
 // The log capture is process-wide (see ScenarioOptions.captureLogs); release it
-// once every engine has run.
+// once every scenario has run.
 afterAll(() => {
   disposeParityHarness();
 });

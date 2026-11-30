@@ -14,8 +14,8 @@ import { PARITY_HOME_OPTIONS } from "./parity-home.js";
  * inside an isolated temp home, against the local fake model server, and
  * returns everything observable: every request body the engine sent, the
  * session JSONL it wrote, the gateway-facing event stream and the run result.
- * Nothing is mocked, so the same scenario exercises whichever engine the
- * `nativeLoop` flag names for it.
+ * Nothing is mocked: a scenario exercises the loop exactly as a turn of the
+ * gateway does.
  */
 
 export const PARITY_PROVIDER_ID = "parity";
@@ -34,8 +34,6 @@ export const PARITY_DEFAULT_ALLOWED_TOOLS = ["read"];
  * the test, which makes request payloads non-comparable across machines.
  */
 export const PARITY_SKILLS_ALLOWLIST = ["weather"];
-
-export type EngineKind = "pi" | "native";
 
 export type ScenarioPaths = {
   home: string;
@@ -99,7 +97,6 @@ export type ScenarioTurnArtifacts = {
 };
 
 export type ScenarioArtifacts = {
-  engine: EngineKind;
   paths: ScenarioPaths;
   config: Record<string, unknown>;
   requests: RecordedRequest[];
@@ -114,7 +111,6 @@ export type ScenarioArtifacts = {
 };
 
 export type ScenarioOptions = {
-  engine: EngineKind;
   /** The turns to run, or a builder that receives the scenario paths first. */
   turns: ScenarioTurn[] | ((paths: ScenarioPaths) => ScenarioTurn[]);
   /** Mutate the config object before the first turn (after the parity defaults). */
@@ -258,7 +254,6 @@ function loadRuntime(): Promise<RunnerRuntime> {
 
 function buildParityConfig(params: {
   baseUrl: string;
-  engine: EngineKind;
   paths: ScenarioPaths;
   configure?: ScenarioOptions["configure"];
 }): Record<string, unknown> {
@@ -268,8 +263,6 @@ function buildParityConfig(params: {
         workspace: params.paths.workspaceDir,
         model: { primary: `${PARITY_PROVIDER_ID}/${PARITY_MODEL_ID}` },
         skills: [...PARITY_SKILLS_ALLOWLIST],
-        // Both engines are named: the default is KaijiBot's own loop.
-        nativeLoop: params.engine === "native",
       },
     },
     models: {
@@ -311,7 +304,6 @@ function describeError(err: unknown): ScenarioRunError {
 }
 
 async function runTurn(params: {
-  engine: EngineKind;
   index: number;
   paths: ScenarioPaths;
   config: Record<string, unknown>;
@@ -367,7 +359,7 @@ async function runTurn(params: {
       model: PARITY_MODEL_ID,
       thinkLevel: "off",
       timeoutMs: 30_000,
-      runId: `parity-${params.engine}-${params.index}`,
+      runId: `parity-${params.index}`,
       prompt: turn.prompt,
       enqueue: async <T>(task: () => Promise<T>) => await task(),
       onAgentEvent: (evt: RecordedAgentEvent) => {
@@ -465,7 +457,6 @@ async function runScenarioInHome(
   await options.setup?.(paths);
   const config = buildParityConfig({
     baseUrl: server.baseUrl,
-    engine: options.engine,
     paths,
     configure: options.configure,
   });
@@ -475,7 +466,6 @@ async function runScenarioInHome(
   for (const [index, turn] of turns.entries()) {
     turnArtifacts.push(
       await runTurn({
-        engine: options.engine,
         index,
         paths,
         config,
@@ -490,7 +480,6 @@ async function runScenarioInHome(
   await options.afterRun?.(paths);
   const session = await readSessionFile(paths.sessionFile);
   return {
-    engine: options.engine,
     paths,
     config,
     requests: [...server.requests],
@@ -531,7 +520,6 @@ export async function runScenario(options: ScenarioOptions): Promise<ScenarioArt
  */
 export async function warmUpParityHarness(): Promise<void> {
   await runScenario({
-    engine: "pi",
     turns: [
       {
         prompt: "warm up",

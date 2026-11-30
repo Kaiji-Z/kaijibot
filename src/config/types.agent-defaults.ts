@@ -219,9 +219,9 @@ export type AgentDefaultsConfig = {
     projectSettingsPolicy?: "trusted" | "sanitize" | "ignore";
   };
   /**
-   * Run agent turns on KaijiBot's own loop (`src/agent-engine/`); `false` runs
-   * pi's agent loop instead, which is on its way out. Sessions keep their file
-   * format and pi-ai still carries the model requests. Default: true.
+   * @deprecated No effect: KaijiBot's own loop is the only agent loop, and
+   * pi's, which this flag selected, is gone. Kept so existing configs keep
+   * validating.
    */
   nativeLoop?: boolean;
   /** Vector memory search configuration (per-agent overrides supported). */

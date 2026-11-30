@@ -160,6 +160,11 @@ export const AgentDefaultsSchema = z
       })
       .strict()
       .optional(),
+    /**
+     * @deprecated No effect: KaijiBot's own loop is the only agent loop, and
+     * pi's, which this flag selected, is gone. Kept so existing configs keep
+     * validating.
+     */
     nativeLoop: z.boolean().optional(),
     thinkingDefault: z
       .union([

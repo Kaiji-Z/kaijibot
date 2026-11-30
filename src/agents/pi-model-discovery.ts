@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai";
-import {
-  AuthStorage as EngineAuthStorage,
-  InMemoryAuthStorageBackend,
-} from "../agent-engine/auth-storage.js";
+import { AuthStorage as EngineAuthStorage } from "../agent-engine/auth-storage.js";
 import type { AuthStorageLike } from "../agent-engine/auth-storage.js";
 import { ModelRegistry as EngineModelRegistry } from "../agent-engine/model-registry.js";
 import type { ModelRegistryLike } from "../agent-engine/model-registry.js";
@@ -23,27 +20,9 @@ import { resolveProviderEnvApiKeyCandidates } from "./model-auth-env-vars.js";
 import { resolveEnvApiKey } from "./model-auth-env.js";
 import { resolvePiCredentialMapFromStore, type PiCredentialMap } from "./pi-auth-credentials.js";
 
-// The engine's classes (`src/agent-engine/`) are what discovery builds. pi's
-// own classes still serve pi's loop: the runner passes them in
-// (`src/agents/pi-embedded-runner/pi-model-access-bridge.ts`).
+// The engine's classes (`src/agent-engine/`) are what discovery builds.
 export { EngineAuthStorage as AuthStorage, EngineModelRegistry as ModelRegistry };
 export type { AuthStorageLike, ModelRegistryLike };
-
-/**
- * The static factories an auth storage class offers. Both the engine's class
- * and pi's fit; a class with none of them is constructed with the file path.
- */
-export type AuthStorageClassLike = {
-  inMemory?(data?: PiCredentialMap): AuthStorageLike;
-  fromStorage?(storage: unknown): AuthStorageLike;
-  create?(path: string): AuthStorageLike;
-};
-
-/** A model registry class: `create` when it has one, else its constructor. */
-export type ModelRegistryClassLike = {
-  create?(authStorage: AuthStorageLike, modelsJsonPath: string): ModelRegistryLike;
-  new (authStorage: AuthStorageLike, modelsJsonPath: string): ModelRegistryLike;
-};
 
 export function normalizeDiscoveredPiModel<T>(value: T, agentDir: string): T {
   if (!isRecord(value)) {
@@ -91,25 +70,11 @@ export function normalizeDiscoveredPiModel<T>(value: T, agentDir: string): T {
   return normalizeModelCompat(transportNormalized as Model<Api>) as T;
 }
 
-function instantiateModelRegistry(
-  registryClass: ModelRegistryClassLike,
-  authStorage: AuthStorageLike,
-  modelsJsonPath: string,
-): ModelRegistryLike {
-  if (typeof registryClass.create === "function") {
-    return registryClass.create(authStorage, modelsJsonPath);
-  }
-  return new registryClass(authStorage, modelsJsonPath);
-}
-
 /** The registry with KaijiBot's provider plugins applied to every model it hands out. */
 function createKaijiBotModelRegistry(
-  registryClass: ModelRegistryClassLike,
-  authStorage: AuthStorageLike,
-  modelsJsonPath: string,
+  registry: ModelRegistryLike,
   agentDir: string,
 ): ModelRegistryLike {
-  const registry = instantiateModelRegistry(registryClass, authStorage, modelsJsonPath);
   const getAll = registry.getAll.bind(registry);
   const getAvailable = registry.getAvailable.bind(registry);
   const find = registry.find.bind(registry);
@@ -167,43 +132,6 @@ export function scrubLegacyStaticAuthJsonEntriesForDiscovery(pathname: string): 
   fs.chmodSync(pathname, 0o600);
 }
 
-function createAuthStorage(
-  AuthStorageClass: AuthStorageClassLike | (new (path: string) => AuthStorageLike),
-  path: string,
-  creds: PiCredentialMap,
-): AuthStorageLike {
-  const factory = AuthStorageClass as AuthStorageClassLike & {
-    new (path: string): AuthStorageLike;
-  };
-  if (typeof factory.inMemory === "function") {
-    return factory.inMemory(creds);
-  }
-  if (typeof factory.fromStorage === "function") {
-    const backend = new InMemoryAuthStorageBackend();
-    backend.withLock(() => ({
-      result: undefined,
-      next: JSON.stringify(creds, null, 2),
-    }));
-    return factory.fromStorage(backend);
-  }
-  // A class without the statics is constructed with the file path; the real
-  // classes are never, they have `inMemory` or `create`.
-  const withRuntimeOverride = (
-    typeof factory.create === "function" ? factory.create(path) : new factory(path)
-  ) as AuthStorageLike & { setRuntimeApiKey?: (provider: string, apiKey: string) => void }; // pragma: allowlist secret
-  if (typeof withRuntimeOverride.setRuntimeApiKey === "function") {
-    // pragma: allowlist secret
-    for (const [provider, credential] of Object.entries(creds)) {
-      if (credential.type === "api_key") {
-        withRuntimeOverride.setRuntimeApiKey(provider, credential.key);
-        continue;
-      }
-      withRuntimeOverride.setRuntimeApiKey(provider, credential.access);
-    }
-  }
-  return withRuntimeOverride;
-}
-
 export function addEnvBackedPiCredentials(
   credentials: PiCredentialMap,
   env: NodeJS.ProcessEnv = process.env,
@@ -255,33 +183,18 @@ export function resolvePiCredentialsForDiscovery(agentDir: string): PiCredential
   return credentials;
 }
 
-/**
- * The auth storage discovery reads credentials through: the credential map as
- * an in-memory storage, built from the engine's class unless a loop hands in
- * its own.
- */
-export function discoverAuthStorage(
-  agentDir: string,
-  authStorageClass:
-    | AuthStorageClassLike
-    | (new (path: string) => AuthStorageLike) = EngineAuthStorage,
-): AuthStorageLike {
+/** The auth storage discovery reads credentials through: the credential map, in memory. */
+export function discoverAuthStorage(agentDir: string): AuthStorageLike {
   const credentials = resolvePiCredentialsForDiscovery(agentDir);
   const authPath = path.join(agentDir, "auth.json");
   scrubLegacyStaticAuthJsonEntriesForDiscovery(authPath);
-  return createAuthStorage(authStorageClass, authPath, credentials);
+  return EngineAuthStorage.inMemory(credentials);
 }
 
 /** The models of `<agentDir>/models.json` and pi-ai, with KaijiBot's provider plugins applied. */
-export function discoverModels(
-  authStorage: AuthStorageLike,
-  agentDir: string,
-  registryClass: ModelRegistryClassLike = EngineModelRegistry,
-): ModelRegistryLike {
+export function discoverModels(authStorage: AuthStorageLike, agentDir: string): ModelRegistryLike {
   return createKaijiBotModelRegistry(
-    registryClass,
-    authStorage,
-    path.join(agentDir, "models.json"),
+    EngineModelRegistry.create(authStorage, path.join(agentDir, "models.json")),
     agentDir,
   );
 }

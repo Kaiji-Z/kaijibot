@@ -12,33 +12,15 @@ import {
   wireMessages,
   wireRoles,
 } from "./artifacts.js";
-import {
-  PARITY_DEFAULT_ALLOWED_TOOLS,
-  PARITY_SESSION_ID,
-  type EngineKind,
-  type ScenarioArtifacts,
-} from "./run-scenario.js";
+import { PARITY_SESSION_ID, type ScenarioArtifacts } from "./run-scenario.js";
 import { SUMMARY_REPLY } from "./scenarios.js";
 
 /**
- * Where the in-house loop (milestone 1) deliberately differs from pi, as
- * expectations. Every other scenario asserts the same artifacts for both
- * engines; the cross-engine block of `engine-parity.test.ts` compares the two
- * runs directly.
- *
- * The differences and their causes:
- *
- * 1. Tools. pi activates its own default built-ins next to whatever the runner
- *    passes, so `bash`, `edit` and `write` are offered and `bash` is pi's own
- *    (findings list, F1). The native loop runs exactly the tools it is given.
- * 2. The configured compaction reserve (F14). pi's resource loader reloads the
- *    settings right after KaijiBot applied `agents.defaults.compaction` to them,
- *    so the precheck and pi's own compaction always run on pi's default 16384.
- *    The native loop loads no pi resources and the configured value survives,
- *    so the same scenario can compact on one engine and not on the other.
- * 3. Session files without an assistant message (F2). pi creates the file
- *    exclusively and fails with `EEXIST` once the runner emptied it; such a
- *    session can never be written. The native store replaces the empty file.
+ * Expectations of the scenarios whose outcome depends on the loop itself:
+ * what a refused turn leaves behind, what the configured compaction reserve
+ * does, and what a session file the runner did not write itself does to the
+ * next turn. The other scenarios assert their artifacts in
+ * `engine-parity.test.ts` directly.
  */
 
 export const CONTEXT_OVERFLOW_TEXT =
@@ -48,19 +30,6 @@ export const PREEMPTIVE_OVERFLOW_ERROR_TEXT =
   "Context overflow: prompt too large for the model (precheck).";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-
-/** Tools a default scenario offers on the wire (difference 1). */
-export function defaultToolNames(engine: EngineKind): string[] {
-  return engine === "pi" ? ["read", "bash", "edit", "write"] : [...PARITY_DEFAULT_ALLOWED_TOOLS];
-}
-
-/**
- * The reserve the overflow precheck ran on (difference 2): pi's default, or
- * the configured one on the native loop.
- */
-export function precheckReserveTokens(engine: EngineKind, configuredReserveTokens: number): number {
-  return engine === "pi" ? 16_384 : configuredReserveTokens;
-}
 
 /** What is left for the prompt once the reserve is taken from the window. */
 export function precheckBudget(contextWindowTokens: number, reserveTokens: number): number {
@@ -162,25 +131,25 @@ export function expectEngineOwnHeader(artifacts: ScenarioArtifacts): void {
 }
 
 /**
- * The entry the engine writes when S10c's first turn ends on the native loop:
- * the question was the prefix of a split turn, so it was summarized into the
- * turn-context section of a summary that has no prior history.
+ * The entry the engine writes when S10c's first turn ends: the question was
+ * the prefix of a split turn, so it was summarized into the turn-context
+ * section of a summary that has no prior history.
  */
 const S10C_SPLIT_TURN_SUMMARY = `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${SUMMARY_REPLY}`;
 
 /**
- * S10c on the native loop: the configured reserve of 24000 reaches both the
- * engine's own check and the precheck (difference 2), which leaves 8000 of a
- * 32000 window. The first reply reports 12000 tokens, so the engine compacts
- * when its turn ends: the question is summarized as the prefix of a split turn
- * and the long reply is kept whole, because a single message cannot be cut. The
- * next prompt is still over the budget. The runner compacts three more times
- * without removing anything, then refuses the turn.
+ * S10c: the configured reserve of 24000 reaches both the engine's own check
+ * and the precheck, which leaves 8000 of a 32000 window. The first reply
+ * reports 12000 tokens, so the engine compacts when its turn ends: the
+ * question is summarized as the prefix of a split turn and the long reply is
+ * kept whole, because a single message cannot be cut. The next prompt is still
+ * over the budget. The runner compacts three more times without removing
+ * anything, then refuses the turn.
  */
 export function expectNativeRefusedAfterThreeCompactionAttempts(
   artifacts: ScenarioArtifacts,
 ): void {
-  const reserveTokens = precheckReserveTokens("native", 24_000);
+  const reserveTokens = 24_000;
   const summaryRequests = artifacts.turns[1]?.requests ?? [];
 
   expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([2, 3]);
@@ -256,14 +225,13 @@ export function expectNativeRefusedAfterThreeCompactionAttempts(
   expect(sessionMessages(artifacts).map((message) => message.role)).toEqual(["user", "assistant"]);
   expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/EEXIST/u));
 
-  // The refused turn made no model call of its own and reports no usage at all
-  // (the same turn on pi counts the previous turn's usage again, F15).
+  // The refused turn made no model call of its own and reports no usage at all.
   expect(
     asRecord(asRecord(asRecord(artifacts.turns[1]?.result).meta).agentMeta).usage,
   ).toBeUndefined();
 }
 
-/** A turn answered normally and persisted (no F2 on the native loop). */
+/** A turn answered normally and persisted. */
 function expectTurnPersisted(
   artifacts: ScenarioArtifacts,
   turnIndex: number,
@@ -287,11 +255,11 @@ function expectNoPersistFailure(artifacts: ScenarioArtifacts): void {
   expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/EEXIST/u));
 }
 
-/** S10e on the native loop: the session is usable again after a refused turn. */
+/** S10e: the session is usable again after a refused turn. */
 export function expectNativeSessionRecoversAfterRefusal(artifacts: ScenarioArtifacts): void {
   expectTurnRefusedWithoutHistory(artifacts, 0, {
     contextWindowTokens: 32_000,
-    reserveTokens: precheckReserveTokens("native", 20_000),
+    reserveTokens: 20_000,
   });
   expectTurnPersisted(artifacts, 1, "next question", "unreachable");
   expect(sessionEntryTypes(artifacts)).toEqual([
@@ -311,7 +279,7 @@ export function expectNativeSessionRecoversAfterRefusal(artifacts: ScenarioArtif
   expectNoPersistFailure(artifacts);
 }
 
-/** S11a on the native loop: a header-only session (what `/new` leaves) works. */
+/** S11a: a header-only session (what `/new` leaves) works. */
 export function expectNativeHeaderOnlySessionWorks(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(2);
   expect(replyTexts(artifacts, 0)).toEqual(["First reply"]);
@@ -353,9 +321,9 @@ export function expectNativeHeaderOnlySessionWorks(artifacts: ScenarioArtifacts)
 }
 
 /**
- * S11b on the native loop: the turn is answered and persisted, and the earlier
- * prompt that never got a reply is dropped when the file is reset
- * (`prepareSessionManagerForRun` keeps only the header).
+ * S11b: the turn is answered and persisted, and the earlier prompt that never
+ * got a reply is dropped when the file is reset (`prepareSessionManagerForRun`
+ * keeps only the header).
  */
 export function expectNativeUnansweredPromptIsDropped(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(1);
@@ -379,9 +347,9 @@ export function expectNativeUnansweredPromptIsDropped(artifacts: ScenarioArtifac
 }
 
 /**
- * S11c on the native loop: the turn is answered and persisted. An empty file
- * has no header to adopt, so the session gets a generated id instead of the
- * requested one (the runner only renames sessions whose file did not exist).
+ * S11c: the turn is answered and persisted. An empty file has no header to
+ * adopt, so the session gets a generated id instead of the requested one (the
+ * runner only renames sessions whose file did not exist).
  */
 export function expectNativeEmptyFileSessionWorks(artifacts: ScenarioArtifacts): void {
   expect(artifacts.requests).toHaveLength(1);
@@ -409,9 +377,9 @@ export function expectNativeEmptyFileSessionWorks(artifacts: ScenarioArtifacts):
 }
 
 /**
- * S16 on the native loop: `bash` is neither offered nor executed (difference
- * 1). The call fails with "not found", the file is never written, and the
- * follow-up request is a clean `system, user` pair (F3 for unknown tools).
+ * S16: `bash` is neither offered nor executed. The call fails with "not
+ * found", the file is never written, and the follow-up request is a clean
+ * `system, user` pair.
  */
 export function expectNativeBuiltInBashAbsent(
   artifacts: ScenarioArtifacts,

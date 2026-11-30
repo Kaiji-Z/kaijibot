@@ -3,17 +3,16 @@ import { describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { getCompactionSafeguardRuntime } from "../pi-hooks/compaction-safeguard-runtime.js";
 import compactionSafeguardExtension from "../pi-hooks/compaction-safeguard.js";
-import contextPruningExtension from "../pi-hooks/context-pruning.js";
-import { buildEmbeddedExtensionFactories } from "./extensions.js";
+import { buildCompactionSafeguard } from "./extensions.js";
 
-function buildSafeguardFactories(cfg: KaijiBotConfig) {
+function buildSafeguard(cfg: KaijiBotConfig) {
   const sessionManager: object = {};
   const model = {
     id: "claude-sonnet-4-20250514",
     contextWindow: 200_000,
   } as Model<Api>;
 
-  const factories = buildEmbeddedExtensionFactories({
+  const factory = buildCompactionSafeguard({
     cfg,
     sessionManager,
     provider: "anthropic",
@@ -21,20 +20,34 @@ function buildSafeguardFactories(cfg: KaijiBotConfig) {
     model,
   });
 
-  return { factories, sessionManager };
+  return { factory, sessionManager };
 }
 
 function expectSafeguardRuntime(
   cfg: KaijiBotConfig,
   expectedRuntime: { qualityGuardEnabled: boolean; qualityGuardMaxRetries?: number },
 ) {
-  const { factories, sessionManager } = buildSafeguardFactories(cfg);
+  const { factory, sessionManager } = buildSafeguard(cfg);
 
-  expect(factories).toContain(compactionSafeguardExtension);
+  expect(factory).toBe(compactionSafeguardExtension);
   expect(getCompactionSafeguardRuntime(sessionManager)).toMatchObject(expectedRuntime);
 }
 
-describe("buildEmbeddedExtensionFactories", () => {
+describe("buildCompactionSafeguard", () => {
+  it("stays out of a session whose compaction mode is the default", () => {
+    const cfg = {
+      agents: {
+        defaults: {
+          compaction: {
+            mode: "default",
+          },
+        },
+      },
+    } as KaijiBotConfig;
+
+    expect(buildSafeguard(cfg).factory).toBeUndefined();
+  });
+
   it("does not opt safeguard mode into quality-guard retries", () => {
     const cfg = {
       agents: {
@@ -68,25 +81,5 @@ describe("buildEmbeddedExtensionFactories", () => {
       qualityGuardEnabled: true,
       qualityGuardMaxRetries: 2,
     });
-  });
-
-  it("enables cache-ttl pruning for custom anthropic-messages providers", () => {
-    const factories = buildEmbeddedExtensionFactories({
-      cfg: {
-        agents: {
-          defaults: {
-            contextPruning: {
-              mode: "cache-ttl",
-            },
-          },
-        },
-      } as KaijiBotConfig,
-      sessionManager: {},
-      provider: "litellm",
-      modelId: "claude-sonnet-4-6",
-      model: { api: "anthropic-messages", contextWindow: 200_000 } as Model<Api>,
-    });
-
-    expect(factories).toContain(contextPruningExtension);
   });
 });

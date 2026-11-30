@@ -1,6 +1,5 @@
 import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
 import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
-import type { LoopEngine } from "../../../agent-engine/engine-selection.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import type { ThinkLevel } from "../../../auto-reply/thinking.js";
@@ -35,8 +34,6 @@ export type EmbeddedRunAttemptParams = EmbeddedRunAttemptBase & {
   authStorage: AuthStorageLike;
   modelRegistry: ModelRegistryLike;
   thinkLevel: ThinkLevel;
-  /** Which loop runs the turn; pi's unless `agents.defaults.nativeLoop` is set. */
-  engine?: LoopEngine;
   legacyBeforeAgentStartResult?: PluginHookBeforeAgentStartResult;
 };
 

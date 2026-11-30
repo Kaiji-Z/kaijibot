@@ -34,10 +34,9 @@ const TEST_SESSION_KEY = "agent:main:session-1";
 const TEST_WORKSPACE_DIR = "/tmp";
 const TEST_CUSTOM_INSTRUCTIONS = "focus on decisions";
 /**
- * Every compaction of this file runs on KaijiBot's own loop, whose session
- * store opens the session file for real: a directory of this file's own.
+ * The compaction's session store opens the session file for real: a directory
+ * of this file's own.
  */
-const NATIVE_LOOP_CONFIG = { agents: { defaults: { nativeLoop: true } } } as never;
 let testDir = "";
 let testSessionFile = "";
 type SessionHookEvent = {
@@ -78,7 +77,6 @@ function compactionConfig(mode: "await" | "off" | "async") {
   return {
     agents: {
       defaults: {
-        nativeLoop: true,
         compaction: {
           postIndexSync: mode,
         },
@@ -93,7 +91,7 @@ function wrappedCompactionArgs(overrides: Record<string, unknown> = {}) {
     sessionKey: TEST_SESSION_KEY,
     sessionFile: testSessionFile,
     workspaceDir: TEST_WORKSPACE_DIR,
-    config: NATIVE_LOOP_CONFIG,
+    config: {},
     customInstructions: TEST_CUSTOM_INSTRUCTIONS,
     enqueue: async <T>(task: () => Promise<T> | T) => await task(),
     ...overrides,
@@ -785,7 +783,6 @@ describe("compactEmbeddedPiSession hooks (ownsCompaction engine)", () => {
         config: {
           agents: {
             defaults: {
-              nativeLoop: true,
               compaction: {
                 model: "anthropic/claude-opus-4-6",
               },

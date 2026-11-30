@@ -1,7 +1,5 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { AuthStorageLike } from "../../agent-engine/auth-storage.js";
-import { resolveLoopEngine } from "../../agent-engine/engine-selection.js";
-import type { LoopEngine } from "../../agent-engine/engine-selection.js";
 import type { ModelRegistryLike } from "../../agent-engine/model-registry.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
@@ -39,7 +37,6 @@ import {
   sanitizeModelHeaders,
 } from "./model.inline-provider.js";
 import { normalizeResolvedProviderModel } from "./model.provider-normalization.js";
-import { type ModelAccess, resolveModelDiscoveryClasses } from "./pi-model-access-bridge.js";
 
 type ProviderRuntimeHooks = {
   applyProviderResolvedModelCompatWithPlugins?: (
@@ -634,31 +631,24 @@ export function resolveModelWithRegistry(params: {
   return resolveConfiguredFallbackModel(normalizedParams);
 }
 
+/** An auth storage and a model registry, as discovery builds them for a run. */
+type ModelAccess = {
+  authStorage: AuthStorageLike;
+  modelRegistry: ModelRegistryLike;
+};
+
 type ModelAccessOptions = {
   authStorage?: AuthStorageLike;
   modelRegistry?: ModelRegistryLike;
-  /** The loop whose classes build the auth storage and registry; the configured loop unless set. */
-  modelAccessEngine?: LoopEngine;
 };
 
-/**
- * The auth storage and model registry of a run. Ones handed in win; otherwise
- * discovery builds them from the classes of the loop: pi's own on pi's loop,
- * because pi's session runs on pi's instances, the engine's on the native loop.
- */
+/** The auth storage and model registry of a run: ones handed in win, otherwise discovery builds them. */
 function resolveModelAccess(
   agentDir: string,
-  cfg: KaijiBotConfig | undefined,
   options: ModelAccessOptions | undefined,
 ): ModelAccess {
-  const discoveryClasses = resolveModelDiscoveryClasses(
-    options?.modelAccessEngine ?? resolveLoopEngine(cfg),
-  );
-  const authStorage =
-    options?.authStorage ?? discoverAuthStorage(agentDir, discoveryClasses?.authStorage);
-  const modelRegistry =
-    options?.modelRegistry ??
-    discoverModels(authStorage, agentDir, discoveryClasses?.modelRegistry);
+  const authStorage = options?.authStorage ?? discoverAuthStorage(agentDir);
+  const modelRegistry = options?.modelRegistry ?? discoverModels(authStorage, agentDir);
   return { authStorage, modelRegistry };
 }
 
@@ -682,7 +672,7 @@ export function resolveModel(
     model: normalizeStaticProviderModelId(normalizeProviderId(provider), modelId),
   };
   const resolvedAgentDir = agentDir ?? resolveKaijiBotAgentDir();
-  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, cfg, options);
+  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, options);
   const runtimeHooks = resolveRuntimeHooks(options);
   const model = resolveModelWithRegistry({
     provider: normalizedRef.provider,
@@ -730,7 +720,7 @@ export async function resolveModelAsync(
     model: normalizeStaticProviderModelId(normalizeProviderId(provider), modelId),
   };
   const resolvedAgentDir = agentDir ?? resolveKaijiBotAgentDir();
-  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, cfg, options);
+  const { authStorage, modelRegistry } = resolveModelAccess(resolvedAgentDir, options);
   const runtimeHooks = resolveRuntimeHooks(options);
   const explicitModel = resolveExplicitModelWithRegistry({
     provider: normalizedRef.provider,

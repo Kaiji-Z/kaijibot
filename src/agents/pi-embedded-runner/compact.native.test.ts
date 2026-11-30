@@ -10,22 +10,21 @@ import type { AssistantMessage } from "../../agent-engine/types.js";
 import {
   loadCompactHooksHarness,
   nativeCompactionHookMock,
-  piCreateAgentSessionOnNativeLoop,
   resetCompactHooksHarnessMocks,
   resolveEmbeddedAgentStreamFnMock,
   resolveModelMock,
 } from "./compact.hooks.harness.js";
 
 /**
- * The compaction on KaijiBot's own loop (`agents.defaults.nativeLoop`): the
- * session that summarizes is the engine's, seeded from the session file the
- * way a run leaves it. The summary request is answered at the stream-function
- * seam the runner installs on every session.
+ * A requested compaction: the session that summarizes is the engine's, seeded
+ * from the session file the way a run leaves it. The summary request is
+ * answered at the stream-function seam the runner installs on every session.
  */
 
 let compactEmbeddedPiSessionDirect: typeof import("./compact.js").compactEmbeddedPiSessionDirect;
 
-const NATIVE_LOOP_CONFIG = { agents: { defaults: { nativeLoop: true } } } as never;
+/** A config with nothing set: the compaction needs no setting to run. */
+const EMPTY_CONFIG = {} as never;
 /** 400 characters, about 100 tokens: the two messages the compaction keeps. */
 const RECENT_EXCHANGE_TEXT = "recent ".repeat(50);
 const CUSTOM_INSTRUCTIONS = "focus on decisions";
@@ -87,7 +86,7 @@ function compactionParams(sessionFile: string) {
     sessionFile,
     workspaceDir: tmpDir,
     agentDir: tmpDir,
-    config: NATIVE_LOOP_CONFIG,
+    config: EMPTY_CONFIG,
     provider: "openai",
     model: "fake",
     customInstructions: CUSTOM_INSTRUCTIONS,
@@ -126,19 +125,18 @@ afterAll(() => {
   resolveModelMock.mockReset();
 });
 
-describe("compactEmbeddedPiSessionDirect on the native loop", () => {
+describe("compactEmbeddedPiSessionDirect", () => {
   it("summarizes the older exchanges on the engine's session and keeps the recent one", async () => {
     const { sessionFile, recentQuestionId } = seedSessionFile(tmpDir);
     const requests = answerSummaryRequests([{ text: "NATIVE SUMMARY" }]);
 
     const result = await compactEmbeddedPiSessionDirect(compactionParams(sessionFile));
 
-    // Never pi's session; the safeguard is wired as the engine session's hook
-    expect(piCreateAgentSessionOnNativeLoop).not.toHaveBeenCalled();
+    // The safeguard is wired as the engine session's hook
     expect(nativeCompactionHookMock).toHaveBeenCalledTimes(1);
     expect(nativeCompactionHookMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        cfg: NATIVE_LOOP_CONFIG,
+        cfg: EMPTY_CONFIG,
         provider: "openai",
         modelId: "fake",
       }),
@@ -203,7 +201,6 @@ describe("compactEmbeddedPiSessionDirect on the native loop", () => {
       "message",
       "thinking_level_change",
     ]);
-    expect(piCreateAgentSessionOnNativeLoop).not.toHaveBeenCalled();
   });
 
   it("rebuilds the engine session for the retry on a fallback thinking level", async () => {
@@ -225,7 +222,6 @@ describe("compactEmbeddedPiSessionDirect on the native loop", () => {
       },
     });
     expect(nativeCompactionHookMock).toHaveBeenCalledTimes(2);
-    expect(piCreateAgentSessionOnNativeLoop).not.toHaveBeenCalled();
   });
 
   it("compacts an empty conversation when nothing precedes what it keeps", async () => {
@@ -277,6 +273,5 @@ describe("compactEmbeddedPiSessionDirect on the native loop", () => {
     expect(reopened.buildSessionContext().messages.map((message) => message.role)).toEqual([
       "compactionSummary",
     ]);
-    expect(piCreateAgentSessionOnNativeLoop).not.toHaveBeenCalled();
   });
 });

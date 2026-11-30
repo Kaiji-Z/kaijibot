@@ -11,7 +11,7 @@ import {
   registerCompactionProvider,
 } from "../../plugins/compaction-provider.js";
 import * as compactionModule from "../compaction.js";
-import { buildEmbeddedExtensionFactories } from "../pi-embedded-runner/extensions.js";
+import { buildCompactionSafeguard } from "../pi-embedded-runner/extensions.js";
 import { castAgentMessage } from "../test-helpers/agent-message-fixtures.js";
 import {
   consumeCompactionSafeguardCancelReason,
@@ -581,7 +581,7 @@ describe("compaction-safeguard runtime registry", () => {
 
   it("wires oversized safeguard runtime values when config validation is bypassed", () => {
     const sessionManager = {} as unknown as Parameters<
-      typeof buildEmbeddedExtensionFactories
+      typeof buildCompactionSafeguard
     >[0]["sessionManager"];
     const cfg = {
       agents: {
@@ -595,14 +595,14 @@ describe("compaction-safeguard runtime registry", () => {
       },
     } as KaijiBotConfig;
 
-    buildEmbeddedExtensionFactories({
+    buildCompactionSafeguard({
       cfg,
       sessionManager,
       provider: "anthropic",
       modelId: "claude-3-opus",
       model: {
         contextWindow: 200_000,
-      } as Parameters<typeof buildEmbeddedExtensionFactories>[0]["model"],
+      } as Parameters<typeof buildCompactionSafeguard>[0]["model"],
     });
 
     const runtime = getCompactionSafeguardRuntime(sessionManager);

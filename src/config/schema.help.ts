@@ -1172,7 +1172,7 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.embeddedPi.projectSettingsPolicy":
     'How embedded Pi handles workspace-local `.pi/config/settings.json`: "sanitize" (default) strips shellPath/shellCommandPrefix, "ignore" disables project settings entirely, and "trusted" applies project settings as-is.',
   "agents.defaults.nativeLoop":
-    "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
+    "Deprecated and ignored: KaijiBot's own loop (src/agent-engine) is the only agent loop; pi's, which this flag selected, has been removed. Remove it from your kaijibot.json.",
   "agents.defaults.humanDelay.mode": 'Delay style for block replies ("off", "natural", "custom").',
   "agents.defaults.humanDelay.minMs": "Minimum delay in ms for custom humanDelay (default: 800).",
   "agents.defaults.humanDelay.maxMs": "Maximum delay in ms for custom humanDelay (default: 2500).",
@@ -1787,7 +1787,7 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.backgroundBatch":
     "Route background LLM pipelines (memory consolidation, correction extraction) through the provider Batch API for ~50% cost discount. Default: false.",
   "agents.defaults.contextPruning.mode":
-    'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL).',
+    'Context pruning mode: "off" (disabled) or "cache-ttl" (prune old tool results based on TTL). Not in effect yet: pruning ran on pi\'s agent loop, which is gone, and has not been ported to KaijiBot\'s own loop; the settings are accepted and kept but change nothing.',
   "agents.defaults.contextPruning.ttl":
     "TTL duration for cache-ttl pruning mode (e.g. '30m', '2h'). Tool results older than this are pruned from context.",
   "agents.defaults.contextPruning.keepLastAssistants":

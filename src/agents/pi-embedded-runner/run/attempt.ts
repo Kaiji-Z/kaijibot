@@ -1,14 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
-import {
-  createAgentSession,
-  DefaultResourceLoader,
-  SessionManager,
-  type SettingsManager as PiSettingsManager,
-} from "@earendil-works/pi-coding-agent";
-import { SessionManager as EngineSessionManager } from "../../../agent-engine/session-store.js";
+import { SessionManager } from "../../../agent-engine/session-store.js";
 import { createEngineSession } from "../../../agent-engine/session.js";
-import type { SettingsManager } from "../../../agent-engine/settings.js";
 import type { LoopSession, AgentMessage } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
@@ -116,15 +109,11 @@ import { isRunnerAbortError } from "../abort.js";
 import { isCacheTtlEligibleProvider, readLastCacheTtlTimestamp } from "../cache-ttl.js";
 import { resolveCompactionTimeoutMs } from "../compaction-safety-timeout.js";
 import { runContextEngineMaintenance } from "../context-engine-maintenance.js";
-import { buildEmbeddedExtensionFactories } from "../extensions.js";
 import { applyExtraParamsToAgent, resolveAgentTransportOverride } from "../extra-params.js";
 import { prepareGooglePromptCacheStreamFn } from "../google-prompt-cache.js";
 import { getDmHistoryLimitFromSessionKey, limitHistoryTurns } from "../history.js";
 import { log } from "../logger.js";
 import { buildEmbeddedMessageActionDiscoveryInput } from "../message-action-discovery-input.js";
-import { asPiModelAccess } from "../pi-model-access-bridge.js";
-import { asPiSessionStore } from "../pi-session-store-bridge.js";
-import { createPiSettingsManager } from "../pi-settings-bridge.js";
 import {
   collectPromptCacheToolNames,
   beginPromptCacheObservation,
@@ -163,7 +152,7 @@ import {
   logProviderToolSchemaDiagnostics,
   normalizeProviderToolSchemas,
 } from "../tool-schema-runtime.js";
-import { splitSdkTools, resolveSessionToolsParam } from "../tool-split.js";
+import { splitSdkTools } from "../tool-split.js";
 import { mapThinkingLevel } from "../utils.js";
 import { flushPendingToolResultsAfterIdle } from "../wait-for-idle-before-flush.js";
 import {
@@ -812,9 +801,6 @@ export async function runEmbeddedAttempt(
     let sessionManager: GuardedSessionManager | undefined;
     let session: LoopSession | undefined;
     let removeToolResultContextGuard: (() => void) | undefined;
-    // KaijiBot's own loop instead of pi's (`agents.defaults.nativeLoop`).
-    const nativeLoop = params.engine === "native";
-    const SessionStoreManager = nativeLoop ? EngineSessionManager : SessionManager;
     try {
       const transcriptPolicy = resolveTranscriptPolicy({
         modelApi: params.model?.api,
@@ -827,7 +813,7 @@ export async function runEmbeddedAttempt(
       });
 
       if (params.transient) {
-        sessionManager = guardSessionManager(SessionStoreManager.inMemory(), {
+        sessionManager = guardSessionManager(SessionManager.inMemory(), {
           agentId: sessionAgentId,
           sessionKey: params.sessionKey,
           inputProvenance: params.inputProvenance,
@@ -845,7 +831,7 @@ export async function runEmbeddedAttempt(
           .catch(() => false);
 
         await prewarmSessionFile(params.sessionFile);
-        sessionManager = guardSessionManager(SessionStoreManager.open(params.sessionFile), {
+        sessionManager = guardSessionManager(SessionManager.open(params.sessionFile), {
           agentId: sessionAgentId,
           sessionKey: params.sessionKey,
           inputProvenance: params.inputProvenance,
@@ -888,58 +874,20 @@ export async function runEmbeddedAttempt(
         });
       }
 
-      const preparedSettings = createPreparedEmbeddedPiSettingsManager({
+      const { settingsManager } = createPreparedEmbeddedPiSettingsManager({
         cwd: effectiveWorkspace,
         agentDir,
         cfg: params.config,
       });
-      // pi's session reads pi's own settings manager; the native loop reads the
-      // engine's. Both are built from the same settings files or snapshot.
-      let piSettingsManager: PiSettingsManager | undefined;
-      const usePiSettingsManager = (): PiSettingsManager => {
-        piSettingsManager ??= createPiSettingsManager({
-          source: preparedSettings.source,
-          cfg: params.config,
-        });
-        return piSettingsManager;
-      };
-      const settingsManager: SettingsManager | PiSettingsManager = nativeLoop
-        ? preparedSettings.settingsManager
-        : usePiSettingsManager();
       applyPiAutoCompactionGuard({
         settingsManager,
         contextEngineInfo: params.contextEngine?.info,
       });
 
-      // pi extensions run only inside pi's session: on pi the resource loader
-      // loads the compaction safeguard and the context pruning. The native loop
-      // runs the safeguard as its compaction hook (below) and has no pruning.
-      let resourceLoader: DefaultResourceLoader | undefined;
-      if (!nativeLoop) {
-        const extensionFactories = buildEmbeddedExtensionFactories({
-          cfg: params.config,
-          sessionManager: asPiSessionStore(sessionManager),
-          provider: params.provider,
-          modelId: params.modelId,
-          model: params.model,
-        });
-        // Only create an explicit resource loader when there are extension factories
-        // to register; otherwise let createAgentSession use its built-in default.
-        if (extensionFactories.length > 0) {
-          resourceLoader = new DefaultResourceLoader({
-            cwd: resolvedWorkspace,
-            agentDir,
-            settingsManager: usePiSettingsManager(),
-            extensionFactories,
-          });
-          await resourceLoader.reload();
-        }
-      }
-
       // Get hook runner early so it's available when creating tools
       const hookRunner = getGlobalHookRunner();
 
-      const { builtInTools, customTools } = splitSdkTools({
+      const { customTools } = splitSdkTools({
         tools: effectiveTools,
         sandboxEnabled: !!sandbox?.enabled,
       });
@@ -968,57 +916,36 @@ export async function runEmbeddedAttempt(
 
       const allCustomTools = [...customTools, ...clientToolDefs];
 
-      if (nativeLoop) {
-        const { settingsManager: engineSettingsManager } = preparedSettings;
-        session = createEngineSession({
-          model: params.model,
-          thinkingLevel: mapThinkingLevel(params.thinkLevel),
-          tools: resolveNativeSessionTools(allCustomTools),
+      const createdSession = createEngineSession({
+        model: params.model,
+        thinkingLevel: mapThinkingLevel(params.thinkLevel),
+        tools: resolveNativeSessionTools(allCustomTools),
+        sessionManager,
+        streamFn: createNativeSessionStreamFn({
+          modelRegistry: params.modelRegistry,
+          settingsManager,
+        }),
+        compactionSettings: () => settingsManager.getCompactionSettings(),
+        compactionAuth: createNativeCompactionAuth(params.modelRegistry),
+        beforeCompact: createNativeCompactionHook({
+          cfg: params.config,
           sessionManager,
-          streamFn: createNativeSessionStreamFn({
-            modelRegistry: params.modelRegistry,
-            settingsManager: engineSettingsManager,
-          }),
-          compactionSettings: () => engineSettingsManager.getCompactionSettings(),
-          compactionAuth: createNativeCompactionAuth(params.modelRegistry),
-          beforeCompact: createNativeCompactionHook({
-            cfg: params.config,
-            sessionManager,
-            provider: params.provider,
-            modelId: params.modelId,
-            model: params.model,
-            modelRegistry: params.modelRegistry,
-          }),
-          convertToLlm: createNativeConvertToLlm(engineSettingsManager),
-          retry: engineSettingsManager.getRetrySettings(),
-          steeringMode: engineSettingsManager.getSteeringMode(),
-          followUpMode: engineSettingsManager.getFollowUpMode(),
-          transport: engineSettingsManager.getTransport(),
-          thinkingBudgets: engineSettingsManager.getThinkingBudgets(),
-          maxRetryDelayMs: engineSettingsManager.getProviderRetrySettings().maxRetryDelayMs,
-        });
-      } else {
-        // pi's session takes pi's own auth storage and registry, which `resolveModel` built on this loop
-        const piModelAccess = asPiModelAccess(params);
-        ({ session } = await createAgentSession({
-          cwd: resolvedWorkspace,
-          agentDir,
-          authStorage: piModelAccess.authStorage,
-          modelRegistry: piModelAccess.modelRegistry,
+          provider: params.provider,
+          modelId: params.modelId,
           model: params.model,
-          thinkingLevel: mapThinkingLevel(params.thinkLevel),
-          tools: resolveSessionToolsParam(builtInTools),
-          customTools: allCustomTools,
-          sessionManager: asPiSessionStore(sessionManager),
-          settingsManager: usePiSettingsManager(),
-          resourceLoader,
-        }));
-      }
-      applySystemPromptOverrideToSession(session, systemPromptText);
-      if (!session) {
-        throw new Error("Embedded agent session missing");
-      }
-      const activeSession = session;
+          modelRegistry: params.modelRegistry,
+        }),
+        convertToLlm: createNativeConvertToLlm(settingsManager),
+        retry: settingsManager.getRetrySettings(),
+        steeringMode: settingsManager.getSteeringMode(),
+        followUpMode: settingsManager.getFollowUpMode(),
+        transport: settingsManager.getTransport(),
+        thinkingBudgets: settingsManager.getThinkingBudgets(),
+        maxRetryDelayMs: settingsManager.getProviderRetrySettings().maxRetryDelayMs,
+      });
+      session = createdSession;
+      applySystemPromptOverrideToSession(createdSession, systemPromptText);
+      const activeSession = createdSession;
       abortSessionForYield = () => {
         yieldAbortSettled = Promise.resolve(activeSession.abort());
       };
@@ -1137,10 +1064,9 @@ export async function runEmbeddedAttempt(
       }
 
       const cacheObservabilityEnabled = Boolean(cacheTrace) || log.isEnabled("debug");
-      const promptCacheToolNames = collectPromptCacheToolNames([
-        ...builtInTools,
-        ...allCustomTools,
-      ] as Array<{ name?: string }>);
+      const promptCacheToolNames = collectPromptCacheToolNames(
+        allCustomTools as Array<{ name?: string }>,
+      );
       let promptCacheChangesForTurn: PromptCacheChange[] | null = null;
 
       if (cacheTrace) {

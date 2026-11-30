@@ -44,14 +44,8 @@ type SessionManagerMocks = {
 };
 type AttemptSpawnWorkspaceHoisted = {
   spawnSubagentDirectMock: UnknownMock;
-  createAgentSessionMock: UnknownMock;
-  /** `createEngineSession` of the engine: what the attempt calls on KaijiBot's own loop. */
+  /** `createEngineSession` of the engine: what the attempt calls to build its session. */
   createEngineSessionMock: UnknownMock;
-  /** Every `new DefaultResourceLoader(…)` the runner performs, with its arguments. */
-  defaultResourceLoaderConstructorMock: UnknownMock;
-  /** What KaijiBot's extension registry hands the pi loop; none unless a test says otherwise. */
-  buildEmbeddedExtensionFactoriesMock: UnknownMock;
-  sessionManagerOpenMock: UnknownMock;
   resolveSandboxContextMock: UnknownMock;
   subscribeEmbeddedPiSessionMock: Mock<SubscribeEmbeddedPiSessionFn>;
   acquireSessionWriteLockMock: Mock<AcquireSessionWriteLockFn>;
@@ -68,18 +62,13 @@ type AttemptSpawnWorkspaceHoisted = {
     (sessionKey: string | undefined, config: unknown) => number | undefined
   >;
   limitHistoryTurnsMock: Mock<<T>(messages: T, limit: number | undefined) => T>;
-  /** The pi `SessionManager` the mock below exports; `sessionManager` is its shared instance. */
-  piSessionManager: new () => SessionManagerMocks;
+  /** The session store the attempt's calls are answered by; the guard wrapper hands it out. */
   sessionManager: SessionManagerMocks;
 };
 
 const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   const spawnSubagentDirectMock = vi.fn();
-  const createAgentSessionMock = vi.fn();
   const createEngineSessionMock = vi.fn();
-  const defaultResourceLoaderConstructorMock = vi.fn();
-  const buildEmbeddedExtensionFactoriesMock = vi.fn((): unknown[] => []);
-  const sessionManagerOpenMock = vi.fn();
   const resolveSandboxContextMock = vi.fn();
   const installToolResultContextGuardMock = vi.fn(() => () => {});
   const flushPendingToolResultsAfterIdleMock = vi.fn(async () => {});
@@ -125,24 +114,18 @@ const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
   const limitHistoryTurnsMock = vi.fn<<T>(messages: T, limit: number | undefined) => T>(
     (messages) => messages,
   );
-  // The pi loop accepts only pi's own `SessionManager` class as its session
-  // store, so the shared instance has to be of the class the mock exports.
-  class PiSessionManager {
-    getLeafEntry = vi.fn(() => null);
-    branch = vi.fn();
-    resetLeaf = vi.fn();
-    buildSessionContext = vi.fn<() => { messages: AgentMessage[] }>(() => ({ messages: [] }));
-    appendCustomEntry = vi.fn();
-    flushPendingToolResults = vi.fn();
-    clearPendingToolResults = vi.fn();
-  }
+  const sessionManager: SessionManagerMocks = {
+    getLeafEntry: vi.fn(() => null),
+    branch: vi.fn(),
+    resetLeaf: vi.fn(),
+    buildSessionContext: vi.fn<() => { messages: AgentMessage[] }>(() => ({ messages: [] })),
+    appendCustomEntry: vi.fn(),
+    flushPendingToolResults: vi.fn(),
+    clearPendingToolResults: vi.fn(),
+  };
   return {
     spawnSubagentDirectMock,
-    createAgentSessionMock,
     createEngineSessionMock,
-    defaultResourceLoaderConstructorMock,
-    buildEmbeddedExtensionFactoriesMock,
-    sessionManagerOpenMock,
     resolveSandboxContextMock,
     subscribeEmbeddedPiSessionMock,
     acquireSessionWriteLockMock,
@@ -157,8 +140,7 @@ const hoisted = vi.hoisted((): AttemptSpawnWorkspaceHoisted => {
     runContextEngineMaintenanceMock,
     getDmHistoryLimitFromSessionKeyMock,
     limitHistoryTurnsMock,
-    piSessionManager: PiSessionManager,
-    sessionManager: new PiSessionManager(),
+    sessionManager,
   };
 });
 
@@ -166,35 +148,8 @@ export function getHoisted(): AttemptSpawnWorkspaceHoisted {
   return hoisted;
 }
 
-vi.mock("@earendil-works/pi-coding-agent", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-coding-agent")>(
-    "@earendil-works/pi-coding-agent",
-  );
-  class AuthStorage {}
-  class DefaultResourceLoader {
-    constructor(...args: unknown[]) {
-      hoisted.defaultResourceLoaderConstructorMock(...args);
-    }
-    async reload() {}
-  }
-  class ModelRegistry {}
-
-  return {
-    ...actual,
-    AuthStorage,
-    createAgentSession: (...args: unknown[]) => hoisted.createAgentSessionMock(...args),
-    DefaultResourceLoader,
-    estimateTokens: () => 0,
-    generateSummary: async () => "",
-    ModelRegistry,
-    SessionManager: Object.assign(hoisted.piSessionManager, {
-      open: (...args: unknown[]) => hoisted.sessionManagerOpenMock(...args),
-    }),
-  };
-});
-
-// The seam of KaijiBot's own loop: the attempt builds its session here and
-// hands it everything it resolved, so the fake below stands in for the session.
+// The seam of the loop: the attempt builds its session here and hands it
+// everything it resolved, so the fake below stands in for the session.
 vi.mock("../../../agent-engine/session.js", () => ({
   createEngineSession: (...args: unknown[]) => hoisted.createEngineSessionMock(...args),
 }));
@@ -265,9 +220,9 @@ vi.mock("../../docs-path.js", () => ({
   resolveKaijiBotDocsPath: async () => undefined,
 }));
 
-// The engine's real settings manager over a snapshot, so whichever loop the
-// attempt runs finds every getter it asks for; the two compaction numbers the
-// tests were written against are kept.
+// The engine's real settings manager over a snapshot, so the attempt finds
+// every getter it asks for; the two compaction numbers the tests were written
+// against are kept.
 vi.mock("../../pi-project-settings.js", async () => {
   const { SettingsManager } = await import("../../../agent-engine/settings.js");
   return {
@@ -280,32 +235,9 @@ vi.mock("../../pi-project-settings.js", async () => {
   };
 });
 
-// pi's own settings manager, which the pi path builds from the prepared source
-vi.mock("../pi-settings-bridge.js", () => ({
-  createPiSettingsManager: () => ({
-    getCompactionReserveTokens: () => 0,
-    getCompactionKeepRecentTokens: () => 40_000,
-    getGlobalSettings: () => ({}),
-    getProjectSettings: () => ({}),
-    applyOverrides: () => {},
-    setCompactionEnabled: () => {},
-  }),
-}));
-
 vi.mock("../../pi-settings.js", () => ({
   applyPiAutoCompactionGuard: () => {},
 }));
-
-// The compaction safeguard stays real — the native loop builds it as its own
-// compaction hook. Only the registry the pi loop reads is a knob of the test.
-vi.mock("../extensions.js", async () => {
-  const actual = await vi.importActual<typeof import("../extensions.js")>("../extensions.js");
-  return {
-    ...actual,
-    buildEmbeddedExtensionFactories: (...args: unknown[]) =>
-      hoisted.buildEmbeddedExtensionFactoriesMock(...args),
-  };
-});
 
 vi.mock("../replay-history.js", () => ({
   sanitizeSessionHistory: async ({ messages }: { messages: unknown[] }) => messages,
@@ -751,11 +683,7 @@ export function resetEmbeddedAttemptHarness(
       runId: "run-child",
     });
   }
-  hoisted.createAgentSessionMock.mockReset();
   hoisted.createEngineSessionMock.mockReset();
-  hoisted.defaultResourceLoaderConstructorMock.mockReset();
-  hoisted.buildEmbeddedExtensionFactoriesMock.mockReset().mockReturnValue([]);
-  hoisted.sessionManagerOpenMock.mockReset().mockReturnValue(hoisted.sessionManager);
   hoisted.resolveSandboxContextMock.mockReset();
   hoisted.subscribeEmbeddedPiSessionMock
     .mockReset()
@@ -965,13 +893,6 @@ export async function createContextEngineAttemptRunner(params: {
     .mockReset()
     .mockReturnValue({ messages: seedMessages });
 
-  hoisted.createAgentSessionMock.mockImplementation(async () => ({
-    session: createDefaultEmbeddedSession({
-      initialMessages: seedMessages,
-      prompt: params.sessionPrompt,
-    }),
-  }));
-  // The native loop's session is what `createEngineSession` returns itself.
   hoisted.createEngineSessionMock.mockImplementation(() =>
     createDefaultEmbeddedSession({
       initialMessages: seedMessages,
@@ -987,9 +908,7 @@ export async function createContextEngineAttemptRunner(params: {
     sessionFile,
     workspaceDir,
     agentDir,
-    // These tests are about the runner around the session: it runs KaijiBot's
-    // own loop unless an override names the other one.
-    config: { agents: { defaults: { nativeLoop: true } } },
+    config: {},
     prompt: "hello",
     timeoutMs: 10_000,
     runId: "run-context-engine-forwarding",

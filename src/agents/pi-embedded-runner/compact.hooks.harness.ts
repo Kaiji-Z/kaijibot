@@ -2,12 +2,10 @@ import { vi, type Mock } from "vitest";
 import { SettingsManager as EngineSettingsManager } from "../../agent-engine/settings.js";
 
 /**
- * The compaction the way KaijiBot's own loop runs it: the session is the
- * engine's (`createEngineSession`, not mocked), the settings are the engine's,
- * the store is the real one behind the real guard, and the compaction
- * safeguard is a stand-in wired as the session's hook. pi's session path must
- * not be reached: every test of this harness runs on KaijiBot's own loop, and
- * the mocks of pi's package below throw when it is.
+ * The compaction the way KaijiBot's loop runs it: the session is the engine's
+ * (`createEngineSession`, not mocked), the settings are the engine's, the store
+ * is the real one behind the real guard, and the compaction safeguard is a
+ * stand-in wired as the session's hook.
  */
 
 /** The engine settings of the harness: short enough that a history is cut. */
@@ -15,10 +13,6 @@ export const NATIVE_COMPACTION_SETTINGS = {
   compaction: { enabled: true, reserveTokens: 16384, keepRecentTokens: 150 },
 };
 
-/** pi's session builder: reached only when a compaction leaves KaijiBot's own loop. */
-export const piCreateAgentSessionOnNativeLoop = vi.fn(async () => {
-  throw new Error("pi's session was created on the native loop");
-});
 /** Stands in for the compaction safeguard, which runs as the engine session's hook. */
 export const nativeCompactionHookMock: Mock<(params?: unknown) => undefined> = vi.fn(
   () => undefined,
@@ -198,7 +192,6 @@ export function resetCompactHooksHarnessMocks(): void {
   resetCompactSessionStateMocks();
   createKaijiBotCodingToolsMock.mockReset();
   createKaijiBotCodingToolsMock.mockReturnValue([]);
-  piCreateAgentSessionOnNativeLoop.mockClear();
   nativeCompactionHookMock.mockReset();
   nativeCompactionHookMock.mockReturnValue(undefined);
 }
@@ -244,31 +237,6 @@ export async function loadCompactHooksHarness(): Promise<{
       getOAuthProviders: vi.fn(() => []),
     };
   });
-
-  // pi's package, as the compaction module still imports it for pi's loop:
-  // every entry point throws, so a compaction that leaves the native loop
-  // fails the test where it happens
-  vi.doMock("@earendil-works/pi-coding-agent", () => ({
-    AuthStorage: class AuthStorage {},
-    ModelRegistry: class ModelRegistry {},
-    createAgentSession: piCreateAgentSessionOnNativeLoop,
-    DefaultResourceLoader: class DefaultResourceLoader {
-      constructor() {
-        throw new Error("pi's resource loader was built on the native loop");
-      }
-    },
-    SessionManager: class SessionManager {
-      static open(): SessionManager {
-        throw new Error("pi's session store was opened on the native loop");
-      }
-    },
-    SettingsManager: {
-      create: vi.fn(() => {
-        throw new Error("pi's settings manager was created on the native loop");
-      }),
-    },
-    estimateTokens: estimateTokensMock,
-  }));
 
   // The safeguard itself has its own tests; here it only has to be wired.
   vi.doMock("./run/native-compaction-hook.js", () => ({
@@ -379,7 +347,6 @@ export async function loadCompactHooksHarness(): Promise<{
 
   vi.doMock("./tool-split.js", () => ({
     splitSdkTools: vi.fn(() => ({ builtInTools: [], customTools: [] })),
-    resolveSessionToolsParam: vi.fn(() => undefined),
   }));
 
   // No provider plugin is loaded: resolving one reads the plugin registry, which
@@ -441,10 +408,6 @@ export async function loadCompactHooksHarness(): Promise<{
       validateGeminiTurns: false,
       validateAnthropicTurns: false,
     })),
-  }));
-
-  vi.doMock("./extensions.js", () => ({
-    buildEmbeddedExtensionFactories: vi.fn(() => []),
   }));
 
   vi.doMock("./history.js", () => ({
@@ -524,7 +487,7 @@ export async function loadCompactHooksHarness(): Promise<{
     validateGeminiTurns: vi.fn((m: unknown[]) => m),
   }));
 
-  // The native loop reads the engine's settings manager
+  // The compaction reads the engine's settings manager
   vi.doMock("../pi-project-settings.js", () => ({
     createPreparedEmbeddedPiSettingsManager: vi.fn(() => ({
       settingsManager: EngineSettingsManager.inMemory(NATIVE_COMPACTION_SETTINGS),
