@@ -1,5 +1,5 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
 import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai";
+import type { StreamFn } from "../../../agent-engine/types.js";
 import { formatErrorMessage } from "../../../infra/errors.js";
 import { buildStreamErrorAssistantMessage } from "../../stream-message-shared.js";
 

@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "../../agent-engine/types.js";
 import type { ClientToolDefinition } from "./run/params.js";
 
 function addName(names: Set<string>, value: unknown): void {

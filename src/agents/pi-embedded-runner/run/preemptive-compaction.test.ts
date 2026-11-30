@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { describe, expect, it } from "vitest";
+import type { AgentMessage } from "../../../agent-engine/types.js";
 import { estimateToolResultReductionPotential } from "../tool-result-truncation.js";
 import {
   PREEMPTIVE_OVERFLOW_ERROR_TEXT,

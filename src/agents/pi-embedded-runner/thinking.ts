@@ -1,5 +1,5 @@
-import type { AgentMessage, StreamFn } from "@earendil-works/pi-agent-core";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import type { AgentMessage, StreamFn } from "../../agent-engine/types.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { log } from "./logger.js";
 

@@ -1,5 +1,5 @@
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
+import type { LoopSession } from "../../agent-engine/types.js";
 import { clearMemoryPluginState, registerMemoryPromptSection } from "../../plugins/memory-state.js";
 import {
   applySystemPromptOverrideToSession,
@@ -33,7 +33,7 @@ function applyAndGetMutableSession(
   prompt: Parameters<typeof applySystemPromptOverrideToSession>[1],
 ) {
   const { session } = createMockSession();
-  applySystemPromptOverrideToSession(session as unknown as AgentSession, prompt);
+  applySystemPromptOverrideToSession(session as unknown as LoopSession, prompt);
   return {
     mutable: session,
   };

@@ -2,8 +2,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { AuthStorage, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, vi } from "vitest";
+import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
+import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { AnyAgentTool } from "../../pi-tools.types.js";
 import { buildEmbeddedAttemptToolRunContext } from "./attempt.tool-run-context.js";
 
@@ -27,8 +28,8 @@ function createAttemptParams(workspaceDir: string) {
       input: ["text"],
       contextWindow: 128_000,
     } as Model<Api>,
-    authStorage: {} as AuthStorage,
-    modelRegistry: {} as ModelRegistry,
+    authStorage: {} as AuthStorageLike,
+    modelRegistry: {} as ModelRegistryLike,
     thinkLevel: "off" as const,
     trigger: "memory" as const,
     memoryFlushWritePath: MEMORY_RELATIVE_PATH,

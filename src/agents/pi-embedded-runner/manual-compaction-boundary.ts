@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { SessionManager } from "../../agent-engine/session-store.js";
+import type { AgentMessage } from "../../agent-engine/types.js";
 
 type SessionManagerLike = ReturnType<typeof SessionManager.open>;
 type SessionEntry = ReturnType<SessionManagerLike["getEntries"]>[number];

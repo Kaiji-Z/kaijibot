@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import os from "node:os";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
   createAgentSession,
   DefaultResourceLoader,
@@ -10,7 +9,7 @@ import {
 import { SessionManager as EngineSessionManager } from "../../../agent-engine/session-store.js";
 import { createEngineSession } from "../../../agent-engine/session.js";
 import type { SettingsManager } from "../../../agent-engine/settings.js";
-import type { LoopSession } from "../../../agent-engine/types.js";
+import type { LoopSession, AgentMessage } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
 import { formatErrorMessage } from "../../../infra/errors.js";

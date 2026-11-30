@@ -1,5 +1,5 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { TSchema } from "typebox";
+import type { AgentTool } from "../../agent-engine/types.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
   inspectProviderToolSchemasWithPlugin,

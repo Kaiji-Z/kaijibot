@@ -1,5 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { LoopSession } from "../../agent-engine/types.js";
+import type { LoopSession, AgentTool } from "../../agent-engine/types.js";
 import type { MemoryCitationsMode } from "../../config/types.memory.js";
 import type { ResolvedTimeFormat } from "../date-time.js";
 import type { EmbeddedContextFile } from "../pi-embedded-helpers.js";

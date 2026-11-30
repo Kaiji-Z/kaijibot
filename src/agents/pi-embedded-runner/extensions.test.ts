@@ -1,5 +1,4 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { getCompactionSafeguardRuntime } from "../pi-hooks/compaction-safeguard-runtime.js";
@@ -8,7 +7,7 @@ import contextPruningExtension from "../pi-hooks/context-pruning.js";
 import { buildEmbeddedExtensionFactories } from "./extensions.js";
 
 function buildSafeguardFactories(cfg: KaijiBotConfig) {
-  const sessionManager = {} as SessionManager;
+  const sessionManager: object = {};
   const model = {
     id: "claude-sonnet-4-20250514",
     contextWindow: 200_000,
@@ -82,7 +81,7 @@ describe("buildEmbeddedExtensionFactories", () => {
           },
         },
       } as KaijiBotConfig,
-      sessionManager: {} as SessionManager,
+      sessionManager: {},
       provider: "litellm",
       modelId: "claude-sonnet-4-6",
       model: { api: "anthropic-messages", contextWindow: 200_000 } as Model<Api>,

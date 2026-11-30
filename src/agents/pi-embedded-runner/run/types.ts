@@ -1,8 +1,8 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
 import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
 import type { LoopEngine } from "../../../agent-engine/engine-selection.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
+import type { AgentMessage } from "../../../agent-engine/types.js";
 import type { ThinkLevel } from "../../../auto-reply/thinking.js";
 import type { SessionSystemPromptReport } from "../../../config/sessions/types.js";
 import type { ContextEngine, ContextEnginePromptCacheInfo } from "../../../context-engine/types.js";

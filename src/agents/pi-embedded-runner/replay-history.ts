@@ -1,5 +1,4 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { SessionStore } from "../../agent-engine/types.js";
+import type { SessionStore, AgentMessage } from "../../agent-engine/types.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import {
   sanitizeProviderReplayHistoryWithPlugin,

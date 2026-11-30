@@ -1,4 +1,3 @@
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { ExtensionFactory } from "../../agent-engine/extensions.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import type { ProviderRuntimeModel } from "../../plugins/types.js";
@@ -13,6 +12,9 @@ import { makeToolPrunablePredicate } from "../pi-hooks/context-pruning/tools.js"
 import { ensurePiCompactionReserveTokens } from "../pi-settings.js";
 import { resolveTranscriptPolicy } from "../transcript-policy.js";
 import { isCacheTtlEligibleProvider, readLastCacheTtlTimestamp } from "./cache-ttl.js";
+
+/** The session an extension runs on. Its runtime state is keyed by identity, never read through its shape. */
+type SessionForExtensions = object;
 
 function resolveContextWindowTokens(params: {
   cfg: KaijiBotConfig | undefined;
@@ -32,7 +34,7 @@ function resolveContextWindowTokens(params: {
 
 function buildContextPruningFactory(params: {
   cfg: KaijiBotConfig | undefined;
-  sessionManager: SessionManager;
+  sessionManager: SessionForExtensions;
   provider: string;
   modelId: string;
   model: ProviderRuntimeModel | undefined;
@@ -91,7 +93,7 @@ function resolveCompactionMode(cfg?: KaijiBotConfig): "default" | "safeguard" {
  */
 export function buildCompactionSafeguard(params: {
   cfg: KaijiBotConfig | undefined;
-  sessionManager: object;
+  sessionManager: SessionForExtensions;
   provider: string;
   modelId: string;
   model: ProviderRuntimeModel | undefined;
@@ -126,7 +128,7 @@ export function buildCompactionSafeguard(params: {
 
 export function buildEmbeddedExtensionFactories(params: {
   cfg: KaijiBotConfig | undefined;
-  sessionManager: SessionManager;
+  sessionManager: SessionForExtensions;
   provider: string;
   modelId: string;
   model: ProviderRuntimeModel | undefined;
