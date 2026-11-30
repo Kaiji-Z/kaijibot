@@ -1,4 +1,4 @@
-/** The two loops under comparison. `pi` is the default loop; `native` is `agents.defaults.nativeLoop: true`. */
+/** The two loops under comparison, each named in its copy's config: `agents.defaults.nativeLoop` is `true` for `native`, `false` for `pi`. */
 
 export type Engine = "pi" | "native";
 

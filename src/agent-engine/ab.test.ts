@@ -243,12 +243,12 @@ describe("agent loop A/B config sanitization", () => {
       },
       list: [{ id: "testagent", workspace: "/tmp/kb-ab/state-pi/.kaijibot/workspace-testagent" }],
     });
-    expect(out.agents).not.toHaveProperty("defaults.nativeLoop");
+    expect(out.agents).toMatchObject({ defaults: { nativeLoop: false } });
     expect(result.changes.join("\n")).not.toContain("production-token");
     expect(result.changes.join("\n")).not.toContain("fresh-token");
   });
 
-  it("sets the loop flag on the native copy and removes it from the pi copy", () => {
+  it("names the loop of each copy: true on the native copy, false on the pi copy", () => {
     const params = {
       port: 18796,
       token: "fresh-token",
@@ -270,7 +270,7 @@ describe("agent loop A/B config sanitization", () => {
       port: 18795,
       homeDir: "/tmp/kb-ab/state-pi",
     }).config;
-    expect(pi.agents).not.toHaveProperty("defaults.nativeLoop");
+    expect(pi.agents).toMatchObject({ defaults: { nativeLoop: false } });
   });
 });
 

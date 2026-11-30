@@ -15,7 +15,7 @@ import { PARITY_HOME_OPTIONS } from "./parity-home.js";
  * returns everything observable: every request body the engine sent, the
  * session JSONL it wrote, the gateway-facing event stream and the run result.
  * Nothing is mocked, so the same scenario exercises whichever engine the
- * `nativeLoop` flag selects.
+ * `nativeLoop` flag names for it.
  */
 
 export const PARITY_PROVIDER_ID = "parity";
@@ -268,7 +268,8 @@ function buildParityConfig(params: {
         workspace: params.paths.workspaceDir,
         model: { primary: `${PARITY_PROVIDER_ID}/${PARITY_MODEL_ID}` },
         skills: [...PARITY_SKILLS_ALLOWLIST],
-        ...(params.engine === "native" ? { nativeLoop: true } : {}),
+        // Both engines are named: the default is KaijiBot's own loop.
+        nativeLoop: params.engine === "native",
       },
     },
     models: {

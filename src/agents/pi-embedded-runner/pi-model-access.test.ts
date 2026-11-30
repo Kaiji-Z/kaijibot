@@ -1,8 +1,8 @@
 /**
  * Which auth storage and model registry a run gets. pi's session runs pi's
- * code on pi's own instances, so `resolveModel` builds those on pi's loop and
- * whenever a caller asks for them (the compaction session is pi's on both
- * loops); the native loop gets the engine's classes. Read-only discovery
+ * code on pi's own instances, so `resolveModel` builds those on pi's loop
+ * (`agents.defaults.nativeLoop: false`) and whenever a caller asks for them;
+ * the native loop, the default, gets the engine's classes. Read-only discovery
  * outside a run builds the engine's.
  */
 
@@ -28,6 +28,10 @@ import { asPiModelAccess, resolveModelDiscoveryClasses } from "./pi-model-access
 
 const NATIVE_CFG = {
   agents: { defaults: { nativeLoop: true } },
+} as KaijiBotConfig;
+/** pi's loop is not the default any more: a run gets it only by asking for it. */
+const PI_CFG = {
+  agents: { defaults: { nativeLoop: false } },
 } as KaijiBotConfig;
 
 const roots: string[] = [];
@@ -61,8 +65,8 @@ function classes(modelAccess: { authStorage: unknown; modelRegistry: unknown }) 
 }
 
 describe("resolveModelAsync", () => {
-  it("builds pi's own auth storage and registry on pi's loop, the default", async () => {
-    const result = await resolveModelAsync("openai", OPENAI_MODEL, await makeAgentDir());
+  it("builds pi's own auth storage and registry on pi's loop", async () => {
+    const result = await resolveModelAsync("openai", OPENAI_MODEL, await makeAgentDir(), PI_CFG);
 
     expect(classes(result)).toEqual({
       authStorageIsPi: true,
@@ -72,20 +76,20 @@ describe("resolveModelAsync", () => {
     });
   });
 
-  it("builds the engine's on the native loop", async () => {
-    const result = await resolveModelAsync(
-      "openai",
-      OPENAI_MODEL,
-      await makeAgentDir(),
-      NATIVE_CFG,
-    );
+  it("builds the engine's on the native loop, the default", async () => {
+    const agentDir = await makeAgentDir();
 
-    expect(classes(result)).toEqual({
-      authStorageIsPi: false,
-      authStorageIsEngine: true,
-      registryIsPi: false,
-      registryIsEngine: true,
-    });
+    const configured = await resolveModelAsync("openai", OPENAI_MODEL, agentDir, NATIVE_CFG);
+    const byDefault = await resolveModelAsync("openai", OPENAI_MODEL, agentDir);
+
+    for (const result of [configured, byDefault]) {
+      expect(classes(result)).toEqual({
+        authStorageIsPi: false,
+        authStorageIsEngine: true,
+        registryIsPi: false,
+        registryIsEngine: true,
+      });
+    }
   });
 
   it("builds for the loop a caller names over the configured one", async () => {
@@ -93,7 +97,7 @@ describe("resolveModelAsync", () => {
     const piOnNative = await resolveModelAsync("openai", OPENAI_MODEL, agentDir, NATIVE_CFG, {
       modelAccessEngine: "pi",
     });
-    const nativeOnPi = await resolveModelAsync("openai", OPENAI_MODEL, agentDir, undefined, {
+    const nativeOnPi = await resolveModelAsync("openai", OPENAI_MODEL, agentDir, PI_CFG, {
       modelAccessEngine: "native",
     });
 

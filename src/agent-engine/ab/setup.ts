@@ -2,7 +2,7 @@
  * The two state copies the A/B gateways run on. Each copy is a full copy of the
  * real state directory placed under a fake home, with a sanitized config:
  * every channel, the cognitive layer, cron and the heartbeat are off, the
- * gateway port is the A/B port, and only the native copy sets the loop flag.
+ * gateway port is the A/B port, and each copy names its loop in the config.
  */
 
 import { spawnSync } from "node:child_process";
@@ -40,22 +40,6 @@ function setPath(target: Record<string, unknown>, dotted: string, value: unknown
   const last = keys[keys.length - 1];
   if (last !== undefined) {
     node[last] = value;
-  }
-}
-
-function deletePath(target: Record<string, unknown>, dotted: string): void {
-  const keys = dotted.split(".");
-  let node: Record<string, unknown> = target;
-  for (const key of keys.slice(0, -1)) {
-    const next = node[key];
-    if (!isRecord(next)) {
-      return;
-    }
-    node = next;
-  }
-  const last = keys[keys.length - 1];
-  if (last !== undefined) {
-    delete node[last];
   }
 }
 
@@ -168,13 +152,10 @@ export function sanitizeConfig(
   );
   setPath(out, "gateway.tailscale.mode", "off");
   changes.push("gateway.tailscale.mode = off");
-  if (params.engine === "native") {
-    setPath(out, "agents.defaults.nativeLoop", true);
-    changes.push("agents.defaults.nativeLoop = true");
-  } else if (isRecord(agents.defaults) && "nativeLoop" in agents.defaults) {
-    deletePath(out, "agents.defaults.nativeLoop");
-    changes.push("agents.defaults.nativeLoop removed");
-  }
+  // The default is KaijiBot's own loop, so each copy names its loop.
+  const nativeLoop = params.engine === "native";
+  setPath(out, "agents.defaults.nativeLoop", nativeLoop);
+  changes.push(`agents.defaults.nativeLoop = ${nativeLoop ? "true" : "false"}`);
   return { config: out, changes };
 }
 

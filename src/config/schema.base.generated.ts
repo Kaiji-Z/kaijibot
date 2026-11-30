@@ -4628,7 +4628,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 type: "boolean",
                 title: "Native Agent Loop",
                 description:
-                  "Run agent turns on KaijiBot's own loop (src/agent-engine) instead of pi's agent loop. Sessions keep their file format and pi-ai still carries model requests. Experimental: pi's built-in tools and compaction are not available on this path yet. Default: false.",
+                  "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
               },
               thinkingDefault: {
                 anyOf: [
@@ -25985,7 +25985,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.defaults.nativeLoop": {
       label: "Native Agent Loop",
-      help: "Run agent turns on KaijiBot's own loop (src/agent-engine) instead of pi's agent loop. Sessions keep their file format and pi-ai still carries model requests. Experimental: pi's built-in tools and compaction are not available on this path yet. Default: false.",
+      help: "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
       tags: ["advanced"],
     },
     "agents.defaults.heartbeat.includeSystemPromptSection": {

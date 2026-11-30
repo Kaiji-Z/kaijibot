@@ -219,10 +219,9 @@ export type AgentDefaultsConfig = {
     projectSettingsPolicy?: "trusted" | "sanitize" | "ignore";
   };
   /**
-   * Opt-in: run agent turns on KaijiBot's own loop (`src/agent-engine/`)
-   * instead of pi's agent loop. Sessions keep their file format and pi-ai
-   * still carries the model requests. Experimental: pi's built-in tools and
-   * compaction are not available on this path yet. Default: false.
+   * Run agent turns on KaijiBot's own loop (`src/agent-engine/`); `false` runs
+   * pi's agent loop instead, which is on its way out. Sessions keep their file
+   * format and pi-ai still carries the model requests. Default: true.
    */
   nativeLoop?: boolean;
   /** Vector memory search configuration (per-agent overrides supported). */

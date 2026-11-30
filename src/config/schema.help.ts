@@ -1172,7 +1172,7 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.embeddedPi.projectSettingsPolicy":
     'How embedded Pi handles workspace-local `.pi/config/settings.json`: "sanitize" (default) strips shellPath/shellCommandPrefix, "ignore" disables project settings entirely, and "trusted" applies project settings as-is.',
   "agents.defaults.nativeLoop":
-    "Run agent turns on KaijiBot's own loop (src/agent-engine) instead of pi's agent loop. Sessions keep their file format and pi-ai still carries model requests. Experimental: pi's built-in tools and compaction are not available on this path yet. Default: false.",
+    "Run agent turns on KaijiBot's own loop (src/agent-engine). Sessions keep their file format and pi-ai still carries the model requests. Default: true; set false to run pi's agent loop instead, which is being removed.",
   "agents.defaults.humanDelay.mode": 'Delay style for block replies ("off", "natural", "custom").',
   "agents.defaults.humanDelay.minMs": "Minimum delay in ms for custom humanDelay (default: 800).",
   "agents.defaults.humanDelay.maxMs": "Maximum delay in ms for custom humanDelay (default: 2500).",
