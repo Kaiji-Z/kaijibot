@@ -42,7 +42,8 @@ export function memorySeedFiles(seed: EvalSeed, now: number): SeedFile[] {
       ].join("\n"),
     },
     {
-      relativePath: `memory/eval-note-${nonce}.md`,
+      // Topic files live under the workspace's `memory/`; the pointer above is relative to it.
+      relativePath: `workspace/memory/eval-note-${nonce}.md`,
       content: [
         "---",
         "date: 2026-12-02",
@@ -190,7 +191,20 @@ export const MEMORY_TASKS: readonly EvalTask[] = [
     check: (observation) => {
       const reply = replyOf(observation);
       return check(
-        contains(reply, "阿岚") && containsAny(reply, ["骑行", "骑车", "天文", "观星", "夜空"]),
+        // The interests are cycling and astrophotography; an activity built on either counts, in
+        // the words the model picks for it (a cycling plan may never say 骑行).
+        contains(reply, "阿岚") &&
+          containsAny(reply, [
+            "骑行",
+            "骑车",
+            "单车",
+            "练腿",
+            "环青海湖",
+            "天文",
+            "观星",
+            "夜空",
+            "星空",
+          ]),
         `reply does not use the remembered name or interests: ${excerpt(reply)}`,
       );
     },
