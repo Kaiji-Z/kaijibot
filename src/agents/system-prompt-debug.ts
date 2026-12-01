@@ -250,3 +250,54 @@ export function emitContextDebugBreakdown(systemPrompt: string): void {
 
   process.stderr.write(lines.join("\n") + "\n");
 }
+
+/** What the tool-schema summary needs from a tool definition. */
+export interface ToolSchemaLike {
+  name: string;
+  description?: string;
+  parameters?: unknown;
+}
+
+export interface ToolSchemaSummary {
+  /** Tool definitions. */
+  count: number;
+  /** Characters of the serialized definitions: what every request carries after the system prompt. */
+  chars: number;
+  approxTokens: number;
+}
+
+/**
+ * Size of the tool definitions as each request serializes them (name,
+ * description and parameters). The system prompt is one half of what a turn
+ * re-bills when the cache misses; this is the other half. Pure diagnostic.
+ */
+export function summarizeToolSchemas(tools: readonly ToolSchemaLike[]): ToolSchemaSummary {
+  const serialized = tools.map((tool) =>
+    JSON.stringify({
+      name: tool.name,
+      description: tool.description ?? "",
+      parameters: tool.parameters ?? {},
+    }),
+  );
+  const chars = serialized.reduce((sum, text) => sum + text.length, 0);
+  return {
+    count: tools.length,
+    chars,
+    approxTokens: approxTokensForText(serialized.join("")),
+  };
+}
+
+/**
+ * Emit the tool-schema summary to stderr as one line between markers, so a
+ * log reader can pick it up the way it picks up the section breakdown.
+ *
+ * Activated only when `KAIJIBOT_DEBUG_CONTEXT=1`, by the caller.
+ */
+export function emitToolSchemaDebugBreakdown(tools: readonly ToolSchemaLike[]): void {
+  const summary = summarizeToolSchemas(tools);
+  process.stderr.write(
+    `=== KAIJIBOT TOOL SCHEMAS ===\n` +
+      `Tool schemas: ${summary.count} tools, ${summary.chars} chars / ~${summary.approxTokens} tokens\n` +
+      `=== END TOOL SCHEMAS ===\n`,
+  );
+}

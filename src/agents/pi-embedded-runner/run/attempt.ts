@@ -98,6 +98,7 @@ import {
   applySkillEnvOverridesFromSnapshot,
   resolveSkillsPromptForRun,
 } from "../../skills.js";
+import { emitToolSchemaDebugBreakdown, summarizeToolSchemas } from "../../system-prompt-debug.js";
 import { resolveSystemPromptOverride } from "../../system-prompt-override.js";
 import { buildSystemPromptParams } from "../../system-prompt-params.js";
 import { buildSystemPromptReport } from "../../system-prompt-report.js";
@@ -1772,6 +1773,11 @@ export async function runEmbeddedAttempt(
           });
 
           // Diagnostic: log context sizes before prompt to help debug early overflow errors.
+          // The tool definitions are the other fixed part of every request; they are
+          // measured only when something reads the number.
+          const debugContext = process.env.KAIJIBOT_DEBUG_CONTEXT === "1";
+          const toolSchemas =
+            log.isEnabled("debug") || debugContext ? summarizeToolSchemas(effectiveTools) : null;
           if (log.isEnabled("debug")) {
             const msgCount = activeSession.messages.length;
             const systemLen = systemPromptText?.length ?? 0;
@@ -1785,8 +1791,12 @@ export async function runEmbeddedAttempt(
                 `historyImageBlocks=${sessionSummary.totalImageBlocks} ` +
                 `systemPromptChars=${systemLen} promptChars=${promptLen} ` +
                 `promptImages=${imageResult.images.length} ` +
+                `toolCount=${toolSchemas?.count ?? 0} toolSchemaChars=${toolSchemas?.chars ?? 0} ` +
                 `provider=${params.provider}/${params.modelId} sessionFile=${params.sessionFile}`,
             );
+          }
+          if (debugContext && toolSchemas !== null) {
+            emitToolSchemaDebugBreakdown(effectiveTools);
           }
 
           if (hookRunner?.hasHooks("llm_input")) {

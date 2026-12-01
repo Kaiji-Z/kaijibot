@@ -3,7 +3,9 @@ import {
   analyzeSystemPromptSections,
   approxTokensForText,
   emitContextDebugBreakdown,
+  emitToolSchemaDebugBreakdown,
   summarizeByLayer,
+  summarizeToolSchemas,
   type SectionBreakdown,
 } from "./system-prompt-debug.js";
 
@@ -200,6 +202,62 @@ describe("emitContextDebugBreakdown", () => {
     const output = writeSpy.mock.calls[0]![0] as string;
     expect(output).toContain("[unknown] Unknown Section:");
     expect(output).toContain("unknown=");
+
+    writeSpy.mockRestore();
+  });
+});
+
+describe("summarizeToolSchemas", () => {
+  it("counts the definitions and the characters of their serialization", () => {
+    const tools = [
+      {
+        name: "read",
+        description: "Read a file.",
+        parameters: { type: "object", properties: { path: { type: "string" } } },
+      },
+      { name: "ls", description: "List.", parameters: { type: "object" } },
+    ];
+    const summary = summarizeToolSchemas(tools);
+    const chars = tools.reduce((sum, tool) => sum + JSON.stringify(tool).length, 0);
+    expect(summary.count).toBe(2);
+    expect(summary.chars).toBe(chars);
+    expect(summary.approxTokens).toBe(
+      approxTokensForText(tools.map((tool) => JSON.stringify(tool)).join("")),
+    );
+  });
+
+  it("fills in an absent description and parameters", () => {
+    const summary = summarizeToolSchemas([{ name: "noop" }]);
+    expect(summary.chars).toBe(
+      JSON.stringify({ name: "noop", description: "", parameters: {} }).length,
+    );
+  });
+
+  it("does not depend on the order the tools are given in", () => {
+    const tools = [
+      { name: "a", description: "A.", parameters: {} },
+      { name: "b", description: "B.", parameters: {} },
+    ];
+    expect(summarizeToolSchemas(tools).chars).toBe(summarizeToolSchemas(tools.toReversed()).chars);
+  });
+
+  it("is empty for no tools", () => {
+    expect(summarizeToolSchemas([])).toEqual({ count: 0, chars: 0, approxTokens: 0 });
+  });
+});
+
+describe("emitToolSchemaDebugBreakdown", () => {
+  it("writes one summary line between markers", () => {
+    const writeSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    emitToolSchemaDebugBreakdown([
+      { name: "read", description: "Read a file.", parameters: { type: "object" } },
+    ]);
+
+    expect(writeSpy).toHaveBeenCalledOnce();
+    const output = writeSpy.mock.calls[0]![0] as string;
+    expect(output).toContain("=== KAIJIBOT TOOL SCHEMAS ===");
+    expect(output).toMatch(/^Tool schemas: 1 tools, \d+ chars \/ ~\d+ tokens$/m);
+    expect(output).toContain("=== END TOOL SCHEMAS ===");
 
     writeSpy.mockRestore();
   });
