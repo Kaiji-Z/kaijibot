@@ -164,7 +164,7 @@ The store is safe to edit, but the Gateway is the authority: it may rewrite or r
 
 ## Transcript structure (`*.jsonl`)
 
-Transcripts are managed by `@earendil-works/pi-coding-agent`’s `SessionManager`.
+Transcripts are managed by the `SessionManager` in `src/agent-engine/session-store.ts` (KaijiBot's port of pi 0.79.4's; the file format is unchanged).
 
 The file is JSONL:
 

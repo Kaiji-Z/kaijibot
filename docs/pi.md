@@ -8,11 +8,13 @@ read_when:
 
 # Pi Integration Architecture
 
-This document describes how KaijiBot integrates with [pi-coding-agent](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent) and its sibling packages (`pi-ai`, `pi-agent-core`, `pi-tui`) to power its AI agent capabilities.
+> **Status (2026-12-01):** the agent loop is KaijiBot's own. `@earendil-works/pi-agent-core` and `@earendil-works/pi-coding-agent` are no longer dependencies: the loop, the session store, the settings manager and the model registry live in `src/agent-engine/`, ported from pi 0.79.4. What stays pi is `pi-ai` (the model transport) and `pi-tui` (the local TUI). The `pi-` file names under `src/agents/` are kept. The engine itself is documented in [docs/agent-engine/README.md](agent-engine/README.md); this page follows the runner that drives it.
+
+This document describes how KaijiBot runs its agent on the session architecture [pi](https://github.com/earendil-works/pi) laid out, with `pi-ai` as the transport, and what the runner adds around it.
 
 ## Overview
 
-KaijiBot uses the pi SDK to embed an AI coding agent into its messaging gateway architecture. Instead of spawning pi as a subprocess or using RPC mode, KaijiBot directly imports and instantiates pi's `AgentSession` via `createAgentSession()`. This embedded approach provides:
+KaijiBot embeds an AI coding agent into its messaging gateway architecture. Instead of spawning pi as a subprocess or using RPC mode, KaijiBot runs its own port of pi's `AgentSession` in-process (`createEngineSession()` in `src/agent-engine/session.ts`). This embedded approach provides:
 
 - Full control over session lifecycle and event handling
 - Custom tool injection (messaging, sandbox, channel-specific actions)
@@ -25,19 +27,16 @@ KaijiBot uses the pi SDK to embed an AI coding agent into its messaging gateway 
 
 ```json
 {
-  "@earendil-works/pi-agent-core": "0.64.0",
-  "@earendil-works/pi-ai": "0.64.0",
-  "@earendil-works/pi-coding-agent": "0.64.0",
-  "@earendil-works/pi-tui": "0.64.0"
+  "@earendil-works/pi-ai": "0.79.4",
+  "@earendil-works/pi-tui": "0.79.4"
 }
 ```
 
-| Package           | Purpose                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `pi-ai`           | Core LLM abstractions: `Model`, `streamSimple`, message types, provider APIs                           |
-| `pi-agent-core`   | Agent loop, tool execution, `AgentMessage` types                                                       |
-| `pi-coding-agent` | High-level SDK: `createAgentSession`, `SessionManager`, `AuthStorage`, `ModelRegistry`, built-in tools |
-| `pi-tui`          | Terminal UI components (used in KaijiBot's local TUI mode)                                             |
+| Component           | Purpose                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pi-ai`             | Core LLM abstractions: `Model`, `streamSimple`, message types, provider APIs (a dependency)                                                                                   |
+| `pi-tui`            | Terminal UI components (used in KaijiBot's local TUI mode; a dependency)                                                                                                      |
+| `src/agent-engine/` | The agent loop, the session store (`SessionManager`), `SettingsManager`, the model registry and auth storage: KaijiBot's port of `pi-agent-core` and `pi-coding-agent` 0.79.4 |
 
 ## File Structure
 
@@ -48,6 +47,9 @@ src/agents/
 │   ├── run.ts                     # Main entry: runEmbeddedPiAgent()
 │   ├── run/
 │   │   ├── attempt.ts             # Single attempt logic with session setup
+│   │   ├── native-session.ts       # The engine session: stream function, tools, conversion
+│   │   ├── native-compaction-hook.ts # The compaction safeguard on the engine
+│   │   ├── native-context-pruning.ts # Cache-TTL context pruning on the engine
 │   │   ├── params.ts              # RunEmbeddedPiAgentParams type
 │   │   ├── payloads.ts            # Build response payloads from run results
 │   │   ├── images.ts              # Vision model image injection
@@ -55,9 +57,8 @@ src/agents/
 │   ├── abort.ts                   # Abort error detection
 │   ├── cache-ttl.ts               # Cache TTL tracking for context pruning
 │   ├── compact.ts                 # Manual/auto compaction logic
-│   ├── extensions.ts              # Load pi extensions for embedded runs
+│   ├── extensions.ts              # Builds the compaction safeguard and context pruning for embedded runs
 │   ├── extra-params.ts            # Provider-specific stream params
-│   ├── google.ts                  # Google/Gemini turn ordering fixes
 │   ├── history.ts                 # History limiting (DM vs group)
 │   ├── lanes.ts                   # Session/global command lanes
 │   ├── logger.ts                  # Subsystem logger
@@ -104,7 +105,6 @@ src/agents/
 ├── system-prompt.ts               # buildAgentSystemPrompt()
 ├── system-prompt-params.ts        # System prompt parameter resolution
 ├── system-prompt-report.ts        # Debug report generation
-├── tool-summaries.ts              # Tool description summaries
 ├── tool-policy.ts                 # Tool policy resolution
 ├── transcript-policy.ts           # Transcript validation policy
 ├── skills.ts                      # Skill snapshot/prompt building
@@ -165,44 +165,59 @@ const result = await runEmbeddedPiAgent({
 
 ### 2. Session Creation
 
-Inside `runEmbeddedAttempt()` (called by `runEmbeddedPiAgent()`), the pi SDK is used:
+Inside `runEmbeddedAttempt()` (called by `runEmbeddedPiAgent()`), the runner builds the session on KaijiBot's own engine (`src/agent-engine/session.ts`). What pi's `createAgentSession()` did with its inputs is reproduced by the runner's `native-*` modules:
 
 ```typescript
+import { createEngineSession } from "../../agent-engine/session.js";
+import { createNativeCompactionHook } from "./native-compaction-hook.js";
+import { createNativeContextPruning } from "./native-context-pruning.js";
 import {
-  createAgentSession,
-  DefaultResourceLoader,
-  SessionManager,
-  SettingsManager,
-} from "@earendil-works/pi-coding-agent";
+  createNativeCompactionAuth,
+  createNativeConvertToLlm,
+  createNativeSessionStreamFn,
+  resolveNativeSessionTools,
+} from "./native-session.js";
 
-const resourceLoader = new DefaultResourceLoader({
-  cwd: resolvedWorkspace,
-  agentDir,
-  settingsManager,
-  additionalExtensionPaths,
-});
-await resourceLoader.reload();
-
-const { session } = await createAgentSession({
-  cwd: resolvedWorkspace,
-  agentDir,
-  authStorage: params.authStorage,
-  modelRegistry: params.modelRegistry,
+const createdSession = createEngineSession({
   model: params.model,
   thinkingLevel: mapThinkingLevel(params.thinkLevel),
-  tools: builtInTools,
-  customTools: allCustomTools,
+  // Every tool goes through the definition adapter; pi's own tools are not added.
+  tools: resolveNativeSessionTools(allCustomTools),
   sessionManager,
-  settingsManager,
-  resourceLoader,
+  // Registry auth, then pi-ai's streamSimple with the settings' timeouts and retries.
+  streamFn: createNativeSessionStreamFn({ modelRegistry: params.modelRegistry, settingsManager }),
+  compactionSettings: () => settingsManager.getCompactionSettings(),
+  compactionAuth: createNativeCompactionAuth(params.modelRegistry),
+  // The compaction safeguard, when compaction.mode is "safeguard".
+  beforeCompact: createNativeCompactionHook({
+    cfg: params.config,
+    sessionManager,
+    provider: params.provider,
+    modelId: params.modelId,
+    model: params.model,
+    modelRegistry: params.modelRegistry,
+  }),
+  // Cache-TTL context pruning, when contextPruning.mode is "cache-ttl".
+  transformContext: createNativeContextPruning({
+    cfg: params.config,
+    sessionManager,
+    provider: params.provider,
+    modelId: params.modelId,
+    model: params.model,
+    modelRegistry: params.modelRegistry,
+  }),
+  convertToLlm: createNativeConvertToLlm(settingsManager),
+  steeringMode: settingsManager.getSteeringMode(),
+  followUpMode: settingsManager.getFollowUpMode(),
+  transport: settingsManager.getTransport(),
 });
 
-applySystemPromptOverrideToSession(session, systemPromptOverride);
+applySystemPromptOverrideToSession(createdSession, systemPromptOverride);
 ```
 
 ### 3. Event Subscription
 
-`subscribeEmbeddedPiSession()` subscribes to pi's `AgentSession` events:
+`subscribeEmbeddedPiSession()` subscribes to the session's events (the event set of pi's `AgentSession`):
 
 ```typescript
 const subscription = subscribeEmbeddedPiSession({
@@ -235,7 +250,7 @@ After setup, the session is prompted:
 await session.prompt(effectivePrompt, { images: imageResult.images });
 ```
 
-The SDK handles the full agent loop: sending to LLM, executing tool calls, streaming responses.
+The engine runs the full agent loop: sending to LLM, executing tool calls, streaming responses.
 
 Image injection is prompt-local: KaijiBot loads image refs from the current prompt and
 passes them via `images` for that turn only. It does not re-scan older history turns
@@ -245,8 +260,8 @@ to re-inject image payloads.
 
 ### Tool Pipeline
 
-1. **Base Tools**: pi's `codingTools` (read, bash, edit, write)
-2. **Custom Replacements**: KaijiBot replaces bash with `exec`/`process`, customizes read/edit/write for sandbox
+1. **Base Tools**: the engine's port of pi's `read`, `edit` and `write` (`src/agent-engine/tools/`); pi's `bash` is not ported
+2. **Custom Replacements**: KaijiBot supplies `exec`/`process` instead of bash, and customizes read/edit/write for sandbox
 3. **KaijiBot Tools**: messaging, browser, canvas, sessions, cron, gateway, etc.
 4. **Channel Tools**: Discord/Telegram/Slack/WhatsApp-specific action tools
 5. **Policy Filtering**: Tools filtered by profile, provider, agent, group, sandbox policies
@@ -255,7 +270,7 @@ to re-inject image payloads.
 
 ### Tool Definition Adapter
 
-pi-agent-core's `AgentTool` has a different `execute` signature than pi-coding-agent's `ToolDefinition`. The adapter in `pi-tool-definition-adapter.ts` bridges this:
+The engine's `AgentTool` (the loop's tool) has a different `execute` signature than the session's `ToolDefinition`, which also receives the session context — the same difference pi's two packages had. The adapter in `pi-tool-definition-adapter.ts` bridges this:
 
 ```typescript
 export function toToolDefinitions(tools: AnyAgentTool[]): ToolDefinition[] {
@@ -265,7 +280,7 @@ export function toToolDefinitions(tools: AnyAgentTool[]): ToolDefinition[] {
     description: tool.description ?? "",
     parameters: tool.parameters,
     execute: async (toolCallId, params, onUpdate, _ctx, signal) => {
-      // pi-coding-agent signature differs from pi-agent-core
+      // The definition's signature differs from the loop's
       return await tool.execute(toolCallId, params, signal, onUpdate);
     },
   }));
@@ -302,7 +317,7 @@ applySystemPromptOverrideToSession(session, systemPromptOverride);
 
 ### Session Files
 
-Sessions are JSONL files with tree structure (id/parentId linking). Pi's `SessionManager` handles persistence:
+Sessions are JSONL files with tree structure (id/parentId linking). `SessionManager` handles persistence (`src/agent-engine/session-store.ts`, the port of pi-coding-agent 0.79.4's; the file format is unchanged):
 
 ```typescript
 const sessionManager = SessionManager.open(params.sessionFile);
@@ -369,7 +384,7 @@ const { model, error, authStorage, modelRegistry } = resolveModel(
   config,
 );
 
-// Uses pi's ModelRegistry and AuthStorage
+// Uses the engine's ModelRegistry and AuthStorage (ports of pi's)
 authStorage.setRuntimeApiKey(model.provider, apiKeyInfo.apiKey);
 ```
 
@@ -391,33 +406,36 @@ if (fallbackConfigured && isFailoverErrorMessage(errorText)) {
 
 ## Pi Extensions
 
-KaijiBot loads custom pi extensions for specialized behavior:
+The hooks below were pi extensions. They are now written against the engine's small extension seam (`src/agent-engine/extensions.ts`: a `session_before_compact` event and a `context` event). The engine has no extension runner; the runner runs each hook where pi's session ran it.
 
 ### Compaction Safeguard
 
-`src/agents/pi-hooks/compaction-safeguard.ts` adds guardrails to compaction, including adaptive token budgeting plus tool failure and file operation summaries:
+`src/agents/pi-hooks/compaction-safeguard.ts` adds guardrails to compaction, including adaptive token budgeting plus tool failure and file operation summaries. `createNativeCompactionHook()` (`run/native-compaction-hook.ts`) builds it as the session's `beforeCompact` hook. It is absent unless `compaction.mode` is `safeguard` or a compaction provider is configured:
 
 ```typescript
-if (resolveCompactionMode(params.cfg) === "safeguard") {
-  setCompactionSafeguardRuntime(params.sessionManager, { maxHistoryShare });
-  paths.push(resolvePiExtensionPath("compaction-safeguard"));
-}
+const beforeCompact = createNativeCompactionHook({
+  cfg,
+  sessionManager,
+  provider,
+  modelId,
+  model,
+  modelRegistry,
+});
 ```
 
 ### Context Pruning
 
-`src/agents/pi-hooks/context-pruning.ts` implements cache-TTL based context pruning:
+`src/agents/pi-hooks/context-pruning.ts` implements cache-TTL based context pruning: once the prompt cache has gone cold (the last touch an attempt recorded, the `kaijibot.cache-ttl` entry in the session file, is older than `ttl`), old tool results are trimmed or cleared before the model sees them, and the stored transcript is left as it was. `createNativeContextPruning()` (`run/native-context-pruning.ts`) builds it as the session's `transformContext`. It is absent unless `contextPruning.mode` is `cache-ttl` and the model's provider keeps a prompt cache:
 
 ```typescript
-if (cfg?.agents?.defaults?.contextPruning?.mode === "cache-ttl") {
-  setContextPruningRuntime(params.sessionManager, {
-    settings,
-    contextWindowTokens,
-    isToolPrunable,
-    lastCacheTouchAt,
-  });
-  paths.push(resolvePiExtensionPath("context-pruning"));
-}
+const transformContext = createNativeContextPruning({
+  cfg,
+  sessionManager,
+  provider,
+  modelId,
+  model,
+  modelRegistry,
+});
 ```
 
 ## Streaming & Block Replies
@@ -529,7 +547,7 @@ This provides the interactive terminal experience similar to pi's native mode.
 
 | Aspect          | Pi CLI                  | KaijiBot Embedded                                                                              |
 | --------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Invocation      | `pi` command / RPC      | SDK via `createAgentSession()`                                                                 |
+| Invocation      | `pi` command / RPC      | The engine's session via `createEngineSession()`                                               |
 | Tools           | Default coding tools    | Custom KaijiBot tool suite                                                                     |
 | System prompt   | AGENTS.md + prompts     | Dynamic per-channel/context                                                                    |
 | Session storage | `~/.pi/agent/sessions/` | `~/.kaijibot/agents/<agentId>/sessions/` (or `$KAIJIBOT_STATE_DIR/agents/<agentId>/sessions/`) |
@@ -541,11 +559,10 @@ This provides the interactive terminal experience similar to pi's native mode.
 
 Areas for potential rework:
 
-1. **Tool signature alignment**: Currently adapting between pi-agent-core and pi-coding-agent signatures
-2. **Session manager wrapping**: `guardSessionManager` adds safety but increases complexity
-3. **Extension loading**: Could use pi's `ResourceLoader` more directly
-4. **Streaming handler complexity**: `subscribeEmbeddedPiSession` has grown large
-5. **Provider quirks**: Many provider-specific codepaths that pi could potentially handle
+1. **Session manager wrapping**: `guardSessionManager` adds safety but increases complexity
+2. **Extension seam**: the engine's `ExtensionAPI` has two events, enough for the hooks above; a third hook needs the seam to grow first
+3. **Streaming handler complexity**: `subscribeEmbeddedPiSession` has grown large
+4. **Provider quirks**: Many provider-specific codepaths that `pi-ai` could potentially handle
 
 ## Tests
 

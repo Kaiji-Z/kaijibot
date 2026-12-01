@@ -1,7 +1,8 @@
 /**
  * CJK-aware token estimation.
  *
- * The upstream `estimateTokens` from `@earendil-works/pi-coding-agent` uses a
+ * The `estimateTokens` of pi's compaction arithmetic (now
+ * `src/agent-engine/compaction-trigger.ts`) uses a
  * simple `chars / 4` heuristic which works well for English / ASCII text but
  * drastically under-estimates Chinese, Japanese, and Korean text where each
  * character typically maps to 1–2 tokens (vs. ~0.25 for ASCII).
@@ -109,9 +110,9 @@ export function estimateTextTokens(text: string): number {
 /**
  * Estimate token count for an `AgentMessage`, accounting for CJK text.
  *
- * This is a drop-in replacement for `estimateTokens` from
- * `@earendil-works/pi-coding-agent` that fixes the severe under-estimation for
- * Chinese / Japanese / Korean text.
+ * This is a drop-in replacement for the `estimateTokens` in
+ * `src/agent-engine/compaction-trigger.ts` that fixes the severe
+ * under-estimation for Chinese / Japanese / Korean text.
  */
 export function estimateMessageTokens(message: AgentMessage): number {
   const msg = message as unknown as Record<string, unknown>;
