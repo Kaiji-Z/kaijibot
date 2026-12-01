@@ -213,6 +213,7 @@ import { detectAndLoadPromptImages } from "./images.js";
 import { buildAttemptReplayMetadata } from "./incomplete-turn.js";
 import { resolveLlmIdleTimeoutMs, streamWithIdleTimeout } from "./llm-idle-timeout.js";
 import { createNativeCompactionHook } from "./native-compaction-hook.js";
+import { createNativeContextPruning } from "./native-context-pruning.js";
 import {
   createNativeCompactionAuth,
   createNativeConvertToLlm,
@@ -928,6 +929,14 @@ export async function runEmbeddedAttempt(
         compactionSettings: () => settingsManager.getCompactionSettings(),
         compactionAuth: createNativeCompactionAuth(params.modelRegistry),
         beforeCompact: createNativeCompactionHook({
+          cfg: params.config,
+          sessionManager,
+          provider: params.provider,
+          modelId: params.modelId,
+          model: params.model,
+          modelRegistry: params.modelRegistry,
+        }),
+        transformContext: createNativeContextPruning({
           cfg: params.config,
           sessionManager,
           provider: params.provider,

@@ -81,6 +81,12 @@ export interface EngineSessionOptions {
   streamFn?: StreamFn;
   /** Replaces the conversion of session messages to model messages (e.g. to filter images). */
   convertToLlm?: AgentLoopConfig["convertToLlm"];
+  /**
+   * Sees the session's messages before every model call and may hand back
+   * other ones for that call (pi's `context` handlers, such as cache-TTL
+   * context pruning).
+   */
+  transformContext?: AgentLoopConfig["transformContext"];
   /** Auto-retry of transient model failures. */
   retry?: Partial<RetrySettings>;
   /** Read whenever a run ends; the defaults are pi's. */
@@ -183,6 +189,7 @@ export class EngineSession implements LoopSession {
         tools: options.tools,
       },
       convertToLlm: options.convertToLlm ?? convertToLlm,
+      transformContext: options.transformContext,
       streamFn: options.streamFn,
       modelTransport: options.modelTransport,
       steeringMode: options.steeringMode,

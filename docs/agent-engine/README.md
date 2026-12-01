@@ -86,7 +86,9 @@ headers), the tool adapter and the block-images conversion that pi's
 same requests from the same settings that pi's loop built. Next to it,
 `run/native-compaction-hook.ts` runs the compaction safeguard — an extension
 written against the engine's `ExtensionAPI` — as the loop's `beforeCompact`
-hook, with pi's extension-runner semantics. The settings a run reads are
+hook, with pi's extension-runner semantics, and `run/native-context-pruning.ts`
+runs cache-TTL context pruning, another such extension, as the session's
+`transformContext`. The settings a run reads are
 prepared outside the runner by `src/agents/pi-project-settings.ts`, with the
 engine's settings manager (see [Settings](#settings)); model access is built
 the same way (see [Model access](#model-access)). The `ab/` harness compared
@@ -470,15 +472,18 @@ What each milestone left, and what is still open:
   the repo at zero imports of either package. The real-model A/B of M5a ran
   on 2026-11-30 ([results](parity-baseline.md#real-model-ab-m5a)) and the
   operator accepted it the same day.
+- **Context pruning (ported 2026-12-01).** Cache-TTL context pruning is in
+  effect again. `agents.defaults.contextPruning.mode: "cache-ttl"` was an
+  extension pi's session loaded (`src/agents/pi-hooks/context-pruning/`), and
+  the removal had left the setting doing nothing. The engine session now takes
+  a `transformContext` (`session.ts`), and the runner builds the pruner as that
+  hook (`src/agents/pi-embedded-runner/run/native-context-pruning.ts`) with pi's
+  `emitContext` semantics: a copy of the messages, the handlers one after
+  another, a handler that throws logged and skipped. The setting is off by
+  default; the config loader turns it on for Anthropic models
+  (`applyContextPruningDefaults` in `src/config/defaults.ts`), and a provider
+  plugin may declare its models eligible (`isCacheTtlEligible`).
 - **Still open.**
-  - **Cache-TTL context pruning is not in effect.**
-    `agents.defaults.contextPruning.mode: "cache-ttl"` was an extension pi's
-    session loaded (`src/agents/pi-hooks/context-pruning/`). The engine has no
-    extension runner, so the setting does nothing; the module is imported by
-    its own test only. The engine has the seams for a port — a `context` event
-    and a `transformContext` hook (`types.ts`, `loop.ts`) — but the port has
-    not been made. The runner's cache-TTL bookkeeping
-    (`src/agents/pi-embedded-runner/cache-ttl.ts`) is unchanged.
   - **`agents.defaults.nativeLoop`** is a deprecated key with no effect, kept
     so that existing configs keep validating.
   - **The A/B harness** (`ab/`) compares the loop with itself since pi's loop
