@@ -285,6 +285,31 @@ export interface AgentLoopTurnUpdate {
 
 export interface PrepareNextTurnContext extends ShouldStopAfterTurnContext {}
 
+/**
+ * Wall-clock timings of one model call, recorded when `AgentLoopConfig.stageTiming`
+ * is on.
+ */
+export interface StageTiming {
+  /** From the end of the previous step (the run's start for the first call) to the request leaving. */
+  prepMs: number;
+  /** From the request leaving to the first streamed content; null when none arrived. */
+  ttftMs: number | null;
+  /** From the request leaving to the stream's final result. */
+  durationMs: number;
+}
+
+/** Wall-clock duration of one tool call, recorded when `AgentLoopConfig.stageTiming` is on. */
+export interface ToolStageTiming {
+  /** From the call's preparation to its finalized result. */
+  durationMs: number;
+}
+
+/** A tool-result message that may carry its stage timing. */
+export type TimedToolResultMessage = ToolResultMessage & { timing?: ToolStageTiming };
+
+/** An assistant message that carries its stage timing. */
+export type TimedAssistantMessage = AssistantMessage & { timing: StageTiming };
+
 export interface AgentLoopConfig extends SimpleStreamOptions {
   model: Model<Api>;
   /**
@@ -353,6 +378,13 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
   getFollowUpMessages?: () => Promise<AgentMessage[]>;
   /** Tool execution mode. Default: "parallel". */
   toolExecution?: ToolExecutionMode;
+  /**
+   * Record wall-clock timings on the messages the loop emits: `timing` on each
+   * final assistant message (`prepMs`, `ttftMs`, `durationMs`) and on each tool
+   * result (`durationMs`). Off by default; nothing of it is sent to the
+   * provider.
+   */
+  stageTiming?: boolean;
   /**
    * Called before a tool is executed, after arguments have been validated.
    * Return `{ block: true }` to prevent execution; the loop emits an error tool

@@ -107,6 +107,8 @@ export interface EngineSessionOptions {
   thinkingBudgets?: ThinkingBudgets;
   /** Cap for provider-requested retry delays. */
   maxRetryDelayMs?: number;
+  /** Record per-stage timings on persisted entries (`agents.defaults.loop.stageTiming`). */
+  stageTiming?: boolean;
 }
 
 function isStorableMessage(message: AgentMessage): message is StorableMessage {
@@ -198,6 +200,7 @@ export class EngineSession implements LoopSession {
       transport: options.transport,
       thinkingBudgets: options.thinkingBudgets,
       maxRetryDelayMs: options.maxRetryDelayMs,
+      stageTiming: options.stageTiming,
     });
     // Persistence and forwarding ride on the agent's events, in every run.
     this.unsubscribeAgent = this.agent.subscribe(this.handleAgentEvent);

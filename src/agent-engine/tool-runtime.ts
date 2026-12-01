@@ -16,6 +16,7 @@ import type {
   AgentTool,
   AgentToolCall,
   AgentToolResult,
+  TimedToolResultMessage,
   ToolResultMessage,
 } from "./types.js";
 
@@ -36,6 +37,20 @@ export interface FinalizedToolCall {
   toolCall: AgentToolCall;
   result: AgentToolResult<unknown>;
   isError: boolean;
+  /** Wall-clock duration of the call; present only with stage timing on. */
+  durationMs?: number;
+}
+
+/**
+ * Adds the call's wall-clock duration since `startedAt` when stage timing is
+ * on; off, the same object comes back untouched.
+ */
+function withStageDuration(
+  finalized: FinalizedToolCall,
+  startedAt: number,
+  config: AgentLoopConfig,
+): FinalizedToolCall {
+  return config.stageTiming ? { ...finalized, durationMs: Date.now() - startedAt } : finalized;
 }
 
 /** The tool-result messages of one assistant message, and whether they ended the run. */
@@ -231,7 +246,8 @@ async function emitToolExecutionEnd(
   });
 }
 
-function createToolResultMessage(finalized: FinalizedToolCall): ToolResultMessage {
+function createToolResultMessage(finalized: FinalizedToolCall): TimedToolResultMessage {
+  const { durationMs } = finalized;
   return {
     role: "toolResult",
     toolCallId: finalized.toolCall.id,
@@ -240,6 +256,7 @@ function createToolResultMessage(finalized: FinalizedToolCall): ToolResultMessag
     details: finalized.result.details,
     isError: finalized.isError,
     timestamp: Date.now(),
+    ...(durationMs === undefined ? {} : { timing: { durationMs } }),
   };
 }
 
@@ -262,6 +279,7 @@ async function executeToolCallsSequential(
   const finalizedCalls: FinalizedToolCall[] = [];
   const messages: ToolResultMessage[] = [];
   for (const toolCall of toolCalls) {
+    const startedAt = Date.now();
     await emit({
       type: "tool_execution_start",
       toolCallId: toolCall.id,
@@ -293,6 +311,7 @@ async function executeToolCallsSequential(
         signal,
       );
     }
+    finalized = withStageDuration(finalized, startedAt, config);
     await emitToolExecutionEnd(finalized, emit);
     const toolResultMessage = createToolResultMessage(finalized);
     await emitToolResultMessage(toolResultMessage, emit);
@@ -329,11 +348,15 @@ async function executeToolCallsParallel(
       signal,
     );
     if (preparation.kind === "immediate") {
-      const finalized: FinalizedToolCall = {
-        toolCall,
-        result: preparation.result,
-        isError: preparation.isError,
-      };
+      const finalized: FinalizedToolCall = withStageDuration(
+        {
+          toolCall,
+          result: preparation.result,
+          isError: preparation.isError,
+        },
+        Date.now(),
+        config,
+      );
       await emitToolExecutionEnd(finalized, emit);
       finalizedCalls.push(finalized);
       if (signal?.aborted) {
@@ -342,6 +365,7 @@ async function executeToolCallsParallel(
       continue;
     }
     finalizedCalls.push(async () => {
+      const startedAt = Date.now();
       const executed = await executePreparedToolCall(preparation, signal, emit);
       const finalized = await finalizeExecutedToolCall(
         currentContext,
@@ -352,7 +376,7 @@ async function executeToolCallsParallel(
         signal,
       );
       await emitToolExecutionEnd(finalized, emit);
-      return finalized;
+      return withStageDuration(finalized, startedAt, config);
     });
     if (signal?.aborted) {
       break;

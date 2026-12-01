@@ -224,6 +224,8 @@ export interface EngineAgentOptions {
   transport?: Transport;
   maxRetryDelayMs?: number;
   toolExecution?: ToolExecutionMode;
+  /** Record per-stage timings on the messages the loop emits (`AgentLoopConfig.stageTiming`). */
+  stageTiming?: boolean;
 }
 
 export class EngineAgent implements LoopAgent {
@@ -254,6 +256,8 @@ export class EngineAgent implements LoopAgent {
   maxRetryDelayMs: number | undefined;
   /** Tool execution strategy for assistant messages that contain multiple tool calls. */
   toolExecution: ToolExecutionMode;
+  /** Whether the loop records per-stage timings on the messages it emits. */
+  stageTiming: boolean;
 
   constructor(options: EngineAgentOptions = {}) {
     const state = createAgentState(options.initialState);
@@ -277,6 +281,7 @@ export class EngineAgent implements LoopAgent {
     this.transport = options.transport ?? "auto";
     this.maxRetryDelayMs = options.maxRetryDelayMs;
     this.toolExecution = options.toolExecution ?? "parallel";
+    this.stageTiming = options.stageTiming ?? false;
   }
 
   /**
@@ -469,6 +474,7 @@ export class EngineAgent implements LoopAgent {
       thinkingBudgets: this.thinkingBudgets,
       maxRetryDelayMs: this.maxRetryDelayMs,
       toolExecution: this.toolExecution,
+      stageTiming: this.stageTiming,
       beforeToolCall: this.beforeToolCall,
       afterToolCall: this.afterToolCall,
       prepareNextTurn: this.prepareNextTurn

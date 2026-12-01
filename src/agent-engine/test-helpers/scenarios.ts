@@ -831,3 +831,19 @@ export function settingsFileCompactionControl(): ScenarioSpec {
     turns: lowContextTurns(),
   };
 }
+
+// --- S20 ---------------------------------------------------------------------
+
+/**
+ * S2's turn with `agents.defaults.loop.stageTiming` switched on: the same wire
+ * traffic, and a `timing` object on every persisted assistant and tool-result
+ * entry.
+ */
+export function stageTiming(): ScenarioSpec {
+  return {
+    ...singleToolCall(),
+    configure: (config) => {
+      nestedObject(agentDefaults(config), "loop").stageTiming = true;
+    },
+  };
+}

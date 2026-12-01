@@ -271,6 +271,12 @@ recorded from pi's loop, which the same test asserts explicitly.
    empties such a file and asks the engine to rewrite it on the first reply; pi
    recreated it exclusively and failed with `EEXIST`, which made the session
    unusable (F2). The engine's store replaces the empty file.
+4. **Optional stage timing.** pi's loop recorded no timings on the messages it
+   wrote. With `agents.defaults.loop.stageTiming: true` KaijiBot's loop adds
+   `timing: { prepMs, ttftMs, durationMs }` to every final assistant message
+   and `timing: { durationMs }` to every tool result; the session store keeps
+   both, and neither reaches the provider. Off (the default), the messages are
+   the objects the stream produced, as before (S20).
 
 What these differences look like per scenario is in the
 [native column of the scenario catalog](parity-baseline.md#scenario-catalog).
@@ -279,8 +285,9 @@ What these differences look like per scenario is in the
 
 ```bash
 pnpm test src/agent-engine            # the engine's tests + the parity suite (~2 min on a quiet machine)
+pnpm test src/agent-engine/engine-parity.test.ts -t=S20   # one scenario (the router forwards vitest's flags)
 KAIJIBOT_PARITY_DUMP=/tmp/parity pnpm test src/agent-engine       # write every scenario's raw artifacts
-node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.nativeLoop
+node scripts/regression-flag-diff.mjs src/agent-engine --flag agents.defaults.loop.stageTiming
 node scripts/check-loop-layer-usage.mjs --list   # the two gates, both 0
 bun src/agent-engine/ab/run.ts all    # the real-model A/B harness of M5a (see Real-model A/B)
 ```

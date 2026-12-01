@@ -24,7 +24,9 @@ import {
   expectSessionRecoversAfterRefusal,
   expectUnansweredPromptIsDropped,
   expectSingleCompactionEntry,
+  expectStageTiming,
   expectTurnRefusedWithoutHistory,
+  expectNoStageTiming,
   precheckBudget,
   turnLogs,
 } from "./test-helpers/engine-differences.js";
@@ -1083,6 +1085,25 @@ describe("engine parity", () => {
       });
     },
   );
+
+  it("S20: stage timing on every entry", { timeout: TEST_TIMEOUT_MS }, async () => {
+    // The switch changes what is persisted, not what travels: S2's turn with a
+    // `timing` object on every assistant and tool-result entry.
+    const timed = await run("s20", scenarios.stageTiming());
+    expect(replyTexts(timed)).toEqual(["The marker is PARITY-ALPHA-3c91"]);
+    expectCleanRun(timed);
+    expectStageTiming(timed, ["user", "assistant", "toolResult", "assistant"]);
+
+    // Off, the same turn persists no timing; either way nothing of it reaches
+    // the provider.
+    const untimed = await run("s20-off", scenarios.singleToolCall());
+    expectNoStageTiming(untimed);
+    expect(timed.requests).toHaveLength(untimed.requests.length);
+    for (const [index, request] of timed.requests.entries()) {
+      expect(JSON.stringify(request?.body)).not.toContain('"timing"');
+      expect(wireRoles(request?.body)).toEqual(wireRoles(untimed.requests[index]?.body));
+    }
+  });
 });
 
 // The log capture is process-wide (see ScenarioOptions.captureLogs); release it

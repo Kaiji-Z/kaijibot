@@ -19,12 +19,41 @@ import type {
   AgentLoopConfig,
   AgentMessage,
   AgentToolCall,
+  StageTiming,
   StreamSource,
+  TimedAssistantMessage,
   ToolResultMessage,
 } from "./types.js";
 
 function isToolCall(block: AssistantMessage["content"][number]): block is AgentToolCall {
   return block.type === "toolCall";
+}
+
+/**
+ * Clocks one model call for `AgentLoopConfig.stageTiming`. `prepMs` runs from
+ * the end of the previous step (the run's start for the first call) to the
+ * request leaving; `ttftMs` and `durationMs` run from the request leaving.
+ */
+function createStageTimer(prepStartedAt: number): {
+  requestStarted: () => void;
+  firstContent: () => void;
+  finish: () => StageTiming;
+} {
+  let requestStartedAt = 0;
+  let firstContentAt: number | null = null;
+  return {
+    requestStarted: () => {
+      requestStartedAt = Date.now();
+    },
+    firstContent: () => {
+      firstContentAt ??= Date.now();
+    },
+    finish: () => ({
+      prepMs: requestStartedAt - prepStartedAt,
+      ttftMs: firstContentAt === null ? null : firstContentAt - requestStartedAt,
+      durationMs: Date.now() - requestStartedAt,
+    }),
+  };
 }
 
 /**
@@ -101,6 +130,8 @@ async function runLoop(
     let hasMoreToolCalls = true;
     // The inner loop processes tool calls and steering messages
     while (hasMoreToolCalls || pendingMessages.length > 0) {
+      // The clock of the next model call starts once the previous step is over.
+      const prepStartedAt = Date.now();
       if (!firstTurn) {
         await emit({ type: "turn_start" });
       } else {
@@ -122,6 +153,7 @@ async function runLoop(
         signal,
         emit,
         streamSource,
+        prepStartedAt,
       );
       newMessages.push(message);
       if (message.stopReason === "error" || message.stopReason === "aborted") {
@@ -201,6 +233,7 @@ async function streamAssistantResponse(
   signal: AbortSignal | undefined,
   emit: LoopEventEmitter,
   streamSource: StreamSource | undefined,
+  prepStartedAt: number,
 ): Promise<AssistantMessage> {
   let messages = context.messages;
   if (config.transformContext) {
@@ -216,14 +249,28 @@ async function streamAssistantResponse(
   // Resolve the API key per call (it may be a short-lived token)
   const resolvedApiKey =
     (config.getApiKey ? await config.getApiKey(config.model.provider) : undefined) || config.apiKey;
+  // With stage timing on, the final message carries its timings; off, it is the
+  // stream's own object, untouched.
+  const timer = config.stageTiming ? createStageTimer(prepStartedAt) : undefined;
+  timer?.requestStarted();
   const response = await streamFunction(config.model, llmContext, {
     ...config,
     apiKey: resolvedApiKey,
     signal,
   });
+  const finalize = (message: AssistantMessage): AssistantMessage => {
+    if (!timer) {
+      return message;
+    }
+    const timed: TimedAssistantMessage = { ...message, timing: timer.finish() };
+    return timed;
+  };
   let partialMessage: AssistantMessage | null = null;
   let addedPartial = false;
   for await (const event of response) {
+    if (event.type !== "start" && event.type !== "done" && event.type !== "error") {
+      timer?.firstContent();
+    }
     switch (event.type) {
       case "start":
         partialMessage = event.partial;
@@ -252,7 +299,7 @@ async function streamAssistantResponse(
         break;
       case "done":
       case "error": {
-        const finalMessage = await response.result();
+        const finalMessage = finalize(await response.result());
         if (addedPartial) {
           context.messages[context.messages.length - 1] = finalMessage;
         } else {
@@ -269,7 +316,7 @@ async function streamAssistantResponse(
     }
   }
   // The stream ended without a done/error event; the final message is whatever it resolved to
-  const finalMessage = await response.result();
+  const finalMessage = finalize(await response.result());
   if (addedPartial) {
     context.messages[context.messages.length - 1] = finalMessage;
   } else {

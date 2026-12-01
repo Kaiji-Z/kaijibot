@@ -4375,6 +4375,15 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 },
                 additionalProperties: false,
               },
+              loop: {
+                type: "object",
+                properties: {
+                  stageTiming: {
+                    type: "boolean",
+                  },
+                },
+                additionalProperties: false,
+              },
               llm: {
                 type: "object",
                 properties: {

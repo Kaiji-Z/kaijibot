@@ -951,6 +951,7 @@ export async function runEmbeddedAttempt(
         transport: settingsManager.getTransport(),
         thinkingBudgets: settingsManager.getThinkingBudgets(),
         maxRetryDelayMs: settingsManager.getProviderRetrySettings().maxRetryDelayMs,
+        stageTiming: params.config?.agents?.defaults?.loop?.stageTiming === true,
       });
       session = createdSession;
       applySystemPromptOverrideToSession(createdSession, systemPromptText);

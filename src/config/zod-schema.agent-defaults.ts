@@ -93,6 +93,12 @@ export const AgentDefaultsSchema = z
       })
       .strict()
       .optional(),
+    loop: z
+      .object({
+        stageTiming: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
     llm: z
       .object({
         idleTimeoutSeconds: z

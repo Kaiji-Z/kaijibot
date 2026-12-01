@@ -46,6 +46,19 @@ export type AgentContextPruningConfig = {
   };
 };
 
+/**
+ * Switches of the agent loop. Each one is off by default and, off, the loop
+ * behaves exactly as it did before the switch existed.
+ */
+export type AgentLoopSwitchesConfig = {
+  /**
+   * Record per-stage wall-clock timings on every persisted session entry: each
+   * assistant entry gets `timing: { prepMs, ttftMs, durationMs }` and each tool
+   * result `timing: { durationMs }`. Nothing of it is sent to the provider.
+   */
+  stageTiming?: boolean;
+};
+
 export type CliBackendConfig = {
   /** CLI command to execute (absolute path or on PATH). */
   command: string;
@@ -204,6 +217,8 @@ export type AgentDefaultsConfig = {
   cliBackends?: Record<string, CliBackendConfig>;
   /** Opt-in: prune old tool results from the LLM context to reduce token usage. */
   contextPruning?: AgentContextPruningConfig;
+  /** Switches of the agent loop (all off by default). */
+  loop?: AgentLoopSwitchesConfig;
   /** LLM timeout configuration. */
   llm?: AgentLlmConfig;
   /** Compaction tuning and pre-compaction memory flush behavior. */

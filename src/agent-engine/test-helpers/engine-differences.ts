@@ -416,3 +416,43 @@ export function expectSingleCompactionEntry(
     details: { readFiles: [], modifiedFiles: [] },
   });
 }
+
+/**
+ * S20 with `agents.defaults.loop.stageTiming` on: every persisted assistant
+ * entry carries `timing: { prepMs, ttftMs, durationMs }` and every tool-result
+ * entry `timing: { durationMs }`, each a finite non-negative number (`ttftMs`
+ * may be null when a stream ended before its first event). pi's loop wrote no
+ * timings. `roles` is the full sequence of message entries, user ones included.
+ */
+export function expectStageTiming(artifacts: ScenarioArtifacts, roles: string[]): void {
+  const messages = artifacts.sessionEntries
+    .filter((entry) => entry.type === "message")
+    .map((entry) => asRecord(entry.message));
+  expect(messages.map((message) => message.role)).toEqual(roles);
+  for (const message of messages) {
+    if (message.role === "user") {
+      expect(message).not.toHaveProperty("timing");
+      continue;
+    }
+    const keys = message.role === "assistant" ? ["durationMs", "prepMs", "ttftMs"] : ["durationMs"];
+    const timing = asRecord(message.timing);
+    expect(Object.keys(timing).toSorted()).toEqual(keys);
+    for (const key of keys) {
+      const value = timing[key];
+      if (key === "ttftMs" && value === null) {
+        continue;
+      }
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value as number).toBeGreaterThanOrEqual(0);
+    }
+  }
+}
+
+/** The same entries with the switch off: no `timing` on any message. */
+export function expectNoStageTiming(artifacts: ScenarioArtifacts): void {
+  for (const entry of artifacts.sessionEntries) {
+    if (entry.type === "message") {
+      expect(asRecord(entry.message)).not.toHaveProperty("timing");
+    }
+  }
+}
