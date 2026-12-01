@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { summarizeCache } from "./cache-stability.js";
 import { buildComparison } from "./compare.js";
 import {
   type AttemptRow,
@@ -8,7 +9,9 @@ import {
   mean,
   median,
   parseContextDiag,
+  parseLargestSchemas,
   parsePromptSections,
+  parseToolNames,
   parseToolSchemas,
   summarizeTask,
 } from "./report.js";
@@ -30,6 +33,7 @@ function row(over: Partial<AttemptRow>): AttemptRow {
       {
         ...emptyTiming,
         modelCalls: 1,
+        calls: [{ uncached: 100, cached: 900, output: 10 }],
         toolCalls: 0,
         toolErrors: 0,
         uncachedInputTokens: 100,
@@ -44,6 +48,7 @@ function row(over: Partial<AttemptRow>): AttemptRow {
         firstRequestAt: 1_900,
       },
     ],
+    sessionKeys: ["agent:main:ev-x-t-k1"],
     finalTexts: ["ok"],
     modelCalls: 1,
     toolCalls: 0,
@@ -56,6 +61,7 @@ function row(over: Partial<AttemptRow>): AttemptRow {
     toolsUsed: [],
     firstCallUncachedTokens: 100,
     secondTurnFirstCallUncachedTokens: null,
+    requests: [],
     timeline: {
       sentAt: 500,
       runStartAt: 800,
@@ -108,6 +114,8 @@ describe("parsePromptSections and parseToolSchemas", () => {
     "=== END BREAKDOWN ===",
     "=== KAIJIBOT TOOL SCHEMAS ===",
     "Tool schemas: 83 tools, 512340 chars / ~128085 tokens",
+    "Largest schemas: web_fetch 4120, exec 3010, read 900",
+    "Tools: exec, read, web_fetch, write",
     "=== END TOOL SCHEMAS ===",
   ];
 
@@ -118,11 +126,19 @@ describe("parsePromptSections and parseToolSchemas", () => {
       { name: "Odd", chars: 10, approxTokens: 3 },
     ]);
     expect(parseToolSchemas(lines)).toEqual({ count: 83, chars: 512340, approxTokens: 128085 });
+    expect(parseLargestSchemas(lines)).toEqual([
+      { name: "web_fetch", chars: 4120 },
+      { name: "exec", chars: 3010 },
+      { name: "read", chars: 900 },
+    ]);
+    expect(parseToolNames(lines)).toEqual(["exec", "read", "web_fetch", "write"]);
   });
 
   it("returns nothing when the log holds neither", () => {
     expect(parsePromptSections(["noise"])).toEqual([]);
     expect(parseToolSchemas(["noise"])).toBeNull();
+    expect(parseLargestSchemas(["noise"])).toEqual([]);
+    expect(parseToolNames(["noise"])).toEqual([]);
   });
 });
 
@@ -242,6 +258,7 @@ function report(label: string, tasks: TaskSummary[]): RunReport {
     passedAttempts: tasks.length * 3,
     tasksPassed: tasks.length,
     fixedOverhead: fixedOverheadOf([], []),
+    cache: summarizeCache([]),
     isolation: { beforePorts: [], afterPorts: [], tracesAfter: 0, tripwireRefusals: 0 },
   };
 }

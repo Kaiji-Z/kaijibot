@@ -264,7 +264,11 @@ export interface ToolSchemaSummary {
   /** Characters of the serialized definitions: what every request carries after the system prompt. */
   chars: number;
   approxTokens: number;
+  /** Every tool by serialized size, largest first; names break ties. */
+  perTool: Array<{ name: string; chars: number }>;
 }
+
+const LARGEST_SHOWN = 12;
 
 /**
  * Size of the tool definitions as each request serializes them (name,
@@ -272,32 +276,46 @@ export interface ToolSchemaSummary {
  * re-bills when the cache misses; this is the other half. Pure diagnostic.
  */
 export function summarizeToolSchemas(tools: readonly ToolSchemaLike[]): ToolSchemaSummary {
-  const serialized = tools.map((tool) =>
-    JSON.stringify({
+  const serialized = tools.map((tool) => {
+    const text = JSON.stringify({
       name: tool.name,
       description: tool.description ?? "",
       parameters: tool.parameters ?? {},
-    }),
-  );
-  const chars = serialized.reduce((sum, text) => sum + text.length, 0);
+    });
+    return { name: tool.name, text, chars: text.length };
+  });
+  const chars = serialized.reduce((sum, tool) => sum + tool.chars, 0);
   return {
     count: tools.length,
     chars,
-    approxTokens: approxTokensForText(serialized.join("")),
+    approxTokens: approxTokensForText(serialized.map((tool) => tool.text).join("")),
+    perTool: serialized
+      .toSorted((a, b) => b.chars - a.chars || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .map((tool) => ({ name: tool.name, chars: tool.chars })),
   };
 }
 
 /**
- * Emit the tool-schema summary to stderr as one line between markers, so a
- * log reader can pick it up the way it picks up the section breakdown.
+ * Emit the tool-schema summary to stderr between markers, so a log reader can
+ * pick it up the way it picks up the section breakdown: the total, the largest
+ * definitions, and which tools were there.
  *
  * Activated only when `KAIJIBOT_DEBUG_CONTEXT=1`, by the caller.
  */
 export function emitToolSchemaDebugBreakdown(tools: readonly ToolSchemaLike[]): void {
   const summary = summarizeToolSchemas(tools);
+  const largest = summary.perTool
+    .slice(0, LARGEST_SHOWN)
+    .map((tool) => `${tool.name} ${String(tool.chars)}`)
+    .join(", ");
   process.stderr.write(
     `=== KAIJIBOT TOOL SCHEMAS ===\n` +
       `Tool schemas: ${summary.count} tools, ${summary.chars} chars / ~${summary.approxTokens} tokens\n` +
+      `Largest schemas: ${largest}\n` +
+      `Tools: ${summary.perTool
+        .map((tool) => tool.name)
+        .toSorted()
+        .join(", ")}\n` +
       `=== END TOOL SCHEMAS ===\n`,
   );
 }

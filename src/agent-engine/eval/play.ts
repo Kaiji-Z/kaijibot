@@ -50,7 +50,14 @@ export function scrub(text: string): string {
 }
 
 function emptyTurn(): TurnMetrics {
-  return { ...EMPTY_TURN_METRICS, toolChars: {}, toolsUsed: [], prepMs: [], requestMs: [] };
+  return {
+    ...EMPTY_TURN_METRICS,
+    calls: [],
+    toolChars: {},
+    toolsUsed: [],
+    prepMs: [],
+    requestMs: [],
+  };
 }
 
 export type PlayedTurn = {
@@ -59,6 +66,8 @@ export type PlayedTurn = {
   timeline: AttemptTimeline;
   rateLimited: boolean;
   error: string | null;
+  /** The session the turn was played in. */
+  sessionKey: string;
 };
 
 /** One user turn: sent, awaited, then read back as the last turn of its session's transcript. */
@@ -92,6 +101,7 @@ export async function playTurn(params: {
         outcome.state === "timeout"
           ? `timeout after ${String(TURN_TIMEOUT_MS / 1000)}s`
           : scrub(outcome.errorMessage),
+      sessionKey: params.sessionKey,
     };
   }
   await sleep(TRANSCRIPT_SETTLE_MS);
@@ -113,6 +123,7 @@ export async function playTurn(params: {
     },
     rateLimited: false,
     error: null,
+    sessionKey: params.sessionKey,
   };
 }
 
@@ -160,6 +171,7 @@ export async function playAttempt(params: AttemptParams): Promise<AttemptRow> {
   const specs = task.turns(ctx);
   const load = load1();
   const turns: TurnMetrics[] = [];
+  const sessionKeys: string[] = [];
   const finalTexts: string[] = [];
   const timelines: AttemptTimeline[] = [];
   let wallMs = 0;
@@ -201,6 +213,7 @@ export async function playAttempt(params: AttemptParams): Promise<AttemptRow> {
       break;
     }
     turns.push(played.metrics);
+    sessionKeys.push(played.sessionKey);
     finalTexts.push(scrub(played.metrics.finalText));
     timelines.push(played.timeline);
   }
@@ -245,6 +258,7 @@ export async function playAttempt(params: AttemptParams): Promise<AttemptRow> {
     wallMs,
     load1: load,
     turns,
+    sessionKeys,
     finalTexts,
     modelCalls: sum((turn) => turn.modelCalls),
     toolCalls: sum((turn) => turn.toolCalls),
@@ -257,6 +271,7 @@ export async function playAttempt(params: AttemptParams): Promise<AttemptRow> {
     toolsUsed,
     firstCallUncachedTokens: turns[0]?.firstCallUncachedTokens ?? null,
     secondTurnFirstCallUncachedTokens: turns[1]?.firstCallUncachedTokens ?? null,
+    requests: [],
     timeline: timelines[0] ?? {
       sentAt: null,
       runStartAt: null,

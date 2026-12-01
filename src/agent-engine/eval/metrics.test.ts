@@ -87,6 +87,10 @@ describe("readTurnMetrics", () => {
       outputTokens: 40,
       costUsd: 0.002,
       firstCallUncachedTokens: 100,
+      calls: [
+        { uncached: 100, cached: 900, output: 20 },
+        { uncached: 50, cached: 1000, output: 20 },
+      ],
     });
   });
 

@@ -7,6 +7,7 @@
  * talks to a model or a gateway.
  */
 
+import type { CacheClass, CacheSummary, RequestStability } from "./cache-stability.js";
 import type { TurnMetrics } from "./metrics.js";
 import type { EvalCategory } from "./types.js";
 
@@ -24,6 +25,8 @@ export type AttemptRow = {
   wallMs: number | null;
   load1: number;
   turns: TurnMetrics[];
+  /** The session each turn was played in, one per turn. */
+  sessionKeys: string[];
   finalTexts: string[];
   modelCalls: number;
   toolCalls: number;
@@ -38,6 +41,12 @@ export type AttemptRow = {
   firstCallUncachedTokens: number | null;
   /** `usage.input` of the second turn's first model request; null for a one-turn attempt. */
   secondTurnFirstCallUncachedTokens: number | null;
+  /**
+   * What changed from each model request to the next, from the gateway's cache
+   * trace; filled in after the run, empty for a single request or when the
+   * trace did not match the transcript.
+   */
+  requests: RequestStability[];
   timeline: AttemptTimeline;
 };
 
@@ -71,6 +80,9 @@ export type FixedOverhead = {
   toolSchemaApproxTokens: number | null;
   /** The largest system-prompt sections of the first breakdown in the log. */
   sections: PromptSection[];
+  /** The largest tool definitions of the first tool-schema block in the log, and every tool's name. */
+  largestTools: Array<{ name: string; chars: number }>;
+  toolNames: string[];
   /** Medians over attempts with the measurements: before the run started, before the loop's first request, in the loop before it. */
   sendToRunStartMs: number | null;
   runStartToLoopMs: number | null;
@@ -118,6 +130,8 @@ export type RunReport = {
   passedAttempts: number;
   tasksPassed: number;
   fixedOverhead: FixedOverhead;
+  /** From the gateway's cache trace: what changed between consecutive requests. */
+  cache: CacheSummary;
   isolation: {
     beforePorts: number[];
     afterPorts: number[];
@@ -230,10 +244,41 @@ export function parseToolSchemas(lines: readonly string[]): {
     line === undefined
       ? null
       : /^Tool schemas: (\d+) tools, (\d+) chars \/ ~(\d+) tokens/.exec(line);
-  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) {
+  if (match?.[1] === undefined || match?.[2] === undefined || match?.[3] === undefined) {
     return null;
   }
   return { count: Number(match[1]), chars: Number(match[2]), approxTokens: Number(match[3]) };
+}
+
+/** The `Largest schemas: name chars, …` line of the log. */
+export function parseLargestSchemas(lines: readonly string[]): Array<{
+  name: string;
+  chars: number;
+}> {
+  const line = lines.find((entry) => entry.startsWith("Largest schemas: "));
+  if (line === undefined) {
+    return [];
+  }
+  const tools: Array<{ name: string; chars: number }> = [];
+  for (const item of line.slice("Largest schemas: ".length).split(", ")) {
+    const match = /^([A-Za-z0-9_]+) (\d+)$/.exec(item.trim());
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      tools.push({ name: match[1], chars: Number(match[2]) });
+    }
+  }
+  return tools;
+}
+
+/** The `Tools: a, b, c` line of the log. */
+export function parseToolNames(lines: readonly string[]): string[] {
+  const line = lines.find((entry) => entry.startsWith("Tools: "));
+  return line === undefined
+    ? []
+    : line
+        .slice("Tools: ".length)
+        .split(", ")
+        .map((name) => name.trim())
+        .filter((name) => /^[A-Za-z0-9_]+$/.test(name));
 }
 
 /**
@@ -271,6 +316,8 @@ export function fixedOverheadOf(
     toolSchemaChars: toolSchemas?.chars ?? median(diag.map((entry) => entry.toolSchemaChars)),
     toolSchemaApproxTokens: toolSchemas?.approxTokens ?? null,
     sections: parsePromptSections(lines),
+    largestTools: parseLargestSchemas(lines),
+    toolNames: parseToolNames(lines),
     sendToRunStartMs: median(
       differences((row) => (row.timeline.runStartAt ?? 0) - (row.timeline.sentAt ?? 0)),
     ),
@@ -285,6 +332,77 @@ export function fixedOverheadOf(
 
 const seconds = (ms: number | null): string => (ms === null ? "-" : `${(ms / 1000).toFixed(1)} s`);
 const count = (value: number | null): string => (value === null ? "-" : String(Math.round(value)));
+
+/** One line per class of turn boundary: how many, and what the later turn's first request was billed. */
+const classLine = (name: string, cls: CacheClass): string =>
+  `- ${name}: ${String(cls.count)} — uncached ${count(cls.medianUncached)}, cached ${count(cls.medianCached)} (median tokens of the later turn's first request)`;
+
+const firstDiffLine = (request: RequestStability): string => {
+  const diff = request.systemDiff;
+  if (diff === null) {
+    return "";
+  }
+  const line = diff.headings[0] ?? diff.added[0] ?? diff.removed[0] ?? "";
+  return line.slice(0, 80);
+};
+
+/** The cache section: what changed between consecutive requests, and what the later one was billed. */
+export function renderCache(cache: CacheSummary): string[] {
+  const lines: string[] = [];
+  lines.push("## Cache from one turn to the next");
+  lines.push("");
+  lines.push(
+    `- From the gateway's cache trace: ${String(cache.measuredAttempts)} attempt(s) with at least two requests read, ${String(cache.unalignedAttempts)} not matched to their transcript.`,
+  );
+  lines.push("- First request of a later turn, by what changed since the request before it:");
+  lines.push(classLine("system prompt changed", cache.turnBoundaries.systemChanged));
+  lines.push(
+    classLine("earlier messages rewritten or dropped", cache.turnBoundaries.historyChanged),
+  );
+  lines.push(classLine("nothing changed", cache.turnBoundaries.unchanged));
+  lines.push(
+    `- Inside a turn: ${String(cache.withinTurn.unchanged)} request(s) followed an unchanged prompt and history, ${String(cache.withinTurn.changed)} a change.`,
+  );
+  if (cache.boundaries.length > 0) {
+    lines.push("");
+    lines.push(
+      "| Task | k | turn | session | system prompt | earlier messages | uncached | cached | differing lines |",
+    );
+    lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+    for (const { taskId, attempt, request } of cache.boundaries) {
+      lines.push(
+        `| ${taskId} | ${String(attempt)} | ${String(request.fromTurn + 1)} → ${String(request.toTurn + 1)} | ${request.sameSession ? "same" : "new"} | ${request.systemChanged ? "changed" : "same"} | ${request.historyChanged ? `${String(request.sharedMessages)}/${String(request.previousMessages)} kept` : "intact"} | ${count(request.uncached)} | ${count(request.cached)} | ${firstDiffLine(request)} |`,
+      );
+    }
+  }
+  if (cache.withinTurnChanges.length > 0) {
+    lines.push("");
+    lines.push("Requests inside a turn that followed a change:");
+    for (const { taskId, attempt, request } of cache.withinTurnChanges) {
+      const kind = [
+        request.systemChanged ? "system prompt" : null,
+        request.historyChanged
+          ? `history (${String(request.sharedMessages)}/${String(request.previousMessages)} kept)`
+          : null,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(", ");
+      lines.push(
+        `- ${taskId} k${String(attempt)} turn ${String(request.toTurn + 1)}, request ${String(request.toCall + 1)}: ${kind}`,
+      );
+    }
+  }
+  if (cache.systemDiffs.length > 0) {
+    lines.push("");
+    lines.push("- Differing system-prompt lines from one turn to the next:");
+    for (const diff of cache.systemDiffs) {
+      lines.push(
+        `  - ${String(diff.count)}× ${JSON.stringify(diff.key)} — ${JSON.stringify(diff.sample)}`,
+      );
+    }
+  }
+  return lines;
+}
 
 export function renderReport(report: RunReport): string {
   const lines: string[] = [];
@@ -315,6 +433,14 @@ export function renderReport(report: RunReport): string {
   lines.push(
     `- First request of a turn: send → run start ${seconds(fixed.sendToRunStartMs)}, run start → loop ${seconds(fixed.runStartToLoopMs)}, loop prep ${seconds(fixed.loopPrepMs)}; send → first request ${seconds(fixed.sendToFirstRequestMs)}.`,
   );
+  if (fixed.largestTools.length > 0) {
+    lines.push(
+      `- Largest tool definitions (chars): ${fixed.largestTools.map((tool) => `${tool.name} ${String(tool.chars)}`).join(", ")}.`,
+    );
+  }
+  if (fixed.toolNames.length > 0) {
+    lines.push(`- Tools: ${fixed.toolNames.join(", ")}.`);
+  }
   if (fixed.sections.length > 0) {
     lines.push("");
     lines.push("| Section | chars | ~tokens |");
@@ -325,6 +451,7 @@ export function renderReport(report: RunReport): string {
       );
     }
   }
+  lines.push(...renderCache(report.cache));
   lines.push("");
   lines.push("## Tasks");
   lines.push("");

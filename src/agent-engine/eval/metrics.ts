@@ -9,9 +9,18 @@
 
 import fs from "node:fs";
 
+/** What one model request was billed: the same three numbers as the turn's sums. */
+export type CallUsage = {
+  uncached: number;
+  cached: number;
+  output: number;
+};
+
 export type TurnMetrics = {
   /** Assistant messages: one model request each. */
   modelCalls: number;
+  /** Per model request, in order. */
+  calls: CallUsage[];
   /** Tool results: one per executed tool call. */
   toolCalls: number;
   toolErrors: number;
@@ -37,6 +46,7 @@ export type TurnMetrics = {
 
 export const EMPTY_TURN_METRICS: TurnMetrics = {
   modelCalls: 0,
+  calls: [],
   toolCalls: 0,
   toolErrors: 0,
   uncachedInputTokens: 0,
@@ -125,6 +135,7 @@ function numberOf(value: unknown): number {
 function emptyTurn(): TurnMetrics {
   return {
     ...EMPTY_TURN_METRICS,
+    calls: [],
     toolChars: {},
     toolsUsed: [],
     prepMs: [],
@@ -150,13 +161,16 @@ export function readTurnMetrics(file: string): TurnMetrics[] {
       turn.modelCalls += 1;
       const usage = isRecord(entry.message.usage) ? entry.message.usage : {};
       const uncached = numberOf(usage.input);
+      const cached = numberOf(usage.cacheRead);
+      const output = numberOf(usage.output);
+      turn.calls.push({ uncached, cached, output });
       if (turn.firstCallUncachedTokens === null) {
         turn.firstCallUncachedTokens = uncached;
         turn.firstRequestAt = entry.createdAt;
       }
       turn.uncachedInputTokens += uncached;
-      turn.cachedInputTokens += numberOf(usage.cacheRead);
-      turn.outputTokens += numberOf(usage.output);
+      turn.cachedInputTokens += cached;
+      turn.outputTokens += output;
       const cost = isRecord(usage.cost) ? numberOf(usage.cost.total) : 0;
       turn.costUsd += cost;
       const timing = isRecord(entry.message.timing) ? entry.message.timing : null;

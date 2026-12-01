@@ -23,6 +23,25 @@ export function specFor(root: string, engine: Engine): GatewaySpec {
   };
 }
 
+/**
+ * Pins this process's state directory to a copy for as long as the returned
+ * function is not called. The gateway client resolves its device stores from
+ * the environment when it connects — the identity it signs with, and the
+ * device token it stores when the gateway issues one — so a runner that
+ * connects without this writes that token under the real state directory.
+ */
+export function pinProcessStateDir(stateDir: string): () => void {
+  const previous = process.env.KAIJIBOT_STATE_DIR;
+  process.env.KAIJIBOT_STATE_DIR = stateDir;
+  return () => {
+    if (previous === undefined) {
+      delete process.env.KAIJIBOT_STATE_DIR;
+    } else {
+      process.env.KAIJIBOT_STATE_DIR = previous;
+    }
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

@@ -49,14 +49,27 @@ export type EvalGateway = {
  * section breakdown, the tripwire, rate limits, errors and warnings.
  */
 export const KEY_LINE =
-  /embedded run (start|done)|\[context-diag\]|KAIJIBOT CONTEXT BREAKDOWN|^\[L\d\] |^\[unknown\] |^Total: ~|KAIJIBOT TOOL SCHEMAS|^Tool schemas:|KAIJIBOT_EVAL_TRIPWIRE|\b1302\b|rate.?limit|\b(error|warn)\b/i;
+  /embedded run (start|done)|\[context-diag\]|KAIJIBOT CONTEXT BREAKDOWN|^\[L\d\] |^\[unknown\] |^Total: ~|KAIJIBOT TOOL SCHEMAS|^Tool schemas:|^Largest schemas:|^Tools: |KAIJIBOT_EVAL_TRIPWIRE|\b1302\b|rate.?limit|\b(error|warn)\b/i;
 const KEY_LINES_MAX = 50_000;
+
+/**
+ * Where the eval gateway writes its cache trace, inside the state copy: one
+ * event per model request with the system prompt's digest and text and a
+ * fingerprint per message (`KAIJIBOT_CACHE_TRACE`). Message texts and the user
+ * prompt are left out: the transcript already has them.
+ */
+export const CACHE_TRACE_FILE = path.join("logs", "eval-cache-trace.jsonl");
+
+export function cacheTracePath(copy: { stateDir: string }): string {
+  return path.join(copy.stateDir, CACHE_TRACE_FILE);
+}
 
 /**
  * The environment of the eval gateway: the A/B environment (everything the
  * gateway may resolve is pinned to the copy; channels, cron, canvas host and
- * browser control server off; not discoverable) plus the tripwire preload and
- * the switch against downloading the speech runtimes the copy left behind.
+ * browser control server off; not discoverable) plus the tripwire preload,
+ * the switch against downloading the speech runtimes the copy left behind, and
+ * the cache trace.
  */
 export function evalGatewayEnv(params: {
   spec: EvalGatewaySpec;
@@ -71,6 +84,12 @@ export function evalGatewayEnv(params: {
   env.NODE_OPTIONS = `${nodeOptions ? `${nodeOptions} ` : ""}--import=${params.tripwire}`;
   env.KAIJIBOT_EVAL_REAL_STATE_DIR = params.realStateDir;
   env.SHERPA_ONNX_AUTO_DOWNLOAD = "0";
+  env.KAIJIBOT_CACHE_TRACE = "1";
+  env.KAIJIBOT_CACHE_TRACE_FILE = cacheTracePath({
+    stateDir: path.join(params.spec.homeDir, ".kaijibot"),
+  });
+  env.KAIJIBOT_CACHE_TRACE_MESSAGES = "0";
+  env.KAIJIBOT_CACHE_TRACE_PROMPT = "0";
   if (params.debugContext) {
     env.KAIJIBOT_DEBUG_CONTEXT = "1";
   }

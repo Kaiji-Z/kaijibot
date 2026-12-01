@@ -241,22 +241,46 @@ describe("summarizeToolSchemas", () => {
     expect(summarizeToolSchemas(tools).chars).toBe(summarizeToolSchemas(tools.toReversed()).chars);
   });
 
+  it("lists every tool largest first, by name where the sizes are equal", () => {
+    const summary = summarizeToolSchemas([
+      { name: "small", description: "S.", parameters: {} },
+      { name: "large", description: "L.".repeat(20), parameters: { type: "object" } },
+      { name: "equal-a", description: "E.", parameters: {} },
+      { name: "equal-b", description: "E.", parameters: {} },
+    ]);
+    expect(summary.perTool.map((tool) => tool.name)).toEqual([
+      "large",
+      "equal-a",
+      "equal-b",
+      "small",
+    ]);
+    expect(summary.perTool.reduce((sum, tool) => sum + tool.chars, 0)).toBe(summary.chars);
+  });
+
   it("is empty for no tools", () => {
-    expect(summarizeToolSchemas([])).toEqual({ count: 0, chars: 0, approxTokens: 0 });
+    expect(summarizeToolSchemas([])).toEqual({
+      count: 0,
+      chars: 0,
+      approxTokens: 0,
+      perTool: [],
+    });
   });
 });
 
 describe("emitToolSchemaDebugBreakdown", () => {
-  it("writes one summary line between markers", () => {
+  it("writes the total, the largest definitions and the tool names between markers", () => {
     const writeSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     emitToolSchemaDebugBreakdown([
       { name: "read", description: "Read a file.", parameters: { type: "object" } },
+      { name: "exec", description: "Run a command.".repeat(10), parameters: { type: "object" } },
     ]);
 
     expect(writeSpy).toHaveBeenCalledOnce();
     const output = writeSpy.mock.calls[0]![0] as string;
     expect(output).toContain("=== KAIJIBOT TOOL SCHEMAS ===");
-    expect(output).toMatch(/^Tool schemas: 1 tools, \d+ chars \/ ~\d+ tokens$/m);
+    expect(output).toMatch(/^Tool schemas: 2 tools, \d+ chars \/ ~\d+ tokens$/m);
+    expect(output).toMatch(/^Largest schemas: exec \d+, read \d+$/m);
+    expect(output).toMatch(/^Tools: exec, read$/m);
     expect(output).toContain("=== END TOOL SCHEMAS ===");
 
     writeSpy.mockRestore();

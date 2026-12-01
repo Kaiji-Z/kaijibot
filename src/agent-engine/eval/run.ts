@@ -30,9 +30,16 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connectGateway, type GatewayConnection } from "../ab/gateway.js";
 import { assertIsolated, countInFile, countNamedUnder } from "../ab/isolation.js";
+import { pinProcessStateDir } from "../ab/setup.js";
 import { type Args, DIRECT_HOSTS_ENV, parseArgs, readDirectHosts } from "./args.js";
+import {
+  readCacheTrace,
+  requestsBySession,
+  stabilityOfAttempt,
+  summarizeCache,
+} from "./cache-stability.js";
 import { buildComparison, renderComparison } from "./compare.js";
-import { startEvalGateway, type EvalGateway } from "./gateway.js";
+import { CACHE_TRACE_FILE, startEvalGateway, type EvalGateway } from "./gateway.js";
 import { load1, playAttempt, playTurn, rowLine, sleep } from "./play.js";
 import {
   type AttemptRow,
@@ -176,6 +183,8 @@ async function runAll(scope: RunScope): Promise<void> {
     debugContext: args.debugContext,
     timeoutMs: 240_000,
   });
+  // The client stores the device token this gateway issues: into the copy, not the real directory.
+  const unpinStateDir = pinProcessStateDir(copy.stateDir);
   let connection: GatewayConnection | null = null;
   const rows: AttemptRow[] = [];
   let model = "unknown";
@@ -244,6 +253,7 @@ async function runAll(scope: RunScope): Promise<void> {
   }
   connection?.close();
   await gateway.stop();
+  unpinStateDir();
   const tripwireRefusals = gateway.linesWith(TRIPWIRE_MARKER).length;
   if (tripwireRefusals > 0) {
     failure ??= new Error("isolation violated: the gateway's write tripwire refused a write");
@@ -252,6 +262,13 @@ async function runAll(scope: RunScope): Promise<void> {
   if (tracesAfter !== 0) {
     failure ??= new Error("isolation violated: the run id appears under the real state directory");
   }
+
+  // With the gateway stopped its trace is complete: say what changed from each request to the next.
+  const bySession = requestsBySession(readCacheTrace(path.join(copy.stateDir, CACHE_TRACE_FILE)));
+  for (const row of rows) {
+    row.requests = stabilityOfAttempt(row, bySession).requests;
+  }
+  fs.writeFileSync(scope.rowsPath, rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
 
   const summaries = tasks.map((task) => summarizeTask(task, rows, args.k));
   const runReport: RunReport = {
@@ -272,6 +289,7 @@ async function runAll(scope: RunScope): Promise<void> {
       gateway.keyLines.map((entry) => entry.line),
       rows,
     ),
+    cache: summarizeCache(rows),
     isolation: { beforePorts: [EVAL_PORT], afterPorts, tracesAfter, tripwireRefusals },
   };
   fs.writeFileSync(

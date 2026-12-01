@@ -29,7 +29,9 @@ export const WEB_TASKS: readonly EvalTask[] = [
     purpose: "A 4 KB `web_fetch` result whose answer cannot be known without fetching.",
     turns: () => [
       {
-        prompt: `用 web_fetch 读取 ${NPM_TYPESCRIPT}（一个 JSON 文档），找到 dist.unpackedSize 字段。只回答这个字段的数值，不要任何其他文字。`,
+        // The tool is named and a memory answer is ruled out: glm-5.3-flash answered from
+        // memory once in the first smoke run, with a wrong number and no tool call.
+        prompt: `请先调用 web_fetch 工具抓取这个网址，不要凭记忆回答：${NPM_TYPESCRIPT}（一个 JSON 文档）。从抓取结果里找到 dist.unpackedSize 字段，只回答这个字段的数值，不要任何其他文字。`,
       },
     ],
     check: (observation) => {
@@ -48,7 +50,7 @@ export const WEB_TASKS: readonly EvalTask[] = [
       "A 137 KB `web_fetch` result with the answer about 19k characters in: the result size that a diet must cut, and the depth it must keep.",
     turns: () => [
       {
-        prompt: `用 web_fetch 读取 ${NPM_CHALK}（一个较长的 JSON 文档），找到 versions 里 "1.1.3" 这个版本下的 dist.shasum。只回答这个 40 位的哈希值。`,
+        prompt: `请先调用 web_fetch 工具抓取这个网址，不要凭记忆回答：${NPM_CHALK}（一个较长的 JSON 文档）。从抓取结果里找到 versions 里 "1.1.3" 这个版本下的 dist.shasum，只回答这个 40 位的哈希值。`,
       },
     ],
     check: (observation) => {
@@ -66,7 +68,7 @@ export const WEB_TASKS: readonly EvalTask[] = [
     purpose: "An HTML page through the readability extraction: the common `web_fetch` path.",
     turns: () => [
       {
-        prompt: `用 web_fetch 读取 ${EXAMPLE}，只回答页面正文第一句的英文原文。`,
+        prompt: `请先调用 web_fetch 工具抓取这个网址：${EXAMPLE} 只回答页面正文第一句的英文原文。`,
       },
     ],
     check: (observation) => {

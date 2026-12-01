@@ -37,7 +37,7 @@ import {
 } from "./gateway.js";
 import { assertIsolated, countInFile, countNamedUnder, type IsolationReport } from "./isolation.js";
 import { createRnd } from "./rnd.js";
-import { DEFAULT_AB_ROOT, setupCopies, specFor } from "./setup.js";
+import { DEFAULT_AB_ROOT, pinProcessStateDir, setupCopies, specFor } from "./setup.js";
 import { AB_TASKS, isRoundSuccess, type AbTask, type CheckResult } from "./tasks/index.js";
 import { lastAssistantText, readTranscriptStats, resolveSessionTranscript } from "./transcript.js";
 
@@ -503,11 +503,18 @@ async function runAll(args: Args): Promise<void> {
     state.isolation.before = checkIsolation(gateways, realStateDir);
     saveRunState(args.root, state);
     for (const gateway of gateways) {
-      const connection = await connectGateway({
-        port: gateway.spec.port,
-        token,
-        timeoutMs: 30_000,
-      });
+      // The client stores the device token this gateway issues: into that gateway's copy, not the real directory.
+      const unpinStateDir = pinProcessStateDir(stateDirOf(gateway.spec));
+      let connection: GatewayConnection;
+      try {
+        connection = await connectGateway({
+          port: gateway.spec.port,
+          token,
+          timeoutMs: 30_000,
+        });
+      } finally {
+        unpinStateDir();
+      }
       connections.set(gateway.spec.engine, connection);
       // config.get answers with a ConfigFileSnapshot; `config` is the validated on-disk config.
       const snapshot = await connection.request<unknown>("config.get", {}, 30_000);
