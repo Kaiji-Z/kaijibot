@@ -563,6 +563,24 @@ describe("test-projects args", () => {
     ]);
   });
 
+  it("routes a live suite straight to the live config", () => {
+    // Every other lane excludes `*.live.test.ts`, so without this rule the
+    // documented `KAIJIBOT_LIVE_TEST=1 pnpm test <live file>` finds no test.
+    expect(buildVitestRunPlans(["src/agent-engine/cache-probe.live.test.ts"])).toEqual([
+      {
+        config: "test/vitest/vitest.live.config.ts",
+        forwardedArgs: ["src/agent-engine/cache-probe.live.test.ts"],
+        includePatterns: null,
+        watchMode: false,
+      },
+    ]);
+  });
+
+  it("keeps a directory on its own lane even when it holds live suites", () => {
+    const plans = buildVitestRunPlans(["src/agent-engine"]);
+    expect(plans.map((plan) => plan.config)).not.toContain("test/vitest/vitest.live.config.ts");
+  });
+
   it("routes browser extension targets to the extensions config", () => {
     expect(buildVitestRunPlans(["extensions/browser/index.test.ts"])).toEqual([
       extensionsLanePlan("extensions/browser/index.test.ts"),

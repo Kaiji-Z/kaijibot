@@ -77,3 +77,6 @@ skills-lock.json
 kaijibot@*
 /node
 /state/
+
+# Agent-loop eval results: local runs against the real model, never committed
+/test/eval/results/

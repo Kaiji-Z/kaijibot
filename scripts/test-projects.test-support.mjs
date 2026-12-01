@@ -31,6 +31,8 @@ const EXTENSIONS_VITEST_CONFIG = "vitest/vitest.extensions.config.ts";
 const GATEWAY_VITEST_CONFIG = "vitest/vitest.gateway.config.ts";
 const HOOKS_VITEST_CONFIG = "vitest/vitest.hooks.config.ts";
 const INFRA_VITEST_CONFIG = "vitest/vitest.infra.config.ts";
+// Live suites sit outside `vitest/` and are excluded from every other lane.
+const LIVE_VITEST_CONFIG = "test/vitest/vitest.live.config.ts";
 const MEDIA_VITEST_CONFIG = "vitest/vitest.media.config.ts";
 const MEDIA_UNDERSTANDING_VITEST_CONFIG = "vitest/vitest.media-understanding.config.ts";
 const LOGGING_VITEST_CONFIG = "vitest/vitest.logging.config.ts";
@@ -67,6 +69,7 @@ const VITEST_CONFIG_BY_KIND = {
   hooks: HOOKS_VITEST_CONFIG,
   infra: INFRA_VITEST_CONFIG,
   logging: LOGGING_VITEST_CONFIG,
+  live: LIVE_VITEST_CONFIG,
   media: MEDIA_VITEST_CONFIG,
   mediaUnderstanding: MEDIA_UNDERSTANDING_VITEST_CONFIG,
   plugin: PLUGINS_VITEST_CONFIG,
@@ -257,6 +260,12 @@ export function resolveChangedTargetArgs(
 
 function classifyTarget(arg, cwd) {
   const relative = toRoutingPath(toRepoRelativeTarget(arg, cwd), cwd);
+  // A live suite named as a file goes to the live config (the suites self-skip
+  // without KAIJIBOT_LIVE_TEST); a directory stays on its own lane, where live
+  // files are excluded like everywhere else.
+  if (relative.endsWith(".live.test.ts")) {
+    return "live";
+  }
   if (relative.endsWith(".e2e.test.ts")) {
     return "e2e";
   }
@@ -466,6 +475,7 @@ export function buildVitestRunPlans(
     "daemon",
     "media",
     "logging",
+    "live",
     "pluginSdkLight",
     "pluginSdk",
     "process",
@@ -496,6 +506,7 @@ export function buildVitestRunPlans(
     const config = VITEST_CONFIG_BY_KIND[kind] ?? DEFAULT_VITEST_CONFIG;
     const useCliTargetArgs =
       kind === "e2e" ||
+      kind === "live" ||
       (kind === "default" &&
         grouped.every((targetArg) => isFileLikeTarget(toRepoRelativeTarget(targetArg, cwd))));
     const includePatterns = useCliTargetArgs
