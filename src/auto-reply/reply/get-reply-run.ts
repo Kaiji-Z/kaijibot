@@ -254,16 +254,28 @@ export async function runPreparedReply(
     isNewSession ? sessionCtx : { ...sessionCtx, ThreadStarterBody: undefined },
     { includeFormattingHints: !useFastReplyRuntime },
   );
+  // `stableSystemPrompt` (agents.defaults.loop): the provider's prompt cache holds only
+  // while the system prompt is byte-identical from turn to turn, and one changed line
+  // costs the whole prompt (measured on z.ai, 2026-12-02). The parts below change
+  // between turns — the cognitive section is rewritten after every user turn — so under
+  // the switch they ride in the user message instead, where the mode and the selected
+  // corrections already go. Same content, other place; the system prompt keeps only what
+  // is stable for the session (inbound metadata, group context, exec and profile hints).
+  const stableSystemPrompt = cfg.agents?.defaults?.loop?.stableSystemPrompt === true;
+  const perTurn: { recall?: string; cognitive?: string; onboarding?: string; intro?: string } = {};
   const extraSystemPromptParts = [
     inboundMetaPrompt,
     groupChatContext,
-    groupIntro,
+    stableSystemPrompt ? "" : groupIntro,
     groupSystemPrompt,
     buildExecOverridePromptHint({
       execOverrides,
       elevatedLevel: resolvedElevatedLevel,
     }),
   ].filter(Boolean);
+  if (stableSystemPrompt && groupIntro) {
+    perTurn.intro = groupIntro;
+  }
   const baseBody = sessionCtx.BodyStripped ?? sessionCtx.Body ?? "";
   // Use CommandBody/RawBody for bare reset detection (clean message without structural context).
   const rawBodyTrimmed = (ctx.CommandBody ?? ctx.RawBody ?? ctx.Body ?? "").trim();
@@ -315,7 +327,11 @@ export async function runPreparedReply(
       handshakeConfig: cognitiveCfg?.handshake,
     });
     if (cognitivePrompt) {
-      extraSystemPromptParts.push(cognitivePrompt);
+      if (stableSystemPrompt) {
+        perTurn.cognitive = cognitivePrompt;
+      } else {
+        extraSystemPromptParts.push(cognitivePrompt);
+      }
     }
     cognitiveTurnContext = turnContext;
 
@@ -362,35 +378,39 @@ export async function runPreparedReply(
       const snapshot = await readConfigFileSnapshot();
       const hasSoulPreset = Boolean(snapshot.resolved?.agents?.list?.some((a) => a.soul?.preset));
       if (!hasSoulPreset) {
-        extraSystemPromptParts.push(
-          [
-            "## Soul Preset Selection",
-            "This is the user's first conversation with you. Before responding to their message, briefly introduce yourself and invite them to choose a soul preset.",
-            "Explain that a soul preset defines your personality and behavioral style. Present these options naturally in conversation (not as a raw list):",
-            ...[
-              ["intj", "strategic, systems-thinking, counter-evidence first"],
-              ["intp", "analytical, multi-hypothesis, confidence labels"],
-              ["entj", "decisive, actionable plans with timelines"],
-              ["entp", "must challenge user's arguments, no echo chamber"],
-              ["infj", "Socratic questioning, emotional intelligence"],
-              ["infp", "unconventional solutions, cross-domain creativity"],
-              ["enfj", "adaptive teaching, verify understanding"],
-              ["enfp", "enthusiastic, cross-domain connections"],
-              ["istj", "fact-verified, source-cited, process-oriented"],
-              ["isfj", "anticipates needs, reliable, detail-oriented"],
-              ["estj", "goal-tracking, reject vague objectives"],
-              ["esfj", "relationship-aware, consensus-building"],
-              ["istp", "code quality focus, complexity watchdog"],
-              ["isfp", "offers options, subjective/objective separated"],
-              ["estp", "fastest path, experiment-first, risk-aware"],
-              ["esfp", "engaging delivery, story-driven, fun"],
-            ].map(
-              ([key, traits]) =>
-                `- ${key.toUpperCase()} ${t(`cli.soul.preset.${key}`)} — ${traits}`,
-            ),
-            "If they choose one, call the switch_soul tool with the preset key (e.g., 'intj'). If they say they don't want to choose, respect that and proceed normally. Keep it brief — don't overwhelm.",
-          ].join("\n"),
-        );
+        const onboarding = [
+          "## Soul Preset Selection",
+          "This is the user's first conversation with you. Before responding to their message, briefly introduce yourself and invite them to choose a soul preset.",
+          "Explain that a soul preset defines your personality and behavioral style. Present these options naturally in conversation (not as a raw list):",
+          ...[
+            ["intj", "strategic, systems-thinking, counter-evidence first"],
+            ["intp", "analytical, multi-hypothesis, confidence labels"],
+            ["entj", "decisive, actionable plans with timelines"],
+            ["entp", "must challenge user's arguments, no echo chamber"],
+            ["infj", "Socratic questioning, emotional intelligence"],
+            ["infp", "unconventional solutions, cross-domain creativity"],
+            ["enfj", "adaptive teaching, verify understanding"],
+            ["enfp", "enthusiastic, cross-domain connections"],
+            ["istj", "fact-verified, source-cited, process-oriented"],
+            ["isfj", "anticipates needs, reliable, detail-oriented"],
+            ["estj", "goal-tracking, reject vague objectives"],
+            ["esfj", "relationship-aware, consensus-building"],
+            ["istp", "code quality focus, complexity watchdog"],
+            ["isfp", "offers options, subjective/objective separated"],
+            ["estp", "fastest path, experiment-first, risk-aware"],
+            ["esfp", "engaging delivery, story-driven, fun"],
+          ].map(
+            ([key, traits]) => `- ${key.toUpperCase()} ${t(`cli.soul.preset.${key}`)} — ${traits}`,
+          ),
+          "If they choose one, call the switch_soul tool with the preset key (e.g., 'intj'). If they say they don't want to choose, respect that and proceed normally. Keep it brief — don't overwhelm.",
+        ].join("\n");
+        // First-turn-only: under `stableSystemPrompt` it would change the prompt of the
+        // second turn, so it goes with the other per-turn parts.
+        if (stableSystemPrompt) {
+          perTurn.onboarding = onboarding;
+        } else {
+          extraSystemPromptParts.push(onboarding);
+        }
       }
     }
   } catch {
@@ -422,7 +442,12 @@ export async function runPreparedReply(
         persona: cognitivePersona,
       });
       if (recallContext) {
-        extraSystemPromptParts.unshift(recallContext);
+        if (stableSystemPrompt) {
+          // Only on the bare-reset turn: under the switch it travels with that turn.
+          perTurn.recall = recallContext;
+        } else {
+          extraSystemPromptParts.unshift(recallContext);
+        }
       }
     } catch {
       // Auto-recall failure must not block session startup.
@@ -486,10 +511,24 @@ export async function runPreparedReply(
       strippedUserBody = parts.slice(1).join(" ").trim();
     }
   }
-  const withContextPrefix = (body: string): string =>
-    isBareSessionReset
-      ? baseBodyFinal
-      : [inboundUserContext, cognitiveTurnContext, body].filter(Boolean).join("\n\n");
+  // The per-turn parts under `stableSystemPrompt`. The recalled memory goes in front, as it
+  // was put in front of the system prompt; the cognitive section and the first-turn blocks
+  // follow the mode and the corrections, so that a turn starts with the same bytes as the
+  // turns it used to start with (the provider also reuses a cache across sessions for as
+  // long as two first messages agree).
+  const perTurnLead = stableSystemPrompt ? (perTurn.recall ?? "") : "";
+  const perTurnTail = stableSystemPrompt
+    ? [perTurn.cognitive, perTurn.onboarding, perTurn.intro].filter(Boolean).join("\n\n")
+    : "";
+  const withContextPrefix = (body: string): string => {
+    if (isBareSessionReset) {
+      // A bare reset sends its own prompt; only the recalled memory goes with it.
+      return perTurn.recall ? `${perTurn.recall}\n\n${baseBodyFinal}` : baseBodyFinal;
+    }
+    return [inboundUserContext, perTurnLead, cognitiveTurnContext, perTurnTail, body]
+      .filter(Boolean)
+      .join("\n\n");
+  };
   // The queued (steer-mode) body keeps the original text: the inferred level is not
   // consumed there, so the token must stay. Only the body sent now is stripped.
   const effectiveBaseBody = withContextPrefix(userBody);

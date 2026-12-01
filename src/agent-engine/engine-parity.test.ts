@@ -1104,6 +1104,45 @@ describe("engine parity", () => {
       expect(wireRoles(request?.body)).toEqual(wireRoles(untimed.requests[index]?.body));
     }
   });
+
+  it(
+    "S21: the system prompt, the tools and the earlier messages repeat byte for byte",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const artifacts = await run("s21", scenarios.promptCacheStability());
+
+      expect(replyTexts(artifacts, 0)).toEqual(["The marker is PARITY-ALPHA-3c91"]);
+      expect(replyTexts(artifacts, 1)).toEqual(["The marker is PARITY-BETA-8d27"]);
+      expectCleanRun(artifacts);
+      // Two requests per turn: the one that asks for the tool, the one that answers.
+      expect(artifacts.requests).toHaveLength(4);
+      const bodies = artifacts.requests.map((request) => request.body);
+      const bytes = (value: unknown): string => JSON.stringify(value) ?? "undefined";
+      const messagesOf = (body: Record<string, unknown> | undefined): unknown[] =>
+        Array.isArray(body?.messages) ? body.messages : [];
+      // The system prompt and the tool definitions are the same bytes in every request.
+      for (const body of bodies.slice(1)) {
+        expect(bytes(messagesOf(body)[0])).toBe(bytes(messagesOf(bodies[0])[0]));
+        expect(bytes(body.tools)).toBe(bytes(bodies[0]?.tools));
+      }
+      // Every later request starts with the whole of the request before it, the
+      // tool call and its result untouched.
+      for (const index of [1, 2, 3]) {
+        const earlier = messagesOf(bodies[index - 1]);
+        expect(messagesOf(bodies[index]).slice(0, earlier.length)).toEqual(earlier);
+      }
+      expect(wireRoles(bodies[3])).toEqual([
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+        "assistant",
+        "tool",
+      ]);
+    },
+  );
 });
 
 // The log capture is process-wide (see ScenarioOptions.captureLogs); release it

@@ -57,6 +57,16 @@ export type AgentLoopSwitchesConfig = {
    * result `timing: { durationMs }`. Nothing of it is sent to the provider.
    */
   stageTiming?: boolean;
+  /**
+   * Keep the system prompt byte-identical from turn to turn of a session, so
+   * the provider's prompt cache holds (measured on z.ai: one changed line
+   * costs the whole prompt). What changes between turns — the cognitive
+   * section (persona, interaction guidance, handshake), the first-turn-only
+   * blocks (soul-preset onboarding, group intro), the recall context of a bare
+   * `/new` — is carried in the user message instead, where the mode and the
+   * selected corrections already go. Nothing is left out.
+   */
+  stableSystemPrompt?: boolean;
 };
 
 export type CliBackendConfig = {

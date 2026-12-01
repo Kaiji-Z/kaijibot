@@ -96,6 +96,7 @@ export const AgentDefaultsSchema = z
     loop: z
       .object({
         stageTiming: z.boolean().optional(),
+        stableSystemPrompt: z.boolean().optional(),
       })
       .strict()
       .optional(),

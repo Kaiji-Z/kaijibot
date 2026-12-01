@@ -4381,6 +4381,9 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                   stageTiming: {
                     type: "boolean",
                   },
+                  stableSystemPrompt: {
+                    type: "boolean",
+                  },
                 },
                 additionalProperties: false,
               },

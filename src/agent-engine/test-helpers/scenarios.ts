@@ -24,7 +24,8 @@ import {
  * transient run, S13 sessions_yield, S14 missing API key, S15 request prefix
  * stability, S16 pi's built-in bash tool, S17 the compaction safeguard, S18
  * the file tools (write, edit, read), S19 compaction thresholds from the
- * settings file.
+ * settings file, S20 stage timing on session entries, S21 the system prompt,
+ * the tools and the earlier messages repeated byte for byte across turns.
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -845,5 +846,37 @@ export function stageTiming(): ScenarioSpec {
     configure: (config) => {
       nestedObject(agentDefaults(config), "loop").stageTiming = true;
     },
+  };
+}
+
+// --- S21 ---------------------------------------------------------------------
+
+/**
+ * Two turns that each call a tool. A provider's prompt cache holds only for a
+ * request that repeats an earlier one from the first byte: this scenario pins
+ * that the loop sends the same system prompt and tools in every request and
+ * repeats the earlier messages — the tool call and its result included — as
+ * they were. S15 covers plain-text turns; this one covers the traffic a tool
+ * turn leaves behind.
+ */
+export function promptCacheStability(): ScenarioSpec {
+  return {
+    setup: writeWorkspaceFiles,
+    turns: (paths) => [
+      {
+        prompt: "Read alpha.txt and tell me the marker",
+        scripts: [
+          toolCallScript([readCall("call_alpha", paths, "alpha.txt")]),
+          textScript("The marker is PARITY-ALPHA-3c91"),
+        ],
+      },
+      {
+        prompt: "Read beta.txt and tell me its marker",
+        scripts: [
+          toolCallScript([readCall("call_beta", paths, "beta.txt")]),
+          textScript("The marker is PARITY-BETA-8d27"),
+        ],
+      },
+    ],
   };
 }
