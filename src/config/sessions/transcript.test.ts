@@ -174,6 +174,54 @@ describe("appendAssistantMessageToSessionTranscript", () => {
     expect(lines.length).toBe(2);
   });
 
+  it("treats a [[reply_to_current]] agent turn as the same text as the stripped mirror", async () => {
+    writeTranscriptStore();
+    await appendAgentTurn({ text: "[[reply_to_current]]晚上好——今天第二条了" });
+
+    const result = await appendAssistantMessageToSessionTranscript({
+      sessionKey,
+      text: "晚上好——今天第二条了",
+      storePath: fixture.storePath(),
+    });
+
+    expect(result).toMatchObject({ ok: true, deduplicated: true });
+    const sessionFile = resolveSessionTranscriptPathInDir(sessionId, fixture.sessionsDir());
+    const lines = fs.readFileSync(sessionFile, "utf-8").trim().split("\n");
+    expect(lines.length).toBe(2);
+  });
+
+  it("treats a [[reply_to:<id>]] agent turn as the same text as the stripped mirror", async () => {
+    writeTranscriptStore();
+    await appendAgentTurn({ text: "[[reply_to: 123]]晚上好——今天第二条了" });
+
+    const result = await appendAssistantMessageToSessionTranscript({
+      sessionKey,
+      text: "晚上好——今天第二条了",
+      storePath: fixture.storePath(),
+    });
+
+    expect(result).toMatchObject({ ok: true, deduplicated: true });
+    const sessionFile = resolveSessionTranscriptPathInDir(sessionId, fixture.sessionsDir());
+    const lines = fs.readFileSync(sessionFile, "utf-8").trim().split("\n");
+    expect(lines.length).toBe(2);
+  });
+
+  it("keeps a delivery mirror whose text differs beyond the reply tag", async () => {
+    writeTranscriptStore();
+    await appendAgentTurn({ text: "[[reply_to_current]]晚上好——今天第二条了" });
+
+    const result = await appendAssistantMessageToSessionTranscript({
+      sessionKey,
+      text: "晚上好，这条是补充说明",
+      storePath: fixture.storePath(),
+    });
+
+    expect(result).toMatchObject({ ok: true, messageId: expect.any(String) });
+    const sessionFile = resolveSessionTranscriptPathInDir(sessionId, fixture.sessionsDir());
+    const lines = fs.readFileSync(sessionFile, "utf-8").trim().split("\n");
+    expect(lines.length).toBe(3);
+  });
+
   it("keeps a delivery mirror that differs from the last assistant turn", async () => {
     writeTranscriptStore();
     await appendAgentTurn({ text: "NO_REPLY晚上好——今天第二条了" });

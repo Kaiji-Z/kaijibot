@@ -4,6 +4,7 @@ import { CURRENT_SESSION_VERSION, SessionManager } from "../../agent-engine/sess
 import { startsWithSilentToken, stripLeadingSilentToken } from "../../auto-reply/tokens.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { emitSessionTranscriptUpdate } from "../../sessions/transcript-events.js";
+import { stripInlineDirectiveTagsForDisplay } from "../../utils/directive-tags.js";
 import {
   resolveDefaultSessionStorePath,
   resolveSessionFilePath,
@@ -278,12 +279,18 @@ function resolveTranscriptMessageText(message: SessionTranscriptAssistantMessage
 // mirror holds the stripped text; compare both in stripped form so the mirror
 // is recognized as a duplicate of that turn (and only the glued form —
 // "NO_REPLY: note" is visible content, matching the chat path (#19537)).
+// A relay turn may also open with a reply tag the system prompt asks for
+// ([[reply_to_current]] / [[reply_to:<id>]]): the turn is persisted raw, while
+// delivery strips the tag before sending and mirrors the stripped text, so both
+// sides are compared without directive tags.
 function isSameTextAfterGluedTokenStrip(a: string, b: string): boolean {
   if (a === b) {
     return true;
   }
-  const stripped = (text: string) =>
-    startsWithSilentToken(text) ? stripLeadingSilentToken(text) : text;
+  const stripped = (text: string) => {
+    const withoutTags = stripInlineDirectiveTagsForDisplay(text).text.trim();
+    return startsWithSilentToken(withoutTags) ? stripLeadingSilentToken(withoutTags) : withoutTags;
+  };
   return stripped(a) === stripped(b);
 }
 
