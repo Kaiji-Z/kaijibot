@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { estimateTextTokens } from "../../agent-engine/token-estimation.js";
 import { resolveBootstrapContextForRun } from "../../agents/bootstrap-files.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
@@ -9,23 +10,7 @@ const log = createSubsystemLogger("context-show-tool");
 
 const ContextShowSchema = Type.Object({}, { description: "No parameters needed." });
 
-function approxTokens(text: string): number {
-  let cjk = 0;
-  let other = 0;
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0;
-    if (
-      (code >= 0x4e00 && code <= 0x9fff) ||
-      (code >= 0x3000 && code <= 0x30ff) ||
-      (code >= 0xff00 && code <= 0xffef)
-    ) {
-      cjk++;
-    } else {
-      other++;
-    }
-  }
-  return Math.ceil(cjk * 1.5 + other / 4);
-}
+const approxTokens = estimateTextTokens;
 
 function basename(filePath: string): string {
   const parts = filePath.replace(/\\/g, "/").split("/");

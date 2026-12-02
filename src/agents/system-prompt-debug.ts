@@ -1,3 +1,4 @@
+import { estimateTextTokens } from "../agent-engine/token-estimation.js";
 import type { ContextLayer } from "./system-prompt-debug-types.js";
 
 /**
@@ -92,33 +93,11 @@ function resolveSectionLayer(name: string): ContextLayer | "unknown" {
 }
 
 /**
- * Estimate token count for a string.
- *
- * Heuristic tuned for typical KaijiBot content (mixed Chinese + English + JSON):
- * - CJK ideographs and fullwidth forms: ~1.5 tokens each
- * - Other ASCII characters: ~0.25 tokens each (4 chars ≈ 1 token)
- *
- * Not a substitute for the real provider tokenizer — used only for relative
- * budget comparisons in the debug breakdown.
+ * Estimate token count for a string (delegates to the shared CJK-aware
+ * estimator in `src/agent-engine/token-estimation.ts`).
  */
 export function approxTokensForText(text: string): number {
-  let cjk = 0;
-  let other = 0;
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0;
-    // CJK Unified Ideographs + Extension A + CJK Compatibility + Fullwidth Forms
-    if (
-      (code >= 0x4e00 && code <= 0x9fff) ||
-      (code >= 0x3400 && code <= 0x4dbf) ||
-      (code >= 0xf900 && code <= 0xfaff) ||
-      (code >= 0xff00 && code <= 0xffef)
-    ) {
-      cjk++;
-    } else {
-      other++;
-    }
-  }
-  return Math.ceil(cjk * 1.5 + other * 0.25);
+  return estimateTextTokens(text);
 }
 
 /**

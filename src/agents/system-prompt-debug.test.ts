@@ -16,22 +16,22 @@ describe("approxTokensForText", () => {
     expect(tokens).toBe(Math.ceil(11 * 0.25));
   });
 
-  it("estimates CJK ideographs at ~1.5 tokens each", () => {
+  it("estimates CJK ideographs at ~1.5 chars per token", () => {
     const text = "你好世界"; // 4 CJK chars
     const tokens = approxTokensForText(text);
-    expect(tokens).toBe(Math.ceil(4 * 1.5));
+    expect(tokens).toBe(Math.ceil(4 / 1.5));
   });
 
   it("estimates mixed CJK + ASCII content", () => {
-    const text = "Hello 你好 World 世界"; // 14 ASCII (incl spaces) + 4 CJK
+    const text = "Hello 你好 World 世界"; // 13 ASCII (incl spaces) + 4 CJK
     const tokens = approxTokensForText(text);
-    expect(tokens).toBe(Math.ceil(4 * 1.5 + 14 * 0.25));
+    expect(tokens).toBe(Math.ceil(4 / 1.5) + Math.ceil(13 / 4));
   });
 
   it("handles fullwidth punctuation as CJK", () => {
     const text = "：；！？"; // U+FF1A U+FF1B U+FF01 U+FF1F (4 fullwidth chars)
     const tokens = approxTokensForText(text);
-    expect(tokens).toBe(Math.ceil(4 * 1.5));
+    expect(tokens).toBe(Math.ceil(4 / 1.5));
   });
 
   it("returns 0 for empty string", () => {

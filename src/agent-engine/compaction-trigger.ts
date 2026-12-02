@@ -9,14 +9,9 @@
  */
 
 import { isContextOverflow } from "@earendil-works/pi-ai";
-import type {
-  Api,
-  AssistantMessage,
-  ImageContent,
-  Model,
-  TextContent,
-} from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
 import { getLatestCompactionEntry } from "./session-entries.js";
+import { estimateMessageTokens } from "./token-estimation.js";
 import type { AgentMessage, SessionEntry } from "./types.js";
 
 export interface CompactionSettings {
@@ -55,53 +50,9 @@ export function effectiveContextWindow(
 
 // ── Token estimation ────────────────────────────────────────────────────────
 
-const ESTIMATED_IMAGE_CHARS = 4800;
-
-function estimateTextAndImageContentChars(
-  content: string | (TextContent | ImageContent)[],
-): number {
-  if (typeof content === "string") {
-    return content.length;
-  }
-  let chars = 0;
-  for (const block of content) {
-    if (block.type === "text" && block.text) {
-      chars += block.text.length;
-    } else if (block.type === "image") {
-      chars += ESTIMATED_IMAGE_CHARS;
-    }
-  }
-  return chars;
-}
-
-/** A message's size at four characters per token, which overestimates. */
+/** CJK-aware message token estimate (delegates to `token-estimation.ts`). */
 export function estimateTokens(message: AgentMessage): number {
-  let chars = 0;
-  switch (message.role) {
-    case "user":
-      return Math.ceil(estimateTextAndImageContentChars(message.content) / 4);
-    case "assistant":
-      for (const block of message.content) {
-        if (block.type === "text") {
-          chars += block.text.length;
-        } else if (block.type === "thinking") {
-          chars += block.thinking.length;
-        } else if (block.type === "toolCall") {
-          chars += block.name.length + JSON.stringify(block.arguments).length;
-        }
-      }
-      return Math.ceil(chars / 4);
-    case "custom":
-    case "toolResult":
-      return Math.ceil(estimateTextAndImageContentChars(message.content) / 4);
-    case "bashExecution":
-      return Math.ceil((message.command.length + message.output.length) / 4);
-    case "branchSummary":
-    case "compactionSummary":
-      return Math.ceil(message.summary.length / 4);
-    default:
-      return 0;
-  }
+  return estimateMessageTokens(message);
 }
 
 /** The context a request used, as the provider reported it. */
