@@ -106,6 +106,8 @@ export const AgentDefaultsSchema = z
           })
           .strict()
           .optional(),
+        visibleToolErrors: z.boolean().optional(),
+        untrustedMarking: z.boolean().optional(),
       })
       .strict()
       .optional(),

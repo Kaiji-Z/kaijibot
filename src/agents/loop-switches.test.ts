@@ -9,6 +9,8 @@ describe("resolveLoopSwitches", () => {
       contextBudgetTokens: undefined,
       checkpointTool: false,
       stepBudget: undefined,
+      visibleToolErrors: false,
+      untrustedMarking: false,
     };
     expect(resolveLoopSwitches(undefined)).toEqual(off);
     expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(off);

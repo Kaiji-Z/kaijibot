@@ -93,6 +93,17 @@ export type AgentLoopSwitchesConfig = {
     soft?: number;
     hard?: number;
   };
+  /**
+   * Surface adapter-level tool failures with `isError: true` and a structured
+   * four-field envelope (`operation`, `params`, `reason`, `nextStep`).
+   */
+  visibleToolErrors?: boolean;
+  /**
+   * Wrap untrusted external data (web_fetch, document-reading tool results,
+   * and non-owner group-chat messages) in explicit delimiter markers and add a
+   * data-not-instructions rule to the system prompt.
+   */
+  untrustedMarking?: boolean;
 };
 
 export type CliBackendConfig = {

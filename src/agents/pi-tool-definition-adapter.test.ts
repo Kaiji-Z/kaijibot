@@ -98,6 +98,39 @@ describe("pi tool definition adapter", () => {
     expect(result.content[0]).toMatchObject({ type: "text" });
     expect((result.content[0] as { text?: string }).text).toContain('"count"');
   });
+  it("surfaces a four-field error envelope by throwing when visibleToolErrors is true", async () => {
+    const tool = {
+      name: "read_file",
+      label: "Read",
+      description: "reads a file",
+      parameters: {},
+      execute: async () => {
+        throw new Error("ENOENT: no such file");
+      },
+    } as unknown as Parameters<typeof toToolDefinitions>[0][number];
+
+    const [def] = toToolDefinitions([tool], { visibleToolErrors: true });
+    let caught: Error | undefined;
+    try {
+      await def.execute(
+        "call-err",
+        { path: "missing.txt" },
+        undefined,
+        undefined,
+        extensionContext,
+      );
+    } catch (err) {
+      caught = err as Error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    const parsed = JSON.parse(caught!.message) as Record<string, unknown>;
+    expect(parsed.status).toBe("error");
+    expect(parsed.operation).toBe("read_file");
+    expect(String(parsed.params)).toContain("missing.txt");
+    expect(parsed.reason).toBe("ENOENT: no such file");
+    expect(typeof parsed.nextStep).toBe("string");
+    expect((parsed.nextStep as string).length).toBeGreaterThan(0);
+  });
 });
 
 // ---------------------------------------------------------------------------

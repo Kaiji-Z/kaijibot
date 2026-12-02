@@ -107,6 +107,7 @@ import { buildSystemPromptReport } from "../../system-prompt-report.js";
 import { sanitizeToolCallIdsForCloudCodeAssist } from "../../tool-call-id.js";
 import { createCheckpointTool } from "../../tools/checkpoint-tool.js";
 import { resolveTranscriptPolicy } from "../../transcript-policy.js";
+import { UNTRUSTED_DATA_PROMPT_RULE } from "../../untrusted-marking.js";
 import { normalizeUsage, type NormalizedUsage, type UsageLike } from "../../usage.js";
 import { DEFAULT_BOOTSTRAP_FILENAME } from "../../workspace.js";
 import { isRunnerAbortError } from "../abort.js";
@@ -737,7 +738,8 @@ export async function runEmbeddedAttempt(
       },
     });
 
-    const appendPrompt =
+    const loopSwitches = resolveLoopSwitches(params.config);
+    const baseAppendPrompt =
       resolveSystemPromptOverride({
         config: params.config,
         agentId: sessionAgentId,
@@ -772,6 +774,9 @@ export async function runEmbeddedAttempt(
         memoryCitationsMode: params.config?.memory?.citations,
         promptContribution,
       });
+    const appendPrompt = loopSwitches.untrustedMarking
+      ? `${baseAppendPrompt}\n\n${UNTRUSTED_DATA_PROMPT_RULE}`
+      : baseAppendPrompt;
     const systemPromptReport = buildSystemPromptReport({
       source: "run",
       generatedAt: Date.now(),
@@ -895,6 +900,8 @@ export async function runEmbeddedAttempt(
       const { customTools } = splitSdkTools({
         tools: effectiveTools,
         sandboxEnabled: !!sandbox?.enabled,
+        visibleToolErrors: loopSwitches.visibleToolErrors,
+        untrustedMarking: loopSwitches.untrustedMarking,
       });
 
       // Add client tools (OpenResponses hosted tools) to customTools
@@ -919,7 +926,6 @@ export async function runEmbeddedAttempt(
           )
         : [];
 
-      const loopSwitches = resolveLoopSwitches(params.config);
       // `agents.defaults.loop.checkpointTool`: the tool asks for a compaction, the
       // engine runs it between two steps of the run (`src/agents/tools/checkpoint-tool.ts`).
       const checkpointRequests: string[] = [];

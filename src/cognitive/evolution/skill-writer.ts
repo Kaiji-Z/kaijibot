@@ -1,6 +1,8 @@
 import { mkdir, rm, readFile, rename, access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { writeTextAtomic } from "../../infra/json-files.js";
+import { AuditLog } from "./audit-log.js";
+import { SkillInjectionRejectedError, screenSkillForInjection } from "./skill-injection-screen.js";
 import type { SkillDraft, SkillMeta } from "./types.js";
 
 const SKILLS_DIR = "skills";
@@ -12,8 +14,27 @@ const STALE_THRESHOLD_MS = 30 * 24 * 60 * 60 * 1000;
 export class SkillPersistenceWriter {
   constructor(
     private readonly skillBaseDir: string,
-    private readonly options: { agentSkills?: boolean } = {},
+    private readonly options: { agentSkills?: boolean; auditLog?: AuditLog } = {},
   ) {}
+
+  private async assertSafeSkillContent(
+    skillName: string,
+    content: string,
+    operation: "skill_write" | "skill_patch",
+  ): Promise<void> {
+    const screened = screenSkillForInjection(content);
+    if (!screened.safe) {
+      const audit = this.options.auditLog ?? new AuditLog(this.skillBaseDir);
+      await audit.append({
+        operation: "skill_injection_screen",
+        actor: "evolution",
+        target: skillName,
+        outcome: "failure",
+        metadata: { stage: operation, matches: screened.matches },
+      });
+      throw new SkillInjectionRejectedError(skillName, screened.matches);
+    }
+  }
 
   private skillDir(name: string): string {
     const subdir = this.options.agentSkills !== false ? AGENT_SKILLS_DIR : SKILLS_DIR;
@@ -31,10 +52,20 @@ export class SkillPersistenceWriter {
       throw new Error(`Invalid skill name: ${draft.name}`);
     }
 
+    const content = this.formatSkillMarkdown(draft);
+    const bundledText = [
+      ...Object.values(draft.scripts ?? {}),
+      ...Object.values(draft.references ?? {}),
+      ...Object.values(draft.assets ?? {}),
+    ].join("\n");
+    await this.assertSafeSkillContent(
+      draft.name,
+      bundledText ? `${content}\n${bundledText}` : content,
+      "skill_write",
+    );
+
     const dir = this.skillDir(draft.name);
     await mkdir(dir, { recursive: true });
-
-    const content = this.formatSkillMarkdown(draft);
     const targetPath = join(dir, SKILL_FILE);
 
     await writeTextAtomic(targetPath, content);
@@ -281,6 +312,7 @@ export class SkillPersistenceWriter {
     if (!dir) {
       throw new Error(`Skill not found: ${name}`);
     }
+    await this.assertSafeSkillContent(name, content, "skill_patch");
     const targetPath = join(dir, SKILL_FILE);
 
     const existing = await this.readRawSkill(name);

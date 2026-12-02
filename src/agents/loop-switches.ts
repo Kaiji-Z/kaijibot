@@ -28,6 +28,16 @@ export interface LoopSwitches {
    * loop and reports unfinished work. Unset: no step budget.
    */
   stepBudget: { soft: number; hard: number } | undefined;
+  /**
+   * Surface adapter-level tool failures with `isError: true` and a structured
+   * four-field envelope (`operation`, `params`, `reason`, `nextStep`).
+   */
+  visibleToolErrors: boolean;
+  /**
+   * Wrap untrusted external data in explicit delimiters and instruct the model
+   * to treat marked content as data, never instructions.
+   */
+  untrustedMarking: boolean;
 }
 
 export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitches {
@@ -43,5 +53,7 @@ export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitch
     contextBudgetTokens: loop?.contextBudgetTokens,
     checkpointTool: loop?.checkpointTool === true,
     stepBudget,
+    visibleToolErrors: loop?.visibleToolErrors === true,
+    untrustedMarking: loop?.untrustedMarking === true,
   };
 }

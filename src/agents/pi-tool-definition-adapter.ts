@@ -12,6 +12,7 @@ import {
 } from "./pi-tools.before-tool-call.js";
 import { normalizeToolName } from "./tool-policy.js";
 import { jsonResult, payloadTextResult } from "./tools/common.js";
+import { isUntrustedToolResultSource, wrapUntrustedData } from "./untrusted-marking.js";
 
 type AnyAgentTool = AgentTool;
 
@@ -141,6 +142,27 @@ function buildToolExecutionErrorResult(params: {
   });
 }
 
+export function formatVisibleToolErrorEnvelope(params: {
+  operation: string;
+  params: unknown;
+  reason: string;
+  nextStep?: string;
+}): string {
+  return JSON.stringify(
+    {
+      status: "error",
+      operation: params.operation,
+      params: serializeToolParams(params.params),
+      reason: params.reason,
+      nextStep:
+        params.nextStep ??
+        "Check the parameters and error reason, then retry with corrected input or try another approach.",
+    },
+    null,
+    2,
+  );
+}
+
 function splitToolExecuteArgs(args: ToolExecuteArgsAny): {
   toolCallId: string;
   params: unknown;
@@ -165,7 +187,10 @@ function splitToolExecuteArgs(args: ToolExecuteArgsAny): {
   };
 }
 
-export function toToolDefinitions(tools: AnyAgentTool[]): ToolDefinition[] {
+export function toToolDefinitions(
+  tools: AnyAgentTool[],
+  options?: { visibleToolErrors?: boolean; untrustedMarking?: boolean },
+): ToolDefinition[] {
   return tools.map((tool) => {
     const name = tool.name || "tool";
     const normalizedName = normalizeToolName(name);
@@ -195,6 +220,20 @@ export function toToolDefinitions(tools: AnyAgentTool[]): ToolDefinition[] {
             toolName: normalizedName,
             result: rawResult,
           });
+          if (
+            options?.untrustedMarking &&
+            isUntrustedToolResultSource(normalizedName) &&
+            Array.isArray(result.content)
+          ) {
+            return {
+              ...result,
+              content: result.content.map((block) =>
+                block.type === "text" && typeof block.text === "string"
+                  ? { ...block, text: wrapUntrustedData(block.text, `tool:${normalizedName}`) }
+                  : block,
+              ),
+            };
+          }
           return result;
         } catch (err) {
           if (signal?.aborted) {
@@ -216,6 +255,17 @@ export function toToolDefinitions(tools: AnyAgentTool[]): ToolDefinition[] {
             effectiveParams: executeParams,
           });
           logError(`[tools] ${normalizedName} failed: ${described.message} ${inputPreview}`);
+
+          if (options?.visibleToolErrors) {
+            throw new Error(
+              formatVisibleToolErrorEnvelope({
+                operation: normalizedName,
+                params: executeParams,
+                reason: described.message,
+              }),
+              { cause: err },
+            );
+          }
 
           return buildToolExecutionErrorResult({
             toolName: normalizedName,
