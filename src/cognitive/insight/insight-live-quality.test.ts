@@ -54,7 +54,7 @@ const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5-turbo";
+const MODEL = "glm-5.3-flash";
 
 function makePersona(): PersonaTree {
   const now = Date.now();
@@ -188,10 +188,11 @@ async function tavilySearch(query: string): Promise<WebSearchResult[]> {
   }));
 }
 
-// Sent the way production sends these calls. With no reasoning option the model
-// layer turns thinking off for zai models (pi-ai sends `thinking: { type: "disabled" }`
-// and `max_completion_tokens`). Left on, the reasoning counts against the token
-// cap and the answer is cut off after a few characters.
+// Sent with the cap on the answer only (`max_completion_tokens`): with
+// `max_tokens` the reasoning counts against the cap and the answer is cut off
+// after a few characters. glm-5.3-flash always thinks and rejects
+// `thinking: { type: "disabled" }` (HTTP 400, code 1210), so the request asks
+// for the lowest effort instead.
 async function callLLM(prompt: string): Promise<string> {
   const res = await fetch(ZAI_URL, {
     method: "POST",
@@ -201,7 +202,8 @@ async function callLLM(prompt: string): Promise<string> {
       messages: [{ role: "user", content: prompt }],
       temperature: 0.85,
       max_completion_tokens: 2000,
-      thinking: { type: "disabled" },
+      thinking: { type: "enabled" },
+      reasoning_effort: "low",
     }),
   });
   const data = (await res.json()) as {

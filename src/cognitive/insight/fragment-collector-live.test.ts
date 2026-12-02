@@ -113,7 +113,7 @@ function makeConfig(): KaijiBotConfig {
   return {
     cognitive: {
       persona: {
-        extractionModel: "zai/glm-5-turbo",
+        extractionModel: "zai/glm-5.3-flash",
       },
     },
   } as KaijiBotConfig;

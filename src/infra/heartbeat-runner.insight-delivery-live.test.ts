@@ -43,7 +43,7 @@ installHeartbeatRunnerTestRuntime();
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5-turbo";
+const MODEL = "glm-5.3-flash";
 
 // Sent the way the agent loop sends a turn: thinking on, and a cap on the answer
 // only. With `max_tokens` the reasoning sits inside the cap, so a turn that
@@ -104,7 +104,7 @@ function buildConfig(tmpDir: string, storePath: string): KaijiBotConfig {
       defaults: {
         workspace: tmpDir,
         heartbeat: { every: "30m" },
-        model: { primary: "zai/glm-5-turbo" },
+        model: { primary: "zai/glm-5.3-flash" },
       },
     },
     channels: { telegram: { token: "test" } },

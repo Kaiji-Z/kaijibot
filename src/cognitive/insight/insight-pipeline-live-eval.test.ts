@@ -34,7 +34,7 @@ const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5-turbo";
+const MODEL = "glm-5.3-flash";
 const ROUNDS = 5;
 
 // ─── Helpers: assistantMessage ───
@@ -78,11 +78,10 @@ const TEST_AUTH = { apiKey: ZAI_API_KEY ?? "", source: "zai", mode: "api-key" as
 
 // ─── Helpers: real LLM deps ───
 
-// Both calls are sent the way production sends them (createDefaultInsightDeps →
-// pi-ai `complete`): with no reasoning option the model layer turns thinking off
-// for zai models (pi-ai sends `thinking: { type: "disabled" }` and
-// `max_completion_tokens`). Left on, the reasoning counts against the token cap
-// and the JSON is cut off.
+// Both calls carry the cap on the answer only (`max_completion_tokens`): with
+// `max_tokens` the reasoning counts against the cap and the JSON is cut off.
+// glm-5.3-flash always thinks and rejects `thinking: { type: "disabled" }`
+// (HTTP 400, code 1210), so the requests ask for the lowest effort instead.
 function makeRealLlmDeps(): LlmInsightDeps {
   return {
     complete: async (_model, context, options) => {
@@ -108,7 +107,8 @@ function makeRealLlmDeps(): LlmInsightDeps {
           messages,
           temperature: 0.85,
           max_completion_tokens: options?.maxTokens ?? 2000,
-          thinking: { type: "disabled" },
+          thinking: { type: "enabled" },
+          reasoning_effort: "low",
         }),
       });
       const data = (await res.json()) as {
@@ -169,7 +169,8 @@ function makeRealLlmDeps(): LlmInsightDeps {
             messages,
             temperature: 0.7,
             max_completion_tokens: options?.maxTokens ?? 1000,
-            thinking: { type: "disabled" },
+            thinking: { type: "enabled" },
+            reasoning_effort: "low",
           }),
         });
         const data = (await res.json()) as {

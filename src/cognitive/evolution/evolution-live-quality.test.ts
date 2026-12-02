@@ -29,7 +29,7 @@ const EXPECTED_SKILL_DRAFT = [
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5-turbo";
+const MODEL = "glm-5.3-flash";
 
 function makeComplexCandidate(): EvolutionCandidate {
   return {
@@ -108,11 +108,10 @@ function makeTrialErrorCandidate(): EvolutionCandidate {
   };
 }
 
-// Sent the way production sends these calls (createStandaloneGenerateText: 4000
-// tokens, no reasoning option). With no reasoning option the model layer turns
-// thinking off for zai models (pi-ai sends `thinking: { type: "disabled" }` and
-// `max_completion_tokens`). Left on, the reasoning counts against the token cap
-// and the draft is cut off.
+// Sent with a 4000-token cap on the answer (`max_completion_tokens`; with
+// `max_tokens` the reasoning counts against the cap and the draft is cut off).
+// glm-5.3-flash always thinks and rejects `thinking: { type: "disabled" }`
+// (HTTP 400, code 1210), so the request asks for the lowest effort instead.
 async function callLLM(prompt: string): Promise<string> {
   const res = await fetch(ZAI_URL, {
     method: "POST",
@@ -122,7 +121,8 @@ async function callLLM(prompt: string): Promise<string> {
       messages: [{ role: "user", content: prompt }],
       temperature: 0.7,
       max_completion_tokens: 4000,
-      thinking: { type: "disabled" },
+      thinking: { type: "enabled" },
+      reasoning_effort: "low",
     }),
   });
   const data = (await res.json()) as {

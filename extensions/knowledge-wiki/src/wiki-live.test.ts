@@ -63,7 +63,7 @@ Rust + eBPF 的组合在性能和安全性上都满足了需求。
     } catch {
       generateText = await createStandaloneGenerateText(
         {
-          agents: { defaults: { model: "zai/glm-5-turbo" } },
+          agents: { defaults: { model: "zai/glm-5.3-flash" } },
           providers: { zai: { apiKey: ZAI_API_KEY! } },
         } as never,
         { maxTokens: 4000, timeout: 120_000 },

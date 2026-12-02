@@ -18,7 +18,7 @@ import { buildAgentSystemPrompt } from "./system-prompt.js";
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5.2";
+const MODEL = "glm-5.3-flash";
 
 // Sent the way the agent loop sends a turn: thinking on, and a cap on the answer
 // only. With `max_tokens` the reasoning sits inside the cap, so a turn that
@@ -267,7 +267,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY)(
               arch: "x64",
               node: "v22",
               provider: "zai",
-              model: "glm-5.2",
+              model: "glm-5.3-flash",
               channel: "feishu",
             },
             contextFiles: [{ path: "AGENTS.md", content: "# Project rules\nBe helpful." }],

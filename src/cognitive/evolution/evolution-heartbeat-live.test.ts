@@ -18,7 +18,7 @@ import { buildEvolutionEventPrompt } from "../../infra/heartbeat-events-filter.j
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5-turbo";
+const MODEL = "glm-5.3-flash";
 
 type ChatMessage =
   | { role: "system"; content: string }
