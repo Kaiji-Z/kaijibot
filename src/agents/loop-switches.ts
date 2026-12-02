@@ -7,6 +7,7 @@ import type { KaijiBotConfig } from "../config/config.js";
  */
 export const DEFAULT_STEP_BUDGET_SOFT = 100;
 export const DEFAULT_STEP_BUDGET_HARD = 150;
+export const DEFAULT_CONTEXT_BUDGET_TOKENS = 80_000;
 
 export interface LoopSwitches {
   /** What changes from turn to turn rides in the user message, not in the system prompt. */
@@ -15,7 +16,7 @@ export interface LoopSwitches {
    * A context larger than this many tokens — all of it: system prompt, tools
    * and history — is compacted when its turn ends, whatever the model's window;
    * and the engine's own compactions then announce themselves to the hooks.
-   * Unset: only the model's window decides.
+   * Defaults to 80_000; set to 0 to disable.
    */
   contextBudgetTokens: number | undefined;
   /**
@@ -38,13 +39,13 @@ export interface LoopSwitches {
    * to treat marked content as data, never instructions.
    */
   untrustedMarking: boolean;
-  /** Tighten `web_fetch` extraction and char cap. */
+  /** Spill large `web_fetch` pages to disk with a compact preview + file pointer. */
   webFetchExtract: boolean;
-  /** Compact `web_search` results to `{ title, url, snippet }`. */
+  /** Compact `web_search` results to `{ title, url, snippet }` (opt-in, default off). */
   webSearchCompact: boolean;
   /** Append batching/parallel-tool guidance for multi-step turns. */
   heavyTurnHints: boolean;
-  /** Lower reasoning effort to `low` on routine tool-followup steps (step >= 2). */
+  /** Lower reasoning effort to `low` on routine tool-followup steps (opt-in, default off). */
   routineStepsLowEffort: boolean;
 }
 
@@ -56,16 +57,20 @@ export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitch
     const hard = Math.max(soft, loop.stepBudget.hard ?? DEFAULT_STEP_BUDGET_HARD);
     stepBudget = { soft, hard };
   }
+  const contextBudgetTokens =
+    loop?.contextBudgetTokens === 0
+      ? undefined
+      : (loop?.contextBudgetTokens ?? DEFAULT_CONTEXT_BUDGET_TOKENS);
   return {
-    stableSystemPrompt: loop?.stableSystemPrompt === true,
-    contextBudgetTokens: loop?.contextBudgetTokens,
-    checkpointTool: loop?.checkpointTool === true,
+    stableSystemPrompt: loop?.stableSystemPrompt !== false,
+    contextBudgetTokens,
+    checkpointTool: loop?.checkpointTool !== false,
     stepBudget,
-    visibleToolErrors: loop?.visibleToolErrors === true,
-    untrustedMarking: loop?.untrustedMarking === true,
-    webFetchExtract: loop?.webFetchExtract === true,
+    visibleToolErrors: loop?.visibleToolErrors !== false,
+    untrustedMarking: loop?.untrustedMarking !== false,
+    webFetchExtract: loop?.webFetchExtract !== false,
     webSearchCompact: loop?.webSearchCompact === true,
-    heavyTurnHints: loop?.heavyTurnHints === true,
+    heavyTurnHints: loop?.heavyTurnHints !== false,
     routineStepsLowEffort: loop?.routineStepsLowEffort === true,
   };
 }

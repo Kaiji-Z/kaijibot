@@ -1,36 +1,37 @@
 import { describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
-import { resolveLoopSwitches } from "./loop-switches.js";
+import { DEFAULT_CONTEXT_BUDGET_TOKENS, resolveLoopSwitches } from "./loop-switches.js";
 
 describe("resolveLoopSwitches", () => {
-  it("has every switch off without a config, without agents, without the block", () => {
-    const off = {
-      stableSystemPrompt: false,
-      contextBudgetTokens: undefined,
-      checkpointTool: false,
+  it("enables validated switches by default and keeps opt-in switches off", () => {
+    const defaults = {
+      stableSystemPrompt: true,
+      contextBudgetTokens: DEFAULT_CONTEXT_BUDGET_TOKENS,
+      checkpointTool: true,
       stepBudget: undefined,
-      visibleToolErrors: false,
-      untrustedMarking: false,
-      webFetchExtract: false,
+      visibleToolErrors: true,
+      untrustedMarking: true,
+      webFetchExtract: true,
       webSearchCompact: false,
-      heavyTurnHints: false,
+      heavyTurnHints: true,
       routineStepsLowEffort: false,
     };
-    expect(resolveLoopSwitches(undefined)).toEqual(off);
-    expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(off);
-    expect(resolveLoopSwitches({ agents: { defaults: {} } } as KaijiBotConfig)).toEqual(off);
+    expect(resolveLoopSwitches(undefined)).toEqual(defaults);
+    expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(defaults);
+    expect(resolveLoopSwitches({ agents: { defaults: {} } } as KaijiBotConfig)).toEqual(defaults);
   });
 
-  it("turns stableSystemPrompt on only for true", () => {
+  it("allows explicitly turning switches off", () => {
     const withLoop = (loop: Record<string, unknown>): KaijiBotConfig =>
       ({ agents: { defaults: { loop } } }) as unknown as KaijiBotConfig;
-    expect(resolveLoopSwitches(withLoop({ stableSystemPrompt: true })).stableSystemPrompt).toBe(
-      true,
-    );
     expect(resolveLoopSwitches(withLoop({ stableSystemPrompt: false })).stableSystemPrompt).toBe(
       false,
     );
-    expect(resolveLoopSwitches(withLoop({})).stableSystemPrompt).toBe(false);
+    expect(resolveLoopSwitches(withLoop({ contextBudgetTokens: 0 })).contextBudgetTokens).toBe(
+      undefined,
+    );
+    expect(resolveLoopSwitches(withLoop({ checkpointTool: false })).checkpointTool).toBe(false);
+    expect(resolveLoopSwitches(withLoop({ webFetchExtract: false })).webFetchExtract).toBe(false);
   });
 
   it("passes the context budget through as it is set", () => {
