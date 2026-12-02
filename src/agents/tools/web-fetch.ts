@@ -12,6 +12,7 @@ import {
 import { isRecord } from "../../utils.js";
 import { resolveWebFetchDefinition } from "../../web-fetch/runtime.js";
 import { resolveWebProviderConfig } from "../../web/provider-runtime-shared.js";
+import { resolveLoopSwitches } from "../loop-switches.js";
 import { stringEnum } from "../schema/typebox.js";
 import type { AnyAgentTool } from "./common.js";
 import { jsonResult, readNumberParam, readStringParam } from "./common.js";
@@ -24,6 +25,7 @@ import {
   type ExtractMode,
 } from "./web-fetch-utils.js";
 import { fetchWithWebToolsNetworkGuard } from "./web-guarded-fetch.js";
+import { compactFetchedText, resolveCompactFetchMaxChars } from "./web-result-compact.js";
 import {
   CacheEntry,
   DEFAULT_CACHE_TTL_MINUTES,
@@ -607,15 +609,21 @@ export function createWebFetchTool(options?: {
       const url = readStringParam(params, "url", { required: true });
       const extractMode = readStringParam(params, "extractMode") === "text" ? "text" : "markdown";
       const maxChars = readNumberParam(params, "maxChars", { integer: true });
+      const loopSwitches = resolveLoopSwitches(options?.config);
       const maxCharsCap = resolveFetchMaxCharsCap(fetch);
+      const compactCap = loopSwitches.webFetchExtract
+        ? resolveCompactFetchMaxChars(loopSwitches.contextBudgetTokens)
+        : undefined;
+      const effectiveCap =
+        compactCap !== undefined ? Math.min(maxCharsCap, compactCap) : maxCharsCap;
+      const effectiveDefault =
+        compactCap !== undefined
+          ? Math.min(DEFAULT_FETCH_MAX_CHARS, compactCap)
+          : DEFAULT_FETCH_MAX_CHARS;
       const result = await runWebFetch({
         url,
         extractMode,
-        maxChars: resolveMaxChars(
-          maxChars ?? fetch?.maxChars,
-          DEFAULT_FETCH_MAX_CHARS,
-          maxCharsCap,
-        ),
+        maxChars: resolveMaxChars(maxChars ?? fetch?.maxChars, effectiveDefault, effectiveCap),
         maxResponseBytes,
         maxRedirects: resolveMaxRedirects(fetch?.maxRedirects, DEFAULT_FETCH_MAX_REDIRECTS),
         timeoutSeconds: resolveTimeoutSeconds(fetch?.timeoutSeconds, DEFAULT_TIMEOUT_SECONDS),
@@ -626,6 +634,9 @@ export function createWebFetchTool(options?: {
         lookupFn: options?.lookupFn,
         resolveProviderFallback,
       });
+      if (loopSwitches.webFetchExtract && typeof result.text === "string") {
+        return jsonResult({ ...result, text: compactFetchedText(result.text) });
+      }
       return jsonResult(result);
     },
   };

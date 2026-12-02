@@ -108,6 +108,8 @@ export const AgentDefaultsSchema = z
           .optional(),
         visibleToolErrors: z.boolean().optional(),
         untrustedMarking: z.boolean().optional(),
+        webFetchExtract: z.boolean().optional(),
+        webSearchCompact: z.boolean().optional(),
       })
       .strict()
       .optional(),

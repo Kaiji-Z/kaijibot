@@ -104,6 +104,16 @@ export type AgentLoopSwitchesConfig = {
    * data-not-instructions rule to the system prompt.
    */
   untrustedMarking?: boolean;
+  /**
+   * Tighten `web_fetch` extraction (compact whitespace and lower default char
+   * cap, further scaled by `contextBudgetTokens`) to shrink tool results.
+   */
+  webFetchExtract?: boolean;
+  /**
+   * Compact `web_search` results to `{ title, url, snippet }` with a short
+   * snippet cap, omitting bulky raw content fields.
+   */
+  webSearchCompact?: boolean;
 };
 
 export type CliBackendConfig = {

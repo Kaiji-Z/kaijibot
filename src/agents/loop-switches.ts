@@ -38,6 +38,10 @@ export interface LoopSwitches {
    * to treat marked content as data, never instructions.
    */
   untrustedMarking: boolean;
+  /** Tighten `web_fetch` extraction and char cap. */
+  webFetchExtract: boolean;
+  /** Compact `web_search` results to `{ title, url, snippet }`. */
+  webSearchCompact: boolean;
 }
 
 export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitches {
@@ -55,5 +59,7 @@ export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitch
     stepBudget,
     visibleToolErrors: loop?.visibleToolErrors === true,
     untrustedMarking: loop?.untrustedMarking === true,
+    webFetchExtract: loop?.webFetchExtract === true,
+    webSearchCompact: loop?.webSearchCompact === true,
   };
 }

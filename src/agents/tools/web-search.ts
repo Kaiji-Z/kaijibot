@@ -6,8 +6,10 @@ import {
   resolveWebSearchProviderId,
   runWebSearch,
 } from "../../web-search/runtime.js";
+import { resolveLoopSwitches } from "../loop-switches.js";
 import type { AnyAgentTool } from "./common.js";
 import { jsonResult } from "./common.js";
+import { compactWebSearchPayload } from "./web-result-compact.js";
 import { SEARCH_CACHE } from "./web-search-provider-common.js";
 
 export function createWebSearchTool(options?: {
@@ -46,6 +48,10 @@ export function createWebSearchTool(options?: {
         preferRuntimeProviders,
         args: args as Record<string, unknown>,
       });
+      const loopSwitches = resolveLoopSwitches(options?.config);
+      if (loopSwitches.webSearchCompact) {
+        return jsonResult(compactWebSearchPayload(result.result, result.provider));
+      }
       return jsonResult({
         ...result.result,
         provider: result.provider,
