@@ -13,6 +13,8 @@ describe("resolveLoopSwitches", () => {
       untrustedMarking: false,
       webFetchExtract: false,
       webSearchCompact: false,
+      heavyTurnHints: false,
+      routineStepsLowEffort: false,
     };
     expect(resolveLoopSwitches(undefined)).toEqual(off);
     expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(off);

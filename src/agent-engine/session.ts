@@ -113,6 +113,8 @@ export interface EngineSessionOptions {
   stageTiming?: boolean;
   /** Optional per-turn step budget (`agents.defaults.loop.stepBudget`). */
   stepBudget?: AgentLoopConfig["stepBudget"];
+  /** Lower reasoning effort to `low` on routine tool-followup steps. */
+  routineStepsLowEffort?: boolean;
   /**
    * KaijiBot's own (`agents.defaults.loop.checkpointTool`): asked between two
    * steps of a run. Returns the instructions of a compaction the `checkpoint`
@@ -213,6 +215,7 @@ export class EngineSession implements LoopSession {
       maxRetryDelayMs: options.maxRetryDelayMs,
       stageTiming: options.stageTiming,
       stepBudget: options.stepBudget,
+      routineStepsLowEffort: options.routineStepsLowEffort,
       prepareNextTurn: takeCheckpointRequest
         ? (signal) => this.compactAtCheckpointRequest(takeCheckpointRequest, signal)
         : undefined,

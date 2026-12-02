@@ -228,6 +228,8 @@ export interface EngineAgentOptions {
   stageTiming?: boolean;
   /** Optional per-turn step budget (`AgentLoopConfig.stepBudget`). */
   stepBudget?: AgentLoopConfig["stepBudget"];
+  /** Lower reasoning effort to `low` on routine tool-followup steps (`AgentLoopConfig.routineStepsLowEffort`). */
+  routineStepsLowEffort?: boolean;
 }
 
 export class EngineAgent implements LoopAgent {
@@ -262,6 +264,8 @@ export class EngineAgent implements LoopAgent {
   stageTiming: boolean;
   /** Optional per-turn step budget. */
   stepBudget: AgentLoopConfig["stepBudget"];
+  /** Whether routine tool-followup steps lower reasoning effort to `low`. */
+  routineStepsLowEffort: boolean;
 
   constructor(options: EngineAgentOptions = {}) {
     const state = createAgentState(options.initialState);
@@ -287,6 +291,7 @@ export class EngineAgent implements LoopAgent {
     this.toolExecution = options.toolExecution ?? "parallel";
     this.stageTiming = options.stageTiming ?? false;
     this.stepBudget = options.stepBudget;
+    this.routineStepsLowEffort = options.routineStepsLowEffort ?? false;
   }
 
   /**
@@ -481,6 +486,7 @@ export class EngineAgent implements LoopAgent {
       toolExecution: this.toolExecution,
       stageTiming: this.stageTiming,
       stepBudget: this.stepBudget,
+      routineStepsLowEffort: this.routineStepsLowEffort,
       beforeToolCall: this.beforeToolCall,
       afterToolCall: this.afterToolCall,
       prepareNextTurn: this.prepareNextTurn

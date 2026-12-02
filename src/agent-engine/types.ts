@@ -326,6 +326,8 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
   model: Model<Api>;
   /** Optional per-turn model-call budget (`agents.defaults.loop.stepBudget`). */
   stepBudget?: StepBudget;
+  /** Lower reasoning effort to `low` on routine tool-followup steps (step >= 2). */
+  routineStepsLowEffort?: boolean;
   /**
    * Converts AgentMessage[] to LLM-compatible Message[] before each LLM call.
    *

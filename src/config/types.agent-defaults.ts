@@ -114,6 +114,16 @@ export type AgentLoopSwitchesConfig = {
    * snippet cap, omitting bulky raw content fields.
    */
   webSearchCompact?: boolean;
+  /**
+   * Append batching and parallel-tool-call guidance to the system prompt to
+   * reduce redundant model round trips on multi-step tasks.
+   */
+  heavyTurnHints?: boolean;
+  /**
+   * Lower reasoning effort to `low` on routine tool-followup steps within a
+   * turn (step >= 2) while keeping the configured effort on the initial step.
+   */
+  routineStepsLowEffort?: boolean;
 };
 
 export type CliBackendConfig = {

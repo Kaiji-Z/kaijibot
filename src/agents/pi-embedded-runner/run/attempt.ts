@@ -774,9 +774,19 @@ export async function runEmbeddedAttempt(
         memoryCitationsMode: params.config?.memory?.citations,
         promptContribution,
       });
-    const appendPrompt = loopSwitches.untrustedMarking
-      ? `${baseAppendPrompt}\n\n${UNTRUSTED_DATA_PROMPT_RULE}`
-      : baseAppendPrompt;
+    const extraLoopPromptRules: string[] = [];
+    if (loopSwitches.untrustedMarking) {
+      extraLoopPromptRules.push(UNTRUSTED_DATA_PROMPT_RULE);
+    }
+    if (loopSwitches.heavyTurnHints) {
+      extraLoopPromptRules.push(
+        "Batch multi-item reads, searches, and checks into parallel tool calls or a single shell script instead of one tool call per item. Avoid re-reading files or data you already retrieved in this turn.",
+      );
+    }
+    const appendPrompt =
+      extraLoopPromptRules.length > 0
+        ? `${baseAppendPrompt}\n\n${extraLoopPromptRules.join("\n\n")}`
+        : baseAppendPrompt;
     const systemPromptReport = buildSystemPromptReport({
       source: "run",
       generatedAt: Date.now(),
@@ -953,6 +963,7 @@ export async function runEmbeddedAttempt(
         }),
         takeCheckpointRequest: checkpointTool ? () => checkpointRequests.shift() : undefined,
         stepBudget: loopSwitches.stepBudget,
+        routineStepsLowEffort: loopSwitches.routineStepsLowEffort,
         // The engine's threshold runs on the model's window, or on the loop's
         // context budget when one is set (`agents.defaults.loop.contextBudgetTokens`).
         compactionSettings: () => ({

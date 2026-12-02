@@ -110,6 +110,8 @@ export const AgentDefaultsSchema = z
         untrustedMarking: z.boolean().optional(),
         webFetchExtract: z.boolean().optional(),
         webSearchCompact: z.boolean().optional(),
+        heavyTurnHints: z.boolean().optional(),
+        routineStepsLowEffort: z.boolean().optional(),
       })
       .strict()
       .optional(),

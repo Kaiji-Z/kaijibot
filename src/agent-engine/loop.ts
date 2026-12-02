@@ -150,9 +150,17 @@ async function runLoop(
         pendingMessages = [];
       }
       stepCount += 1;
+      const stepConfig: AgentLoopConfig =
+        config.routineStepsLowEffort &&
+        stepCount >= 2 &&
+        config.reasoning !== undefined &&
+        config.reasoning !== "low" &&
+        config.reasoning !== "minimal"
+          ? { ...config, reasoning: "low" }
+          : config;
       const message = await streamAssistantResponse(
         currentContext,
-        config,
+        stepConfig,
         signal,
         emit,
         streamSource,

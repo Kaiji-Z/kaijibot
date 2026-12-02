@@ -42,6 +42,10 @@ export interface LoopSwitches {
   webFetchExtract: boolean;
   /** Compact `web_search` results to `{ title, url, snippet }`. */
   webSearchCompact: boolean;
+  /** Append batching/parallel-tool guidance for multi-step turns. */
+  heavyTurnHints: boolean;
+  /** Lower reasoning effort to `low` on routine tool-followup steps (step >= 2). */
+  routineStepsLowEffort: boolean;
 }
 
 export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitches {
@@ -61,5 +65,7 @@ export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitch
     untrustedMarking: loop?.untrustedMarking === true,
     webFetchExtract: loop?.webFetchExtract === true,
     webSearchCompact: loop?.webSearchCompact === true,
+    heavyTurnHints: loop?.heavyTurnHints === true,
+    routineStepsLowEffort: loop?.routineStepsLowEffort === true,
   };
 }

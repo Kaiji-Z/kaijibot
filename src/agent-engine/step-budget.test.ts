@@ -177,4 +177,31 @@ describe("stepBudget", () => {
     expect(calls).toBe(7);
     expect(messageText(result[result.length - 1]!)).toBe("finished naturally");
   });
+
+  it("lowers reasoning effort to low on step >= 2 when routineStepsLowEffort is enabled", async () => {
+    const seenReasoning: Array<string | undefined> = [];
+    let calls = 0;
+    const streamFn: StreamFn = (_model, _context, options) => {
+      calls += 1;
+      seenReasoning.push(options?.reasoning);
+      const msg = calls < 3 ? makeToolCallMessage(calls) : makeDoneMessage("done");
+      return makeFakeStreamEvent(msg) as unknown as ReturnType<StreamFn>;
+    };
+
+    await runAgentLoop(
+      [{ role: "user", content: [{ type: "text", text: "go" }], timestamp: Date.now() }],
+      { systemPrompt: "test", messages: [], tools: [makeEchoTool()] },
+      {
+        model: FAKE_MODEL,
+        reasoning: "high",
+        routineStepsLowEffort: true,
+        convertToLlm: (msgs) => msgs as unknown as Context["messages"],
+      },
+      async () => {},
+      undefined,
+      streamFn,
+    );
+
+    expect(seenReasoning).toEqual(["high", "low", "low"]);
+  });
 });
