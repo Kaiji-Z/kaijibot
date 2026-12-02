@@ -2,8 +2,10 @@ import type { AssistantMessageEvent, Usage } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_COMPACTION_SETTINGS,
+  DEFAULT_CONTEXT_BUDGET_CAP_TOKENS,
   effectiveContextWindow,
   resolveCompactionTrigger,
+  resolveDynamicContextBudget,
   type CompactionSettings,
 } from "./compaction-trigger.js";
 import { SessionManager } from "./session-store.js";
@@ -72,6 +74,15 @@ function createHarness(
   });
   return { session, store: session.sessionManager as SessionManager, events, fake };
 }
+
+describe("resolveDynamicContextBudget", () => {
+  it("computes min(floor(contextWindow * 0.8), 400_000) across window sizes", () => {
+    expect(resolveDynamicContextBudget(128_000)).toBe(102_400);
+    expect(resolveDynamicContextBudget(200_000)).toBe(160_000);
+    expect(resolveDynamicContextBudget(1_000_000)).toBe(400_000);
+    expect(resolveDynamicContextBudget(1_048_576)).toBe(DEFAULT_CONTEXT_BUDGET_CAP_TOKENS);
+  });
+});
 
 describe("effectiveContextWindow", () => {
   it("is the model's window without a budget", () => {

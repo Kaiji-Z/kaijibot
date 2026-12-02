@@ -263,6 +263,17 @@ function buildParityConfig(params: {
         workspace: params.paths.workspaceDir,
         model: { primary: `${PARITY_PROVIDER_ID}/${PARITY_MODEL_ID}` },
         skills: [...PARITY_SKILLS_ALLOWLIST],
+        // Pin loop switches to the frozen parity baseline (off) so scenarios
+        // that test a switch enable only what they test.
+        loop: {
+          stableSystemPrompt: false,
+          contextBudgetTokens: 0,
+          checkpointTool: false,
+          visibleToolErrors: false,
+          untrustedMarking: false,
+          webFetchExtract: false,
+          heavyTurnHints: false,
+        },
       },
     },
     models: {

@@ -36,6 +36,24 @@ export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   keepRecentTokens: 20000,
 };
 
+export const DEFAULT_CONTEXT_BUDGET_RATIO = 0.8;
+export const DEFAULT_CONTEXT_BUDGET_CAP_TOKENS = 400_000;
+
+/**
+ * Dynamic dual-track compaction budget for a model's context window:
+ * 80% of the window, capped at 400K tokens so 1M-window models compact before
+ * severe context rot while smaller models scale proportionally.
+ */
+export function resolveDynamicContextBudget(contextWindow: number): number {
+  if (!Number.isFinite(contextWindow) || contextWindow <= 0) {
+    return DEFAULT_CONTEXT_BUDGET_CAP_TOKENS;
+  }
+  return Math.min(
+    Math.floor(contextWindow * DEFAULT_CONTEXT_BUDGET_RATIO),
+    DEFAULT_CONTEXT_BUDGET_CAP_TOKENS,
+  );
+}
+
 /**
  * The window a threshold check runs on: the model's, or the budget when it is
  * smaller. An overflow the provider reported is judged on the model's window.

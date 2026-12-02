@@ -15,6 +15,9 @@ import {
 } from "./compaction-utils.js";
 import {
   DEFAULT_COMPACTION_SETTINGS,
+  SUMMARIZATION_PROMPT,
+  TURN_PREFIX_SUMMARIZATION_PROMPT,
+  UPDATE_SUMMARIZATION_PROMPT,
   compact,
   findCutPoint,
   prepareCompaction,
@@ -706,5 +709,25 @@ describe("cut points of entries that are not messages", () => {
       turnStartIndex: 0,
       isSplitTurn: true,
     });
+  });
+});
+
+describe("structured compaction prompts (5 required slots)", () => {
+  it("covers goals/constraints, decisions/facts, file/data pointers, failed attempts, and progress/next steps in all templates", () => {
+    for (const template of [SUMMARIZATION_PROMPT, UPDATE_SUMMARIZATION_PROMPT]) {
+      expect(template).toContain("## Goal");
+      expect(template).toContain("## Constraints & Preferences");
+      expect(template).toContain("## Key Decisions & Verified Facts");
+      expect(template).toContain("## Failed Attempts & Lessons");
+      expect(template).toContain("## File & Data Pointers");
+      expect(template).toContain("## Progress");
+      expect(template).toContain("## Next Steps");
+    }
+
+    expect(TURN_PREFIX_SUMMARIZATION_PROMPT).toContain("## Original Request & Constraints");
+    expect(TURN_PREFIX_SUMMARIZATION_PROMPT).toContain("## Early Progress & Key Decisions");
+    expect(TURN_PREFIX_SUMMARIZATION_PROMPT).toContain("## Failed Attempts & Lessons");
+    expect(TURN_PREFIX_SUMMARIZATION_PROMPT).toContain("## File & Data Pointers");
+    expect(TURN_PREFIX_SUMMARIZATION_PROMPT).toContain("## Next Steps & Context for Suffix");
   });
 });

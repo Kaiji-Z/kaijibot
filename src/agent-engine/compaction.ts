@@ -175,7 +175,7 @@ export function findCutPoint(
 
 // ── Summarization ───────────────────────────────────────────────────────────
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+export const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
@@ -183,7 +183,7 @@ Use this EXACT format:
 [What is the user trying to accomplish? Can be multiple items if the session covers different tasks.]
 
 ## Constraints & Preferences
-- [Any constraints, preferences, or requirements mentioned by user]
+- [Hard constraints, forbidden actions, preferences, or requirements mentioned by user]
 - [Or "(none)" if none were mentioned]
 
 ## Progress
@@ -196,26 +196,34 @@ Use this EXACT format:
 ### Blocked
 - [Issues preventing progress, if any]
 
-## Key Decisions
-- **[Decision]**: [Brief rationale]
+## Key Decisions & Verified Facts
+- **[Decision / Fact]**: [Brief rationale or measured evidence]
+
+## Failed Attempts & Lessons
+- [Approaches tried that failed, exact error messages, and why not to repeat them]
+- [Or "(none)" if none]
+
+## File & Data Pointers
+- [Exact file paths read/modified, spilled tool-output \`savedTo\` paths, URLs, and key symbols]
+- [Or "(none)" if not applicable]
 
 ## Next Steps
 1. [Ordered list of what should happen next]
 
 ## Critical Context
-- [Any data, examples, or references needed to continue]
+- [Any remaining data, examples, or references needed to continue]
 - [Or "(none)" if not applicable]
 
 Keep each section concise. Preserve exact file paths, function names, and error messages.`;
 
-const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
+export const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 
 Update the existing structured summary with new information. RULES:
 - PRESERVE all existing information from the previous summary
-- ADD new progress, decisions, and context from the new messages
+- ADD new progress, decisions, failed attempts, and file/data pointers from the new messages
 - UPDATE the Progress section: move items from "In Progress" to "Done" when completed
 - UPDATE "Next Steps" based on what was accomplished
-- PRESERVE exact file paths, function names, and error messages
+- PRESERVE exact file paths, spilled \`savedTo\` paths, function names, and error messages
 - If something is no longer relevant, you may remove it
 
 Use this EXACT format:
@@ -224,7 +232,7 @@ Use this EXACT format:
 [Preserve existing goals, add new ones if the task expanded]
 
 ## Constraints & Preferences
-- [Preserve existing, add new ones discovered]
+- [Preserve existing hard constraints, add new ones discovered]
 
 ## Progress
 ### Done
@@ -236,8 +244,14 @@ Use this EXACT format:
 ### Blocked
 - [Current blockers - remove if resolved]
 
-## Key Decisions
-- **[Decision]**: [Brief rationale] (preserve all previous, add new)
+## Key Decisions & Verified Facts
+- **[Decision / Fact]**: [Brief rationale or measured evidence] (preserve all previous, add new)
+
+## Failed Attempts & Lessons
+- [Preserve unresolved lessons, add new failed attempts and errors to avoid repeating]
+
+## File & Data Pointers
+- [Preserve active file paths, spilled \`savedTo\` paths, URLs, and key symbols]
 
 ## Next Steps
 1. [Update based on current state]
@@ -247,18 +261,24 @@ Use this EXACT format:
 
 Keep each section concise. Preserve exact file paths, function names, and error messages.`;
 
-const TURN_PREFIX_SUMMARIZATION_PROMPT = `This is the PREFIX of a turn that was too large to keep. The SUFFIX (recent work) is retained.
+export const TURN_PREFIX_SUMMARIZATION_PROMPT = `This is the PREFIX of a turn that was too large to keep. The SUFFIX (recent work) is retained.
 
 Summarize the prefix to provide context for the retained suffix:
 
-## Original Request
-[What did the user ask for in this turn?]
+## Original Request & Constraints
+[What did the user ask for in this turn, and what hard constraints apply?]
 
-## Early Progress
-- [Key decisions and work done in the prefix]
+## Early Progress & Key Decisions
+- [Key decisions, verified facts, and work done in the prefix]
 
-## Context for Suffix
-- [Information needed to understand the retained recent work]
+## Failed Attempts & Lessons
+- [Failed tool calls, errors encountered, or approaches ruled out in the prefix]
+
+## File & Data Pointers
+- [Exact file paths, spilled \`savedTo\` paths, or URLs referenced in the prefix]
+
+## Next Steps & Context for Suffix
+- [What remains to finish and information needed to understand the retained recent work]
 
 Be concise. Focus on what's needed to understand the kept suffix.`;
 

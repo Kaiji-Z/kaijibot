@@ -105,6 +105,7 @@ export function estimateMessageTokens(message: AgentMessage): number {
 
   switch (role) {
     case "user":
+    case "system":
     case "toolResult":
     case "custom":
       return estimateContentBlocksTokens(msg.content);
@@ -138,7 +139,9 @@ export function estimateMessageTokens(message: AgentMessage): number {
       const summary = typeof msg.summary === "string" ? msg.summary : "";
       return estimateTextTokens(summary);
     }
-    default:
-      return 0;
+    default: {
+      const text = JSON.stringify(message);
+      return text ? estimateTextTokens(text) : 0;
+    }
   }
 }

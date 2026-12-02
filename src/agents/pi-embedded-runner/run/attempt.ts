@@ -57,7 +57,7 @@ import { isTimeoutError } from "../../failover-error.js";
 import { wrapStreamFnForcedThinking } from "../../forced-thinking.js";
 import { resolveHeartbeatPromptForSystemPrompt } from "../../heartbeat-system-prompt.js";
 import { resolveImageSanitizationLimits } from "../../image-sanitization.js";
-import { resolveLoopSwitches } from "../../loop-switches.js";
+import { resolveEffectiveContextBudget, resolveLoopSwitches } from "../../loop-switches.js";
 import { buildModelAliasLines } from "../../model-alias-lines.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
 import { resolveDefaultModelForAgent } from "../../model-selection.js";
@@ -968,7 +968,10 @@ export async function runEmbeddedAttempt(
         // context budget when one is set (`agents.defaults.loop.contextBudgetTokens`).
         compactionSettings: () => ({
           ...settingsManager.getCompactionSettings(),
-          contextBudgetTokens: loopSwitches.contextBudgetTokens,
+          contextBudgetTokens: resolveEffectiveContextBudget(
+            loopSwitches,
+            params.model.contextWindow,
+          ),
         }),
         compactionAuth: createNativeCompactionAuth(params.modelRegistry),
         beforeCompact: createNativeCompactionHook({
