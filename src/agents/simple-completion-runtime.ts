@@ -9,6 +9,7 @@ import type { KaijiBotConfig } from "../config/config.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resolveAgentDir, resolveAgentEffectiveModelPrimary } from "./agent-scope.js";
 import { DEFAULT_PROVIDER } from "./defaults.js";
+import { resolveForcedThinkingOffEffort } from "./forced-thinking.js";
 import {
   applyLocalNoAuthHeaderOverride,
   getApiKeyForModel,
@@ -20,7 +21,6 @@ import {
   resolveDefaultModelForAgent,
   resolveModelRefFromString,
 } from "./model-selection.js";
-import { detectOpenAICompletionsCompat } from "./openai-completions-compat.js";
 import { resolveModel } from "./pi-embedded-runner/model.js";
 
 type SimpleCompletionAuthStorage = {
@@ -137,22 +137,19 @@ function hasMissingApiKeyAllowance(params: {
  * The model background single-turn calls run on.
  *
  * These calls pass no reasoning option, which pi-ai turns into
- * `thinking: { type: "disabled" }` for a zai-format model. A model that cannot
- * turn thinking off names the effort to send instead in `thinkingLevelMap.off`,
- * but a zai-format request carries no effort, so the prepared model asks for it
- * OpenAI-style. The agent loop keeps the model as resolved.
+ * `thinking: { type: "disabled" }` for a zai-format model; a model that always
+ * thinks rejects that (`forced-thinking.ts`). Its entry names the effort to send
+ * instead in `thinkingLevelMap.off`, but a zai-format request carries no effort,
+ * so the prepared model asks for it OpenAI-style: the effort alone, thinking
+ * left to the API's default of on. The agent loop keeps the model as resolved
+ * and clamps its requests instead.
  */
 export function forBackgroundCompletion(model: Model<Api>): Model<Api> {
-  if (typeof model.thinkingLevelMap?.off !== "string" || model.api !== "openai-completions") {
+  if (resolveForcedThinkingOffEffort(model) === undefined) {
     return model;
   }
   // Model["compat"] is a union across APIs; the model is a completions one here.
   const compat = model.compat as OpenAICompletionsCompat | undefined;
-  const thinkingFormat =
-    compat?.thinkingFormat ?? detectOpenAICompletionsCompat(model).defaults.thinkingFormat;
-  if (thinkingFormat !== "zai") {
-    return model;
-  }
   return {
     ...model,
     compat: { ...compat, thinkingFormat: "openai", supportsReasoningEffort: true },

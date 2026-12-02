@@ -27,7 +27,7 @@ import {
  * settings file, S20 stage timing on session entries, S21 the system prompt,
  * the tools and the earlier messages repeated byte for byte across turns, S22
  * a context budget compacting a turn the model's window would let through, S23
- * the checkpoint tool.
+ * the checkpoint tool, S24 forced-thinking clamp at thinking off.
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -991,6 +991,81 @@ export function checkpointToolControl(): ScenarioSpec {
           toolCallScript([readCall("call_alpha", paths, "alpha.txt")]),
           textScript(CHECKPOINT_REPLY),
         ],
+      },
+    ],
+  };
+}
+
+// --- S24 ---------------------------------------------------------------------
+
+/**
+ * What a model entry declares when the model always thinks: the effort each
+ * level sends instead of switching thinking off (pi-ai's `thinkingLevelMap`).
+ */
+export const FORCED_THINKING_LEVEL_MAP = {
+  off: "low",
+  minimal: "low",
+  low: "low",
+  medium: "high",
+  xhigh: "max",
+};
+
+export const FORCED_THINKING_REPLY = "OK from the always-thinking model";
+export const PLAIN_ZAI_REPLY = "OK from the model that can stop thinking";
+
+/**
+ * The forced-thinking clamp: the zai provider with two models on the fake
+ * server, neither known to the plugin by id. One declares in its entry that it
+ * always thinks (`thinkingLevelMap` names the effort of every level, `off`
+ * included); the other declares nothing. Both are asked at thinking `off`. The
+ * declared model's request asks for thinking at its lowest effort and never for
+ * `disabled`; the other model's request is the one pi-ai builds for a
+ * zai-format model, untouched.
+ */
+export function forcedThinkingClamp(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      const providers = nestedObject(nestedObject(config, "models"), "providers");
+      const parity = providers.parity as { baseUrl?: string; apiKey?: string; api?: string };
+      const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+      providers.zai = {
+        baseUrl: parity.baseUrl,
+        apiKey: parity.apiKey,
+        api: parity.api,
+        models: [
+          {
+            id: "glm-test-forced",
+            name: "GLM test, always thinking",
+            reasoning: true,
+            input: ["text"],
+            cost,
+            contextWindow: 128_000,
+            maxTokens: 4096,
+            thinkingLevelMap: { ...FORCED_THINKING_LEVEL_MAP },
+          },
+          {
+            id: "glm-test-plain",
+            name: "GLM test, can stop thinking",
+            reasoning: true,
+            input: ["text"],
+            cost,
+            contextWindow: 128_000,
+            maxTokens: 4096,
+          },
+        ],
+      };
+    },
+    captureLogs: true,
+    turns: [
+      {
+        prompt: "always-thinking model at off",
+        scripts: [textScript(FORCED_THINKING_REPLY)],
+        params: { provider: "zai", model: "glm-test-forced" },
+      },
+      {
+        prompt: "other model at off",
+        scripts: [textScript(PLAIN_ZAI_REPLY)],
+        params: { provider: "zai", model: "glm-test-plain" },
       },
     ],
   };

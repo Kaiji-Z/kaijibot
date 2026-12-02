@@ -1330,6 +1330,32 @@ describe("engine parity", () => {
       expect(sessionEntryTypes(control)).not.toContain("compaction");
     },
   );
+
+  it(
+    "S24: a model that declares it always thinks is asked for its lowest effort at thinking off",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const artifacts = await run("s24", scenarios.forcedThinkingClamp());
+
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 1]);
+      expect(replyTexts(artifacts, 0)).toEqual([scenarios.FORCED_THINKING_REPLY]);
+      expect(replyTexts(artifacts, 1)).toEqual([scenarios.PLAIN_ZAI_REPLY]);
+
+      // The declared model: thinking on at the lowest effort, never "disabled"
+      const forced = artifacts.requests[0]?.body as Record<string, unknown>;
+      expect(JSON.stringify(forced)).not.toContain('"disabled"');
+      expect(forced.model).toBe("glm-test-forced");
+      expect(forced.thinking).toEqual({ type: "enabled" });
+      expect(forced.reasoning_effort).toBe("low");
+
+      // The model without the declaration gets pi-ai's request for a
+      // zai-format model at "off", as before
+      const plain = artifacts.requests[1]?.body as Record<string, unknown>;
+      expect(plain.model).toBe("glm-test-plain");
+      expect(plain.thinking).toEqual({ type: "disabled" });
+      expect(plain.reasoning_effort).toBeUndefined();
+    },
+  );
 });
 
 // The log capture is process-wide (see ScenarioOptions.captureLogs); release it

@@ -5,6 +5,7 @@ import { registerSingleProviderPlugin } from "kaijibot/plugin-sdk/plugin-test-ru
 import { buildOpenAICompletionsParams } from "kaijibot/plugin-sdk/provider-transport-runtime";
 import { describe, expect, it } from "vitest";
 import plugin from "./index.js";
+import { buildZaiCatalogModels, resolveZaiDeclaredThinkingLevelMap } from "./model-definitions.js";
 
 function createGlm47Template() {
   return {
@@ -423,6 +424,22 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
     expect(provider.normalizeResolvedModel?.({ model: canDisableThinking } as never)).toBe(
       canDisableThinking,
     );
+  });
+
+  it("declares thinkingLevelMap on GLM-5.3 manifest entries and strips it from config definitions", () => {
+    for (const modelId of ["glm-5.3", "glm-5.3-flash", "glm-5.3-flashx"]) {
+      expect(resolveZaiDeclaredThinkingLevelMap(modelId)).toEqual({
+        off: "low",
+        minimal: "low",
+        low: "low",
+        medium: "high",
+        xhigh: "max",
+      });
+    }
+    expect(resolveZaiDeclaredThinkingLevelMap("glm-5.2")).toBeUndefined();
+    for (const model of buildZaiCatalogModels()) {
+      expect("thinkingLevelMap" in model).toBe(false);
+    }
   });
 
   it("defaults a GLM-5.3 model to the level that leaves the effort to the provider", async () => {

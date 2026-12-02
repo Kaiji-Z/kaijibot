@@ -155,6 +155,7 @@ export type PluginManifestModelCatalog = {
         maxTokens?: number;
         cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
         compat?: Record<string, unknown>;
+        thinkingLevelMap?: Record<string, string | null>;
       }>;
     }
   >;

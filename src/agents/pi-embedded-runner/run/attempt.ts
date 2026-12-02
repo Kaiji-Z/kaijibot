@@ -54,6 +54,7 @@ import {
 import { DEFAULT_CONTEXT_TOKENS } from "../../defaults.js";
 import { resolveKaijiBotDocsPath } from "../../docs-path.js";
 import { isTimeoutError } from "../../failover-error.js";
+import { wrapStreamFnForcedThinking } from "../../forced-thinking.js";
 import { resolveHeartbeatPromptForSystemPrompt } from "../../heartbeat-system-prompt.js";
 import { resolveImageSanitizationLimits } from "../../image-sanitization.js";
 import { resolveLoopSwitches } from "../../loop-switches.js";
@@ -1062,6 +1063,10 @@ export async function runEmbeddedAttempt(
         resolvedApiKey: params.resolvedApiKey,
         authStorage: params.authStorage,
       });
+      // A model that always thinks is never asked to switch thinking off
+      // (`forced-thinking.ts`); over the provider's stream function, so that the
+      // clamp is the last write to the request body.
+      activeSession.agent.streamFn = wrapStreamFnForcedThinking(activeSession.agent.streamFn);
 
       const { effectiveExtraParams } = applyExtraParamsToAgent(
         activeSession.agent,

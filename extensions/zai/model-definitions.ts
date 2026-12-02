@@ -10,6 +10,22 @@ export const ZAI_DEFAULT_MODEL_REF = `zai/${ZAI_DEFAULT_MODEL_ID}`;
 
 const ZAI_MANIFEST_CATALOG = manifest.modelCatalog.providers.zai;
 
+type ZaiManifestModel = (typeof ZAI_MANIFEST_CATALOG.models)[number] & {
+  thinkingLevelMap?: Record<string, string | null>;
+};
+
+const ZAI_DECLARED_THINKING_LEVEL_MAPS = new Map<string, Record<string, string | null>>(
+  (ZAI_MANIFEST_CATALOG.models as ZaiManifestModel[])
+    .filter((model) => model.thinkingLevelMap !== undefined)
+    .map((model) => [model.id.toLowerCase(), model.thinkingLevelMap!] as const),
+);
+
+export function resolveZaiDeclaredThinkingLevelMap(
+  modelId: string,
+): Record<string, string | null> | undefined {
+  return ZAI_DECLARED_THINKING_LEVEL_MAPS.get(modelId.trim().toLowerCase());
+}
+
 const ZAI_MODEL_CATALOG = new Map(
   ZAI_MANIFEST_CATALOG.models.map((model) => [model.id, model as ModelDefinitionConfig] as const),
 );
@@ -39,13 +55,13 @@ export function resolveZaiBaseUrl(endpoint?: string): string {
 }
 
 export function buildZaiCatalogModels(): ModelDefinitionConfig[] {
-  return ZAI_MANIFEST_CATALOG.models.map(
-    (model) =>
-      ({
-        ...model,
-        input: [...model.input],
-      }) as ModelDefinitionConfig,
-  );
+  return (ZAI_MANIFEST_CATALOG.models as ZaiManifestModel[]).map((model) => {
+    const { thinkingLevelMap: _thinkingLevelMap, ...definition } = model;
+    return {
+      ...definition,
+      input: [...model.input],
+    } as ModelDefinitionConfig;
+  });
 }
 
 export function buildZaiModelDefinition(params: {

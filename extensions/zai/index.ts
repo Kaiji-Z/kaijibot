@@ -27,7 +27,10 @@ import { fetchZaiUsage, resolveLegacyPiAgentAccessToken } from "kaijibot/plugin-
 import { normalizeLowercaseStringOrEmpty } from "kaijibot/plugin-sdk/string-coerce-runtime";
 import { detectZaiEndpoint, type ZaiEndpointId } from "./detect.js";
 import { zaiMediaUnderstandingProvider } from "./media-understanding-provider.js";
-import { buildZaiModelDefinition } from "./model-definitions.js";
+import {
+  buildZaiModelDefinition,
+  resolveZaiDeclaredThinkingLevelMap,
+} from "./model-definitions.js";
 import { applyZaiConfig, applyZaiProviderConfig, ZAI_DEFAULT_MODEL_REF } from "./onboard.js";
 
 const PROVIDER_ID = "zai";
@@ -100,6 +103,9 @@ const GLM53_EFFORT_BY_LEVEL = {
 type Glm53EffortLevel = keyof typeof GLM53_EFFORT_BY_LEVEL;
 
 function isAlwaysThinkingModel(model: { id: string }): boolean {
+  if (resolveZaiDeclaredThinkingLevelMap(model.id)?.off !== undefined) {
+    return true;
+  }
   const modelId = normalizeLowercaseStringOrEmpty(model.id).trim();
   return modelId === "glm-5.3" || modelId.startsWith("glm-5.3-");
 }
@@ -119,7 +125,8 @@ function declareAlwaysThinkingModel(model: ProviderRuntimeModel): ProviderRuntim
   if (!isAlwaysThinkingModel(model) || model.thinkingLevelMap?.off !== undefined) {
     return model;
   }
-  return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, ...GLM53_EFFORT_BY_LEVEL } };
+  const declared = resolveZaiDeclaredThinkingLevelMap(model.id) ?? GLM53_EFFORT_BY_LEVEL;
+  return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, ...declared } };
 }
 
 function resolveZaiDefaultModel(modelIdOverride?: string): string {
