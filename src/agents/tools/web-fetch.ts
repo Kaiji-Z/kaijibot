@@ -25,7 +25,7 @@ import {
   type ExtractMode,
 } from "./web-fetch-utils.js";
 import { fetchWithWebToolsNetworkGuard } from "./web-guarded-fetch.js";
-import { compactFetchedText, resolveCompactFetchMaxChars } from "./web-result-compact.js";
+import { spillOrPreviewFetchedText } from "./web-result-compact.js";
 import {
   CacheEntry,
   DEFAULT_CACHE_TTL_MINUTES,
@@ -611,19 +611,14 @@ export function createWebFetchTool(options?: {
       const maxChars = readNumberParam(params, "maxChars", { integer: true });
       const loopSwitches = resolveLoopSwitches(options?.config);
       const maxCharsCap = resolveFetchMaxCharsCap(fetch);
-      const compactCap = loopSwitches.webFetchExtract
-        ? resolveCompactFetchMaxChars(loopSwitches.contextBudgetTokens)
-        : undefined;
-      const effectiveCap =
-        compactCap !== undefined ? Math.min(maxCharsCap, compactCap) : maxCharsCap;
-      const effectiveDefault =
-        compactCap !== undefined
-          ? Math.min(DEFAULT_FETCH_MAX_CHARS, compactCap)
-          : DEFAULT_FETCH_MAX_CHARS;
       const result = await runWebFetch({
         url,
         extractMode,
-        maxChars: resolveMaxChars(maxChars ?? fetch?.maxChars, effectiveDefault, effectiveCap),
+        maxChars: resolveMaxChars(
+          maxChars ?? fetch?.maxChars,
+          DEFAULT_FETCH_MAX_CHARS,
+          maxCharsCap,
+        ),
         maxResponseBytes,
         maxRedirects: resolveMaxRedirects(fetch?.maxRedirects, DEFAULT_FETCH_MAX_REDIRECTS),
         timeoutSeconds: resolveTimeoutSeconds(fetch?.timeoutSeconds, DEFAULT_TIMEOUT_SECONDS),
@@ -635,7 +630,18 @@ export function createWebFetchTool(options?: {
         resolveProviderFallback,
       });
       if (loopSwitches.webFetchExtract && typeof result.text === "string") {
-        return jsonResult({ ...result, text: compactFetchedText(result.text) });
+        const shaped = await spillOrPreviewFetchedText({ text: result.text, url });
+        return jsonResult({
+          ...result,
+          text: shaped.text,
+          ...(shaped.spilled
+            ? {
+                savedTo: shaped.savedTo,
+                totalChars: shaped.totalChars,
+                totalLines: shaped.totalLines,
+              }
+            : {}),
+        });
       }
       return jsonResult(result);
     },

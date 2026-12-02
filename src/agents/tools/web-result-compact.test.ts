@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COMPACT_FETCH_MAX_CHARS,
@@ -5,6 +8,7 @@ import {
   compactFetchedText,
   compactWebSearchPayload,
   resolveCompactFetchMaxChars,
+  spillOrPreviewFetchedText,
 } from "./web-result-compact.js";
 
 describe("web-result-compact", () => {
@@ -17,6 +21,39 @@ describe("web-result-compact", () => {
 
   it("collapses excessive blank lines and trailing spaces in fetched text", () => {
     expect(compactFetchedText("Line 1   \r\n\r\n\r\n\r\nLine 2\t\n")).toBe("Line 1\n\nLine 2");
+  });
+
+  it("spills large fetched pages to disk with full content and returns a preview + pointer", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kaijibot-spill-test-"));
+    try {
+      const small = await spillOrPreviewFetchedText({
+        text: "Short page content",
+        url: "https://example.com/short",
+        spillDir: dir,
+      });
+      expect(small.spilled).toBe(false);
+      expect(small.savedTo).toBeUndefined();
+      expect(small.text).toBe("Short page content");
+
+      const fullContent = Array.from(
+        { length: 200 },
+        (_, i) => `Section ${i + 1}: important line with marker M-${i + 1}`,
+      ).join("\n");
+      const large = await spillOrPreviewFetchedText({
+        text: fullContent,
+        url: "https://example.com/large",
+        spillDir: dir,
+      });
+      expect(large.spilled).toBe(true);
+      expect(large.savedTo).toBeDefined();
+      expect(large.text).toContain(large.savedTo!);
+      expect(large.text.length).toBeLessThan(fullContent.length * 0.5);
+
+      const onDisk = await readFile(large.savedTo!, "utf-8");
+      expect(onDisk).toBe(fullContent);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("compacts web_search payloads by >= 60% while keeping title, url, and snippet", () => {

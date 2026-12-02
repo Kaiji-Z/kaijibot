@@ -780,7 +780,7 @@ export async function runEmbeddedAttempt(
     }
     if (loopSwitches.heavyTurnHints) {
       extraLoopPromptRules.push(
-        "Batch multi-item reads, searches, and checks into parallel tool calls or a single shell script instead of one tool call per item. Avoid re-reading files or data you already retrieved in this turn.",
+        "When performing multi-file reads or multi-step edits, batch independent tool calls in parallel instead of one call per item, and avoid re-reading data you already retrieved in this turn. Do not run shell commands for read-only questions.",
       );
     }
     const appendPrompt =
