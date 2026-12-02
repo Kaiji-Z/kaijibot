@@ -25,6 +25,14 @@ export interface CompactionSettings {
   reserveTokens: number;
   /** About this many tokens of the most recent messages are kept verbatim. */
   keepRecentTokens: number;
+  /**
+   * KaijiBot's own (`agents.defaults.loop.contextBudgetTokens`): when set, a
+   * context larger than this many tokens is compacted at the end of its turn,
+   * whatever the model's window. A model with a very large window would otherwise
+   * never compact, and a history of tool results grows with every turn. Unset, the
+   * model's window decides (pi's behavior).
+   */
+  contextBudgetTokens?: number;
 }
 
 export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
@@ -32,6 +40,18 @@ export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   reserveTokens: 16384,
   keepRecentTokens: 20000,
 };
+
+/**
+ * The window a threshold check runs on: the model's, or the budget when it is
+ * smaller. An overflow the provider reported is judged on the model's window.
+ */
+export function effectiveContextWindow(
+  contextWindow: number,
+  settings: CompactionSettings,
+): number {
+  const budget = settings.contextBudgetTokens;
+  return budget !== undefined && budget > 0 ? Math.min(contextWindow, budget) : contextWindow;
+}
 
 // ── Token estimation ────────────────────────────────────────────────────────
 
@@ -237,7 +257,7 @@ export function resolveCompactionTrigger(params: {
   } else {
     contextTokens = calculateContextTokens(message.usage);
   }
-  return shouldCompact(contextTokens, contextWindow, settings)
+  return shouldCompact(contextTokens, effectiveContextWindow(contextWindow, settings), settings)
     ? { kind: "threshold" }
     : NO_COMPACTION;
 }

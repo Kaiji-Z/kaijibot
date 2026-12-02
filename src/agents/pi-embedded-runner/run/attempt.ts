@@ -56,6 +56,7 @@ import { resolveKaijiBotDocsPath } from "../../docs-path.js";
 import { isTimeoutError } from "../../failover-error.js";
 import { resolveHeartbeatPromptForSystemPrompt } from "../../heartbeat-system-prompt.js";
 import { resolveImageSanitizationLimits } from "../../image-sanitization.js";
+import { resolveLoopSwitches } from "../../loop-switches.js";
 import { buildModelAliasLines } from "../../model-alias-lines.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
 import { resolveDefaultModelForAgent } from "../../model-selection.js";
@@ -103,6 +104,7 @@ import { resolveSystemPromptOverride } from "../../system-prompt-override.js";
 import { buildSystemPromptParams } from "../../system-prompt-params.js";
 import { buildSystemPromptReport } from "../../system-prompt-report.js";
 import { sanitizeToolCallIdsForCloudCodeAssist } from "../../tool-call-id.js";
+import { createCheckpointTool } from "../../tools/checkpoint-tool.js";
 import { resolveTranscriptPolicy } from "../../transcript-policy.js";
 import { normalizeUsage, type NormalizedUsage, type UsageLike } from "../../usage.js";
 import { DEFAULT_BOOTSTRAP_FILENAME } from "../../workspace.js";
@@ -916,7 +918,22 @@ export async function runEmbeddedAttempt(
           )
         : [];
 
-      const allCustomTools = [...customTools, ...clientToolDefs];
+      const loopSwitches = resolveLoopSwitches(params.config);
+      // `agents.defaults.loop.checkpointTool`: the tool asks for a compaction, the
+      // engine runs it between two steps of the run (`src/agents/tools/checkpoint-tool.ts`).
+      const checkpointRequests: string[] = [];
+      const checkpointTool = loopSwitches.checkpointTool
+        ? createCheckpointTool({
+            requestCheckpoint: (instructions) => {
+              checkpointRequests.push(instructions);
+            },
+          })
+        : null;
+      const allCustomTools = [
+        ...customTools,
+        ...clientToolDefs,
+        ...(checkpointTool ? [checkpointTool] : []),
+      ];
 
       const createdSession = createEngineSession({
         model: params.model,
@@ -927,7 +944,13 @@ export async function runEmbeddedAttempt(
           modelRegistry: params.modelRegistry,
           settingsManager,
         }),
-        compactionSettings: () => settingsManager.getCompactionSettings(),
+        takeCheckpointRequest: checkpointTool ? () => checkpointRequests.shift() : undefined,
+        // The engine's threshold runs on the model's window, or on the loop's
+        // context budget when one is set (`agents.defaults.loop.contextBudgetTokens`).
+        compactionSettings: () => ({
+          ...settingsManager.getCompactionSettings(),
+          contextBudgetTokens: loopSwitches.contextBudgetTokens,
+        }),
         compactionAuth: createNativeCompactionAuth(params.modelRegistry),
         beforeCompact: createNativeCompactionHook({
           cfg: params.config,

@@ -276,7 +276,12 @@ export interface ShouldStopAfterTurnContext {
   newMessages: AgentMessage[];
 }
 
-/** Replacement runtime state used by the agent loop before starting another provider request. */
+/**
+ * Replacement runtime state used by the agent loop before starting another
+ * provider request. The loop appends to `context.messages` itself (its
+ * `message_end` events reach the agent's state separately), so a caller hands it
+ * its own array, never the agent's.
+ */
 export interface AgentLoopTurnUpdate {
   context?: AgentContext;
   model?: Model<Api>;
@@ -607,7 +612,12 @@ export interface CompactionResult<T = unknown> {
   details?: T;
 }
 
-export type CompactionReason = "manual" | "threshold" | "overflow";
+/**
+ * Why a session compacted. The first three are pi's; `"checkpoint"` is
+ * KaijiBot's own: the `checkpoint` tool asked for it between two steps of a
+ * run (`agents.defaults.loop.checkpointTool`).
+ */
+export type CompactionReason = "manual" | "threshold" | "overflow" | "checkpoint";
 
 /**
  * Events a loop session forwards to its subscribers: the agent events plus the

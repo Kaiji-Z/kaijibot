@@ -563,6 +563,23 @@ describe("compact", () => {
     expect(result.details).toEqual({ readFiles: ["z.txt"], modifiedFiles: ["a.txt", "b.txt"] });
   });
 
+  it("adds the focus to the prefix summary of a split turn too", async () => {
+    const fake = createFakeStreamFn([textResponse("HISTORY"), textResponse("PREFIX")]);
+
+    await compact(
+      preparation({
+        messagesToSummarize: conversation,
+        turnPrefixMessages: [user("the part that was cut")],
+        isSplitTurn: true,
+      }),
+      request(fake.streamFn),
+      "five sections",
+    );
+
+    expect(promptText(fake)).toContain("\n\nAdditional focus: five sections");
+    expect(promptText(fake, 1).endsWith("\n\nAdditional focus: five sections")).toBe(true);
+  });
+
   it("summarizes the prefix of a split turn in a second, shorter request", async () => {
     const fake = createFakeStreamFn([textResponse("HISTORY"), textResponse("PREFIX")]);
 

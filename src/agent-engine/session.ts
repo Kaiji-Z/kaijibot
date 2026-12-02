@@ -34,6 +34,7 @@ import {
 import {
   MANUAL_COMPACTION_ERRORS,
   runAutoCompaction,
+  runCheckpointCompaction,
   runManualCompaction,
   type BeforeCompactHook,
   type CompactionAuth,
@@ -45,6 +46,7 @@ import type { ModelTransport } from "./transport.js";
 import type {
   AgentEvent,
   AgentLoopConfig,
+  AgentLoopTurnUpdate,
   AgentMessage,
   AgentTool,
   CompactionReason,
@@ -109,6 +111,12 @@ export interface EngineSessionOptions {
   maxRetryDelayMs?: number;
   /** Record per-stage timings on persisted entries (`agents.defaults.loop.stageTiming`). */
   stageTiming?: boolean;
+  /**
+   * KaijiBot's own (`agents.defaults.loop.checkpointTool`): asked between two
+   * steps of a run. Returns the instructions of a compaction the `checkpoint`
+   * tool asked for — consumed by the call — or undefined when none is pending.
+   */
+  takeCheckpointRequest?: () => string | undefined;
 }
 
 function isStorableMessage(message: AgentMessage): message is StorableMessage {
@@ -183,6 +191,7 @@ export class EngineSession implements LoopSession {
       options.compactionSettings ?? (() => DEFAULT_COMPACTION_SETTINGS);
     this.compactionAuth = options.compactionAuth;
     this.beforeCompact = options.beforeCompact;
+    const takeCheckpointRequest = options.takeCheckpointRequest;
     this.agent = new EngineAgent({
       initialState: {
         systemPrompt: "",
@@ -201,6 +210,9 @@ export class EngineSession implements LoopSession {
       thinkingBudgets: options.thinkingBudgets,
       maxRetryDelayMs: options.maxRetryDelayMs,
       stageTiming: options.stageTiming,
+      prepareNextTurn: takeCheckpointRequest
+        ? (signal) => this.compactAtCheckpointRequest(takeCheckpointRequest, signal)
+        : undefined,
     });
     // Persistence and forwarding ride on the agent's events, in every run.
     this.unsubscribeAgent = this.agent.subscribe(this.handleAgentEvent);
@@ -371,10 +383,53 @@ export class EngineSession implements LoopSession {
     this.retryAbortController?.abort();
   }
 
-  /** Cancel an in-progress compaction, automatic or requested; it appends nothing. */
+  /** Cancel an in-progress compaction, automatic, requested or a checkpoint's; it appends nothing. */
   abortCompaction(): void {
     this.autoCompactionAbortController?.abort();
     this.manualCompactionAbortController?.abort();
+  }
+
+  /**
+   * Between two steps of a run: the `checkpoint` tool's request, if one is
+   * pending. The session is summarized with the tool's instructions and the
+   * loop continues from the summary; with nothing to cut, or when the
+   * compaction failed, the loop continues as it was.
+   */
+  private async compactAtCheckpointRequest(
+    take: () => string | undefined,
+    signal?: AbortSignal,
+  ): Promise<AgentLoopTurnUpdate | undefined> {
+    const customInstructions = take();
+    if (customInstructions === undefined) {
+      return undefined;
+    }
+    this.emit({ type: "compaction_start", reason: "checkpoint" });
+    const controller = new AbortController();
+    // `abortCompaction()` and an abort of the run reach it through this handle.
+    this.manualCompactionAbortController = controller;
+    const abort = (): void => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      const compacted = await runCheckpointCompaction(
+        this.compactionHost,
+        controller.signal,
+        customInstructions,
+      );
+      return compacted
+        ? {
+            // The loop appends to its context itself, as it does to the agent's
+            // state through `message_end`; it works on copies, as at a run's start
+            context: {
+              systemPrompt: this.agent.state.systemPrompt,
+              messages: this.agent.state.messages.slice(),
+              tools: this.agent.state.tools.slice(),
+            },
+          }
+        : undefined;
+    } finally {
+      signal?.removeEventListener("abort", abort);
+      this.manualCompactionAbortController = undefined;
+    }
   }
 
   /**

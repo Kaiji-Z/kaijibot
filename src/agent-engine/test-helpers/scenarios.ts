@@ -25,7 +25,9 @@ import {
  * stability, S16 pi's built-in bash tool, S17 the compaction safeguard, S18
  * the file tools (write, edit, read), S19 compaction thresholds from the
  * settings file, S20 stage timing on session entries, S21 the system prompt,
- * the tools and the earlier messages repeated byte for byte across turns.
+ * the tools and the earlier messages repeated byte for byte across turns, S22
+ * a context budget compacting a turn the model's window would let through, S23
+ * the checkpoint tool.
  */
 
 export type ScenarioSpec = Omit<ScenarioOptions, "engine">;
@@ -875,6 +877,119 @@ export function promptCacheStability(): ScenarioSpec {
         scripts: [
           toolCallScript([readCall("call_beta", paths, "beta.txt")]),
           textScript("The marker is PARITY-BETA-8d27"),
+        ],
+      },
+    ],
+  };
+}
+
+// --- S22 ---------------------------------------------------------------------
+
+/** The context budget of S22; pi's default reserve (16384) is subtracted from it. */
+export const CONTEXT_BUDGET_TOKENS = 30_000;
+/** Long enough that the cut of S22 lands on the second turn's prompt. */
+export const BUDGET_LONG_PROMPT = "PARITY-BUDGET-LINE ".repeat(600);
+
+/**
+ * A context budget (`agents.defaults.loop.contextBudgetTokens`) on a window no
+ * turn would ever reach: the second turn reports 45,000 tokens and is summarized
+ * when it ends. The cut lands just ahead of that turn's prompt — the runner
+ * stores context entries before every prompt, and they move with it — so pi's
+ * rule calls the turn split and the first exchange is summarized as its prefix.
+ * The finished compaction tells the hooks (`compaction:after`) and, as before,
+ * nobody else (F13). `contextBudgetControl` runs the same turns without the
+ * budget.
+ */
+export function contextBudgetCompaction(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 1_000_000);
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+      nestedObject(agentDefaults(config), "loop").contextBudgetTokens = CONTEXT_BUDGET_TOKENS;
+    },
+    captureLogs: true,
+    turns: budgetTurns(),
+  };
+}
+
+export function contextBudgetControl(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      smallWindowModel(config, 1_000_000);
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+    },
+    captureLogs: true,
+    turns: budgetTurns(),
+  };
+}
+
+function budgetTurns(): ScenarioTurn[] {
+  return [
+    { prompt: "first question", scripts: [textScript("First answer")] },
+    {
+      prompt: BUDGET_LONG_PROMPT,
+      scripts: [
+        textScript("Second answer", { promptTokens: 45_000, completionTokens: 100 }),
+        summaryScript,
+      ],
+    },
+    { prompt: "third question", scripts: [textScript("Third answer")] },
+  ];
+}
+
+// --- S23 ---------------------------------------------------------------------
+
+export const CHECKPOINT_REPLY = "The marker is PARITY-ALPHA-3c91";
+
+/**
+ * The `checkpoint` tool (`agents.defaults.loop.checkpointTool`): after a first
+ * exchange, the agent calls `checkpoint` next to a file read. When that step
+ * ends, the session is summarized with the tool's instructions — the cut lands
+ * just ahead of the long second prompt (S22), so the first exchange is what
+ * the summary describes — and the loop goes on from the summary to read the
+ * file. The finished compaction tells the hooks (`compaction:after`). Without
+ * the switch the tool is not offered and nothing is compacted
+ * (`checkpointToolControl`).
+ */
+export function checkpointTool(): ScenarioSpec {
+  return {
+    setup: writeWorkspaceFiles,
+    configure: (config) => {
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+      nestedObject(agentDefaults(config), "loop").checkpointTool = true;
+    },
+    captureLogs: true,
+    turns: (paths) => [
+      { prompt: "first question", scripts: [textScript("First answer")] },
+      {
+        prompt: BUDGET_LONG_PROMPT,
+        scripts: [
+          toolCallScript([
+            { id: "call_checkpoint", name: "checkpoint", args: {} },
+            readCall("call_alpha", paths, "alpha.txt"),
+          ]),
+          summaryScript,
+          textScript(CHECKPOINT_REPLY),
+        ],
+      },
+    ],
+  };
+}
+
+export function checkpointToolControl(): ScenarioSpec {
+  return {
+    setup: writeWorkspaceFiles,
+    configure: (config) => {
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+    },
+    captureLogs: true,
+    turns: (paths) => [
+      { prompt: "first question", scripts: [textScript("First answer")] },
+      {
+        prompt: BUDGET_LONG_PROMPT,
+        scripts: [
+          toolCallScript([readCall("call_alpha", paths, "alpha.txt")]),
+          textScript(CHECKPOINT_REPLY),
         ],
       },
     ],

@@ -353,11 +353,18 @@ export async function generateSummary(
 async function generateTurnPrefixSummary(
   messages: AgentMessage[],
   request: SummaryRequest,
+  customInstructions?: string,
 ): Promise<string> {
   // Smaller budget for the turn prefix
   const maxTokens = summaryTokenBudget(request, 0.5);
   const conversationText = serializeConversation(convertToLlm(messages));
-  const promptText = `<conversation>\n${conversationText}\n</conversation>\n\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
+  let promptText = `<conversation>\n${conversationText}\n</conversation>\n\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
+  // pi leaves the prefix summary without a requested focus (it has none to
+  // pass: automatic compactions carry no instructions); a compaction asked for
+  // its own sections, the `checkpoint` tool's, needs them in both summaries
+  if (customInstructions) {
+    promptText += `\n\nAdditional focus: ${customInstructions}`;
+  }
   return await completeSummary(request, promptText, maxTokens, "Turn prefix summarization failed");
 }
 
@@ -539,7 +546,7 @@ export async function compact(
             preparation.previousSummary,
           )
         : Promise.resolve("No prior history."),
-      generateTurnPrefixSummary(turnPrefixMessages, request),
+      generateTurnPrefixSummary(turnPrefixMessages, request, customInstructions),
     ]);
     summary = `${historyResult}\n\n---\n\n**Turn Context (split turn):**\n\n${turnPrefixResult}`;
   } else {

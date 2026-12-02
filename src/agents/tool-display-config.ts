@@ -343,6 +343,11 @@ export const TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
       title: "Context Show",
       detailKeys: [],
     },
+    checkpoint: {
+      emoji: "🔖",
+      title: "Checkpoint",
+      detailKeys: [],
+    },
     web_search: {
       emoji: "🔎",
       title: "Web Search",

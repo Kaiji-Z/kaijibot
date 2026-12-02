@@ -2141,6 +2141,26 @@
       "hasChildren": true
     },
     {
+      "path": "agents.defaults.loop.checkpointTool",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.loop.contextBudgetTokens",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
       "path": "agents.defaults.loop.stableSystemPrompt",
       "kind": "core",
       "type": "boolean",

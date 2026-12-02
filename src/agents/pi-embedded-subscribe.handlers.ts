@@ -1,3 +1,8 @@
+import type { LoopSessionEvent } from "../agent-engine/types.js";
+import {
+  handleEngineCompactionEnd,
+  handleEngineCompactionStart,
+} from "./pi-embedded-subscribe.handlers.compaction.js";
 import {
   handleAgentEnd,
   handleAgentStart,
@@ -121,6 +126,20 @@ export function createEmbeddedPiSessionEventHandler(ctx: EmbeddedPiSubscribeCont
       case "auto_compaction_end":
         scheduleEvent(evt, () => {
           handleAutoCompactionEnd(ctx, evt as never);
+        });
+        return;
+      // The engine's own compaction (see `handlers.compaction.ts`).
+      case "compaction_start":
+        scheduleEvent(evt, () => {
+          handleEngineCompactionStart(ctx);
+        });
+        return;
+      case "compaction_end":
+        scheduleEvent(evt, () => {
+          handleEngineCompactionEnd(
+            ctx,
+            evt as Extract<LoopSessionEvent, { type: "compaction_end" }>,
+          );
         });
         return;
       case "agent_end":

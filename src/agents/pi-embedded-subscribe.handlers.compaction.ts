@@ -1,10 +1,73 @@
-import type { AgentEvent } from "../agent-engine/types.js";
+import type { AgentEvent, LoopSessionEvent } from "../agent-engine/types.js";
 import { triggerInternalHook } from "../hooks/internal-hooks.js";
 import { emitAgentEvent } from "../infra/agent-events.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import { resolveAgentWorkspaceDir } from "./agent-scope.js";
+import { resolveLoopSwitches } from "./loop-switches.js";
 import type { EmbeddedPiSubscribeContext } from "./pi-embedded-subscribe.handlers.types.js";
 import { makeZeroUsageSnapshot } from "./usage.js";
+
+/** `before_compaction` for the plugins that registered it (fire-and-forget). */
+function fireBeforeCompactionHook(ctx: EmbeddedPiSubscribeContext): void {
+  const hookRunner = getGlobalHookRunner();
+  if (!hookRunner?.hasHooks("before_compaction")) {
+    return;
+  }
+  void hookRunner
+    .runBeforeCompaction(
+      {
+        messageCount: ctx.params.session.messages?.length ?? 0,
+        messages: ctx.params.session.messages,
+        sessionFile: ctx.params.session.sessionFile,
+      },
+      {
+        sessionKey: ctx.params.sessionKey,
+      },
+    )
+    .catch((err) => {
+      ctx.log.warn(`before_compaction hook failed: ${String(err)}`);
+    });
+}
+
+/** `after_compaction` for the plugins, then the internal `compaction:after`. */
+function fireAfterCompactionHooks(ctx: EmbeddedPiSubscribeContext, compactedCount: number): void {
+  const hookRunnerEnd = getGlobalHookRunner();
+  if (hookRunnerEnd?.hasHooks("after_compaction")) {
+    void hookRunnerEnd
+      .runAfterCompaction(
+        {
+          messageCount: ctx.params.session.messages?.length ?? 0,
+          compactedCount,
+          sessionFile: ctx.params.session.sessionFile,
+        },
+        { sessionKey: ctx.params.sessionKey },
+      )
+      .catch((err) => {
+        ctx.log.warn(`after_compaction hook failed: ${String(err)}`);
+      });
+  }
+
+  void triggerInternalHook({
+    type: "compaction",
+    action: "after",
+    sessionKey: ctx.params.sessionKey ?? "",
+    context: {
+      sessionFile: ctx.params.session.sessionFile,
+      workspaceDir:
+        ctx.params.config && ctx.params.agentId
+          ? resolveAgentWorkspaceDir(ctx.params.config, ctx.params.agentId)
+          : undefined,
+      messageCount: ctx.params.session.messages?.length ?? 0,
+      compactedCount,
+      cfg: ctx.params.config,
+      agentId: ctx.params.agentId,
+    },
+    timestamp: new Date(),
+    messages: [],
+  }).catch((err) => {
+    ctx.log.warn(`compaction:after internal hook failed: ${String(err)}`);
+  });
+}
 
 export function handleAutoCompactionStart(ctx: EmbeddedPiSubscribeContext) {
   ctx.state.compactionInFlight = true;
@@ -20,24 +83,7 @@ export function handleAutoCompactionStart(ctx: EmbeddedPiSubscribeContext) {
     data: { phase: "start" },
   });
 
-  // Run before_compaction plugin hook (fire-and-forget)
-  const hookRunner = getGlobalHookRunner();
-  if (hookRunner?.hasHooks("before_compaction")) {
-    void hookRunner
-      .runBeforeCompaction(
-        {
-          messageCount: ctx.params.session.messages?.length ?? 0,
-          messages: ctx.params.session.messages,
-          sessionFile: ctx.params.session.sessionFile,
-        },
-        {
-          sessionKey: ctx.params.sessionKey,
-        },
-      )
-      .catch((err) => {
-        ctx.log.warn(`before_compaction hook failed: ${String(err)}`);
-      });
-  }
+  fireBeforeCompactionHook(ctx);
 }
 
 export function handleAutoCompactionEnd(
@@ -84,43 +130,46 @@ export function handleAutoCompactionEnd(
 
   // Run after_compaction plugin hook (fire-and-forget)
   if (!willRetry) {
-    const hookRunnerEnd = getGlobalHookRunner();
-    if (hookRunnerEnd?.hasHooks("after_compaction")) {
-      void hookRunnerEnd
-        .runAfterCompaction(
-          {
-            messageCount: ctx.params.session.messages?.length ?? 0,
-            compactedCount: ctx.getCompactionCount(),
-            sessionFile: ctx.params.session.sessionFile,
-          },
-          { sessionKey: ctx.params.sessionKey },
-        )
-        .catch((err) => {
-          ctx.log.warn(`after_compaction hook failed: ${String(err)}`);
-        });
-    }
-
-    void triggerInternalHook({
-      type: "compaction",
-      action: "after",
-      sessionKey: ctx.params.sessionKey ?? "",
-      context: {
-        sessionFile: ctx.params.session.sessionFile,
-        workspaceDir:
-          ctx.params.config && ctx.params.agentId
-            ? resolveAgentWorkspaceDir(ctx.params.config, ctx.params.agentId)
-            : undefined,
-        messageCount: ctx.params.session.messages?.length ?? 0,
-        compactedCount: ctx.getCompactionCount(),
-        cfg: ctx.params.config,
-        agentId: ctx.params.agentId,
-      },
-      timestamp: new Date(),
-      messages: [],
-    }).catch((err) => {
-      ctx.log.warn(`compaction:after internal hook failed: ${String(err)}`);
-    });
+    fireAfterCompactionHooks(ctx, ctx.getCompactionCount());
   }
+}
+
+/**
+ * Whether the engine's own compactions tell the hooks (loop switches; off by
+ * default): under `agents.defaults.loop.contextBudgetTokens` or `.checkpointTool`.
+ */
+function engineCompactionTellsHooks(ctx: EmbeddedPiSubscribeContext): boolean {
+  const switches = resolveLoopSwitches(ctx.params.config);
+  return switches.contextBudgetTokens !== undefined || switches.checkpointTool;
+}
+
+/**
+ * The engine's own compaction started (`compaction_start`). The gateway's event
+ * stream and the run's compaction counter are left alone (parity finding F13:
+ * pi's loop was silent the same way); only the hooks are told, and only under
+ * the switches above.
+ */
+export function handleEngineCompactionStart(ctx: EmbeddedPiSubscribeContext): void {
+  if (!engineCompactionTellsHooks(ctx)) {
+    return;
+  }
+  fireBeforeCompactionHook(ctx);
+}
+
+/** The engine's own compaction ended (`compaction_end`); see the function above. */
+export function handleEngineCompactionEnd(
+  ctx: EmbeddedPiSubscribeContext,
+  event: Extract<LoopSessionEvent, { type: "compaction_end" }>,
+): void {
+  if (!engineCompactionTellsHooks(ctx)) {
+    return;
+  }
+  const completed = event.result != null && !event.aborted;
+  // A compaction the turn retries after reports itself again when the retry ends.
+  if (!completed || event.willRetry) {
+    return;
+  }
+  fireAfterCompactionHooks(ctx, ctx.getCompactionCount());
 }
 
 export async function reconcileSessionStoreCompactionCountAfterSuccess(params: {

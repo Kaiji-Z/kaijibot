@@ -67,6 +67,24 @@ export type AgentLoopSwitchesConfig = {
    * selected corrections already go. Nothing is left out.
    */
   stableSystemPrompt?: boolean;
+  /**
+   * A context budget, in tokens as the provider counts them (system prompt,
+   * tools and history together). A turn that ends above it is compacted,
+   * whatever the model's window: a model with a very large window would never
+   * compact otherwise, and a history of tool results grows with every turn.
+   * The engine's compactions then also tell the hooks (`before_compaction`,
+   * `after_compaction`, `compaction:after`), which pi's loop never did. Pick a
+   * budget that leaves room above `compaction.reserveTokens` and
+   * `compaction.keepRecentTokens`, or there is nothing to cut. Unset: only the
+   * model's window decides.
+   */
+  contextBudgetTokens?: number;
+  /**
+   * Add the `checkpoint` tool, with which the agent saves its working state
+   * (goal, what is done, next steps) into the session at no cost in context;
+   * a context compaction repeats the newest checkpoint after its summary.
+   */
+  checkpointTool?: boolean;
 };
 
 export type CliBackendConfig = {

@@ -2,6 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  registerInternalHook,
+  unregisterInternalHook,
+  type InternalHookEvent,
+} from "../hooks/internal-hooks.js";
+import {
   asRecord,
   eventsOf,
   replyTexts,
@@ -35,6 +40,7 @@ import {
   PARITY_MODEL_ID,
   PARITY_PROVIDER_ID,
   PARITY_SESSION_ID,
+  PARITY_SESSION_KEY,
   disposeParityHarness,
   type ScenarioArtifacts,
   type ScenarioTurn,
@@ -85,9 +91,9 @@ function systemPromptOf(artifacts: ScenarioArtifacts, requestIndex = 0): string 
   return wireMessages(artifacts.requests[requestIndex]?.body)[0]?.content ?? "";
 }
 
-/** The entry of the first message whose text is `text`. */
-function messageEntryId(artifacts: ScenarioArtifacts, text: string): string | undefined {
-  const entry = artifacts.sessionEntries.find((candidate) => {
+/** The index of the first message entry whose text is `text`; -1 when there is none. */
+function messageEntryIndex(artifacts: ScenarioArtifacts, text: string): number {
+  return artifacts.sessionEntries.findIndex((candidate) => {
     if (candidate.type !== "message") {
       return false;
     }
@@ -100,7 +106,33 @@ function messageEntryId(artifacts: ScenarioArtifacts, text: string): string | un
       })
     );
   });
-  return typeof entry?.id === "string" ? entry.id : undefined;
+}
+
+/** The entry id of the first message whose text is `text`. */
+function messageEntryId(artifacts: ScenarioArtifacts, text: string): string | undefined {
+  const id = artifacts.sessionEntries[messageEntryIndex(artifacts, text)]?.id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * The context entries the runner stores ahead of the prompt whose text is
+ * `text`: everything from the previous message or compaction up to it. They
+ * move with the prompt, so a compaction's cut lands on the first of them.
+ */
+function contextEntriesBeforePrompt(
+  artifacts: ScenarioArtifacts,
+  text: string,
+): Array<Record<string, unknown>> {
+  const end = messageEntryIndex(artifacts, text);
+  let start = end;
+  while (start > 0) {
+    const previous = artifacts.sessionEntries[start - 1];
+    if (!previous || previous.type === "message" || previous.type === "compaction") {
+      break;
+    }
+    start -= 1;
+  }
+  return start < 0 ? [] : artifacts.sessionEntries.slice(start, end);
 }
 
 /** Asserts the first message is KaijiBot's system prompt (acceptance §8, P1). */
@@ -1141,6 +1173,161 @@ describe("engine parity", () => {
         "assistant",
         "tool",
       ]);
+    },
+  );
+
+  it(
+    "S22: a context budget compacts a turn the model's window would let through",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const told: InternalHookEvent[] = [];
+      const listener = (event: InternalHookEvent): void => {
+        told.push(event);
+      };
+      registerInternalHook("compaction:after", listener);
+      let artifacts: ScenarioArtifacts;
+      try {
+        artifacts = await run("s22", scenarios.contextBudgetCompaction());
+      } finally {
+        unregisterInternalHook("compaction:after", listener);
+      }
+
+      // The first turn is a plain exchange; the second reports 45,000 tokens,
+      // over the 30,000 budget, and is summarized when it ends; the third
+      // continues from the summary.
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 2, 1]);
+      // The cut landed ahead of the second prompt, so the turn counts as split
+      // and its prefix — the first exchange — is what the one summary request
+      // describes; there was no history before it to summarize.
+      expect(systemPromptOf(artifacts, 2)).toMatch(/^You are a context summarization assistant\./u);
+      const summaryPrompt = String(wireMessages(artifacts.requests[2]?.body)[1]?.content);
+      expect(summaryPrompt).toContain("[User]: first question");
+      expect(summaryPrompt).not.toContain(scenarios.BUDGET_LONG_PROMPT);
+      const compaction = sessionEntry(artifacts, "compaction");
+      expect(
+        String(compaction.summary).startsWith(
+          `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${scenarios.SUMMARY_REPLY}`,
+        ),
+      ).toBe(true);
+      expect(compaction.tokensBefore).toBe(45_100);
+      const kept = contextEntriesBeforePrompt(artifacts, scenarios.BUDGET_LONG_PROMPT);
+      expect(kept.length).toBeGreaterThan(0);
+      expect(compaction.firstKeptEntryId).toBe(kept[0]?.id);
+      const third = wireMessages(artifacts.requests[3]?.body);
+      expect(wireRoles(artifacts.requests[3]?.body)).toEqual([
+        "system",
+        "user",
+        "user",
+        "assistant",
+        "user",
+      ]);
+      expect(third[1]?.content).toContain(`<summary>\n${String(compaction.summary)}\n</summary>`);
+      expect(third[2]?.content).toContain(scenarios.BUDGET_LONG_PROMPT);
+      expect(replyTexts(artifacts, 2)).toEqual(["Third answer"]);
+
+      // The finished compaction told the hooks — once, for this session — and
+      // nobody else: the gateway's event stream is as silent as before (F13).
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({
+        type: "compaction",
+        action: "after",
+        sessionKey: PARITY_SESSION_KEY,
+        context: expect.objectContaining({ sessionFile: artifacts.paths.sessionFile }),
+      });
+      expect(turnEventStreams(artifacts)).not.toContain("compaction");
+
+      // Without the budget the same turns go through untouched.
+      const control = await run("s22-control", scenarios.contextBudgetControl());
+      expect(control.turns.map((turn) => turn.requests.length)).toEqual([1, 1, 1]);
+      expect(sessionEntryTypes(control)).not.toContain("compaction");
+    },
+  );
+
+  it(
+    "S23: the checkpoint tool compacts the session between two steps, and the run goes on from the summary",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const told: InternalHookEvent[] = [];
+      const listener = (event: InternalHookEvent): void => {
+        told.push(event);
+      };
+      registerInternalHook("compaction:after", listener);
+      let artifacts: ScenarioArtifacts;
+      try {
+        artifacts = await run("s23", scenarios.checkpointTool());
+      } finally {
+        unregisterInternalHook("compaction:after", listener);
+      }
+
+      // The tool is offered next to the allowed ones.
+      expect(toolNames(artifacts.requests[0]?.body)).toEqual([
+        ...PARITY_DEFAULT_ALLOWED_TOOLS,
+        "checkpoint",
+      ]);
+      // The second turn: the tool-call reply, one summary request, the answer
+      // written from the summary
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 3]);
+      const summaryRequest = artifacts.requests[2]?.body;
+      expect(wireMessages(summaryRequest)[0]?.content).toMatch(
+        /^You are a context summarization assistant\./u,
+      );
+      // The summary is asked for the tool's five sections and describes the
+      // first exchange only (the turn counts as split, as in S22)
+      const summaryPrompt = String(wireMessages(summaryRequest)[1]?.content);
+      expect(summaryPrompt).toContain("[User]: first question");
+      expect(summaryPrompt).toContain("Additional focus:");
+      for (const heading of [
+        "## Decisions",
+        "## Open TODOs",
+        "## Constraints/Rules",
+        "## Pending user asks",
+        "## Exact identifiers",
+      ]) {
+        expect(summaryPrompt).toContain(heading);
+      }
+      expect(summaryPrompt).not.toContain(scenarios.BUDGET_LONG_PROMPT);
+      const compaction = sessionEntry(artifacts, "compaction");
+      expect(
+        String(compaction.summary).startsWith(
+          `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${scenarios.SUMMARY_REPLY}`,
+        ),
+      ).toBe(true);
+      // Everything from the second prompt on stays; the summary replaced what
+      // precedes the context entries the runner stored ahead of it
+      const kept = contextEntriesBeforePrompt(artifacts, scenarios.BUDGET_LONG_PROMPT);
+      expect(kept.length).toBeGreaterThan(0);
+      expect(compaction.firstKeptEntryId).toBe(kept[0]?.id);
+
+      // The next request starts from the summary; the checkpoint's own exchange
+      // and the file read stay after it, and the answer comes from there.
+      const final = wireMessages(artifacts.requests[3]?.body);
+      expect(wireRoles(artifacts.requests[3]?.body)).toEqual([
+        "system",
+        "user",
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+      ]);
+      expect(final[1]?.content).toContain(`<summary>\n${String(compaction.summary)}\n</summary>`);
+      expect(replyTexts(artifacts, 1)).toEqual([scenarios.CHECKPOINT_REPLY]);
+
+      // The finished compaction told the hooks — once, for this session — and
+      // nobody else: the gateway's event stream is as silent as before (F13).
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({
+        type: "compaction",
+        action: "after",
+        sessionKey: PARITY_SESSION_KEY,
+        context: expect.objectContaining({ sessionFile: artifacts.paths.sessionFile }),
+      });
+      expect(turnEventStreams(artifacts)).not.toContain("compaction");
+
+      // Without the switch the tool is not offered, and nothing is compacted.
+      const control = await run("s23-control", scenarios.checkpointToolControl());
+      expect(toolNames(control.requests[0]?.body)).toEqual([...PARITY_DEFAULT_ALLOWED_TOOLS]);
+      expect(control.turns.map((turn) => turn.requests.length)).toEqual([1, 2]);
+      expect(sessionEntryTypes(control)).not.toContain("compaction");
     },
   );
 });

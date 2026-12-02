@@ -7,7 +7,8 @@ const MAX_EXTRACTED_IDENTIFIERS = 12;
 const MAX_UNTRUSTED_INSTRUCTION_CHARS = 4000;
 const MAX_ASK_OVERLAP_TOKENS = 12;
 const MIN_ASK_OVERLAP_TOKENS_FOR_DOUBLE_MATCH = 3;
-const REQUIRED_SUMMARY_SECTIONS = [
+/** The sections every safeguard summary has; the `checkpoint` tool asks for the same ones. */
+export const REQUIRED_SUMMARY_SECTIONS = [
   "## Decisions",
   "## Open TODOs",
   "## Constraints/Rules",

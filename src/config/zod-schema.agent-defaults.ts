@@ -97,6 +97,8 @@ export const AgentDefaultsSchema = z
       .object({
         stageTiming: z.boolean().optional(),
         stableSystemPrompt: z.boolean().optional(),
+        contextBudgetTokens: z.number().int().positive().optional(),
+        checkpointTool: z.boolean().optional(),
       })
       .strict()
       .optional(),

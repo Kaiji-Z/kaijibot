@@ -4384,6 +4384,14 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                   stableSystemPrompt: {
                     type: "boolean",
                   },
+                  contextBudgetTokens: {
+                    type: "integer",
+                    exclusiveMinimum: 0,
+                    maximum: 9007199254740991,
+                  },
+                  checkpointTool: {
+                    type: "boolean",
+                  },
                 },
                 additionalProperties: false,
               },

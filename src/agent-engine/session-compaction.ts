@@ -96,20 +96,33 @@ export type CompactionAttempt =
  * Summarize the session as far as its outcome: nothing to summarize, stopped
  * before appending, or appended with the agent's context rebuilt from the
  * store. Reporting it (events, an error, a retry) is the caller's.
+ *
+ * A compaction with nothing to cut is skipped under a context budget (a summary
+ * of nothing costs a model call, saves no context, and the next turn asks
+ * again) and whenever the caller says so.
  */
 async function attemptCompaction(
   host: CompactionHost,
   signal: AbortSignal,
   customInstructions: string | undefined,
+  options: { skipWhenNothingToCut?: boolean } = {},
 ): Promise<CompactionAttempt> {
   const { agent } = host;
   const model = agent.state.model;
   const { apiKey, headers } = (await host.compactionAuth?.(model)) ?? {};
   const pathEntries = host.sessionManager.getBranch();
-  const preparation = prepareCompaction(pathEntries, host.compactionSettings());
+  const settings = host.compactionSettings();
+  const preparation = prepareCompaction(pathEntries, settings);
   if (!preparation) {
     const lastEntry = pathEntries.at(-1);
     return { kind: "nothing-to-compact", alreadyCompacted: lastEntry?.type === "compaction" };
+  }
+  if (
+    (options.skipWhenNothingToCut || settings.contextBudgetTokens !== undefined) &&
+    preparation.messagesToSummarize.length === 0 &&
+    preparation.turnPrefixMessages.length === 0
+  ) {
+    return { kind: "nothing-to-compact", alreadyCompacted: false };
   }
   const hookResult = host.beforeCompact
     ? await host.beforeCompact({
@@ -212,6 +225,54 @@ export async function runAutoCompaction(
         reason === "overflow"
           ? `Context overflow recovery failed: ${errorMessage}`
           : `Auto-compaction failed: ${errorMessage}`,
+    });
+    return false;
+  }
+}
+
+/**
+ * The `checkpoint` tool's compaction, between two steps of a run: the session
+ * is summarized with the tool's instructions and the run continues from the
+ * summary. Returns whether it happened. With nothing to cut it is skipped —
+ * no model call, nothing appended — and the run continues as it was. Never
+ * rejects: the outcome is in the `compaction_end` event.
+ */
+export async function runCheckpointCompaction(
+  host: CompactionHost,
+  signal: AbortSignal,
+  customInstructions: string,
+): Promise<boolean> {
+  try {
+    const attempt = await attemptCompaction(host, signal, customInstructions, {
+      skipWhenNothingToCut: true,
+    });
+    if (attempt.kind !== "compacted") {
+      host.emit({
+        type: "compaction_end",
+        reason: "checkpoint",
+        result: undefined,
+        aborted: attempt.kind === "cancelled",
+        willRetry: false,
+      });
+      return false;
+    }
+    host.emit({
+      type: "compaction_end",
+      reason: "checkpoint",
+      result: attempt.result,
+      aborted: false,
+      willRetry: false,
+    });
+    return true;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "compaction failed";
+    host.emit({
+      type: "compaction_end",
+      reason: "checkpoint",
+      result: undefined,
+      aborted: false,
+      willRetry: false,
+      errorMessage: `Checkpoint compaction failed: ${errorMessage}`,
     });
     return false;
   }
