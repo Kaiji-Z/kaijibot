@@ -4392,6 +4392,40 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                   checkpointTool: {
                     type: "boolean",
                   },
+                  stepBudget: {
+                    type: "object",
+                    properties: {
+                      soft: {
+                        type: "integer",
+                        exclusiveMinimum: 0,
+                        maximum: 9007199254740991,
+                      },
+                      hard: {
+                        type: "integer",
+                        exclusiveMinimum: 0,
+                        maximum: 9007199254740991,
+                      },
+                    },
+                    additionalProperties: false,
+                  },
+                  visibleToolErrors: {
+                    type: "boolean",
+                  },
+                  untrustedMarking: {
+                    type: "boolean",
+                  },
+                  webFetchExtract: {
+                    type: "boolean",
+                  },
+                  webSearchCompact: {
+                    type: "boolean",
+                  },
+                  heavyTurnHints: {
+                    type: "boolean",
+                  },
+                  routineStepsLowEffort: {
+                    type: "boolean",
+                  },
                 },
                 additionalProperties: false,
               },
