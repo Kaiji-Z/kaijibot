@@ -5,6 +5,9 @@ import type { KaijiBotConfig } from "../config/config.js";
  * is set: off, the loop behaves as it did before the switch existed, so a run
  * with the switches on compares with one without them.
  */
+export const DEFAULT_STEP_BUDGET_SOFT = 100;
+export const DEFAULT_STEP_BUDGET_HARD = 150;
+
 export interface LoopSwitches {
   /** What changes from turn to turn rides in the user message, not in the system prompt. */
   stableSystemPrompt: boolean;
@@ -20,13 +23,25 @@ export interface LoopSwitches {
    * into the session; a context compaction repeats it after the summary.
    */
   checkpointTool: boolean;
+  /**
+   * Per-turn step budget: `soft` injects a wrap-up reminder, `hard` stops the
+   * loop and reports unfinished work. Unset: no step budget.
+   */
+  stepBudget: { soft: number; hard: number } | undefined;
 }
 
 export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitches {
   const loop = cfg?.agents?.defaults?.loop;
+  let stepBudget: { soft: number; hard: number } | undefined;
+  if (loop?.stepBudget !== undefined) {
+    const soft = loop.stepBudget.soft ?? DEFAULT_STEP_BUDGET_SOFT;
+    const hard = Math.max(soft, loop.stepBudget.hard ?? DEFAULT_STEP_BUDGET_HARD);
+    stepBudget = { soft, hard };
+  }
   return {
     stableSystemPrompt: loop?.stableSystemPrompt === true,
     contextBudgetTokens: loop?.contextBudgetTokens,
     checkpointTool: loop?.checkpointTool === true,
+    stepBudget,
   };
 }

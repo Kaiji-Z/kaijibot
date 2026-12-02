@@ -946,6 +946,7 @@ export async function runEmbeddedAttempt(
           settingsManager,
         }),
         takeCheckpointRequest: checkpointTool ? () => checkpointRequests.shift() : undefined,
+        stepBudget: loopSwitches.stepBudget,
         // The engine's threshold runs on the model's window, or on the loop's
         // context budget when one is set (`agents.defaults.loop.contextBudgetTokens`).
         compactionSettings: () => ({

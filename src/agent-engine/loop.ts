@@ -123,6 +123,8 @@ async function runLoop(
   let currentContext = initialContext;
   let config = initialConfig;
   let firstTurn = true;
+  let stepCount = 0;
+  let softBudgetReminderSent = false;
   // Check for steering messages at start (the user may have typed while waiting)
   let pendingMessages = (await config.getSteeringMessages?.()) ?? [];
   // The outer loop continues when follow-up messages arrive after the agent would stop
@@ -147,6 +149,7 @@ async function runLoop(
         }
         pendingMessages = [];
       }
+      stepCount += 1;
       const message = await streamAssistantResponse(
         currentContext,
         config,
@@ -180,6 +183,38 @@ async function runLoop(
         }
       }
       await emit({ type: "turn_end", message, toolResults });
+      if (hasMoreToolCalls && config.stepBudget && stepCount >= config.stepBudget.hard) {
+        const stopMessage: AssistantMessage = {
+          role: "assistant",
+          content: [
+            {
+              type: "text",
+              text: `Step budget reached (${stepCount}/${config.stepBudget.hard} steps). Stopping here; some requested work remains unfinished.`,
+            },
+          ],
+          api: config.model.api,
+          provider: config.model.provider,
+          model: config.model.id,
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+          stopReason: "stop",
+          timestamp: Date.now(),
+        };
+        await emit({ type: "turn_start" });
+        await emit({ type: "message_start", message: stopMessage });
+        await emit({ type: "message_end", message: stopMessage });
+        currentContext.messages.push(stopMessage);
+        newMessages.push(stopMessage);
+        await emit({ type: "turn_end", message: stopMessage, toolResults: [] });
+        await emit({ type: "agent_end", messages: newMessages });
+        return;
+      }
       const nextTurnSnapshot = await config.prepareNextTurn?.({
         message,
         toolResults,
@@ -211,6 +246,27 @@ async function runLoop(
         return;
       }
       pendingMessages = (await config.getSteeringMessages?.()) ?? [];
+      if (
+        hasMoreToolCalls &&
+        config.stepBudget &&
+        !softBudgetReminderSent &&
+        stepCount >= config.stepBudget.soft
+      ) {
+        softBudgetReminderSent = true;
+        pendingMessages = [
+          ...pendingMessages,
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `[Step budget reminder: ${stepCount}/${config.stepBudget.hard} steps used. Wrap up now, avoid starting new sub-tasks, and summarize what is completed and what remains unfinished.]`,
+              },
+            ],
+            timestamp: Date.now(),
+          },
+        ];
+      }
     }
     // The agent would stop here; check for follow-up messages
     const followUpMessages = (await config.getFollowUpMessages?.()) ?? [];

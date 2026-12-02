@@ -31,7 +31,7 @@ export function resolveForcedThinkingOffEffort(model: Model<Api>): string | unde
 }
 
 /** Whether a request's reasoning option asks for thinking off (no option does). */
-export function isThinkingOff(reasoning: ThinkingLevel | undefined): boolean {
+export function isThinkingOff(reasoning: ThinkingLevel | "off" | undefined): boolean {
   return reasoning === undefined || reasoning === "off";
 }
 

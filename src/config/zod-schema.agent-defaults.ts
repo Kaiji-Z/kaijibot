@@ -99,6 +99,13 @@ export const AgentDefaultsSchema = z
         stableSystemPrompt: z.boolean().optional(),
         contextBudgetTokens: z.number().int().positive().optional(),
         checkpointTool: z.boolean().optional(),
+        stepBudget: z
+          .object({
+            soft: z.number().int().positive().optional(),
+            hard: z.number().int().positive().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),

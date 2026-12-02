@@ -226,6 +226,8 @@ export interface EngineAgentOptions {
   toolExecution?: ToolExecutionMode;
   /** Record per-stage timings on the messages the loop emits (`AgentLoopConfig.stageTiming`). */
   stageTiming?: boolean;
+  /** Optional per-turn step budget (`AgentLoopConfig.stepBudget`). */
+  stepBudget?: AgentLoopConfig["stepBudget"];
 }
 
 export class EngineAgent implements LoopAgent {
@@ -258,6 +260,8 @@ export class EngineAgent implements LoopAgent {
   toolExecution: ToolExecutionMode;
   /** Whether the loop records per-stage timings on the messages it emits. */
   stageTiming: boolean;
+  /** Optional per-turn step budget. */
+  stepBudget: AgentLoopConfig["stepBudget"];
 
   constructor(options: EngineAgentOptions = {}) {
     const state = createAgentState(options.initialState);
@@ -282,6 +286,7 @@ export class EngineAgent implements LoopAgent {
     this.maxRetryDelayMs = options.maxRetryDelayMs;
     this.toolExecution = options.toolExecution ?? "parallel";
     this.stageTiming = options.stageTiming ?? false;
+    this.stepBudget = options.stepBudget;
   }
 
   /**
@@ -475,6 +480,7 @@ export class EngineAgent implements LoopAgent {
       maxRetryDelayMs: this.maxRetryDelayMs,
       toolExecution: this.toolExecution,
       stageTiming: this.stageTiming,
+      stepBudget: this.stepBudget,
       beforeToolCall: this.beforeToolCall,
       afterToolCall: this.afterToolCall,
       prepareNextTurn: this.prepareNextTurn

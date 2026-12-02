@@ -315,8 +315,17 @@ export type TimedToolResultMessage = ToolResultMessage & { timing?: ToolStageTim
 /** An assistant message that carries its stage timing. */
 export type TimedAssistantMessage = AssistantMessage & { timing: StageTiming };
 
+export interface StepBudget {
+  /** Step count at which a wrap-up reminder is injected before the next model call. */
+  soft: number;
+  /** Step count at which the loop stops and reports unfinished work. */
+  hard: number;
+}
+
 export interface AgentLoopConfig extends SimpleStreamOptions {
   model: Model<Api>;
+  /** Optional per-turn model-call budget (`agents.defaults.loop.stepBudget`). */
+  stepBudget?: StepBudget;
   /**
    * Converts AgentMessage[] to LLM-compatible Message[] before each LLM call.
    *

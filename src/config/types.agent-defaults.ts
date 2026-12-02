@@ -85,6 +85,14 @@ export type AgentLoopSwitchesConfig = {
    * a context compaction repeats the newest checkpoint after its summary.
    */
   checkpointTool?: boolean;
+  /**
+   * Per-turn model-call step budget (`soft` injects a wrap-up reminder, `hard`
+   * stops the loop and reports unfinished work). Unset: no step budget.
+   */
+  stepBudget?: {
+    soft?: number;
+    hard?: number;
+  };
 };
 
 export type CliBackendConfig = {

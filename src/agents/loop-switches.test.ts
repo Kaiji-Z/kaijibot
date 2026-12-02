@@ -8,6 +8,7 @@ describe("resolveLoopSwitches", () => {
       stableSystemPrompt: false,
       contextBudgetTokens: undefined,
       checkpointTool: false,
+      stepBudget: undefined,
     };
     expect(resolveLoopSwitches(undefined)).toEqual(off);
     expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(off);
@@ -31,5 +32,17 @@ describe("resolveLoopSwitches", () => {
       agents: { defaults: { loop: { contextBudgetTokens: 60_000 } } },
     } as unknown as KaijiBotConfig;
     expect(resolveLoopSwitches(cfg).contextBudgetTokens).toBe(60_000);
+  });
+
+  it("resolves stepBudget defaults when enabled and respects custom values", () => {
+    const empty = {
+      agents: { defaults: { loop: { stepBudget: {} } } },
+    } as unknown as KaijiBotConfig;
+    expect(resolveLoopSwitches(empty).stepBudget).toEqual({ soft: 100, hard: 150 });
+
+    const custom = {
+      agents: { defaults: { loop: { stepBudget: { soft: 3, hard: 5 } } } },
+    } as unknown as KaijiBotConfig;
+    expect(resolveLoopSwitches(custom).stepBudget).toEqual({ soft: 3, hard: 5 });
   });
 });

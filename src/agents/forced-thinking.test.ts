@@ -83,7 +83,7 @@ describe("forced-thinking", () => {
     };
 
     const wrapped = wrapStreamFnForcedThinking(base);
-    wrapped(model, EMPTY_CONTEXT, { reasoning: "off" } as SimpleStreamOptions);
+    wrapped(model, EMPTY_CONTEXT, {} as SimpleStreamOptions);
 
     expect(sentPayload).toEqual({
       model: "glm-5.3-flash",
@@ -105,7 +105,7 @@ describe("forced-thinking", () => {
     });
 
     const wrapped = wrapStreamFnForcedThinking(base);
-    const options = { reasoning: "off" } as SimpleStreamOptions;
+    const options = {} as SimpleStreamOptions;
     wrapped(plain, EMPTY_CONTEXT, options);
 
     expect(base).toHaveBeenCalledWith(plain, EMPTY_CONTEXT, options);

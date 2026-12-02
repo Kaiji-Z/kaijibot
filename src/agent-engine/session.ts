@@ -111,6 +111,8 @@ export interface EngineSessionOptions {
   maxRetryDelayMs?: number;
   /** Record per-stage timings on persisted entries (`agents.defaults.loop.stageTiming`). */
   stageTiming?: boolean;
+  /** Optional per-turn step budget (`agents.defaults.loop.stepBudget`). */
+  stepBudget?: AgentLoopConfig["stepBudget"];
   /**
    * KaijiBot's own (`agents.defaults.loop.checkpointTool`): asked between two
    * steps of a run. Returns the instructions of a compaction the `checkpoint`
@@ -210,6 +212,7 @@ export class EngineSession implements LoopSession {
       thinkingBudgets: options.thinkingBudgets,
       maxRetryDelayMs: options.maxRetryDelayMs,
       stageTiming: options.stageTiming,
+      stepBudget: options.stepBudget,
       prepareNextTurn: takeCheckpointRequest
         ? (signal) => this.compactAtCheckpointRequest(takeCheckpointRequest, signal)
         : undefined,
