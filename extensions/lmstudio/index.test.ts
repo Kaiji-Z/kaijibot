@@ -48,6 +48,20 @@ describe("lmstudio plugin", () => {
     });
   });
 
+  it("does not rewrite base URLs for non-lmstudio providers during fallback normalization", () => {
+    const provider = registerProvider();
+    const zaiConfig = createRemoteProviderConfig({
+      baseUrl: "https://api.z.ai/api/coding/paas/v4",
+    });
+
+    expect(
+      provider?.normalizeConfig?.({
+        provider: "zai",
+        providerConfig: zaiConfig,
+      }),
+    ).toBe(zaiConfig);
+  });
+
   it("synthesizes placeholder auth for configured lmstudio models without API key auth", () => {
     const provider = registerProvider();
 
