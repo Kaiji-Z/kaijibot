@@ -168,10 +168,10 @@ function parseManifest(raw: string): BackupManifest {
 
 async function listArchiveEntries(archivePath: string): Promise<string[]> {
   const entries: string[] = [];
+  // tar 8: gzip is detected from the archive itself.
   await tar.t({
     file: archivePath,
-    gzip: true,
-    onentry: (entry) => {
+    onEntry(entry) {
       entries.push(entry.path);
     },
   });
@@ -182,33 +182,23 @@ async function extractManifest(params: {
   archivePath: string;
   manifestEntryPath: string;
 }): Promise<string> {
-  let manifestContentPromise: Promise<string> | undefined;
+  let manifestContent: string | undefined;
   await tar.t({
     file: params.archivePath,
-    gzip: true,
-    onentry: (entry) => {
+    // `onEntry` is awaited before the reader moves on, and a body is only
+    // readable while its entry is current, so the manifest is read here.
+    async onEntry(entry) {
       if (entry.path !== params.manifestEntryPath) {
-        entry.resume();
         return;
       }
-
-      manifestContentPromise = new Promise<string>((resolve, reject) => {
-        const chunks: Buffer[] = [];
-        entry.on("data", (chunk: Buffer | string) => {
-          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-        });
-        entry.on("error", reject);
-        entry.on("end", () => {
-          resolve(Buffer.concat(chunks).toString("utf8"));
-        });
-      });
+      manifestContent = await entry.text();
     },
   });
 
-  if (!manifestContentPromise) {
+  if (manifestContent === undefined) {
     throw new Error(`Archive is missing manifest entry: ${params.manifestEntryPath}`);
   }
-  return await manifestContentPromise;
+  return manifestContent;
 }
 
 function isRootManifestEntry(entryPath: string): boolean {

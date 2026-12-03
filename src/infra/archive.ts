@@ -578,6 +578,10 @@ export async function extractArchive(params: {
   timeoutMs: number;
   kind?: ArchiveKind;
   stripComponents?: number;
+  /**
+   * Kept for its callers. tar detects gzip from the archive itself, so the
+   * flag no longer changes how the archive is read.
+   */
   tarGzip?: boolean;
   limits?: ArchiveExtractLimits;
   logger?: ArchiveLogger;
@@ -610,23 +614,18 @@ export async function extractArchive(params: {
             // pre-existing child symlinks in the live destination tree.
             // Extract into a private staging dir first, then merge through
             // the same safe-open boundary checks used by direct file writes.
+            // tar 8: gzip is detected from the file itself, the cwd must already
+            // exist (the staging dir does), and `onEntry` is awaited before the
+            // entry is extracted, so a throw from the preflight check rejects
+            // the extraction.
             await tar.x({
               file: params.archivePath,
               cwd: stagingDir,
               strip: Math.max(0, Math.floor(params.stripComponents ?? 0)),
-              gzip: params.tarGzip,
               preservePaths: false,
               strict: true,
-              onReadEntry(entry) {
-                try {
-                  checkTarEntrySafety(readTarEntryInfo(entry));
-                } catch (err) {
-                  const error = err instanceof Error ? err : new Error(String(err));
-                  // Node's EventEmitter calls listeners with `this` bound to the
-                  // emitter (tar.Unpack), which exposes Parser.abort().
-                  const emitter = this as unknown as { abort?: (error: Error) => void };
-                  emitter.abort?.(error);
-                }
+              onEntry(entry) {
+                checkTarEntrySafety(readTarEntryInfo(entry));
               },
             });
             await mergeExtractedTreeIntoDestination({
