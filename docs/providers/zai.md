@@ -78,5 +78,10 @@ KaijiBot currently seeds the bundled `zai` provider with:
   (`/think:<level>`, `agents.defaults.thinkingDefault`, or
   `agents.defaults.models["zai/<model>"].params.thinking`). Background single-turn calls run
   at the lowest effort on these models.
+- `glm-5.3-flash` reads images natively: an image attachment goes to it as an image block
+  and one model call both reads and answers. `glm-5.3` and `glm-5.3-flashx` are declared
+  text-only and take the described-image route (the image is saved, then the `image` tool
+  has an image model read it). Set `agents.defaults.nativeVision: false` to keep
+  `glm-5.3-flash` on that route too. See [Native vision](/nodes/media-understanding#native-vision).
 - See [/providers/glm](/providers/glm) for the model family overview.
 - Z.AI uses Bearer auth with your API key.
