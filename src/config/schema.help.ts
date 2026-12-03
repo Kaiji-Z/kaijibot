@@ -1684,6 +1684,8 @@ export const FIELD_HELP: Record<string, string> = {
     "Maximum concurrent agent runs across all conversations (default: 1, sequential). Increase to handle multiple users simultaneously; watch resource limits.",
   "agents.defaults.imageModel":
     "Optional image-capable model and fallbacks (provider/model). Used when the primary model lacks image input capability.",
+  "agents.defaults.nativeVision":
+    "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
   "agents.defaults.imageGenerationModel":
     "Optional image-generation model and fallbacks (provider/model). Used by the shared image generation capability.",
   "agents.defaults.videoGenerationModel":

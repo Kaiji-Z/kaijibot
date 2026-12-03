@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { ModelCatalogEntry } from "../agents/model-catalog.js";
 import { resetConfigRuntimeState, setRuntimeConfigSnapshot } from "../config/config.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import type { SessionEntry } from "../config/sessions.js";
@@ -1003,5 +1004,46 @@ describe("resolveGatewayModelSupportsImages", () => {
         ],
       }),
     ).resolves.toBe(true);
+  });
+
+  test("sends images inline for a model that declares image input, unless native vision is off", async () => {
+    const loadGatewayModelCatalog = async (): Promise<ModelCatalogEntry[]> => [
+      { id: "glm-5.3-flash", name: "GLM-5.3 Flash", provider: "zai", input: ["text", "image"] },
+    ];
+    const params = { model: "glm-5.3-flash", provider: "zai", loadGatewayModelCatalog };
+
+    // Default: the declared capability decides.
+    await expect(resolveGatewayModelSupportsImages(params)).resolves.toBe(true);
+    await expect(
+      resolveGatewayModelSupportsImages({ ...params, nativeVision: true }),
+    ).resolves.toBe(true);
+    // The rollback switch (`agents.defaults.nativeVision: false`) wins over it.
+    await expect(
+      resolveGatewayModelSupportsImages({ ...params, nativeVision: false }),
+    ).resolves.toBe(false);
+  });
+
+  test("keeps a text-only model on the described-image route whatever nativeVision says", async () => {
+    const loadGatewayModelCatalog = async (): Promise<ModelCatalogEntry[]> => [
+      { id: "glm-5.3", name: "GLM-5.3", provider: "zai", input: ["text"] },
+    ];
+    for (const nativeVision of [undefined, true]) {
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "glm-5.3",
+          provider: "zai",
+          loadGatewayModelCatalog,
+          nativeVision,
+        }),
+      ).resolves.toBe(false);
+    }
+  });
+
+  test("does not load the catalog when native vision is off and no model is named", async () => {
+    const loadGatewayModelCatalog = vi.fn(async (): Promise<ModelCatalogEntry[]> => []);
+    await expect(
+      resolveGatewayModelSupportsImages({ nativeVision: false, loadGatewayModelCatalog }),
+    ).resolves.toBe(false);
+    expect(loadGatewayModelCatalog).not.toHaveBeenCalled();
   });
 });

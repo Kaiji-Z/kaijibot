@@ -463,6 +463,19 @@ export function modelSupportsImages(model: { input?: string[] }): boolean {
 }
 
 /**
+ * A line for the prompt when several images go to the model as image blocks.
+ * The blocks carry no label of their own, so "the second image" in a user's
+ * reply needs an order stated in text. One image needs no note.
+ */
+export function buildNativeImageOrderNote(imageCount: number): string | undefined {
+  if (!Number.isInteger(imageCount) || imageCount < 2) {
+    return undefined;
+  }
+  const labels = Array.from({ length: imageCount }, (_, index) => `image ${String(index + 1)}`);
+  return `[${String(imageCount)} images attached, in this order: ${labels.join(", ")}]`;
+}
+
+/**
  * Detects and loads images referenced in a prompt for models with vision capability.
  *
  * This function scans the prompt for image references (file paths and URLs),

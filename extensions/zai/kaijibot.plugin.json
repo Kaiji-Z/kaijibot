@@ -58,7 +58,7 @@
             "id": "glm-5.3-flash",
             "name": "GLM-5.3 Flash",
             "reasoning": true,
-            "input": ["text"],
+            "input": ["text", "image"],
             "contextWindow": 1048576,
             "maxTokens": 131072,
             "cost": {

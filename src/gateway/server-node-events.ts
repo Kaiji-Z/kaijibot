@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { formatErrorMessage } from "../infra/errors.js";
+import { resolveNativeVisionEnabled } from "../media-understanding/native-vision.js";
 import type { PromptImageOrderEntry } from "../media/prompt-image-order.js";
 import {
   normalizeLowercaseStringOrEmpty,
@@ -385,6 +386,7 @@ export const handleNodeEvent = async (ctx: NodeEventContext, nodeId: string, evt
           loadGatewayModelCatalog: ctx.loadGatewayModelCatalog,
           provider: modelRef.provider,
           model: modelRef.model,
+          nativeVision: resolveNativeVisionEnabled(cfg),
         });
         try {
           const parsed = await parseMessageWithAttachments(message, normalizedAttachments, {

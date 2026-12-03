@@ -1,4 +1,5 @@
 import type { KaijiBotConfig } from "../../../config/config.js";
+import { resolveNativeVisionModel } from "../../../media-understanding/native-vision.js";
 import type {
   PluginHookBeforeAgentStartResult,
   ProviderRuntimeModel,
@@ -119,10 +120,14 @@ export function resolveEffectiveRuntimeModel(params: {
 
   // Apply contextTokens cap to model so pi-coding-agent's auto-compaction
   // threshold uses the effective limit, not the native context window.
-  const effectiveModel =
+  const cappedModel =
     ctxInfo.tokens < (params.runtimeModel.contextWindow ?? Infinity)
       ? { ...params.runtimeModel, contextWindow: ctxInfo.tokens }
       : params.runtimeModel;
+  // Native vision rollback: with `agents.defaults.nativeVision: false` the run
+  // sees its model as text-only everywhere — prompt images, tools and the
+  // transports all read `input` — so images take the described-image route.
+  const effectiveModel = resolveNativeVisionModel(cappedModel, params.cfg);
   const ctxGuard = evaluateContextWindowGuard({
     info: ctxInfo,
     warnBelowTokens: CONTEXT_WINDOW_WARN_BELOW_TOKENS,

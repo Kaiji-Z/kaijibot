@@ -2,10 +2,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resolveNativeVisionModel } from "../../../media-understanding/native-vision.js";
 import { createTempHomeEnv } from "../../../test-utils/temp-home.js";
 import { createHostSandboxFsBridge } from "../../test-helpers/host-sandbox-fs-bridge.js";
 import { createUnsafeMountedSandbox } from "../../test-helpers/unsafe-mounted-sandbox.js";
 import {
+  buildNativeImageOrderNote,
   detectAndLoadPromptImages,
   detectImageReferences,
   loadImageFromRef,
@@ -324,6 +326,56 @@ describe("detectAndLoadPromptImages", () => {
       });
 
       expect(result.textOnlyImageMarkers ?? []).toHaveLength(0);
+    });
+
+    it("takes the described-image route when native vision is switched off", async () => {
+      // The rollback (`agents.defaults.nativeVision: false`) hides the image input
+      // from a vision-capable model before it reaches the image paths.
+      const visionModel = { id: "glm-5.3-flash", input: ["text", "image"] };
+      const inlineImage = { type: "image" as const, data: PNG_1X1_BASE64, mimeType: "image/png" };
+
+      const native = await detectAndLoadPromptImages({
+        prompt: "what is in this picture",
+        workspaceDir: "/tmp",
+        model: resolveNativeVisionModel(visionModel, undefined),
+        existingImages: [inlineImage],
+      });
+      expect(native.images).toHaveLength(1);
+      expect(native.textOnlyImageMarkers ?? []).toHaveLength(0);
+
+      const rolledBack = await detectAndLoadPromptImages({
+        prompt: "what is in this picture",
+        workspaceDir: "/tmp",
+        model: resolveNativeVisionModel(visionModel, {
+          agents: { defaults: { nativeVision: false } },
+        }),
+        existingImages: [inlineImage],
+      });
+      expect(rolledBack.images).toHaveLength(0);
+      expect(rolledBack.textOnlyImageMarkers).toHaveLength(1);
+      expect(rolledBack.textOnlyImageMarkers?.[0] ?? "").toMatch(/^\[image attached: .+\.png\]$/u);
+    });
+  });
+
+  describe("buildNativeImageOrderNote", () => {
+    it("numbers several images in the order they are sent", () => {
+      expect(buildNativeImageOrderNote(2)).toBe(
+        "[2 images attached, in this order: image 1, image 2]",
+      );
+      expect(buildNativeImageOrderNote(3)).toBe(
+        "[3 images attached, in this order: image 1, image 2, image 3]",
+      );
+    });
+
+    it("adds nothing for a single image, none, or a count that is not a count", () => {
+      expect(buildNativeImageOrderNote(1)).toBeUndefined();
+      expect(buildNativeImageOrderNote(0)).toBeUndefined();
+      expect(buildNativeImageOrderNote(-1)).toBeUndefined();
+      expect(buildNativeImageOrderNote(1.5)).toBeUndefined();
+    });
+
+    it("contains no path or URI that the image reference detector could pick up later", () => {
+      expect(detectImageReferences(buildNativeImageOrderNote(4) ?? "")).toHaveLength(0);
     });
   });
 

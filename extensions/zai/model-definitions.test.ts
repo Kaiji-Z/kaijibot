@@ -43,10 +43,12 @@ describe("zai model definitions", () => {
   });
 
   it("uses current Z.AI metadata for GLM-5.3 Flash variants", () => {
+    // glm-5.3-flash reads images natively (verified against the Coding Plan
+    // endpoint, 2026-12-03); glm-5.3-flashx is declared text-only.
     expectZaiModelFields({
       id: "glm-5.3-flash",
       reasoning: true,
-      input: ["text"],
+      input: ["text", "image"],
       contextWindow: 1048576,
       maxTokens: 131072,
       cost: { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0 },

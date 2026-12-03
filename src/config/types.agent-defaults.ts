@@ -212,6 +212,12 @@ export type AgentDefaultsConfig = {
   model?: AgentModelConfig;
   /** Optional image-capable model and fallbacks (provider/model). Accepts string or {primary,fallbacks}. */
   imageModel?: AgentModelConfig;
+  /**
+   * Let a model whose catalog `input` lists "image" see inbound images as native image
+   * blocks. Default true. `false` keeps even such a model on the described-image route:
+   * images are saved and referenced by path, and the `image` tool reads them.
+   */
+  nativeVision?: boolean;
   /** Optional image-generation model and fallbacks (provider/model). Accepts string or {primary,fallbacks}. */
   imageGenerationModel?: AgentModelConfig;
   /** Optional video-generation model and fallbacks (provider/model). Accepts string or {primary,fallbacks}. */

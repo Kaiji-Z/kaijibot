@@ -1098,7 +1098,16 @@ export async function resolveGatewayModelSupportsImages(params: {
   loadGatewayModelCatalog: () => Promise<ModelCatalogEntry[]>;
   provider?: string;
   model?: string;
+  /**
+   * `false` keeps even a vision-capable model on the described-image route:
+   * images are saved and referenced by path instead of sent inline. Default
+   * `true`. See `agents.defaults.nativeVision`.
+   */
+  nativeVision?: boolean;
 }): Promise<boolean> {
+  if (params.nativeVision === false) {
+    return false;
+  }
   if (!params.model) {
     return true;
   }

@@ -214,7 +214,7 @@ import {
   shouldFlagCompactionTimeout,
 } from "./compaction-timeout.js";
 import { pruneProcessedHistoryImages } from "./history-image-prune.js";
-import { detectAndLoadPromptImages } from "./images.js";
+import { buildNativeImageOrderNote, detectAndLoadPromptImages } from "./images.js";
 import { buildAttemptReplayMetadata } from "./incomplete-turn.js";
 import { resolveLlmIdleTimeoutMs, streamWithIdleTimeout } from "./llm-idle-timeout.js";
 import { createNativeCompactionHook } from "./native-compaction-hook.js";
@@ -1813,6 +1813,12 @@ export async function runEmbeddedAttempt(
           const textOnlyImageMarkers = imageResult.textOnlyImageMarkers ?? [];
           if (textOnlyImageMarkers.length > 0) {
             effectivePrompt = `${effectivePrompt}\n${textOnlyImageMarkers.join("\n")}`;
+          }
+          // Native image blocks carry no label of their own; with several of
+          // them the note numbers them in the order they are sent.
+          const imageOrderNote = buildNativeImageOrderNote(imageResult.images.length);
+          if (imageOrderNote) {
+            effectivePrompt = `${effectivePrompt}\n${imageOrderNote}`;
           }
 
           cacheTrace?.recordStage("prompt:images", {

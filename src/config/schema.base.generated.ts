@@ -3115,6 +3115,12 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 description:
                   "Optional image-capable model and fallbacks (provider/model). Used when the primary model lacks image input capability.",
               },
+              nativeVision: {
+                type: "boolean",
+                title: "Native Vision",
+                description:
+                  "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+              },
               imageGenerationModel: {
                 anyOf: [
                   {
@@ -27709,6 +27715,11 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
       label: "Image Input Model",
       help: "Optional image-capable model and fallbacks (provider/model). Used when the primary model lacks image input capability.",
       tags: ["models", "media"],
+    },
+    "agents.defaults.nativeVision": {
+      label: "Native Vision",
+      help: "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+      tags: ["advanced"],
     },
     "agents.defaults.imageGenerationModel": {
       label: "Image Generation Model",
