@@ -265,7 +265,8 @@ File-attachment extraction behavior:
 ## Native vision
 
 A session model whose catalog `input` lists `image` sees inbound images itself.
-`zai/glm-5.3-flash` is declared that way; `zai/glm-5.3` and `zai/glm-5.3-flashx` are text-only.
+`zai/glm-5.4` and `zai/glm-5.3-flash` are declared that way; `zai/glm-5.3` and
+`zai/glm-5.3-flashx` are text-only.
 On the native path the gateway keeps the attachment as an image block and the agent
 runner sends it with the prompt, so one model call both reads the image and answers.
 Nothing describes the image on the way and nothing is written to the media store.

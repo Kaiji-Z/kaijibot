@@ -48,6 +48,11 @@ you want to force a specific Coding Plan or general API surface.
 
 KaijiBot currently seeds the bundled `zai` provider with:
 
+- `glm-5.4`
+- `glm-5.3`
+- `glm-5.3-flash`
+- `glm-5.3-flashx`
+- `glm-5.2`
 - `glm-5.1`
 - `glm-5`
 - `glm-5-turbo`
@@ -57,6 +62,8 @@ KaijiBot currently seeds the bundled `zai` provider with:
 - `glm-4.7-flashx`
 - `glm-4.6`
 - `glm-4.6v`
+- `glm-4.6v-flashx`
+- `glm-4.6v-flash`
 - `glm-4.5`
 - `glm-4.5-air`
 - `glm-4.5-flash`
@@ -65,7 +72,7 @@ KaijiBot currently seeds the bundled `zai` provider with:
 ## Notes
 
 - GLM models are available as `zai/<model>` (example: `zai/glm-5`).
-- Default bundled model ref: `zai/glm-5.1`
+- Default bundled model ref: `zai/glm-5.3`
 - Unknown `glm-5*` ids still forward-resolve on the bundled provider path by
   synthesizing provider-owned metadata from the `glm-4.7` template when the id
   matches the current GLM-5 family shape.
@@ -78,10 +85,14 @@ KaijiBot currently seeds the bundled `zai` provider with:
   (`/think:<level>`, `agents.defaults.thinkingDefault`, or
   `agents.defaults.models["zai/<model>"].params.thinking`). Background single-turn calls run
   at the lowest effort on these models.
-- `glm-5.3-flash` reads images natively: an image attachment goes to it as an image block
-  and one model call both reads and answers. `glm-5.3` and `glm-5.3-flashx` are declared
-  text-only and take the described-image route (the image is saved, then the `image` tool
-  has an image model read it). Set `agents.defaults.nativeVision: false` to keep
-  `glm-5.3-flash` on that route too. See [Native vision](/nodes/media-understanding#native-vision).
+- `glm-5.4` is not an always-thinking model: it accepts `thinking: { type: "disabled" }`, so
+  `/think off` turns its thinking off, and it takes `reasoning_effort` `low`, `medium`, `high`
+  or `max`. It therefore carries no level map of its own and follows the generic Z.AI mapping.
+- `glm-5.4` and `glm-5.3-flash` read images natively: an image attachment goes to them as an
+  image block and one model call both reads and answers. `glm-5.3` and `glm-5.3-flashx` are
+  declared text-only and take the described-image route (the image is saved, then the `image`
+  tool has an image model read it). Set `agents.defaults.nativeVision: false` to send
+  `glm-5.4` and `glm-5.3-flash` down that route too. See
+  [Native vision](/nodes/media-understanding#native-vision).
 - See [/providers/glm](/providers/glm) for the model family overview.
 - Z.AI uses Bearer auth with your API key.

@@ -452,6 +452,13 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
     expect(provider.supportsXHighThinking?.(context("glm-5.3"))).toBe(true);
     expect(provider.supportsXHighThinking?.(context("glm-5.3-flashx"))).toBe(true);
     expect(provider.supportsXHighThinking?.(context("glm-5.1"))).toBeUndefined();
+
+    // glm-5.4 accepts `thinking: disabled` (Coding Plan endpoint, 2026-12-03), so
+    // it is not an always-thinking model and gets no level map of its own.
+    expect(provider.resolveDefaultThinkingLevel?.(context("glm-5.4"))).toBeUndefined();
+    expect(provider.supportsXHighThinking?.(context("glm-5.4"))).toBeUndefined();
+    const glm54 = { ...createGlm47Template(), id: "glm-5.4" };
+    expect(provider.normalizeResolvedModel?.({ model: glm54 } as never)).toBe(glm54);
   });
 
   // The request the agent loop builds for a zai model, with the provider wrapper applied.

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildZaiModelDefinition, ZAI_DEFAULT_COST } from "./model-definitions.js";
+import {
+  buildZaiModelDefinition,
+  resolveZaiDeclaredThinkingLevelMap,
+  ZAI_DEFAULT_COST,
+} from "./model-definitions.js";
 
 type ExpectedZaiModelFields = {
   id: string;
@@ -31,6 +35,21 @@ function expectZaiModelFields(expected: ExpectedZaiModelFields) {
 }
 
 describe("zai model definitions", () => {
+  it("uses current Z.AI metadata for the GLM-5.4 flagship", () => {
+    // glm-5.4 reads images natively and accepts `thinking: disabled` (verified
+    // against the Coding Plan endpoint, 2026-12-03). Unlike glm-5.3 it can turn
+    // thinking off, so it carries no thinkingLevelMap.
+    expectZaiModelFields({
+      id: "glm-5.4",
+      reasoning: true,
+      input: ["text", "image"],
+      contextWindow: 1048576,
+      maxTokens: 131072,
+      cost: { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 },
+    });
+    expect(resolveZaiDeclaredThinkingLevelMap("glm-5.4")).toBeUndefined();
+  });
+
   it("uses current Z.AI metadata for the new GLM-5.3 flagship", () => {
     expectZaiModelFields({
       id: "glm-5.3",
