@@ -119,6 +119,7 @@ async function summarizeViaLLM(params: {
   headers?: Record<string, string>;
   signal: AbortSignal;
   reserveTokens: number;
+  summaryTruncationGuard?: boolean;
   maxChunkTokens: number;
   contextWindow: number;
   customInstructions?: string;
@@ -132,6 +133,7 @@ async function summarizeViaLLM(params: {
     headers: params.headers,
     signal: params.signal,
     reserveTokens: params.reserveTokens,
+    summaryTruncationGuard: params.summaryTruncationGuard,
     maxChunkTokens: params.maxChunkTokens,
     contextWindow: params.contextWindow,
     customInstructions: params.customInstructions,
@@ -942,6 +944,7 @@ export default function compactionSafeguardExtension(api: ExtensionAPI): void {
                   headers,
                   signal,
                   reserveTokens: Math.max(1, Math.floor(preparation.settings.reserveTokens)),
+                  summaryTruncationGuard: preparation.settings.summaryTruncationGuard === true,
                   maxChunkTokens: droppedMaxChunkTokens,
                   contextWindow: contextWindowTokens,
                   customInstructions: structuredInstructions,
@@ -1014,6 +1017,7 @@ export default function compactionSafeguardExtension(api: ExtensionAPI): void {
                   headers,
                   signal,
                   reserveTokens,
+                  summaryTruncationGuard: preparation.settings.summaryTruncationGuard === true,
                   maxChunkTokens,
                   contextWindow: contextWindowTokens,
                   customInstructions: currentInstructions,
@@ -1031,6 +1035,7 @@ export default function compactionSafeguardExtension(api: ExtensionAPI): void {
               headers,
               signal,
               reserveTokens,
+              summaryTruncationGuard: preparation.settings.summaryTruncationGuard === true,
               maxChunkTokens,
               contextWindow: contextWindowTokens,
               customInstructions: composeSplitTurnInstructions(

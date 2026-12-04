@@ -1356,6 +1356,69 @@ describe("engine parity", () => {
       expect(plain.reasoning_effort).toBeUndefined();
     },
   );
+
+  it(
+    "S25: a summary the model cut off is asked for again and never stored incomplete",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      // The guard on: the cut-off request is asked for again with the whole reserve
+      const artifacts = await run("s25", scenarios.summaryTruncationGuard());
+
+      // Second turn: the answer, the summary request that was cut off, the retry
+      expect(artifacts.turns.map((turn) => turn.requests.length)).toEqual([1, 3, 1]);
+      // pi's request: half the reserve for the prefix of a split turn
+      expect(artifacts.requests[2]?.body).toMatchObject({ max_completion_tokens: 8_192 });
+      // The retry: the same prompt, with the whole reserve to write in
+      expect(artifacts.requests[3]?.body).toMatchObject({ max_completion_tokens: 16_384 });
+      expect(wireMessages(artifacts.requests[3]?.body)[1]?.content).toBe(
+        wireMessages(artifacts.requests[2]?.body)[1]?.content,
+      );
+      const compaction = sessionEntry(artifacts, "compaction");
+      expect(
+        String(compaction.summary).startsWith(
+          `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${scenarios.SUMMARY_REPLY}`,
+        ),
+      ).toBe(true);
+      expect(String(compaction.summary)).not.toContain("PARITY-CUT-OFF");
+      // The next request starts from the summary, and nothing was reported as failed
+      const third = wireMessages(artifacts.requests[4]?.body);
+      expect(third[1]?.content).toContain(`<summary>\n${String(compaction.summary)}\n</summary>`);
+      expect(replyTexts(artifacts, 2)).toEqual(["Third answer"]);
+      expect(turnLogs(artifacts)).not.toContain(expect.stringMatching(/hit the output cap/u));
+
+      // Cut off again: the compaction fails, says why, and the history stays.
+      // Still over the budget, the third prompt is preceded by another attempt,
+      // cut off twice as well, and the turn is then answered from the history.
+      const failed = await run("s25-cut-off-twice", scenarios.summaryTruncationGuardCutOffTwice());
+      expect(failed.turns.map((turn) => turn.requests.length)).toEqual([1, 3, 3]);
+      expect(sessionEntryTypes(failed)).not.toContain("compaction");
+      const reported = turnLogs(failed).filter((line) =>
+        line.includes("hit the output cap (16384 tokens)"),
+      );
+      expect(reported).toHaveLength(2);
+      expect(reported[0]).toContain(
+        "Auto-compaction failed: Turn prefix summarization hit the output cap (16384 tokens)",
+      );
+      const answer = failed.requests.at(-1)?.body;
+      expect(systemPromptOf(failed, failed.requests.length - 1)).toMatch(
+        /^You are a personal assistant/u,
+      );
+      expect(JSON.stringify(wireMessages(answer).map((message) => message?.content))).toContain(
+        "first question",
+      );
+      expect(replyTexts(failed, 2)).toEqual(["Third answer"]);
+
+      // With the guard off, the fragment is what gets stored: pi 0.79.4's loop
+      const control = await run("s25-control", scenarios.summaryCutOffControl());
+      expect(control.turns.map((turn) => turn.requests.length)).toEqual([1, 2, 1]);
+      const fragment = sessionEntry(control, "compaction");
+      expect(
+        String(fragment.summary).startsWith(
+          `No prior history.\n\n---\n\n**Turn Context (split turn):**\n\n${scenarios.CUT_OFF_SUMMARY_PREFIX}`,
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 // The log capture is process-wide (see ScenarioOptions.captureLogs); release it

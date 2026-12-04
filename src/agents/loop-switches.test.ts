@@ -16,6 +16,7 @@ describe("resolveLoopSwitches", () => {
       webSearchCompact: false,
       heavyTurnHints: true,
       routineStepsLowEffort: false,
+      summaryTruncationGuard: true,
     };
     expect(resolveLoopSwitches(undefined)).toEqual(defaults);
     expect(resolveLoopSwitches({} as KaijiBotConfig)).toEqual(defaults);
@@ -33,6 +34,9 @@ describe("resolveLoopSwitches", () => {
     );
     expect(resolveLoopSwitches(withLoop({ checkpointTool: false })).checkpointTool).toBe(false);
     expect(resolveLoopSwitches(withLoop({ webFetchExtract: false })).webFetchExtract).toBe(false);
+    expect(
+      resolveLoopSwitches(withLoop({ summaryTruncationGuard: false })).summaryTruncationGuard,
+    ).toBe(false);
   });
 
   it("resolves dynamic dual-track budget, explicit override, and 0-disable", () => {

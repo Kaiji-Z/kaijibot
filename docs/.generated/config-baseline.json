@@ -2231,6 +2231,16 @@
       "hasChildren": false
     },
     {
+      "path": "agents.defaults.loop.summaryTruncationGuard",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
       "path": "agents.defaults.loop.untrustedMarking",
       "kind": "core",
       "type": "boolean",

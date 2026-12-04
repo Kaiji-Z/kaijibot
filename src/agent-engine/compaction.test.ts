@@ -18,6 +18,7 @@ import {
   SUMMARIZATION_PROMPT,
   TURN_PREFIX_SUMMARIZATION_PROMPT,
   UPDATE_SUMMARIZATION_PROMPT,
+  SummaryIncompleteError,
   compact,
   findCutPoint,
   prepareCompaction,
@@ -27,8 +28,10 @@ import {
 import { SessionManager } from "./session-store.js";
 import {
   createFakeStreamFn,
+  cutoffResponse,
   errorResponse,
   FAKE_MODEL,
+  fakeAssistantMessage,
   fakeUsage,
   textResponse,
   type FakeStreamFn,
@@ -644,6 +647,148 @@ describe("compact", () => {
     );
 
     expect(fake.calls[0]?.options?.reasoning).toBe("high");
+  });
+});
+
+describe("a summary the model cut off at its output limit", () => {
+  const conversation = [user("hello"), assistantReply({ text: "hi there", timestamp: 5 })];
+  // An output limit above the whole reserve, so it is not what bounds a retry.
+  const roomy = { ...FAKE_MODEL, maxTokens: 100_000 };
+  /** The guard on, in a turn that thinks: the case the guard is for. */
+  const guarded = (fake: FakeStreamFn): SummaryRequest => ({
+    ...request(fake.streamFn, { model: { ...roomy, reasoning: true }, thinkingLevel: "high" }),
+    summaryTruncationGuard: true,
+  });
+
+  it("is used as it came while the guard is off, as pi 0.79.4 did", async () => {
+    const fake = createFakeStreamFn([cutoffResponse("## Goal\nhalf a summ")]);
+
+    const result = await compact(
+      preparation({ messagesToSummarize: conversation }),
+      request(fake.streamFn, { model: roomy }),
+    );
+
+    expect(result.summary).toContain("## Goal\nhalf a summ");
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it("is asked again without reasoning and with the whole reserve", async () => {
+    const fake = createFakeStreamFn([
+      cutoffResponse("## Goal\nhalf a summ"),
+      textResponse("WHOLE"),
+    ]);
+
+    const result = await compact(preparation({ messagesToSummarize: conversation }), guarded(fake));
+
+    expect(result.summary).toContain("WHOLE");
+    expect(result.summary).not.toContain("half a summ");
+    // pi's request first: 80% of the reserve, at the turn's thinking level
+    expect(fake.calls[0]?.options).toMatchObject({ maxTokens: 13_107, reasoning: "high" });
+    // Then the same request with reasoning off and the whole reserve to write in
+    expect(fake.calls[1]?.options).toMatchObject({ maxTokens: 16_384 });
+    expect(fake.calls[1]?.options?.reasoning).toBeUndefined();
+    expect(fake.calls[1]?.context.systemPrompt).toBe(SUMMARIZATION_SYSTEM_PROMPT);
+    expect(promptText(fake, 1)).toBe(promptText(fake));
+  });
+
+  it("counts a summary that came back without text as cut off too", async () => {
+    const fake = createFakeStreamFn([textResponse("  \n"), textResponse("WHOLE")]);
+
+    const result = await compact(preparation({ messagesToSummarize: conversation }), guarded(fake));
+
+    expect(result.summary).toContain("WHOLE");
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it("asks for the prefix of a split turn again as well", async () => {
+    const fake = createFakeStreamFn([
+      textResponse("HISTORY"),
+      cutoffResponse("PRE"),
+      textResponse("PREFIX"),
+    ]);
+
+    const result = await compact(
+      preparation({
+        messagesToSummarize: conversation,
+        turnPrefixMessages: [user("the part that was cut")],
+        isSplitTurn: true,
+      }),
+      guarded(fake),
+    );
+
+    expect(result.summary).toBe("HISTORY\n\n---\n\n**Turn Context (split turn):**\n\nPREFIX");
+    // The prefix had half the reserve to itself; its retry gets the whole of it
+    expect(fake.calls.map((call) => call.options?.maxTokens)).toEqual([13_107, 8_192, 16_384]);
+  });
+
+  it("fails the compaction when the summary is cut off again", async () => {
+    const fake = createFakeStreamFn([
+      cutoffResponse("## Goal\nhalf"),
+      cutoffResponse("## Goal\nhalf"),
+    ]);
+
+    const attempt = compact(preparation({ messagesToSummarize: conversation }), guarded(fake));
+
+    await expect(attempt).rejects.toBeInstanceOf(SummaryIncompleteError);
+    await expect(attempt).rejects.toThrow("Summarization hit the output cap (16384 tokens)");
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it("fails it as well when the retry comes back without text", async () => {
+    const fake = createFakeStreamFn([textResponse(""), textResponse("")]);
+
+    const attempt = compact(preparation({ messagesToSummarize: conversation }), guarded(fake));
+
+    await expect(attempt).rejects.toThrow("Summarization returned no text");
+    expect(fake.calls).toHaveLength(2);
+  });
+
+  it("does not ask again when a retry could differ in nothing", async () => {
+    // Thinking is off already, and the model's output limit is below the whole reserve.
+    const fake = createFakeStreamFn([cutoffResponse("half")]);
+
+    const attempt = compact(
+      preparation({ messagesToSummarize: conversation }),
+      request(fake.streamFn, { summaryTruncationGuard: true }),
+    );
+
+    await expect(attempt).rejects.toThrow("Summarization hit the output cap (4096 tokens)");
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it("asks again when only the room grows", async () => {
+    const fake = createFakeStreamFn([cutoffResponse("half"), textResponse("WHOLE")]);
+
+    const result = await compact(
+      preparation({ messagesToSummarize: conversation }),
+      request(fake.streamFn, {
+        model: roomy,
+        reserveTokens: 8_192,
+        summaryTruncationGuard: true,
+      }),
+    );
+
+    expect(result.summary).toContain("WHOLE");
+    expect(fake.calls.map((call) => call.options?.maxTokens)).toEqual([6_553, 8_192]);
+  });
+
+  it("does not ask again for a request that was aborted", async () => {
+    const partial = fakeAssistantMessage({
+      content: [{ type: "text", text: "half" }],
+      stopReason: "aborted",
+    });
+    const fake = createFakeStreamFn([
+      [
+        { type: "start", partial: fakeAssistantMessage({ content: [] }) },
+        { type: "error", reason: "aborted", error: partial },
+      ],
+    ]);
+
+    const result = await compact(preparation({ messagesToSummarize: conversation }), guarded(fake));
+
+    // The caller sees the abort and appends nothing; there is nothing to retry
+    expect(result.summary).toContain("half");
+    expect(fake.calls).toHaveLength(1);
   });
 });
 

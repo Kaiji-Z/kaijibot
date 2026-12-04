@@ -11,7 +11,13 @@
  * (`compaction/branch-summarization.js`) is not ported.
  */
 
-import type { Api, Model, SimpleStreamOptions, UserMessage } from "@earendil-works/pi-ai";
+import type {
+  Api,
+  AssistantMessage,
+  Model,
+  SimpleStreamOptions,
+  UserMessage,
+} from "@earendil-works/pi-ai";
 import { estimateContextTokens, estimateTokens } from "./compaction-trigger.js";
 import {
   SUMMARIZATION_SYSTEM_PROMPT,
@@ -293,6 +299,48 @@ export interface SummaryRequest {
   signal: AbortSignal;
   thinkingLevel: ThinkingLevel;
   streamFn: StreamFn;
+  /**
+   * KaijiBot's own (`agents.defaults.loop.summaryTruncationGuard`): a summary
+   * the model cut off at its output limit, or returned without text, is not
+   * used. It is asked for again, without reasoning and with the whole reserve to
+   * write in; cut off again, the compaction fails. Unset: pi 0.79.4's behavior,
+   * the text is used as it came.
+   */
+  summaryTruncationGuard?: boolean;
+}
+
+const SUMMARY_INCOMPLETE_ERROR_NAME = "SummaryIncompleteError";
+
+/**
+ * A summary request that came back with nothing a compaction can keep: cut off
+ * at the model's output limit, or without any text. pi 0.79.4 used such a
+ * summary as it came, and the history it replaced was lost to that extent; pi
+ * 1.8.0 fails the compaction instead.
+ */
+export class SummaryIncompleteError extends Error {
+  /** What came back: the first part of a summary, or no text at all. */
+  readonly outcome: "output-cap" | "empty";
+  /** The output limit the last request was asked with. */
+  readonly maxTokens: number;
+
+  constructor(outcome: "output-cap" | "empty", label: string, maxTokens: number) {
+    super(
+      outcome === "output-cap"
+        ? `${label} hit the output cap (${maxTokens} tokens); the summary would be cut short`
+        : `${label} returned no text`,
+    );
+    this.name = SUMMARY_INCOMPLETE_ERROR_NAME;
+    this.outcome = outcome;
+    this.maxTokens = maxTokens;
+  }
+}
+
+/** Whether an error says a summary came back incomplete. */
+export function isSummaryIncompleteError(error: unknown): error is SummaryIncompleteError {
+  return (
+    error instanceof SummaryIncompleteError ||
+    (error instanceof Error && error.name === SUMMARY_INCOMPLETE_ERROR_NAME)
+  );
 }
 
 /** `fraction` of the reserve, capped at what the model can answer in. */
@@ -316,12 +364,20 @@ function summarizationOptions(request: SummaryRequest, maxTokens: number): Simpl
   return options;
 }
 
-async function completeSummary(
+/** One finished summary request, before anyone decides whether its text can be kept. */
+interface SummaryOutcome {
+  text: string;
+  stopReason: AssistantMessage["stopReason"] | undefined;
+  errorMessage: string | undefined;
+  /** The output limit the request was asked with. */
+  maxTokens: number;
+}
+
+async function requestSummary(
   request: SummaryRequest,
   promptText: string,
   maxTokens: number,
-  failure: string,
-): Promise<string> {
+): Promise<SummaryOutcome> {
   const messages: UserMessage[] = [
     { role: "user", content: [{ type: "text", text: promptText }], timestamp: Date.now() },
   ];
@@ -331,16 +387,79 @@ async function completeSummary(
     summarizationOptions(request, maxTokens),
   );
   const response = await stream.result();
-  if (response.stopReason === "error") {
-    throw new Error(`${failure}: ${response.errorMessage || "Unknown error"}`);
-  }
   const texts: string[] = [];
   for (const block of response.content) {
     if (block.type === "text") {
       texts.push(block.text);
     }
   }
-  return texts.join("\n");
+  return {
+    text: texts.join("\n"),
+    stopReason: response.stopReason,
+    errorMessage: response.errorMessage,
+    maxTokens,
+  };
+}
+
+/** Whether a response carries a summary whole: not cut off, and with text in it. */
+function isCompleteSummary(outcome: SummaryOutcome): boolean {
+  return outcome.stopReason !== "length" && outcome.text.trim().length > 0;
+}
+
+/** The room a retry gets: the whole reserve, within what the model can answer in. */
+function retrySummaryBudget(request: SummaryRequest): number {
+  return Math.min(
+    Math.floor(request.reserveTokens),
+    request.model.maxTokens > 0 ? request.model.maxTokens : Number.POSITIVE_INFINITY,
+  );
+}
+
+function incompleteOutcome(outcome: SummaryOutcome): "output-cap" | "empty" {
+  return outcome.stopReason === "length" ? "output-cap" : "empty";
+}
+
+/**
+ * pi's `generateSummary` request, and with the truncation guard on a second
+ * chance for a summary that came back cut off: reasoning counts against the
+ * output limit on some providers, so the summary is asked for again with none
+ * of it and the whole reserve to write in.
+ */
+async function completeSummary(
+  request: SummaryRequest,
+  promptText: string,
+  maxTokens: number,
+  label: string,
+): Promise<string> {
+  const first = await requestSummary(request, promptText, maxTokens);
+  if (first.stopReason === "error") {
+    throw new Error(`${label} failed: ${first.errorMessage || "Unknown error"}`);
+  }
+  // An aborted request is the caller's to handle: nothing is appended, and
+  // there is nothing to ask for again.
+  if (
+    request.summaryTruncationGuard !== true ||
+    first.stopReason === "aborted" ||
+    isCompleteSummary(first)
+  ) {
+    return first.text;
+  }
+  const retryTokens = retrySummaryBudget(request);
+  // Asking again is worth a request only when it would differ from the first
+  if (retryTokens > maxTokens || (request.model.reasoning && request.thinkingLevel !== "off")) {
+    const retry = await requestSummary(
+      { ...request, thinkingLevel: "off" },
+      promptText,
+      retryTokens,
+    );
+    if (retry.stopReason === "error") {
+      throw new Error(`${label} failed: ${retry.errorMessage || "Unknown error"}`);
+    }
+    if (isCompleteSummary(retry)) {
+      return retry.text;
+    }
+    throw new SummaryIncompleteError(incompleteOutcome(retry), label, retryTokens);
+  }
+  throw new SummaryIncompleteError(incompleteOutcome(first), label, maxTokens);
 }
 
 /**
@@ -366,7 +485,7 @@ export async function generateSummary(
     promptText += `<previous-summary>\n${previousSummary}\n</previous-summary>\n\n`;
   }
   promptText += basePrompt;
-  return await completeSummary(request, promptText, maxTokens, "Summarization failed");
+  return await completeSummary(request, promptText, maxTokens, "Summarization");
 }
 
 /** The part of a turn that was cut away, summarized for the part that stays. */
@@ -385,7 +504,7 @@ async function generateTurnPrefixSummary(
   if (customInstructions) {
     promptText += `\n\nAdditional focus: ${customInstructions}`;
   }
-  return await completeSummary(request, promptText, maxTokens, "Turn prefix summarization failed");
+  return await completeSummary(request, promptText, maxTokens, "Turn prefix summarization");
 }
 
 // ── Preparation ─────────────────────────────────────────────────────────────

@@ -77,6 +77,21 @@ export function errorResponse(errorMessage: string): AssistantMessageEvent[] {
   return [{ type: "error", reason: "error", error: failure }];
 }
 
+/**
+ * Events of an answer the provider cut off at its output limit: what came
+ * before the cut, ended with a `length` stop.
+ */
+export function cutoffResponse(text: string): AssistantMessageEvent[] {
+  const final = fakeAssistantMessage({
+    content: text ? [{ type: "text", text }] : [],
+    stopReason: "length",
+  });
+  return [
+    { type: "start", partial: fakeAssistantMessage({ content: [] }) },
+    { type: "done", reason: "length", message: final },
+  ];
+}
+
 /** Events of an answer that only requests tool calls. */
 export function toolCallResponse(toolCalls: ToolCall[]): AssistantMessageEvent[] {
   const final = fakeAssistantMessage({ content: toolCalls, stopReason: "toolUse" });

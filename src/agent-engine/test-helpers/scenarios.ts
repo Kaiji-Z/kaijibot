@@ -1070,3 +1070,96 @@ export function forcedThinkingClamp(): ScenarioSpec {
     ],
   };
 }
+
+// --- S25 ---------------------------------------------------------------------
+
+/** What the fake model gets out of a summary before its output limit cuts it off. */
+export const CUT_OFF_SUMMARY_PREFIX = "## Goal\nPARITY-CUT-OFF half a summary";
+
+/** A summary reply the provider ends at its output limit. */
+const cutOffSummaryScript: ScriptStep[] = [
+  { type: "text", text: CUT_OFF_SUMMARY_PREFIX },
+  { type: "finish", reason: "length" },
+];
+
+/** The parity model on a window no turn reaches, with an output limit above the reserve. */
+function roomyModel(config: ConfigObject): void {
+  smallWindowModel(config, 1_000_000);
+  const providers = nestedObject(nestedObject(config, "models"), "providers");
+  const parity = nestedObject(providers, "parity");
+  const models = parity.models as Array<Record<string, unknown>>;
+  models[0] = { ...models[0], maxTokens: 100_000 };
+}
+
+/**
+ * The turns of S22. Each entry of `summaryScripts` and of `thirdTurn` is what
+ * one request of that turn is answered with.
+ */
+function cutOffTurns(summaryScripts: ScriptStep[][], thirdTurn: ScriptStep[][]): ScenarioTurn[] {
+  return [
+    { prompt: "first question", scripts: [textScript("First answer")] },
+    {
+      prompt: BUDGET_LONG_PROMPT,
+      scripts: [
+        textScript("Second answer", { promptTokens: 45_000, completionTokens: 100 }),
+        ...summaryScripts,
+      ],
+    },
+    { prompt: "third question", scripts: thirdTurn },
+  ];
+}
+
+/**
+ * The summary truncation guard (`agents.defaults.loop.summaryTruncationGuard`)
+ * on the turns of S22. The model's first answer to the summary request is cut
+ * off at its output limit; the request is asked for again, without reasoning and
+ * with the whole reserve, and only the whole summary is stored.
+ * `summaryTruncationGuardCutOffTwice` is cut off both times: the compaction
+ * fails, says why in the log, the history stays as it was, and the next turn
+ * runs from it. `summaryCutOffControl` has the guard off: pi 0.79.4's loop
+ * stored the fragment in place of the history.
+ */
+export function summaryTruncationGuard(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      roomyModel(config);
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+      const loop = nestedObject(agentDefaults(config), "loop");
+      loop.contextBudgetTokens = CONTEXT_BUDGET_TOKENS;
+      loop.summaryTruncationGuard = true;
+    },
+    captureLogs: true,
+    turns: cutOffTurns([cutOffSummaryScript, summaryScript], [textScript("Third answer")]),
+  };
+}
+
+export function summaryTruncationGuardCutOffTwice(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      roomyModel(config);
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+      const loop = nestedObject(agentDefaults(config), "loop");
+      loop.contextBudgetTokens = CONTEXT_BUDGET_TOKENS;
+      loop.summaryTruncationGuard = true;
+    },
+    captureLogs: true,
+    turns: cutOffTurns(
+      [cutOffSummaryScript, cutOffSummaryScript],
+      // Still over the budget, the third prompt is preceded by another
+      // compaction; its summary is cut off twice as well, then the turn is answered
+      [cutOffSummaryScript, cutOffSummaryScript, textScript("Third answer")],
+    ),
+  };
+}
+
+export function summaryCutOffControl(): ScenarioSpec {
+  return {
+    configure: (config) => {
+      roomyModel(config);
+      compactionSettings(config, { keepRecentTokens: 2_000 });
+      nestedObject(agentDefaults(config), "loop").contextBudgetTokens = CONTEXT_BUDGET_TOKENS;
+    },
+    captureLogs: true,
+    turns: cutOffTurns([cutOffSummaryScript], [textScript("Third answer")]),
+  };
+}

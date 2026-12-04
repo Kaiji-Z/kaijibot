@@ -100,6 +100,7 @@ export const AgentDefaultsSchema = z
         stageTiming: z.boolean().optional(),
         stableSystemPrompt: z.boolean().optional(),
         contextBudgetTokens: z.number().int().nonnegative().optional(),
+        summaryTruncationGuard: z.boolean().optional(),
         checkpointTool: z.boolean().optional(),
         stepBudget: z
           .object({

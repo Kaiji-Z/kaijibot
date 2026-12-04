@@ -273,6 +273,7 @@ function buildParityConfig(params: {
           untrustedMarking: false,
           webFetchExtract: false,
           heavyTurnHints: false,
+          summaryTruncationGuard: false,
         },
       },
     },

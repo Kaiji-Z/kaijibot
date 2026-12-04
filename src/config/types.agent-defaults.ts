@@ -80,6 +80,15 @@ export type AgentLoopSwitchesConfig = {
    */
   contextBudgetTokens?: number;
   /**
+   * Never use a context summary the model cut off at its output limit, or
+   * returned without text. Such a summary is asked for again with no reasoning
+   * (its tokens count against the output limit on some providers) and the whole
+   * `compaction.reserveTokens` to write in; cut off again, the compaction fails
+   * and the history stays as it was. pi's loop, and this one with the switch
+   * off, stored whatever fragment came back in place of the history.
+   */
+  summaryTruncationGuard?: boolean;
+  /**
    * Add the `checkpoint` tool, with which the agent saves its working state
    * (goal, what is done, next steps) into the session at no cost in context;
    * a context compaction repeats the newest checkpoint after its summary.

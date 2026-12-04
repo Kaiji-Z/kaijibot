@@ -54,6 +54,7 @@ import { formatUserTime, resolveUserTimeFormat, resolveUserTimezone } from "../d
 import { DEFAULT_CONTEXT_TOKENS, DEFAULT_MODEL, DEFAULT_PROVIDER } from "../defaults.js";
 import { resolveKaijiBotDocsPath } from "../docs-path.js";
 import { resolveHeartbeatPromptForSystemPrompt } from "../heartbeat-system-prompt.js";
+import { resolveLoopSwitches } from "../loop-switches.js";
 import {
   applyAuthHeaderOverride,
   applyLocalNoAuthHeaderOverride,
@@ -868,7 +869,10 @@ export async function compactEmbeddedPiSessionDirect(
               modelRegistry,
               settingsManager,
             }),
-            compactionSettings: () => settingsManager.getCompactionSettings(),
+            compactionSettings: () => ({
+              ...settingsManager.getCompactionSettings(),
+              summaryTruncationGuard: resolveLoopSwitches(params.config).summaryTruncationGuard,
+            }),
             compactionAuth: createNativeCompactionAuth(modelRegistry),
             beforeCompact: createNativeCompactionHook({
               cfg: params.config,

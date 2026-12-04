@@ -1,4 +1,7 @@
-import { generateSummary as engineGenerateSummary } from "../agent-engine/compaction.js";
+import {
+  generateSummary as engineGenerateSummary,
+  isSummaryIncompleteError,
+} from "../agent-engine/compaction.js";
 import type { ExtensionContext } from "../agent-engine/extensions.js";
 import { piAiStreamFn } from "../agent-engine/transport.js";
 import type { AgentMessage } from "../agent-engine/types.js";
@@ -53,6 +56,8 @@ export type CompactionSummaryRequestParams = {
   headers?: Record<string, string>;
   signal: AbortSignal;
   reserveTokens: number;
+  /** `agents.defaults.loop.summaryTruncationGuard`: refuse a summary the model cut off. */
+  summaryTruncationGuard?: boolean;
 };
 
 /** Summarizes `currentMessages`, or updates `previousSummary` with them. */
@@ -84,6 +89,7 @@ const defaultGenerateSummary: CompactionGenerateSummary = (
       signal: params.signal,
       thinkingLevel: "off",
       streamFn: piAiStreamFn,
+      summaryTruncationGuard: params.summaryTruncationGuard === true,
     },
     customInstructions,
     previousSummary,
@@ -310,6 +316,81 @@ export function isOversizedForSummary(msg: AgentMessage, contextWindow: number):
   return tokens > contextWindow * 0.5;
 }
 
+/** What the summary says about messages whose own summary was cut off too. */
+function unsummarizableNote(messages: AgentMessage[]): string {
+  const what =
+    messages.length === 1
+      ? `${(messages[0] as { role?: string }).role ?? "message"} message`
+      : `${messages.length} messages`;
+  return (
+    `[${what} (~${estimateMessagesTokens(messages)} tokens) omitted from summary: ` +
+    "the model cut its summary off at the output cap]"
+  );
+}
+
+/** The request every chunk of one summarization is asked with. */
+type ChunkSummaryRequest = {
+  request: CompactionSummaryRequestParams;
+  instructions: string | undefined;
+  generateSummary: CompactionGenerateSummary;
+};
+
+/**
+ * One chunk's summary, continuing `previousSummary`. A request the model cut
+ * off at its output limit is not repeated as it was: the chunk is summarized in
+ * halves instead, down to one message at a time, the second half continuing the
+ * first. A message that is cut off on its own is said so in the summary, where
+ * pi's pipeline stored whatever fragment came back.
+ *
+ * Without the truncation guard the engine never reports a cut-off summary, and
+ * this is the request-and-retry it always was.
+ */
+async function summarizeChunk(
+  params: ChunkSummaryRequest & { chunk: AgentMessage[]; previousSummary: string | undefined },
+): Promise<string> {
+  try {
+    return await retryAsync(
+      () =>
+        params.generateSummary(
+          params.chunk,
+          params.request,
+          params.instructions,
+          params.previousSummary,
+        ),
+      {
+        attempts: 3,
+        minDelayMs: 500,
+        maxDelayMs: 5000,
+        jitter: 0.2,
+        label: "compaction/generateSummary",
+        // A cut-off summary comes back cut off again: the chunk is what changes
+        shouldRetry: (err) =>
+          !isAbortError(err) && !isTimeoutError(err) && !isSummaryIncompleteError(err),
+      },
+    );
+  } catch (err) {
+    if (!isSummaryIncompleteError(err) || params.request.signal.aborted) {
+      throw err;
+    }
+    const halves = splitMessagesByTokenShare(params.chunk, 2).filter(
+      (part) => part.length > 0 && part.length < params.chunk.length,
+    );
+    if (halves.length <= 1) {
+      const note = unsummarizableNote(params.chunk);
+      log.warn(`[compaction] ${note}`);
+      return params.previousSummary ? `${params.previousSummary}\n\n${note}` : note;
+    }
+    log.warn(
+      `[compaction] a summary was cut off at the output limit; summarizing ${params.chunk.length} messages in ${halves.length} parts instead`,
+    );
+    let summary = params.previousSummary;
+    for (const half of halves) {
+      summary = await summarizeChunk({ ...params, chunk: half, previousSummary: summary });
+    }
+    return summary ?? DEFAULT_SUMMARY_FALLBACK;
+  }
+}
+
 async function summarizeChunks(params: {
   messages: AgentMessage[];
   model: NonNullable<ExtensionContext["model"]>;
@@ -317,6 +398,7 @@ async function summarizeChunks(params: {
   headers?: Record<string, string>;
   signal: AbortSignal;
   reserveTokens: number;
+  summaryTruncationGuard?: boolean;
   maxChunkTokens: number;
   customInstructions?: string;
   summarizationInstructions?: CompactionSummarizationInstructions;
@@ -343,19 +425,16 @@ async function summarizeChunks(params: {
     headers: params.headers,
     signal: params.signal,
     reserveTokens: params.reserveTokens,
+    summaryTruncationGuard: params.summaryTruncationGuard === true,
   };
   for (const chunk of chunks) {
-    summary = await retryAsync(
-      () => generateSummary(chunk, request, effectiveInstructions, summary),
-      {
-        attempts: 3,
-        minDelayMs: 500,
-        maxDelayMs: 5000,
-        jitter: 0.2,
-        label: "compaction/generateSummary",
-        shouldRetry: (err) => !isAbortError(err) && !isTimeoutError(err),
-      },
-    );
+    summary = await summarizeChunk({
+      chunk,
+      request,
+      instructions: effectiveInstructions,
+      generateSummary,
+      previousSummary: summary,
+    });
   }
 
   return summary ?? DEFAULT_SUMMARY_FALLBACK;
@@ -372,6 +451,7 @@ export async function summarizeWithFallback(params: {
   headers?: Record<string, string>;
   signal: AbortSignal;
   reserveTokens: number;
+  summaryTruncationGuard?: boolean;
   maxChunkTokens: number;
   contextWindow: number;
   customInstructions?: string;
@@ -438,6 +518,7 @@ export async function summarizeInStages(params: {
   headers?: Record<string, string>;
   signal: AbortSignal;
   reserveTokens: number;
+  summaryTruncationGuard?: boolean;
   maxChunkTokens: number;
   contextWindow: number;
   customInstructions?: string;

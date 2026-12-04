@@ -28,6 +28,13 @@ export interface CompactionSettings {
    * model's window decides (pi's behavior).
    */
   contextBudgetTokens?: number;
+  /**
+   * KaijiBot's own (`agents.defaults.loop.summaryTruncationGuard`): a summary
+   * the model cut off at its output limit, or returned without text, is asked
+   * for again and, cut off again, fails the compaction. Unset: pi's behavior,
+   * the text is used as it came.
+   */
+  summaryTruncationGuard?: boolean;
 }
 
 export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {

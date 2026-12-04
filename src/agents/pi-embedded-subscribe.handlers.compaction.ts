@@ -161,10 +161,15 @@ export function handleEngineCompactionEnd(
   ctx: EmbeddedPiSubscribeContext,
   event: Extract<LoopSessionEvent, { type: "compaction_end" }>,
 ): void {
+  const completed = event.result != null && !event.aborted;
+  // An automatic compaction that failed leaves the context as large as it was;
+  // say why, whatever the switches below.
+  if (!completed && event.errorMessage && event.reason !== "manual") {
+    ctx.log.warn(`[compaction] ${event.errorMessage}`);
+  }
   if (!engineCompactionTellsHooks(ctx)) {
     return;
   }
-  const completed = event.result != null && !event.aborted;
   // A compaction the turn retries after reports itself again when the retry ends.
   if (!completed || event.willRetry) {
     return;

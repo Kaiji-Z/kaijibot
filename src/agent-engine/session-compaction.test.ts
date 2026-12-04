@@ -6,13 +6,14 @@ import {
 } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "./compaction-utils.js";
-import { DEFAULT_COMPACTION_SETTINGS } from "./compaction.js";
+import { DEFAULT_COMPACTION_SETTINGS, SummaryIncompleteError } from "./compaction.js";
 import type { BeforeCompactEvent } from "./session-compaction.js";
 import { SessionManager } from "./session-store.js";
 import { createEngineSession, type EngineSession, type EngineSessionOptions } from "./session.js";
 import {
   createFakeStreamFn,
   createTestTool,
+  cutoffResponse,
   errorResponse,
   FAKE_MODEL,
   fakeAssistantMessage,
@@ -910,5 +911,99 @@ describe("EngineSession compact()", () => {
     // An undisposed session hears the agent again; a disposed one does not
     expect((await run(false)).mock.calls.length).toBe(1);
     expect((await run(true)).mock.calls.length).toBe(0);
+  });
+});
+
+describe("EngineSession compaction with the summary truncation guard", () => {
+  // An output limit above the whole reserve, so a retry has more room than pi's request.
+  const ROOMY = { ...SMALL_WINDOW_MODEL, maxTokens: 100_000 };
+  const GUARDED = { ...DEFAULT_COMPACTION_SETTINGS, summaryTruncationGuard: true };
+  const guarded = (scripts: AssistantMessageEvent[][]) =>
+    createHarness(scripts, { model: ROOMY, compactionSettings: () => GUARDED });
+  /** The summaries the session stored, in order. */
+  const storedSummaries = (store: SessionManager): string[] =>
+    compactionEntries(store).flatMap((entry) =>
+      entry.type === "compaction" ? [String(entry.summary)] : [],
+    );
+
+  it("asks again for a summary the model cut off, and stores only the whole one", async () => {
+    const { session, store, events, fake } = guarded([
+      reportedResponse("First answer", fakeUsage(20_000, 100)),
+      cutoffResponse("half a summ"),
+      textResponse("WHOLE"),
+    ]);
+
+    await session.prompt("first question");
+
+    expect(storedSummaries(store)).toEqual([expect.stringContaining("WHOLE")]);
+    expect(storedSummaries(store)[0]).not.toContain("half a summ");
+    expect(fake.calls.slice(1).map((call) => call.options?.maxTokens)).toEqual([13_107, 16_384]);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      { reason: "threshold", aborted: false },
+    ]);
+    expect(ofType(events, "compaction_end")[0]?.errorMessage).toBeUndefined();
+  });
+
+  it("fails the compaction and keeps the history when the summary is cut off again", async () => {
+    const { session, store, events, fake } = guarded([
+      reportedResponse("First answer", fakeUsage(20_000, 100)),
+      cutoffResponse("half a summ"),
+      cutoffResponse("half a summ"),
+    ]);
+
+    await session.prompt("first question");
+
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(roles(session.messages)).toEqual(["user", "assistant"]);
+    expect(session.isCompacting).toBe(false);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      {
+        reason: "threshold",
+        aborted: false,
+        errorMessage:
+          "Auto-compaction failed: Summarization hit the output cap (16384 tokens); " +
+          "the summary would be cut short",
+      },
+    ]);
+    expect(fake.calls).toHaveLength(3);
+  });
+
+  it("rejects a requested compaction whose summary is cut off, and appends nothing", async () => {
+    const { session, store, events, fake } = guarded([
+      reportedResponse("First answer", fakeUsage(100, 10)),
+      cutoffResponse("half a summ"),
+      cutoffResponse("half a summ"),
+    ]);
+
+    await session.prompt("first question");
+    expect(compactionEntries(store)).toHaveLength(0);
+
+    await expect(session.compact()).rejects.toBeInstanceOf(SummaryIncompleteError);
+
+    expect(compactionEntries(store)).toHaveLength(0);
+    expect(ofType(events, "compaction_end")).toMatchObject([
+      {
+        reason: "manual",
+        aborted: false,
+        errorMessage:
+          "Compaction failed: Summarization hit the output cap (16384 tokens); " +
+          "the summary would be cut short",
+      },
+    ]);
+    expect(fake.calls).toHaveLength(3);
+  });
+
+  it("stores a cut-off summary as it came while the guard is off, as pi 0.79.4 did", async () => {
+    const { session, store, events, fake } = createHarness(
+      [reportedResponse("First answer", fakeUsage(20_000, 100)), cutoffResponse("half a summ")],
+      { model: ROOMY },
+    );
+
+    await session.prompt("first question");
+
+    const stored = storedSummaries(store);
+    expect(stored).toEqual([expect.stringContaining("half a summ")]);
+    expect(ofType(events, "compaction_end")[0]?.errorMessage).toBeUndefined();
+    expect(fake.calls).toHaveLength(2);
   });
 });

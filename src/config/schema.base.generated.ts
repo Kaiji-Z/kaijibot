@@ -4401,6 +4401,9 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                     minimum: 0,
                     maximum: 9007199254740991,
                   },
+                  summaryTruncationGuard: {
+                    type: "boolean",
+                  },
                   checkpointTool: {
                     type: "boolean",
                   },

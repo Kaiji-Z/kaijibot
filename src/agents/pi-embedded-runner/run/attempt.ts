@@ -974,6 +974,7 @@ export async function runEmbeddedAttempt(
             loopSwitches,
             params.model.contextWindow,
           ),
+          summaryTruncationGuard: loopSwitches.summaryTruncationGuard,
         }),
         compactionAuth: createNativeCompactionAuth(params.modelRegistry),
         beforeCompact: createNativeCompactionHook({

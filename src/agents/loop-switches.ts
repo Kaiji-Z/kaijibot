@@ -50,6 +50,12 @@ export interface LoopSwitches {
   heavyTurnHints: boolean;
   /** Lower reasoning effort to `low` on routine tool-followup steps (opt-in, default off). */
   routineStepsLowEffort: boolean;
+  /**
+   * Never use a summary the model cut off at its output limit, or returned
+   * without text: it is asked for again, and a compaction whose summary is cut
+   * off again fails instead of replacing the history with a fragment.
+   */
+  summaryTruncationGuard: boolean;
 }
 
 export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitches {
@@ -77,6 +83,7 @@ export function resolveLoopSwitches(cfg: KaijiBotConfig | undefined): LoopSwitch
     webSearchCompact: loop?.webSearchCompact === true,
     heavyTurnHints: loop?.heavyTurnHints !== false,
     routineStepsLowEffort: loop?.routineStepsLowEffort === true,
+    summaryTruncationGuard: loop?.summaryTruncationGuard !== false,
   };
 }
 

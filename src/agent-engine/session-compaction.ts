@@ -152,6 +152,7 @@ async function attemptCompaction(
         signal,
         thinkingLevel: agent.state.thinkingLevel,
         streamFn: agent.streamFn,
+        summaryTruncationGuard: settings.summaryTruncationGuard,
       },
       customInstructions,
     );
