@@ -158,7 +158,11 @@ let seeded = false;
  * providers in the UI ("OpenAI" became "OpenAI (ChatGPT subscription)"), and
  * nothing here offers a login for them.
  */
-const SEEDED_OAUTH_PROVIDERS: readonly string[] = ["anthropic", "github-copilot", "openai-codex"];
+const SEEDED_OAUTH_PROVIDERS: ReadonlySet<string> = new Set([
+  "anthropic",
+  "github-copilot",
+  "openai-codex",
+]);
 
 function seed(): void {
   if (seeded) {
@@ -167,7 +171,7 @@ function seed(): void {
   seeded = true;
   for (const provider of builtinProviders()) {
     const flow = provider.auth.oauth;
-    if (flow && SEEDED_OAUTH_PROVIDERS.includes(provider.id) && !registry.has(provider.id)) {
+    if (flow && SEEDED_OAUTH_PROVIDERS.has(provider.id) && !registry.has(provider.id)) {
       registry.set(provider.id, oauthProviderFromFlow(provider.id, flow));
     }
   }
