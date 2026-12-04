@@ -10,7 +10,9 @@ import {
   lookupModelMetadata,
   MODELS_DEV_DISK_TTL_MS,
   readModelsDevDiskCache,
+  readModelsDevInputForModel,
   triggerModelsDevBackgroundRefresh,
+  type ModelsDevMetadata,
   type ModelsDevModelIndex,
 } from "./model-discovery-modelsdev.js";
 import {
@@ -80,6 +82,72 @@ export function resolveModelsDevCachePath(agentDir: string): string {
 
 export function resolveProviderModelsCachePath(agentDir: string): string {
   return join(agentDir, "cache", "provider-models.json");
+}
+
+/** Live discovery is off in a test run and behind an explicit switch. */
+function isLiveModelDiscoveryDisabled(env: NodeJS.ProcessEnv | undefined): boolean {
+  return (
+    Boolean(env?.VITEST) ||
+    env?.NODE_ENV === "test" ||
+    env?.KAIJIBOT_DISABLE_LIVE_MODEL_DISCOVERY === "1"
+  );
+}
+
+/**
+ * Input modalities models.dev records for a provider's own model, for deciding
+ * whether a model may be sent images when its bundled declaration lags behind.
+ * Serves the on-disk cache only, under the same gates as live discovery;
+ * `cachePath` names the file to read instead of the agent's own cache.
+ */
+export async function resolveModelsDevInputForModel(params: {
+  provider: string;
+  modelId: string;
+  agentDir: string;
+  env?: NodeJS.ProcessEnv;
+  cachePath?: string;
+}): Promise<ModelsDevMetadata["input"] | undefined> {
+  if (!params.cachePath && isLiveModelDiscoveryDisabled(params.env)) {
+    return undefined;
+  }
+  return readModelsDevInputForModel({
+    provider: params.provider,
+    modelId: params.modelId,
+    cachePath: params.cachePath ?? resolveModelsDevCachePath(params.agentDir),
+  });
+}
+
+/**
+ * Gives catalog entries the image input models.dev records for their model
+ * when the entry declares text only, so a provider that added vision is not
+ * held back by an older bundled manifest. Never withdraws a declared input.
+ * Changes the given entries in place and returns how many it changed.
+ */
+export async function applyModelsDevImageInput(params: {
+  models: ModelCatalogEntry[];
+  agentDir: string;
+  env?: NodeJS.ProcessEnv;
+  cachePath?: string;
+}): Promise<number> {
+  if (!params.cachePath && isLiveModelDiscoveryDisabled(params.env)) {
+    return 0;
+  }
+  const cachePath = params.cachePath ?? resolveModelsDevCachePath(params.agentDir);
+  let changed = 0;
+  for (const entry of params.models) {
+    if (entry.input?.includes("image")) {
+      continue;
+    }
+    const input = await readModelsDevInputForModel({
+      provider: entry.provider,
+      modelId: entry.id,
+      cachePath,
+    });
+    if (input?.includes("image")) {
+      entry.input = [...(entry.input ?? ["text"]), "image"];
+      changed += 1;
+    }
+  }
+  return changed;
 }
 
 interface ProviderCacheEntry {
@@ -233,12 +301,7 @@ export async function discoverLiveModels(
   params: DiscoverLiveModelsParams,
 ): Promise<LiveDiscoveryResult> {
   try {
-    // Gate 1: test environment
-    if (params.env?.VITEST || params.env?.NODE_ENV === "test") {
-      return EMPTY_LIVE_RESULT;
-    }
-    // Gate 2: explicit disable
-    if (params.env?.KAIJIBOT_DISABLE_LIVE_MODEL_DISCOVERY === "1") {
+    if (isLiveModelDiscoveryDisabled(params.env)) {
       return EMPTY_LIVE_RESULT;
     }
     // In-memory cache

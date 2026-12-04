@@ -46,6 +46,7 @@ import {
   type SessionScope,
 } from "../config/sessions.js";
 import { openBoundaryFileSync } from "../infra/boundary-file-read.js";
+import { getCachedVisionCapability } from "../media-understanding/vision-capability.js";
 import {
   normalizeAgentId,
   normalizeMainKey,
@@ -1104,9 +1105,21 @@ export async function resolveGatewayModelSupportsImages(params: {
    * `true`. See `agents.defaults.nativeVision`.
    */
   nativeVision?: boolean;
+  /**
+   * `false` leaves the route to the catalog declaration: verdicts learned from
+   * real requests are not consulted. Default `true`. See
+   * `agents.defaults.visionDiscovery`.
+   */
+  visionDiscovery?: boolean;
 }): Promise<boolean> {
   if (params.nativeVision === false) {
     return false;
+  }
+  if (params.visionDiscovery !== false) {
+    const cachedVision = getCachedVisionCapability(params.provider, params.model);
+    if (cachedVision !== undefined) {
+      return cachedVision;
+    }
   }
   if (!params.model) {
     return true;

@@ -1685,7 +1685,9 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.imageModel":
     "Optional image-capable model and fallbacks (provider/model). Used when the primary model lacks image input capability.",
   "agents.defaults.nativeVision":
-    "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+    "Send inbound images to the session model as native image blocks when it takes images (default: true): declared in its catalog input, recorded by models.dev, or shown by real requests. Set false to keep the described-image route for every model: images are saved and referenced by path, and the image tool reads them.",
+  "agents.defaults.visionDiscovery":
+    "Decide whether the session model takes images from real requests and models.dev, beyond its declared catalog input; a model that rejects an image is retried on the described-image route (default: true). Set false to keep every model on the route its declaration names.",
   "agents.defaults.imageGenerationModel":
     "Optional image-generation model and fallbacks (provider/model). Used by the shared image generation capability.",
   "agents.defaults.videoGenerationModel":

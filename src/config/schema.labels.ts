@@ -899,6 +899,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "agents.defaults.maxConcurrent": "Max Concurrent Runs",
   "agents.defaults.imageModel": "Image Input Model",
   "agents.defaults.nativeVision": "Native Vision",
+  "agents.defaults.visionDiscovery": "Vision Capability Discovery",
   "agents.defaults.imageGenerationModel": "Image Generation Model",
   "agents.defaults.videoGenerationModel": "Video Generation Model",
   "agents.defaults.musicGenerationModel": "Music Generation Model",

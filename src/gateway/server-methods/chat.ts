@@ -19,6 +19,7 @@ import { resolveSessionFilePath } from "../../config/sessions.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { jsonUtf8Bytes } from "../../infra/json-utf8-bytes.js";
 import { resolveNativeVisionEnabled } from "../../media-understanding/native-vision.js";
+import { resolveVisionDiscoveryEnabled } from "../../media-understanding/vision-capability.js";
 import type { PromptImageOrderEntry } from "../../media/prompt-image-order.js";
 import { type SavedMedia, saveMediaBuffer } from "../../media/store.js";
 import { createChannelReplyPipeline } from "../../plugin-sdk/channel-reply-pipeline.js";
@@ -1640,6 +1641,7 @@ export const chatHandlers: GatewayRequestHandlers = {
         provider: modelRef.provider,
         model: modelRef.model,
         nativeVision: resolveNativeVisionEnabled(cfg),
+        visionDiscovery: resolveVisionDiscoveryEnabled(cfg),
       });
 
       try {

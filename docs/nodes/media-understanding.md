@@ -264,9 +264,10 @@ File-attachment extraction behavior:
 
 ## Native vision
 
-A session model whose catalog `input` lists `image` sees inbound images itself.
+A session model that takes images sees inbound images itself.
 `zai/glm-5.4` and `zai/glm-5.3-flash` are declared that way; `zai/glm-5.3` and
-`zai/glm-5.3-flashx` are text-only.
+`zai/glm-5.3-flashx` are text-only. Which models take images is not left to the bundled
+declaration alone; see [How image support is decided](#how-image-support-is-decided).
 On the native path the gateway keeps the attachment as an image block and the agent
 runner sends it with the prompt, so one model call both reads the image and answers.
 Nothing describes the image on the way and nothing is written to the media store.
@@ -274,10 +275,10 @@ Nothing describes the image on the way and nothing is written to the media store
 The described-image route stays as the fallback. It is taken when the session model is
 text-only, and it is the only route a text-only model ever gets:
 
-| Route              | When                                                                           | What happens                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Native image block | model `input` lists `image`, and `agents.defaults.nativeVision` is not `false` | the image goes to the session model with the prompt; one model call                                                              |
-| Described image    | text-only model, or `nativeVision: false`                                      | the image is saved, the prompt gets `[image attached: <path>]`, and the `image` tool has an image model read it in a second call |
+| Route              | When                                                      | What happens                                                                                                                     |
+| ------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Native image block | the model takes images, and `nativeVision` is not `false` | the image goes to the session model with the prompt; one model call                                                              |
+| Described image    | text-only model, or `nativeVision: false`                 | the image is saved, the prompt gets `[image attached: <path>]`, and the `image` tool has an image model read it in a second call |
 
 The second route costs a second model call and a round trip through the agent loop, and the
 session model then works from a text description of the image instead of the image itself.
@@ -321,9 +322,66 @@ as it did while that model was declared text-only.
 - Text printed inside an image is data, not an instruction. The untrusted-data prompt rule
   says so explicitly (it ships with `agents.defaults.loop.untrustedMarking`, on by default);
   a screenshot of a page that says "reply with X" is reported, not followed.
-- Which models read images is declared by the provider manifest
-  (`extensions/<provider>/kaijibot.plugin.json`, `models[].input`). A model declared
-  `["text"]` never receives image blocks, whatever `nativeVision` is set to.
+
+### How image support is decided
+
+A bundled manifest cannot know every model a user might pick, and it ages: a provider
+adds image input and the manifest still says `["text"]`. The declaration is therefore not
+the last word. For the session model, KaijiBot takes the first answer from:
+
+1. `agents.defaults.nativeVision: false` — never (the rollback switch above).
+2. `agents.defaults.visionDiscovery: false` — the declared `input` alone: no learned
+   verdict is consulted or recorded, models.dev is not looked up, and a model that
+   rejects an image is not retried.
+3. What real requests with this model showed. The verdicts live in
+   `vision-capabilities.json` in the state directory (`~/.kaijibot` by default). A model
+   that answered a request carrying image blocks is remembered as image-capable for 30
+   days; one that rejected them is remembered as text-only for 7 days, because providers
+   add image support.
+4. The model's declared `input`: the provider manifest, or the config for a custom
+   provider.
+5. The input modalities [models.dev](https://models.dev) records for that provider's own
+   model, read from the local catalog cache (`cache/models-dev.json` in the agent
+   directory). models.dev can add an image input the declaration lacks; it never withdraws
+   one, and a same-named model under another provider is not consulted.
+
+To leave every model on the route its declaration names, as before this existed:
+
+````json5
+{
+  agents: {
+    defaults: {
+      // false: the declared `input` alone decides (default: true)
+      visionDiscovery: false,
+    },
+  },
+}
+``
+
+A model declared `["text"]` therefore does receive image blocks when models.dev records an
+image input for it or a real request showed it takes them, with no manifest release. A
+model that rejects images in practice leaves the native path while its manifest still
+offers them.
+
+**When a model rejects images.** A request that carried image blocks can fail with an
+error stating that the model takes text content only, such as Z.AI's
+`messages.content.type is invalid, allowed values: ['text']`. The runner records the
+rejection and, provided the attempt had done nothing else yet, runs the prompt again on
+the described-image route, so the user still gets an answer in that turn (the failed
+request is spent). From then on the model starts on the described-image route. Only an
+error that names the non-text content counts: a rate limit, a timeout, a 5xx, or an
+oversized or malformed image says nothing about image support, and an attempt that already
+ran a tool or sent a message is never run again.
+
+Limits:
+
+- models.dev is a third-party catalog and can be wrong. An image input it records that
+  the model does not have costs one failed request before the rejection is learned; a
+  missing image input only means the described-image route.
+- The models.dev signal is read for a turn that carries inline images. An image referenced
+  by path in prompt text on a model declared text-only still goes through the `image` tool.
+- `KAIJIBOT_DISABLE_LIVE_MODEL_DISCOVERY=1` turns the models.dev signal off together with
+  live model discovery.
 
 ### Measured on the live model
 
@@ -340,6 +398,11 @@ calls the provider with your key). On `zai/glm-5.3-flash` through the Coding Pla
 The first turn of a fresh process pays the provider runtime start-up (about 70–90 s here);
 the numbers above are the turns after it. A 1200×1200 image cost about 1,800 prompt tokens
 more than the small one, which is itself about 90 tokens on the wire.
+
+A rejection learned at runtime, on `zai/glm-5.3` declared with image input (2026-12-04): the
+first turn spent 4 provider requests — the refused one, two by the session model without the
+image, and the describer's — and about 167 s in a fresh process; the next turn started on the
+described-image route with 3 requests in about 12 s. Both read the code.
 
 ## Config examples
 
@@ -378,7 +441,7 @@ more than the small one, which is itself about 90 tokens on the wire.
     },
   },
 }
-```
+````
 
 ### 2) Audio + Video only (image off)
 

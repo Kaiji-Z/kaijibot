@@ -24,6 +24,7 @@ import {
 import { shouldDowngradeDeliveryToSessionOnly } from "../../infra/outbound/best-effort-delivery.js";
 import { resolveMessageChannelSelection } from "../../infra/outbound/channel-selection.js";
 import { resolveNativeVisionEnabled } from "../../media-understanding/native-vision.js";
+import { resolveVisionDiscoveryEnabled } from "../../media-understanding/vision-capability.js";
 import type { PromptImageOrderEntry } from "../../media/prompt-image-order.js";
 import { classifySessionKeyShape, normalizeAgentId } from "../../routing/session-key.js";
 import { defaultRuntime } from "../../runtime.js";
@@ -384,6 +385,7 @@ export const agentHandlers: GatewayRequestHandlers = {
         provider: effectiveProvider,
         model: effectiveModel,
         nativeVision: resolveNativeVisionEnabled(cfg),
+        visionDiscovery: resolveVisionDiscoveryEnabled(cfg),
       });
 
       try {

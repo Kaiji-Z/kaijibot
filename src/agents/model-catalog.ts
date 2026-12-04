@@ -1,5 +1,6 @@
 import { type KaijiBotConfig, loadConfig } from "../config/config.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { resolveVisionDiscoveryEnabled } from "../media-understanding/vision-capability.js";
 import { augmentModelCatalogWithProviderPlugins } from "../plugins/provider-runtime.runtime.js";
 import {
   normalizeLowercaseStringOrEmpty,
@@ -259,6 +260,24 @@ export async function loadModelCatalog(params?: {
         if (!hasLoggedModelCatalogError) {
           hasLoggedModelCatalogError = true;
           log.warn(`Live model discovery skipped: ${String(liveError)}`);
+        }
+      }
+
+      // models.dev knows image input for models whose bundled declaration lags
+      // behind (a provider that added vision). Runs on every build, whether or
+      // not live discovery found anything; a hint only, so failure is skipped.
+      // `agents.defaults.visionDiscovery: false` keeps the declarations as they are.
+      if (resolveVisionDiscoveryEnabled(cfg)) {
+        try {
+          const liveModule = await importLiveDiscovery();
+          const enriched = await liveModule.applyModelsDevImageInput({
+            models,
+            agentDir,
+            env: process.env,
+          });
+          logStage("models-dev-image-input", `enriched=${enriched}`);
+        } catch {
+          logStage("models-dev-image-input-skipped");
         }
       }
 

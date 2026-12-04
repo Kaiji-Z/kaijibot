@@ -6,6 +6,10 @@ import type { ModelCatalogEntry } from "../agents/model-catalog.js";
 import { resetConfigRuntimeState, setRuntimeConfigSnapshot } from "../config/config.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import type { SessionEntry } from "../config/sessions.js";
+import {
+  recordVisionCapability,
+  resetVisionCapabilityCacheForTest,
+} from "../media-understanding/vision-capability.js";
 import { withStateDirEnv } from "../test-helpers/state-dir-env.js";
 import {
   capArrayByJsonBytes,
@@ -1045,5 +1049,84 @@ describe("resolveGatewayModelSupportsImages", () => {
       resolveGatewayModelSupportsImages({ nativeVision: false, loadGatewayModelCatalog }),
     ).resolves.toBe(false);
     expect(loadGatewayModelCatalog).not.toHaveBeenCalled();
+  });
+
+  test("lets what real requests showed override the catalog declaration, both ways", async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-gateway-vision-"));
+    const cacheFile = path.join(cacheDir, "vision-capabilities.json");
+    resetVisionCapabilityCacheForTest(cacheFile);
+    try {
+      // A model that rejected images although its bundled declaration offers them.
+      recordVisionCapability({
+        provider: "zai",
+        modelId: "glm-5.4",
+        supportsImage: false,
+        reason: "runtime-unsupported-error",
+      });
+      // A model that took images although its bundled declaration is text-only.
+      recordVisionCapability({
+        provider: "deepseek",
+        modelId: "deepseek-v4-flash",
+        supportsImage: true,
+        reason: "runtime-success",
+      });
+      // Let the queued writes land before the directory goes away.
+      await vi.waitFor(() => {
+        expect(fs.readFileSync(cacheFile, "utf8")).toContain("deepseek::deepseek-v4-flash");
+      });
+
+      const loadGatewayModelCatalog = async (): Promise<ModelCatalogEntry[]> => [
+        { id: "glm-5.4", name: "GLM-5.4", provider: "zai", input: ["text", "image"] },
+        {
+          id: "deepseek-v4-flash",
+          name: "DeepSeek V4 Flash",
+          provider: "deepseek",
+          input: ["text"],
+        },
+      ];
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "glm-5.4",
+          provider: "zai",
+          loadGatewayModelCatalog,
+        }),
+      ).resolves.toBe(false);
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "deepseek-v4-flash",
+          provider: "deepseek",
+          loadGatewayModelCatalog,
+        }),
+      ).resolves.toBe(true);
+      // The rollback switch still wins.
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "deepseek-v4-flash",
+          provider: "deepseek",
+          loadGatewayModelCatalog,
+          nativeVision: false,
+        }),
+      ).resolves.toBe(false);
+      // With discovery switched off, the learned verdicts are not consulted.
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "glm-5.4",
+          provider: "zai",
+          loadGatewayModelCatalog,
+          visionDiscovery: false,
+        }),
+      ).resolves.toBe(true);
+      await expect(
+        resolveGatewayModelSupportsImages({
+          model: "deepseek-v4-flash",
+          provider: "deepseek",
+          loadGatewayModelCatalog,
+          visionDiscovery: false,
+        }),
+      ).resolves.toBe(false);
+    } finally {
+      resetVisionCapabilityCacheForTest(null);
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });

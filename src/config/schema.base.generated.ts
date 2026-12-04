@@ -3119,7 +3119,13 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 type: "boolean",
                 title: "Native Vision",
                 description:
-                  "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+                  "Send inbound images to the session model as native image blocks when it takes images (default: true): declared in its catalog input, recorded by models.dev, or shown by real requests. Set false to keep the described-image route for every model: images are saved and referenced by path, and the image tool reads them.",
+              },
+              visionDiscovery: {
+                type: "boolean",
+                title: "Vision Capability Discovery",
+                description:
+                  "Decide whether the session model takes images from real requests and models.dev, beyond its declared catalog input; a model that rejects an image is retried on the described-image route (default: true). Set false to keep every model on the route its declaration names.",
               },
               imageGenerationModel: {
                 anyOf: [
@@ -27718,7 +27724,12 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.defaults.nativeVision": {
       label: "Native Vision",
-      help: "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+      help: "Send inbound images to the session model as native image blocks when it takes images (default: true): declared in its catalog input, recorded by models.dev, or shown by real requests. Set false to keep the described-image route for every model: images are saved and referenced by path, and the image tool reads them.",
+      tags: ["advanced"],
+    },
+    "agents.defaults.visionDiscovery": {
+      label: "Vision Capability Discovery",
+      help: "Decide whether the session model takes images from real requests and models.dev, beyond its declared catalog input; a model that rejects an image is retried on the described-image route (default: true). Set false to keep every model on the route its declaration names.",
       tags: ["advanced"],
     },
     "agents.defaults.imageGenerationModel": {

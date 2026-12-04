@@ -88,6 +88,12 @@ export type EmbeddedRunAttemptResult = {
   clientToolCall?: { name: string; params: Record<string, unknown> };
   /** True when sessions_yield tool was called during this attempt. */
   yieldDetected?: boolean;
+  /**
+   * Native image blocks this attempt submitted with its prompts (the most one
+   * prompt carried); absent when it sent none. The run learns from it whether
+   * the model takes images, so a request that carried none proves nothing.
+   */
+  promptImageCount?: number;
   replayMetadata: {
     hadPotentialSideEffects: boolean;
     replaySafe: boolean;

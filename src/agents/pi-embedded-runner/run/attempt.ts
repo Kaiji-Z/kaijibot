@@ -467,6 +467,8 @@ export async function runEmbeddedAttempt(
     let abortSessionForYield: (() => void) | null = null;
     let queueYieldInterruptForSession: (() => void) | null = null;
     let yieldAbortSettled: Promise<void> | null = null;
+    // Native image blocks submitted with a prompt in this attempt (the most one prompt carried).
+    let promptImageCount = 0;
     // Check if the model supports native image input
     const modelHasVision = params.model.input?.includes("image") ?? false;
     const toolsRaw = params.disableTools
@@ -1988,6 +1990,7 @@ export async function runEmbeddedAttempt(
             // Only pass images option if there are actually images to pass
             // This avoids potential issues with models that don't expect the images parameter
             if (imageResult.images.length > 0) {
+              promptImageCount = Math.max(promptImageCount, imageResult.images.length);
               await abortable(
                 activeSession.prompt(effectivePrompt, { images: imageResult.images }),
               );
@@ -2575,6 +2578,7 @@ export async function runEmbeddedAttempt(
         // Client tool call detected (OpenResponses hosted tools)
         clientToolCall: clientToolCallDetected ?? undefined,
         yieldDetected: yieldDetected || undefined,
+        promptImageCount: promptImageCount || undefined,
       };
     } finally {
       // Always tear down the session (and release the lock) before we leave this attempt.

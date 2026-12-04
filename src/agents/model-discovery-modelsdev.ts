@@ -70,12 +70,19 @@ export interface ModelsDevModelIndex {
 // ---------------------------------------------------------------------------
 
 let refreshPromise: Promise<void> | null = null;
+// Parsed input modalities serving `readModelsDevInputForModel` (declared below).
+let inputIndexCache: {
+  cachePath: string;
+  index: ModelsDevInputIndex;
+  loadedAt: number;
+} | null = null;
 
 /**
  * Clears module-level in-memory cache state. Intended for use in tests only.
  */
 export function resetModelsDevCacheForTest(): void {
   refreshPromise = null;
+  inputIndexCache = null;
 }
 
 /**
@@ -369,4 +376,69 @@ export function lookupModelMetadata(
   }
 
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Input modalities per provider model
+// ---------------------------------------------------------------------------
+
+/** provider slug → model key (both lowercased) → input modalities. */
+type ModelsDevInputIndex = Map<string, Map<string, ModelsDevMetadata["input"]>>;
+
+// A parsed catalog serves lookups for as long as the disk cache is fresh; a
+// missing one is looked for again soon, because live discovery fetches it.
+const INPUT_INDEX_TTL_MS = MODELS_DEV_DISK_TTL_MS;
+const INPUT_INDEX_MISSING_TTL_MS = 5 * 60 * 1000;
+const INPUT_INDEX_MISSING: ModelsDevInputIndex = new Map();
+
+function buildModelsDevInputIndex(catalog: ModelsDevCatalog): ModelsDevInputIndex {
+  const index: ModelsDevInputIndex = new Map();
+  for (const [slug, provider] of Object.entries(catalog)) {
+    if (!provider || typeof provider !== "object") {
+      continue;
+    }
+    const inputs: Map<string, ModelsDevMetadata["input"]> = new Map();
+    for (const [key, model] of Object.entries(provider.models ?? {})) {
+      if (model && typeof model === "object") {
+        inputs.set(key.toLowerCase(), modelsDevModelToMetadata(model).input);
+      }
+    }
+    index.set(slug.toLowerCase(), inputs);
+    // `buildModelsDevIndex` keys providers by the entry's own id; honor both.
+    if (typeof provider.id === "string" && provider.id.toLowerCase() !== slug.toLowerCase()) {
+      index.set(provider.id.toLowerCase(), inputs);
+    }
+  }
+  return index;
+}
+
+/**
+ * Input modalities models.dev records for a provider's own model, read from
+ * the on-disk cache and never from the network.
+ *
+ * Scoped to the provider on purpose: a runtime decision such as image input
+ * must not borrow the capability of an unrelated provider's same-named model,
+ * so none of `lookupModelMetadata`'s cross-provider fallbacks apply here.
+ * Returns undefined without a cache, provider, or model.
+ */
+export async function readModelsDevInputForModel(params: {
+  provider: string;
+  modelId: string;
+  cachePath: string;
+  now?: number;
+}): Promise<ModelsDevMetadata["input"] | undefined> {
+  const now = params.now ?? Date.now();
+  const cached = inputIndexCache;
+  let index = cached?.index;
+  const ttl = index === INPUT_INDEX_MISSING ? INPUT_INDEX_MISSING_TTL_MS : INPUT_INDEX_TTL_MS;
+  if (!cached || cached.cachePath !== params.cachePath || now - cached.loadedAt > ttl) {
+    const disk = await readModelsDevDiskCache(params.cachePath);
+    index = disk ? buildModelsDevInputIndex(disk.catalog) : INPUT_INDEX_MISSING;
+    inputIndexCache = {
+      cachePath: params.cachePath,
+      index,
+      loadedAt: now,
+    };
+  }
+  return index?.get(params.provider.toLowerCase())?.get(params.modelId.toLowerCase());
 }

@@ -3498,7 +3498,7 @@
         "advanced"
       ],
       "label": "Native Vision",
-      "help": "Send inbound images to the session model as native image blocks when its catalog input lists image (default: true). Set false to keep the described-image route instead: images are saved and referenced by path, and the image tool reads them.",
+      "help": "Send inbound images to the session model as native image blocks when it takes images (default: true): declared in its catalog input, recorded by models.dev, or shown by real requests. Set false to keep the described-image route for every model: images are saved and referenced by path, and the image tool reads them.",
       "hasChildren": false
     },
     {
@@ -4890,6 +4890,20 @@
       ],
       "label": "Video Generation Model",
       "help": "Optional video-generation model (provider/model) used by the shared video generation capability.",
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.visionDiscovery",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "advanced"
+      ],
+      "label": "Vision Capability Discovery",
+      "help": "Decide whether the session model takes images from real requests and models.dev, beyond its declared catalog input; a model that rejects an image is retried on the described-image route (default: true). Set false to keep every model on the route its declaration names.",
       "hasChildren": false
     },
     {

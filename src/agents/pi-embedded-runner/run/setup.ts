@@ -105,6 +105,12 @@ export function resolveEffectiveRuntimeModel(params: {
   provider: string;
   modelId: string;
   runtimeModel: ProviderRuntimeModel;
+  /**
+   * Input modalities models.dev records for this model. Consulted only when the
+   * runtime model declares text alone, to spare a turn the catalog parse when
+   * the declaration already answers the question.
+   */
+  modelsDevInput?: readonly string[];
 }): {
   ctxInfo: ContextWindowInfo;
   effectiveModel: ProviderRuntimeModel;
@@ -127,7 +133,13 @@ export function resolveEffectiveRuntimeModel(params: {
   // Native vision rollback: with `agents.defaults.nativeVision: false` the run
   // sees its model as text-only everywhere — prompt images, tools and the
   // transports all read `input` — so images take the described-image route.
-  const effectiveModel = resolveNativeVisionModel(cappedModel, params.cfg);
+  // What real requests showed about this model, and the input models.dev
+  // records for it, stand above the bundled declaration (see vision-capability).
+  const effectiveModel = resolveNativeVisionModel(cappedModel, params.cfg, {
+    provider: params.provider,
+    modelId: params.modelId,
+    modelsDevInput: params.modelsDevInput,
+  });
   const ctxGuard = evaluateContextWindowGuard({
     info: ctxInfo,
     warnBelowTokens: CONTEXT_WINDOW_WARN_BELOW_TOKENS,

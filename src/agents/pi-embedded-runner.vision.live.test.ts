@@ -19,12 +19,17 @@
  *   route (no image block reaches the session model; the describer sends it)
  *   and both routes are measured on the same image. The describer's HTTP status
  *   is reported there, not asserted.
+ * - a text-only model that the config declares with image input (a stale
+ *   manifest) refuses the first request; the same turn then answers on the
+ *   described-image route, the rejection is remembered, and the next turn starts
+ *   on that route.
  *
  * Environment:
  *   ZAI_API_KEY (or Z_AI_API_KEY)      required; never printed
  *   KAIJIBOT_VISION_LIVE_BASE_URL      default: the Coding Plan endpoint
  *   KAIJIBOT_VISION_LIVE_MODEL         default: glm-5.3-flash
  *   KAIJIBOT_VISION_LIVE_CHAIN_MODEL   default: glm-4.6v
+ *   KAIJIBOT_VISION_LIVE_TEXT_ONLY_MODEL  default: glm-5.3
  *   KAIJIBOT_VISION_LIVE_OUT_DIR       default: test/eval/results (not committed)
  *
  * The comparison is written to `<out dir>/native-vision-<timestamp>.json` and `.md`.
@@ -40,6 +45,10 @@ import { completeSimple, type ImageContent } from "@earendil-works/pi-ai";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
 import type { ModelDefinitionConfig } from "../config/types.models.js";
+import {
+  getCachedVisionCapability,
+  resetVisionCapabilityCacheForTest,
+} from "../media-understanding/vision-capability.js";
 import {
   DEFAULT_IMAGE_MAX_DIMENSION_PX,
   resolveImageSanitizationLimits,
@@ -810,6 +819,81 @@ describe.skipIf(!liveEnabled)("native vision (live)", () => {
         path.join(outDir, `native-vision-${stamp}.md`),
         renderComparisonMarkdown(report),
       );
+    },
+  );
+
+  it(
+    "moves a model that rejects the image to the described-image route in the same turn",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      // A text-only model that the config declares with image input, as a stale
+      // manifest would: the runner offers the image first and learns otherwise.
+      const textOnlyModel = process.env.KAIJIBOT_VISION_LIVE_TEXT_ONLY_MODEL ?? "glm-5.3";
+      const cfg = buildConfig({
+        apiKey,
+        baseUrl,
+        model: textOnlyModel,
+        chainModel,
+        imageModel: chainModel,
+      });
+      // The learned verdict goes to the temporary run directory, not the real state directory.
+      resetVisionCapabilityCacheForTest(path.join(liveRoot, "vision-capabilities.json"));
+      try {
+        const code = randomCode();
+        mediaStore.saved.length = 0;
+        const turn = await runTurn({
+          cfg,
+          sessionId: "fallback-rejected",
+          prompt: READ_CODE_PROMPT,
+          image: renderTextPng({ lines: [code], scale: 8 }).png,
+          disableTools: false,
+          model: textOnlyModel,
+        });
+        console.log(
+          `[native-vision] fallback turn: ${turnSummary(turn)} ${describeRequests(turn.requests)}`,
+        );
+        // On the wire: the first request offered the image and was refused; every
+        // later request by the session model carried none, and the describer read it.
+        const ownRequests = turn.requests.filter((request) => request.model === textOnlyModel);
+        expect(ownRequests[0], describeRequests(turn.requests)).toMatchObject({
+          imageParts: 1,
+          status: 400,
+        });
+        expect(ownRequests.slice(1).filter((request) => request.imageParts > 0)).toHaveLength(0);
+        expect(
+          turn.requests.filter(
+            (request) => request.imageParts > 0 && request.model !== textOnlyModel,
+          ).length,
+          "requests on the described-image route",
+        ).toBeGreaterThan(0);
+        expect(
+          normalizeLetters(turn.text),
+          "the code was not read on the described-image route",
+        ).toContain(code);
+        expect(getCachedVisionCapability(PROVIDER, textOnlyModel)).toBe(false);
+
+        // The next turn starts on the described-image route: nothing is refused first.
+        const nextCode = randomCode();
+        const next = await runTurn({
+          cfg,
+          sessionId: "fallback-learned",
+          prompt: READ_CODE_PROMPT,
+          image: renderTextPng({ lines: [nextCode], scale: 8 }).png,
+          disableTools: false,
+          model: textOnlyModel,
+        });
+        console.log(
+          `[native-vision] fallback next turn: ${turnSummary(next)} ${describeRequests(next.requests)}`,
+        );
+        const nextOwnRequests = next.requests.filter((request) => request.model === textOnlyModel);
+        expect(nextOwnRequests.length).toBeGreaterThan(0);
+        expect(nextOwnRequests[0], describeRequests(next.requests)).toMatchObject({
+          imageParts: 0,
+        });
+        expect(normalizeLetters(next.text)).toContain(nextCode);
+      } finally {
+        resetVisionCapabilityCacheForTest(null);
+      }
     },
   );
 });

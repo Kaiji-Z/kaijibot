@@ -428,4 +428,50 @@ describe("loadModelCatalog", () => {
 
     __setLiveDiscoveryForTest();
   });
+
+  it("gives text-only entries the image input models.dev records, unless vision discovery is off", async () => {
+    const applyModelsDevImageInput = vi.fn(
+      async (params: { models: Array<{ id: string; input?: string[] }> }) => {
+        for (const entry of params.models) {
+          if (entry.id === "deepseek-v4-flash") {
+            entry.input = ["text", "image"];
+          }
+        }
+        return 1;
+      },
+    );
+    __setLiveDiscoveryForTest(
+      async () =>
+        ({
+          discoverLiveModels: vi.fn().mockResolvedValue({ entries: [], discoveredCount: 0 }),
+          applyModelsDevImageInput,
+        }) as unknown as typeof import("./model-discovery-live.js"),
+    );
+    try {
+      mockPiDiscoveryModels([
+        {
+          id: "deepseek-v4-flash",
+          provider: "deepseek",
+          name: "DeepSeek V4 Flash",
+          input: ["text"],
+        },
+      ]);
+
+      const discovered = await loadModelCatalog({ config: {} as KaijiBotConfig });
+      expect(applyModelsDevImageInput).toHaveBeenCalledTimes(1);
+      expect(discovered[0]?.input).toEqual(["text", "image"]);
+
+      // `agents.defaults.visionDiscovery: false`: the declaration stands. `useCache:
+      // false` rebuilds without touching the import overrides the test installed.
+      applyModelsDevImageInput.mockClear();
+      const declared = await loadModelCatalog({
+        config: { agents: { defaults: { visionDiscovery: false } } } as KaijiBotConfig,
+        useCache: false,
+      });
+      expect(applyModelsDevImageInput).not.toHaveBeenCalled();
+      expect(declared[0]?.input).toEqual(["text"]);
+    } finally {
+      __setLiveDiscoveryForTest();
+    }
+  });
 });

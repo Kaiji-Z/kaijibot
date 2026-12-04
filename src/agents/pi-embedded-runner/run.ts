@@ -9,6 +9,12 @@ import { triggerInternalHook } from "../../hooks/internal-hooks.js";
 import { emitAgentPlanEvent } from "../../infra/agent-events.js";
 import { sleepWithAbort } from "../../infra/backoff.js";
 import { formatErrorMessage } from "../../infra/errors.js";
+import {
+  getCachedVisionCapability,
+  isImageInputUnsupportedError,
+  recordVisionCapability,
+  resolveVisionDiscoveryEnabled,
+} from "../../media-understanding/vision-capability.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import { enqueueCommandInLane } from "../../process/command-queue.js";
 import { normalizeOptionalString } from "../../shared/string-coerce.js";
@@ -274,11 +280,36 @@ export async function runEmbeddedPiAgent(
       }
       let runtimeModel = model;
 
+      // models.dev knows image input for models whose bundled declaration lags
+      // behind. Only a turn that carries images needs the answer, and only a
+      // text-only declaration with nothing learned from real requests leaves
+      // it open.
+      const visionDiscoveryEnabled = resolveVisionDiscoveryEnabled(params.config);
+      let modelsDevInput: readonly string[] | undefined;
+      if (
+        visionDiscoveryEnabled &&
+        (params.images?.length ?? 0) > 0 &&
+        !runtimeModel.input?.includes("image") &&
+        getCachedVisionCapability(provider, modelId) === undefined
+      ) {
+        try {
+          const liveDiscovery = await import("../model-discovery-live.runtime.js");
+          modelsDevInput = await liveDiscovery.resolveModelsDevInputForModel({
+            provider,
+            modelId,
+            agentDir,
+            env: process.env,
+          });
+        } catch {
+          // A hint only: the declared input stands when models.dev is unavailable.
+        }
+      }
       const resolvedRuntimeModel = resolveEffectiveRuntimeModel({
         cfg: params.config,
         provider,
         modelId,
         runtimeModel,
+        modelsDevInput,
       });
       const ctxInfo = resolvedRuntimeModel.ctxInfo;
       let effectiveModel = resolvedRuntimeModel.effectiveModel;
@@ -564,6 +595,7 @@ export async function runEmbeddedPiAgent(
           });
         };
         let authRetryPending = false;
+        let visionFallbackAttempted = false;
         // Hoisted so the retry-limit error path can use the most recent API total.
         let lastTurnTotal: number | undefined;
         while (true) {
@@ -760,12 +792,14 @@ export async function runEmbeddedPiAgent(
             lastAssistant?.stopReason === "error"
               ? lastAssistant.errorMessage?.trim() || formattedAssistantErrorText
               : undefined;
-          const canRestartForLiveSwitch =
+          // Nothing this attempt did stands in the way of running its prompt again.
+          const attemptMadeNoProgress =
             !attempt.didSendViaMessagingTool &&
             !attempt.didSendDeterministicApprovalPrompt &&
             !attempt.lastToolError &&
             attempt.toolMetas.length === 0 &&
             attempt.assistantTexts.length === 0;
+          const canRestartForLiveSwitch = attemptMadeNoProgress;
           if (preflightRecovery?.handled) {
             log.info(
               `[context-overflow-precheck] early recovery route=${preflightRecovery.route} ` +
@@ -1356,6 +1390,54 @@ export async function runEmbeddedPiAgent(
           ) {
             authRetryPending = true;
             continue;
+          }
+          // This attempt sent native image blocks and the model did not answer
+          // with an error: it takes images, whatever a stale declaration says.
+          // The verdict belongs to the model that answered, not to the run's
+          // own model when a mid-run failover switched to another one.
+          const verdictIsAboutRunModel =
+            activeErrorContext.provider === provider && activeErrorContext.model === modelId;
+          if (
+            (attempt.promptImageCount ?? 0) > 0 &&
+            lastAssistant?.stopReason !== "error" &&
+            verdictIsAboutRunModel
+          ) {
+            recordVisionCapability({
+              provider,
+              modelId,
+              supportsImage: true,
+              reason: "runtime-success",
+              cfg: params.config,
+            });
+          }
+          // The failing request carried image blocks and the model answered that
+          // it takes text only: that is a fact about the model, so remember it.
+          if (
+            visionDiscoveryEnabled &&
+            (attempt.promptImageCount ?? 0) > 0 &&
+            verdictIsAboutRunModel &&
+            isImageInputUnsupportedError(lastAssistant?.errorMessage)
+          ) {
+            recordVisionCapability({
+              provider,
+              modelId,
+              supportsImage: false,
+              reason: "runtime-unsupported-error",
+              cfg: params.config,
+            });
+            // Run the prompt again on the described-image route, but only while
+            // the attempt did nothing else, so nothing is done twice.
+            if (!visionFallbackAttempted && attemptMadeNoProgress) {
+              visionFallbackAttempted = true;
+              effectiveModel = {
+                ...effectiveModel,
+                input: effectiveModel.input?.filter((item) => item !== "image"),
+              };
+              log.warn(
+                `[vision-fallback] ${provider}/${modelId} rejected image input; retrying on the described-image route`,
+              );
+              continue;
+            }
           }
           if (imageDimensionError && lastProfileId) {
             const details = [
