@@ -13,6 +13,7 @@ import type {
   OAuthCredentials,
   ProviderAuthInteraction,
 } from "@earendil-works/pi-ai/compat";
+import type { Provider } from "@earendil-works/pi-ai/models";
 import type {
   OAuthAuthInfo,
   OAuthDeviceCodeInfo,

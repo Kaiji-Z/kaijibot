@@ -1,6 +1,7 @@
-import type { OAuthCredentials } from "@earendil-works/pi-ai/compat";
+import type { OAuthCredential } from "@earendil-works/pi-ai/compat";
 import type { Provider } from "@earendil-works/pi-ai/models";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OAuthAuthInfo, OAuthPrompt } from "@earendil-works/pi-ai/oauth";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   getOAuthApiKey,
   getOAuthProvider,
@@ -13,17 +14,21 @@ import {
 
 type ProviderOAuthFlow = NonNullable<Provider["auth"]["oauth"]>;
 
-function credentials(expires: number): OAuthCredentials {
-  return { access: "access", refresh: "refresh", expires };
+function credentials(expires: number): OAuthCredential {
+  return { type: "oauth", access: "access", refresh: "refresh", expires };
 }
+
+type AuthCallback = Mock<(info: OAuthAuthInfo) => void | Promise<void>>;
+type PromptCallback = Mock<(prompt: OAuthPrompt) => Promise<string>>;
 
 /** Callbacks of a client that can only show a link and ask for a text. */
 function basicCallbacks(
-  overrides: Partial<OAuthLoginCallbacks> = {},
-): OAuthLoginCallbacks & { onAuth: ReturnType<typeof vi.fn>; onPrompt: ReturnType<typeof vi.fn> } {
+  // The two mocks stay mocks: a spread of the full type could replace them.
+  overrides: Partial<Omit<OAuthLoginCallbacks, "onAuth" | "onPrompt">> = {},
+): OAuthLoginCallbacks & { onAuth: AuthCallback; onPrompt: PromptCallback } {
   return {
-    onAuth: vi.fn(),
-    onPrompt: vi.fn(async () => ""),
+    onAuth: vi.fn<(info: OAuthAuthInfo) => void | Promise<void>>(),
+    onPrompt: vi.fn<(prompt: OAuthPrompt) => Promise<string>>(async () => ""),
     ...overrides,
   };
 }
@@ -170,13 +175,14 @@ describe("oauthProviderFromFlow", () => {
           instructions: "Open this",
         });
         return {
+          type: "oauth",
           access: await interaction.prompt({ type: "text", message: "Paste the code" }),
           refresh: "r",
           expires: 0,
         };
       }),
     );
-    const callbacks = basicCallbacks({ onPrompt: vi.fn(async () => "pasted-code") });
+    const callbacks = basicCallbacks();
 
     await provider.login(callbacks);
 

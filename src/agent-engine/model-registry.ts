@@ -18,6 +18,7 @@ import {
 } from "@earendil-works/pi-ai/compat";
 import type {
   Api,
+  ApiStreamSimpleFunction,
   AssistantMessageEventStream,
   Context,
   Model,
@@ -846,7 +847,7 @@ export class ModelRegistry implements ModelRegistryLike {
       const streamSimple = config.streamSimple;
       // pi-ai hands a registered provider a transcript; `streamSimple` keeps
       // receiving the Context its type promises.
-      const stream: NonNullable<ProviderConfigInput["streamSimple"]> = (model, context, options) =>
+      const stream: ApiStreamSimpleFunction = (model, context, options) =>
         streamSimple(model, toProviderContext(context), options);
       registerApiProvider(
         {
