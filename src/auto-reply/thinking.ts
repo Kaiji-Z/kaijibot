@@ -63,10 +63,34 @@ export function supportsXHighThinking(provider?: string | null, model?: string |
   return getSupportedThinkingLevelsForModel(provider, model).includes("xhigh");
 }
 
+type OfferedThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+
+/**
+ * A pi-ai thinking level in the level set offered here. pi-ai 1.7 has "max" above
+ * "xhigh", and its catalog names the top effort of many models "max". This set has
+ * one top level, so "max" is offered as "xhigh"; the loop clamps a request for it
+ * back to the level the model names.
+ */
+function toOfferedThinkingLevel(level: string): OfferedThinkingLevel | undefined {
+  switch (level) {
+    case "xhigh":
+    case "max":
+      return "xhigh";
+    case "off":
+    case "minimal":
+    case "low":
+    case "medium":
+    case "high":
+      return level;
+    default:
+      return undefined;
+  }
+}
+
 export function getSupportedThinkingLevelsForModel(
   provider?: string | null,
   model?: string | null,
-): Array<"off" | "minimal" | "low" | "medium" | "high" | "xhigh"> {
+): OfferedThinkingLevel[] {
   const modelKey = normalizeOptionalLowercaseString(model);
   if (!modelKey) {
     return ["off", "minimal", "low", "medium", "high"];
@@ -97,11 +121,13 @@ export function getSupportedThinkingLevelsForModel(
   try {
     const piModel = getModel(providerKey as never, modelKey as never);
     if (piModel) {
-      // pi-ai 1.7 has "max" next to "xhigh"; our level set keeps only "xhigh".
-      return getSupportedThinkingLevels(piModel).filter(
-        (level): level is "off" | "minimal" | "low" | "medium" | "high" | "xhigh" =>
-          level !== "max",
-      );
+      return [
+        ...new Set(
+          getSupportedThinkingLevels(piModel)
+            .map(toOfferedThinkingLevel)
+            .filter((level): level is OfferedThinkingLevel => level !== undefined),
+        ),
+      ];
     }
   } catch {
     // Model not in pi-ai registry — use default

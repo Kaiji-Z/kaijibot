@@ -14,6 +14,21 @@ describe("getSupportedThinkingLevelsForModel", () => {
     expect(levels).toContain("xhigh");
   });
 
+  it("offers the top effort as xhigh when pi-ai names it max", () => {
+    // pi-ai's catalog names the top effort of this model "max"; this level set has
+    // one top level.
+    const levels = getSupportedThinkingLevelsForModel("anthropic", "claude-opus-4-6");
+    expect(levels).toContain("xhigh");
+    expect(levels).not.toContain("max");
+    expect(supportsXHighThinking("anthropic", "claude-opus-4-6")).toBe(true);
+  });
+
+  it("lists xhigh once for a model whose top efforts are xhigh and max", () => {
+    const levels = getSupportedThinkingLevelsForModel("anthropic", "claude-opus-4-7");
+    expect(levels.filter((level) => level === "xhigh")).toHaveLength(1);
+    expect(levels).not.toContain("max");
+  });
+
   it("returns default levels for unknown provider/model", () => {
     const levels = getSupportedThinkingLevelsForModel("unknown-provider", "unknown-model");
     expect(levels).not.toContain("xhigh");
