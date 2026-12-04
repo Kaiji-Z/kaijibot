@@ -143,6 +143,11 @@ function hasMissingApiKeyAllowance(params: {
  * so the prepared model asks for it OpenAI-style: the effort alone, thinking
  * left to the API's default of on. The agent loop keeps the model as resolved
  * and clamps its requests instead.
+ *
+ * The token cap stays in `max_completion_tokens`: these calls run with thinking
+ * on, and the zai API counts the reasoning against `max_tokens` but not against
+ * `max_completion_tokens`. Which of the two pi-ai sends is its own detection
+ * (1.7 picks `max_tokens` for zai), so the prepared model names the field.
  */
 export function forBackgroundCompletion(model: Model<Api>): Model<Api> {
   if (resolveForcedThinkingOffEffort(model) === undefined) {
@@ -152,7 +157,12 @@ export function forBackgroundCompletion(model: Model<Api>): Model<Api> {
   const compat = model.compat as OpenAICompletionsCompat | undefined;
   return {
     ...model,
-    compat: { ...compat, thinkingFormat: "openai", supportsReasoningEffort: true },
+    compat: {
+      ...compat,
+      thinkingFormat: "openai",
+      supportsReasoningEffort: true,
+      maxTokensField: "max_completion_tokens",
+    },
   };
 }
 
