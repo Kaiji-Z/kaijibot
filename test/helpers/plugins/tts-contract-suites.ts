@@ -24,10 +24,10 @@ vi.mock("@earendil-works/pi-ai/compat", async () => {
   };
 });
 
-vi.mock("@earendil-works/pi-ai/oauth", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-ai/oauth")>(
-    "@earendil-works/pi-ai/oauth",
-  );
+vi.mock("../../../src/agent-engine/oauth-providers.js", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../../src/agent-engine/oauth-providers.js")
+  >("../../../src/agent-engine/oauth-providers.js");
   return {
     ...actual,
     getOAuthProviders: () => [],

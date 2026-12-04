@@ -8,7 +8,11 @@ import type {
   Tool,
   Usage,
 } from "@earendil-works/pi-ai/compat";
-import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai/compat";
+import {
+  createAssistantMessageEventStream,
+  streamSimple,
+  type JsonObject,
+} from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import { formatErrorMessage } from "kaijibot/plugin-sdk/error-runtime";
 import type {
@@ -533,7 +537,7 @@ export function buildAssistantMessage(
         type: "toolCall",
         id: `ollama_call_${randomUUID()}`,
         name: toolCall.function.name,
-        arguments: toolCall.function.arguments,
+        arguments: toolCall.function.arguments as JsonObject,
       });
     }
   }

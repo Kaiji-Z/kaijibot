@@ -1,5 +1,4 @@
 import {
-  clearApiProviders,
   createAssistantMessageEventStream,
   getApiProvider,
   registerBuiltInApiProviders,
@@ -11,7 +10,7 @@ import { ensureCustomApiRegistered, getCustomApiRegistrySourceId } from "./custo
 describe("ensureCustomApiRegistered", () => {
   afterEach(() => {
     unregisterApiProviders(getCustomApiRegistrySourceId("test-custom-api"));
-    clearApiProviders();
+    resetApiProviders();
     registerBuiltInApiProviders();
   });
 

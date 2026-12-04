@@ -135,7 +135,7 @@ function mergeProviderAttributionHeaders(
   model: Model<Api>,
   settingsManager: Pick<SettingsManager, "getEnableInstallTelemetry">,
   sessionId: string | undefined,
-  ...headerSources: Array<Record<string, string> | undefined>
+  ...headerSources: Array<Record<string, string | null> | undefined>
 ): Record<string, string> | undefined {
   const merged: Record<string, string> = {
     ...getSessionHeaders(model, sessionId),
@@ -143,7 +143,12 @@ function mergeProviderAttributionHeaders(
   };
   for (const headers of headerSources) {
     if (headers) {
-      Object.assign(merged, headers);
+      // pi-ai request headers may hold `null`, which drops the header
+      for (const [key, value] of Object.entries(headers)) {
+        if (typeof value === "string") {
+          merged[key] = value;
+        }
+      }
     }
   }
   return Object.keys(merged).length > 0 ? merged : undefined;

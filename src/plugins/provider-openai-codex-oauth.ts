@@ -1,4 +1,4 @@
-import { loginOpenAICodex, type OAuthCredentials } from "@earendil-works/pi-ai/oauth";
+import { getOAuthProvider, type OAuthCredentials } from "../agent-engine/oauth-providers.js";
 import { ensureGlobalUndiciEnvProxyDispatcher } from "../infra/net/undici-global-dispatcher.js";
 import type { RuntimeEnv } from "../runtime.js";
 import type { WizardPrompter } from "../wizard/prompts.js";
@@ -58,7 +58,13 @@ export async function loginOpenAICodexOAuth(params: {
       manualPromptMessage: manualInputPromptMessage,
     });
 
-    const creds = await loginOpenAICodex({
+    const provider = getOAuthProvider("openai-codex");
+    if (!provider) {
+      throw new Error(
+        "OpenAI Codex OAuth login is unavailable: pi-ai ships no openai-codex OAuth flow.",
+      );
+    }
+    const creds = await provider.login({
       onAuth: baseOnAuth,
       onPrompt,
       onManualCodeInput: isRemote

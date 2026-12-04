@@ -126,7 +126,7 @@ function mapThinkingLevelToEffort(
 }
 
 function clampReasoningLevel(level: ThinkingLevel): "minimal" | "low" | "medium" | "high" {
-  return level === "xhigh" ? "high" : level;
+  return level === "xhigh" || level === "max" ? "high" : level;
 }
 
 function adjustMaxTokensForThinking(params: {

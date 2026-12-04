@@ -1,4 +1,9 @@
-import type { Api, Model, OpenAICompletionsCompat, ThinkingLevel } from "@earendil-works/pi-ai/compat";
+import type {
+  Api,
+  Model,
+  OpenAICompletionsCompat,
+  ThinkingLevel,
+} from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../agent-engine/types.js";
 import { detectOpenAICompletionsCompat } from "./openai-completions-compat.js";
 

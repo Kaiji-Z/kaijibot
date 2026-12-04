@@ -32,13 +32,12 @@ const providerRuntimeContractModules = vi.hoisted(() => ({
   zaiIndexModuleId: "../../../extensions/zai/index.ts",
 }));
 
-vi.mock("@earendil-works/pi-ai/oauth", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-ai/oauth")>(
-    "@earendil-works/pi-ai/oauth",
-  );
+vi.mock("../../../src/agent-engine/oauth-providers.js", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../../src/agent-engine/oauth-providers.js")
+  >("../../../src/agent-engine/oauth-providers.js");
   return {
     ...actual,
-    refreshOpenAICodexToken: refreshOpenAICodexTokenMock,
     getOAuthProviders: getOAuthProvidersMock,
   };
 });

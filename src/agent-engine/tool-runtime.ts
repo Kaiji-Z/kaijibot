@@ -7,7 +7,7 @@
  * Copyright Mario Zechner, https://github.com/earendil-works/pi).
  */
 
-import { validateToolArguments } from "@earendil-works/pi-ai/compat";
+import { validateToolArguments, type JsonValue } from "@earendil-works/pi-ai/compat";
 import type {
   AgentContext,
   AgentEvent,
@@ -253,7 +253,8 @@ function createToolResultMessage(finalized: FinalizedToolCall): TimedToolResultM
     toolCallId: finalized.toolCall.id,
     toolName: finalized.toolCall.name,
     content: finalized.result.content,
-    details: finalized.result.details,
+    // pi-ai 1.7 types the details as JSON; a tool may still attach anything, as before
+    details: finalized.result.details as JsonValue | undefined,
     isError: finalized.isError,
     timestamp: Date.now(),
     ...(durationMs === undefined ? {} : { timing: { durationMs } }),

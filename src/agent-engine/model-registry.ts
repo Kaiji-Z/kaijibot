@@ -21,11 +21,9 @@ import type {
   AssistantMessageEventStream,
   Context,
   Model,
-  OAuthProviderInterface,
   OpenAICompletionsCompat,
   SimpleStreamOptions,
 } from "@earendil-works/pi-ai/compat";
-import { registerOAuthProvider, resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import type { AuthStatus, AuthStorageLike } from "./auth-storage.js";
 import {
   type ModelInputKind,
@@ -34,6 +32,11 @@ import {
   stripJsonComments,
   validateModelsConfigJson,
 } from "./model-registry-schema.js";
+import {
+  registerOAuthProvider,
+  resetOAuthProviders,
+  type OAuthProviderInterface,
+} from "./oauth-providers.js";
 import { getAgentDir, normalizePath } from "./paths.js";
 import {
   clearConfigValueCache,

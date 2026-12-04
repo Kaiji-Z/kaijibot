@@ -150,7 +150,7 @@ type ResolveProviderRequestPolicyConfigParams = {
   discoveredHeaders?: Record<string, string>;
   providerHeaders?: Record<string, string>;
   modelHeaders?: Record<string, string>;
-  callerHeaders?: Record<string, string>;
+  callerHeaders?: Record<string, string | null>;
   precedence?: ProviderRequestHeaderPrecedence;
   authHeader?: boolean;
   compat?: {
@@ -606,8 +606,11 @@ export function resolveProviderRequestPolicyConfig(
   );
   const unprotectedCallerHeaders = params.callerHeaders
     ? Object.fromEntries(
+        // pi-ai request headers may hold `null`, which drops the header
         Object.entries(params.callerHeaders).filter(
-          ([key]) => !protectedAttributionKeys.has(normalizeLowercaseStringOrEmpty(key)),
+          (entry): entry is [string, string] =>
+            typeof entry[1] === "string" &&
+            !protectedAttributionKeys.has(normalizeLowercaseStringOrEmpty(entry[0])),
         ),
       )
     : undefined;

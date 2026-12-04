@@ -97,7 +97,11 @@ export function getSupportedThinkingLevelsForModel(
   try {
     const piModel = getModel(providerKey as never, modelKey as never);
     if (piModel) {
-      return getSupportedThinkingLevels(piModel);
+      // pi-ai 1.7 has "max" next to "xhigh"; our level set keeps only "xhigh".
+      return getSupportedThinkingLevels(piModel).filter(
+        (level): level is "off" | "minimal" | "low" | "medium" | "high" | "xhigh" =>
+          level !== "max",
+      );
     }
   } catch {
     // Model not in pi-ai registry — use default

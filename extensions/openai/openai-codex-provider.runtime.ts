@@ -1,19 +1,51 @@
-import {
-  getOAuthApiKey as getOAuthApiKeyFromPi,
-  refreshOpenAICodexToken as refreshOpenAICodexTokenFromPi,
-} from "@earendil-works/pi-ai/oauth";
+import type { Provider } from "@earendil-works/pi-ai/models";
+import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { ensureGlobalUndiciEnvProxyDispatcher } from "kaijibot/plugin-sdk/runtime-env";
 
-export async function getOAuthApiKey(
-  ...args: Parameters<typeof getOAuthApiKeyFromPi>
-): Promise<Awaited<ReturnType<typeof getOAuthApiKeyFromPi>>> {
-  ensureGlobalUndiciEnvProxyDispatcher();
-  return await getOAuthApiKeyFromPi(...args);
+const PROVIDER_ID = "openai-codex";
+
+/** pi-ai bounds its own refresh the same way. */
+const OAUTH_REFRESH_TIMEOUT_MS = 15_000;
+
+/**
+ * pi-ai keeps the Codex OAuth flow on its `openai-codex` provider definition
+ * (`auth.oauth`) instead of exporting it from the package root.
+ */
+function resolveOpenAICodexOAuthFlow(): Provider["auth"]["oauth"] | undefined {
+  const provider = builtinProviders().find((candidate) => candidate.id === PROVIDER_ID);
+  return provider?.auth.oauth;
 }
 
-export async function refreshOpenAICodexToken(
-  ...args: Parameters<typeof refreshOpenAICodexTokenFromPi>
-): Promise<Awaited<ReturnType<typeof refreshOpenAICodexTokenFromPi>>> {
+/**
+ * Nothing in this build resolves Codex credentials this way; the wrapper keeps
+ * its shape for the provider runtime.
+ */
+export async function getOAuthApiKey(
+  provider: string,
+  creds: Record<string, unknown>,
+): Promise<string | undefined> {
+  void provider;
+  void creds;
+  throw new Error(
+    "OpenAI Codex OAuth key lookup is unavailable in this build. Refresh the credential instead.",
+  );
+}
+
+/**
+ * Exchange a Codex refresh token. The flow reads only the refresh token; the
+ * access token and expiry are placeholders its credential signature asks for.
+ * A failed exchange throws the flow's own error.
+ */
+export async function refreshOpenAICodexToken(refreshToken: string) {
   ensureGlobalUndiciEnvProxyDispatcher();
-  return await refreshOpenAICodexTokenFromPi(...args);
+  const flow = resolveOpenAICodexOAuthFlow();
+  if (!flow) {
+    throw new Error(
+      "OpenAI Codex OAuth refresh is unavailable: pi-ai ships no openai-codex OAuth flow.",
+    );
+  }
+  return await flow.refresh(
+    { type: "oauth", access: "", refresh: refreshToken, expires: 0 },
+    AbortSignal.timeout(OAUTH_REFRESH_TIMEOUT_MS),
+  );
 }

@@ -15,15 +15,17 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { findEnvKeys, getEnvApiKey } from "@earendil-works/pi-ai/compat";
-import type {
-  OAuthCredentials,
-  OAuthLoginCallbacks,
-  OAuthProviderId,
-  OAuthProviderInterface,
-} from "@earendil-works/pi-ai/compat";
-import { getOAuthApiKey, getOAuthProvider, getOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import { replaceFileContentSync } from "./atomic-file.js";
 import { acquireFileLock, acquireFileLockSyncWithRetry } from "./file-lock.js";
+import {
+  getOAuthApiKey,
+  getOAuthProvider,
+  getOAuthProviders,
+  type OAuthCredentials,
+  type OAuthLoginCallbacks,
+  type OAuthProviderId,
+  type OAuthProviderInterface,
+} from "./oauth-providers.js";
 import { getAgentDir, normalizePath } from "./paths.js";
 import { resolveConfigValue } from "./resolve-config-value.js";
 

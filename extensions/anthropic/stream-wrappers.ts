@@ -42,10 +42,18 @@ function parseHeaderList(value: unknown): string[] {
 }
 
 function mergeAnthropicBetaHeader(
-  headers: Record<string, string> | undefined,
+  // pi-ai request headers may hold `null`, which drops the header
+  headers: Record<string, string | null> | undefined,
   betas: string[],
 ): Record<string, string> {
-  const merged = { ...headers };
+  const merged: Record<string, string> = {};
+  if (headers) {
+    for (const [key, value] of Object.entries(headers)) {
+      if (typeof value === "string") {
+        merged[key] = value;
+      }
+    }
+  }
   const existingKey = Object.keys(merged).find(
     (key) => normalizeLowercaseStringOrEmpty(key) === "anthropic-beta",
   );

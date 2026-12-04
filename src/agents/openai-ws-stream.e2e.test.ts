@@ -183,7 +183,9 @@ describe("OpenAI WebSocket e2e", () => {
     vi.resetModules();
     vi.doMock("@earendil-works/pi-ai/compat", async () => {
       const actual =
-        await vi.importActual<typeof import("@earendil-works/pi-ai/compat")>("@earendil-works/pi-ai");
+        await vi.importActual<typeof import("@earendil-works/pi-ai/compat")>(
+          "@earendil-works/pi-ai",
+        );
       return {
         ...actual,
         createAssistantMessageEventStream: actual.createAssistantMessageEventStream,

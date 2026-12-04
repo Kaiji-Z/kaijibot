@@ -227,9 +227,9 @@ export async function loadCompactHooksHarness(): Promise<{
     };
   });
 
-  vi.doMock("@earendil-works/pi-ai/oauth", async () => {
-    const actual = await vi.importActual<typeof import("@earendil-works/pi-ai/oauth")>(
-      "@earendil-works/pi-ai/oauth",
+  vi.doMock("../../agent-engine/oauth-providers.js", async () => {
+    const actual = await vi.importActual<typeof import("../../agent-engine/oauth-providers.js")>(
+      "../../agent-engine/oauth-providers.js",
     );
     return {
       ...actual,

@@ -1,4 +1,8 @@
-import type { AssistantMessage, ToolResultMessage, UserMessage } from "@earendil-works/pi-ai/compat";
+import type {
+  AssistantMessage,
+  ToolResultMessage,
+  UserMessage,
+} from "@earendil-works/pi-ai/compat";
 import type { AgentMessage } from "../../agent-engine/types.js";
 import { ZERO_USAGE_FIXTURE } from "./usage-fixtures.js";
 

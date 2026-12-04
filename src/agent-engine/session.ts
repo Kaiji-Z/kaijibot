@@ -784,7 +784,9 @@ export function createEngineSession(options: EngineSessionOptions): EngineSessio
   const hasThinkingEntry = options.sessionManager
     .getBranch()
     .some((entry) => entry.type === "thinking_level_change");
-  const thinkingLevel = clampThinkingLevel(options.model, options.thinkingLevel);
+  // pi-ai 1.7 has "max" next to "xhigh"; this loop's level set keeps "xhigh"
+  const clampedThinkingLevel = clampThinkingLevel(options.model, options.thinkingLevel);
+  const thinkingLevel = clampedThinkingLevel === "max" ? "xhigh" : clampedThinkingLevel;
   const session = new EngineSession({ ...options, thinkingLevel });
   if (hasExistingSession) {
     session.agent.state.messages = existing.messages;

@@ -2,8 +2,8 @@ import {
   getOAuthApiKey,
   getOAuthProviders,
   type OAuthCredentials,
-  type OAuthProvider,
-} from "@earendil-works/pi-ai/oauth";
+  type OAuthProviderId,
+} from "../../agent-engine/oauth-providers.js";
 import { loadConfig, type KaijiBotConfig } from "../../config/config.js";
 import { coerceSecretRef } from "../../config/types.secrets.js";
 import { formatErrorMessage } from "../../infra/errors.js";
@@ -33,32 +33,14 @@ import {
 } from "./store.js";
 import type { AuthProfileStore, OAuthCredential } from "./types.js";
 
-function listOAuthProviderIds(): string[] {
-  if (typeof getOAuthProviders !== "function") {
-    return [];
-  }
-  const providers = getOAuthProviders();
-  if (!Array.isArray(providers)) {
-    return [];
-  }
-  return providers
-    .map((provider) =>
-      provider &&
-      typeof provider === "object" &&
-      "id" in provider &&
-      typeof provider.id === "string"
-        ? provider.id
-        : undefined,
-    )
-    .filter((providerId): providerId is string => typeof providerId === "string");
-}
+/**
+ * The providers with an OAuth flow: the ones pi-ai ships (anthropic, Codex, …) and
+ * whatever a plugin registered. Read when asked for, not at import.
+ */
+const isOAuthProvider = (provider: string): provider is OAuthProviderId =>
+  getOAuthProviders().some((candidate) => candidate.id === provider);
 
-const OAUTH_PROVIDER_IDS = new Set<string>(listOAuthProviderIds());
-
-const isOAuthProvider = (provider: string): provider is OAuthProvider =>
-  OAUTH_PROVIDER_IDS.has(provider);
-
-const resolveOAuthProvider = (provider: string): OAuthProvider | null =>
+const resolveOAuthProvider = (provider: string): OAuthProviderId | null =>
   isOAuthProvider(provider) ? provider : null;
 
 /** Bearer-token auth modes that are interchangeable (oauth tokens and raw tokens). */
@@ -318,9 +300,6 @@ async function refreshOAuthTokenWithLock(params: {
         : await (async () => {
             const oauthProvider = resolveOAuthProvider(cred.provider);
             if (!oauthProvider) {
-              return null;
-            }
-            if (typeof getOAuthApiKey !== "function") {
               return null;
             }
             return await getOAuthApiKey(oauthProvider, oauthCreds);

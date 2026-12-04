@@ -15,7 +15,7 @@ describeLive("gemini live switch", () => {
   for (const modelId of googleModels) {
     it(`handles unsigned tool calls from Antigravity when switching to ${modelId}`, async () => {
       const now = Date.now();
-      const model = getModel("google", modelId);
+      const model = getModel("google", modelId as never);
 
       const res = await completeSimple(
         model,

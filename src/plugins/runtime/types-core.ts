@@ -122,12 +122,16 @@ export type PluginRuntimeCore = {
   modelAuth: {
     /** Resolve auth for a model. Only provider/model and optional cfg are used. */
     getApiKeyForModel: (params: {
-      model: import("@earendil-works/pi-ai/compat").Model<import("@earendil-works/pi-ai/compat").Api>;
+      model: import("@earendil-works/pi-ai/compat").Model<
+        import("@earendil-works/pi-ai/compat").Api
+      >;
       cfg?: import("../../config/config.js").KaijiBotConfig;
     }) => Promise<import("../../agents/model-auth.js").ResolvedProviderAuth>;
     /** Resolve request-ready auth for a model, including provider runtime exchanges. */
     getRuntimeAuthForModel: (params: {
-      model: import("@earendil-works/pi-ai/compat").Model<import("@earendil-works/pi-ai/compat").Api>;
+      model: import("@earendil-works/pi-ai/compat").Model<
+        import("@earendil-works/pi-ai/compat").Api
+      >;
       cfg?: import("../../config/config.js").KaijiBotConfig;
       workspaceDir?: string;
     }) => Promise<import("./model-auth-types.js").ResolvedProviderRuntimeAuth>;

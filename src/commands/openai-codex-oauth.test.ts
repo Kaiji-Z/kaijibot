@@ -8,13 +8,13 @@ const mocks = vi.hoisted(() => ({
   formatOpenAIOAuthTlsPreflightFix: vi.fn(),
 }));
 
-vi.mock("@earendil-works/pi-ai/oauth", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-ai/oauth")>(
-    "@earendil-works/pi-ai/oauth",
+vi.mock("../../agent-engine/oauth-providers.js", async () => {
+  const actual = await vi.importActual<typeof import("../../agent-engine/oauth-providers.js")>(
+    "../../agent-engine/oauth-providers.js",
   );
   return {
     ...actual,
-    loginOpenAICodex: mocks.loginOpenAICodex,
+    getOAuthProvider: () => ({ login: mocks.loginOpenAICodex }),
   };
 });
 

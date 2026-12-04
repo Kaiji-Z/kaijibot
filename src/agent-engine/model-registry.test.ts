@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { getModels, resetApiProviders } from "@earendil-works/pi-ai/compat";
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
-import { resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthStorage, type AuthStorageData } from "./auth-storage.js";
 import { clearApiKeyCache, ModelRegistry } from "./model-registry.js";
+import { resetOAuthProviders } from "./oauth-providers.js";
 
 const KEY_VAR = "KAIJIBOT_REGISTRY_UNIT_KEY";
 const UNSET_VAR = "KAIJIBOT_REGISTRY_UNIT_UNSET";

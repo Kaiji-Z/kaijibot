@@ -1,4 +1,5 @@
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/compat";
+import type { JsonObject } from "@earendil-works/pi-ai/compat";
 import type { ToolCall } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import { EngineAgent } from "./agent.js";
@@ -15,7 +16,7 @@ import {
 import type { AgentEvent, AgentMessage, AgentTool } from "./types.js";
 
 const userMessage = (text: string): AgentMessage => ({ role: "user", content: text, timestamp: 1 });
-const toolCall = (id: string, name: string, args: Record<string, unknown> = {}): ToolCall => ({
+const toolCall = (id: string, name: string, args: JsonObject = {}): ToolCall => ({
   type: "toolCall",
   id,
   name,

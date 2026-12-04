@@ -1,4 +1,8 @@
-import { createAssistantMessageEventStream, type Context, type Model } from "@earendil-works/pi-ai/compat";
+import {
+  createAssistantMessageEventStream,
+  type Context,
+  type Model,
+} from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import type { StreamFn } from "../../../agent-engine/types.js";
 import { wrapStreamFnHandleSensitiveStopReason } from "./attempt.stop-reason-recovery.js";

@@ -27,12 +27,17 @@ export function sanitizeTransportPayloadText(text: string): string {
 }
 
 export function mergeTransportHeaders(
-  ...headerSources: Array<Record<string, string> | undefined>
+  // pi-ai request headers may hold `null`, which drops the header
+  ...headerSources: Array<Record<string, string | null> | undefined>
 ): Record<string, string> | undefined {
   const merged: Record<string, string> = {};
   for (const headers of headerSources) {
     if (headers) {
-      Object.assign(merged, headers);
+      for (const [key, value] of Object.entries(headers)) {
+        if (typeof value === "string") {
+          merged[key] = value;
+        }
+      }
     }
   }
   return Object.keys(merged).length > 0 ? merged : undefined;

@@ -5,7 +5,7 @@ import type { KaijiBotConfig } from "../../config/config.js";
 import { applyExtraParamsToAgent } from "./extra-params.js";
 
 export type ExtraParamsCapture<TPayload extends Record<string, unknown>> = {
-  headers?: Record<string, string>;
+  headers?: Record<string, string | null>;
   options?: SimpleStreamOptions;
   payload: TPayload;
 };

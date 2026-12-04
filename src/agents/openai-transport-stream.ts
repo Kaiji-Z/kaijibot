@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { convertMessages } from "@earendil-works/pi-ai/api/openai-completions";
 import {
   calculateCost,
   createAssistantMessageEventStream,
   getEnvApiKey,
+  normalizeContext,
   parseStreamingJson,
   type Api,
   type Context,
   type Model,
 } from "@earendil-works/pi-ai/compat";
-import { convertMessages } from "@earendil-works/pi-ai/openai-completions";
 import OpenAI, { AzureOpenAI } from "openai";
 import type { ChatCompletionChunk } from "openai/resources/chat/completions.js";
 import type {
@@ -573,7 +574,7 @@ function mapResponsesStopReason(status: string | undefined): string {
 function buildOpenAIClientHeaders(
   model: Model<Api>,
   context: Context,
-  optionHeaders?: Record<string, string>,
+  optionHeaders?: Record<string, string | null>,
   turnHeaders?: Record<string, string>,
 ): Record<string, string> {
   const headers = { ...model.headers };
@@ -587,7 +588,12 @@ function buildOpenAIClientHeaders(
     );
   }
   if (optionHeaders) {
-    Object.assign(headers, optionHeaders);
+    // pi-ai request headers may hold `null`, which drops the header
+    for (const [key, value] of Object.entries(optionHeaders)) {
+      if (typeof value === "string") {
+        headers[key] = value;
+      }
+    }
   }
   if (turnHeaders) {
     Object.assign(headers, turnHeaders);
@@ -622,7 +628,7 @@ function createOpenAIResponsesClient(
   model: Model<Api>,
   context: Context,
   apiKey: string,
-  optionHeaders?: Record<string, string>,
+  optionHeaders?: Record<string, string | null>,
   turnHeaders?: Record<string, string>,
 ) {
   return new OpenAI({
@@ -889,7 +895,7 @@ function createAzureOpenAIClient(
   model: Model<Api>,
   context: Context,
   apiKey: string,
-  optionHeaders?: Record<string, string>,
+  optionHeaders?: Record<string, string | null>,
   turnHeaders?: Record<string, string>,
 ) {
   return new AzureOpenAI({
@@ -927,7 +933,7 @@ function createOpenAICompletionsClient(
   model: Model<Api>,
   context: Context,
   apiKey: string,
-  optionHeaders?: Record<string, string>,
+  optionHeaders?: Record<string, string | null>,
 ) {
   return new OpenAI({
     apiKey,
@@ -1277,7 +1283,11 @@ export function buildOpenAICompletionsParams(
         systemPrompt: stripSystemPromptCacheBoundary(context.systemPrompt),
       }
     : context;
-  const messages = convertMessages(model as never, completionsContext, compat as never);
+  const messages = convertMessages(
+    model as never,
+    normalizeContext(completionsContext),
+    compat as never,
+  );
   const params: Record<string, unknown> = {
     model: model.id,
     messages: compat.requiresStringContent

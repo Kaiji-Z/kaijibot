@@ -1,5 +1,10 @@
 import { AnthropicVertex } from "@anthropic-ai/vertex-sdk";
-import { streamAnthropic, type AnthropicOptions, type Model } from "@earendil-works/pi-ai/compat";
+import {
+  normalizeContext,
+  streamAnthropic,
+  type AnthropicOptions,
+  type Model,
+} from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../agent-engine/types.js";
 // [fork-removed] anthropic-vertex.js removed — inlined env-based helpers
 function resolveAnthropicVertexProjectId(env: NodeJS.ProcessEnv = process.env): string | undefined {
@@ -156,7 +161,7 @@ export function createAnthropicVertexStreamFn(
       opts.thinkingEnabled = false;
     }
 
-    return streamAnthropic(transportModel, context, opts);
+    return streamAnthropic(transportModel, normalizeContext(context), opts);
   };
 }
 
