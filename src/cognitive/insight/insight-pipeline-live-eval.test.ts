@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, it, expect } from "vitest";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { resolveConfigDir } from "../../utils.js";

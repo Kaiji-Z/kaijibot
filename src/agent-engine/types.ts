@@ -12,7 +12,7 @@
  * 3. The transcript message, `AgentMessage`: an LLM message or one of the
  *    session-level messages below — the same union pi-agent-core had.
  *
- * Message types come from `@earendil-works/pi-ai`, which stays: it is the
+ * Message types come from `@earendil-works/pi-ai/compat`, which stays: it is the
  * transport layer, not the loop. Nothing in this file comes from the
  * loop-layer packages pi-agent-core and pi-coding-agent.
  */
@@ -32,7 +32,7 @@ import type {
   Transport,
   UserMessage,
   streamSimple,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import type { Static, TSchema } from "typebox";
 import type {
   BashExecutionMessage,

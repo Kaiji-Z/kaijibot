@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { fetchWithSsrFGuard } from "../infra/net/fetch-guard.js";
 import { maybeCreateHeaderCapturingFetch } from "./provider-fetch-wrapper.js";
 import {

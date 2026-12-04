@@ -1,4 +1,4 @@
-import type { AssistantMessage, Context, Model, TextContent } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Context, Model, TextContent } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { runAgentLoop } from "./loop.js";

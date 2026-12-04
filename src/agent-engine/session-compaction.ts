@@ -12,7 +12,7 @@
  * emits it and never throws, a requested one rejects.
  */
 
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import type { EngineAgent } from "./agent.js";
 import {
   compact,

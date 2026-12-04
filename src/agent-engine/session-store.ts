@@ -29,7 +29,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
+import type { ImageContent, TextContent } from "@earendil-works/pi-ai/compat";
 import { normalizePath, resolvePath } from "./paths.js";
 import {
   CURRENT_SESSION_VERSION,

@@ -1,4 +1,4 @@
-import type { Context, Model, SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { Context, Model, SimpleStreamOptions } from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../../agent-engine/types.js";
 import type { ThinkLevel } from "../../auto-reply/thinking.shared.js";
 import type { KaijiBotConfig } from "../../config/config.js";

@@ -1,4 +1,4 @@
-import type { AssistantMessage, UserMessage, Usage } from "@earendil-works/pi-ai";
+import type { AssistantMessage, UserMessage, Usage } from "@earendil-works/pi-ai/compat";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentMessage } from "../agent-engine/types.js";
 import {

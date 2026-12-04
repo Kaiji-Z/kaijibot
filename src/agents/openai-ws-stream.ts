@@ -4,8 +4,8 @@ import type {
   AssistantMessageEvent,
   AssistantMessageEventStream,
   StopReason,
-} from "@earendil-works/pi-ai";
-import * as piAi from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
+import * as piAi from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../agent-engine/types.js";
 /**
  * OpenAI WebSocket StreamFn Integration

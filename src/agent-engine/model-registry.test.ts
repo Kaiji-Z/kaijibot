@@ -7,8 +7,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { getModels, resetApiProviders } from "@earendil-works/pi-ai";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import { getModels, resetApiProviders } from "@earendil-works/pi-ai/compat";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthStorage, type AuthStorageData } from "./auth-storage.js";

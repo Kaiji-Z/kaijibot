@@ -1,4 +1,4 @@
-import type { Model } from "@earendil-works/pi-ai";
+import type { Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import { runExtraParamsCase } from "./extra-params.test-support.js";
 

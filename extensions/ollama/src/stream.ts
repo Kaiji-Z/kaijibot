@@ -7,8 +7,8 @@ import type {
   ToolCall,
   Tool,
   Usage,
-} from "@earendil-works/pi-ai";
-import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
+import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import { formatErrorMessage } from "kaijibot/plugin-sdk/error-runtime";
 import type {

@@ -4,7 +4,7 @@ import {
   type AssistantMessageEvent,
   type Message,
   type Model,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { SessionManager } from "../agent-engine/session-store.js";
 import type { ReasoningLevel, ThinkLevel } from "../auto-reply/thinking.js";
 import type { GetReplyOptions, ReplyPayload } from "../auto-reply/types.js";

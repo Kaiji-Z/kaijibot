@@ -28,7 +28,7 @@ export type {
   UsageDisplayLevel,
   VerboseLevel,
 } from "./thinking.shared.js";
-import { getModel, getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { getModel, getSupportedThinkingLevels } from "@earendil-works/pi-ai/compat";
 import {
   resolveProviderBinaryThinking,
   resolveProviderDefaultThinkingLevel,

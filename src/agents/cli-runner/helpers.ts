@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ImageContent } from "@earendil-works/pi-ai";
+import type { ImageContent } from "@earendil-works/pi-ai/compat";
 import { KeyedAsyncQueue } from "kaijibot/plugin-sdk/keyed-async-queue";
 import type { AgentTool } from "../../agent-engine/types.js";
 import type { ThinkLevel } from "../../auto-reply/thinking.js";

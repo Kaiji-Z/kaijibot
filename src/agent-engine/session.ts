@@ -15,7 +15,7 @@
  * emits after a compaction (hooks only run before one).
  */
 
-import { clampThinkingLevel } from "@earendil-works/pi-ai";
+import { clampThinkingLevel } from "@earendil-works/pi-ai/compat";
 import type {
   Api,
   AssistantMessage,
@@ -24,7 +24,7 @@ import type {
   TextContent,
   ThinkingBudgets,
   Transport,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { EngineAgent } from "./agent.js";
 import {
   DEFAULT_COMPACTION_SETTINGS,

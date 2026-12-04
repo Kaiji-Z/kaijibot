@@ -1,4 +1,4 @@
-import type { Api, Model, ToolResultMessage } from "@earendil-works/pi-ai";
+import type { Api, Model, ToolResultMessage } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext, ExtensionFactory } from "../../../agent-engine/extensions.js";
 import { SessionManager } from "../../../agent-engine/session-store.js";

@@ -7,7 +7,7 @@
  * pi's loop wrote is replayed to the model the same way.
  */
 
-import type { ImageContent, Message, TextContent, UserMessage } from "@earendil-works/pi-ai";
+import type { ImageContent, Message, TextContent, UserMessage } from "@earendil-works/pi-ai/compat";
 import type { AgentMessage } from "./types.js";
 
 export const COMPACTION_SUMMARY_PREFIX =

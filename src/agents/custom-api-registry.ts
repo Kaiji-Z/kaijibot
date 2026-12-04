@@ -3,7 +3,7 @@ import {
   registerApiProvider,
   type Api,
   type StreamOptions,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../agent-engine/types.js";
 
 const CUSTOM_API_SOURCE_PREFIX = "kaijibot-custom-api:";

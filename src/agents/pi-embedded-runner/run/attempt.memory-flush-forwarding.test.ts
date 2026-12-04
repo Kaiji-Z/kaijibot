@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";

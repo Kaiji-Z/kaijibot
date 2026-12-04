@@ -11,7 +11,7 @@
  * Copyright Mario Zechner, https://github.com/earendil-works/pi).
  */
 
-import type { AssistantMessage, Context } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Context } from "@earendil-works/pi-ai/compat";
 import { executeToolCalls, type LoopEventEmitter } from "./tool-runtime.js";
 import { piAiStreamFn } from "./transport.js";
 import type {

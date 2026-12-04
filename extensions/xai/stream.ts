@@ -1,4 +1,4 @@
-import { streamSimple } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
 import type { ProviderWrapStreamFnContext } from "@kaijibot/plugin-sdk/plugin-entry";
 import {
   composeProviderStreamWrappers,

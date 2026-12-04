@@ -1,4 +1,4 @@
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   loadRunOverflowCompactionHarness,

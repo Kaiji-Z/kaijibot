@@ -6,8 +6,8 @@
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi).
  */
 
-import { isContextOverflow } from "@earendil-works/pi-ai";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { isContextOverflow } from "@earendil-works/pi-ai/compat";
+import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 
 export interface RetrySettings {
   enabled: boolean;

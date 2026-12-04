@@ -16,7 +16,7 @@
  * and an `errorMessage`.
  */
 
-import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, streamSimple } from "@earendil-works/pi-ai/compat";
 import type {
   Api,
   AssistantMessage,
@@ -25,7 +25,7 @@ import type {
   Model,
   SimpleStreamOptions,
   Usage,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import type { ModelStream, StreamFn } from "./types.js";
 
 /** How the loop reaches a model. */

@@ -3,7 +3,7 @@ import {
   streamSimple as piStreamSimple,
   type Api,
   type Model,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolDefinition } from "../../../agent-engine/extensions.js";

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { OAuthCredentials } from "@earendil-works/pi-ai";
+import type { OAuthCredentials } from "@earendil-works/pi-ai/compat";
 import { normalizeOptionalString } from "../shared/string-coerce.js";
 
 export const CHUTES_OAUTH_ISSUER = "https://api.chutes.ai";

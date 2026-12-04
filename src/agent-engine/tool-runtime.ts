@@ -7,7 +7,7 @@
  * Copyright Mario Zechner, https://github.com/earendil-works/pi).
  */
 
-import { validateToolArguments } from "@earendil-works/pi-ai";
+import { validateToolArguments } from "@earendil-works/pi-ai/compat";
 import type {
   AgentContext,
   AgentEvent,

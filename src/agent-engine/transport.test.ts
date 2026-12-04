@@ -1,5 +1,5 @@
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import type { AssistantMessageEvent } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/compat";
+import type { AssistantMessageEvent } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import { FAKE_MODEL, fakeAssistantMessage, textResponse } from "./test-helpers/fake-stream.js";
 import {

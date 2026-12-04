@@ -1,4 +1,4 @@
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import type { AgentMessage } from "../../agent-engine/types.js";
 import { castAgentMessage, castAgentMessages } from "../test-helpers/agent-message-fixtures.js";

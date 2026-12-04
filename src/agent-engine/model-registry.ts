@@ -15,7 +15,7 @@ import {
   getProviders,
   registerApiProvider,
   resetApiProviders,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import type {
   Api,
   AssistantMessageEventStream,
@@ -24,7 +24,7 @@ import type {
   OAuthProviderInterface,
   OpenAICompletionsCompat,
   SimpleStreamOptions,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { registerOAuthProvider, resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import type { AuthStatus, AuthStorageLike } from "./auth-storage.js";
 import {

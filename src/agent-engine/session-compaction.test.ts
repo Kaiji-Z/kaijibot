@@ -3,7 +3,7 @@ import {
   type AssistantMessageEvent,
   type ToolCall,
   type Usage,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "./compaction-utils.js";
 import { DEFAULT_COMPACTION_SETTINGS, SummaryIncompleteError } from "./compaction.js";

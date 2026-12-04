@@ -41,7 +41,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { completeSimple, type ImageContent } from "@earendil-works/pi-ai";
+import { completeSimple, type ImageContent } from "@earendil-works/pi-ai/compat";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
 import type { ModelDefinitionConfig } from "../config/types.models.js";

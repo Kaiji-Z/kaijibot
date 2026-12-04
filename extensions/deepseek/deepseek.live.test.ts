@@ -5,7 +5,7 @@ import {
   type AssistantMessage,
   type Context,
   type Model,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import {
   createSingleUserPromptMessage,
   extractNonEmptyAssistantText,

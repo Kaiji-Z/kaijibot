@@ -8,8 +8,8 @@
  * Copyright Mario Zechner, https://github.com/earendil-works/pi).
  */
 
-import { isContextOverflow } from "@earendil-works/pi-ai";
-import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import { isContextOverflow } from "@earendil-works/pi-ai/compat";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai/compat";
 import { getLatestCompactionEntry } from "./session-entries.js";
 import { estimateMessageTokens } from "./token-estimation.js";
 import type { AgentMessage, SessionEntry } from "./types.js";

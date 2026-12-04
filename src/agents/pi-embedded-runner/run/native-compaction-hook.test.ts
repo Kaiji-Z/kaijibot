@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import type { CompactionPreparation } from "../../../agent-engine/compaction.js";
 import type { ExtensionContext, ExtensionFactory } from "../../../agent-engine/extensions.js";

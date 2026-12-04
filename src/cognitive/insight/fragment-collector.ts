@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { complete, type Api, type Model } from "@earendil-works/pi-ai";
+import { complete, type Api, type Model } from "@earendil-works/pi-ai/compat";
 import { DEFAULT_MODEL } from "../../agents/defaults.js";
 import type { ResolvedProviderAuth } from "../../agents/model-auth.js";
 import { resolveDefaultModelForAgent } from "../../agents/model-selection.js";

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { Model } from "@earendil-works/pi-ai";
+import type { Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import type { StreamFn } from "../../agent-engine/types.js";
 import { prepareGooglePromptCacheStreamFn } from "./google-prompt-cache.js";

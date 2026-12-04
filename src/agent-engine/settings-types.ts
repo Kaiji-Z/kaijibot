@@ -6,7 +6,7 @@
  * engine reads the files pi's loop read, so existing settings keep applying.
  */
 
-import type { Transport } from "@earendil-works/pi-ai";
+import type { Transport } from "@earendil-works/pi-ai/compat";
 
 export interface CompactionSettings {
   enabled?: boolean;

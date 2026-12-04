@@ -1,4 +1,4 @@
-import type { ImageContent, TextContent, ToolResultMessage } from "@earendil-works/pi-ai";
+import type { ImageContent, TextContent, ToolResultMessage } from "@earendil-works/pi-ai/compat";
 import type { ExtensionContext } from "../../../agent-engine/extensions.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import { CHARS_PER_TOKEN_ESTIMATE, estimateStringChars } from "../../../utils/cjk-chars.js";

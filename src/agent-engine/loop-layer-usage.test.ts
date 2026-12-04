@@ -45,7 +45,7 @@ describe("analyzeSource", () => {
   it("counts only imports of the two loop-layer packages", () => {
     const usage = analyzeSource(
       [
-        `import { streamSimple } from "@earendil-works/pi-ai";`,
+        `import { streamSimple } from "@earendil-works/pi-ai/compat";`,
         `import type { Agent } from "${CORE}";`,
         `import { createAgentSession } from "${CODING}";`,
       ].join("\n"),

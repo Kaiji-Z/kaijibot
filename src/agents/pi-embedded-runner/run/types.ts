@@ -1,4 +1,4 @@
-import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai/compat";
 import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";

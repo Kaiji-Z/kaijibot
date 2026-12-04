@@ -8,7 +8,7 @@ import {
   type SimpleStreamOptions,
   type ToolCall,
   type Usage,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import type { AgentTool, AgentToolResult, StreamFn } from "../types.js";
 

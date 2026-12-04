@@ -1,4 +1,4 @@
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 import type { AgentMessage } from "../agent-engine/types.js";
 import { extractTextFromChatContent } from "../shared/chat-content.js";
 import {

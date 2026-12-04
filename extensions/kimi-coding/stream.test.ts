@@ -1,4 +1,4 @@
-import type { Context, Model } from "@earendil-works/pi-ai";
+import type { Context, Model } from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "kaijibot/plugin-sdk/agent-harness-runtime";
 import { describe, expect, it } from "vitest";
 import { createKimiToolCallMarkupWrapper, wrapKimiProviderStream } from "./stream.js";

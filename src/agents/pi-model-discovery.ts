@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { AuthStorage as EngineAuthStorage } from "../agent-engine/auth-storage.js";
 import type { AuthStorageLike } from "../agent-engine/auth-storage.js";
 import { ModelRegistry as EngineModelRegistry } from "../agent-engine/model-registry.js";

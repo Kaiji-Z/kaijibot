@@ -1,4 +1,4 @@
-import type { AssistantMessage, ToolCall, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
+import type { AssistantMessage, ToolCall, ToolResultMessage, Usage } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import {
   calculateContextTokens,

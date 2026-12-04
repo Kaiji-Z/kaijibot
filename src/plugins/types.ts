@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import type { Command } from "commander";
 import type { ModelRegistryLike } from "../agent-engine/model-registry.js";
 import type { AgentMessage, StreamFn } from "../agent-engine/types.js";

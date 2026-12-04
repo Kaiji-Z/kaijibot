@@ -7,7 +7,7 @@
  * `SUMMARIZATION_SYSTEM_PROMPT` is byte-identical to pi's.
  */
 
-import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
+import type { ImageContent, TextContent } from "@earendil-works/pi-ai/compat";
 import type { AgentMessage } from "./types.js";
 
 // ── File operations ─────────────────────────────────────────────────────────

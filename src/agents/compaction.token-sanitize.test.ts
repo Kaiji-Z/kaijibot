@@ -1,4 +1,4 @@
-import type { ToolResultMessage } from "@earendil-works/pi-ai";
+import type { ToolResultMessage } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import type { AgentMessage } from "../agent-engine/types.js";
 import { chunkMessagesByMaxTokens, splitMessagesByTokenShare } from "./compaction.js";

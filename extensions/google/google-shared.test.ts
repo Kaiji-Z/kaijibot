@@ -1,4 +1,4 @@
-import type { Context, Tool } from "@earendil-works/pi-ai";
+import type { Context, Tool } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import {
   convertMessages,

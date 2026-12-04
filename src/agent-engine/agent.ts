@@ -16,7 +16,7 @@ import type {
   ThinkingBudgets,
   Transport,
   Usage,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { runAgentLoop, runAgentLoopContinue } from "./loop.js";
 import { createUserMessage } from "./session-messages.js";
 import { modelTransportAsStreamFn, piAiStreamFn, type ModelTransport } from "./transport.js";

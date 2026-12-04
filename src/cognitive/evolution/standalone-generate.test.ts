@@ -1,4 +1,4 @@
-import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import type { ResolvedProviderAuth } from "../../agents/model-auth.js";
 import type { KaijiBotConfig } from "../../config/types.kaijibot.js";

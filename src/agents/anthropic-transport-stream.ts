@@ -8,7 +8,7 @@ import {
   type Model,
   type SimpleStreamOptions,
   type ThinkingLevel,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { IsObject } from "typebox";
 import type { StreamFn } from "../agent-engine/types.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";

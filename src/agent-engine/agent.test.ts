@@ -1,5 +1,5 @@
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import type { ToolCall } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/compat";
+import type { ToolCall } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import { EngineAgent } from "./agent.js";
 import {

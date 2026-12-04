@@ -1,5 +1,5 @@
-import type { SimpleStreamOptions } from "@earendil-works/pi-ai";
-import { streamSimple } from "@earendil-works/pi-ai";
+import type { SimpleStreamOptions } from "@earendil-works/pi-ai/compat";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
 import type { SettingsManager } from "../../agent-engine/settings.js";
 import type { StreamFn } from "../../agent-engine/types.js";
 import type { ThinkLevel } from "../../auto-reply/thinking.js";

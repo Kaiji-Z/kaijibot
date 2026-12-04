@@ -1,4 +1,4 @@
-import type { ImageContent } from "@earendil-works/pi-ai";
+import type { ImageContent } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import type { AgentMessage } from "../../../agent-engine/types.js";
 import { castAgentMessage } from "../../test-helpers/agent-message-fixtures.js";

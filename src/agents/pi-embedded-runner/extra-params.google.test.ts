@@ -1,12 +1,12 @@
-import type { Model } from "@earendil-works/pi-ai";
+import type { Model } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPiAiStreamSimpleMock } from "../../../test/helpers/agents/pi-ai-stream-simple-mock.js";
 import { __testing as extraParamsTesting } from "./extra-params.js";
 import { runExtraParamsCase } from "./extra-params.test-support.js";
 
-vi.mock("@earendil-works/pi-ai", async () =>
+vi.mock("@earendil-works/pi-ai/compat", async () =>
   createPiAiStreamSimpleMock(() =>
-    vi.importActual<typeof import("@earendil-works/pi-ai")>("@earendil-works/pi-ai"),
+    vi.importActual<typeof import("@earendil-works/pi-ai/compat")>("@earendil-works/pi-ai"),
   ),
 );
 

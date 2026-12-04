@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import type { AuthStorageLike } from "../../agent-engine/auth-storage.js";
 import type { ModelRegistryLike } from "../../agent-engine/model-registry.js";
 import type { KaijiBotConfig } from "../../config/config.js";

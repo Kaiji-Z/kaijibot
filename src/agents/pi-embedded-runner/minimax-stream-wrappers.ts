@@ -1,4 +1,4 @@
-import { streamSimple } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
 import type { StreamFn } from "../../agent-engine/types.js";
 
 const MINIMAX_FAST_MODEL_IDS = new Map<string, string>([

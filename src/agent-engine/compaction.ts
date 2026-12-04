@@ -17,7 +17,7 @@ import type {
   Model,
   SimpleStreamOptions,
   UserMessage,
-} from "@earendil-works/pi-ai";
+} from "@earendil-works/pi-ai/compat";
 import { estimateContextTokens, estimateTokens } from "./compaction-trigger.js";
 import {
   SUMMARIZATION_SYSTEM_PROMPT,

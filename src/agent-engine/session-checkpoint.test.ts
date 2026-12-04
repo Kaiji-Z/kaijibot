@@ -1,4 +1,4 @@
-import type { AssistantMessageEvent, ToolCall } from "@earendil-works/pi-ai";
+import type { AssistantMessageEvent, ToolCall } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "./compaction-utils.js";
 import { DEFAULT_COMPACTION_SETTINGS } from "./compaction.js";

@@ -1,4 +1,4 @@
-import type { Context, Model } from "@earendil-works/pi-ai";
+import type { Context, Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import type { StreamFn } from "../../agent-engine/types.js";
 import {

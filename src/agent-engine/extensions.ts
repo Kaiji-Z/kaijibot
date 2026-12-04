@@ -14,7 +14,7 @@
  * License, Copyright Mario Zechner, https://github.com/earendil-works/pi.
  */
 
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import type { Static, TSchema } from "typebox";
 import type { BeforeCompactEvent, BeforeCompactResult } from "./session-compaction.js";
 import type {

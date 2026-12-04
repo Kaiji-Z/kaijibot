@@ -13,8 +13,8 @@
  * pi's loop sent.
  */
 
-import { streamSimple } from "@earendil-works/pi-ai";
-import type { Api, ImageContent, Message, Model, TextContent } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
+import type { Api, ImageContent, Message, Model, TextContent } from "@earendil-works/pi-ai/compat";
 import type { ToolDefinition } from "../../../agent-engine/extensions.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { CompactionAuth } from "../../../agent-engine/session-compaction.js";
