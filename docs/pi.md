@@ -388,6 +388,19 @@ const { model, error, authStorage, modelRegistry } = resolveModel(
 authStorage.setRuntimeApiKey(model.provider, apiKeyInfo.apiKey);
 ```
 
+### The models.json Plan
+
+A run resolves its model from `models.json` in the agent directory, and `ensureKaijiBotModelsJson` (`src/agents/models-config.ts`) makes sure a plan is on disk first. A plan costs provider discovery, so every call compares the plan with what it was made from:
+
+- **Serving state moved** (configuration, credentials, `models.json` itself): the call waits for a new plan.
+- **Only a discovery cache moved** (the models.dev refresh after a boot, a provider's model list): the plan on disk serves at once and a new one is made behind it. The call gets `stale: true` with `refreshed`; `resolveWithModelCatalog` resolves again on it only when the plan on disk did not have the model.
+
+One plan is made at a time. A call that needs a plan waits for one already under way and then asks again, and a call served a stale plan joins the replan in flight, so a turn is never queued behind a replan it does not need. A replan that fails keeps the plan on disk, logs a warning and is not tried again for 30 seconds.
+
+A plan is recorded as made from the state it left behind, so neither its own write of `models.json` nor a discovery cache that moved while it ran makes the next turn plan again.
+
+`KAIJIBOT_MODELS_PLAN_BLOCKING=1` makes every call wait for the plan on a discovery cache change, as all calls did before.
+
 ### Failover
 
 `FailoverError` triggers model fallback when configured:

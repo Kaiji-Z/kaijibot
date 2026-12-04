@@ -248,8 +248,9 @@ export async function loadCompactHooksHarness(): Promise<{
     resolveCompactionReserveTokensFloor: vi.fn(() => 0),
   }));
 
+  // A run resolves its model on what this returns, so the double answers with a plan
   vi.doMock("../models-config.js", () => ({
-    ensureKaijiBotModelsJson: vi.fn(async () => {}),
+    ensureKaijiBotModelsJson: vi.fn(async () => ({ wrote: false })),
   }));
 
   vi.doMock("../model-auth.js", () => ({

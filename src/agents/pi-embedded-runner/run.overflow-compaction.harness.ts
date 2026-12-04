@@ -432,8 +432,9 @@ export async function loadRunOverflowCompactionHarness(): Promise<{
     shouldPreferExplicitConfigApiKeyAuth: mockedShouldPreferExplicitConfigApiKeyAuth,
   }));
 
+  // A run resolves its model on what this returns, so the double answers with a plan
   vi.doMock("../models-config.js", () => ({
-    ensureKaijiBotModelsJson: vi.fn(async () => {}),
+    ensureKaijiBotModelsJson: vi.fn(async () => ({ wrote: false })),
   }));
 
   vi.doMock("../context-window-guard.js", () => ({

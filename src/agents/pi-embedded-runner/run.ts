@@ -52,6 +52,7 @@ import {
 } from "../model-auth.js";
 import { normalizeProviderId } from "../model-selection.js";
 import { ensureKaijiBotModelsJson } from "../models-config.js";
+import { resolveWithModelCatalog } from "../models-config.resolve.js";
 import { disposeSessionMcpRuntime } from "../pi-bundle-mcp-tools.js";
 import {
   classifyFailoverReason,
@@ -238,7 +239,7 @@ export async function runEmbeddedPiAgent(
         agentId: params.agentId,
         sessionKey: normalizedSessionKey,
       });
-      await ensureKaijiBotModelsJson(params.config, agentDir);
+      const catalog = await ensureKaijiBotModelsJson(params.config, agentDir);
       const resolvedSessionKey = normalizedSessionKey;
       const hookRunner = getGlobalHookRunner();
       const hookCtx = {
@@ -265,12 +266,11 @@ export async function runEmbeddedPiAgent(
       modelId = hookSelection.modelId;
       const legacyBeforeAgentStartResult = hookSelection.legacyBeforeAgentStartResult;
 
-      const { model, error, authStorage, modelRegistry } = await resolveModelAsync(
-        provider,
-        modelId,
-        agentDir,
-        params.config,
-      );
+      const { model, error, authStorage, modelRegistry } = await resolveWithModelCatalog({
+        ready: catalog,
+        resolve: () => resolveModelAsync(provider, modelId, agentDir, params.config),
+        hasResult: (resolved) => resolved.model !== undefined,
+      });
       if (!model) {
         throw new FailoverError(error ?? `Unknown model: ${provider}/${modelId}`, {
           reason: "model_not_found",

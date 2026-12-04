@@ -63,6 +63,7 @@ import {
 } from "../model-auth.js";
 import { supportsModelTools } from "../model-tool-support.js";
 import { ensureKaijiBotModelsJson } from "../models-config.js";
+import { resolveWithModelCatalog } from "../models-config.resolve.js";
 import { resolveOwnerDisplaySetting } from "../owner-display.js";
 import { createBundleLspToolRuntime } from "../pi-bundle-lsp-runtime.js";
 import { createBundleMcpToolRuntime } from "../pi-bundle-mcp-tools.js";
@@ -401,15 +402,14 @@ export async function compactEmbeddedPiSessionDirect(
     };
   };
   const agentDir = params.agentDir ?? resolveKaijiBotAgentDir();
-  await ensureKaijiBotModelsJson(params.config, agentDir);
+  const catalog = await ensureKaijiBotModelsJson(params.config, agentDir);
   // The compaction session runs on the auth storage and registry resolved
   // here; the runtime auth exchange below sets keys on the same storage.
-  const { model, error, authStorage, modelRegistry } = await resolveModelAsync(
-    provider,
-    modelId,
-    agentDir,
-    params.config,
-  );
+  const { model, error, authStorage, modelRegistry } = await resolveWithModelCatalog({
+    ready: catalog,
+    resolve: () => resolveModelAsync(provider, modelId, agentDir, params.config),
+    hasResult: (resolved) => resolved.model !== undefined,
+  });
   if (!model) {
     const reason = error ?? `Unknown model: ${provider}/${modelId}`;
     return fail(reason);
