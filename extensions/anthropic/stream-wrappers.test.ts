@@ -11,7 +11,7 @@ import {
 const CONTEXT_1M_BETA = "context-1m-2025-08-07";
 const OAUTH_BETA = "oauth-2025-04-20";
 
-function runWrapper(apiKey: string | undefined): Record<string, string> | undefined {
+function runWrapper(apiKey: string | undefined): Record<string, string | null> | undefined {
   const captured: { headers?: Record<string, string | null> } = {};
   const base: StreamFn = (_model, _context, options) => {
     captured.headers = options?.headers;

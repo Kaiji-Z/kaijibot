@@ -11,15 +11,39 @@ import type {
   AuthPrompt,
   Model,
   OAuthCredentials,
-  OAuthLoginCallbacks,
   ProviderAuthInteraction,
 } from "@earendil-works/pi-ai/compat";
-import type { Provider } from "@earendil-works/pi-ai/models";
+import type {
+  OAuthAuthInfo,
+  OAuthDeviceCodeInfo,
+  OAuthPrompt,
+  OAuthSelectPrompt,
+} from "@earendil-works/pi-ai/oauth";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 
-export type { OAuthCredentials, OAuthLoginCallbacks } from "@earendil-works/pi-ai/compat";
+export type { OAuthCredentials } from "@earendil-works/pi-ai/compat";
 
 export type OAuthProviderId = string;
+
+/**
+ * What a login flow may ask of the client. A flow calls only what its provider
+ * needs (Codex never shows a device code), so everything but the two basics is
+ * optional; pi-ai 1.7's own `OAuthLoginCallbacks` makes the device-code and
+ * selection callbacks mandatory.
+ */
+export interface OAuthLoginCallbacks {
+  /** Show the authorization link. */
+  onAuth: (info: OAuthAuthInfo) => void | Promise<void>;
+  /** Ask the user for a text: the pasted redirect URL, an authorization code. */
+  onPrompt: (prompt: OAuthPrompt) => Promise<string>;
+  onManualCodeInput?: () => Promise<string>;
+  onProgress?: (message: string) => void;
+  /** Show a device code the user has to enter at a verification page. */
+  onDeviceCode?: (info: OAuthDeviceCodeInfo) => void;
+  /** Ask the user to pick one of several options. */
+  onSelect?: (prompt: OAuthSelectPrompt) => Promise<string | undefined>;
+  signal?: AbortSignal;
+}
 
 export interface OAuthProviderInterface {
   readonly id: OAuthProviderId;
@@ -39,6 +63,12 @@ type ProviderOAuthFlow = NonNullable<Provider["auth"]["oauth"]>;
 /** pi-ai bounds its own refresh the same way. */
 const OAUTH_REFRESH_TIMEOUT_MS = 15_000;
 
+/** The option a flow goes with when nothing can ask the user which one to take. */
+function defaultOption(prompt: OAuthSelectPrompt): string | undefined {
+  const preferred = prompt.options.find((option) => option.label.toLowerCase().includes("default"));
+  return (preferred ?? prompt.options[0])?.id;
+}
+
 /**
  * pi-ai 1.7 drives a login through one `prompt` / `notify` pair. These are the
  * callbacks the registry always took.
@@ -48,10 +78,18 @@ function toInteraction(callbacks: OAuthLoginCallbacks): ProviderAuthInteraction 
     signal: callbacks.signal ?? new AbortController().signal,
     prompt: async (prompt: AuthPrompt) => {
       if (prompt.type === "select") {
-        const selected = await callbacks.onSelect({
+        const selectPrompt: OAuthSelectPrompt = {
           message: prompt.message,
           options: prompt.options.map((option) => ({ id: option.id, label: option.label })),
-        });
+        };
+        if (!callbacks.onSelect) {
+          const option = defaultOption(selectPrompt);
+          if (option === undefined) {
+            throw new Error("Login offers no option to continue with");
+          }
+          return option;
+        }
+        const selected = await callbacks.onSelect(selectPrompt);
         if (selected === undefined) {
           throw new Error("Login cancelled");
         }
@@ -67,16 +105,20 @@ function toInteraction(callbacks: OAuthLoginCallbacks): ProviderAuthInteraction 
     },
     notify: (event: AuthEvent) => {
       if (event.type === "auth_url") {
-        callbacks.onAuth({ url: event.url, instructions: event.instructions });
+        void callbacks.onAuth({ url: event.url, instructions: event.instructions });
         return;
       }
       if (event.type === "device_code") {
-        callbacks.onDeviceCode({
-          userCode: event.userCode,
-          verificationUri: event.verificationUri,
-          intervalSeconds: event.intervalSeconds,
-          expiresInSeconds: event.expiresInSeconds,
-        });
+        if (callbacks.onDeviceCode) {
+          callbacks.onDeviceCode({
+            userCode: event.userCode,
+            verificationUri: event.verificationUri,
+            intervalSeconds: event.intervalSeconds,
+            expiresInSeconds: event.expiresInSeconds,
+          });
+        } else {
+          callbacks.onProgress?.(`Enter the code ${event.userCode} at ${event.verificationUri}`);
+        }
         return;
       }
       callbacks.onProgress?.(event.message);
@@ -84,7 +126,11 @@ function toInteraction(callbacks: OAuthLoginCallbacks): ProviderAuthInteraction 
   };
 }
 
-function fromFlow(id: OAuthProviderId, flow: ProviderOAuthFlow): OAuthProviderInterface {
+/** A registry entry for the flow a provider definition declares (`auth.oauth`). */
+export function oauthProviderFromFlow(
+  id: OAuthProviderId,
+  flow: ProviderOAuthFlow,
+): OAuthProviderInterface {
   return {
     id,
     name: flow.name,
@@ -104,6 +150,15 @@ function fromFlow(id: OAuthProviderId, flow: ProviderOAuthFlow): OAuthProviderIn
 const registry = new Map<OAuthProviderId, OAuthProviderInterface>();
 let seeded = false;
 
+/**
+ * The providers whose OAuth flow pi-ai shipped before 1.7. 1.7 declares flows
+ * on six more built-in providers; those stay out: a flow's name outranks the
+ * display-name table in the model registry, so seeding them would rename
+ * providers in the UI ("OpenAI" became "OpenAI (ChatGPT subscription)"), and
+ * nothing here offers a login for them.
+ */
+const SEEDED_OAUTH_PROVIDERS: readonly string[] = ["anthropic", "github-copilot", "openai-codex"];
+
 function seed(): void {
   if (seeded) {
     return;
@@ -111,8 +166,8 @@ function seed(): void {
   seeded = true;
   for (const provider of builtinProviders()) {
     const flow = provider.auth.oauth;
-    if (flow && !registry.has(provider.id)) {
-      registry.set(provider.id, fromFlow(provider.id, flow));
+    if (flow && SEEDED_OAUTH_PROVIDERS.includes(provider.id) && !registry.has(provider.id)) {
+      registry.set(provider.id, oauthProviderFromFlow(provider.id, flow));
     }
   }
 }

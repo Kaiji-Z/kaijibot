@@ -3,6 +3,7 @@ import {
   type Api,
   type AssistantMessage,
   type AssistantMessageEvent,
+  type AssistantMessageEventStream,
   type Context,
   type Model,
   type SimpleStreamOptions,
@@ -69,6 +70,15 @@ export function textResponse(text: string): AssistantMessageEvent[] {
     { type: "text_end", contentIndex: 0, content: text, partial: final },
     { type: "done", reason: "stop", message: final },
   ];
+}
+
+/** A stream that finishes at once with a plain text answer. */
+export function completedTextStream(text = "ok"): AssistantMessageEventStream {
+  const stream = createAssistantMessageEventStream();
+  for (const event of textResponse(text)) {
+    stream.push(event);
+  }
+  return stream;
 }
 
 /** Events of a failed request, as a provider stream reports one. */

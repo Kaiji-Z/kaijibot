@@ -159,6 +159,9 @@ describe("ModelRegistry.inMemory", () => {
     const registry = ModelRegistry.inMemory(stored());
 
     expect(registry.getProviderDisplayName("openai")).toBe("OpenAI");
+    // pi-ai 1.7 declares an OAuth flow for xai; the registry seeds only the
+    // flows 1.7's predecessor shipped, so the name stays the table's.
+    expect(registry.getProviderDisplayName("xai")).toBe("xAI");
     expect(registry.getProviderDisplayName("zai")).toBe("ZAI");
     expect(registry.getProviderDisplayName("no-such-provider")).toBe("no-such-provider");
   });

@@ -38,6 +38,7 @@ import {
   type OAuthProviderInterface,
 } from "./oauth-providers.js";
 import { getAgentDir, normalizePath } from "./paths.js";
+import { toProviderContext } from "./provider-context.js";
 import {
   clearConfigValueCache,
   getConfigValueEnvVarNames,
@@ -843,11 +844,15 @@ export class ModelRegistry implements ModelRegistryLike {
     }
     if (config.streamSimple) {
       const streamSimple = config.streamSimple;
+      // pi-ai hands a registered provider a transcript; `streamSimple` keeps
+      // receiving the Context its type promises.
+      const stream: NonNullable<ProviderConfigInput["streamSimple"]> = (model, context, options) =>
+        streamSimple(model, toProviderContext(context), options);
       registerApiProvider(
         {
           api: config.api as Api,
-          stream: (model, context, options) => streamSimple(model, context, options),
-          streamSimple,
+          stream,
+          streamSimple: stream,
         },
         `provider:${providerName}`,
       );

@@ -8,9 +8,9 @@ const mocks = vi.hoisted(() => ({
   formatOpenAIOAuthTlsPreflightFix: vi.fn(),
 }));
 
-vi.mock("../../agent-engine/oauth-providers.js", async () => {
-  const actual = await vi.importActual<typeof import("../../agent-engine/oauth-providers.js")>(
-    "../../agent-engine/oauth-providers.js",
+vi.mock("../agent-engine/oauth-providers.js", async () => {
+  const actual = await vi.importActual<typeof import("../agent-engine/oauth-providers.js")>(
+    "../agent-engine/oauth-providers.js",
   );
   return {
     ...actual,
