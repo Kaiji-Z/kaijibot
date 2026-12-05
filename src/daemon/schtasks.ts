@@ -978,6 +978,13 @@ export async function installWatchdogTask(
     return;
   }
 
+  if (!isWindowsServiceLegacyMode()) {
+    // The watchdog is created through schtasks and so keeps the scheduler defaults measured
+    // on Windows 11: "do not start on batteries". An unplugged laptop would lose its
+    // supervision; the gateway task's settings refresh covers that.
+    await refreshScheduledTaskSettingsBestEffort(taskName);
+  }
+
   writeFormattedLines(
     stdout,
     [

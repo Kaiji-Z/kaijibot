@@ -7,6 +7,7 @@ import "./test-helpers/schtasks-base-mocks.js";
 import {
   classifyMissingScheduledTaskQuery,
   installScheduledTask,
+  installWatchdogTask,
   parseSchtasksCsvTaskNames,
   resolveTaskScriptPath,
   startScheduledTaskVerified,
@@ -196,6 +197,37 @@ describe("Scheduled Task registration order", () => {
           environment: {},
         }),
       ).rejects.toThrow("schtasks create failed");
+    });
+  });
+});
+
+describe("installWatchdogTask", () => {
+  it("refreshes the scheduler defaults so the watchdog also runs on battery", async () => {
+    await withWindowsEnv("kaijibot-win-watchdog-", async ({ env }) => {
+      schtasksResponses.push({ code: 0, stdout: "", stderr: "" });
+      const { stdout, printed } = collectStdout();
+
+      await installWatchdogTask(env, stdout);
+
+      expect(schtasksCalls).toEqual([
+        expect.arrayContaining(["/Create", "/TN", "KaijiBot Gateway Watchdog", "/SC", "MINUTE"]),
+      ]);
+      // `schtasks /Create` keeps "do not start on batteries" (measured on Windows 11): an
+      // unplugged laptop would lose its supervision.
+      expect(powerShellTaskMocks.updateSettings).toHaveBeenCalledWith("KaijiBot Gateway Watchdog");
+      expect(printed()).toContain("Installed Scheduled Task: KaijiBot Gateway Watchdog");
+    });
+  });
+
+  it("keeps the pre-fix behavior in legacy mode", async () => {
+    await withWindowsEnv("kaijibot-win-watchdog-legacy-", async ({ env }) => {
+      process.env.KAIJIBOT_WINDOWS_SERVICE_LEGACY = "1";
+      schtasksResponses.push({ code: 0, stdout: "", stderr: "" });
+      const { stdout } = collectStdout();
+
+      await installWatchdogTask(env, stdout);
+
+      expect(powerShellTaskMocks.updateSettings).not.toHaveBeenCalled();
     });
   });
 });
