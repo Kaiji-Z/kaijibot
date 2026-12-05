@@ -375,8 +375,11 @@ the original. Informational.
 ### F5 — model errors are retried three times with exponential backoff (S7)
 
 About 2 s, 4 s, 8 s between attempts; each failed attempt persists an assistant
-message with `stopReason: "error"`; the last error becomes the payload.
-Informational.
+message with `stopReason: "error"`; the last error becomes the payload. The
+payload's text is the transport's formatting, which the loop relays untouched:
+`500 parity boom` as recorded on pi-ai 0.79.4, and
+`500: {"message":"parity boom","type":"server_error"}` on pi-ai 1.7.0 (the one
+expectation re-recorded with that upgrade). Informational.
 
 ### F6 — the abort outcome depends on the entry point (S5a–c)
 

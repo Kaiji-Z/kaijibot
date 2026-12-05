@@ -503,8 +503,14 @@ describe("engine parity", () => {
     });
 
     // The last failure is reported as an error payload; nothing is a reply.
+    // The text is the transport's, not the loop's: pi-ai formats a provider
+    // error as `<status>: <body>` since 1.7.0 (before: the SDK's `500 <message>`).
     expect(runOutcome(artifacts).payloads).toEqual([
-      { text: "500 parity boom", isError: true, audioAsVoice: false },
+      {
+        text: '500: {"message":"parity boom","type":"server_error"}',
+        isError: true,
+        audioAsVoice: false,
+      },
     ]);
     expect(runOutcome(artifacts)).toMatchObject({ aborted: false, stopReason: "error" });
     expect(replyTexts(artifacts)).toEqual([]);
