@@ -142,6 +142,20 @@ function reconcileThinkingLevelMap(model: ProviderRuntimeModel): ProviderRuntime
   return { ...model, thinkingLevelMap };
 }
 
+// A model the loop resolves from the plan or a catalog carries the output cap
+// of its definition, and pi-ai sends that cap as `max_tokens`. The API takes it
+// up to 131072 and answers 400 (code 1210) above that, which five manifest
+// entries exceed (glm-5.1 and glm-5-turbo were rejected with 131100). pi-ai
+// 0.79.4 sent no cap, so the larger number used to be metadata only.
+const ZAI_MAX_OUTPUT_TOKENS = 131072;
+
+function clampZaiModelMaxTokens(model: ProviderRuntimeModel): ProviderRuntimeModel {
+  if (typeof model.maxTokens !== "number" || model.maxTokens <= ZAI_MAX_OUTPUT_TOKENS) {
+    return model;
+  }
+  return { ...model, maxTokens: ZAI_MAX_OUTPUT_TOKENS };
+}
+
 function resolveZaiDefaultModel(modelIdOverride?: string): string {
   return modelIdOverride ? `zai/${modelIdOverride}` : ZAI_DEFAULT_MODEL_REF;
 }
@@ -438,7 +452,8 @@ export default definePluginEntry({
           endpoint: "cn",
         }),
       ],
-      normalizeResolvedModel: ({ model }) => reconcileThinkingLevelMap(model),
+      normalizeResolvedModel: ({ model }) =>
+        clampZaiModelMaxTokens(reconcileThinkingLevelMap(model)),
       resolveDynamicModel: (ctx) => resolveGlm5ForwardCompatModel(ctx),
       ...buildProviderReplayFamilyHooks({
         family: "openai-compatible",

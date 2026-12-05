@@ -516,6 +516,52 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
     expect(provider.normalizeResolvedModel?.({ model: glm54 } as never)).toBe(glm54);
   });
 
+  it("keeps the output cap of a model within the API's limit", async () => {
+    const provider = await registerSingleProviderPlugin(plugin);
+
+    // The API takes `max_tokens` up to 131072 and answers 400 (code 1210) above
+    // it. Five manifest entries declare 131100, and a model resolved from the
+    // plan carries that number. pi-ai 0.79.4 sent no cap, so the value was
+    // metadata; pi-ai 1.7 sends it on every request (glm-5.1 and glm-5-turbo
+    // were rejected with it on the real endpoint, 2026-12-05).
+    const over = provider.normalizeResolvedModel?.({
+      model: { ...createGlm47Template(), id: "glm-5.1", maxTokens: 131100 },
+    } as never) as { maxTokens?: number } | undefined;
+    expect(over?.maxTokens).toBe(131072);
+
+    const farOver = provider.normalizeResolvedModel?.({
+      model: { ...createGlm47Template(), id: "glm-5-probe-x", maxTokens: 384000 },
+    } as never) as { maxTokens?: number } | undefined;
+    expect(farOver?.maxTokens).toBe(131072);
+
+    const atLimit = { ...createGlm47Template(), id: "glm-5.1", maxTokens: 131072 };
+    expect(provider.normalizeResolvedModel?.({ model: atLimit } as never)).toBe(atLimit);
+
+    const noCap = { ...createGlm47Template(), id: "glm-5.1", maxTokens: undefined };
+    expect(provider.normalizeResolvedModel?.({ model: noCap } as never)).toBe(noCap);
+  });
+
+  it("keeps the output cap of a model the loop resolves dynamically within the API's limit", async () => {
+    const provider = await registerSingleProviderPlugin(plugin);
+
+    // A persisted GLM-5 model that no registry lists takes the manifest's
+    // metadata from the dynamic resolver; the loop normalizes what it returns.
+    const dynamic = provider.resolveDynamicModel?.({
+      provider: "zai",
+      modelId: "glm-5v-turbo",
+      modelRegistry: {
+        find: (_provider: string, modelId: string) =>
+          modelId === "glm-4.7" ? createGlm47Template() : null,
+      },
+    } as never) as Record<string, unknown> | undefined;
+    expect(dynamic?.maxTokens).toBe(131100);
+
+    const normalized = provider.normalizeResolvedModel?.({ model: dynamic } as never) as
+      | { maxTokens?: number }
+      | undefined;
+    expect(normalized?.maxTokens).toBe(131072);
+  });
+
   // The request the agent loop builds for a zai model, with the provider wrapper applied.
   async function captureRequest(params: {
     model: Model<"openai-completions">;
