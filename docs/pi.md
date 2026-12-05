@@ -27,16 +27,26 @@ KaijiBot embeds an AI coding agent into its messaging gateway architecture. Inst
 
 ```json
 {
-  "@earendil-works/pi-ai": "0.79.4",
-  "@earendil-works/pi-tui": "0.79.4"
+  "@earendil-works/pi-ai": "1.7.0",
+  "@earendil-works/pi-tui": "1.7.0"
 }
 ```
 
 | Component           | Purpose                                                                                                                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pi-ai`             | Core LLM abstractions: `Model`, `streamSimple`, message types, provider APIs (a dependency)                                                                                   |
+| `pi-ai`             | Core LLM abstractions: `Model`, `streamSimple`, message types, provider APIs (a dependency, imported through its `compat` entry)                                              |
 | `pi-tui`            | Terminal UI components (used in KaijiBot's local TUI mode; a dependency)                                                                                                      |
 | `src/agent-engine/` | The agent loop, the session store (`SessionManager`), `SettingsManager`, the model registry and auth storage: KaijiBot's port of `pi-agent-core` and `pi-coding-agent` 0.79.4 |
+
+### The Compat Entry (pi-ai 1.7.0)
+
+`pi-ai` was upgraded from 0.79.4 to 1.7.0 on 2026-12-05. 1.7.0 keeps the 0.x global API behind `@earendil-works/pi-ai/compat` — `streamSimple`, `completeSimple`, `complete`, env API key injection, the api registry — as a documented transition surface. The repo imports all of it from there; the functions are the same. Three of its behaviors reach KaijiBot's own code and are handled at the boundary:
+
+- **Dispatch receives a folded context.** compat folds `systemPrompt` and `tools` into the transcript before dispatch, so a function registered through `registerApiProvider` — KaijiBot's own transports in `src/agents/custom-api-registry.ts`, a plugin's `streamSimple` registered by `src/agent-engine/model-registry.ts` — receives a `TranscriptContext`. It is assignable to `Context`, so a transport reading `context.systemPrompt` compiles and sends neither. `toProviderContext` (`src/agent-engine/provider-context.ts`) hands each of them the plain `Context` it was written for. The main loop is not affected: it runs on pi's own `streamSimple`, which consumes the folded context.
+- **The catalog decides what a thinking level sends.** A level map that lists `off` means "off is supported natively" to pi-ai 1.7, so `/think off` went out as `thinking: { type: "disabled" }` on GLM-5.3 (the API rejects it) and with a stray `reasoning_effort: "none"` on GLM-5.2. `reconcileThinkingLevelMap` (`extensions/zai/index.ts`) settles the map of each zai model in the provider's `normalizeResolvedModel` hook, which every resolution path in `src/agents/pi-embedded-runner/model.ts` runs.
+- **The output cap is sent.** pi-ai 1.7 sends the model's `maxTokens` on every request; 0.79.4 sent none, so a definition's value was metadata. Two places depend on that. `forBackgroundCompletion` (`src/agents/simple-completion-runtime.ts`) pins the cap field to `max_completion_tokens`, because pi 1.7 moved zai and deepseek to `max_tokens`, which counts reasoning on the Z.AI coding endpoint. The same zai hook clamps the cap to the API's limit (131072), which five manifest entries exceed with 131100.
+
+OAuth: pi-ai 1.7 replaced the `/oauth` helpers with its own auth model. The engine registry seeds the three login flows 0.79.4 had (anthropic, github-copilot, openai-codex) from `src/agent-engine/oauth-providers.ts`, so provider display names are unchanged. The login callbacks pi 1.7 asks for (`onSelect`, `onDeviceCode`) are optional in the registry, which takes the flow's default option when the client cannot ask.
 
 ## File Structure
 
