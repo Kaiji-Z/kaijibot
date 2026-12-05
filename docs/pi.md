@@ -401,6 +401,12 @@ A plan is recorded as made from the state it left behind, so neither its own wri
 
 `KAIJIBOT_MODELS_PLAN_BLOCKING=1` makes every call wait for the plan on a discovery cache change, as all calls did before.
 
+### The Plan in the Model Registry
+
+The model registry reads the same file: `discoverModels` (`src/agents/pi-model-discovery.ts`) builds it from `models.json` first, so a model the plan defines is served as the plan defines it, and only a model the plan does not name goes to a provider plugin's own list. An entry may name `document` among its `input` kinds; the model planner writes it for a model that reads PDFs natively. The transports ask a model for `image` only, and the document capability is read from the catalog, never from the `Model`.
+
+A plan the registry cannot read is not served at all: the registry keeps the built-in catalog, logs the reason once (`models.json is not read by the model registry`, subsystem `models-json`) and says nothing more until the reason changes or a later read succeeds.
+
 ### Failover
 
 `FailoverError` triggers model fallback when configured:
