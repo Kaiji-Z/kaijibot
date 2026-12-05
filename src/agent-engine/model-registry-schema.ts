@@ -2,12 +2,22 @@
  * The shape of `models.json` — providers with overrides and custom models —
  * as pi-coding-agent 0.79.4 validates it (`dist/core/model-registry.js`, and
  * `stripJsonComments` from `dist/utils/json.js`; MIT License, Copyright Mario
- * Zechner, https://github.com/earendil-works/pi).
+ * Zechner, https://github.com/earendil-works/pi). One deliberate difference:
+ * an entry's `input` may also name `document`, which the model planner writes.
  */
 
 import type { Static } from "typebox";
 import { Type } from "typebox";
 import { Compile } from "typebox/compile";
+
+// pi's Model names the inputs `text` and `image`. `models.json` is also written by
+// the model planner (`src/agents/model-discovery-modelsdev.ts`), which names a third
+// one for a model that reads PDFs natively; the catalog reads it back from the file.
+const ModelInputKindSchema = Type.Union([
+  Type.Literal("text"),
+  Type.Literal("image"),
+  Type.Literal("document"),
+]);
 
 // Schema for OpenRouter routing preferences
 const PercentileCutoffsSchema = Type.Object({
@@ -125,7 +135,7 @@ const ModelDefinitionSchema = Type.Object({
   baseUrl: Type.Optional(Type.String({ minLength: 1 })),
   reasoning: Type.Optional(Type.Boolean()),
   thinkingLevelMap: Type.Optional(ThinkingLevelMapSchema),
-  input: Type.Optional(Type.Array(Type.Union([Type.Literal("text"), Type.Literal("image")]))),
+  input: Type.Optional(Type.Array(ModelInputKindSchema)),
   cost: Type.Optional(
     Type.Object({
       input: Type.Number(),
@@ -145,7 +155,7 @@ const ModelOverrideSchema = Type.Object({
   name: Type.Optional(Type.String({ minLength: 1 })),
   reasoning: Type.Optional(Type.Boolean()),
   thinkingLevelMap: Type.Optional(ThinkingLevelMapSchema),
-  input: Type.Optional(Type.Array(Type.Union([Type.Literal("text"), Type.Literal("image")]))),
+  input: Type.Optional(Type.Array(ModelInputKindSchema)),
   cost: Type.Optional(
     Type.Object({
       input: Type.Optional(Type.Number()),
@@ -178,6 +188,8 @@ const ModelsConfigSchema = Type.Object({
 
 /** A parsed `models.json` as the schema accepts it. */
 export type ModelsConfig = Static<typeof ModelsConfigSchema>;
+/** An input kind a `models.json` entry may name. */
+export type ModelInputKind = Static<typeof ModelInputKindSchema>;
 /** One provider's entry: overrides, request auth, custom models. */
 export type ProviderConfig = ModelsConfig["providers"][string];
 /** A custom model definition. */

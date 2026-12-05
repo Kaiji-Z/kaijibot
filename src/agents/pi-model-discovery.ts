@@ -5,6 +5,7 @@ import { AuthStorage as EngineAuthStorage } from "../agent-engine/auth-storage.j
 import type { AuthStorageLike } from "../agent-engine/auth-storage.js";
 import { ModelRegistry as EngineModelRegistry } from "../agent-engine/model-registry.js";
 import type { ModelRegistryLike } from "../agent-engine/model-registry.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
 import { normalizeModelCompat } from "../plugins/provider-model-compat.js";
 import {
   applyProviderResolvedModelCompatWithPlugins,
@@ -18,11 +19,17 @@ import { isRecord } from "../utils.js";
 import { ensureAuthProfileStore } from "./auth-profiles.js";
 import { resolveProviderEnvApiKeyCandidates } from "./model-auth-env-vars.js";
 import { resolveEnvApiKey } from "./model-auth-env.js";
+import { createModelsJsonLoadErrorReporter } from "./models-json-load-error.js";
 import { resolvePiCredentialMapFromStore, type PiCredentialMap } from "./pi-auth-credentials.js";
 
 // The engine's classes (`src/agent-engine/`) are what discovery builds.
 export { EngineAuthStorage as AuthStorage, EngineModelRegistry as ModelRegistry };
 export type { AuthStorageLike, ModelRegistryLike };
+
+const log = createSubsystemLogger("models-json");
+const reportModelsJsonLoadError = createModelsJsonLoadErrorReporter({
+  warn: (message) => log.warn(message),
+});
 
 export function normalizeDiscoveredPiModel<T>(value: T, agentDir: string): T {
   if (!isRecord(value)) {
@@ -193,8 +200,7 @@ export function discoverAuthStorage(agentDir: string): AuthStorageLike {
 
 /** The models of `<agentDir>/models.json` and pi-ai, with KaijiBot's provider plugins applied. */
 export function discoverModels(authStorage: AuthStorageLike, agentDir: string): ModelRegistryLike {
-  return createKaijiBotModelRegistry(
-    EngineModelRegistry.create(authStorage, path.join(agentDir, "models.json")),
-    agentDir,
-  );
+  const registry = EngineModelRegistry.create(authStorage, path.join(agentDir, "models.json"));
+  reportModelsJsonLoadError(registry.getError());
+  return createKaijiBotModelRegistry(registry, agentDir);
 }

@@ -240,6 +240,54 @@ describe("ModelRegistry.create", () => {
     expect(registry.find("my-local", "llama-x")).toMatchObject({ name: "llama-x" });
   });
 
+  it("reads a plan the model planner wrote: document inputs and models.dev overrides", async () => {
+    const builtInId = firstModelId("deepseek");
+    const registry = ModelRegistry.create(
+      stored(),
+      await modelsJsonPath(
+        JSON.stringify({
+          providers: {
+            deepseek: {
+              models: [
+                {
+                  id: "deepseek-chat",
+                  name: "DeepSeek Chat",
+                  reasoning: true,
+                  input: ["text", "document"],
+                  contextWindow: 1000000,
+                  maxTokens: 384000,
+                },
+                { id: "deepseek-reader", input: ["text", "image", "document"] },
+                { id: "deepseek-files-only", input: ["document"] },
+              ],
+              modelOverrides: {
+                [builtInId]: {
+                  contextWindow: 1048576,
+                  reasoning: true,
+                  input: ["text", "image", "document"],
+                },
+              },
+            },
+          },
+        }),
+      ),
+    );
+
+    // The planner names a third input kind; a pi Model keeps the two pi knows
+    expect(registry.getError()).toBeUndefined();
+    expect(registry.find("deepseek", "deepseek-chat")).toMatchObject({
+      input: ["text"],
+      contextWindow: 1000000,
+      maxTokens: 384000,
+    });
+    expect(registry.find("deepseek", "deepseek-reader")?.input).toEqual(["text", "image"]);
+    expect(registry.find("deepseek", "deepseek-files-only")?.input).toEqual(["text"]);
+    expect(registry.find("deepseek", builtInId)).toMatchObject({
+      contextWindow: 1048576,
+      input: ["text", "image"],
+    });
+  });
+
   it("reports a file that is not JSON, and keeps the built-in models", async () => {
     const file = await modelsJsonPath("{not json");
     const registry = ModelRegistry.create(stored(), file);

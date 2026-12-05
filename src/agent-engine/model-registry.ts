@@ -28,6 +28,7 @@ import type {
 import { registerOAuthProvider, resetOAuthProviders } from "@earendil-works/pi-ai/oauth";
 import type { AuthStatus, AuthStorageLike } from "./auth-storage.js";
 import {
+  type ModelInputKind,
   type ModelOverride,
   type ModelsConfig,
   stripJsonComments,
@@ -201,8 +202,9 @@ function applyModelOverride(model: Model<Api>, override: ModelOverride): Model<A
   if (override.thinkingLevelMap !== undefined) {
     result.thinkingLevelMap = { ...model.thinkingLevelMap, ...override.thinkingLevelMap };
   }
-  if (override.input !== undefined) {
-    result.input = override.input;
+  const inputKinds = piInputKinds(override.input);
+  if (inputKinds) {
+    result.input = inputKinds;
   }
   if (override.contextWindow !== undefined) {
     result.contextWindow = override.contextWindow;
@@ -237,6 +239,21 @@ function requiredByValidation<T>(value: T | undefined, missing: string): T {
     throw new Error(missing);
   }
   return value;
+}
+
+/**
+ * The input kinds of a `models.json` entry that a pi Model names. An entry may
+ * also say `document`; the transports ask a model only for `image`, and the
+ * document capability is read from the catalog, never from here.
+ */
+function piInputKinds(
+  input: readonly ModelInputKind[] | undefined,
+): ("text" | "image")[] | undefined {
+  if (!input) {
+    return undefined;
+  }
+  const kinds = input.filter((kind): kind is "text" | "image" => kind !== "document");
+  return kinds.length > 0 ? kinds : undefined;
 }
 
 /**
@@ -555,7 +572,7 @@ export class ModelRegistry implements ModelRegistryLike {
             baseUrl,
             reasoning: modelDef.reasoning ?? false,
             thinkingLevelMap: modelDef.thinkingLevelMap,
-            input: modelDef.input ?? ["text"],
+            input: piInputKinds(modelDef.input) ?? ["text"],
             cost: modelDef.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
             contextWindow: modelDef.contextWindow ?? 128000,
             maxTokens: modelDef.maxTokens ?? 16384,
