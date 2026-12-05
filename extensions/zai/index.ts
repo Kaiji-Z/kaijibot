@@ -121,12 +121,25 @@ function isGlm53EffortLevel(
   );
 }
 
-function declareAlwaysThinkingModel(model: ProviderRuntimeModel): ProviderRuntimeModel {
-  if (!isAlwaysThinkingModel(model) || model.thinkingLevelMap?.off !== undefined) {
+// pi-ai's bundled catalog carries a level map for the models it lists: `null`
+// hides a level, and `off` may be mapped without naming an effort. The loop
+// reads a mapped `off` as the effort of a model that always thinks, so the map
+// is settled here for every zai model: a model that always thinks gets the
+// effort of each level, and a model that switches thinking off carries no `off`.
+function reconcileThinkingLevelMap(model: ProviderRuntimeModel): ProviderRuntimeModel {
+  if (isAlwaysThinkingModel(model)) {
+    const declared = resolveZaiDeclaredThinkingLevelMap(model.id) ?? GLM53_EFFORT_BY_LEVEL;
+    if (model.thinkingLevelMap?.off === declared.off) {
+      return model;
+    }
+    return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, ...declared } };
+  }
+  if (model.thinkingLevelMap?.off === undefined) {
     return model;
   }
-  const declared = resolveZaiDeclaredThinkingLevelMap(model.id) ?? GLM53_EFFORT_BY_LEVEL;
-  return { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, ...declared } };
+  const thinkingLevelMap = { ...model.thinkingLevelMap };
+  delete thinkingLevelMap.off;
+  return { ...model, thinkingLevelMap };
 }
 
 function resolveZaiDefaultModel(modelIdOverride?: string): string {
@@ -425,7 +438,7 @@ export default definePluginEntry({
           endpoint: "cn",
         }),
       ],
-      normalizeResolvedModel: ({ model }) => declareAlwaysThinkingModel(model),
+      normalizeResolvedModel: ({ model }) => reconcileThinkingLevelMap(model),
       resolveDynamicModel: (ctx) => resolveGlm5ForwardCompatModel(ctx),
       ...buildProviderReplayFamilyHooks({
         family: "openai-compatible",

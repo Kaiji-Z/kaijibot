@@ -426,6 +426,61 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
     );
   });
 
+  it("declares the efforts on a GLM-5.3 model whose catalog map names no effort for off", async () => {
+    const provider = await registerSingleProviderPlugin(plugin);
+
+    // pi-ai's bundled catalog lists a GLM-5.3 model with the levels it supports
+    // and `null` for the rest, so `off` is present without naming an effort.
+    // The loop resolves such a model from the catalog before the manifest.
+    const fromCatalog = {
+      ...createGlm47Template(),
+      id: "glm-5.3-flash",
+      thinkingLevelMap: {
+        off: null,
+        minimal: null,
+        low: "low",
+        medium: null,
+        high: "high",
+        xhigh: null,
+        max: "max",
+      },
+    };
+
+    const resolved = provider.normalizeResolvedModel?.({
+      model: fromCatalog,
+    } as never) as { thinkingLevelMap?: Record<string, string | null> } | undefined;
+
+    expect(resolved?.thinkingLevelMap).toEqual({
+      off: "low",
+      minimal: "low",
+      low: "low",
+      medium: "high",
+      high: "high",
+      xhigh: "max",
+      max: "max",
+    });
+  });
+
+  it("drops the off entry of a model that switches thinking off", async () => {
+    const provider = await registerSingleProviderPlugin(plugin);
+
+    // pi-ai's catalog also maps `off` for models that switch thinking off: with
+    // a word that is no effort (GLM-5.2) or with `null` (GLM-5.4). The loop
+    // reads a mapped `off` as the effort of a model that always thinks, and
+    // lifts `null` to the lowest level, so neither may reach it.
+    for (const [modelId, thinkingLevelMap] of [
+      ["glm-5.2", { off: "none", low: null, high: "high", max: "max" }],
+      ["glm-5.4", { off: null, low: "low", high: "high", max: "max" }],
+    ] as const) {
+      const resolved = provider.normalizeResolvedModel?.({
+        model: { ...createGlm47Template(), id: modelId, thinkingLevelMap },
+      } as never) as { thinkingLevelMap?: Record<string, string | null> } | undefined;
+
+      expect(resolved?.thinkingLevelMap).not.toHaveProperty("off");
+      expect(resolved?.thinkingLevelMap).toMatchObject({ high: "high", max: "max" });
+    }
+  });
+
   it("declares thinkingLevelMap on GLM-5.3 manifest entries and strips it from config definitions", () => {
     for (const modelId of ["glm-5.3", "glm-5.3-flash", "glm-5.3-flashx"]) {
       expect(resolveZaiDeclaredThinkingLevelMap(modelId)).toEqual({
@@ -596,5 +651,37 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
 
     expect(capturedPayload).not.toHaveProperty("thinking");
     expect(capturedPayload?.reasoning_effort).toBe("low");
+  });
+
+  it("switches thinking off for a catalog-listed GLM-5.2 when thinking is off", async () => {
+    const provider = await registerSingleProviderPlugin(plugin);
+    let capturedPayload: Record<string, unknown> | undefined;
+    // What the loop builds for a model whose level map supports off.
+    const baseStreamFn: StreamFn = (model, _context, options) => {
+      const payload: Record<string, unknown> = { thinking: { type: "disabled" } };
+      options?.onPayload?.(payload as never, model as never);
+      capturedPayload = payload;
+      return {} as ReturnType<StreamFn>;
+    };
+
+    const wrapped = provider.wrapStreamFn?.({
+      provider: "zai",
+      modelId: "glm-5.2",
+      extraParams: {},
+      thinkingLevel: "off",
+      streamFn: baseStreamFn,
+    } as never);
+    const model = provider.normalizeResolvedModel?.({
+      model: {
+        ...createGlm47Template(),
+        id: "glm-5.2",
+        thinkingLevelMap: { off: "none", high: "high", max: "max" },
+      },
+    } as never) as Model<"openai-completions">;
+
+    void wrapped?.(model, { messages: [] } as Context, {});
+
+    expect(capturedPayload?.thinking).toEqual({ type: "disabled" });
+    expect(capturedPayload).not.toHaveProperty("reasoning_effort");
   });
 });
