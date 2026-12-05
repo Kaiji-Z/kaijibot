@@ -19,3 +19,20 @@ export function installLarkCliSkills(params?: Record<string, unknown>): void;
 export function createNestedNpmInstallEnv(
   env?: Record<string, string | undefined>,
 ): Record<string, string | undefined>;
+
+/**
+ * Discover runtime dependencies declared by the bundled plugin manifests under
+ * dist/extensions (one directory per plugin).
+ */
+export function discoverBundledPluginRuntimeDeps(params?: Record<string, unknown>): Array<{
+  name: string;
+  version: string;
+  sentinelPath: string;
+  pluginIds: string[];
+}>;
+
+/**
+ * Install bundled plugin runtime deps that are missing from an installed package
+ * root. Non-fatal: failures are reported through `params.log.warn`.
+ */
+export function runBundledPluginPostinstall(params?: Record<string, unknown>): void;
