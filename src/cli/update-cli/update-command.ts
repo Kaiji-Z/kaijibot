@@ -14,6 +14,7 @@ import { formatConfigIssueLines } from "../../config/issue-format.js";
 import { asResolvedSourceConfig, asRuntimeConfig } from "../../config/materialize.js";
 import { resolveGatewayRestartLogPath } from "../../daemon/restart-logs.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
+import { findVerifiedGatewayListenerPidsOnPortSync } from "../../infra/gateway-processes.js";
 import { writeGatewayRestartHandoffSync } from "../../infra/restart-handoff.js";
 import { nodeVersionSatisfiesEngine } from "../../infra/runtime-guard.js";
 import {
@@ -53,6 +54,7 @@ import {
   renderRestartDiagnostics,
   terminateStaleGatewayPids,
   waitForGatewayHealthyRestart,
+  waitForGatewayListenersToLeavePort,
 } from "../daemon-cli/restart-health.js";
 import { t } from "../i18n/translate.js";
 import { createUpdateProgress, printResult } from "./progress.js";
@@ -78,7 +80,10 @@ import {
 import { suppressDeprecations } from "./suppress-deprecations.js";
 
 const CLI_NAME = resolveCliName();
-const SERVICE_REFRESH_TIMEOUT_MS = 60_000;
+// `gateway install --force` is a child CLI run. Measured on a slow zh-CN Windows machine:
+// the child alone took more than the old 60s budget, which turned a successful refresh into
+// "Failed to refresh gateway service environment". Same budget as the restart health wait.
+const SERVICE_REFRESH_TIMEOUT_MS = 180_000;
 const SERVICE_REFRESH_PATH_ENV_KEYS = [
   "KAIJIBOT_HOME",
   "KAIJIBOT_STATE_DIR",
@@ -624,6 +629,7 @@ async function maybeRestartService(params: {
     try {
       let restarted = false;
       let restartInitiated = false;
+      let oldListenerPids: number[] = [];
       if (params.refreshServiceEnv) {
         try {
           await refreshGatewayServiceEnv({
@@ -649,6 +655,9 @@ async function maybeRestartService(params: {
           reason: "update.run",
           source: "gateway-update",
         });
+        // The script stops the old instance asynchronously; its pids are the reference for
+        // "the restart actually happened".
+        oldListenerPids = findVerifiedGatewayListenerPidsOnPortSync(params.gatewayPort);
         try {
           await runRestartScript(params.restartScriptPath);
         } catch {
@@ -681,6 +690,24 @@ async function maybeRestartService(params: {
         if (!service) {
           defaultRuntime.log(theme.muted("Gateway health check skipped (no service manager)."));
         } else {
+          // Until the old pids have left the port, every health probe is answered by the old
+          // instance and would vouch for a restart that has not happened.
+          const departure = await waitForGatewayListenersToLeavePort({
+            port: params.gatewayPort,
+            pids: oldListenerPids,
+          });
+          if (!departure.left) {
+            if (!params.opts.json) {
+              defaultRuntime.log(
+                theme.warn(
+                  `The restart did not stop the old gateway process(es): ${departure.remainingPids.join(", ")}. Restarting it directly...`,
+                ),
+              );
+            }
+            await terminateStaleGatewayPids(departure.remainingPids);
+            await runDaemonRestart();
+          }
+
           let health = await waitForGatewayHealthyRestart({
             service,
             port: params.gatewayPort,
@@ -703,6 +730,14 @@ async function maybeRestartService(params: {
 
           if (health.healthy) {
             defaultRuntime.log(theme.success("Daemon restart completed."));
+          } else if (health.waitOutcome === "still-starting") {
+            // The supervised process is alive and booting (a cold start can outlast the
+            // health budget); that is not a failed restart.
+            defaultRuntime.log(
+              theme.warn(
+                "Daemon restart started; the new gateway process is still booting. Check `kaijibot gateway status` in a minute.",
+              ),
+            );
           } else {
             defaultRuntime.log(theme.warn("Gateway did not become healthy after restart."));
             for (const line of renderRestartDiagnostics(health)) {

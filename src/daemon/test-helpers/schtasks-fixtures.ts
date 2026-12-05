@@ -6,6 +6,7 @@ import type { PortUsage } from "../../infra/ports-types.js";
 import type { killProcessTree as killProcessTreeImpl } from "../../process/kill-tree.js";
 import type { MockFn } from "../../test-utils/vitest-mock-fn.js";
 import { resolveTaskScriptPath } from "../schtasks.js";
+import { resetPowerShellTaskMocks } from "./schtasks-powershell-mocks.js";
 
 export const schtasksResponses: Array<{ code: number; stdout: string; stderr: string }> = [];
 export const schtasksCalls: string[][] = [];
@@ -36,6 +37,7 @@ export function resetSchtasksBaseMocks() {
   schtasksCalls.length = 0;
   inspectPortUsage.mockReset();
   killProcessTree.mockReset();
+  resetPowerShellTaskMocks();
 }
 
 export async function writeGatewayScript(

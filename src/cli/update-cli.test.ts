@@ -157,6 +157,22 @@ vi.mock("../infra/ports.js", () => ({
   formatPortDiagnostics: (...args: unknown[]) => formatPortDiagnostics(...args),
 }));
 
+const findVerifiedGatewayListenerPidsOnPortSync = vi.hoisted(() =>
+  vi.fn<(port: number) => number[]>(),
+);
+const killProcessTree = vi.hoisted(() => vi.fn());
+
+vi.mock("../infra/gateway-processes.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../infra/gateway-processes.js")>()),
+  findVerifiedGatewayListenerPidsOnPortSync: (port: number) =>
+    findVerifiedGatewayListenerPidsOnPortSync(port),
+}));
+
+// The restart flow may decide to kill "stale" pids; never signal a real process from a test.
+vi.mock("../process/kill-tree.js", () => ({
+  killProcessTree: (...args: unknown[]) => killProcessTree(...args),
+}));
+
 vi.mock("./update-cli/restart-helper.js", () => ({
   prepareRestartScript: (...args: unknown[]) => prepareRestartScript(...args),
   runRestartScript: (...args: unknown[]) => runRestartScript(...args),
@@ -402,6 +418,9 @@ describe("update-cli", () => {
     readPackageName.mockResolvedValue("kaijibot");
     readPackageVersion.mockResolvedValue("1.0.0");
     resolveGlobalManager.mockResolvedValue("npm");
+    findVerifiedGatewayListenerPidsOnPortSync.mockReset();
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([]);
+    killProcessTree.mockReset();
     serviceLoaded.mockResolvedValue(false);
     serviceReadRuntime.mockResolvedValue({
       status: "running",
@@ -954,6 +973,76 @@ describe("update-cli", () => {
     );
   });
 
+  // Measured on a zh-CN Windows 11 machine with a Scheduled Task gateway: the detached
+  // restart script stops the old instance a few seconds later, while the health probe is
+  // still answered by the old process, and a cold start took 5-6 minutes.
+  describe("restart script follow-up", () => {
+    function collectLogs() {
+      return vi
+        .mocked(defaultRuntime.log)
+        .mock.calls.map((call) => String(call[0]))
+        .join("\n");
+    }
+
+    async function runUpdateWithRestartScript() {
+      const tempDir = createCaseDir("kaijibot-update-restart");
+      mockPackageInstallStatus(tempDir);
+      serviceLoaded.mockResolvedValue(true);
+      vi.mocked(defaultRuntime.log).mockClear();
+      await updateCommand({ yes: true });
+    }
+
+    it("restarts directly when the script leaves the old gateway on the port", async () => {
+      findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4242]);
+      // The service reports running throughout; the old process is what holds the port.
+      serviceReadRuntime.mockResolvedValue({ status: "running" });
+      inspectPortUsage
+        .mockResolvedValueOnce({
+          port: 18789,
+          status: "busy",
+          listeners: [{ pid: 4242, command: "kaijibot-gateway" }],
+          hints: [],
+        })
+        .mockResolvedValue({ port: 18789, status: "free", listeners: [], hints: [] });
+      // The departure wait is time-boxed (60s); a fast clock ends it without a real wait or
+      // a hot loop that would starve the test worker.
+      let now = 1_000_000;
+      const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => (now += 30_000));
+
+      try {
+        await runUpdateWithRestartScript();
+      } finally {
+        nowSpy.mockRestore();
+      }
+
+      const logs = collectLogs();
+      expect(logs).toContain("The restart did not stop the old gateway process(es): 4242");
+      expect(killProcessTree).toHaveBeenCalledWith(4242, expect.anything());
+      expect(runDaemonRestart).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a still-booting gateway as started instead of a failed restart", async () => {
+      // Seen once when the script is spawned; gone on the first departure poll.
+      findVerifiedGatewayListenerPidsOnPortSync.mockReturnValueOnce([4242]).mockReturnValue([]);
+      serviceReadRuntime.mockResolvedValue({ status: "running" });
+      inspectPortUsage.mockResolvedValue({ port: 18789, status: "free", listeners: [], hints: [] });
+      const utils = await import("../utils.js");
+      const sleepSpy = vi.spyOn(utils, "sleep").mockResolvedValue(undefined);
+
+      try {
+        await runUpdateWithRestartScript();
+      } finally {
+        sleepSpy.mockRestore();
+      }
+
+      const logs = collectLogs();
+      expect(logs).toContain("still booting");
+      expect(logs).not.toContain("did not become healthy");
+      expect(killProcessTree).not.toHaveBeenCalled();
+      expect(runDaemonRestart).not.toHaveBeenCalled();
+    });
+  });
+
   it("does not persist the requested channel when the package update fails", async () => {
     const tempDir = createCaseDir("kaijibot-update");
     mockPackageInstallStatus(tempDir);
@@ -1161,7 +1250,7 @@ describe("update-cli", () => {
       invoke: async () => {
         await updateCommand({});
       },
-      expectedOptions: (root: string) => expect.objectContaining({ cwd: root, timeoutMs: 60_000 }),
+      expectedOptions: (root: string) => expect.objectContaining({ cwd: root, timeoutMs: 180_000 }),
       assertExtra: () => {
         expect(runDaemonInstall).not.toHaveBeenCalled();
         expect(runRestartScript).toHaveBeenCalled();
@@ -1187,7 +1276,7 @@ describe("update-cli", () => {
             KAIJIBOT_STATE_DIR: path.resolve("./state"),
             KAIJIBOT_CONFIG_PATH: path.resolve("./config/kaijibot.json"),
           }),
-          timeoutMs: 60_000,
+          timeoutMs: 180_000,
         }),
       assertExtra: () => {
         expect(runDaemonInstall).not.toHaveBeenCalled();
@@ -1234,7 +1323,7 @@ describe("update-cli", () => {
           env: expect.objectContaining({
             KAIJIBOT_STATE_DIR: path.resolve(context?.originalCwd ?? process.cwd(), "./state"),
           }),
-          timeoutMs: 60_000,
+          timeoutMs: 180_000,
         }),
       assertExtra: () => {
         expect(runDaemonInstall).not.toHaveBeenCalled();

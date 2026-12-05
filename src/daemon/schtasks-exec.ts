@@ -9,6 +9,9 @@ export async function execSchtasks(
   const result = await runCommandWithTimeout(["schtasks", ...args], {
     timeoutMs: SCHTASKS_TIMEOUT_MS,
     noOutputTimeoutMs: SCHTASKS_NO_OUTPUT_TIMEOUT_MS,
+    // schtasks prompts on stdin (password) for some changes to interactive tasks. EOF makes
+    // it warn and continue instead of blocking an unattended run on the user's terminal.
+    input: "",
   });
   const timeoutDetail =
     result.termination === "timeout"

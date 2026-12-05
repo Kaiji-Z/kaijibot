@@ -1,5 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { prepareRestartScript, runRestartScript } from "./restart-helper.js";
 
@@ -145,6 +147,46 @@ describe("restart-helper", () => {
       );
       expect(content).toContain(`$port = ${customPort}`);
       expectWindowsRestartWaitOrdering(content, customPort);
+      await cleanupScript(scriptPath);
+    });
+
+    // Measured on a zh-CN Windows 11 (npm install, Scheduled Task gateway): the detached
+    // script read the task state through an English "Status:" regex, could skip /End, issued
+    // a /Run the scheduler ignored (0x800710E0) and logged "restart done" without a restart.
+    it("stops the task unconditionally and only reports done once the task is Running", async () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+
+      const { scriptPath, content } = await prepareAndReadScript({
+        KAIJIBOT_PROFILE: "default",
+      });
+
+      expect(content).toContain(
+        'Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/End", "/TN", $taskName) -TimeoutSeconds 10',
+      );
+      expect(content).not.toContain("skipped schtasks end");
+      expect(content).not.toContain('if ($taskState -eq "Running")');
+      // Locale-independent state fallback: the verbose listing's bare numeric result.
+      expect(content).toContain('-match ":\\s*(0x[0-9a-fA-F]+|-?\\d+)\\s*$"');
+      expect(content).not.toContain("Status:");
+      // /Run exits 0 even when ignored, so Running is verified (with retries) before "done".
+      expect(content).toContain("for ($runAttempt = 1; $runAttempt -le 3; $runAttempt++)");
+      expect(content).toContain("kaijibot restart run not started");
+      // Windows PowerShell 5.1 reads a BOM-less script as ANSI; non-ASCII paths need UTF8.
+      expect(content).toContain("Get-Content -Raw -Encoding UTF8 -LiteralPath $p");
+      await cleanupScript(scriptPath);
+    });
+
+    it("launches the configured task script as the Startup fallback", async () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+      const stateDir = path.join(os.tmpdir(), "kaiji-state with spaces");
+
+      const { scriptPath, content } = await prepareAndReadScript({
+        KAIJIBOT_PROFILE: "default",
+        KAIJIBOT_STATE_DIR: stateDir,
+      });
+
+      expect(content).toContain(`$launcherPath = '${path.join(stateDir, "gateway.cmd")}'`);
+      expect(content).not.toContain("Join-Path $env:USERPROFILE");
       await cleanupScript(scriptPath);
     });
 

@@ -1,6 +1,7 @@
 import type { GatewayServiceRuntime } from "../../daemon/service-runtime.js";
 import type { GatewayService } from "../../daemon/service.js";
 import { probeGateway } from "../../gateway/probe.js";
+import { findVerifiedGatewayListenerPidsOnPortSync } from "../../infra/gateway-processes.js";
 import {
   classifyPortListener,
   formatPortDiagnostics,
@@ -27,7 +28,12 @@ export const DEFAULT_RESTART_HEALTH_ATTEMPTS = Math.ceil(
 const STOPPED_FREE_EARLY_EXIT_GRACE_MS = 10_000;
 export const WINDOWS_STOPPED_FREE_EARLY_EXIT_GRACE_MS = 90_000;
 
-export type GatewayRestartWaitOutcome = "healthy" | "stale-pids" | "stopped-free" | "timeout";
+export type GatewayRestartWaitOutcome =
+  | "healthy"
+  | "stale-pids"
+  | "stopped-free"
+  | "still-starting"
+  | "timeout";
 
 export type GatewayRestartSnapshot = {
   runtime: GatewayServiceRuntime;
@@ -209,12 +215,16 @@ export async function inspectGatewayRestart(params: {
       // best-effort probe
     }
   }
+  const runtimeIsStopped = runtime.status === "stopped";
   const staleGatewayPids = Array.from(
     new Set([
       ...gatewayListeners
         .filter((listener) => Number.isFinite(listener.pid))
         .filter((listener) => {
-          if (!running) {
+          // Only a runtime that is known to be stopped makes a listener stale. An unreadable
+          // runtime (localized output, failed query) is no proof: on a slow machine the new
+          // instance may be booting, and killing it would restart the restart.
+          if (runtimeIsStopped) {
             return true;
           }
           if (runtimePid == null) {
@@ -224,7 +234,7 @@ export async function inspectGatewayRestart(params: {
         })
         .map((listener) => listener.pid as number),
       ...fallbackListenerPids.filter(
-        (pid) => runtime.pid == null || pid !== runtime.pid || !running,
+        (pid) => runtimeIsStopped || (running && runtime.pid != null && pid !== runtime.pid),
       ),
     ]),
   );
@@ -312,7 +322,48 @@ export async function waitForGatewayHealthyRestart(params: {
     });
   }
 
+  // A supervised gateway that is still running but has not opened its port yet is booting,
+  // not failed: a cold start can take minutes on a slow Windows machine, longer than any
+  // fixed budget. Callers report this as "still starting" instead of a failed restart.
+  if (snapshot.runtime.status === "running" && snapshot.staleGatewayPids.length === 0) {
+    return withWaitContext(snapshot, "still-starting", attempts * delayMs);
+  }
   return withWaitContext(snapshot, "timeout", attempts * delayMs);
+}
+
+// The detached Windows restart script stops the old instance a few seconds after the update
+// spawns it. Until the old listener pids have left the port, a health probe only proves that
+// the old process is still up, so it cannot vouch for the restart.
+export async function waitForGatewayListenersToLeavePort(params: {
+  port: number;
+  pids: number[];
+  timeoutMs?: number;
+  delayMs?: number;
+}): Promise<{ left: boolean; remainingPids: number[] }> {
+  const timeoutMs = params.timeoutMs ?? 60_000;
+  const delayMs = params.delayMs ?? 500;
+  const deadline = Date.now() + timeoutMs;
+  const remaining = new Set(
+    params.pids.filter((pid): pid is number => Number.isFinite(pid) && pid > 0),
+  );
+  for (;;) {
+    if (remaining.size > 0) {
+      const current = new Set(findVerifiedGatewayListenerPidsOnPortSync(params.port));
+      // Copy before deleting from the set being iterated.
+      for (const pid of Array.from(remaining)) {
+        if (!current.has(pid)) {
+          remaining.delete(pid);
+        }
+      }
+    }
+    if (remaining.size === 0) {
+      return { left: true, remainingPids: [] };
+    }
+    if (Date.now() >= deadline) {
+      return { left: false, remainingPids: [...remaining] };
+    }
+    await sleep(delayMs);
+  }
 }
 
 export async function waitForGatewayHealthyListener(params: {

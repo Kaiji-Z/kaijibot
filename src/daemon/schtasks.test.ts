@@ -123,6 +123,126 @@ describe("scheduled task runtime derivation", () => {
   });
 });
 
+// Fixture lines are verbatim `schtasks /Query /V /FO LIST` output captured on a zh-CN
+// Windows 11 machine (Windows PowerShell 5.1). 模式 / 上次运行时间 / 上次结果 are filled per test.
+const ZH_CN_VERBOSE_PREFIX = [
+  "文件夹: \\",
+  "主机名:                             KAIJILENOVO",
+  "任务名:                             \\KaijiBot Gateway",
+  "下次运行时间:                       N/A",
+];
+const ZH_CN_VERBOSE_LOGON_MODE = "登录状态:                           只使用交互方式";
+const ZH_CN_VERBOSE_SUFFIX = [
+  "创建者:                             KAIJILENOVO\\kaiji",
+  "要运行的任务:                       C:\\Users\\kaiji\\.kaijibot\\gateway.cmd",
+  "起始于:                             N/A",
+  "注释:                               N/A",
+  "计划任务状态:                       已启用",
+  "空闲时间:                           已禁用",
+  "电源管理:                           在电池模式停止, 不用电池启动",
+  "作为用户运行:                       kaiji",
+  "删除没有计划的任务:                 已禁用",
+  "如果运行了 X 小时 X 分钟，停止任务: 72:00:00",
+  "计划:                               计划数据在此格式中不可用。",
+  "计划类型:                           按需",
+];
+
+function zhCnVerboseListing(params: { status: string; lastRunTime: string; result: string }) {
+  return [
+    ...ZH_CN_VERBOSE_PREFIX,
+    `模式:                               ${params.status}`,
+    ZH_CN_VERBOSE_LOGON_MODE,
+    `上次运行时间:                       ${params.lastRunTime}`,
+    `上次结果:                           ${params.result}`,
+    ...ZH_CN_VERBOSE_SUFFIX,
+  ].join("\r\n");
+}
+
+describe("schtasks runtime parsing on a zh-CN Windows", () => {
+  it("reads status, last run time and result from the localized verbose listing", () => {
+    const output = zhCnVerboseListing({
+      status: "正在运行",
+      lastRunTime: "2026/12/5 21:01:17",
+      result: "267009",
+    });
+    expect(parseSchtasksQuery(output)).toEqual({
+      status: "正在运行",
+      lastRunTime: "2026/12/5 21:01:17",
+      lastRunResult: "267009",
+    });
+  });
+
+  it("reports a running task as running", () => {
+    const parsed = parseSchtasksQuery(
+      zhCnVerboseListing({
+        status: "正在运行",
+        lastRunTime: "2026/12/5 21:01:17",
+        result: "267009",
+      }),
+    );
+    expect(deriveScheduledTaskRuntimeStatus(parsed)).toEqual({ status: "running" });
+  });
+
+  it("reports a ready task as stopped (never run, 0x41303)", () => {
+    const parsed = parseSchtasksQuery(
+      zhCnVerboseListing({ status: "就绪", lastRunTime: "1999/11/30 0:00:00", result: "267011" }),
+    );
+    expect(deriveScheduledTaskRuntimeStatus(parsed).status).toBe("stopped");
+  });
+
+  it("reports a task ended with /End as stopped (0x41306)", () => {
+    const parsed = parseSchtasksQuery(
+      zhCnVerboseListing({ status: "就绪", lastRunTime: "2026/12/5 21:01:17", result: "267014" }),
+    );
+    expect(deriveScheduledTaskRuntimeStatus(parsed).status).toBe("stopped");
+  });
+
+  it("finds the numeric result even when no label is recognized", () => {
+    const output = [
+      "Görev Adı:                              \\KaijiBot Gateway",
+      "Durum:                                  Çalışıyor",
+      "Son Çalışma Zamanı:                     2026/12/5 21:01:17",
+      "Son Sonuç:                              267009",
+    ].join("\r\n");
+    const parsed = parseSchtasksQuery(output);
+    expect(parsed.lastRunResult).toBe("267009");
+    expect(deriveScheduledTaskRuntimeStatus(parsed)).toEqual({ status: "running" });
+  });
+
+  it("does not mistake ordinary time fields for the result code", () => {
+    const parsed = parseSchtasksQuery(
+      [
+        "HostName:                               KAIJILENOVO",
+        "TaskName:                               \\KaijiBot Gateway",
+        "Next Run Time:                          2026/12/5 23:59:00",
+        "Status:                                 Ready",
+      ].join("\r\n"),
+    );
+    expect(parsed.lastRunResult).toBeUndefined();
+  });
+});
+
+describe("ignored /Run on a running task (Last Result 0x800710E0)", () => {
+  // schtasks prints HRESULT-style results as signed decimals: -2147020576 === 0x800710E0.
+  it("keeps reporting running when the status says running", () => {
+    expect(
+      deriveScheduledTaskRuntimeStatus({ status: "Running", lastRunResult: "-2147020576" }),
+    ).toEqual({ status: "running" });
+    expect(
+      deriveScheduledTaskRuntimeStatus({ status: "正在运行", lastRunResult: "-2147020576" }),
+    ).toEqual({ status: "running" });
+    expect(
+      deriveScheduledTaskRuntimeStatus({ status: "Running", lastRunResult: "0x800710E0" }),
+    ).toEqual({ status: "running" });
+  });
+
+  it("reports unknown instead of stopped when the status cannot be read", () => {
+    const derived = deriveScheduledTaskRuntimeStatus({ lastRunResult: "-2147020576" });
+    expect(derived.status).toBe("unknown");
+    expect(derived.detail).toContain("0x800710e0");
+  });
+});
+
 describe("resolveTaskScriptPath", () => {
   it.each([
     {

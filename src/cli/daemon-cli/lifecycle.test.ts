@@ -109,6 +109,24 @@ vi.mock("./lifecycle-core.js", () => ({
   runServiceUninstall: vi.fn(),
 }));
 
+const unmanagedWindows = vi.hoisted(() => ({
+  restart: vi.fn(),
+  stop: vi.fn(),
+  alivePids: new Set<number>(),
+}));
+
+vi.mock("./windows-unmanaged-restart.js", () => ({
+  restartUnmanagedWindowsGateway: (params: unknown) => unmanagedWindows.restart(params),
+  stopUnmanagedWindowsGateway: (params: unknown) => unmanagedWindows.stop(params),
+  isPidAlive: (pid: number) => unmanagedWindows.alivePids.has(pid),
+}));
+
+// The Windows branch of runDaemonRestart writes a handoff file into the state dir; never
+// let a test touch the real one.
+vi.mock("../../infra/restart-handoff.js", () => ({
+  writeGatewayRestartHandoffSync: vi.fn(),
+}));
+
 describe("runDaemonRestart health checks", () => {
   let runDaemonStart: (opts?: { json?: boolean }) => Promise<boolean>;
   let runDaemonRestart: (opts?: { json?: boolean }) => Promise<boolean>;
@@ -164,6 +182,9 @@ describe("runDaemonRestart health checks", () => {
     loadConfig.mockReset();
     recoverInstalledLaunchAgent.mockReset();
     tryResolveGatewayService.mockReset();
+    unmanagedWindows.restart.mockReset();
+    unmanagedWindows.stop.mockReset();
+    unmanagedWindows.alivePids.clear();
 
     service.readCommand.mockResolvedValue({
       programArguments: ["kaijibot", "gateway", "--port", "18789"],
@@ -486,5 +507,116 @@ describe("runDaemonRestart health checks", () => {
     const result = await runDaemonStart();
 
     expect(result).toBe(false);
+  });
+
+  // Node on Windows throws ERR_UNKNOWN_SIGNAL for SIGUSR1, so an unmanaged gateway there
+  // (no Scheduled Task) could never be restarted; it kept running the old code after update.
+  async function onWindows<T>(run: () => Promise<T>): Promise<T> {
+    const realPlatform = process.platform;
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      return await run();
+    } finally {
+      Object.defineProperty(process, "platform", { value: realPlatform, configurable: true });
+    }
+  }
+
+  it("restarts an unmanaged gateway on Windows by replacing the process tree, not with SIGUSR1", async () => {
+    tryResolveGatewayService.mockReturnValue(null);
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4200]);
+    unmanagedWindows.restart.mockResolvedValue({
+      outcome: "restarted",
+      message: "tree restarted",
+      newPid: 5300,
+    });
+
+    await expect(onWindows(() => runDaemonRestart({ json: true }))).resolves.toBe(true);
+
+    expect(signalVerifiedGatewayPidSync).not.toHaveBeenCalled();
+    expect(unmanagedWindows.restart).toHaveBeenCalledWith({ pid: 4200, port: 18789 });
+    expect(waitForGatewayHealthyListener).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails an unmanaged Windows restart when the process tree cannot be replaced", async () => {
+    tryResolveGatewayService.mockReturnValue(null);
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4200]);
+    unmanagedWindows.restart.mockResolvedValue({
+      outcome: "failed",
+      message: "Could not stop the unmanaged gateway process tree on port 18789",
+    });
+
+    await expect(onWindows(() => runDaemonRestart({ json: true }))).rejects.toThrow(
+      "Could not stop the unmanaged gateway process tree",
+    );
+
+    expect(signalVerifiedGatewayPidSync).not.toHaveBeenCalled();
+    expect(waitForGatewayHealthyListener).not.toHaveBeenCalled();
+  });
+
+  it("stops an unmanaged gateway on Windows by terminating the process tree, not with SIGTERM", async () => {
+    tryResolveGatewayService.mockReturnValue(null);
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4200]);
+    unmanagedWindows.stop.mockResolvedValue({
+      stopped: true,
+      portFree: true,
+      message: "tree stopped",
+    });
+
+    await expect(onWindows(() => runDaemonStop({ json: true }))).resolves.toBe(true);
+
+    expect(signalVerifiedGatewayPidSync).not.toHaveBeenCalled();
+    expect(unmanagedWindows.stop).toHaveBeenCalledWith({ pid: 4200, port: 18789 });
+  });
+
+  it("keeps the signal path on Windows when the legacy switch is set", async () => {
+    process.env.KAIJIBOT_WINDOWS_SERVICE_LEGACY = "1";
+    try {
+      tryResolveGatewayService.mockReturnValue(null);
+      findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4200]);
+
+      await expect(onWindows(() => runDaemonRestart({ json: true }))).resolves.toBe(true);
+
+      expect(signalVerifiedGatewayPidSync).toHaveBeenCalledWith(4200, "SIGUSR1");
+      expect(unmanagedWindows.restart).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.KAIJIBOT_WINDOWS_SERVICE_LEGACY;
+    }
+  });
+
+  it("does not fail the restart when the Windows replacement is still booting", async () => {
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4200]);
+    unmanagedWindows.restart.mockResolvedValue({
+      outcome: "restarted",
+      message: "tree restarted",
+      newPid: 5300,
+    });
+    unmanagedWindows.alivePids.add(5300);
+    waitForGatewayHealthyListener.mockResolvedValue({ healthy: false });
+    runServiceRestart.mockImplementation(
+      async (params: RestartParams & { onNotLoaded?: () => Promise<unknown> }) => {
+        await params.onNotLoaded?.();
+        await params.postRestartCheck?.({
+          json: Boolean(params.opts?.json),
+          stdout: process.stdout,
+          warnings: [],
+          fail: (message: string) => {
+            throw new Error(message);
+          },
+        });
+        return true;
+      },
+    );
+
+    try {
+      // A dead replacement still fails the restart.
+      unmanagedWindows.alivePids.clear();
+      await expect(onWindows(() => runDaemonRestart({ json: true }))).rejects.toThrow(/timed out/);
+
+      // A live one is reported as still starting, not as a failed restart.
+      unmanagedWindows.alivePids.add(5300);
+      await expect(onWindows(() => runDaemonRestart({ json: true }))).resolves.toBe(true);
+    } finally {
+      unmanagedWindows.alivePids.clear();
+    }
   });
 });

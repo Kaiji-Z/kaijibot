@@ -14,6 +14,7 @@ import {
   resolveGatewayRestartLogPath,
   shellEscapeRestartLogValue,
 } from "../../daemon/restart-logs.js";
+import { resolveTaskScriptPath } from "../../daemon/task-script-path.js";
 import { normalizeOptionalString } from "../../shared/string-coerce.js";
 
 /**
@@ -173,6 +174,10 @@ exit "$status"
       const restartLogPath = resolveGatewayRestartLogPath({ ...process.env, ...env });
       const quotedLogPath = powerShellSingleQuote(restartLogPath);
       const quotedTaskName = powerShellSingleQuote(taskName);
+      // The task script is what the Scheduled Task runs; it doubles as the Startup-folder launcher.
+      const quotedTaskScriptPath = powerShellSingleQuote(
+        resolveTaskScriptPath({ ...process.env, ...env }),
+      );
       filename = `kaijibot-restart-${timestamp}.cmd`;
       scriptContent = `@echo off
 REM Standalone restart script - survives parent process termination.
@@ -181,7 +186,7 @@ REM cannot block the update restart handoff before schtasks.exe runs.
 setlocal
 set "KAIJIBOT_RESTART_SCRIPT=%~f0"
 set "KAIJIBOT_RESTART_SCRIPT_DIR=%~dp0."
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:KAIJIBOT_RESTART_SCRIPT; $s=Get-Content -Raw -LiteralPath $p; $m='# POWERSHELL'; $i=$s.IndexOf($m); if ($i -lt 0) { exit 1 }; Invoke-Expression $s.Substring($i)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:KAIJIBOT_RESTART_SCRIPT; $s=Get-Content -Raw -Encoding UTF8 -LiteralPath $p; $m='# POWERSHELL'; $i=$s.IndexOf($m); if ($i -lt 0) { exit 1 }; Invoke-Expression $s.Substring($i)"
 exit /b %ERRORLEVEL%
 # POWERSHELL
 # Wait briefly to ensure file locks are released after update.
@@ -264,10 +269,16 @@ function Get-KaijiBotScheduledTaskState {
   }
 
   try {
-    $queryOutput = & schtasks.exe /Query /TN $TaskName /FO LIST 2>$null
+    # Locale-independent fallback: in the verbose listing the last result is the only bare
+    # number (schtasks prints it in the console code page, so its labels are unreadable).
+    $queryOutput = & schtasks.exe /Query /TN $TaskName /V /FO LIST 2>$null
     foreach ($line in $queryOutput) {
-      if ($line -match "^\\s*Status:\\s*(.+?)\\s*$") {
-        return $Matches[1]
+      if ($line -match ":\\s*(0x[0-9a-fA-F]+|-?\\d+)\\s*$") {
+        $resultCode = $Matches[1]
+        if ($resultCode -eq "267009" -or $resultCode -ieq "0x41301") {
+          return "Running"
+        }
+        return "Ready"
       }
     }
   } catch {
@@ -305,7 +316,7 @@ function Get-KaijiBotListenerPids {
 }
 
 function Invoke-KaijiBotStartupLauncher {
-  $launcherPath = Join-Path $env:USERPROFILE ".kaijibot\\gateway.cmd"
+  $launcherPath = ${quotedTaskScriptPath}
   if (-not (Test-Path -LiteralPath $launcherPath)) {
     Write-RestartLog "kaijibot restart startup launcher missing source=update path=$launcherPath"
     return 1
@@ -325,14 +336,13 @@ $taskName = ${quotedTaskName}
 $port = ${port}
 Write-RestartLog "kaijibot restart attempt source=update target=$taskName"
 
+# /End is idempotent (exit 0 on a task that is not running) and is the only stop that
+# reaches the whole process tree, so it is always issued; reading the state first only
+# added a locale-dependent way to skip it.
 $taskState = Get-KaijiBotScheduledTaskState -TaskName $taskName
-if ($taskState -eq "Running") {
-  $endStatus = Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/End", "/TN", $taskName) -TimeoutSeconds 10
-  if ($endStatus -ne 0) {
-    Write-RestartLog "kaijibot restart schtasks end did not complete cleanly source=update status=$endStatus"
-  }
-} else {
-  Write-RestartLog "kaijibot restart skipped schtasks end source=update state=$taskState"
+$endStatus = Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/End", "/TN", $taskName) -TimeoutSeconds 10
+if ($endStatus -ne 0 -and $taskState -eq "Running") {
+  Write-RestartLog "kaijibot restart schtasks end did not complete cleanly source=update status=$endStatus"
 }
 
 for ($attempt = 1; $attempt -le 10; $attempt++) {
@@ -356,14 +366,32 @@ for ($attempt = 1; $attempt -le 10; $attempt++) {
   Start-Sleep -Seconds 1
 }
 
-$status = Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/Run", "/TN", $taskName) -TimeoutSeconds 30
-if ($status -ne 0) {
-  $status = Invoke-KaijiBotStartupLauncher
+# schtasks /Run exits 0 even when the scheduler ignores the request (the task was still
+# winding down), so the restart only counts as done once the task reports Running.
+$runState = "Unknown"
+for ($runAttempt = 1; $runAttempt -le 3; $runAttempt++) {
+  $status = Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/Run", "/TN", $taskName) -TimeoutSeconds 30
+  for ($poll = 1; $poll -le 10; $poll++) {
+    $runState = Get-KaijiBotScheduledTaskState -TaskName $taskName
+    if ($runState -eq "Running") {
+      break
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  if ($runState -eq "Running") {
+    break
+  }
+  Write-RestartLog "kaijibot restart run not started source=update state=$runState attempt=$runAttempt"
 }
-if ($status -eq 0) {
+if ($runState -eq "Running") {
   Write-RestartLog "kaijibot restart done source=update"
 } else {
-  Write-RestartLog "kaijibot restart failed source=update status=$status"
+  $status = Invoke-KaijiBotStartupLauncher
+  if ($status -eq 0) {
+    Write-RestartLog "kaijibot restart done source=update fallback=startup-launcher"
+  } else {
+    Write-RestartLog "kaijibot restart failed source=update status=$status state=$runState"
+  }
 }
 
 # Self-cleanup: delete script file and temp directory from within PowerShell.

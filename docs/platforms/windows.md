@@ -60,6 +60,8 @@ kaijibot gateway status --json
 
 If Scheduled Task creation is blocked, the fallback service mode still auto-starts after login through the current user's Startup folder.
 
+On native Windows the gateway task is registered through the built-in PowerShell `ScheduledTasks` cmdlets, which also work from a non-elevated terminal. The task runs at the current user's logon, has no execution time limit (a plain `schtasks` task is stopped after 72 hours) and is not stopped on battery power. If that registration fails, KaijiBot retries with `schtasks.exe` and then falls back to the Startup-folder login item, whatever the Windows display language is. `schtasks` output is decoded with the console code page, so `kaijibot gateway status` and `kaijibot update` read the task state on non-English Windows too. A gateway started without a service (`kaijibot gateway run`) is restarted by stopping its process tree and starting a detached replacement. A restart whose gateway is still booting when the health wait runs out is reported as "still starting", not as a failed restart. Set `KAIJIBOT_WINDOWS_SERVICE_LEGACY=1` to get the previous behavior back.
+
 ## Gateway
 
 - [Gateway runbook](/gateway)

@@ -1,6 +1,7 @@
 import { isRestartEnabled } from "../../config/commands.js";
 import { readBestEffortConfig, resolveGatewayPort } from "../../config/config.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
+import { isWindowsServiceLegacyMode } from "../../daemon/windows-service-legacy.js";
 import { probeGateway } from "../../gateway/probe.js";
 import {
   findVerifiedGatewayListenerPidsOnPortSync,
@@ -32,6 +33,11 @@ import {
 } from "./restart-health.js";
 import { parsePortFromArgs, renderGatewayServiceStartHints } from "./shared.js";
 import type { DaemonLifecycleOptions } from "./types.js";
+import {
+  isPidAlive,
+  restartUnmanagedWindowsGateway,
+  stopUnmanagedWindowsGateway,
+} from "./windows-unmanaged-restart.js";
 
 const POST_RESTART_HEALTH_ATTEMPTS = DEFAULT_RESTART_HEALTH_ATTEMPTS;
 const POST_RESTART_HEALTH_DELAY_MS = DEFAULT_RESTART_HEALTH_DELAY_MS;
@@ -105,21 +111,42 @@ function resolveVerifiedGatewayListenerPids(port: number): number[] {
   );
 }
 
-async function stopGatewayWithoutServiceManager(port: number) {
+type UnmanagedGatewayActionResult = {
+  result: "stopped" | "restarted";
+  message: string;
+  newPid?: number;
+};
+
+// Node on Windows has no SIGUSR1 (ERR_UNKNOWN_SIGNAL) and SIGTERM is a hard kill of the one
+// listener pid. The Windows path stops the verified process tree and, for a restart, starts a
+// detached replacement. KAIJIBOT_WINDOWS_SERVICE_LEGACY=1 restores the signal path.
+function useWindowsUnmanagedRestart(): boolean {
+  return process.platform === "win32" && !isWindowsServiceLegacyMode();
+}
+
+async function stopGatewayWithoutServiceManager(
+  port: number,
+): Promise<UnmanagedGatewayActionResult | null> {
   const pids = resolveVerifiedGatewayListenerPids(port);
   if (pids.length === 0) {
     return null;
+  }
+  if (useWindowsUnmanagedRestart()) {
+    const outcome = await stopUnmanagedWindowsGateway({ pid: pids[0] as number, port });
+    return { result: "stopped", message: outcome.message };
   }
   for (const pid of pids) {
     signalVerifiedGatewayPidSync(pid, "SIGTERM");
   }
   return {
-    result: "stopped" as const,
+    result: "stopped",
     message: `Gateway stop signal sent to unmanaged process${pids.length === 1 ? "" : "es"} on port ${port}: ${formatGatewayPidList(pids)}.`,
   };
 }
 
-async function restartGatewayWithoutServiceManager(port: number) {
+async function restartGatewayWithoutServiceManager(
+  port: number,
+): Promise<UnmanagedGatewayActionResult | null> {
   await assertUnmanagedGatewayRestartEnabled(port);
   const pids = resolveVerifiedGatewayListenerPids(port);
   if (pids.length === 0) {
@@ -130,11 +157,39 @@ async function restartGatewayWithoutServiceManager(port: number) {
       `multiple gateway processes are listening on port ${port}: ${formatGatewayPidList(pids)}; use "kaijibot gateway status --deep" before retrying restart`,
     );
   }
+  if (useWindowsUnmanagedRestart()) {
+    const outcome = await restartUnmanagedWindowsGateway({
+      pid: pids[0] as number,
+      port,
+    });
+    if (outcome.outcome === "failed") {
+      throw new Error(outcome.message);
+    }
+    return {
+      result: "restarted",
+      message: outcome.message,
+      ...(outcome.newPid != null ? { newPid: outcome.newPid } : {}),
+    };
+  }
   signalVerifiedGatewayPidSync(pids[0], "SIGUSR1");
   return {
-    result: "restarted" as const,
+    result: "restarted",
     message: `Gateway restart signal sent to unmanaged process on port ${port}: ${pids[0]}.`,
   };
+}
+
+// A replacement process that is alive but has not opened its port yet is still booting
+// (measured: 5-6 minutes cold start on a slow Windows machine against a 180s health budget).
+// That is not a failed restart, so the caller reports it as "still starting" instead.
+function describeStillStarting(
+  action: UnmanagedGatewayActionResult | null,
+  waitSeconds: number,
+): string | null {
+  const newPid = action?.newPid;
+  if (newPid == null || !isPidAlive(newPid)) {
+    return null;
+  }
+  return `Gateway restart started, but the new process (pid ${newPid}) is still starting after ${waitSeconds}s; it keeps booting in the background. Check \`${formatCliCommand("kaijibot gateway status")}\`.`;
 }
 
 export async function runDaemonUninstall(opts: DaemonLifecycleOptions = {}) {
@@ -247,8 +302,9 @@ export async function runDaemonRestart(opts: DaemonLifecycleOptions = {}): Promi
       seconds: restartWaitSeconds,
       port: restartPort,
     });
+    const stillStarting = describeStillStarting(handled, restartWaitSeconds);
     if (!json) {
-      defaultRuntime.log(theme.warn(timeoutLine));
+      defaultRuntime.log(theme.warn(stillStarting ?? timeoutLine));
       for (const line of diagnostics) {
         defaultRuntime.log(theme.muted(line));
       }
@@ -256,6 +312,7 @@ export async function runDaemonRestart(opts: DaemonLifecycleOptions = {}): Promi
     return false;
   }
 
+  let unmanagedRestart: UnmanagedGatewayActionResult | null = null;
   if (process.platform === "win32") {
     writeGatewayRestartHandoffSync({
       restartKind: "full-process",
@@ -273,6 +330,7 @@ export async function runDaemonRestart(opts: DaemonLifecycleOptions = {}): Promi
       const handled = await restartGatewayWithoutServiceManager(restartPort);
       if (handled) {
         restartedWithoutServiceManager = true;
+        unmanagedRestart = handled;
         return handled;
       }
       return await recoverInstalledLaunchAgent({ result: "restarted" });
@@ -293,6 +351,15 @@ export async function runDaemonRestart(opts: DaemonLifecycleOptions = {}): Promi
           seconds: restartWaitSeconds,
           port: restartPort,
         });
+        const stillStarting = describeStillStarting(unmanagedRestart, restartWaitSeconds);
+        if (stillStarting) {
+          if (!json) {
+            defaultRuntime.log(theme.warn(stillStarting));
+          } else {
+            warnings.push(stillStarting);
+          }
+          return;
+        }
         if (!json) {
           defaultRuntime.log(theme.warn(timeoutLine));
           for (const line of diagnostics) {
@@ -340,6 +407,15 @@ export async function runDaemonRestart(opts: DaemonLifecycleOptions = {}): Promi
       }
 
       if (health.healthy) {
+        return;
+      }
+      if (health.waitOutcome === "still-starting") {
+        const stillStartingLine = `Gateway restarted, but the new process is still starting after ${restartWaitSeconds}s; it keeps booting in the background. Check \`${formatCliCommand("kaijibot gateway status")}\`.`;
+        if (!json) {
+          defaultRuntime.log(theme.warn(stillStartingLine));
+        } else {
+          warnings.push(stillStartingLine);
+        }
         return;
       }
 

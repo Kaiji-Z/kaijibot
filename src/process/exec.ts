@@ -7,6 +7,7 @@ import { danger, shouldLogVerbose } from "../globals.js";
 import { markKaijiBotExecEnv } from "../infra/kaijibot-exec-env.js";
 import { logDebug, logError } from "../logger.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
+import { decodeProcessOutput } from "./console-encoding.js";
 import { resolveCommandStdio } from "./spawn-utils.js";
 import { resolveWindowsCommandShim } from "./windows-command.js";
 
@@ -274,8 +275,9 @@ export async function runCommandWithTimeout(
   });
   // Spawn with inherited stdin (TTY) so tools like `pi` stay interactive when needed.
   return await new Promise((resolve, reject) => {
-    let stdout = "";
-    let stderr = "";
+    // Kept as raw bytes until close so localized Windows tools are decoded by code page.
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
     let settled = false;
     let timedOut = false;
     let noOutputTimedOut = false;
@@ -337,12 +339,12 @@ export async function runCommandWithTimeout(
       child.stdin.end();
     }
 
-    child.stdout?.on("data", (d) => {
-      stdout += d.toString();
+    child.stdout?.on("data", (d: Buffer) => {
+      stdoutChunks.push(d);
       armNoOutputTimer();
     });
-    child.stderr?.on("data", (d) => {
-      stderr += d.toString();
+    child.stderr?.on("data", (d: Buffer) => {
+      stderrChunks.push(d);
       armNoOutputTimer();
     });
     child.on("error", (err) => {
@@ -401,8 +403,8 @@ export async function runCommandWithTimeout(
           : resolvedCode;
       resolve({
         pid: child.pid ?? undefined,
-        stdout,
-        stderr,
+        stdout: decodeProcessOutput(stdoutChunks),
+        stderr: decodeProcessOutput(stderrChunks),
         code: normalizedCode,
         signal: resolvedSignal,
         killed: child.killed,

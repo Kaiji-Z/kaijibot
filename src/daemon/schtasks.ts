@@ -1,10 +1,10 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isGatewayArgv } from "../infra/gateway-process-argv.js";
 import { findVerifiedGatewayListenerPidsOnPortSync } from "../infra/gateway-processes.js";
 import { inspectPortUsage } from "../infra/ports.js";
-import { getWindowsInstallRoots } from "../infra/windows-install-roots.js";
+import { terminateWindowsProcessTree } from "../infra/windows-process-tree.js";
 import { killProcessTree } from "../process/kill-tree.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 import { sleep } from "../utils.js";
@@ -19,6 +19,11 @@ import { formatLine, writeFormattedLines } from "./output.js";
 import { resolveGatewayStateDir } from "./paths.js";
 import { parseKeyValueOutput } from "./runtime-parse.js";
 import { execSchtasks } from "./schtasks-exec.js";
+import {
+  registerScheduledTaskViaPowerShell,
+  updateScheduledTaskActionViaPowerShell,
+  updateScheduledTaskSettingsViaPowerShell,
+} from "./schtasks-powershell.js";
 import type { GatewayServiceRuntime } from "./service-runtime.js";
 import type {
   GatewayServiceCommandConfig,
@@ -30,6 +35,8 @@ import type {
   GatewayServiceRenderArgs,
   GatewayServiceRestartResult,
 } from "./service-types.js";
+import { resolveTaskScriptPath } from "./task-script-path.js";
+import { isWindowsServiceLegacyMode } from "./windows-service-legacy.js";
 
 function resolveTaskName(env: GatewayServiceEnv): string {
   const override = env.KAIJIBOT_WINDOWS_TASK_NAME?.trim();
@@ -39,6 +46,8 @@ function resolveTaskName(env: GatewayServiceEnv): string {
   return resolveGatewayWindowsTaskName(env.KAIJIBOT_PROFILE);
 }
 
+export { resolveTaskScriptPath } from "./task-script-path.js";
+
 function shouldFallbackToStartupEntry(params: { code: number; detail: string }): boolean {
   return (
     /access is denied/i.test(params.detail) ||
@@ -46,16 +55,6 @@ function shouldFallbackToStartupEntry(params: { code: number; detail: string }):
     /schtasks timed out/i.test(params.detail) ||
     /schtasks produced no output/i.test(params.detail)
   );
-}
-
-export function resolveTaskScriptPath(env: GatewayServiceEnv): string {
-  const override = env.KAIJIBOT_TASK_SCRIPT?.trim();
-  if (override) {
-    return override;
-  }
-  const scriptName = env.KAIJIBOT_TASK_SCRIPT_NAME?.trim() || "gateway.cmd";
-  const stateDir = resolveGatewayStateDir(env);
-  return path.join(stateDir, scriptName);
 }
 
 function resolveWindowsStartupDir(env: GatewayServiceEnv): string {
@@ -173,20 +172,61 @@ function hasListenerPid<T extends { pid?: number | null }>(
   return typeof listener.pid === "number";
 }
 
+// `schtasks /Query /V /FO LIST` is localized with the Windows display language. Only the
+// Last Result value is numeric on every locale, so it is the primary signal.
+const STATUS_LABELS = ["status", "模式", "状态"] as const;
+const LAST_RUN_TIME_LABELS = ["last run time", "上次运行时间"] as const;
+// Some Windows locales/versions emit "Last Result" instead of "Last Run Result".
+// Accept both so gateway status is not falsely reported as "unknown" (#47726).
+const LAST_RUN_RESULT_LABELS = ["last run result", "last result", "上次结果"] as const;
+// Status values that mean "running" on the locales whose labels are recognized above.
+const RUNNING_STATUS_VALUES = new Set(["running", "正在运行", "正在執行"]);
+// Decimal (also negative, because HRESULT-style results are printed signed) or 0x-hex.
+const NUMERIC_RESULT_RE = /^(?:0x[0-9a-fA-F]+|-?\d+)$/;
+
+function pickLabeledValue(
+  entries: Record<string, string>,
+  labels: readonly string[],
+): string | undefined {
+  for (const label of labels) {
+    const value = entries[label];
+    if (value) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+// Locale-independent fallback: in the verbose listing the only field whose value is a bare
+// number is the task's last result, so it can be found without knowing its label.
+function findUnlabeledResultCode(output: string): string | undefined {
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const separatorIndex = line.indexOf(":");
+    if (separatorIndex <= 0) {
+      continue;
+    }
+    const value = line.slice(separatorIndex + 1).trim();
+    if (NUMERIC_RESULT_RE.test(value)) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 export function parseSchtasksQuery(output: string): ScheduledTaskInfo {
   const entries = parseKeyValueOutput(output, ":");
   const info: ScheduledTaskInfo = {};
-  const status = entries.status;
+  const status = pickLabeledValue(entries, STATUS_LABELS);
   if (status) {
     info.status = status;
   }
-  const lastRunTime = entries["last run time"];
+  const lastRunTime = pickLabeledValue(entries, LAST_RUN_TIME_LABELS);
   if (lastRunTime) {
     info.lastRunTime = lastRunTime;
   }
-  // Some Windows locales/versions emit "Last Result" instead of "Last Run Result".
-  // Accept both so gateway status is not falsely reported as "unknown" (#47726).
-  const lastRunResult = entries["last run result"] ?? entries["last result"];
+  const lastRunResult =
+    pickLabeledValue(entries, LAST_RUN_RESULT_LABELS) ?? findUnlabeledResultCode(output);
   if (lastRunResult) {
     info.lastRunResult = lastRunResult;
   }
@@ -206,10 +246,12 @@ function normalizeTaskResultCode(value?: string): string | null {
     return `0x${raw.slice(2).replace(/^0+/, "") || "0"}`;
   }
 
-  if (/^\d+$/.test(raw)) {
+  if (/^-?\d+$/.test(raw)) {
     const numeric = Number.parseInt(raw, 10);
     if (Number.isFinite(numeric)) {
-      return `0x${numeric.toString(16)}`;
+      // Windows prints HRESULT-style results as signed 32-bit decimals (-2147020576 = 0x800710e0).
+      const unsigned = numeric < 0 ? numeric + 0x1_0000_0000 : numeric;
+      return `0x${unsigned.toString(16)}`;
     }
   }
 
@@ -217,17 +259,33 @@ function normalizeTaskResultCode(value?: string): string | null {
 }
 
 const RUNNING_RESULT_CODES = new Set(["0x41301"]);
+// 0x800710E0: the scheduler ignored or refused a run request. `/Run` on a task that is
+// already running leaves this value behind while the instance keeps running, so the
+// status text decides; without a readable status it is neither running nor stopped.
+// normalizeTaskResultCode keeps the full HRESULT, so the key is 0x800710e0 (not 0x710e0).
+const REFUSED_RESULT_CODES = new Set(["0x800710e0"]);
 const UNKNOWN_STATUS_DETAIL =
   "Task status is locale-dependent and no numeric Last Run Result was available.";
+const REFUSED_RESULT_DETAIL =
+  "Task Last Run Result=0x800710e0 (run request ignored or refused) with an unreadable status; treating as unknown.";
 
 export function deriveScheduledTaskRuntimeStatus(parsed: ScheduledTaskInfo): {
   status: GatewayServiceRuntime["status"];
   detail?: string;
 } {
   const normalizedResult = normalizeTaskResultCode(parsed.lastRunResult);
+  const statusRunning = RUNNING_STATUS_VALUES.has(
+    normalizeLowercaseStringOrEmpty(parsed.status?.trim()),
+  );
   if (normalizedResult != null) {
-    if (RUNNING_RESULT_CODES.has(normalizedResult)) {
+    if (
+      RUNNING_RESULT_CODES.has(normalizedResult) ||
+      (REFUSED_RESULT_CODES.has(normalizedResult) && statusRunning)
+    ) {
       return { status: "running" };
+    }
+    if (REFUSED_RESULT_CODES.has(normalizedResult)) {
+      return { status: "unknown", detail: REFUSED_RESULT_DETAIL };
     }
     return {
       status: "stopped",
@@ -419,46 +477,12 @@ async function terminateScheduledTaskGatewayListeners(env: GatewayServiceEnv): P
   return pids;
 }
 
-function isProcessAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForProcessExit(pid: number, timeoutMs: number): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (!isProcessAlive(pid)) {
-      return true;
-    }
-    await sleep(100);
-  }
-  return !isProcessAlive(pid);
-}
-
 async function terminateGatewayProcessTree(pid: number, graceMs: number): Promise<void> {
   if (process.platform !== "win32") {
     killProcessTree(pid, { graceMs });
     return;
   }
-  const taskkillPath = path.join(getWindowsInstallRoots().systemRoot, "System32", "taskkill.exe");
-  spawnSync(taskkillPath, ["/T", "/PID", String(pid)], {
-    stdio: "ignore",
-    timeout: 5_000,
-    windowsHide: true,
-  });
-  if (await waitForProcessExit(pid, graceMs)) {
-    return;
-  }
-  spawnSync(taskkillPath, ["/F", "/T", "/PID", String(pid)], {
-    stdio: "ignore",
-    timeout: 5_000,
-    windowsHide: true,
-  });
-  await waitForProcessExit(pid, 5_000);
+  await terminateWindowsProcessTree(pid);
 }
 
 async function waitForGatewayPortRelease(port: number, timeoutMs = 5_000): Promise<boolean> {
@@ -596,14 +620,30 @@ async function updateExistingScheduledTask(params: {
   if (!(await isRegisteredScheduledTask(params.env))) {
     return false;
   }
-  const change = await execSchtasks([
-    "/Change",
-    "/TN",
-    params.taskName,
-    "/TR",
-    params.quotedScript,
-  ]);
-  if (change.code !== 0) {
+  let changed = false;
+  // The PowerShell module reports "unsupported-platform" off Windows, so this is a no-op there.
+  if (!isWindowsServiceLegacyMode()) {
+    changed = (
+      await updateScheduledTaskActionViaPowerShell({
+        taskName: params.taskName,
+        scriptPath: params.scriptPath,
+      })
+    ).ok;
+    await refreshScheduledTaskSettingsBestEffort(params.taskName);
+  }
+  if (!changed) {
+    // schtasks /Change prompts for the account password on an interactive task. execSchtasks
+    // closes stdin, so the prompt gets EOF and schtasks warns and applies the change.
+    const change = await execSchtasks([
+      "/Change",
+      "/TN",
+      params.taskName,
+      "/TR",
+      params.quotedScript,
+    ]);
+    changed = change.code === 0;
+  }
+  if (!changed) {
     return false;
   }
   await runScheduledTaskOrThrow(params.taskName);
@@ -618,11 +658,117 @@ async function updateExistingScheduledTask(params: {
   return true;
 }
 
-async function runScheduledTaskOrThrow(taskName: string): Promise<void> {
-  const run = await execSchtasks(["/Run", "/TN", taskName]);
-  if (run.code !== 0) {
-    throw new Error(`schtasks run failed: ${run.stderr || run.stdout}`.trim());
+// `schtasks /Run` exits 0 even when the scheduler ignores the request: on a task that is
+// still running it prints a success line and leaves Last Result 0x800710E0 (measured on
+// zh-CN Windows 11). Only the task state tells a started task from one that stayed down.
+const TASK_START_VERIFY_ATTEMPTS = 3;
+const TASK_START_VERIFY_WINDOW_MS = 5_000;
+const TASK_START_VERIFY_POLL_MS = 500;
+
+export type ScheduledTaskStartDeps = {
+  run: (taskName: string) => Promise<{ code: number; stdout: string; stderr: string }>;
+  readRunning: (taskName: string) => Promise<boolean | null>;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+};
+
+export async function startScheduledTaskVerified(
+  taskName: string,
+  deps: ScheduledTaskStartDeps,
+): Promise<{ started: boolean; detail: string }> {
+  let lastDetail = "scheduled task did not report Running";
+  for (let attempt = 0; attempt < TASK_START_VERIFY_ATTEMPTS; attempt += 1) {
+    const run = await deps.run(taskName);
+    if (run.code !== 0) {
+      lastDetail = `schtasks run failed: ${(run.stderr || run.stdout).trim()}`;
+      continue;
+    }
+    // Ready flips to Running up to ~2.5s after /Run, so a non-running read is not a verdict.
+    const deadline = deps.now() + TASK_START_VERIFY_WINDOW_MS;
+    while (deps.now() < deadline) {
+      if ((await deps.readRunning(taskName)) === true) {
+        return { started: true, detail: "" };
+      }
+      await deps.sleep(TASK_START_VERIFY_POLL_MS);
+    }
   }
+  return { started: false, detail: lastDetail };
+}
+
+async function readScheduledTaskRunning(taskName: string): Promise<boolean | null> {
+  const res = await execSchtasks(["/Query", "/TN", taskName, "/V", "/FO", "LIST"]);
+  if (res.code !== 0) {
+    return null;
+  }
+  const derived = deriveScheduledTaskRuntimeStatus(parseSchtasksQuery(res.stdout || ""));
+  if (derived.status === "running") {
+    return true;
+  }
+  return derived.status === "stopped" ? false : null;
+}
+
+// A task created by `schtasks /Create` keeps the scheduler defaults: a 72h execution time
+// limit (the gateway is stopped after three days) and stop-on-battery. Refresh the settings
+// best-effort; a running instance is not disturbed.
+async function refreshScheduledTaskSettingsBestEffort(taskName: string): Promise<void> {
+  await updateScheduledTaskSettingsViaPowerShell(taskName);
+}
+
+async function runScheduledTaskOrThrow(taskName: string): Promise<void> {
+  if (process.platform !== "win32" || isWindowsServiceLegacyMode()) {
+    const run = await execSchtasks(["/Run", "/TN", taskName]);
+    if (run.code !== 0) {
+      throw new Error(`schtasks run failed: ${run.stderr || run.stdout}`.trim());
+    }
+    return;
+  }
+  const outcome = await startScheduledTaskVerified(taskName, {
+    run: async (name) => await execSchtasks(["/Run", "/TN", name]),
+    readRunning: readScheduledTaskRunning,
+    sleep: async (ms) => {
+      await sleep(ms);
+    },
+    now: Date.now,
+  });
+  if (!outcome.started) {
+    throw new Error(outcome.detail);
+  }
+}
+
+function describeRegistrationFailure(parts: Array<{ source: string; detail: string }>): string {
+  return parts
+    .filter((part) => part.detail.trim())
+    .map((part) => `${part.source}: ${part.detail.trim()}`)
+    .join("; ")
+    .slice(0, 400);
+}
+
+async function installStartupFallback(params: {
+  env: GatewayServiceEnv;
+  stdout: NodeJS.WritableStream;
+  description: string;
+  scriptPath: string;
+  reason?: string;
+}): Promise<void> {
+  if (params.reason) {
+    params.stdout.write(`${formatLine("Scheduled Task registration failed", params.reason)}\n`);
+  }
+  const startupEntryPath = resolveStartupEntryPath(params.env);
+  await fs.mkdir(path.dirname(startupEntryPath), { recursive: true });
+  const launcher = buildStartupLauncherScript({
+    description: params.description,
+    scriptPath: params.scriptPath,
+  });
+  await fs.writeFile(startupEntryPath, launcher, "utf8");
+  launchFallbackTaskScript(params.scriptPath);
+  writeFormattedLines(
+    params.stdout,
+    [
+      { label: "Installed Windows login item", value: startupEntryPath },
+      { label: "Task script", value: params.scriptPath },
+    ],
+    { leadingBlankLine: true },
+  );
 }
 
 async function activateScheduledTask(params: {
@@ -653,43 +799,78 @@ async function activateScheduledTask(params: {
     quotedScript,
   ];
   const taskUser = resolveTaskUser(params.env);
-  let create = await execSchtasks(
-    taskUser ? [...baseArgs, "/RU", taskUser, "/NP", "/IT"] : baseArgs,
-  );
-  if (create.code !== 0 && taskUser) {
+  const legacyMode = isWindowsServiceLegacyMode();
+  const failureParts: Array<{ source: string; detail: string }> = [];
+
+  // Primary path: registers a per-user logon trigger without elevation and without the
+  // scheduler defaults that stop a long-running gateway.
+  if (!legacyMode) {
+    const registered = await registerScheduledTaskViaPowerShell({
+      taskName,
+      scriptPath: params.scriptPath,
+      taskUser,
+    });
+    if (registered.ok) {
+      await runScheduledTaskOrThrow(taskName);
+      writeInstalledScheduledTask(params.stdout, taskName, params.scriptPath);
+      return;
+    }
+    failureParts.push({ source: "PowerShell", detail: registered.detail });
+  }
+
+  // `/RU <user> /NP /IT` is rejected outright (0x80004005: /IT cannot combine with /NP), so
+  // outside legacy mode only the plain interactive form is tried.
+  let create = legacyMode
+    ? await execSchtasks(taskUser ? [...baseArgs, "/RU", taskUser, "/NP", "/IT"] : baseArgs)
+    : await execSchtasks(baseArgs);
+  if (create.code !== 0 && taskUser && legacyMode) {
     create = await execSchtasks(baseArgs);
   }
-  if (create.code !== 0) {
-    const detail = create.stderr || create.stdout;
+  if (create.code === 0) {
+    if (!legacyMode) {
+      await refreshScheduledTaskSettingsBestEffort(taskName);
+    }
+    await runScheduledTaskOrThrow(taskName);
+    writeInstalledScheduledTask(params.stdout, taskName, params.scriptPath);
+    return;
+  }
+
+  const detail = create.stderr || create.stdout;
+  if (legacyMode) {
     if (shouldFallbackToStartupEntry({ code: create.code, detail })) {
-      const startupEntryPath = resolveStartupEntryPath(params.env);
-      await fs.mkdir(path.dirname(startupEntryPath), { recursive: true });
-      const launcher = buildStartupLauncherScript({
+      await installStartupFallback({
+        env: params.env,
+        stdout: params.stdout,
         description: taskDescription,
         scriptPath: params.scriptPath,
       });
-      await fs.writeFile(startupEntryPath, launcher, "utf8");
-      launchFallbackTaskScript(params.scriptPath);
-      writeFormattedLines(
-        params.stdout,
-        [
-          { label: "Installed Windows login item", value: startupEntryPath },
-          { label: "Task script", value: params.scriptPath },
-        ],
-        { leadingBlankLine: true },
-      );
       return;
     }
     throw new Error(`schtasks create failed: ${detail}`.trim());
   }
 
-  await runScheduledTaskOrThrow(taskName);
+  // The wording of the failure is locale-dependent; what matters is that no task exists.
+  failureParts.push({ source: "schtasks", detail });
+  await installStartupFallback({
+    env: params.env,
+    stdout: params.stdout,
+    description: taskDescription,
+    scriptPath: params.scriptPath,
+    reason: describeRegistrationFailure(failureParts),
+  });
+}
+
+function writeInstalledScheduledTask(
+  stdout: NodeJS.WritableStream,
+  taskName: string,
+  scriptPath: string,
+): void {
   // Ensure we don't end up writing to a clack spinner line (wizards show progress without a newline).
   writeFormattedLines(
-    params.stdout,
+    stdout,
     [
       { label: "Installed Scheduled Task", value: taskName },
-      { label: "Task script", value: params.scriptPath },
+      { label: "Task script", value: scriptPath },
     ],
     { leadingBlankLine: true },
   );
@@ -911,7 +1092,14 @@ export async function stopScheduledTask({ stdout, env }: GatewayServiceControlAr
   const taskName = resolveTaskName(effectiveEnv);
   const res = await execSchtasks(["/End", "/TN", taskName]);
   if (res.code !== 0 && !isTaskNotRunning(res)) {
-    throw new Error(`schtasks end failed: ${res.stderr || res.stdout}`.trim());
+    // The "not running" wording is localized; the task state is not.
+    const runningNow =
+      process.platform === "win32" && !isWindowsServiceLegacyMode()
+        ? await readScheduledTaskRunning(taskName).catch(() => null)
+        : null;
+    if (runningNow !== false) {
+      throw new Error(`schtasks end failed: ${res.stderr || res.stdout}`.trim());
+    }
   }
   const stopPort = await resolveScheduledTaskPort(effectiveEnv);
   await terminateScheduledTaskGatewayListeners(effectiveEnv);
@@ -996,7 +1184,11 @@ export async function readScheduledTaskRuntime(
       return await resolveFallbackRuntime(env);
     }
     const detail = (res.stderr || res.stdout).trim();
-    const missing = normalizeLowercaseStringOrEmpty(detail).includes("cannot find the file");
+    const listedTaskNames =
+      process.platform === "win32" && !isWindowsServiceLegacyMode()
+        ? await listScheduledTaskNames()
+        : undefined;
+    const missing = classifyMissingScheduledTaskQuery({ detail, taskName, listedTaskNames });
     return {
       status: missing ? "stopped" : "unknown",
       detail: detail || undefined,
@@ -1012,4 +1204,79 @@ export async function readScheduledTaskRuntime(
     lastRunResult: parsed.lastRunResult,
     ...(derived.detail ? { detail: derived.detail } : {}),
   };
+}
+
+// zh-CN prints the same failure as "错误: 系统找不到指定的文件。"; other locales use other
+// words, so the task listing decides when the text does not.
+const TASK_MISSING_RE = /cannot find the file|not found|找不到/i;
+const TASK_ACCESS_DENIED_RE = /access is denied|拒绝访问/i;
+
+export function classifyMissingScheduledTaskQuery(params: {
+  detail: string;
+  taskName: string;
+  listedTaskNames?: readonly string[] | null;
+}): boolean {
+  if (TASK_MISSING_RE.test(params.detail)) {
+    return true;
+  }
+  const listedTaskNames = params.listedTaskNames;
+  if (listedTaskNames == null || TASK_ACCESS_DENIED_RE.test(params.detail)) {
+    return false;
+  }
+  return !listedTaskNames.includes(params.taskName);
+}
+
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quoted) {
+      if (char !== '"') {
+        field += char;
+      } else if (line[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else {
+        quoted = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      quoted = true;
+    } else if (char === ",") {
+      fields.push(field);
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  fields.push(field);
+  return fields;
+}
+
+// `schtasks /Query /FO CSV /NH` rows start with the host name; the task path follows.
+// Output is code-page decoded by the command runner before it gets here.
+export function parseSchtasksCsvTaskNames(csv: string): string[] {
+  const names: string[] = [];
+  for (const rawLine of csv.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      continue;
+    }
+    const name = parseCsvLine(line)[1]?.trim();
+    if (name) {
+      names.push(name.replace(/^\\/, ""));
+    }
+  }
+  return names;
+}
+
+async function listScheduledTaskNames(): Promise<string[] | null> {
+  const res = await execSchtasks(["/Query", "/FO", "CSV", "/NH"]);
+  if (res.code !== 0) {
+    return null;
+  }
+  return parseSchtasksCsvTaskNames(res.stdout);
 }

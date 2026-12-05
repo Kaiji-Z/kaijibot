@@ -30,7 +30,28 @@ describe("execSchtasks", () => {
     expect(runCommandWithTimeout).toHaveBeenCalledWith(["schtasks", "/Query"], {
       timeoutMs: 15_000,
       noOutputTimeoutMs: 5_000,
+      input: "",
     });
+  });
+
+  // Measured on zh-CN Windows 11: `schtasks /Change` on an interactive task prints
+  // "请输入 <user> 的密码:" and waits on stdin. With stdin inherited from the user's
+  // terminal an unattended `kaijibot update` blocks on that prompt (then dies by the
+  // no-output timeout); with EOF schtasks warns and applies the change.
+  it("closes stdin so schtasks cannot block on a password prompt", async () => {
+    runCommandWithTimeout.mockResolvedValue({
+      stdout: "",
+      stderr: "",
+      code: 0,
+      signal: null,
+      killed: false,
+      termination: "exit",
+    });
+
+    await execSchtasks(["/Change", "/TN", "KaijiBot Gateway"]);
+
+    const options = runCommandWithTimeout.mock.calls[0]?.[1] as { input?: string };
+    expect(options.input).toBe("");
   });
 
   it("maps a timeout into a non-zero schtasks result", async () => {

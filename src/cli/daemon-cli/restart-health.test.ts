@@ -306,7 +306,10 @@ describe("inspectGatewayRestart", () => {
     expect(sleep).toHaveBeenCalledTimes(65);
   });
 
-  it("annotates timeout waits when the health loop exhausts all attempts", async () => {
+  // Measured on a zh-CN Windows 11 laptop-class machine: a cold gateway start took 5-6
+  // minutes. The old "timeout" verdict here made `kaijibot update` kill the booting instance
+  // as stale and report a failed restart while the gateway was simply still starting.
+  it("annotates a still-booting service as still-starting when the health loop exhausts attempts", async () => {
     const service = makeGatewayService({ status: "running", pid: 8000 });
     inspectPortUsage.mockResolvedValue({
       port: 18789,
@@ -327,10 +330,94 @@ describe("inspectGatewayRestart", () => {
       healthy: false,
       runtime: { status: "running", pid: 8000 },
       portUsage: { status: "free" },
-      waitOutcome: "timeout",
+      waitOutcome: "still-starting",
       elapsedMs: 4_000,
     });
     expect(sleep).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps the timeout verdict when the runtime state cannot be read", async () => {
+    // An unreadable runtime is not proof of a live process, so it gets no still-starting credit.
+    const service = {
+      readRuntime: vi.fn(async () => ({ status: "unknown" })),
+    } as unknown as GatewayService;
+    inspectPortUsage.mockResolvedValue({
+      port: 18789,
+      status: "free",
+      listeners: [],
+      hints: [],
+    });
+
+    const { waitForGatewayHealthyRestart } = await import("./restart-health.js");
+    const snapshot = await waitForGatewayHealthyRestart({
+      service,
+      port: 18789,
+      attempts: 3,
+      delayMs: 1,
+    });
+
+    expect(snapshot).toMatchObject({ healthy: false, waitOutcome: "timeout" });
+  });
+});
+
+describe("unreadable runtime and old listeners", () => {
+  const findVerifiedGatewayListenerPidsOnPortSync = vi.hoisted(() =>
+    vi.fn<(port: number) => number[]>(),
+  );
+
+  vi.mock("../../infra/gateway-processes.js", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../infra/gateway-processes.js")>()),
+    findVerifiedGatewayListenerPidsOnPortSync: (port: number) =>
+      findVerifiedGatewayListenerPidsOnPortSync(port),
+  }));
+
+  it("does not call a gateway listener stale when the task state cannot be read", async () => {
+    // zh-CN before the output parser fix: status=unknown while the new instance was booting,
+    // and the restart flow killed pid 17516 as "stale".
+    const service = {
+      readRuntime: vi.fn(async () => ({ status: "unknown" })),
+    } as unknown as GatewayService;
+    inspectPortUsage.mockResolvedValue({
+      port: 18789,
+      status: "busy",
+      listeners: [{ pid: 17516, commandLine: "kaijibot-gateway" }],
+      hints: [],
+    });
+
+    const { inspectGatewayRestart } = await import("./restart-health.js");
+    const snapshot = await inspectGatewayRestart({ service, port: 18789 });
+
+    expect(snapshot.staleGatewayPids).toEqual([]);
+    expect(snapshot.healthy).toBe(false);
+  });
+
+  it("waits until the old listener pids have left the port", async () => {
+    findVerifiedGatewayListenerPidsOnPortSync
+      .mockReturnValueOnce([4242])
+      .mockReturnValueOnce([4242])
+      .mockReturnValueOnce([]);
+
+    const { waitForGatewayListenersToLeavePort } = await import("./restart-health.js");
+
+    await expect(
+      waitForGatewayListenersToLeavePort({ port: 18789, pids: [4242], delayMs: 1 }),
+    ).resolves.toEqual({ left: true, remainingPids: [] });
+    expect(findVerifiedGatewayListenerPidsOnPortSync).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports the pids that never left the port", async () => {
+    findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([4242]);
+
+    const { waitForGatewayListenersToLeavePort } = await import("./restart-health.js");
+
+    await expect(
+      waitForGatewayListenersToLeavePort({
+        port: 18789,
+        pids: [4242],
+        timeoutMs: 0,
+        delayMs: 1,
+      }),
+    ).resolves.toEqual({ left: false, remainingPids: [4242] });
   });
 });
 
