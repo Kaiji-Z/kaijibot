@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GatewayBonjourBeacon } from "../../infra/bonjour-discovery.js";
 import { pickBeaconHost, pickGatewayPort } from "./discover.js";
 
@@ -208,6 +208,20 @@ async function createSignaledLoopHarness(exitCallOrder?: string[]) {
 }
 
 describe("runGatewayLoop", () => {
+  // vi.clearAllMocks() keeps the values queued with mockReturnValueOnce/mockResolvedValueOnce,
+  // so a value one test queued but never consumed would answer for the next test.
+  beforeEach(() => {
+    getActiveTaskCount.mockReset();
+    getActiveTaskCount.mockReturnValue(0);
+    getActiveEmbeddedRunCount.mockReset();
+    getActiveEmbeddedRunCount.mockReturnValue(0);
+    waitForActiveTasks.mockReset();
+    waitForActiveTasks.mockImplementation(async () => ({ drained: true }));
+    waitForActiveEmbeddedRuns.mockReset();
+    waitForActiveEmbeddedRuns.mockImplementation(async () => ({ drained: true }));
+    loadConfig.mockReturnValue({ gateway: { reload: { deferralTimeoutMs: 90_000 } } });
+  });
+
   it("exits 0 on SIGTERM after graceful close", async () => {
     vi.clearAllMocks();
 
@@ -223,6 +237,71 @@ describe("runGatewayLoop", () => {
         restartExpectedMs: null,
       });
       expect(runtime.exit).toHaveBeenCalledWith(0);
+    });
+  });
+
+  it("closes without draining on SIGTERM: a service manager bounds that stop", async () => {
+    vi.clearAllMocks();
+
+    await withIsolatedSignals(async ({ captureSignal }) => {
+      const { exited } = await createSignaledLoopHarness();
+      const sigterm = captureSignal("SIGTERM");
+
+      sigterm();
+
+      await expect(exited).resolves.toBe(0);
+      // A restart or a gateway.stop request marks the loop as draining before it closes.
+      expect(markGatewayDraining).not.toHaveBeenCalled();
+    });
+  });
+
+  // Windows can only stop a process from outside with a hard kill, so restart and stop ask the
+  // gateway to drain, close its listener and exit itself (the gateway.stop request).
+  it("drains active work, closes and exits 0 on a graceful stop request", async () => {
+    vi.clearAllMocks();
+    getActiveTaskCount.mockReturnValueOnce(1).mockReturnValueOnce(0);
+    getActiveEmbeddedRunCount.mockReturnValueOnce(2).mockReturnValueOnce(0);
+
+    await withIsolatedSignals(async () => {
+      const { close, runtime, exited } = await createSignaledLoopHarness();
+      // Same fresh module graph run-loop.js registered into.
+      const { scheduleGatewayGracefulStop } = await import("../../infra/gateway-graceful-stop.js");
+
+      const scheduled = scheduleGatewayGracefulStop({ delayMs: 0, reason: "update" });
+
+      expect(scheduled).toMatchObject({ ok: true, coalesced: false });
+      await expect(exited).resolves.toBe(0);
+      expect(markGatewayDraining).toHaveBeenCalledTimes(1);
+      expect(waitForActiveTasks).toHaveBeenCalledWith(15_000);
+      expect(waitForActiveEmbeddedRuns).toHaveBeenCalledWith(15_000);
+      expect(abortEmbeddedPiRun).not.toHaveBeenCalledWith(undefined, { mode: "compacting" });
+      expect(close).toHaveBeenCalledExactlyOnceWith({
+        reason: "gateway stopping",
+        restartExpectedMs: null,
+      });
+      expect(restartGatewayProcessWithFreshPid).not.toHaveBeenCalled();
+      expect(runtime.exit).toHaveBeenCalledWith(0);
+    });
+  });
+
+  it("cuts a graceful stop short once its drain budget is spent", async () => {
+    vi.clearAllMocks();
+    getActiveTaskCount.mockReturnValueOnce(1).mockReturnValueOnce(0);
+    getActiveEmbeddedRunCount.mockReturnValueOnce(0);
+    waitForActiveTasks.mockResolvedValueOnce({ drained: false });
+
+    await withIsolatedSignals(async () => {
+      const { close, exited } = await createSignaledLoopHarness();
+      const { scheduleGatewayGracefulStop } = await import("../../infra/gateway-graceful-stop.js");
+
+      scheduleGatewayGracefulStop({ delayMs: 0, reason: "gateway restart" });
+
+      await expect(exited).resolves.toBe(0);
+      expect(abortEmbeddedPiRun).toHaveBeenCalledWith(undefined, { mode: "all" });
+      expect(close).toHaveBeenCalledExactlyOnceWith({
+        reason: "gateway stopping",
+        restartExpectedMs: null,
+      });
     });
   });
 

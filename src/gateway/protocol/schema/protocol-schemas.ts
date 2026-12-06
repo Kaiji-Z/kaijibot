@@ -75,6 +75,7 @@ import {
   ConfigSchemaParamsSchema,
   ConfigSchemaResponseSchema,
   ConfigSetParamsSchema,
+  GatewayStopParamsSchema,
   UpdateRunParamsSchema,
 } from "./config.js";
 import {
@@ -361,6 +362,7 @@ export const ProtocolSchemas = {
   ChatInjectParams: ChatInjectParamsSchema,
   ChatEvent: ChatEventSchema,
   UpdateRunParams: UpdateRunParamsSchema,
+  GatewayStopParams: GatewayStopParamsSchema,
   TickEvent: TickEventSchema,
   ShutdownEvent: ShutdownEventSchema,
   TasksListParams: TasksListParamsSchema,

@@ -6,6 +6,7 @@ import {
 import { loadConfig } from "../../config/config.js";
 import type { startGatewayServer } from "../../gateway/server.js";
 import { formatErrorMessage } from "../../infra/errors.js";
+import { registerGatewayGracefulStopHandler } from "../../infra/gateway-graceful-stop.js";
 import { acquireGatewayLock } from "../../infra/gateway-lock.js";
 import { restartGatewayProcessWithFreshPid } from "../../infra/process-respawn.js";
 import { writeGatewayRestartHandoffSync } from "../../infra/restart-handoff.js";
@@ -29,8 +30,12 @@ import type { RuntimeEnv } from "../../runtime.js";
 const gatewayLog = createSubsystemLogger("gateway");
 const LAUNCHD_SUPERVISED_RESTART_EXIT_DELAY_MS = 1500;
 const DEFAULT_RESTART_DRAIN_TIMEOUT_MS = 300_000;
+// A stop asked for over the gateway (gateway.stop) drains in-flight turns first, unlike a
+// service manager's stop. The drain is bounded so the caller, which waits about 30s for the
+// listener to close before it falls back to a hard kill, still sees a graceful exit.
+const GRACEFUL_STOP_DRAIN_TIMEOUT_MS = 15_000;
 
-type GatewayRunSignalAction = "stop" | "restart";
+type GatewayRunSignalAction = "stop" | "graceful-stop" | "restart";
 
 export async function runGatewayLoop(params: {
   start: (params?: {
@@ -49,6 +54,7 @@ export async function runGatewayLoop(params: {
     process.removeListener("SIGTERM", onSigterm);
     process.removeListener("SIGINT", onSigint);
     process.removeListener("SIGUSR1", onSigusr1);
+    registerGatewayGracefulStopHandler(null);
   };
   const exitProcess = (code: number) => {
     cleanupSignals();
@@ -142,12 +148,21 @@ export async function runGatewayLoop(params: {
     }
     shuttingDown = true;
     const isRestart = action === "restart";
-    const restartDrainTimeoutMs = isRestart ? resolveRestartDrainTimeoutMs() : 0;
+    const isGracefulStop = action === "graceful-stop";
+    // A service manager's stop (SIGTERM/SIGINT) closes right away; a restart or a stop asked
+    // for over the gateway drains in-flight turns first.
+    const drainsBeforeClose = isRestart || isGracefulStop;
+    const drainTimeoutMs = isRestart
+      ? resolveRestartDrainTimeoutMs()
+      : isGracefulStop
+        ? GRACEFUL_STOP_DRAIN_TIMEOUT_MS
+        : 0;
+    const closingFor = isRestart ? "restart" : "shutdown";
     gatewayLog.info(`received ${signal}; ${isRestart ? "restarting" : "shutting down"}`);
 
     // Allow extra time for draining active turns on restart.
-    const forceExitMs = isRestart
-      ? restartDrainTimeoutMs + SHUTDOWN_TIMEOUT_MS
+    const forceExitMs = drainsBeforeClose
+      ? drainTimeoutMs + SHUTDOWN_TIMEOUT_MS
       : SHUTDOWN_TIMEOUT_MS;
     const forceExitTimer = setTimeout(() => {
       gatewayLog.error("shutdown timed out; exiting without full cleanup");
@@ -159,9 +174,9 @@ export async function runGatewayLoop(params: {
 
     void (async () => {
       try {
-        // On restart, wait for in-flight agent turns to finish before
-        // tearing down the server so buffered messages are delivered.
-        if (isRestart) {
+        // Wait for in-flight agent turns to finish before tearing down the server so
+        // buffered messages are delivered.
+        if (drainsBeforeClose) {
           // Reject new enqueues immediately during the drain window so
           // sessions get an explicit restart error instead of silent task loss.
           markGatewayDraining();
@@ -170,26 +185,26 @@ export async function runGatewayLoop(params: {
 
           // Best-effort abort for compacting runs so long compaction operations
           // don't hold session write locks across restart boundaries.
-          if (activeRuns > 0) {
+          if (isRestart && activeRuns > 0) {
             abortEmbeddedPiRun(undefined, { mode: "compacting" });
           }
 
           if (activeTasks > 0 || activeRuns > 0) {
             gatewayLog.info(
-              `draining ${activeTasks} active task(s) and ${activeRuns} active embedded run(s) before restart (timeout ${restartDrainTimeoutMs}ms)`,
+              `draining ${activeTasks} active task(s) and ${activeRuns} active embedded run(s) before ${closingFor} (timeout ${drainTimeoutMs}ms)`,
             );
             const [tasksDrain, runsDrain] = await Promise.all([
               activeTasks > 0
-                ? waitForActiveTasks(restartDrainTimeoutMs)
+                ? waitForActiveTasks(drainTimeoutMs)
                 : Promise.resolve({ drained: true }),
               activeRuns > 0
-                ? waitForActiveEmbeddedRuns(restartDrainTimeoutMs)
+                ? waitForActiveEmbeddedRuns(drainTimeoutMs)
                 : Promise.resolve({ drained: true }),
             ]);
             if (tasksDrain.drained && runsDrain.drained) {
               gatewayLog.info("all active work drained");
             } else {
-              gatewayLog.warn("drain timeout reached; proceeding with restart");
+              gatewayLog.warn(`drain timeout reached; proceeding with ${closingFor}`);
               // Final best-effort abort to avoid carrying active runs into the
               // next lifecycle when drain time budget is exhausted.
               abortEmbeddedPiRun(undefined, { mode: "all" });
@@ -246,6 +261,9 @@ export async function runGatewayLoop(params: {
     request("restart", "SIGUSR1");
   };
 
+  registerGatewayGracefulStopHandler((reason) =>
+    request("graceful-stop", `gateway.stop (${reason})`),
+  );
   process.on("SIGTERM", onSigterm);
   process.on("SIGINT", onSigint);
   process.on("SIGUSR1", onSigusr1);

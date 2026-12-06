@@ -73,6 +73,7 @@ const BASE_METHODS = [
   "skills.install",
   "skills.update",
   "update.run",
+  "gateway.stop",
   "voicewake.get",
   "voicewake.set",
   "secrets.reload",

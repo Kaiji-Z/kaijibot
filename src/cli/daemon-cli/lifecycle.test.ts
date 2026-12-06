@@ -114,10 +114,15 @@ const unmanagedWindows = vi.hoisted(() => ({
   stop: vi.fn(),
   alivePids: new Set<number>(),
 }));
+const stopGatewayGracefully = vi.hoisted(() => vi.fn());
+
+vi.mock("../../infra/gateway-graceful-stop-client.js", () => ({
+  stopGatewayGracefully: (params: unknown) => stopGatewayGracefully(params),
+}));
 
 vi.mock("./windows-unmanaged-restart.js", () => ({
-  restartUnmanagedWindowsGateway: (params: unknown) => unmanagedWindows.restart(params),
-  stopUnmanagedWindowsGateway: (params: unknown) => unmanagedWindows.stop(params),
+  restartUnmanagedWindowsGateway: (...args: unknown[]) => unmanagedWindows.restart(...args),
+  stopUnmanagedWindowsGateway: (...args: unknown[]) => unmanagedWindows.stop(...args),
   isPidAlive: (pid: number) => unmanagedWindows.alivePids.has(pid),
 }));
 
@@ -126,6 +131,14 @@ vi.mock("./windows-unmanaged-restart.js", () => ({
 vi.mock("../../infra/restart-handoff.js", () => ({
   writeGatewayRestartHandoffSync: vi.fn(),
 }));
+
+// vitest does not complain about a vi.mock path that resolves to nothing, so a typo in that
+// path silently runs the real stop helper, which talks to whatever listens on the port. Fail
+// here, before any test runs, unless the module really is the mock above.
+beforeAll(async () => {
+  const helper = await import("../../infra/gateway-graceful-stop-client.js");
+  expect(Object.keys(helper)).toEqual(["stopGatewayGracefully"]);
+});
 
 describe("runDaemonRestart health checks", () => {
   let runDaemonStart: (opts?: { json?: boolean }) => Promise<boolean>;
@@ -185,6 +198,8 @@ describe("runDaemonRestart health checks", () => {
     unmanagedWindows.restart.mockReset();
     unmanagedWindows.stop.mockReset();
     unmanagedWindows.alivePids.clear();
+    stopGatewayGracefully.mockReset();
+    stopGatewayGracefully.mockResolvedValue({ kind: "unreachable" });
 
     service.readCommand.mockResolvedValue({
       programArguments: ["kaijibot", "gateway", "--port", "18789"],
@@ -533,7 +548,27 @@ describe("runDaemonRestart health checks", () => {
     await expect(onWindows(() => runDaemonRestart({ json: true }))).resolves.toBe(true);
 
     expect(signalVerifiedGatewayPidSync).not.toHaveBeenCalled();
-    expect(unmanagedWindows.restart).toHaveBeenCalledWith({ pid: 4200, port: 18789 });
+    // The stop request is a dependency of the tree functions (their second argument).
+    expect(unmanagedWindows.restart).toHaveBeenCalledWith(
+      { pid: 4200, port: 18789 },
+      expect.objectContaining({ requestGracefulStop: expect.any(Function) }),
+    );
+    // A hard kill cuts off in-flight turns; the gateway gets the chance to drain and exit first.
+    const restartDeps = unmanagedWindows.restart.mock.calls[0]?.[1] as {
+      requestGracefulStop: (params: {
+        port: number;
+        isProcessAlive: () => boolean;
+      }) => Promise<unknown>;
+    };
+    const isTreeAlive = () => true;
+    stopGatewayGracefully.mockResolvedValue({ kind: "unreachable" });
+    await restartDeps.requestGracefulStop({ port: 18789, isProcessAlive: isTreeAlive });
+    // The request must not report success while any of the processes is still there.
+    expect(stopGatewayGracefully).toHaveBeenCalledExactlyOnceWith({
+      port: 18789,
+      reason: "gateway restart",
+      isProcessAlive: isTreeAlive,
+    });
     expect(waitForGatewayHealthyListener).toHaveBeenCalledTimes(1);
   });
 
@@ -565,7 +600,24 @@ describe("runDaemonRestart health checks", () => {
     await expect(onWindows(() => runDaemonStop({ json: true }))).resolves.toBe(true);
 
     expect(signalVerifiedGatewayPidSync).not.toHaveBeenCalled();
-    expect(unmanagedWindows.stop).toHaveBeenCalledWith({ pid: 4200, port: 18789 });
+    expect(unmanagedWindows.stop).toHaveBeenCalledWith(
+      { pid: 4200, port: 18789 },
+      expect.objectContaining({ requestGracefulStop: expect.any(Function) }),
+    );
+    const stopDeps = unmanagedWindows.stop.mock.calls[0]?.[1] as {
+      requestGracefulStop: (params: {
+        port: number;
+        isProcessAlive: () => boolean;
+      }) => Promise<unknown>;
+    };
+    const isTreeAlive = () => false;
+    stopGatewayGracefully.mockResolvedValue({ kind: "unreachable" });
+    await stopDeps.requestGracefulStop({ port: 18789, isProcessAlive: isTreeAlive });
+    expect(stopGatewayGracefully).toHaveBeenCalledExactlyOnceWith({
+      port: 18789,
+      reason: "gateway stop",
+      isProcessAlive: isTreeAlive,
+    });
   });
 
   it("keeps the signal path on Windows when the legacy switch is set", async () => {

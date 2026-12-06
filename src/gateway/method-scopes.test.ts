@@ -6,6 +6,7 @@ import {
   isGatewayMethodClassified,
   resolveLeastPrivilegeOperatorScopesForMethod,
 } from "./method-scopes.js";
+import { isRoleAuthorizedForMethod } from "./role-policy.js";
 import { listGatewayMethods } from "./server-methods-list.js";
 import { coreGatewayHandlers } from "./server-methods.js";
 
@@ -38,6 +39,7 @@ describe.skipIf(process.env.CI)("method scope resolution", () => {
     ["config.patch", ["operator.admin"]],
     ["wizard.start", ["operator.admin"]],
     ["update.run", ["operator.admin"]],
+    ["gateway.stop", ["operator.admin"]],
   ])("resolves least-privilege scopes for %s", (method, expected) => {
     expect(resolveLeastPrivilegeOperatorScopesForMethod(method)).toEqual(expected);
   });
@@ -192,5 +194,31 @@ describe.skipIf(process.env.CI)("CLI default operator scopes", () => {
   it("includes operator.talk.secrets for node-role device pairing approvals", async () => {
     const { CLI_DEFAULT_OPERATOR_SCOPES } = await import("./method-scopes.js");
     expect(CLI_DEFAULT_OPERATOR_SCOPES).toContain("operator.talk.secrets");
+  });
+});
+
+// Stopping the gateway is as privileged as updating it: only an operator with the admin scope.
+describe("gateway.stop authorization", () => {
+  it("requires the admin scope", () => {
+    expect(authorizeOperatorScopesForMethod("gateway.stop", ["operator.write"])).toEqual({
+      allowed: false,
+      missingScope: "operator.admin",
+    });
+    expect(authorizeOperatorScopesForMethod("gateway.stop", ["operator.read"])).toEqual({
+      allowed: false,
+      missingScope: "operator.admin",
+    });
+    expect(authorizeOperatorScopesForMethod("gateway.stop", ["operator.admin"])).toEqual({
+      allowed: true,
+    });
+  });
+
+  it("is an operator method, not a node-role method", () => {
+    expect(isRoleAuthorizedForMethod("node", "gateway.stop")).toBe(false);
+    expect(isRoleAuthorizedForMethod("operator", "gateway.stop")).toBe(true);
+  });
+
+  it("is registered as a core handler", () => {
+    expect(Object.keys(coreGatewayHandlers)).toContain("gateway.stop");
   });
 });

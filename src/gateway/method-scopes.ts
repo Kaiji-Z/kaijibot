@@ -163,6 +163,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "cron.update",
     "cron.remove",
     "cron.run",
+    "gateway.stop",
     "sessions.patch",
     "sessions.reset",
     "sessions.delete",

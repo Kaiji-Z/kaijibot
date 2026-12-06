@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import type { GatewayGracefulStopOutcome } from "../../infra/gateway-graceful-stop-client.js";
 import { isGatewayArgv, parseWindowsCmdline } from "../../infra/gateway-process-argv.js";
 import { isPidAlive, terminateWindowsProcessTree } from "../../infra/windows-process-tree.js";
 
@@ -7,8 +8,9 @@ export { isPidAlive };
 // Unmanaged gateway on Windows (no Scheduled Task: started with `kaijibot gateway` from a
 // terminal, or left without a task after a failed install). POSIX restarts such a process
 // with SIGUSR1; Node on Windows throws ERR_UNKNOWN_SIGNAL for anything but SIGTERM/SIGINT,
-// and both are hard kills. So the restart here is explicit: stop the verified process tree,
-// wait for the port, and start a detached replacement with the same command line.
+// and both are hard kills. So the restart here is explicit: the gateway is first asked to
+// drain and exit by itself, then the verified process tree is stopped, the port is waited
+// for, and a detached replacement is started with the same command line.
 
 const PORT_RELEASE_TIMEOUT_MS = 5_000;
 const PORT_RELEASE_POLL_MS = 250;
@@ -27,6 +29,15 @@ export type UnmanagedWindowsDeps = {
   isAlive: (pid: number) => boolean;
   waitForPortFree: (port: number, timeoutMs: number) => Promise<boolean>;
   launchDetached: (argv: string[], env: NodeJS.ProcessEnv) => number | null;
+  /**
+   * Asks the gateway to drain and exit by itself; without it the tree is terminated outright.
+   * `isProcessAlive` covers the whole tree, so that the request cannot report success while
+   * the launcher is still leaving.
+   */
+  requestGracefulStop?: (params: {
+    port: number;
+    isProcessAlive: () => boolean;
+  }) => Promise<GatewayGracefulStopOutcome>;
 };
 
 export type UnmanagedWindowsStopOutcome = {
@@ -218,6 +229,42 @@ function resolveChain(deps: UnmanagedWindowsDeps, pid: number): WindowsProcessCh
   return deps.readProcessChain(pid) ?? [{ pid, parentPid: null, argv: null }];
 }
 
+function isTreeAlive(
+  deps: UnmanagedWindowsDeps,
+  params: { pid: number; root: WindowsProcessChainEntry },
+): boolean {
+  return deps.isAlive(params.pid) || deps.isAlive(params.root.pid);
+}
+
+// Stops the gateway by request when it answers one, and by terminating the verified tree
+// otherwise (an older gateway, a missing token, one that kept running past its budget).
+// `byRequest` is true only once the gateway is gone and nothing had to be killed.
+async function stopGatewayTree(
+  deps: UnmanagedWindowsDeps,
+  params: { pid: number; port: number; root: WindowsProcessChainEntry },
+): Promise<{ stopped: boolean; byRequest: boolean }> {
+  const outcome = deps.requestGracefulStop
+    ? await deps
+        .requestGracefulStop({
+          port: params.port,
+          isProcessAlive: () => isTreeAlive(deps, params),
+        })
+        .catch(() => null)
+    : null;
+  // The request is answered over the network; the processes are what gets terminated below.
+  if (outcome?.kind === "stopped" && !isTreeAlive(deps, params)) {
+    return { stopped: true, byRequest: true };
+  }
+  await deps.terminateTree(params.root.pid);
+  return { stopped: !isTreeAlive(deps, params), byRequest: false };
+}
+
+function describeStop(params: { port: number; pids: string }, byRequest: boolean): string {
+  return byRequest
+    ? `Gateway on port ${params.port} drained and stopped by itself (pids ${params.pids}); no process was killed.`
+    : `Stopped unmanaged gateway process tree on port ${params.port}: ${params.pids}.`;
+}
+
 export async function stopUnmanagedWindowsGateway(
   params: { pid: number; port: number },
   deps: Partial<UnmanagedWindowsDeps> = {},
@@ -225,16 +272,17 @@ export async function stopUnmanagedWindowsGateway(
   const resolved = { ...defaultDeps(), ...deps };
   const chain = resolveChain(resolved, params.pid);
   const root = resolveGatewayTreeRoot(chain) ?? (chain[0] as WindowsProcessChainEntry);
-  await resolved.terminateTree(root.pid);
-  if (resolved.isAlive(params.pid) || resolved.isAlive(root.pid)) {
+  const pids = describePids(chain, root);
+  const stop = await stopGatewayTree(resolved, { ...params, root });
+  if (!stop.stopped) {
     return {
       stopped: false,
       portFree: false,
-      message: `Could not stop the unmanaged gateway process tree on port ${params.port} (pids ${describePids(chain, root)}).`,
+      message: `Could not stop the unmanaged gateway process tree on port ${params.port} (pids ${pids}).`,
     };
   }
   const portFree = await resolved.waitForPortFree(params.port, PORT_RELEASE_TIMEOUT_MS);
-  const stoppedMessage = `Stopped unmanaged gateway process tree on port ${params.port}: ${describePids(chain, root)}.`;
+  const stoppedMessage = describeStop({ port: params.port, pids }, stop.byRequest);
   return {
     stopped: true,
     portFree,
@@ -251,6 +299,7 @@ export async function restartUnmanagedWindowsGateway(
   const resolved = { ...defaultDeps(), ...deps };
   const chain = resolveChain(resolved, params.pid);
   const root = resolveGatewayTreeRoot(chain) ?? (chain[0] as WindowsProcessChainEntry);
+  const pids = describePids(chain, root);
   const relaunchArgv =
     (root.argv ? buildGatewayRelaunchArgv(root, params.port) : null) ??
     (process.argv[1]
@@ -262,11 +311,11 @@ export async function restartUnmanagedWindowsGateway(
       message: `Could not determine how the unmanaged gateway on port ${params.port} was started; restart it with \`kaijibot gateway\`.`,
     };
   }
-  await resolved.terminateTree(root.pid);
-  if (resolved.isAlive(params.pid) || resolved.isAlive(root.pid)) {
+  const stop = await stopGatewayTree(resolved, { ...params, root });
+  if (!stop.stopped) {
     return {
       outcome: "failed",
-      message: `Could not stop the unmanaged gateway process tree on port ${params.port} (pids ${describePids(chain, root)}); the old process is left running.`,
+      message: `Could not stop the unmanaged gateway process tree on port ${params.port} (pids ${pids}); the old process is left running.`,
     };
   }
   if (!(await resolved.waitForPortFree(params.port, PORT_RELEASE_TIMEOUT_MS))) {
@@ -276,15 +325,20 @@ export async function restartUnmanagedWindowsGateway(
     };
   }
   const newPid = resolved.launchDetached(relaunchArgv, process.env);
+  const manualCommand = `\`kaijibot gateway --port ${params.port}\``;
   if (newPid == null) {
     return {
       outcome: "failed",
-      message: `Stopped the unmanaged gateway process tree on port ${params.port} (pids ${describePids(chain, root)}) but could not start a new gateway; run \`kaijibot gateway --port ${params.port}\`.`,
+      message: stop.byRequest
+        ? `${describeStop({ port: params.port, pids }, true)} A new gateway could not be started; run ${manualCommand}.`
+        : `Stopped the unmanaged gateway process tree on port ${params.port} (pids ${pids}) but could not start a new gateway; run ${manualCommand}.`,
     };
   }
   return {
     outcome: "restarted",
     newPid,
-    message: `Stopped the unmanaged gateway process tree on port ${params.port} (pids ${describePids(chain, root)}) and started a new gateway in the background (pid ${newPid}). It is no longer attached to the terminal that started it.`,
+    message: stop.byRequest
+      ? `${describeStop({ port: params.port, pids }, true)} A new gateway is starting in the background (pid ${newPid}). It is no longer attached to the terminal that started it.`
+      : `Stopped the unmanaged gateway process tree on port ${params.port} (pids ${pids}) and started a new gateway in the background (pid ${newPid}). It is no longer attached to the terminal that started it.`,
   };
 }

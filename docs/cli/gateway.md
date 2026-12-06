@@ -258,6 +258,7 @@ Notes:
 - In inferred auth mode, shell-only `KAIJIBOT_GATEWAY_PASSWORD` does not relax install token requirements; use durable config (`gateway.auth.password` or config `env`) when installing a managed service.
 - If both `gateway.auth.token` and `gateway.auth.password` are configured and `gateway.auth.mode` is unset, install is blocked until mode is set explicitly.
 - Lifecycle commands accept `--json` for scripting.
+- `gateway stop` and `gateway restart` first ask the running gateway to finish its turns and exit by itself (`gateway.stop`) and wait for its port to close, so in-flight work is not cut off. The request is made with the token in the config first, which is the one the gateway prefers, and then with the one in the environment. A gateway that does not answer, refuses both or is still there when its time is up is stopped the hard way, as before. On Windows that means the Scheduled Task is ended or the process tree is terminated; `KAIJIBOT_WINDOWS_SERVICE_LEGACY=1` skips the request.
 
 ## Discover gateways (Bonjour)
 

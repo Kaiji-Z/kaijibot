@@ -281,6 +281,8 @@ import {
   TalkModeParamsSchema,
   type TickEvent,
   TickEventSchema,
+  type GatewayStopParams,
+  GatewayStopParamsSchema,
   type UpdateRunParams,
   UpdateRunParamsSchema,
   type WakeParams,
@@ -559,6 +561,8 @@ export const validateChatInjectParams =
 export const validateChatEvent = compileTypeBoxValidator(ChatEventSchema);
 export const validateUpdateRunParams =
   compileTypeBoxValidator<UpdateRunParams>(UpdateRunParamsSchema);
+export const validateGatewayStopParams =
+  compileTypeBoxValidator<GatewayStopParams>(GatewayStopParamsSchema);
 export const validateWebLoginStartParams =
   compileTypeBoxValidator<WebLoginStartParams>(WebLoginStartParamsSchema);
 export const validateWebLoginWaitParams =
@@ -728,6 +732,7 @@ export {
   ChatHistoryParamsSchema,
   ChatSendParamsSchema,
   ChatInjectParamsSchema,
+  GatewayStopParamsSchema,
   UpdateRunParamsSchema,
   TickEventSchema,
   ShutdownEventSchema,
@@ -852,6 +857,7 @@ export type {
   LogsTailParams,
   LogsTailResult,
   PollParams,
+  GatewayStopParams,
   UpdateRunParams,
   ChatInjectParams,
 };

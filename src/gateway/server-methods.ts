@@ -17,6 +17,7 @@ import { deviceHandlers } from "./server-methods/devices.js";
 import { dialoguesHandlers } from "./server-methods/dialogues.js";
 import { doctorHandlers } from "./server-methods/doctor.js";
 import { execApprovalsHandlers } from "./server-methods/exec-approvals.js";
+import { gatewayLifecycleHandlers } from "./server-methods/gateway-lifecycle.js";
 import { healthHandlers } from "./server-methods/health.js";
 import { logsHandlers } from "./server-methods/logs.js";
 import { modelsHandlers } from "./server-methods/models.js";
@@ -96,6 +97,7 @@ export const coreGatewayHandlers: GatewayRequestHandlers = {
   ...sessionsHandlers,
   ...systemHandlers,
   ...updateHandlers,
+  ...gatewayLifecycleHandlers,
   ...nodeHandlers,
   ...nodePendingHandlers,
   ...pushHandlers,

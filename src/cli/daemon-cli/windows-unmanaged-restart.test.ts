@@ -53,6 +53,12 @@ function fakeDeps(
     treeStops?: boolean;
     portFrees?: boolean;
     launchPid?: number | null;
+    /** What the gateway.stop request comes back with; absent = the caller did not ask. */
+    graceful?: "stopped" | "unreachable" | "timeout";
+    /** The gateway says it stopped, but its processes are still there. */
+    stopLeavesProcess?: boolean;
+    /** The stop request gets to observe the launcher leaving after the gateway. */
+    launcherLingers?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
@@ -77,6 +83,27 @@ function fakeDeps(
       return params.launchPid === undefined ? 4242 : params.launchPid;
     },
   };
+  const graceful = params.graceful;
+  if (graceful) {
+    deps.requestGracefulStop = async ({ port, isProcessAlive }) => {
+      calls.push(`graceful-stop:${port}`);
+      if (graceful === "stopped" && !params.stopLeavesProcess) {
+        if (params.launcherLingers) {
+          // Seen on a real machine: the gateway exits first, the `kaijibot gateway` that
+          // started it a moment later.
+          calls.push(`launcher-still-alive:${isProcessAlive()}`);
+          alive.delete(31968);
+          calls.push(`launcher-alone:${isProcessAlive()}`);
+          alive.delete(31852);
+          calls.push(`tree-gone:${isProcessAlive()}`);
+        } else {
+          alive.delete(31968);
+          alive.delete(31852);
+        }
+      }
+      return { kind: graceful };
+    };
+  }
   return { deps, calls };
 }
 
@@ -135,6 +162,74 @@ describe("unmanaged gateway process chain", () => {
 });
 
 describe("restartUnmanagedWindowsGateway", () => {
+  // Windows has no graceful signal: the gateway is asked to drain and exit by itself, and the
+  // hard kill of the verified tree stays for everything that request cannot reach.
+  it("lets the gateway drain and exit by itself when it answers the stop request", async () => {
+    const { deps, calls } = fakeDeps({ graceful: "stopped" });
+
+    const outcome = await restartUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps);
+
+    expect(calls).toEqual([
+      "graceful-stop:18899",
+      "port-free:18899",
+      `launch:${WRAPPER.argv?.join(" ")}`,
+    ]);
+    expect(outcome.outcome).toBe("restarted");
+    if (outcome.outcome === "restarted") {
+      expect(outcome.message).toContain("drained and stopped by itself");
+    }
+  });
+
+  it.each(["unreachable", "timeout"] as const)(
+    "falls back to terminating the tree when the stop request ends in %s",
+    async (graceful) => {
+      const { deps, calls } = fakeDeps({ graceful });
+
+      const outcome = await restartUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps);
+
+      expect(calls).toEqual([
+        "graceful-stop:18899",
+        "terminate:31852",
+        "port-free:18899",
+        `launch:${WRAPPER.argv?.join(" ")}`,
+      ]);
+      expect(outcome.outcome).toBe("restarted");
+    },
+  );
+
+  it("lets the stop request wait for the launcher too, not only for the gateway", async () => {
+    const { deps, calls } = fakeDeps({ graceful: "stopped", launcherLingers: true });
+
+    const outcome = await restartUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps);
+
+    expect(calls).toEqual([
+      "graceful-stop:18899",
+      "launcher-still-alive:true",
+      "launcher-alone:true",
+      "tree-gone:false",
+      "port-free:18899",
+      `launch:${WRAPPER.argv?.join(" ")}`,
+    ]);
+    expect(outcome.outcome).toBe("restarted");
+    if (outcome.outcome === "restarted") {
+      expect(outcome.message).toContain("drained and stopped by itself");
+    }
+  });
+
+  it("still terminates the tree when the gateway says it stopped but its processes are alive", async () => {
+    const { deps, calls } = fakeDeps({ graceful: "stopped", stopLeavesProcess: true });
+
+    const outcome = await restartUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps);
+
+    expect(calls).toEqual([
+      "graceful-stop:18899",
+      "terminate:31852",
+      "port-free:18899",
+      `launch:${WRAPPER.argv?.join(" ")}`,
+    ]);
+    expect(outcome.outcome).toBe("restarted");
+  });
+
   it("stops the whole tree, waits for the port, then starts the replacement detached", async () => {
     const { deps, calls } = fakeDeps();
 
@@ -193,6 +288,29 @@ describe("restartUnmanagedWindowsGateway", () => {
 });
 
 describe("stopUnmanagedWindowsGateway", () => {
+  it("lets the gateway drain and exit by itself when it answers the stop request", async () => {
+    const { deps, calls } = fakeDeps({ graceful: "stopped" });
+
+    await expect(stopUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps)).resolves.toEqual({
+      stopped: true,
+      portFree: true,
+      message:
+        "Gateway on port 18899 drained and stopped by itself (pids 31968, 31852); no process was killed.",
+    });
+    expect(calls).toEqual(["graceful-stop:18899", "port-free:18899"]);
+  });
+
+  it.each(["unreachable", "timeout"] as const)(
+    "falls back to terminating the tree when the stop request ends in %s",
+    async (graceful) => {
+      const { deps, calls } = fakeDeps({ graceful });
+
+      await stopUnmanagedWindowsGateway({ pid: 31968, port: 18899 }, deps);
+
+      expect(calls).toEqual(["graceful-stop:18899", "terminate:31852", "port-free:18899"]);
+    },
+  );
+
   it("stops the whole tree and confirms the port is free", async () => {
     const { deps, calls } = fakeDeps();
 

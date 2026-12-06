@@ -310,6 +310,12 @@ implemented in `src/gateway/server-methods/*.ts`.
     `hasChildren`, plus the matched `hint` / `hintPath`.
 - `update.run` runs the gateway update flow and schedules a restart only when
   the update itself succeeded.
+- `gateway.stop` asks the gateway to finish its running turns, close its
+  listener and exit. Params: `note` (the reason, up to 200 characters) and the
+  optional `delayMs`. The answer is on the wire before the exit starts, so the
+  caller (`kaijibot gateway stop|restart`, `kaijibot update`) can wait for the
+  port to close instead of killing the process. It needs `operator.write`; a
+  gateway without a run loop answers `UNAVAILABLE`.
 - `wizard.start`, `wizard.next`, `wizard.status`, and `wizard.cancel` expose the
   onboarding wizard over WS RPC.
 

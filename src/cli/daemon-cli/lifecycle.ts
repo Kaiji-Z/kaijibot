@@ -3,6 +3,7 @@ import { readBestEffortConfig, resolveGatewayPort } from "../../config/config.js
 import { tryResolveGatewayService } from "../../daemon/service.js";
 import { isWindowsServiceLegacyMode } from "../../daemon/windows-service-legacy.js";
 import { probeGateway } from "../../gateway/probe.js";
+import type { GatewayGracefulStopOutcome } from "../../infra/gateway-graceful-stop-client.js";
 import {
   findVerifiedGatewayListenerPidsOnPortSync,
   formatGatewayPidList,
@@ -124,6 +125,23 @@ function useWindowsUnmanagedRestart(): boolean {
   return process.platform === "win32" && !isWindowsServiceLegacyMode();
 }
 
+// Terminating the tree cuts off in-flight turns, so the gateway is first asked to drain and
+// exit by itself. Whatever goes wrong with that request only costs time; the tree is then
+// terminated as before.
+function requestUnmanagedGatewayStop(reason: string) {
+  return async (params: {
+    port: number;
+    isProcessAlive: () => boolean;
+  }): Promise<GatewayGracefulStopOutcome> => {
+    const { stopGatewayGracefully } = await import("../../infra/gateway-graceful-stop-client.js");
+    return await stopGatewayGracefully({
+      port: params.port,
+      reason,
+      isProcessAlive: params.isProcessAlive,
+    });
+  };
+}
+
 async function stopGatewayWithoutServiceManager(
   port: number,
 ): Promise<UnmanagedGatewayActionResult | null> {
@@ -132,7 +150,11 @@ async function stopGatewayWithoutServiceManager(
     return null;
   }
   if (useWindowsUnmanagedRestart()) {
-    const outcome = await stopUnmanagedWindowsGateway({ pid: pids[0] as number, port });
+    const pid = pids[0] as number;
+    const outcome = await stopUnmanagedWindowsGateway(
+      { pid, port },
+      { requestGracefulStop: requestUnmanagedGatewayStop("gateway stop") },
+    );
     return { result: "stopped", message: outcome.message };
   }
   for (const pid of pids) {
@@ -158,10 +180,11 @@ async function restartGatewayWithoutServiceManager(
     );
   }
   if (useWindowsUnmanagedRestart()) {
-    const outcome = await restartUnmanagedWindowsGateway({
-      pid: pids[0] as number,
-      port,
-    });
+    const pid = pids[0] as number;
+    const outcome = await restartUnmanagedWindowsGateway(
+      { pid, port },
+      { requestGracefulStop: requestUnmanagedGatewayStop("gateway restart") },
+    );
     if (outcome.outcome === "failed") {
       throw new Error(outcome.message);
     }
