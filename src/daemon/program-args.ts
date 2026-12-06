@@ -78,15 +78,25 @@ function buildDistCandidates(...inputs: string[]): string[] {
   return candidates;
 }
 
+/**
+ * The built files that run the CLI, most preferred first. `entry.js` is the one the `kaijibot`
+ * bin loads, so it is also the one a service definition gets: every path that writes a service
+ * (the CLI's own install, doctor's repair, the update's refresh child) resolves through this
+ * list. `index.js` is the library entry and stays as the fallback for layouts without an
+ * `entry.js`.
+ *
+ * `index.js` came first here until 2026-12-06 while the update's refresh child ran `entry.js`,
+ * so a service registered through the bin and one refreshed by an update named different files,
+ * and doctor (always started through the bin) reported an entrypoint mismatch after every update.
+ */
+export const CLI_DIST_ENTRY_BASENAMES = ["entry.js", "entry.mjs", "index.js", "index.mjs"] as const;
+
+export function listCliDistEntrypoints(distDir: string): string[] {
+  return CLI_DIST_ENTRY_BASENAMES.map((basename) => path.join(distDir, basename));
+}
+
 function appendDistCandidates(candidates: string[], seen: Set<string>, baseDir: string): void {
-  const distDir = path.resolve(baseDir, "dist");
-  const distEntries = [
-    path.join(distDir, "index.js"),
-    path.join(distDir, "index.mjs"),
-    path.join(distDir, "entry.js"),
-    path.join(distDir, "entry.mjs"),
-  ];
-  for (const entry of distEntries) {
+  for (const entry of listCliDistEntrypoints(path.resolve(baseDir, "dist"))) {
     if (seen.has(entry)) {
       continue;
     }

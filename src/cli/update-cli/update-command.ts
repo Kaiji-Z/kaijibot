@@ -12,6 +12,7 @@ import {
 } from "../../config/config.js";
 import { formatConfigIssueLines } from "../../config/issue-format.js";
 import { asResolvedSourceConfig, asRuntimeConfig } from "../../config/materialize.js";
+import { listCliDistEntrypoints } from "../../daemon/program-args.js";
 import { resolveGatewayRestartLogPath } from "../../daemon/restart-logs.js";
 import { readScheduledTaskGatewayAuth } from "../../daemon/schtasks.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
@@ -121,16 +122,10 @@ function makeAlreadyLatestResult(params: {
   };
 }
 
+// The refreshed service must end up with the entry file `gateway install` and doctor resolve,
+// so the refresh child runs the first candidate of that same list.
 function resolveGatewayInstallEntrypointCandidates(root?: string): string[] {
-  if (!root) {
-    return [];
-  }
-  return [
-    path.join(root, "dist", "entry.js"),
-    path.join(root, "dist", "entry.mjs"),
-    path.join(root, "dist", "index.js"),
-    path.join(root, "dist", "index.mjs"),
-  ];
+  return root ? listCliDistEntrypoints(path.join(root, "dist")) : [];
 }
 
 function tryResolveInvocationCwd(): string | undefined {

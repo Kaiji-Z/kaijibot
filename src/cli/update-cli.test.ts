@@ -1369,6 +1369,31 @@ describe("update-cli", () => {
     });
   });
 
+  describe("service refresh after an update", () => {
+    it("refreshes through the entry file the service resolver registers", async () => {
+      // Both files run the CLI. The refresh child's entry is what the service definition ends
+      // up with, so it has to be the file `gateway install` and doctor resolve as well.
+      const { root } = setupUpdatedRootRefresh();
+      const packageDist = path.join(root, "dist");
+      pathExists.mockImplementation(async (candidate: string) =>
+        ["entry.js", "index.js"].some((name) => candidate === path.join(packageDist, name)),
+      );
+
+      await updateCommand({ yes: true });
+
+      const refreshCall = vi
+        .mocked(runCommandWithTimeout)
+        .mock.calls.find(([argv]) => Array.isArray(argv) && argv.includes("install"));
+      expect(refreshCall?.[0]).toEqual([
+        expect.any(String),
+        path.join(packageDist, "entry.js"),
+        "gateway",
+        "install",
+        "--force",
+      ]);
+    });
+  });
+
   it("does not persist the requested channel when the package update fails", async () => {
     const tempDir = createCaseDir("kaijibot-update");
     mockPackageInstallStatus(tempDir);

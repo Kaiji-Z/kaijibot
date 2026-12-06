@@ -32,7 +32,7 @@ vi.mock("node:child_process", async () => {
   };
 });
 
-import { resolveGatewayProgramArguments } from "./program-args.js";
+import { listCliDistEntrypoints, resolveGatewayProgramArguments } from "./program-args.js";
 
 const originalArgv = [...process.argv];
 
@@ -106,6 +106,34 @@ describe("resolveGatewayProgramArguments", () => {
       "--port",
       "18789",
     ]);
+  });
+
+  it("registers the entry file the bin loads when the dist has both entry files", async () => {
+    // `kaijibot` (kaijibot.mjs) runs dist/entry.js, and so does the service refresh after an
+    // update. This resolver preferred dist/index.js until 2026-12-06: a service registered
+    // through the bin and one refreshed by `update` then named different files, and doctor
+    // reported "entrypoint does not match the current install" after every update.
+    const packageRoot = path.resolve("/tmp/.npm/_npx/63c3/node_modules/kaijibot");
+    process.argv = ["node", path.join(packageRoot, "kaijibot.mjs")];
+    fsMocks.realpath.mockImplementation(async (value: string) => value);
+    // The package's own dist has both entry files; nothing else does.
+    const packageDist = path.join(packageRoot, "dist") + path.sep;
+    fsMocks.access.mockImplementation(async (target: string) => {
+      if (target.startsWith(packageDist)) {
+        return;
+      }
+      throw new Error("missing");
+    });
+
+    const result = await resolveGatewayProgramArguments({ port: 18789 });
+
+    expect(result.programArguments[1]).toBe(path.join(packageRoot, "dist", "entry.js"));
+  });
+
+  it("offers the bin's entry file first and keeps the library entry as a fallback", () => {
+    expect(
+      listCliDistEntrypoints(path.resolve("/pkg/dist")).map((entry) => path.basename(entry)),
+    ).toEqual(["entry.js", "entry.mjs", "index.js", "index.mjs"]);
   });
 
   it("uses src/entry.ts for bun dev mode", async () => {
