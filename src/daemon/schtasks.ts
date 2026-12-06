@@ -723,6 +723,31 @@ export async function startScheduledTaskVerified(
   return { started: false, detail: lastDetail };
 }
 
+// The gateway leaving its port is the end of its work, but its process still exits for a
+// moment after that (measured 0.2-2.5s on Windows) and the scheduler reports the instance
+// ended only afterwards. This is how long the scheduler gets before /End ends what is left.
+const TASK_INSTANCE_END_WAIT_MS = 8_000;
+const TASK_INSTANCE_END_POLL_MS = 500;
+
+export type ScheduledTaskEndDeps = Pick<ScheduledTaskStartDeps, "readRunning" | "sleep" | "now">;
+
+/** True once the task reports that its instance ended; false while it keeps reporting otherwise. */
+export async function waitScheduledTaskInstanceEnded(
+  taskName: string,
+  deps: ScheduledTaskEndDeps,
+): Promise<boolean> {
+  const deadline = deps.now() + TASK_INSTANCE_END_WAIT_MS;
+  for (;;) {
+    if ((await deps.readRunning(taskName)) === false) {
+      return true;
+    }
+    if (deps.now() >= deadline) {
+      return false;
+    }
+    await deps.sleep(TASK_INSTANCE_END_POLL_MS);
+  }
+}
+
 async function readScheduledTaskRunning(taskName: string): Promise<boolean | null> {
   const res = await execSchtasks(["/Query", "/TN", taskName, "/V", "/FO", "LIST"]);
   if (res.code !== 0) {
@@ -1152,11 +1177,18 @@ function isTaskNotRunning(res: { stdout: string; stderr: string; code: number })
 // doing. The gateway is asked to drain and exit by itself first; /End stays as the stop for
 // everything that request cannot reach. True only once the gateway is gone and the task
 // reports that its instance has ended.
-async function endGatewayByRequest(params: {
-  env: GatewayServiceEnv;
-  port: number | null;
-  taskName: string;
-}): Promise<boolean> {
+const taskEndDeps: ScheduledTaskEndDeps = {
+  readRunning: async (taskName) => readScheduledTaskRunning(taskName).catch(() => null),
+  sleep: async (ms) => {
+    await sleep(ms);
+  },
+  now: Date.now,
+};
+
+export async function endGatewayByRequest(
+  params: { env: GatewayServiceEnv; port: number | null; taskName: string },
+  deps: ScheduledTaskEndDeps = taskEndDeps,
+): Promise<boolean> {
   if (process.platform !== "win32" || isWindowsServiceLegacyMode() || !params.port) {
     return false;
   }
@@ -1171,7 +1203,7 @@ async function endGatewayByRequest(params: {
     return false;
   }
   // The gateway exiting ends the task instance, but the scheduler can lag behind it.
-  return (await readScheduledTaskRunning(params.taskName).catch(() => null)) === false;
+  return await waitScheduledTaskInstanceEnded(params.taskName, deps);
 }
 
 export async function stopScheduledTask({ stdout, env }: GatewayServiceControlArgs): Promise<void> {

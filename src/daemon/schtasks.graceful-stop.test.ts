@@ -23,8 +23,13 @@ vi.mock("../infra/gateway-processes.js", () => ({
     findVerifiedGatewayListenerPidsOnPortSync(port),
 }));
 
-const { restartScheduledTask, resolveTaskScriptPath, stopScheduledTask } =
-  await import("./schtasks.js");
+const {
+  endGatewayByRequest,
+  restartScheduledTask,
+  resolveTaskScriptPath,
+  stopScheduledTask,
+  waitScheduledTaskInstanceEnded,
+} = await import("./schtasks.js");
 // Not the default port: should the stand-in ever fail to apply, the real helper would be
 // asked to stop whatever listens here.
 const GATEWAY_PORT = 18999;
@@ -44,6 +49,23 @@ const TASK_RUNNING_QUERY = {
   stderr: "",
 } as const;
 const FREE_PORT = { port: GATEWAY_PORT, status: "free" as const, listeners: [], hints: [] };
+
+// A scheduler that answers from `reports`, then "unknown", on a clock that only moves when
+// the code under test sleeps.
+function fakeTaskEndDeps(reports: Array<boolean | null>) {
+  let clock = 0;
+  const readRunning = vi.fn(async () => reports.shift() ?? null);
+  return {
+    readRunning,
+    deps: {
+      readRunning,
+      sleep: async (ms: number) => {
+        clock += ms;
+      },
+      now: () => clock,
+    },
+  };
+}
 
 // vitest does not complain about a vi.mock path that resolves to nothing, so a typo in that
 // path silently runs the real helper, which talks to whatever listens on the port. This file
@@ -132,16 +154,57 @@ describe("Scheduled Task stop/restart asks the gateway to exit by itself first",
     },
   );
 
-  it("stop: ends the task when the gateway exited but the task still reports running", async () => {
+  // The scheduler reports the instance ended some time after the gateway has left its port.
+  // One later read is enough to see it, so /End is skipped.
+  it("stop: skips /End when the task reports running first and ended on a later read", async () => {
     await withTask(async ({ env, stdout }) => {
       stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
-      schtasksResponses.push({ ...OK });
+      schtasksResponses.push({ ...TASK_RUNNING_QUERY }, { ...TASK_NOT_RUNNING_QUERY });
 
       await stopScheduledTask({ env, stdout });
 
-      expect(schtasksOpCalls()).toEqual(["/End"]);
+      expect(schtasksOpCalls()).toEqual([]);
     });
   });
+
+  it("stop request: is true once the gateway stopped and its task reports the instance ended", async () => {
+    await withTask(async ({ env }) => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+      const { readRunning, deps } = fakeTaskEndDeps([true, false]);
+
+      await expect(
+        endGatewayByRequest({ env, port: GATEWAY_PORT, taskName: TASK_NAME }, deps),
+      ).resolves.toBe(true);
+      expect(readRunning).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("stop request: is false when the gateway stopped but its task keeps reporting running", async () => {
+    await withTask(async ({ env }) => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+      const { readRunning, deps } = fakeTaskEndDeps([true]);
+
+      await expect(
+        endGatewayByRequest({ env, port: GATEWAY_PORT, taskName: TASK_NAME }, deps),
+      ).resolves.toBe(false);
+      expect(readRunning).toHaveBeenCalledTimes(17);
+    });
+  });
+
+  it.each(["unreachable", "timeout"] as const)(
+    "stop request: does not ask the scheduler when the request ends in %s",
+    async (outcome) => {
+      await withTask(async ({ env }) => {
+        stopGatewayGracefully.mockResolvedValue({ kind: outcome });
+        const { readRunning, deps } = fakeTaskEndDeps([false]);
+
+        await expect(
+          endGatewayByRequest({ env, port: GATEWAY_PORT, taskName: TASK_NAME }, deps),
+        ).resolves.toBe(false);
+        expect(readRunning).not.toHaveBeenCalled();
+      });
+    },
+  );
 
   it("restart: runs the task again without /End once the gateway has exited", async () => {
     await withTask(async ({ env, stdout }) => {
@@ -218,5 +281,23 @@ describe("Scheduled Task stop/restart asks the gateway to exit by itself first",
       expect(stopGatewayGracefully).not.toHaveBeenCalled();
       expect(schtasksOpCalls()).toEqual(["/End"]);
     });
+  });
+});
+
+// The scheduler reports that the instance ended some time after the gateway has left its port.
+describe("waitScheduledTaskInstanceEnded", () => {
+  it("returns true as soon as the task reports its instance ended", async () => {
+    const { readRunning, deps } = fakeTaskEndDeps([true, null, false]);
+
+    await expect(waitScheduledTaskInstanceEnded(TASK_NAME, deps)).resolves.toBe(true);
+    expect(readRunning).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives the scheduler eight seconds, then returns false", async () => {
+    const { readRunning, deps } = fakeTaskEndDeps([true]);
+
+    await expect(waitScheduledTaskInstanceEnded(TASK_NAME, deps)).resolves.toBe(false);
+    expect(readRunning).toHaveBeenCalledTimes(17);
+    expect(deps.now()).toBe(8_000);
   });
 });

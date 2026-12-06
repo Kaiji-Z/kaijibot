@@ -1,7 +1,7 @@
 import { readBestEffortConfig, type KaijiBotConfig } from "../config/config.js";
 import { callGatewayCli, resolveGatewayCredentialsWithSecretInputs } from "../gateway/call.js";
 import { normalizeOptionalString } from "../shared/string-coerce.js";
-import { tryListenOnPort } from "./ports-probe.js";
+import { canBindLoopbackPort } from "./ports-probe.js";
 import { loadGatewayTlsRuntime } from "./tls/gateway.js";
 
 // After the request the gateway gives itself 15s to finish its running turns and 25s to shut
@@ -49,7 +49,7 @@ export type StopGatewayGracefullyParams = {
    */
   auth?: { token?: string; password?: string };
   timeoutMs?: number;
-  /** Defaults to polling whether the port can be bound again. */
+  /** Defaults to polling until every loopback address of the port can be bound again. */
   waitForPortFree?: (port: number, timeoutMs: number) => Promise<boolean>;
   /** When given, the outcome is "stopped" only once the process is gone too. */
   isProcessAlive?: () => boolean;
@@ -163,19 +163,12 @@ function isStopAccepted(response: unknown): boolean {
   return (response as { ok?: unknown }).ok === true;
 }
 
-async function canBindPort(port: number): Promise<boolean> {
-  try {
-    await tryListenOnPort({ port, exclusive: true });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+// Binds each loopback address in turn; a wildcard bind passes on Windows while the gateway
+// is still listening, so it cannot be what "the port is gone" means.
 async function waitForPortToClose(port: number, timeoutMs: number): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    if (await canBindPort(port)) {
+    if (await canBindLoopbackPort(port)) {
       return true;
     }
     if (Date.now() >= deadline) {
