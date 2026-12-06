@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { quoteCmdScriptArg } from "./cmd-argv.js";
 import "./test-helpers/schtasks-base-mocks.js";
 import {
@@ -118,6 +118,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The restart and the stop below ask the gateway to exit by itself before anything is killed
+// on Windows (test-helpers/schtasks-base-mocks.js stands in for the request). vitest does not
+// complain about a vi.mock path that resolves to nothing, and the real helper would talk to
+// whatever listens on this default port, so that is checked before any test runs.
+beforeAll(async () => {
+  const helper = await import("../infra/gateway-graceful-stop-client.js");
+  // The import hands back either the stand-in (one export) or the real module (it also
+  // exports the request budget), depending on how this worker shares the module cache.
+  // The caller must be present either way, nothing else may have joined it.
+  expect(Object.keys(helper).filter((key) => key !== "GATEWAY_GRACEFUL_STOP_TIMEOUT_MS")).toEqual([
+    "stopGatewayGracefully",
+  ]);
+});
+
 describe("Windows startup fallback", () => {
   it("falls back to a Startup-folder launcher when schtasks create is denied", async () => {
     await withWindowsEnv("kaijibot-win-startup-", async ({ env }) => {
@@ -136,8 +150,8 @@ describe("Windows startup fallback", () => {
       const result = await installScheduledTask({
         env,
         stdout,
-        programArguments: ["node", "gateway.js", "--port", "18789"],
-        environment: { KAIJIBOT_GATEWAY_PORT: "18789" },
+        programArguments: ["node", "gateway.js", "--port", "18995"],
+        environment: { KAIJIBOT_GATEWAY_PORT: "18995" },
       });
 
       const startupEntryPath = resolveStartupEntryPath(env);
@@ -167,8 +181,8 @@ describe("Windows startup fallback", () => {
       await installScheduledTask({
         env,
         stdout,
-        programArguments: ["node", "gateway.js", "--port", "18789"],
-        environment: { KAIJIBOT_GATEWAY_PORT: "18789" },
+        programArguments: ["node", "gateway.js", "--port", "18995"],
+        environment: { KAIJIBOT_GATEWAY_PORT: "18995" },
       });
 
       await expect(fs.access(resolveStartupEntryPath(env))).resolves.toBeUndefined();
@@ -190,7 +204,7 @@ describe("Windows startup fallback", () => {
       addStartupFallbackMissingResponses();
       await writeStartupFallbackEntry(env);
       inspectPortUsage.mockResolvedValue({
-        port: 18789,
+        port: 18995,
         status: "busy",
         listeners: [{ pid: 4242, command: "node.exe" }],
         hints: [],
@@ -211,7 +225,7 @@ describe("Windows startup fallback", () => {
       ]);
       await writeStartupFallbackEntry(env);
       inspectPortUsage.mockResolvedValue({
-        port: 18789,
+        port: 18995,
         status: "busy",
         listeners: [{ pid: 5151, command: "node.exe" }],
         hints: [],
@@ -229,23 +243,25 @@ describe("Windows startup fallback", () => {
   it("kills the Startup fallback runtime even when the CLI env omits the gateway port", async () => {
     await withWindowsEnv("kaijibot-win-startup-", async ({ env }) => {
       schtasksResponses.push({ code: 0, stdout: "", stderr: "" });
-      await writeGatewayScript(env);
+      // The port is written explicitly so the script never carries the machine's gateway
+      // port: a mock gap here must not point the real listener lookup at a real gateway.
+      await writeGatewayScript(env, 18995);
       await writeStartupFallbackEntry(env);
       inspectPortUsage
         .mockResolvedValueOnce({
-          port: 18789,
+          port: 18995,
           status: "busy",
           listeners: [{ pid: 5151, command: "node.exe" }],
           hints: [],
         })
         .mockResolvedValueOnce({
-          port: 18789,
+          port: 18995,
           status: "busy",
           listeners: [{ pid: 5151, command: "node.exe" }],
           hints: [],
         })
         .mockResolvedValueOnce({
-          port: 18789,
+          port: 18995,
           status: "free",
           listeners: [],
           hints: [],

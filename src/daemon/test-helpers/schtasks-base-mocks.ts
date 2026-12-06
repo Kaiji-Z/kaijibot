@@ -1,9 +1,11 @@
 import { vi } from "vitest";
+import type { StopGatewayGracefullyParams } from "../../infra/gateway-graceful-stop-client.js";
 import {
   inspectPortUsage,
   killProcessTree,
   schtasksCalls,
   schtasksResponses,
+  stopGatewayGracefully,
 } from "./schtasks-fixtures.js";
 
 // The stand-ins are imported inside the factory on purpose: the factory runs while this
@@ -20,6 +22,13 @@ vi.mock("../schtasks-powershell.js", async () => {
       powerShellTaskMocks.updateSettings(...args),
   };
 });
+
+// Stopping and restarting a task first ask its gateway to exit by itself. Left alone, that
+// request goes to whatever listens on the port, the default one included, with whatever
+// credentials the machine has: on Windows these tests would stop a real gateway.
+vi.mock("../../infra/gateway-graceful-stop-client.js", () => ({
+  stopGatewayGracefully: (params: StopGatewayGracefullyParams) => stopGatewayGracefully(params),
+}));
 
 vi.mock("../schtasks-exec.js", () => ({
   execSchtasks: async (argv: string[]) => {

@@ -9,6 +9,11 @@ export type GatewayServiceInstallArgs = {
   workingDirectory?: string;
   environment?: GatewayServiceEnv;
   description?: string;
+  /**
+   * Leave the service alone when its definition on disk is already the one this install would
+   * write. For refreshes after an update; an explicit reinstall always rewrites it.
+   */
+  skipUnchanged?: boolean;
 };
 
 export type GatewayServiceStageArgs = GatewayServiceInstallArgs;

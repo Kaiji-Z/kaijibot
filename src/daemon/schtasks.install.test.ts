@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { installScheduledTask, readScheduledTaskCommand } from "./schtasks.js";
+import { resolveGatewayWatchdogTaskName } from "./constants.js";
+import {
+  installScheduledTask,
+  readScheduledTaskCommand,
+  resolveWatchdogScriptsDir,
+} from "./schtasks.js";
 
 const schtasksCalls: string[][] = [];
 const schtasksResponses: { code: number; stdout: string; stderr: string }[] = [];
@@ -246,6 +251,167 @@ describe("installScheduledTask", () => {
       const script = await fs.readFile(scriptPath, "utf8");
       expect(script).not.toContain('set "PATH=');
       expect(script).toContain('set "KAIJIBOT_GATEWAY_PORT=18789"');
+    });
+  });
+
+  // `kaijibot update` refreshes the service after installing, so that a new version's task
+  // settings reach existing installs. When the files on disk are already the ones this version
+  // writes, that refresh has nothing left to do.
+  describe("skipUnchanged", () => {
+    const GATEWAY_TASK = "KaijiBot Gateway";
+    const WATCHDOG_TASK = resolveGatewayWatchdogTaskName("default");
+    const registered = () => {
+      for (let i = 0; i < 8; i += 1) {
+        schtasksResponses.push({ code: 0, stdout: "", stderr: "" });
+      }
+    };
+    const installArgs = (env: Record<string, string>) => ({
+      env,
+      programArguments: ["node", "gateway.js"],
+      environment: { KAIJIBOT_GATEWAY_PORT: "18789" },
+    });
+    const refreshes = () =>
+      schtasksCalls.filter((call) => call[0] === "/Change" || call[0] === "/Create");
+
+    it("leaves a definition that is already the one this version writes", async () => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        registered();
+
+        await installScheduledTask({
+          ...installArgs(env),
+          stdout: new PassThrough(),
+          skipUnchanged: true,
+        });
+
+        expect(schtasksCalls).toEqual([
+          ["/Query"],
+          ["/Query", "/TN", GATEWAY_TASK],
+          ["/Query", "/TN", WATCHDOG_TASK],
+        ]);
+      });
+    });
+
+    it("still refreshes when the gateway's launch settings changed", async () => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        registered();
+
+        await installScheduledTask({
+          ...installArgs(env),
+          environment: { KAIJIBOT_GATEWAY_PORT: "18899" },
+          stdout: new PassThrough(),
+          skipUnchanged: true,
+        });
+
+        expect(refreshes().length).toBeGreaterThan(0);
+      });
+    });
+
+    // The scheduler settings are not in the script; the revision line is what says the
+    // definition on disk already has them.
+    it("still refreshes a script written before the task revision line", async () => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        const { scriptPath } = await installScheduledTask({
+          ...installArgs(env),
+          stdout: new PassThrough(),
+        });
+        const script = await fs.readFile(scriptPath, "utf8");
+        await fs.writeFile(
+          scriptPath,
+          script.replace(/^rem kaijibot-task-revision: .*\r\n/m, ""),
+          "utf8",
+        );
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        registered();
+
+        await installScheduledTask({
+          ...installArgs(env),
+          stdout: new PassThrough(),
+          skipUnchanged: true,
+        });
+
+        expect(refreshes().length).toBeGreaterThan(0);
+      });
+    });
+
+    it.each([
+      { name: "the gateway task is missing", missing: GATEWAY_TASK },
+      { name: "the watchdog task is missing", missing: WATCHDOG_TASK },
+    ])("still refreshes when $name", async ({ missing }) => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        schtasksResponses.push({ code: 0, stdout: "", stderr: "" });
+        for (const task of [GATEWAY_TASK, WATCHDOG_TASK]) {
+          schtasksResponses.push(
+            task === missing
+              ? { code: 1, stdout: "", stderr: "ERROR: The system cannot find the file specified." }
+              : { code: 0, stdout: "", stderr: "" },
+          );
+        }
+        registered();
+
+        await installScheduledTask({
+          ...installArgs(env),
+          stdout: new PassThrough(),
+          skipUnchanged: true,
+        });
+
+        expect(refreshes().length).toBeGreaterThan(0);
+      });
+    });
+
+    it("still refreshes when a watchdog script on disk differs", async () => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+        await fs.writeFile(
+          path.join(resolveWatchdogScriptsDir(env), "watchdog.cmd"),
+          "@echo off\r\n",
+        );
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        registered();
+
+        await installScheduledTask({
+          ...installArgs(env),
+          stdout: new PassThrough(),
+          skipUnchanged: true,
+        });
+
+        expect(refreshes().length).toBeGreaterThan(0);
+      });
+    });
+
+    it("refreshes when not asked to skip", async () => {
+      await withUserProfileDir(async (_tmpDir, env) => {
+        registered();
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+        // Replies the first install did not consume must not answer for the second one.
+        schtasksCalls.length = 0;
+        schtasksResponses.length = 0;
+        registered();
+
+        await installScheduledTask({ ...installArgs(env), stdout: new PassThrough() });
+
+        expect(refreshes().length).toBeGreaterThan(0);
+      });
     });
   });
 });

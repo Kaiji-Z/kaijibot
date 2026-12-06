@@ -6,7 +6,10 @@ import { findVerifiedGatewayListenerPidsOnPortSync } from "../infra/gateway-proc
 import { inspectPortUsage } from "../infra/ports.js";
 import { terminateWindowsProcessTree } from "../infra/windows-process-tree.js";
 import { killProcessTree } from "../process/kill-tree.js";
-import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
+import {
+  normalizeLowercaseStringOrEmpty,
+  normalizeOptionalString,
+} from "../shared/string-coerce.js";
 import { sleep } from "../utils.js";
 import { parseCmdScriptCommandLine, quoteCmdScriptArg } from "./cmd-argv.js";
 import { assertNoCmdLineBreak, parseCmdSetAssignment, renderCmdSetAssignment } from "./cmd-set.js";
@@ -160,6 +163,17 @@ export async function readScheduledTaskCommand(
   }
 }
 
+// The task script is the environment the Scheduled Task starts the gateway with, so the
+// credentials in it are the ones that gateway answers to, whether or not the shell has them.
+export async function readScheduledTaskGatewayAuth(
+  env: GatewayServiceEnv,
+): Promise<{ token?: string; password?: string } | undefined> {
+  const command = await readScheduledTaskCommand(env).catch(() => null);
+  const token = normalizeOptionalString(command?.environment?.KAIJIBOT_GATEWAY_TOKEN);
+  const password = normalizeOptionalString(command?.environment?.KAIJIBOT_GATEWAY_PASSWORD);
+  return token || password ? { token, password } : undefined;
+}
+
 export type ScheduledTaskInfo = {
   status?: string;
   lastRunTime?: string;
@@ -298,6 +312,14 @@ export function deriveScheduledTaskRuntimeStatus(parsed: ScheduledTaskInfo): {
   return { status: "unknown" };
 }
 
+// `kaijibot update` refreshes the service after installing, so that a new version's task
+// settings reach existing installs. When the files on disk are already the ones this version
+// writes, that refresh has nothing left to do. The scheduler settings are not in those files;
+// this revision is what says the definition on disk already has them. Bump it whenever
+// refreshScheduledTaskSettingsBestEffort or the watchdog's expectations change: a script
+// without the current line is refreshed in full, however identical the rest of it looks.
+const SCHEDULED_TASK_REVISION = 1;
+
 function buildTaskScript({
   description,
   programArguments,
@@ -310,6 +332,7 @@ function buildTaskScript({
     assertNoCmdLineBreak(trimmedDescription, "Task description");
     lines.push(`rem ${trimmedDescription}`);
   }
+  lines.push(`rem kaijibot-task-revision: ${SCHEDULED_TASK_REVISION}`);
   if (workingDirectory) {
     lines.push(`cd /d ${quoteCmdScriptArg(workingDirectory)}`);
   }
@@ -584,6 +607,8 @@ async function writeScheduledTaskScript({
 }: Omit<GatewayServiceInstallArgs, "stdout">): Promise<{
   scriptPath: string;
   taskDescription: string;
+  /** True when the script on disk was already this one. */
+  unchanged: boolean;
 }> {
   await assertSchtasksAvailable();
   const scriptPath = resolveTaskScriptPath(env);
@@ -595,8 +620,11 @@ async function writeScheduledTaskScript({
     workingDirectory,
     environment,
   });
-  await fs.writeFile(scriptPath, script, "utf8");
-  return { scriptPath, taskDescription };
+  const current = await fs.readFile(scriptPath, "utf8").catch(() => null);
+  if (current !== script) {
+    await fs.writeFile(scriptPath, script, "utf8");
+  }
+  return { scriptPath, taskDescription, unchanged: current === script };
 }
 
 export async function stageScheduledTask({
@@ -1024,10 +1052,51 @@ export async function uninstallWatchdogTask(
   }
 }
 
+async function readScriptIfPresent(filePath: string): Promise<string | null> {
+  try {
+    return await fs.readFile(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+async function watchdogScriptsAreCurrent(env: GatewayServiceEnv): Promise<boolean> {
+  const scriptsDir = resolveWatchdogScriptsDir(env);
+  const [cmd, vbs] = await Promise.all([
+    readScriptIfPresent(path.join(scriptsDir, "watchdog.cmd")),
+    readScriptIfPresent(path.join(scriptsDir, "watchdog.vbs")),
+  ]);
+  return cmd === buildWatchdogCmdScript(env) && vbs === buildWatchdogVbsScript(env);
+}
+
+async function scheduledTasksAreRegistered(env: GatewayServiceEnv): Promise<boolean> {
+  if (!(await isRegisteredScheduledTask(env))) {
+    return false;
+  }
+  try {
+    return (await execSchtasks(["/Query", "/TN", resolveWatchdogTaskName(env)])).code === 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function installScheduledTask(
   args: GatewayServiceInstallArgs,
 ): Promise<{ scriptPath: string }> {
   const staged = await writeScheduledTaskScript(args);
+  if (
+    args.skipUnchanged &&
+    staged.unchanged &&
+    (await watchdogScriptsAreCurrent(args.env)) &&
+    (await scheduledTasksAreRegistered(args.env))
+  ) {
+    writeFormattedLines(
+      args.stdout,
+      [{ label: "Scheduled Task up to date", value: resolveTaskName(args.env) }],
+      { leadingBlankLine: true },
+    );
+    return { scriptPath: staged.scriptPath };
+  }
   await activateScheduledTask({
     env: args.env,
     stdout: args.stdout,
@@ -1079,6 +1148,32 @@ function isTaskNotRunning(res: { stdout: string; stderr: string; code: number })
   return detail.includes("not running");
 }
 
+// `schtasks /End` kills the task's whole process tree, cutting off whatever the gateway was
+// doing. The gateway is asked to drain and exit by itself first; /End stays as the stop for
+// everything that request cannot reach. True only once the gateway is gone and the task
+// reports that its instance has ended.
+async function endGatewayByRequest(params: {
+  env: GatewayServiceEnv;
+  port: number | null;
+  taskName: string;
+}): Promise<boolean> {
+  if (process.platform !== "win32" || isWindowsServiceLegacyMode() || !params.port) {
+    return false;
+  }
+  const { stopGatewayGracefully } = await import("../infra/gateway-graceful-stop-client.js");
+  const auth = await readScheduledTaskGatewayAuth(params.env);
+  const outcome = await stopGatewayGracefully({
+    port: params.port,
+    reason: "gateway stop",
+    ...(auth ? { auth } : {}),
+  });
+  if (outcome.kind !== "stopped") {
+    return false;
+  }
+  // The gateway exiting ends the task instance, but the scheduler can lag behind it.
+  return (await readScheduledTaskRunning(params.taskName).catch(() => null)) === false;
+}
+
 export async function stopScheduledTask({ stdout, env }: GatewayServiceControlArgs): Promise<void> {
   const effectiveEnv = env ?? (process.env as GatewayServiceEnv);
   try {
@@ -1097,18 +1192,20 @@ export async function stopScheduledTask({ stdout, env }: GatewayServiceControlAr
     }
   }
   const taskName = resolveTaskName(effectiveEnv);
-  const res = await execSchtasks(["/End", "/TN", taskName]);
-  if (res.code !== 0 && !isTaskNotRunning(res)) {
-    // The "not running" wording is localized; the task state is not.
-    const runningNow =
-      process.platform === "win32" && !isWindowsServiceLegacyMode()
-        ? await readScheduledTaskRunning(taskName).catch(() => null)
-        : null;
-    if (runningNow !== false) {
-      throw new Error(`schtasks end failed: ${res.stderr || res.stdout}`.trim());
+  const stopPort = await resolveScheduledTaskPort(effectiveEnv);
+  if (!(await endGatewayByRequest({ env: effectiveEnv, port: stopPort, taskName }))) {
+    const res = await execSchtasks(["/End", "/TN", taskName]);
+    if (res.code !== 0 && !isTaskNotRunning(res)) {
+      // The "not running" wording is localized; the task state is not.
+      const runningNow =
+        process.platform === "win32" && !isWindowsServiceLegacyMode()
+          ? await readScheduledTaskRunning(taskName).catch(() => null)
+          : null;
+      if (runningNow !== false) {
+        throw new Error(`schtasks end failed: ${res.stderr || res.stdout}`.trim());
+      }
     }
   }
-  const stopPort = await resolveScheduledTaskPort(effectiveEnv);
   await terminateScheduledTaskGatewayListeners(effectiveEnv);
   await terminateInstalledStartupRuntime(effectiveEnv);
   if (stopPort) {
@@ -1143,8 +1240,10 @@ export async function restartScheduledTask({
     }
   }
   const taskName = resolveTaskName(effectiveEnv);
-  await execSchtasks(["/End", "/TN", taskName]);
   const restartPort = await resolveScheduledTaskPort(effectiveEnv);
+  if (!(await endGatewayByRequest({ env: effectiveEnv, port: restartPort, taskName }))) {
+    await execSchtasks(["/End", "/TN", taskName]);
+  }
   await terminateScheduledTaskGatewayListeners(effectiveEnv);
   await terminateInstalledStartupRuntime(effectiveEnv);
   if (restartPort) {

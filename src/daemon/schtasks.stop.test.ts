@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "./test-helpers/schtasks-base-mocks.js";
 import {
   inspectPortUsage,
@@ -33,7 +33,11 @@ vi.mock("../utils.js", async () => {
 });
 
 const { restartScheduledTask, stopScheduledTask } = await import("./schtasks.js");
-const GATEWAY_PORT = 18789;
+// Never the machine's gateway port (18789): the port lands in the task script and the stop
+// path parses it back out, so when the stand-ins fail to apply (they did once, in a
+// non-isolated local run) the real listener lookup runs against this port — and on this
+// machine 18789 is the production gateway.
+const GATEWAY_PORT = 18995;
 const SUCCESS_RESPONSE = { code: 0, stdout: "", stderr: "" } as const;
 
 function pushSuccessfulSchtasksResponses(count: number) {
@@ -107,6 +111,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// These runs are about what is left after the task itself is ended. On Windows the stop and
+// the restart ask the gateway to exit by itself before that (test-helpers/schtasks-base-mocks.js
+// stands in for the request; schtasks.graceful-stop.test.ts covers that order). vitest does not
+// complain about a vi.mock path that resolves to nothing, and the real helper would talk to
+// whatever listens on this default port, so that is checked before any test runs.
+beforeAll(async () => {
+  const helper = await import("../infra/gateway-graceful-stop-client.js");
+  // The import hands back either the shared stand-in (one export) or the real module (it
+  // also exports the request budget the restart helpers use), depending on how the module
+  // cache is shared across files in this worker. The caller must be present either way, and
+  // nothing beyond those two names may have appeared — a renamed caller would otherwise
+  // slip past the stand-in and reach a real gateway.
+  expect(Object.keys(helper).filter((key) => key !== "GATEWAY_GRACEFUL_STOP_TIMEOUT_MS")).toEqual([
+    "stopGatewayGracefully",
+  ]);
+});
+
 describe("Scheduled Task stop/restart cleanup", () => {
   it("kills lingering verified gateway listeners after schtasks stop", async () => {
     await withPreparedGatewayTask(async ({ env, stdout }) => {
@@ -156,7 +177,7 @@ describe("Scheduled Task stop/restart cleanup", () => {
         .mockResolvedValueOnce(
           busyPortUsage(6262, {
             commandLine:
-              '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\steipete\\AppData\\Roaming\\npm\\node_modules\\kaijibot\\dist\\index.js" gateway --port 18789',
+              '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\steipete\\AppData\\Roaming\\npm\\node_modules\\kaijibot\\dist\\index.js" gateway --port 18995',
           }),
         )
         .mockResolvedValueOnce(freePortUsage());
