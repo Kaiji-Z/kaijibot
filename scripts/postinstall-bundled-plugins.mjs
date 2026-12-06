@@ -1,15 +1,28 @@
 #!/usr/bin/env node
 // Runs after install to restore bundled extension runtime deps.
-// Installed builds can lazy-load bundled plugin code through root dist chunks,
-// so runtime dependencies declared in dist/extensions/*/package.json must also
-// resolve from the package root node_modules. Source checkouts resolve bundled
-// plugin deps from the workspace root, so stale plugin-local node_modules must
-// not linger under extensions/* and shadow the root graph.
+// Installed builds can lazy-load bundled plugin code through root dist chunks, so
+// runtime dependencies declared in dist/extensions/*/package.json must resolve the
+// way Node resolves them for the plugin's own code: from a copy staged inside the
+// plugin dir, the package's own node_modules, or the tree that owns the install.
+// A missing one is installed in a staging dir and copied into the package's
+// node_modules. Source checkouts resolve bundled plugin deps from the workspace
+// root, so stale plugin-local node_modules must not linger under extensions/*
+// and shadow the root graph.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { resolveNpmRunner } from "./npm-runner.mjs";
 
 export const BUNDLED_PLUGIN_INSTALL_TARGETS = [];
@@ -105,6 +118,126 @@ export function createNestedNpmInstallEnv(env = process.env) {
   return nextEnv;
 }
 
+/**
+ * Locate an installed package the way Node resolves it for code inside `startDir`:
+ * the nearest `node_modules/<name>` walking up the directory tree. Returns the
+ * package directory, or null when nothing resolves.
+ */
+export function resolveInstalledDepDir(params) {
+  const pathExists = params.existsSync ?? existsSync;
+  const manifestSegments = ["node_modules", ...params.depName.split("/"), "package.json"];
+  let dir = params.startDir;
+  for (;;) {
+    const manifestPath = join(dir, ...manifestSegments);
+    if (pathExists(manifestPath)) {
+      return dirname(manifestPath);
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return null;
+    }
+    dir = parent;
+  }
+}
+
+/**
+ * Bundled runtime deps that at least one declaring plugin cannot resolve.
+ * A dep is present when it resolves from every plugin dir that declares it (the
+ * package root for entries without plugin ids).
+ */
+export function findUnresolvableBundledPluginRuntimeDeps(params = {}) {
+  const pathExists = params.existsSync ?? existsSync;
+  const packageRoot = params.packageRoot ?? DEFAULT_PACKAGE_ROOT;
+  const extensionsDir = params.extensionsDir ?? DEFAULT_EXTENSIONS_DIR;
+  const runtimeDeps =
+    params.runtimeDeps ??
+    discoverBundledPluginRuntimeDeps({ extensionsDir, existsSync: pathExists });
+  return runtimeDeps.filter((dep) => {
+    const origins =
+      dep.pluginIds.length > 0
+        ? dep.pluginIds.map((pluginId) => join(extensionsDir, pluginId))
+        : [packageRoot];
+    return origins.some(
+      (origin) =>
+        resolveInstalledDepDir({ startDir: origin, depName: dep.name, existsSync: pathExists }) ===
+        null,
+    );
+  });
+}
+
+// npm reifies the tree of whichever project owns its cwd: packages that project does not
+// depend on are removed. Inside the install that holds this package, that either deletes
+// the package itself (measured on Windows 11 / npm 11.19: `npm install` run from the global
+// prefix removed the installed kaijibot, which a global prefix does not declare) or fails
+// while reading that tree ("Cannot read properties of null (reading 'edgesOut')"). So npm
+// works in an empty staging dir, and only its result is copied into the package.
+const STAGE_DIR_PREFIX = "kaijibot-bundled-deps-";
+// A package.json in the staging dir is what stops npm from walking up into some other project.
+const STAGE_PACKAGE_JSON = {
+  name: "kaijibot-bundled-plugin-deps",
+  version: "0.0.0-private",
+  private: true,
+};
+const STAGED_NPM_ARGS = [
+  "install",
+  "--omit=dev",
+  "--no-save",
+  "--package-lock=false",
+  // Keep every transitive dependency inside the package that needs it, so a copied
+  // directory does not depend on what else is installed next to it.
+  "--install-strategy=nested",
+];
+const STAGED_NPM_INSTALL_TIMEOUT_MS = 600_000;
+
+/**
+ * Copy what npm staged into the package's own node_modules, where Node resolves it from
+ * the bundled plugins like the package's own dependencies. A package that is already
+ * there wins and is never overwritten.
+ */
+function copyStagedPackages(params) {
+  const pathExists = params.existsSync ?? existsSync;
+  const readDir = params.readdirSync ?? readdirSync;
+  const makeDir = params.mkdirSync ?? mkdirSync;
+  const copy = params.cpSync ?? cpSync;
+  const stageNodeModules = join(params.stageDir, "node_modules");
+  const targetNodeModules = join(params.packageRoot, "node_modules");
+  const copyPackage = (source, target) => {
+    if (pathExists(target)) {
+      return;
+    }
+    makeDir(dirname(target), { recursive: true });
+    copy(source, target, { recursive: true });
+  };
+  if (!pathExists(stageNodeModules)) {
+    return;
+  }
+  for (const entry of readDir(stageNodeModules, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || !entry.isDirectory()) {
+      continue;
+    }
+    if (entry.name.startsWith("@")) {
+      for (const scoped of readDir(join(stageNodeModules, entry.name), { withFileTypes: true })) {
+        if (!scoped.name.startsWith(".") && scoped.isDirectory()) {
+          copyPackage(
+            join(stageNodeModules, entry.name, scoped.name),
+            join(targetNodeModules, entry.name, scoped.name),
+          );
+        }
+      }
+      continue;
+    }
+    copyPackage(join(stageNodeModules, entry.name), join(targetNodeModules, entry.name));
+  }
+}
+
+function formatSpawnFailure(result) {
+  const output = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
+  if (output) {
+    return output;
+  }
+  return result.error?.message || "npm install failed";
+}
+
 export function isSourceCheckoutRoot(params) {
   const pathExists = params.existsSync ?? existsSync;
   return (
@@ -184,14 +317,20 @@ export function runBundledPluginPostinstall(params = {}) {
   const runtimeDeps =
     params.runtimeDeps ??
     discoverBundledPluginRuntimeDeps({ extensionsDir, existsSync: pathExists });
-  const missingSpecs = runtimeDeps
-    .filter((dep) => !pathExists(join(packageRoot, dep.sentinelPath)))
-    .map((dep) => `${dep.name}@${dep.version}`);
+  const findMissing = () =>
+    findUnresolvableBundledPluginRuntimeDeps({
+      runtimeDeps,
+      extensionsDir,
+      packageRoot,
+      existsSync: pathExists,
+    });
+  const missing = findMissing();
 
-  if (missingSpecs.length === 0) {
+  if (missing.length === 0) {
     return;
   }
 
+  const missingSpecs = missing.map((dep) => `${dep.name}@${dep.version}`);
   try {
     const nestedEnv = createNestedNpmInstallEnv(env);
     const npmRunner =
@@ -202,24 +341,67 @@ export function runBundledPluginPostinstall(params = {}) {
         existsSync: pathExists,
         platform: params.platform,
         comSpec: params.comSpec,
-        npmArgs: ["install", "--omit=dev", "--no-save", "--package-lock=false", ...missingSpecs],
+        npmArgs: [...STAGED_NPM_ARGS, ...missingSpecs],
       });
-    const result = spawn(npmRunner.command, npmRunner.args, {
-      cwd: packageRoot,
-      encoding: "utf8",
-      env: npmRunner.env ?? nestedEnv,
-      stdio: "pipe",
-      shell: npmRunner.shell,
-      windowsVerbatimArguments: npmRunner.windowsVerbatimArguments,
-    });
-    if (result.status !== 0) {
-      const output = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
-      throw new Error(output || "npm install failed");
+    const stageDir = (params.mkdtempSync ?? mkdtempSync)(
+      join(params.tmpdir ?? tmpdir(), STAGE_DIR_PREFIX),
+    );
+    try {
+      (params.writeFileSync ?? writeFileSync)(
+        join(stageDir, "package.json"),
+        JSON.stringify(STAGE_PACKAGE_JSON),
+      );
+      const result = spawn(npmRunner.command, npmRunner.args, {
+        cwd: stageDir,
+        encoding: "utf8",
+        env: npmRunner.env ?? nestedEnv,
+        stdio: "pipe",
+        timeout: STAGED_NPM_INSTALL_TIMEOUT_MS,
+        shell: npmRunner.shell,
+        windowsVerbatimArguments: npmRunner.windowsVerbatimArguments,
+      });
+      if (result.status !== 0) {
+        throw new Error(formatSpawnFailure(result));
+      }
+      const notStaged = missing.filter(
+        (dep) =>
+          !pathExists(join(stageDir, "node_modules", ...dep.name.split("/"), "package.json")),
+      );
+      if (notStaged.length > 0) {
+        throw new Error(
+          `npm exited 0 but did not install: ${notStaged
+            .map((dep) => `${dep.name}@${dep.version}`)
+            .join(", ")}`,
+        );
+      }
+      copyStagedPackages({
+        stageDir,
+        packageRoot,
+        existsSync: pathExists,
+        readdirSync: params.readdirSync,
+        mkdirSync: params.mkdirSync,
+        cpSync: params.cpSync,
+      });
+    } finally {
+      try {
+        (params.rmSync ?? rmSync)(stageDir, { recursive: true, force: true });
+      } catch {
+        // Best-effort: the OS temp dir is cleaned up on its own schedule.
+      }
+    }
+    const stillMissing = findMissing();
+    if (stillMissing.length > 0) {
+      throw new Error(
+        `installed the bundled plugin deps but these are still unresolvable: ${stillMissing
+          .map((dep) => `${dep.name}@${dep.version}`)
+          .join(", ")}`,
+      );
     }
     log.log(`[postinstall] installed bundled plugin deps: ${missingSpecs.join(", ")}`);
   } catch (e) {
-    // Non-fatal: gateway will surface the missing dep via doctor.
+    // Non-fatal: doctor retries the same install (`kaijibot doctor --fix`).
     log.warn(`[postinstall] could not install bundled plugin deps: ${String(e)}`);
+    log.warn("[postinstall] run `kaijibot doctor --fix` after the install finishes.");
   }
 }
 
@@ -304,7 +486,31 @@ export function installLarkCliSkills(params = {}) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+/**
+ * Whether this file is Node's entry point, compared by real path. Node resolves the entry
+ * through symlinks and junctions for `import.meta.url` but not for `process.argv[1]`: on a
+ * machine whose profile dir is a junction (measured on Windows 11: `C:\Users` -> `d:\users`)
+ * the URL comparison never held, and every npm install ran a postinstall that did nothing.
+ */
+export function isMainEntry(params = {}) {
+  const entry = params.argv1 ?? process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  const realpath = params.realpathSync ?? realpathSync.native ?? realpathSync;
+  const samePath = (left, right) =>
+    process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
+  try {
+    return samePath(
+      realpath(resolve(entry)),
+      realpath(fileURLToPath(params.moduleUrl ?? import.meta.url)),
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (isMainEntry()) {
   runBundledPluginPostinstall();
   installLarkCliSkills();
 }

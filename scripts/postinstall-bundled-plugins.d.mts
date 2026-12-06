@@ -32,7 +32,37 @@ export function discoverBundledPluginRuntimeDeps(params?: Record<string, unknown
 }>;
 
 /**
+ * Whether this file is Node's entry point, compared by real path (symlink and junction safe).
+ */
+export function isMainEntry(params?: {
+  argv1?: string;
+  moduleUrl?: string;
+  realpathSync?: (path: string) => string;
+}): boolean;
+
+/**
  * Install bundled plugin runtime deps that are missing from an installed package
  * root. Non-fatal: failures are reported through `params.log.warn`.
  */
 export function runBundledPluginPostinstall(params?: Record<string, unknown>): void;
+
+/**
+ * Locate an installed package the way Node resolves it for code inside `startDir`
+ * (the nearest `node_modules/<name>` walking up). Returns the package directory or
+ * null when nothing resolves.
+ */
+export function resolveInstalledDepDir(params: {
+  startDir: string;
+  depName: string;
+  existsSync?: (path: string) => boolean;
+}): string | null;
+
+/**
+ * Bundled runtime deps that at least one declaring plugin cannot resolve.
+ */
+export function findUnresolvableBundledPluginRuntimeDeps(params?: Record<string, unknown>): Array<{
+  name: string;
+  version: string;
+  sentinelPath: string;
+  pluginIds: string[];
+}>;
