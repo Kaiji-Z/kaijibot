@@ -30,6 +30,14 @@ kaijibot update --dry-run   # preview without applying
 the beta tag is missing or older than the latest stable release. Use `--tag beta`
 if you want the raw npm beta dist-tag for a one-off package update.
 
+Already on the latest version, `kaijibot update` reports that and stops in
+seconds; add `--force` to reinstall anyway.
+
+After a package update, the doctor step and the service refresh only do what the
+new version changes: the doctor runs the checks an update can break or fix (set
+`KAIJIBOT_UPDATE_DOCTOR_FULL=1` to run all of them), and the gateway's Scheduled
+Task is left alone when its definition did not change.
+
 See [Development channels](/install/development-channels) for channel semantics.
 
 ## Alternative: re-run from source

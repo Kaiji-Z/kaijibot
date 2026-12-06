@@ -8,6 +8,7 @@ import { resolveGatewayInstallToken } from "../../commands/gateway-install-token
 import { readBestEffortConfig, resolveGatewayPort } from "../../config/config.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
 import { isNonFatalSystemdInstallProbeError } from "../../daemon/systemd.js";
+import { isTruthyEnvValue } from "../../infra/env.js";
 import { defaultRuntime } from "../../runtime.js";
 import { formatCliCommand } from "../command-format.js";
 import { buildDaemonServiceSnapshot, installDaemonServiceAndEmit } from "./response.js";
@@ -152,6 +153,8 @@ export async function runDaemonInstall(opts: DaemonInstallOptions) {
         programArguments,
         workingDirectory,
         environment,
+        // The refresh `kaijibot update` runs once the new version is in place.
+        skipUnchanged: isTruthyEnvValue(process.env.KAIJIBOT_GATEWAY_INSTALL_SKIP_UNCHANGED),
       });
     },
   });

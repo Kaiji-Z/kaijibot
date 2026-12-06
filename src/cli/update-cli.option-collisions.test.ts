@@ -70,6 +70,20 @@ describe("update cli option collisions", () => {
         );
       },
     },
+    {
+      name: "forwards --force to `update` so a matching version can be reinstalled",
+      argv: ["update", "--force"],
+      assert: () => {
+        expect(updateCommand).toHaveBeenCalledWith(expect.objectContaining({ force: true }));
+      },
+    },
+    {
+      name: "leaves force off by default",
+      argv: ["update", "--dry-run"],
+      assert: () => {
+        expect(updateCommand).toHaveBeenCalledWith(expect.objectContaining({ force: false }));
+      },
+    },
   ])("$name", async ({ argv, assert }) => {
     await runRegisteredCli({
       register: registerUpdateCli as (program: Command) => void,

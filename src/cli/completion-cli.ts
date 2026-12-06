@@ -233,6 +233,22 @@ export async function usesSlowDynamicCompletion(
   return false;
 }
 
+/**
+ * True when a shell already has a cached completion script or a profile line that
+ * sources one — the only case where regenerating the cache achieves anything.
+ */
+export async function isShellCompletionInUse(binName = "kaijibot"): Promise<boolean> {
+  for (const shell of COMPLETION_SHELLS) {
+    if (await completionCacheExists(shell, binName)) {
+      return true;
+    }
+    if (await isCompletionInstalled(shell, binName)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function registerCompletionCli(program: Command) {
   program
     .command("completion")

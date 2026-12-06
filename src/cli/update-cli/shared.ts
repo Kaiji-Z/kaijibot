@@ -22,6 +22,8 @@ import { defaultRuntime } from "../../runtime.js";
 import { normalizeLowercaseStringOrEmpty } from "../../shared/string-coerce.js";
 import { theme } from "../../terminal/theme.js";
 import { pathExists } from "../../utils.js";
+import { resolveCliName } from "../cli-name.js";
+import { isShellCompletionInUse } from "../completion-cli.js";
 
 export type UpdateCommandOptions = {
   json?: boolean;
@@ -31,6 +33,8 @@ export type UpdateCommandOptions = {
   tag?: string;
   timeout?: string;
   yes?: boolean;
+  /** Reinstall even when the installed version already matches the update target. */
+  force?: boolean;
 };
 
 export type UpdateStatusOptions = {
@@ -280,16 +284,29 @@ export async function resolveGlobalManager(params: {
   return byPresence ?? "npm";
 }
 
+/** The refresh is a full CLI start; bound it so a stalled one cannot block the update. */
+const COMPLETION_CACHE_REFRESH_TIMEOUT_MS = 180_000;
+
 export async function tryWriteCompletionCache(root: string, jsonMode: boolean): Promise<void> {
   const binPath = path.join(root, "kaijibot.mjs");
   if (!(await pathExists(binPath))) {
     return;
+  }
+  // This only keeps an existing completion cache in sync with the new CLI version. When no
+  // shell uses completion there is nothing to refresh, and the command is a full CLI start
+  // (measured: 238 s on a slow Windows host) that update used to run unconditionally.
+  if (!(await isShellCompletionInUse(resolveCliName()))) {
+    return;
+  }
+  if (!jsonMode) {
+    defaultRuntime.log(theme.muted("Refreshing shell completion cache..."));
   }
 
   const result = spawnSync(resolveNodeRunner(), [binPath, "completion", "--write-state"], {
     cwd: root,
     env: process.env,
     encoding: "utf-8",
+    timeout: COMPLETION_CACHE_REFRESH_TIMEOUT_MS,
   });
 
   if (result.error) {

@@ -46,6 +46,11 @@ export function registerUpdateCli(program: Command) {
     )
     .option("--timeout <seconds>", "Timeout for each update step in seconds (default: 1200)")
     .option("--yes", "Skip confirmation prompts (non-interactive)", false)
+    .option(
+      "--force",
+      "Reinstall even when the installed version already matches the target",
+      false,
+    )
     .addHelpText("after", () => {
       const examples = [
         ["kaijibot update", "Update a source checkout (git)"],
@@ -55,6 +60,7 @@ export function registerUpdateCli(program: Command) {
         ["kaijibot update --tag main", "One-off package install from GitHub main"],
         ["kaijibot update --dry-run", "Preview actions without changing anything"],
         ["kaijibot update --no-restart", "Update without restarting the service"],
+        ["kaijibot update --force", "Reinstall the current version (repair an install)"],
         ["kaijibot update --json", "Output result as JSON"],
         ["kaijibot update --yes", "Non-interactive (accept downgrade prompts)"],
         ["kaijibot update wizard", "Interactive update wizard"],
@@ -67,6 +73,8 @@ export function registerUpdateCli(program: Command) {
 ${theme.heading("What this does:")}
   - Git checkouts: fetches, rebases, installs deps, builds, and runs doctor
   - npm installs: updates via detected package manager
+  - When the installed version already matches the target, nothing is reinstalled or
+    restarted (plugins still sync); pass --force to reinstall anyway
 
 ${theme.heading("Switch channels:")}
   - Use --channel stable|beta|dev to persist the update channel in config
@@ -99,6 +107,7 @@ ${theme.muted("Docs:")} ${formatDocsLink("/cli/update", "gitee.com/kaiji1126/kai
           tag: opts.tag as string | undefined,
           timeout: opts.timeout as string | undefined,
           yes: Boolean(opts.yes),
+          force: Boolean(opts.force),
         });
       } catch (err) {
         defaultRuntime.error(String(err));

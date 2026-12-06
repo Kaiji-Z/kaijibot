@@ -37,6 +37,7 @@ import {
 } from "../commands/doctor-platform-notes.js";
 import { maybeRepairLegacyPluginManifestContracts } from "../commands/doctor-plugin-manifests.js";
 import type { DoctorOptions, DoctorPrompter } from "../commands/doctor-prompter.js";
+import { isPostUpdateCoreChecksOnly } from "../commands/doctor-repair-mode.js";
 import { maybeRepairSandboxImages, noteSandboxScopeWarnings } from "../commands/doctor-sandbox.js";
 import { noteSecurityWarnings } from "../commands/doctor-security.js";
 import { noteSessionLockHealth } from "../commands/doctor-session-locks.js";
@@ -436,6 +437,8 @@ async function runMemorySearchHealthContribution(ctx: DoctorHealthFlowContext): 
 }
 
 async function runGatewayDaemonHealth(ctx: DoctorHealthFlowContext): Promise<void> {
+  // Usually built by the auth-profiles check, which the doctor that follows an update skips.
+  ctx.gatewayDetails ??= buildGatewayConnectionDetails({ config: ctx.cfg });
   await maybeRepairGatewayDaemon({
     cfg: ctx.cfg,
     runtime: ctx.runtime,
@@ -630,8 +633,35 @@ export function resolveDoctorHealthContributions(): DoctorHealthContribution[] {
   ];
 }
 
+// Checks that only describe the machine around the install: the CLIs on it, its API keys, its
+// workspace and shell setup. Updating KaijiBot changes none of that, and loading what they
+// inspect is most of the time the post-update doctor takes. Measured on a slow Windows machine
+// (124 s in total): 47 s in the plugin load behind the OAuth profile-id migration, which cannot
+// even apply without a prompt, 15 s in the skills and plugins status, 36 s in the memory search
+// readiness. The doctor that `kaijibot update` runs after installing leaves them out.
+const MACHINE_CHECK_CONTRIBUTION_IDS: ReadonlySet<string> = new Set([
+  "doctor:auth-profiles",
+  "doctor:claude-cli",
+  "doctor:sandbox",
+  "doctor:startup-channel-maintenance",
+  "doctor:security",
+  "doctor:browser",
+  "doctor:oauth-tls",
+  "doctor:hooks-model",
+  "doctor:systemd-linger",
+  "doctor:workspace-status",
+  "doctor:bootstrap-size",
+  "doctor:shell-completion",
+  "doctor:memory-search",
+  "doctor:workspace-suggestions",
+]);
+
 export async function runDoctorHealthContributions(ctx: DoctorHealthFlowContext): Promise<void> {
+  const coreChecksOnly = isPostUpdateCoreChecksOnly(ctx.prompter.repairMode);
   for (const contribution of resolveDoctorHealthContributions()) {
+    if (coreChecksOnly && MACHINE_CHECK_CONTRIBUTION_IDS.has(contribution.id)) {
+      continue;
+    }
     await contribution.run(ctx);
   }
 }

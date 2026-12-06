@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_BUNDLED_RUNTIME_SIDECAR_PATHS } from "../../test/helpers/bundled-runtime-sidecars.js";
 import type { KaijiBotConfig, ConfigFileSnapshot } from "../config/types.kaijibot.js";
 import type { UpdateRunResult } from "../infra/update-runner.js";
@@ -144,6 +144,13 @@ vi.mock("../plugins/update.js", () => ({
   updateNpmInstalledPlugins: (...args: unknown[]) => updateNpmInstalledPlugins(...args),
 }));
 
+// Completion state lives in the real home directory; keep it out of these tests.
+const completionInUse = vi.fn();
+vi.mock("./completion-cli.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./completion-cli.js")>()),
+  isShellCompletionInUse: (...args: unknown[]) => completionInUse(...args),
+}));
+
 vi.mock("../daemon/service.js", () => ({
   tryResolveGatewayService: vi.fn(() => ({
     isLoaded: (...args: unknown[]) => serviceLoaded(...args),
@@ -171,6 +178,16 @@ vi.mock("../infra/gateway-processes.js", async (importOriginal) => ({
 // The restart flow may decide to kill "stale" pids; never signal a real process from a test.
 vi.mock("../process/kill-tree.js", () => ({
   killProcessTree: (...args: unknown[]) => killProcessTree(...args),
+}));
+
+const stopGatewayGracefully = vi.fn();
+vi.mock("../infra/gateway-graceful-stop-client.js", () => ({
+  stopGatewayGracefully: (...args: unknown[]) => stopGatewayGracefully(...args),
+}));
+// The Windows restart offers the token in the task script; never read the real one.
+const readScheduledTaskGatewayAuth = vi.fn();
+vi.mock("../daemon/schtasks.js", () => ({
+  readScheduledTaskGatewayAuth: (...args: unknown[]) => readScheduledTaskGatewayAuth(...args),
 }));
 
 vi.mock("./update-cli/restart-helper.js", () => ({
@@ -212,6 +229,14 @@ type UpdateCliScenario = {
   assert: () => void;
 };
 
+// vitest does not complain about a vi.mock path that resolves to nothing, so a typo in that
+// path silently runs the real stop helper, which talks to whatever listens on the port. Fail
+// here, before any test runs, unless the module really is the mock above.
+beforeAll(async () => {
+  const helper = await import("../infra/gateway-graceful-stop-client.js");
+  expect(Object.keys(helper)).toEqual(["stopGatewayGracefully"]);
+});
+
 describe("update-cli", () => {
   const fixtureRoot = "/tmp/kaijibot-update-tests";
   let fixtureCount = 0;
@@ -252,7 +277,12 @@ describe("update-cli", () => {
     });
   };
 
-  const mockPackageInstallStatus = (root: string) => {
+  // The package manager the status reports, when a test needs it to differ from the detected one.
+  type ReportedPackageManager = Awaited<ReturnType<typeof checkUpdateStatus>>["packageManager"];
+  const mockPackageInstallStatus = (
+    root: string,
+    overrides: { packageManager?: ReportedPackageManager } = {},
+  ) => {
     vi.mocked(resolveKaijiBotPackageRoot).mockResolvedValue(root);
     vi.mocked(checkUpdateStatus).mockResolvedValue({
       root,
@@ -264,6 +294,7 @@ describe("update-cli", () => {
         lockfilePath: null,
         markerPath: null,
       },
+      ...overrides,
     });
   };
 
@@ -421,6 +452,10 @@ describe("update-cli", () => {
     findVerifiedGatewayListenerPidsOnPortSync.mockReset();
     findVerifiedGatewayListenerPidsOnPortSync.mockReturnValue([]);
     killProcessTree.mockReset();
+    stopGatewayGracefully.mockReset();
+    stopGatewayGracefully.mockResolvedValue({ kind: "unreachable" });
+    readScheduledTaskGatewayAuth.mockReset();
+    readScheduledTaskGatewayAuth.mockResolvedValue(undefined);
     serviceLoaded.mockResolvedValue(false);
     serviceReadRuntime.mockResolvedValue({
       status: "running",
@@ -448,6 +483,7 @@ describe("update-cli", () => {
         errors: [],
       },
     });
+    completionInUse.mockResolvedValue(false);
     updateNpmInstalledPlugins.mockResolvedValue({
       changed: false,
       config: baseConfig,
@@ -941,6 +977,220 @@ describe("update-cli", () => {
     },
   ] as const)("updateCommand reports outcomes: $name", runUpdateCliScenario);
 
+  // Measured on a zh-CN Windows 11 machine: `kaijibot update` with no new version still ran
+  // `npm i -g` (262 s), doctor (235 s), the completion cache write (238 s), a service refresh
+  // (98 s) and a restart, then reinstalled the very same build.
+  describe("already up to date", () => {
+    const setupUpToDate = (overrides: { packageManager?: ReportedPackageManager } = {}) => {
+      const tempDir = createCaseDir("kaijibot-up-to-date");
+      mockPackageInstallStatus(tempDir, overrides);
+      readPackageVersion.mockResolvedValue("2026.12.5-1");
+      vi.mocked(resolveNpmChannelTag).mockResolvedValue({
+        tag: "latest",
+        version: "2026.12.5-1",
+      });
+      vi.mocked(defaultRuntime.exit).mockClear();
+      vi.mocked(defaultRuntime.log).mockClear();
+      return tempDir;
+    };
+
+    const collectLogs = () =>
+      vi
+        .mocked(defaultRuntime.log)
+        .mock.calls.map((call) => String(call[0]))
+        .join("\n");
+
+    it("skips the reinstall, doctor, service refresh and restart", async () => {
+      setupUpToDate();
+      // A running supervised gateway must not be restarted for a no-op update either.
+      serviceLoaded.mockResolvedValue(true);
+      const completionCacheSpy = vi
+        .spyOn(updateCliShared, "tryWriteCompletionCache")
+        .mockResolvedValue(undefined);
+
+      await updateCommand({});
+
+      expect(runGatewayUpdate).not.toHaveBeenCalled();
+      expect(runCommandWithTimeout).not.toHaveBeenCalled();
+      expect(prepareRestartScript).not.toHaveBeenCalled();
+      expect(runRestartScript).not.toHaveBeenCalled();
+      expect(runDaemonRestart).not.toHaveBeenCalled();
+      expect(runDaemonInstall).not.toHaveBeenCalled();
+      expect(completionCacheSpy).not.toHaveBeenCalled();
+      expect(vi.mocked(defaultRuntime.exit).mock.calls.some((call) => call[0] === 1)).toBe(false);
+      expect(collectLogs()).toContain("already up to date");
+    });
+
+    it("still syncs plugins and persists a requested channel change", async () => {
+      setupUpToDate();
+      vi.mocked(readConfigFileSnapshot).mockResolvedValue({
+        ...baseSnapshot,
+        config: { update: { channel: "stable" } } as KaijiBotConfig,
+      });
+
+      await updateCommand({ channel: "beta" });
+
+      expect(syncPluginsForUpdateChannel).toHaveBeenCalled();
+      expect(updateNpmInstalledPlugins).toHaveBeenCalled();
+      expect(replaceConfigFile).toHaveBeenCalledTimes(1);
+      expect(runCommandWithTimeout).not.toHaveBeenCalled();
+    });
+
+    it("does not persist a channel that is already stored", async () => {
+      setupUpToDate();
+      vi.mocked(readConfigFileSnapshot).mockResolvedValue({
+        ...baseSnapshot,
+        config: { update: { channel: "beta" } } as KaijiBotConfig,
+      });
+
+      await updateCommand({ channel: "beta" });
+
+      expect(replaceConfigFile).not.toHaveBeenCalled();
+    });
+
+    it("reinstalls with --force", async () => {
+      setupUpToDate();
+
+      await updateCommand({ force: true });
+
+      expect(runCommandWithTimeout).toHaveBeenCalledWith(
+        ["npm", "i", "-g", "kaijibot@latest", "--no-fund", "--no-audit", "--loglevel=error"],
+        expect.any(Object),
+      );
+    });
+
+    it("does not skip when the registry lookup returns no version", async () => {
+      setupUpToDate();
+      vi.mocked(resolveNpmChannelTag).mockResolvedValue({ tag: "latest", version: null });
+
+      await updateCommand({ yes: true });
+
+      expect(runCommandWithTimeout).toHaveBeenCalledWith(
+        ["npm", "i", "-g", "kaijibot@latest", "--no-fund", "--no-audit", "--loglevel=error"],
+        expect.any(Object),
+      );
+    });
+
+    it("reinstalls a same-day re-release even when only the suffix differs", async () => {
+      setupUpToDate();
+      vi.mocked(resolveNpmChannelTag).mockResolvedValue({
+        tag: "latest",
+        version: "2026.12.5-2",
+      });
+
+      await updateCommand({});
+
+      expect(runCommandWithTimeout).toHaveBeenCalledWith(
+        ["npm", "i", "-g", "kaijibot@latest", "--no-fund", "--no-audit", "--loglevel=error"],
+        expect.any(Object),
+      );
+    });
+
+    it("reports the skipped reinstall as a successful JSON result", async () => {
+      setupUpToDate();
+      vi.mocked(defaultRuntime.writeJson).mockClear();
+
+      await updateCommand({ json: true });
+
+      const last = vi.mocked(defaultRuntime.writeJson).mock.calls.at(-1)?.[0] as {
+        status: string;
+        reason?: string;
+        mode?: string;
+        before?: { version?: string | null };
+        after?: { version?: string | null };
+        steps: unknown[];
+      };
+      expect(last.status).toBe("ok");
+      expect(last.reason).toBe("already-latest");
+      expect(last.before?.version).toBe("2026.12.5-1");
+      expect(last.after?.version).toBe("2026.12.5-1");
+      expect(last.steps).toEqual([]);
+    });
+
+    // The status can name a package manager that does not own the install. A real update and
+    // the dry-run report the manager that does, and so does this.
+    it("reports the manager that owns the install, as a real update does", async () => {
+      setupUpToDate({ packageManager: "pnpm" });
+      vi.mocked(defaultRuntime.writeJson).mockClear();
+
+      await updateCommand({ json: true });
+
+      const last = vi.mocked(defaultRuntime.writeJson).mock.calls.at(-1)?.[0] as {
+        mode?: string;
+      };
+      expect(last.mode).toBe("npm");
+    });
+
+    it("previews the skipped reinstall in dry-run mode", async () => {
+      setupUpToDate();
+
+      await updateCommand({ dryRun: true });
+
+      const logs = collectLogs();
+      expect(logs).toContain("Skip reinstall");
+      expect(logs).not.toContain("Run global package manager update");
+      expect(runCommandWithTimeout).not.toHaveBeenCalled();
+    });
+  });
+
+  // The doctor step was 235 s of the update on a zh-CN Windows 11 machine, nearly all of it in
+  // checks that describe the machine rather than the version just installed. Marked as the
+  // post-update doctor, it runs the checks an update can break or fix.
+  describe("doctor after a package update", () => {
+    const findDoctorCall = () => {
+      const call = vi
+        .mocked(runCommandWithTimeout)
+        .mock.calls.find(([argv]) => Array.isArray(argv) && argv.includes("doctor"));
+      return call as [string[], { env?: NodeJS.ProcessEnv } | undefined] | undefined;
+    };
+
+    const setupPackageUpdate = () => {
+      const globalRoot = createCaseDir("kaijibot-doctor-step");
+      mockPackageInstallStatus(globalRoot);
+      // `npm root -g` answers with the directory the package was installed into.
+      vi.mocked(runCommandWithTimeout).mockImplementation(async (argv) => ({
+        stdout: Array.isArray(argv) && argv.includes("root") ? globalRoot : "",
+        stderr: "",
+        code: 0,
+        signal: null,
+        killed: false,
+        termination: "exit",
+      }));
+      const entryPath = path.join(globalRoot, "kaijibot", "dist", "entry.js");
+      pathExists.mockImplementation(async (candidate: string) => candidate === entryPath);
+      return entryPath;
+    };
+
+    it("marks the doctor step as running inside the update", async () => {
+      const entryPath = setupPackageUpdate();
+
+      await updateCommand({ yes: true });
+
+      const doctorCall = findDoctorCall();
+      expect(doctorCall?.[0]).toEqual([
+        expect.any(String),
+        entryPath,
+        "doctor",
+        "--non-interactive",
+      ]);
+      expect(doctorCall?.[1]?.env).toMatchObject({ KAIJIBOT_UPDATE_IN_PROGRESS: "1" });
+    });
+
+    it("leaves the update flag out of the npm install itself", async () => {
+      setupPackageUpdate();
+
+      await updateCommand({ yes: true });
+
+      for (const [argv, options] of vi.mocked(runCommandWithTimeout).mock.calls) {
+        if (Array.isArray(argv) && argv.includes("doctor")) {
+          continue;
+        }
+        const env = typeof options === "object" ? options?.env : undefined;
+        expect(env?.KAIJIBOT_UPDATE_IN_PROGRESS, argv.join(" ")).toBeUndefined();
+      }
+    });
+  });
+
   it("persists the requested channel only after a successful package update", async () => {
     const tempDir = createCaseDir("kaijibot-update");
     mockPackageInstallStatus(tempDir);
@@ -1040,6 +1290,82 @@ describe("update-cli", () => {
       expect(logs).not.toContain("did not become healthy");
       expect(killProcessTree).not.toHaveBeenCalled();
       expect(runDaemonRestart).not.toHaveBeenCalled();
+    });
+
+    // The detached Windows script ends the Scheduled Task two seconds after it starts, and
+    // /End is a hard kill of the whole process tree. The gateway is asked to drain and exit
+    // before the script runs, so that /End only reaches what is left of it.
+    async function onWindows<T>(run: () => Promise<T>): Promise<T> {
+      const realPlatform = process.platform;
+      Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+      try {
+        return await run();
+      } finally {
+        Object.defineProperty(process, "platform", { value: realPlatform, configurable: true });
+      }
+    }
+
+    it("lets the gateway drain and exit before the restart script runs (Windows)", async () => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+
+      await onWindows(runUpdateWithRestartScript);
+
+      expect(stopGatewayGracefully).toHaveBeenCalledExactlyOnceWith({
+        port: 18789,
+        reason: "update",
+      });
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(runRestartScript).mock.invocationCallOrder[0]).toBeGreaterThan(
+        stopGatewayGracefully.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
+      );
+    });
+
+    it.each(["unreachable", "timeout"] as const)(
+      "still hands the restart to the script when the gateway answers the stop request with %s (Windows)",
+      async (kind) => {
+        stopGatewayGracefully.mockResolvedValue({ kind });
+
+        await onWindows(runUpdateWithRestartScript);
+
+        expect(stopGatewayGracefully).toHaveBeenCalledTimes(1);
+        expect(runRestartScript).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("offers the token stored in the task script, which the shell usually lacks (Windows)", async () => {
+      readScheduledTaskGatewayAuth.mockResolvedValue({
+        token: "task-token-123",
+        password: undefined,
+      });
+
+      await onWindows(runUpdateWithRestartScript);
+
+      expect(readScheduledTaskGatewayAuth).toHaveBeenCalledExactlyOnceWith(process.env);
+      expect(stopGatewayGracefully).toHaveBeenCalledExactlyOnceWith({
+        port: 18789,
+        reason: "update",
+        auth: { token: "task-token-123", password: undefined },
+      });
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not ask the gateway when the legacy switch is set (Windows)", async () => {
+      process.env.KAIJIBOT_WINDOWS_SERVICE_LEGACY = "1";
+      try {
+        await onWindows(runUpdateWithRestartScript);
+      } finally {
+        delete process.env.KAIJIBOT_WINDOWS_SERVICE_LEGACY;
+      }
+
+      expect(stopGatewayGracefully).not.toHaveBeenCalled();
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not ask the gateway anywhere else", async () => {
+      await runUpdateWithRestartScript();
+
+      expect(stopGatewayGracefully).not.toHaveBeenCalled();
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1254,6 +1580,21 @@ describe("update-cli", () => {
       assertExtra: () => {
         expect(runDaemonInstall).not.toHaveBeenCalled();
         expect(runRestartScript).toHaveBeenCalled();
+      },
+    },
+    {
+      name: "updateCommand asks the refresh to leave an unchanged service definition alone",
+      invoke: async () => {
+        await updateCommand({});
+      },
+      expectedOptions: (root: string) =>
+        expect.objectContaining({
+          cwd: root,
+          timeoutMs: 180_000,
+          env: expect.objectContaining({ KAIJIBOT_GATEWAY_INSTALL_SKIP_UNCHANGED: "1" }),
+        }),
+      assertExtra: () => {
+        expect(runDaemonInstall).not.toHaveBeenCalled();
       },
     },
     {

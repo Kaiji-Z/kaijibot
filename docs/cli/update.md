@@ -39,8 +39,13 @@ kaijibot --update
 - `--json`: print machine-readable `UpdateRunResult` JSON.
 - `--timeout <seconds>`: per-step timeout (default is 1200s).
 - `--yes`: skip confirmation prompts (for example downgrade confirmation)
+- `--force`: reinstall the package even when the installed version is already the latest.
 
 Note: downgrades require confirmation because older versions can break configuration.
+
+For a package install (npm/pnpm/bun), when the registry's version is the one already
+installed, `kaijibot update` stops there instead of reinstalling, running doctor and
+restarting. Pass `--force` to reinstall anyway (`--force --dry-run` previews that).
 
 ## `update status`
 

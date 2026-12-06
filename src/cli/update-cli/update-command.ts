@@ -13,7 +13,9 @@ import {
 import { formatConfigIssueLines } from "../../config/issue-format.js";
 import { asResolvedSourceConfig, asRuntimeConfig } from "../../config/materialize.js";
 import { resolveGatewayRestartLogPath } from "../../daemon/restart-logs.js";
+import { readScheduledTaskGatewayAuth } from "../../daemon/schtasks.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
+import { isWindowsServiceLegacyMode } from "../../daemon/windows-service-legacy.js";
 import { findVerifiedGatewayListenerPidsOnPortSync } from "../../infra/gateway-processes.js";
 import { writeGatewayRestartHandoffSync } from "../../infra/restart-handoff.js";
 import { nodeVersionSatisfiesEngine } from "../../infra/runtime-guard.js";
@@ -95,6 +97,28 @@ const UPDATE_QUIP_COUNT = 16;
 function pickUpdateQuip(): string {
   const index = Math.floor(Math.random() * UPDATE_QUIP_COUNT);
   return t(`cli.update.quip.${index}`);
+}
+
+const ALREADY_LATEST_REASON = "already-latest";
+
+/** Result of a package update whose target is the version already on disk. */
+function makeAlreadyLatestResult(params: {
+  // The manager a real update would run: the one that owns the install, not the configured one.
+  mode: UpdateRunResult["mode"];
+  root: string;
+  version: string;
+  startedAt: number;
+}): UpdateRunResult {
+  return {
+    status: "ok",
+    mode: params.mode,
+    root: params.root,
+    reason: ALREADY_LATEST_REASON,
+    before: { version: params.version },
+    after: { version: params.version },
+    steps: [],
+    durationMs: Date.now() - params.startedAt,
+  };
 }
 
 function resolveGatewayInstallEntrypointCandidates(root?: string): string[] {
@@ -247,7 +271,12 @@ async function refreshGatewayServiceEnv(params: {
     }
     const res = await runCommandWithTimeout([resolveNodeRunner(), candidate, ...args], {
       cwd: params.result.root,
-      env: resolveServiceRefreshEnv(process.env, params.invocationCwd),
+      // A definition the new version would not change is left alone: re-registering the task
+      // (PowerShell, a fresh start, the watchdog) was most of the refresh's time on Windows.
+      env: {
+        ...resolveServiceRefreshEnv(process.env, params.invocationCwd),
+        KAIJIBOT_GATEWAY_INSTALL_SKIP_UNCHANGED: "1",
+      },
       timeoutMs: SERVICE_REFRESH_TIMEOUT_MS,
     });
     if (res.code === 0) {
@@ -259,6 +288,31 @@ async function refreshGatewayServiceEnv(params: {
   }
 
   await runDaemonInstall({ force: true, json: params.jsonMode || undefined });
+}
+
+// The detached Windows restart script ends the Scheduled Task with /End, a hard kill of its
+// process tree, two seconds after it starts. The gateway is asked to drain and exit first,
+// so that /End only reaches what is left of it. Nothing answered, or it did not exit in
+// time: the script stops it as before.
+async function stopGatewayBeforeRestartScript(params: {
+  port: number;
+  json: boolean;
+}): Promise<void> {
+  if (process.platform !== "win32" || isWindowsServiceLegacyMode()) {
+    return;
+  }
+  const { stopGatewayGracefully } = await import("../../infra/gateway-graceful-stop-client.js");
+  const auth = await readScheduledTaskGatewayAuth(process.env);
+  const outcome = await stopGatewayGracefully({
+    port: params.port,
+    reason: "update",
+    ...(auth ? { auth } : {}),
+  });
+  if (outcome.kind === "stopped" && !params.json) {
+    defaultRuntime.log(
+      theme.muted("The gateway finished its running turns and stopped by itself."),
+    );
+  }
 }
 
 async function tryInstallShellCompletion(opts: {
@@ -397,6 +451,9 @@ async function runPackageInstallUpdate(params: {
       const doctorStep = await runUpdateStep({
         name: `${CLI_NAME} doctor`,
         argv: [resolveNodeRunner(), entryPath, "doctor", "--non-interactive"],
+        // Marks it as the doctor that follows an update (the git path does the same in
+        // update-runner.ts), so it runs the checks an update can break or fix.
+        env: { ...process.env, KAIJIBOT_UPDATE_IN_PROGRESS: "1" },
         timeoutMs: params.timeoutMs,
         progress: params.progress,
       });
@@ -659,6 +716,10 @@ async function maybeRestartService(params: {
         // "the restart actually happened".
         oldListenerPids = findVerifiedGatewayListenerPidsOnPortSync(params.gatewayPort);
         try {
+          await stopGatewayBeforeRestartScript({
+            port: params.gatewayPort,
+            json: Boolean(params.opts.json),
+          });
           await runRestartScript(params.restartScriptPath);
         } catch {
           // Restart script spawn is best-effort; update completion must not crash here.
@@ -838,6 +899,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
   let downgradeRisk = false;
   let fallbackToLatest = false;
   let packageInstallSpec: string | null = null;
+  let targetComparison: number | null = null;
 
   if (updateInstallKind !== "git") {
     currentVersion = switchToPackage ? null : await readPackageVersion(root);
@@ -850,19 +912,31 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
         return resolved.version;
       });
     }
-    const cmp =
+    targetComparison =
       currentVersion && targetVersion ? compareSemverStrings(currentVersion, targetVersion) : null;
     downgradeRisk =
       canResolveRegistryVersionForPackageTarget(tag) &&
       !fallbackToLatest &&
       currentVersion != null &&
-      (targetVersion == null || (cmp != null && cmp > 0));
+      (targetVersion == null || (targetComparison != null && targetComparison > 0));
     packageInstallSpec = resolveGlobalInstallSpec({
       packageName: DEFAULT_PACKAGE_NAME,
       tag,
       env: process.env,
     });
   }
+
+  // The channel target is the version already on disk. Reinstalling that build costs
+  // minutes (measured: about 20 on a slow Windows host) and restarts a healthy gateway
+  // for nothing, so the reinstall, doctor, service refresh and restart are skipped.
+  // Compared as exact version strings: a same-day re-release (`-N`) must still install.
+  // Channel persistence and the plugin sync below still run; --force reinstalls.
+  const installedVersionMatchingTarget =
+    currentVersion !== null && currentVersion === targetVersion ? currentVersion : null;
+  const alreadyLatest =
+    updateInstallKind === "package" &&
+    opts.force !== true &&
+    installedVersionMatchingTarget != null;
 
   if (opts.dryRun) {
     let mode: UpdateRunResult["mode"] = "unknown";
@@ -886,15 +960,23 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
       actions.push(`Switch install mode from git to package manager (${mode})`);
     } else if (updateInstallKind === "git") {
       actions.push(`Run git update flow on channel ${channel} (fetch/rebase/build/doctor)`);
+    } else if (alreadyLatest) {
+      actions.push("Skip reinstall: the installed version already matches the target");
     } else {
       actions.push(`Run global package manager update with spec ${packageInstallSpec ?? tag}`);
     }
     actions.push("Run plugin update sync after core update");
-    actions.push("Refresh shell completion cache (if needed)");
     actions.push(
-      shouldRestart
-        ? "Restart gateway service and run doctor checks"
-        : "Skip restart (because --no-restart is set)",
+      alreadyLatest
+        ? "Skip completion cache refresh (already up to date)"
+        : "Refresh shell completion cache (if needed)",
+    );
+    actions.push(
+      alreadyLatest
+        ? "Skip restart (already up to date)"
+        : shouldRestart
+          ? "Restart gateway service and run doctor checks"
+          : "Skip restart (because --no-restart is set)",
     );
 
     const notes: string[] = [];
@@ -993,7 +1075,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     configSnapshot.valid ? configSnapshot.config : undefined,
     process.env,
   );
-  if (shouldRestart) {
+  if (shouldRestart && !alreadyLatest) {
     try {
       const service = tryResolveGatewayService();
       if (service && (await service.isLoaded({ env: process.env }))) {
@@ -1007,8 +1089,20 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     }
   }
 
-  const result =
-    updateInstallKind === "package"
+  const result: UpdateRunResult = alreadyLatest
+    ? makeAlreadyLatestResult({
+        // The same detection a real update and the dry-run go through, so `mode` reads the same
+        // whichever of the three ran.
+        mode: await resolveGlobalManager({
+          root,
+          installKind,
+          timeoutMs: timeoutMs ?? 20 * 60_000,
+        }),
+        root,
+        version: installedVersionMatchingTarget,
+        startedAt,
+      })
+    : updateInstallKind === "package"
       ? await runPackageInstallUpdate({
           root,
           installKind,
@@ -1032,7 +1126,14 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
         });
 
   stop();
-  printResult(result, { ...opts, hideSteps: showProgress });
+  if (alreadyLatest && !opts.json) {
+    defaultRuntime.log("");
+    defaultRuntime.log(
+      theme.success(`${CLI_NAME} is already up to date (${installedVersionMatchingTarget}).`),
+    );
+  } else {
+    printResult(result, { ...opts, hideSteps: showProgress });
+  }
 
   if (result.status === "error") {
     defaultRuntime.exit(1);
@@ -1149,6 +1250,8 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
         ),
       );
     }
+  } else if (alreadyLatest) {
+    // Nothing was installed: there is no completion cache to refresh and no gateway to restart.
   } else {
     await tryWriteCompletionCache(postUpdateRoot, Boolean(opts.json));
     await tryInstallShellCompletion({

@@ -253,6 +253,34 @@ describe("runDaemonInstall", () => {
     expectFirstInstallPlanCallOmitsToken();
   });
 
+  // The service refresh `kaijibot update` runs once the new version is in place must not
+  // re-register a definition that version would not change. Asked for by hand, it always does.
+  it.each([
+    {
+      name: "lets the update's refresh skip an unchanged service definition",
+      flag: "1",
+      expected: true,
+    },
+    {
+      name: "always rewrites the service definition otherwise",
+      flag: undefined,
+      expected: false,
+    },
+  ])("$name", async ({ flag, expected }) => {
+    if (flag !== undefined) {
+      process.env.KAIJIBOT_GATEWAY_INSTALL_SKIP_UNCHANGED = flag;
+    }
+    installDaemonServiceAndEmitMock.mockImplementationOnce(async (...args: unknown[]) => {
+      await (args[0] as { install: () => Promise<void> }).install();
+    });
+
+    await runDaemonInstall({ json: true, force: true });
+
+    expect(service.install).toHaveBeenCalledWith(
+      expect.objectContaining({ skipUnchanged: expected }),
+    );
+  });
+
   it("auto-mints and persists token when no source exists", async () => {
     randomTokenMock.mockReturnValue("minted-token");
     readConfigFileSnapshotMock.mockResolvedValue({
