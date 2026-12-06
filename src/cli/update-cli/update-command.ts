@@ -51,7 +51,7 @@ import { theme } from "../../terminal/theme.js";
 import { pathExists } from "../../utils.js";
 import { replaceCliName, resolveCliName } from "../cli-name.js";
 import { formatCliCommand } from "../command-format.js";
-import { installCompletion } from "../completion-cli.js";
+import { installCompletion, resolveInstallableCompletionShell } from "../completion-cli.js";
 import { runDaemonInstall, runDaemonRestart } from "../daemon-cli.js";
 import {
   renderRestartDiagnostics,
@@ -310,6 +310,25 @@ async function stopGatewayBeforeRestartScript(params: {
   }
 }
 
+// A scheduler's console is a TTY too, and nobody answers it. Measured 2026-12-06: `update
+// --force` started from a Scheduled Task sat 17 minutes on the shell completion question.
+const SHELL_COMPLETION_PROMPT_SECONDS = 20;
+const SHELL_COMPLETION_PROMPT_TIMEOUT_MS = SHELL_COMPLETION_PROMPT_SECONDS * 1000;
+
+type AnswerWithDeadline = { answer: boolean | symbol; timedOut: boolean };
+
+/** Asks a yes/no question with a deadline; past it the prompt is cancelled, which reads as No. */
+async function confirmWithDeadline(message: string): Promise<AnswerWithDeadline> {
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), SHELL_COMPLETION_PROMPT_TIMEOUT_MS);
+  try {
+    const answer = await confirm({ message, initialValue: true, signal: deadline.signal });
+    return { answer, timedOut: deadline.signal.aborted };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function tryInstallShellCompletion(opts: {
   jsonMode: boolean;
   skipPrompt: boolean;
@@ -318,7 +337,14 @@ async function tryInstallShellCompletion(opts: {
     return;
   }
 
-  const status = await checkShellCompletionStatus(CLI_NAME);
+  // Only a shell the environment names and `completion --install` can wire up is offered. The
+  // zsh fallback would ask a Windows console about zsh.
+  const shell = resolveInstallableCompletionShell();
+  if (!shell) {
+    return;
+  }
+
+  const status = await checkShellCompletionStatus(CLI_NAME, shell);
 
   if (status.usesSlowPattern) {
     defaultRuntime.log(theme.muted("Upgrading shell completion to cached version..."));
@@ -336,22 +362,29 @@ async function tryInstallShellCompletion(opts: {
   }
 
   if (!status.profileInstalled) {
+    // `--yes` is documented as skipping confirmation prompts.
+    if (opts.skipPrompt) {
+      return;
+    }
     defaultRuntime.log("");
     defaultRuntime.log(theme.heading("Shell completion"));
 
-    const shouldInstall = await confirm({
-      message: stylePromptMessage(`Enable ${status.shell} shell completion for ${CLI_NAME}?`),
-      initialValue: true,
-    });
+    const { answer, timedOut } = await confirmWithDeadline(
+      stylePromptMessage(`Enable ${status.shell} shell completion for ${CLI_NAME}?`),
+    );
 
-    if (isCancel(shouldInstall) || !shouldInstall) {
-      if (!opts.skipPrompt) {
-        defaultRuntime.log(
-          theme.muted(
-            `Skipped. Run \`${replaceCliName(formatCliCommand("kaijibot completion --install"), CLI_NAME)}\` later to enable.`,
-          ),
-        );
-      }
+    if (isCancel(answer) || !answer) {
+      const enableLater = replaceCliName(
+        formatCliCommand("kaijibot completion --install"),
+        CLI_NAME,
+      );
+      defaultRuntime.log(
+        theme.muted(
+          timedOut
+            ? `No answer in ${SHELL_COMPLETION_PROMPT_SECONDS}s, skipped. Run \`${enableLater}\` later to enable.`
+            : `Skipped. Run \`${enableLater}\` later to enable.`,
+        ),
+      );
       return;
     }
 

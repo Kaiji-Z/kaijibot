@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
 import { describe, expect, it } from "vitest";
-import { getCompletionScript } from "./completion-cli.js";
+import {
+  getCompletionScript,
+  resolveInstallableCompletionShell,
+  resolveShellFromEnv,
+} from "./completion-cli.js";
 
 function createCompletionProgram(): Command {
   const program = new Command();
@@ -82,6 +86,30 @@ describe("completion-cli", () => {
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  describe("resolveInstallableCompletionShell", () => {
+    it.each([
+      ["/bin/zsh", "zsh"],
+      ["/usr/bin/bash", "bash"],
+      ["/usr/bin/fish", "fish"],
+    ])("is %s when $SHELL names it", (shellPath, expected) => {
+      expect(resolveInstallableCompletionShell({ SHELL: shellPath })).toBe(expected);
+    });
+
+    it.each([
+      ["unset", undefined],
+      ["sh", "/bin/sh"],
+      // Completion scripts for PowerShell are generated, but never installed.
+      ["PowerShell", "C:\\Program Files\\PowerShell\\7\\pwsh.exe"],
+    ])("is null when $SHELL is %s", (_label, shellPath) => {
+      expect(resolveInstallableCompletionShell({ SHELL: shellPath })).toBeNull();
+    });
+
+    it("leaves the zsh fallback of resolveShellFromEnv alone", () => {
+      expect(resolveShellFromEnv({})).toBe("zsh");
+      expect(resolveShellFromEnv({ SHELL: "pwsh" })).toBe("powershell");
+    });
   });
 
   it("generates PowerShell command paths without the executable prefix", () => {

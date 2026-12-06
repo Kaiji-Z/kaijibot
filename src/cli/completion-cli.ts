@@ -27,22 +27,31 @@ function isCompletionShell(value: string): value is CompletionShell {
   return COMPLETION_SHELLS.includes(value as CompletionShell);
 }
 
-export function resolveShellFromEnv(env: NodeJS.ProcessEnv = process.env): CompletionShell {
+/** The shell `$SHELL` names, or null when it names none this CLI knows. */
+function resolveShellNamedByEnv(env: NodeJS.ProcessEnv): CompletionShell | null {
   const shellPath = normalizeOptionalString(env.SHELL) ?? "";
   const shellName = shellPath ? normalizeLowercaseStringOrEmpty(path.basename(shellPath)) : "";
-  if (shellName === "zsh") {
-    return "zsh";
-  }
-  if (shellName === "bash") {
-    return "bash";
-  }
-  if (shellName === "fish") {
-    return "fish";
-  }
-  if (shellName === "pwsh" || shellName === "powershell") {
+  if (shellName === "pwsh") {
     return "powershell";
   }
-  return "zsh";
+  return isCompletionShell(shellName) ? shellName : null;
+}
+
+export function resolveShellFromEnv(env: NodeJS.ProcessEnv = process.env): CompletionShell {
+  return resolveShellNamedByEnv(env) ?? "zsh";
+}
+
+/**
+ * The shell `completion --install` can wire up, when the environment names one. Unlike
+ * resolveShellFromEnv this does not guess zsh: a Windows console or a scheduler has no `$SHELL`,
+ * so there is no shell to offer completion for. PowerShell scripts are generated but never
+ * installed, so PowerShell does not count either.
+ */
+export function resolveInstallableCompletionShell(
+  env: NodeJS.ProcessEnv = process.env,
+): CompletionShell | null {
+  const shell = resolveShellNamedByEnv(env);
+  return shell === "powershell" ? null : shell;
 }
 
 function sanitizeCompletionBasename(value: string): string {

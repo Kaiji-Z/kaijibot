@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_BUNDLED_RUNTIME_SIDECAR_PATHS } from "../../test/helpers/bundled-runtime-sidecars.js";
 import type { KaijiBotConfig, ConfigFileSnapshot } from "../config/types.kaijibot.js";
 import type { UpdateRunResult } from "../infra/update-runner.js";
@@ -222,6 +222,7 @@ const { defaultRuntime } = await import("../runtime.js");
 const { updateCommand, updateStatusCommand, updateWizardCommand } = await import("./update-cli.js");
 const updateCliShared = await import("./update-cli/shared.js");
 const { resolveGitInstallDir } = updateCliShared;
+const { resolveCliName } = await import("./cli-name.js");
 
 type UpdateCliScenario = {
   name: string;
@@ -1391,6 +1392,104 @@ describe("update-cli", () => {
         "install",
         "--force",
       ]);
+    });
+  });
+
+  // Measured 2026-12-06 in a Scheduled Task's hidden console, which is a TTY nobody answers:
+  // `update --force` sat 17 minutes on "Enable zsh shell completion for kaijibot?". Windows
+  // consoles have no $SHELL, so the question was about zsh, and nothing cut it short.
+  describe("shell completion after an update", () => {
+    let sandbox: string;
+
+    type UpdateRun = { shell?: string; options?: Parameters<typeof updateCommand>[0] };
+
+    const isCompletionQuestion = (options: { message?: string } | undefined) =>
+      Boolean(options?.message?.includes("shell completion"));
+    const completionQuestion = () =>
+      confirm.mock.calls.map(([options]) => options).find(isCompletionQuestion);
+    const updateLogs = () =>
+      vi
+        .mocked(defaultRuntime.log)
+        .mock.calls.map((call) => String(call[0]))
+        .join("\n");
+    // Completion state lives under the state dir and the shell profile under HOME: both are
+    // pointed at a sandbox, so this machine's real completion setup is never read or changed.
+    const runUpdateInShell = (params: UpdateRun) =>
+      withEnvAsync(
+        {
+          HOME: sandbox,
+          USERPROFILE: sandbox,
+          KAIJIBOT_HOME: undefined,
+          KAIJIBOT_STATE_DIR: path.join(sandbox, "state"),
+          SHELL: params.shell,
+        },
+        () => updateCommand(params.options ?? {}),
+      );
+
+    beforeEach(async () => {
+      sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-update-completion-"));
+      setTty(true);
+      mockPackageInstallStatus(createCaseDir("kaijibot-update-completion"));
+    });
+
+    afterEach(async () => {
+      vi.useRealTimers();
+      await fs.rm(sandbox, { recursive: true, force: true });
+    });
+
+    it.each([
+      ["no $SHELL (a Windows console, a scheduler)", undefined],
+      ["$SHELL naming sh", "/bin/sh"],
+      ["$SHELL naming PowerShell", "pwsh.exe"],
+    ])("does not ask about shell completion with %s", async (_label, shell) => {
+      await runUpdateInShell({ shell });
+
+      expect(completionQuestion()).toBeUndefined();
+    });
+
+    it("does not ask with --yes, which is documented as skipping confirmation prompts", async () => {
+      await runUpdateInShell({ shell: "/bin/zsh", options: { yes: true } });
+
+      expect(completionQuestion()).toBeUndefined();
+    });
+
+    it("gives up after twenty seconds when nobody answers and goes on as if answered No", async () => {
+      // Only the deadline is simulated: the question stays open until it fires.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      confirm.mockImplementation((async (options: { signal?: AbortSignal }) => {
+        if (!(options.signal instanceof AbortSignal)) {
+          throw new Error("the shell completion question cannot be cut short: no abort signal");
+        }
+        await vi.advanceTimersByTimeAsync(20_001);
+        return options.signal.aborted ? "cancel" : true;
+      }) as never);
+
+      await runUpdateInShell({ shell: "/bin/zsh" });
+
+      expect(completionQuestion()?.signal?.aborted).toBe(true);
+      expect(updateLogs()).toContain("No answer");
+      expect(runDaemonRestart).toHaveBeenCalledTimes(1);
+    });
+
+    it("still asks a zsh user, and installs into the profile on Yes", async () => {
+      const cachePath = path.join(sandbox, "state", "completions", `${resolveCliName()}.zsh`);
+      await fs.mkdir(path.dirname(cachePath), { recursive: true });
+      await fs.writeFile(cachePath, "#compdef kaijibot\n");
+      // The completion checks look at files, so let the stubbed pathExists answer from disk.
+      const { pathExists: pathExistsOnDisk } =
+        await vi.importActual<typeof import("../utils.js")>("../utils.js");
+      pathExists.mockImplementation(pathExistsOnDisk);
+      confirm.mockResolvedValue(true);
+
+      await runUpdateInShell({ shell: "/bin/zsh" });
+
+      expect(completionQuestion()?.message).toContain("Enable zsh shell completion");
+      expect(confirm.mock.calls.map(([options]) => options).filter(isCompletionQuestion)).toEqual([
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ]);
+      expect(await fs.readFile(path.join(sandbox, ".zshrc"), "utf8")).toContain(
+        "KaijiBot Completion",
+      );
     });
   });
 

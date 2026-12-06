@@ -46,11 +46,11 @@ export type ShellCompletionStatus = {
   usesSlowPattern: boolean;
 };
 
-/** Check the status of shell completion for the current shell. */
+/** Check the status of shell completion for a shell (defaults to the one the environment names). */
 export async function checkShellCompletionStatus(
   binName = "kaijibot",
+  shell: CompletionShell = resolveShellFromEnv(),
 ): Promise<ShellCompletionStatus> {
-  const shell = resolveShellFromEnv() as CompletionShell;
   const profileInstalled = await isCompletionInstalled(shell, binName);
   const cacheExists = await completionCacheExists(shell, binName);
   const cachePath = resolveCompletionCachePath(shell, binName);
