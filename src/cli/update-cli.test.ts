@@ -195,6 +195,11 @@ vi.mock("./update-cli/restart-helper.js", () => ({
   runRestartScript: (...args: unknown[]) => runRestartScript(...args),
 }));
 
+const loadRestartModules = vi.fn();
+vi.mock("./update-cli/restart-modules.js", () => ({
+  loadRestartPhaseModules: (...args: unknown[]) => loadRestartModules(...args),
+}));
+
 // Mock doctor (heavy module; should not run in unit tests)
 vi.mock("../commands/doctor.js", () => ({
   doctorCommand: vi.fn(),
@@ -236,6 +241,12 @@ type UpdateCliScenario = {
 beforeAll(async () => {
   const helper = await import("../infra/gateway-graceful-stop-client.js");
   expect(Object.keys(helper)).toEqual(["stopGatewayGracefully"]);
+  const restartModules = await import("./update-cli/restart-modules.js");
+  // vitest does not complain about a vi.mock path that resolves to nothing either; the real
+  // loader would put the stop helper in reach of the tests unmocked.
+  await restartModules.loadRestartPhaseModules();
+  expect(loadRestartModules).toHaveBeenCalledTimes(1);
+  loadRestartModules.mockClear();
 });
 
 describe("update-cli", () => {
@@ -465,6 +476,8 @@ describe("update-cli", () => {
     });
     prepareRestartScript.mockResolvedValue("/tmp/kaijibot-restart-test.sh");
     runRestartScript.mockResolvedValue(undefined);
+    loadRestartModules.mockReset();
+    loadRestartModules.mockResolvedValue([]);
     inspectPortUsage.mockResolvedValue({
       port: 18789,
       status: "busy",
@@ -1319,6 +1332,45 @@ describe("update-cli", () => {
       expect(vi.mocked(runRestartScript).mock.invocationCallOrder[0]).toBeGreaterThan(
         stopGatewayGracefully.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
       );
+    });
+
+    it("still hands the restart to the script when the stop request itself throws (Windows)", async () => {
+      // Measured 2026-12-06: the request threw, and the script that stops and starts the
+      // gateway never ran, so the update killed the gateway a minute later and left it down.
+      stopGatewayGracefully.mockRejectedValue(
+        new Error("Cannot find module './gateway-graceful-stop-client-OLD.js'"),
+      );
+
+      await onWindows(runUpdateWithRestartScript);
+
+      expect(stopGatewayGracefully).toHaveBeenCalledTimes(1);
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+    });
+
+    it("loads what the restart needs before the package under this process is replaced", async () => {
+      // A module first loaded after the package manager replaced the package is looked up
+      // under the new build's chunk names and is not found; the restart needs it anyway.
+      await onWindows(runUpdateWithRestartScript);
+
+      // The package manager's global install is what replaces the package under this process.
+      const packageInstall = vi
+        .mocked(runCommandWithTimeout)
+        .mock.calls.findIndex(([argv]) => Array.isArray(argv) && argv.includes("-g"));
+      expect(packageInstall).toBeGreaterThanOrEqual(0);
+      expect(loadRestartModules).toHaveBeenCalledTimes(1);
+      expect(loadRestartModules.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(runCommandWithTimeout).mock.invocationCallOrder[packageInstall] ??
+          Number.MAX_SAFE_INTEGER,
+      );
+    });
+
+    it("loads nothing for the restart when --no-restart is set", async () => {
+      mockPackageInstallStatus(createCaseDir("kaijibot-update-no-restart"));
+      serviceLoaded.mockResolvedValue(true);
+
+      await updateCommand({ yes: true, restart: false });
+
+      expect(loadRestartModules).not.toHaveBeenCalled();
     });
 
     it.each(["unreachable", "timeout"] as const)(

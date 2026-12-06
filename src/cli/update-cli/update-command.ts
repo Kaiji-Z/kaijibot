@@ -62,6 +62,7 @@ import {
 import { t } from "../i18n/translate.js";
 import { createUpdateProgress, printResult } from "./progress.js";
 import { prepareRestartScript, runRestartScript } from "./restart-helper.js";
+import { loadRestartPhaseModules } from "./restart-modules.js";
 import {
   DEFAULT_PACKAGE_NAME,
   createGlobalCommandRunner,
@@ -743,11 +744,17 @@ async function maybeRestartService(params: {
         // The script stops the old instance asynchronously; its pids are the reference for
         // "the restart actually happened".
         oldListenerPids = findVerifiedGatewayListenerPidsOnPortSync(params.gatewayPort);
+        // Each is best-effort on its own: a stop request that fails must not keep the script
+        // from running, because the script is what stops and starts the gateway.
         try {
           await stopGatewayBeforeRestartScript({
             port: params.gatewayPort,
             json: Boolean(params.opts.json),
           });
+        } catch {
+          // Nothing answered, or the request could not be made: the script stops what is left.
+        }
+        try {
           await runRestartScript(params.restartScriptPath);
         } catch {
           // Restart script spawn is best-effort; update completion must not crash here.
@@ -1114,6 +1121,13 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
       }
     } catch {
       // Ignore errors during pre-check; fallback to standard restart
+    }
+    // From here on the package manager replaces the package under this process. The restart
+    // phase must not load anything for the first time after that; see restart-modules.ts.
+    try {
+      await loadRestartPhaseModules();
+    } catch {
+      // The restart phase reports what it then cannot do; the update itself goes on.
     }
   }
 
