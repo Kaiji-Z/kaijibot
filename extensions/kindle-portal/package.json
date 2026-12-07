@@ -5,6 +5,7 @@
   "description": "KaijiBot Kindle Portal — agent state monitor and cognitive map for Kindle e-ink displays.",
   "type": "module",
   "dependencies": {
+    "@img/sharp-wasm32": "^0.35.5",
     "@viz-js/viz": "^3.28.0",
     "sharp": "^0.35.5",
     "typebox": "^1.1",
