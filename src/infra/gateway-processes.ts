@@ -1,11 +1,49 @@
 import { spawnSync } from "node:child_process";
 import fsSync from "node:fs";
+import { gatewayPortCommandLineRegexSource, isGatewayPort } from "./gateway-port-pattern.js";
 import { isGatewayArgv, parseProcCmdline } from "./gateway-process-argv.js";
 import { findGatewayPidsOnPortSync as findUnixGatewayPidsOnPortSync } from "./restart-stale-pids.js";
 import {
   readWindowsListeningPidsOnPortSync,
   readWindowsProcessArgsSync,
 } from "./windows-port-pids.js";
+
+/**
+ * Windows only: the processes of the gateways started for `port`, those still booting included.
+ * A gateway has no listener until it is up (minutes on a slow machine), so "what listens on the
+ * port" does not find a second one that is about to take it. The calling process is left out: a
+ * CLI invoked as `gateway ... --port <n>` matches the same pattern. Empty off Windows, for a
+ * port that is not one, and when the processes cannot be listed.
+ */
+export function findGatewayPidsByPortSync(port: number, timeoutMs = 5_000): number[] {
+  if (process.platform !== "win32" || !isGatewayPort(port)) {
+    return [];
+  }
+  const ps = spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      [
+        "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\"",
+        `Where-Object { $_.CommandLine -match '${gatewayPortCommandLineRegexSource(port)}' }`,
+        "ForEach-Object { $_.ProcessId }",
+      ].join(" | "),
+    ],
+    { encoding: "utf8", timeout: timeoutMs, windowsHide: true },
+  );
+  if (ps.error || ps.status !== 0) {
+    return [];
+  }
+  const pids = new Set<number>();
+  for (const line of ps.stdout.split(/\r?\n/)) {
+    const pid = Number.parseInt(line.trim(), 10);
+    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid) {
+      pids.add(pid);
+    }
+  }
+  return [...pids];
+}
 
 export function readGatewayProcessArgsSync(pid: number): string[] | null {
   if (process.platform === "linux" || process.platform === "android") {

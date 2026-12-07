@@ -48,6 +48,12 @@ export async function runLegacyCliEntry(
   argv: string[] = process.argv,
   deps?: LegacyCliDeps,
 ): Promise<void> {
+  // `entry.js` does the same before the CLI loads: the watchdog script goes first for
+  // `gateway install`, which the refresh `kaijibot update` runs may not live to finish.
+  if (process.platform === "win32") {
+    const { syncWatchdogScriptBeforeCliBoot } = await import("./cli/watchdog-script-preboot.js");
+    await syncWatchdogScriptBeforeCliBoot(argv, process.env);
+  }
   const { installGaxiosFetchCompat, runCli } = deps ?? (await loadLegacyCliDeps());
   await installGaxiosFetchCompat();
   await runCli(argv);

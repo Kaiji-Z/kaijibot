@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { gatewayPortCommandLineRegexSource } from "../../infra/gateway-port-pattern.js";
 import { prepareRestartScript, runRestartScript } from "./restart-helper.js";
 
 vi.mock("node:child_process", async () => {
@@ -173,6 +174,65 @@ describe("restart-helper", () => {
       expect(content).toContain("kaijibot restart run not started");
       // Windows PowerShell 5.1 reads a BOM-less script as ANSI; non-ASCII paths need UTF8.
       expect(content).toContain("Get-Content -Raw -Encoding UTF8 -LiteralPath $p");
+      await cleanupScript(scriptPath);
+    });
+
+    // Measured 2026-12-06 on a zh-CN Windows 11: `schtasks /End` ended the task's cmd.exe and
+    // none of the node processes it started, and a second gateway the watchdog had started in
+    // the gap of the restart went on booting and took the port from the instance the script
+    // started. What listens on the port did not find it: a booting gateway has no listener.
+    it("ends every gateway of the port before the task is started again, and lets the watchdog go", async () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+      const stateDir = path.join(os.tmpdir(), "kaijibot-restart-state with spaces");
+      const port = 18997;
+
+      const { scriptPath, content } = await prepareAndReadScript(
+        { KAIJIBOT_PROFILE: "default", KAIJIBOT_STATE_DIR: stateDir },
+        port,
+      );
+
+      expect(content).toContain("function Get-KaijiBotGatewayPids");
+      expect(content).toContain(`$gatewayPattern = '${gatewayPortCommandLineRegexSource(port)}'`);
+      expect(content).toContain("-Filter \"Name='node.exe'\"");
+      expect(content).toContain("$left = @(Get-KaijiBotGatewayPids -Port $port)");
+      expect(content).not.toContain("$listeners = @(Get-KaijiBotListenerPids -Port $port)");
+      expect(content).toContain(
+        "kaijibot restart ended leftover gateway process source=update pid=$leftPid",
+      );
+      const attempt = content.indexOf("kaijibot restart attempt source=update");
+      const end = content.indexOf(
+        'Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/End", "/TN", $taskName)',
+      );
+      const leftovers = content.indexOf("$left = @(Get-KaijiBotGatewayPids -Port $port)");
+      const run = content.indexOf(
+        'Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/Run", "/TN", $taskName)',
+      );
+      expect([attempt, end, leftovers, run].every((index) => index > 0)).toBe(true);
+      expect(leftovers).toBeGreaterThan(end);
+      expect(run).toBeGreaterThan(leftovers);
+
+      // The update held the watchdog before it asked the gateway to stop; the hold is freshened
+      // when the script starts and released once the task runs again or nothing could be started.
+      expect(content).toContain(
+        `$holdMarker = '${path.join(stateDir, "gateway-watchdog-hold-restart")}'`,
+      );
+      const freshen = content.indexOf(
+        "(Get-Item -LiteralPath $holdMarker).LastWriteTimeUtc = [DateTime]::UtcNow",
+      );
+      const release = content.lastIndexOf("Remove-Item -LiteralPath $holdMarker -Force");
+      expect(freshen).toBeGreaterThan(attempt);
+      expect(freshen).toBeLessThan(end);
+      expect(release).toBeGreaterThan(run);
+
+      // A stop that came before the update is over once the gateway is started again: if that
+      // start fails, the watchdog must not still be holding back for the old stop.
+      expect(content).toContain(
+        `$stoppedMarker = '${path.join(stateDir, "gateway-watchdog-hold-stopped")}'`,
+      );
+      const takeBack = content.indexOf("Remove-Item -LiteralPath $stoppedMarker -Force");
+      expect(takeBack).toBeGreaterThan(leftovers);
+      expect(takeBack).toBeLessThan(run);
+      expectWindowsRestartWaitOrdering(content, port);
       await cleanupScript(scriptPath);
     });
 

@@ -14,7 +14,10 @@ import { formatConfigIssueLines } from "../../config/issue-format.js";
 import { asResolvedSourceConfig, asRuntimeConfig } from "../../config/materialize.js";
 import { listCliDistEntrypoints } from "../../daemon/program-args.js";
 import { resolveGatewayRestartLogPath } from "../../daemon/restart-logs.js";
-import { readScheduledTaskGatewayAuth } from "../../daemon/schtasks.js";
+import {
+  readScheduledTaskGatewayAuth,
+  syncWatchdogScriptBeforeHold,
+} from "../../daemon/schtasks.js";
 import { tryResolveGatewayService } from "../../daemon/service.js";
 import { isWindowsServiceLegacyMode } from "../../daemon/windows-service-legacy.js";
 import { findVerifiedGatewayListenerPidsOnPortSync } from "../../infra/gateway-processes.js";
@@ -43,6 +46,7 @@ import {
   resolveGlobalInstallSpec,
 } from "../../infra/update-global.js";
 import { runGatewayUpdate, type UpdateRunResult } from "../../infra/update-runner.js";
+import { holdWatchdogForRestart } from "../../infra/watchdog-guard.js";
 import { syncPluginsForUpdateChannel, updateNpmInstalledPlugins } from "../../plugins/update.js";
 import { runCommandWithTimeout } from "../../process/exec.js";
 import { defaultRuntime } from "../../runtime.js";
@@ -286,10 +290,10 @@ async function refreshGatewayServiceEnv(params: {
   await runDaemonInstall({ force: true, json: params.jsonMode || undefined });
 }
 
-// The detached Windows restart script ends the Scheduled Task with /End, a hard kill of its
-// process tree, two seconds after it starts. The gateway is asked to drain and exit first,
-// so that /End only reaches what is left of it. Nothing answered, or it did not exit in
-// time: the script stops it as before.
+// The detached Windows restart script ends the Scheduled Task with /End a few seconds after it
+// starts. /End reaches the task's cmd.exe only, not the node processes it started, so the
+// gateway is asked to drain and exit first and /End only meets what is left of it. Nothing
+// answered, or it did not exit in time: the script stops it as before.
 async function stopGatewayBeforeRestartScript(params: {
   port: number;
   json: boolean;
@@ -744,6 +748,21 @@ async function maybeRestartService(params: {
         // The script stops the old instance asynchronously; its pids are the reference for
         // "the restart actually happened".
         oldListenerPids = findVerifiedGatewayListenerPidsOnPortSync(params.gatewayPort);
+        // From the gateway's exit to the script's /Run the Windows watchdog would see a crashed
+        // gateway and start one itself (measured 2026-12-06: two instances). The script releases
+        // the hold once the task runs again. The watchdog script is made the one that knows the
+        // hold first: the refresh above, which installs it, may have been cut short.
+        if (process.platform === "win32") {
+          await syncWatchdogScriptBeforeHold(process.env, (message) => {
+            const warning = `The watchdog is not held for this restart: ${message}`;
+            if (params.opts.json) {
+              defaultRuntime.error(warning);
+            } else {
+              defaultRuntime.log(theme.warn(warning));
+            }
+          });
+          await holdWatchdogForRestart(process.env);
+        }
         // Each is best-effort on its own: a stop request that fails must not keep the script
         // from running, because the script is what stops and starts the gateway.
         try {

@@ -437,6 +437,12 @@ export async function startGatewayServer(
       clearGatewayRestartHandoffSync();
     }
   }
+  if (process.platform === "win32") {
+    // A gateway that starts is one that is meant to run: whatever `gateway stop` told the
+    // watchdog before is over (src/infra/watchdog-guard.ts).
+    const { clearGatewayStoppedMarker } = await import("../infra/watchdog-guard.js");
+    await clearGatewayStoppedMarker(process.env);
+  }
   logAcceptedEnvOption({
     key: "KAIJIBOT_RAW_STREAM",
     description: "raw stream logging enabled",

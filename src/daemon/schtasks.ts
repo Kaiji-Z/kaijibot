@@ -2,8 +2,23 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isGatewayArgv } from "../infra/gateway-process-argv.js";
-import { findVerifiedGatewayListenerPidsOnPortSync } from "../infra/gateway-processes.js";
+import {
+  findGatewayPidsByPortSync,
+  findVerifiedGatewayListenerPidsOnPortSync,
+} from "../infra/gateway-processes.js";
+import { writeTextAtomic } from "../infra/json-files.js";
 import { inspectPortUsage } from "../infra/ports.js";
+import {
+  clearGatewayStoppedMarker,
+  holdWatchdogForRestart,
+  markGatewayStoppedByUser,
+  releaseWatchdogRestartHold,
+  resolveWatchdogHandoffPath,
+  WATCHDOG_HANDOFF_HOLD_TTL_MS,
+  WATCHDOG_RESTART_HOLD_TTL_MS,
+  WATCHDOG_RESTART_MARKER_FILENAME,
+  WATCHDOG_STOPPED_MARKER_FILENAME,
+} from "../infra/watchdog-guard.js";
 import { terminateWindowsProcessTree } from "../infra/windows-process-tree.js";
 import { killProcessTree } from "../process/kill-tree.js";
 import {
@@ -947,24 +962,45 @@ export function resolveWatchdogLogDir(env: GatewayServiceEnv): string {
 
 export function buildWatchdogCmdScript(env: GatewayServiceEnv): string {
   const logDir = resolveWatchdogLogDir(env);
+  const stateDir = resolveGatewayStateDir(env);
   const gatewayTaskName = resolveTaskName(env);
   assertNoCmdLineBreak(gatewayTaskName, "Gateway task name for watchdog");
+  const holdSeconds = Math.ceil(WATCHDOG_RESTART_HOLD_TTL_MS / 1000);
+  const handoffSeconds = Math.ceil(WATCHDOG_HANDOFF_HOLD_TTL_MS / 1000);
+  // True of a file that exists and was written in the last `seconds`.
+  const fresh = (variable: string, seconds: number): string =>
+    `if ((Test-Path -LiteralPath ${variable}) -and ((Get-Item -LiteralPath ${variable}).LastWriteTimeUtc -gt [DateTime]::UtcNow.AddSeconds(-${seconds})))`;
+  // What holds the watchdog comes first, then the process check. Each outcome is one word, which
+  // is all a manual run of this script can show (the Scheduled Task discards the output).
+  const check = [
+    "$dir = $env:KAIJIBOT_WATCHDOG_STATE_DIR",
+    `$stopped = Join-Path $dir '${WATCHDOG_STOPPED_MARKER_FILENAME}'`,
+    `$restart = Join-Path $dir '${WATCHDOG_RESTART_MARKER_FILENAME}'`,
+    "$handoff = $env:KAIJIBOT_WATCHDOG_HANDOFF",
+    "if (Test-Path -LiteralPath $stopped) { Write-Output 'held: stopped'; exit 0 }",
+    `${fresh("$restart", holdSeconds)} { Write-Output 'held: restart'; exit 0 }`,
+    `${fresh("$handoff", handoffSeconds)} { Write-Output 'held: restart'; exit 0 }`,
+    // The quotes around the filter reach PowerShell as \" : cmd.exe hands the text on as it is.
+    `if (Get-CimInstance Win32_Process -Filter \\"Name='node.exe'\\" | Where-Object { $_.CommandLine -match 'kaijibot.*gateway' }) { Write-Output 'running'; exit 0 }`,
+    "Write-Output 'down'; exit 1",
+  ].join("; ");
 
   const lines: string[] = [
     "@echo off",
     "rem KaijiBot Gateway Watchdog - checks if gateway is running",
     "setlocal",
     "",
-    `set "LOGDIR=${logDir}"`,
+    renderCmdSetAssignment("LOGDIR", logDir),
     'if not exist "%LOGDIR%" mkdir "%LOGDIR%"',
     'set "LOGFILE=%LOGDIR%\\watchdog.log"',
+    renderCmdSetAssignment("KAIJIBOT_WATCHDOG_STATE_DIR", stateDir),
+    renderCmdSetAssignment("KAIJIBOT_WATCHDOG_HANDOFF", resolveWatchdogHandoffPath(env)),
     "",
-    "powershell -NoProfile -Command \"if (Get-CimInstance Win32_Process -Filter \\\"Name='node.exe'\\\" | Where-Object { $_.CommandLine -match 'kaijibot.*gateway' }) { exit 0 } else { exit 1 }\"",
+    `powershell -NoProfile -Command "${check}"`,
+    // Only what the watchdog did goes into the log: a line per minute would grow without end.
     "if errorlevel 1 (",
-    '    echo [%date% %time%] Gateway not running, triggering restart ^>^> "%LOGFILE%"',
+    '    >> "%LOGFILE%" echo [%date% %time%] Gateway not running, triggering restart',
     `    schtasks /run /tn "${gatewayTaskName}"`,
-    ") else (",
-    '    echo [%date% %time%] Gateway is running ^>^> "%LOGFILE%"',
     ")",
     "endlocal",
   ];
@@ -1094,6 +1130,83 @@ async function watchdogScriptsAreCurrent(env: GatewayServiceEnv): Promise<boolea
   return cmd === buildWatchdogCmdScript(env) && vbs === buildWatchdogVbsScript(env);
 }
 
+export type WatchdogScriptSync = "current" | "refreshed" | "absent" | "foreign";
+
+// The lines by which a watchdog script says which install it serves.
+function watchdogScriptInstallLines(script: string): string[] {
+  return script
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('set "LOGDIR=') || line.startsWith("schtasks /run /tn "));
+}
+
+/**
+ * Brings an installed watchdog script to the version this build renders: only that one honors
+ * the restart hold and the stopped marker, and the install that should have put it there does
+ * so last. A script left by an older version is replaced when it serves the same log directory
+ * and the same task, so an invocation whose environment is not the installed service's leaves
+ * it alone. Where no script exists none is written: installing the watchdog is the install's
+ * decision.
+ */
+export async function syncWatchdogScripts(env: GatewayServiceEnv): Promise<WatchdogScriptSync> {
+  const scriptsDir = resolveWatchdogScriptsDir(env);
+  const cmdPath = path.join(scriptsDir, "watchdog.cmd");
+  const vbsPath = path.join(scriptsDir, "watchdog.vbs");
+  const installedCmd = await readScriptIfPresent(cmdPath);
+  if (installedCmd === null) {
+    return "absent";
+  }
+  const cmd = buildWatchdogCmdScript(env);
+  const vbs = buildWatchdogVbsScript(env);
+  if (installedCmd === cmd && (await readScriptIfPresent(vbsPath)) === vbs) {
+    return "current";
+  }
+  const expected = watchdogScriptInstallLines(cmd);
+  if (
+    expected.length !== 2 ||
+    watchdogScriptInstallLines(installedCmd).join("\n") !== expected.join("\n")
+  ) {
+    return "foreign";
+  }
+  await writeTextAtomic(cmdPath, cmd);
+  await writeTextAtomic(vbsPath, vbs);
+  return "refreshed";
+}
+
+// The service refresh `kaijibot update` runs is killed after three minutes, and on a slow
+// machine a freshly installed CLI takes longer than that to start (measured 2026-12-07: the
+// refresh printed its first line after 115 s once and nothing in 180 s another time). The
+// watchdog script of the previous version then stays, and it does not know the hold. So nothing
+// relies on the hold before the script is the one this build renders.
+export async function syncWatchdogScriptBeforeHold(
+  env: GatewayServiceEnv,
+  onProblem?: (message: string) => void,
+): Promise<void> {
+  let result: WatchdogScriptSync;
+  try {
+    result = await syncWatchdogScripts(env);
+  } catch (err) {
+    onProblem?.(`the watchdog script could not be updated (${String(err)})`);
+    return;
+  }
+  if (result === "foreign") {
+    onProblem?.(
+      "the installed watchdog script serves another task or directory and was left as it is",
+    );
+  }
+}
+
+// A stop or a restart of the Scheduled Task, said on its own output when the watchdog cannot be
+// held back for it.
+async function makeWatchdogScriptCurrentBeforeHold(
+  env: GatewayServiceEnv,
+  stdout: NodeJS.WritableStream,
+): Promise<void> {
+  await syncWatchdogScriptBeforeHold(env, (message) => {
+    stdout.write(`${formatLine("Watchdog not held back", message)}\n`);
+  });
+}
+
 async function scheduledTasksAreRegistered(env: GatewayServiceEnv): Promise<boolean> {
   if (!(await isRegisteredScheduledTask(env))) {
     return false;
@@ -1153,6 +1266,16 @@ export async function uninstallScheduledTask({
     // Watchdog cleanup is best-effort
   }
 
+  // The markers only tell the watchdog to stand back, and the watchdog is gone now.
+  try {
+    const stateDir = resolveGatewayStateDir(env);
+    for (const marker of [WATCHDOG_RESTART_MARKER_FILENAME, WATCHDOG_STOPPED_MARKER_FILENAME]) {
+      await fs.rm(path.join(stateDir, marker), { force: true });
+    }
+  } catch {
+    // Nothing to remove.
+  }
+
   const startupEntryPath = resolveStartupEntryPath(env);
   try {
     await fs.unlink(startupEntryPath);
@@ -1173,10 +1296,11 @@ function isTaskNotRunning(res: { stdout: string; stderr: string; code: number })
   return detail.includes("not running");
 }
 
-// `schtasks /End` kills the task's whole process tree, cutting off whatever the gateway was
-// doing. The gateway is asked to drain and exit by itself first; /End stays as the stop for
-// everything that request cannot reach. True only once the gateway is gone and the task
-// reports that its instance has ended.
+// `schtasks /End` ends the task's own cmd.exe and none of the node processes it started
+// (measured 2026-12-06 on Windows 11), so whatever the gateway was doing goes on without it.
+// The gateway is asked to drain and exit by itself first; /End stays as the stop for what that
+// request cannot reach, and terminateLeftoverGatewayProcesses is what reaches the rest. True
+// only once the gateway is gone and the task reports that its instance has ended.
 const taskEndDeps: ScheduledTaskEndDeps = {
   readRunning: async (taskName) => readScheduledTaskRunning(taskName).catch(() => null),
   sleep: async (ms) => {
@@ -1206,8 +1330,80 @@ export async function endGatewayByRequest(
   return await waitScheduledTaskInstanceEnded(params.taskName, deps);
 }
 
-export async function stopScheduledTask({ stdout, env }: GatewayServiceControlArgs): Promise<void> {
-  const effectiveEnv = env ?? (process.env as GatewayServiceEnv);
+// After a stop a gateway of this port can still be alive without listening: `schtasks /End`
+// ends the task's own cmd.exe and none of the node processes it started (measured 2026-12-06),
+// and a gateway that is still booting has no listener yet. Left alone it comes up beside the
+// instance started next and takes the port from it. Processes that are only finishing their
+// exit get a moment to leave by themselves first.
+const LEFTOVER_EXIT_SETTLE_MS = 3_000;
+const LEFTOVER_EXIT_POLL_MS = 250;
+// A gateway that is being started adds its second process a few seconds after the first, so
+// what was ended is listed again, until nothing is left.
+const LEFTOVER_END_PASSES = 3;
+
+export type LeftoverGatewayDeps = {
+  listGatewayPidsByPort: (port: number) => number[];
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+};
+
+const leftoverGatewayDeps: LeftoverGatewayDeps = {
+  listGatewayPidsByPort: (port) => findGatewayPidsByPortSync(port),
+  sleep: async (ms) => {
+    await sleep(ms);
+  },
+  now: Date.now,
+};
+
+async function terminateLeftoverGatewayProcesses(
+  port: number | null,
+  deps: LeftoverGatewayDeps = leftoverGatewayDeps,
+): Promise<number[]> {
+  if (!port || process.platform !== "win32") {
+    return [];
+  }
+  const deadline = deps.now() + LEFTOVER_EXIT_SETTLE_MS;
+  let pids = deps.listGatewayPidsByPort(port);
+  while (pids.length > 0 && deps.now() < deadline) {
+    await deps.sleep(LEFTOVER_EXIT_POLL_MS);
+    pids = deps.listGatewayPidsByPort(port);
+  }
+  const ended: number[] = [];
+  for (let pass = 0; pass < LEFTOVER_END_PASSES && pids.length > 0; pass += 1) {
+    for (const pid of pids) {
+      await terminateGatewayProcessTree(pid, 300);
+      ended.push(pid);
+    }
+    pids = deps.listGatewayPidsByPort(port);
+  }
+  return ended;
+}
+
+// The watchdog starts the gateway whenever no gateway process exists, so a stop that is meant
+// to last tells it first (measured 2026-12-06: without the marker the gateway was back 30 s
+// after "Stopped Scheduled Task"). The marker stays until a gateway starts again; its boot
+// clears it. A stop that fails leaves things as they were, the watchdog included.
+export async function stopScheduledTask(
+  args: GatewayServiceControlArgs,
+  deps: LeftoverGatewayDeps = leftoverGatewayDeps,
+): Promise<void> {
+  const effectiveEnv = args.env ?? (process.env as GatewayServiceEnv);
+  // The stopped marker is all a stop has against the watchdog, and only the script of this
+  // build reads it.
+  await makeWatchdogScriptCurrentBeforeHold(effectiveEnv, args.stdout);
+  await markGatewayStoppedByUser(effectiveEnv);
+  try {
+    await stopGatewayOfScheduledTask({ stdout: args.stdout, env: effectiveEnv }, deps);
+  } catch (err) {
+    await clearGatewayStoppedMarker(effectiveEnv);
+    throw err;
+  }
+}
+
+async function stopGatewayOfScheduledTask(
+  { stdout, env: effectiveEnv }: { stdout: NodeJS.WritableStream; env: GatewayServiceEnv },
+  deps: LeftoverGatewayDeps,
+): Promise<void> {
   try {
     await assertSchtasksAvailable();
   } catch (err) {
@@ -1250,13 +1446,14 @@ export async function stopScheduledTask({ stdout, env }: GatewayServiceControlAr
       }
     }
   }
+  await terminateLeftoverGatewayProcesses(stopPort, deps);
   stdout.write(`${formatLine("Stopped Scheduled Task", taskName)}\n`);
 }
 
-export async function restartScheduledTask({
-  stdout,
-  env,
-}: GatewayServiceControlArgs): Promise<GatewayServiceRestartResult> {
+export async function restartScheduledTask(
+  { stdout, env }: GatewayServiceControlArgs,
+  deps: LeftoverGatewayDeps = leftoverGatewayDeps,
+): Promise<GatewayServiceRestartResult> {
   const effectiveEnv = env ?? (process.env as GatewayServiceEnv);
   try {
     await assertSchtasksAvailable();
@@ -1273,22 +1470,33 @@ export async function restartScheduledTask({
   }
   const taskName = resolveTaskName(effectiveEnv);
   const restartPort = await resolveScheduledTaskPort(effectiveEnv);
-  if (!(await endGatewayByRequest({ env: effectiveEnv, port: restartPort, taskName }))) {
-    await execSchtasks(["/End", "/TN", taskName]);
-  }
-  await terminateScheduledTaskGatewayListeners(effectiveEnv);
-  await terminateInstalledStartupRuntime(effectiveEnv);
-  if (restartPort) {
-    const released = await waitForGatewayPortRelease(restartPort);
-    if (!released) {
-      await terminateBusyPortListeners(restartPort);
-      const releasedAfterForce = await waitForGatewayPortRelease(restartPort, 2_000);
-      if (!releasedAfterForce) {
-        throw new Error(`gateway port ${restartPort} is still busy before restart`);
+  // From the gateway's exit to the /Run below the watchdog would read the gap as a crash and
+  // start the gateway itself, outside of this restart.
+  await makeWatchdogScriptCurrentBeforeHold(effectiveEnv, stdout);
+  await holdWatchdogForRestart(effectiveEnv);
+  try {
+    if (!(await endGatewayByRequest({ env: effectiveEnv, port: restartPort, taskName }))) {
+      await execSchtasks(["/End", "/TN", taskName]);
+    }
+    await terminateScheduledTaskGatewayListeners(effectiveEnv);
+    await terminateInstalledStartupRuntime(effectiveEnv);
+    if (restartPort) {
+      const released = await waitForGatewayPortRelease(restartPort);
+      if (!released) {
+        await terminateBusyPortListeners(restartPort);
+        const releasedAfterForce = await waitForGatewayPortRelease(restartPort, 2_000);
+        if (!releasedAfterForce) {
+          throw new Error(`gateway port ${restartPort} is still busy before restart`);
+        }
       }
     }
+    await terminateLeftoverGatewayProcesses(restartPort, deps);
+    // A restart asks for a running gateway: whatever a stop said before is over.
+    await clearGatewayStoppedMarker(effectiveEnv);
+    await runScheduledTaskOrThrow(taskName);
+  } finally {
+    await releaseWatchdogRestartHold(effectiveEnv);
   }
-  await runScheduledTaskOrThrow(taskName);
   stdout.write(`${formatLine("Restarted Scheduled Task", taskName)}\n`);
   return { outcome: "completed" };
 }

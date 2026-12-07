@@ -151,6 +151,13 @@ if (
     }
 
     if (!tryHandleRootVersionFastPath(process.argv)) {
+      if (process.platform === "win32") {
+        // The watchdog script goes first for `gateway install`: the refresh `kaijibot update`
+        // runs does not live to see the CLI loaded on a slow machine.
+        const { syncWatchdogScriptBeforeCliBoot } =
+          await import("./cli/watchdog-script-preboot.js");
+        await syncWatchdogScriptBeforeCliBoot(process.argv, process.env);
+      }
       runMainOrRootHelp(process.argv);
     }
   }

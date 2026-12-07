@@ -184,10 +184,20 @@ const stopGatewayGracefully = vi.fn();
 vi.mock("../infra/gateway-graceful-stop-client.js", () => ({
   stopGatewayGracefully: (...args: unknown[]) => stopGatewayGracefully(...args),
 }));
-// The Windows restart offers the token in the task script; never read the real one.
+// The Windows restart offers the token in the task script; never read the real one. The
+// watchdog script sync would write into the real state dir's scripts.
 const readScheduledTaskGatewayAuth = vi.fn();
+const syncWatchdogScriptBeforeHold = vi.fn();
 vi.mock("../daemon/schtasks.js", () => ({
   readScheduledTaskGatewayAuth: (...args: unknown[]) => readScheduledTaskGatewayAuth(...args),
+  syncWatchdogScriptBeforeHold: (...args: unknown[]) => syncWatchdogScriptBeforeHold(...args),
+}));
+
+// The Windows restart holds the watchdog back with a marker in the state dir; never write one
+// into a real state dir from a test.
+const holdWatchdogForRestart = vi.fn();
+vi.mock("../infra/watchdog-guard.js", () => ({
+  holdWatchdogForRestart: (...args: unknown[]) => holdWatchdogForRestart(...args),
 }));
 
 vi.mock("./update-cli/restart-helper.js", () => ({
@@ -1316,9 +1326,9 @@ describe("update-cli", () => {
       expect(runDaemonRestart).not.toHaveBeenCalled();
     });
 
-    // The detached Windows script ends the Scheduled Task two seconds after it starts, and
-    // /End is a hard kill of the whole process tree. The gateway is asked to drain and exit
-    // before the script runs, so that /End only reaches what is left of it.
+    // The detached Windows script ends the Scheduled Task a few seconds after it starts. /End
+    // reaches the task's cmd.exe only, not the node processes it started, so the gateway is
+    // asked to drain and exit before the script runs, and /End only meets what is left of it.
     async function onWindows<T>(run: () => Promise<T>): Promise<T> {
       const realPlatform = process.platform;
       Object.defineProperty(process, "platform", { value: "win32", configurable: true });
@@ -1342,6 +1352,65 @@ describe("update-cli", () => {
       expect(vi.mocked(runRestartScript).mock.invocationCallOrder[0]).toBeGreaterThan(
         stopGatewayGracefully.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
       );
+    });
+
+    // Measured 2026-12-06 on a zh-CN Windows 11: a watchdog tick between the gateway's exit and
+    // the restart script's /Run started a second instance. The watchdog is held first.
+    it("holds the watchdog before the gateway is asked to stop (Windows)", async () => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+
+      await onWindows(runUpdateWithRestartScript);
+
+      expect(holdWatchdogForRestart).toHaveBeenCalledExactlyOnceWith(process.env);
+      expect(
+        holdWatchdogForRestart.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
+      ).toBeLessThan(stopGatewayGracefully.mock.invocationCallOrder[0] ?? 0);
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+    });
+
+    // Measured 2026-12-07 on a zh-CN Windows 11: the service refresh was killed at its 180 s
+    // before it installed the watchdog script of the new version, the old one stayed, and it
+    // started a second gateway in the gap of the restart: a hold only the new script knows.
+    it("brings the watchdog script up to date before it relies on the hold (Windows)", async () => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+
+      await onWindows(runUpdateWithRestartScript);
+
+      expect(syncWatchdogScriptBeforeHold).toHaveBeenCalledExactlyOnceWith(
+        process.env,
+        expect.any(Function),
+      );
+      expect(
+        syncWatchdogScriptBeforeHold.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
+      ).toBeLessThan(holdWatchdogForRestart.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it("says so when the watchdog script could not be brought up to date (Windows)", async () => {
+      stopGatewayGracefully.mockResolvedValue({ kind: "stopped" });
+      syncWatchdogScriptBeforeHold.mockImplementationOnce(async (_env, onProblem) => {
+        onProblem?.("the installed watchdog script serves another task or directory");
+      });
+
+      await onWindows(runUpdateWithRestartScript);
+
+      const logs = collectLogs();
+      expect(logs).toContain(
+        "The watchdog is not held for this restart: the installed watchdog script serves another task or directory",
+      );
+      expect(holdWatchdogForRestart).toHaveBeenCalledTimes(1);
+      expect(runRestartScript).toHaveBeenCalledTimes(1);
+    });
+
+    it("brings no watchdog script up to date anywhere else", async () => {
+      await runUpdateWithRestartScript();
+
+      expect(syncWatchdogScriptBeforeHold).not.toHaveBeenCalled();
+    });
+
+    it("holds no watchdog anywhere else", async () => {
+      await runUpdateWithRestartScript();
+
+      expect(holdWatchdogForRestart).not.toHaveBeenCalled();
     });
 
     it("still hands the restart to the script when the stop request itself throws (Windows)", async () => {

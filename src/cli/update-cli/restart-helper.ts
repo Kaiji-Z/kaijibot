@@ -15,6 +15,11 @@ import {
   shellEscapeRestartLogValue,
 } from "../../daemon/restart-logs.js";
 import { resolveTaskScriptPath } from "../../daemon/task-script-path.js";
+import { gatewayPortCommandLineRegexSource } from "../../infra/gateway-port-pattern.js";
+import {
+  resolveWatchdogRestartMarkerPath,
+  resolveWatchdogStoppedMarkerPath,
+} from "../../infra/watchdog-guard.js";
 import { normalizeOptionalString } from "../../shared/string-coerce.js";
 
 /**
@@ -178,6 +183,14 @@ exit "$status"
       const quotedTaskScriptPath = powerShellSingleQuote(
         resolveTaskScriptPath({ ...process.env, ...env }),
       );
+      // The update holds the watchdog until this script has started the gateway again, and a
+      // stop that came before the update is over once it does.
+      const quotedHoldMarkerPath = powerShellSingleQuote(
+        resolveWatchdogRestartMarkerPath({ ...process.env, ...env }),
+      );
+      const quotedStoppedMarkerPath = powerShellSingleQuote(
+        resolveWatchdogStoppedMarkerPath({ ...process.env, ...env }),
+      );
       filename = `kaijibot-restart-${timestamp}.cmd`;
       scriptContent = `@echo off
 REM Standalone restart script - survives parent process termination.
@@ -315,6 +328,23 @@ function Get-KaijiBotListenerPids {
   $listenerPids | Sort-Object -Unique
 }
 
+function Get-KaijiBotGatewayPids {
+  # Everything of the gateway on this port: what listens on it, and the gateway processes that
+  # have not come that far. /End ends the task's cmd.exe only; the node processes it started go
+  # on booting (measured 2026-12-06), and a booting gateway has no listener yet.
+  param([int]$Port)
+  $pids = @(Get-KaijiBotListenerPids -Port $Port)
+  try {
+    $gatewayPattern = '${gatewayPortCommandLineRegexSource(port)}'
+    $pids += @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine -match $gatewayPattern } |
+      ForEach-Object { [int]$_.ProcessId })
+  } catch {
+    Write-RestartLog "kaijibot restart could not list the gateway processes source=update error=$($_.Exception.Message)"
+  }
+  $pids | Sort-Object -Unique
+}
+
 function Invoke-KaijiBotStartupLauncher {
   $launcherPath = ${quotedTaskScriptPath}
   if (-not (Test-Path -LiteralPath $launcherPath)) {
@@ -334,36 +364,76 @@ function Invoke-KaijiBotStartupLauncher {
 
 $taskName = ${quotedTaskName}
 $port = ${port}
+$holdMarker = ${quotedHoldMarkerPath}
+$stoppedMarker = ${quotedStoppedMarkerPath}
 Write-RestartLog "kaijibot restart attempt source=update target=$taskName"
 
-# /End is idempotent (exit 0 on a task that is not running) and is the only stop that
-# reaches the whole process tree, so it is always issued; reading the state first only
-# added a locale-dependent way to skip it.
+# The update held the watchdog back before it asked the gateway to stop; a slow stop must not
+# outlive the hold.
+try {
+  if (Test-Path -LiteralPath $holdMarker) {
+    (Get-Item -LiteralPath $holdMarker).LastWriteTimeUtc = [DateTime]::UtcNow
+  }
+} catch {
+}
+
+# /End is idempotent (exit 0 on a task that is not running), so it is always issued; reading the
+# state first only added a locale-dependent way to skip it. It ends the task's cmd.exe and none
+# of the node processes it started (measured 2026-12-06): the loop below is what reaches those.
 $taskState = Get-KaijiBotScheduledTaskState -TaskName $taskName
 $endStatus = Invoke-KaijiBotSchtasksWithTimeout -Arguments @("/End", "/TN", $taskName) -TimeoutSeconds 10
 if ($endStatus -ne 0 -and $taskState -eq "Running") {
   Write-RestartLog "kaijibot restart schtasks end did not complete cleanly source=update status=$endStatus"
 }
 
-for ($attempt = 1; $attempt -le 10; $attempt++) {
-  $listeners = @(Get-KaijiBotListenerPids -Port $port)
-  if ($listeners.Count -eq 0) {
+# Nothing of the gateway may be left when the task is started again: what /End left behind, or
+# a second gateway the watchdog started meanwhile, would boot on beside the new instance and
+# take the port from it. What is still there after 9 s is not leaving by itself: it is ended and
+# listed again, because a gateway that is being started adds its second process a few seconds
+# after the first.
+for ($attempt = 1; $attempt -le 12; $attempt++) {
+  $left = @(Get-KaijiBotGatewayPids -Port $port)
+  if ($left.Count -eq 0) {
     break
   }
 
-  if ($attempt -eq 10) {
-    foreach ($listenerPid in $listeners) {
-      try {
-        Stop-Process -Id $listenerPid -Force -ErrorAction Stop
-        Write-RestartLog "kaijibot restart killed stale listener source=update pid=$listenerPid"
-      } catch {
-        Write-RestartLog "kaijibot restart failed to kill stale listener source=update pid=$listenerPid error=$($_.Exception.Message)"
+  if ($attempt -lt 10) {
+    Start-Sleep -Seconds 1
+    continue
+  }
+
+  foreach ($leftPid in $left) {
+    try {
+      Stop-Process -Id $leftPid -Force -ErrorAction SilentlyContinue
+      # Stop-Process returns before the process is gone (measured 2026-12-07: a process read as
+      # alive right after it was ended, and gone 300 ms later), so it gets a moment first.
+      $leftProcess = Get-Process -Id $leftPid -ErrorAction SilentlyContinue
+      if ($leftProcess) { $null = $leftProcess.WaitForExit(3000) }
+      if (Get-Process -Id $leftPid -ErrorAction SilentlyContinue) {
+        Write-RestartLog "kaijibot restart could not end leftover gateway process source=update pid=$leftPid"
+      } else {
+        Write-RestartLog "kaijibot restart ended leftover gateway process source=update pid=$leftPid"
       }
+    } catch {
+      Write-RestartLog "kaijibot restart failed to end leftover gateway process source=update pid=$leftPid error=$($_.Exception.Message)"
     }
-    break
   }
+  Start-Sleep -Milliseconds 500
+}
+$left = @(Get-KaijiBotGatewayPids -Port $port)
+if ($left.Count -gt 0) {
+  Write-RestartLog "kaijibot restart gateway processes still alive before the start source=update pids=$($left -join ',')"
+}
 
-  Start-Sleep -Seconds 1
+# The task is about to be started again: whatever a stop said before is over, and the watchdog
+# goes back to work if what is started does not come up.
+try {
+  if (Test-Path -LiteralPath $stoppedMarker) {
+    Remove-Item -LiteralPath $stoppedMarker -Force
+    Write-RestartLog "kaijibot restart took a stop back source=update"
+  }
+} catch {
+  Write-RestartLog "kaijibot restart could not take a stop back source=update error=$($_.Exception.Message)"
 }
 
 # schtasks /Run exits 0 even when the scheduler ignores the request (the task was still
@@ -392,6 +462,13 @@ if ($runState -eq "Running") {
   } else {
     Write-RestartLog "kaijibot restart failed source=update status=$status state=$runState"
   }
+}
+
+# The watchdog goes back to work: the task runs again, or nothing could be started.
+try {
+  if (Test-Path -LiteralPath $holdMarker) { Remove-Item -LiteralPath $holdMarker -Force }
+} catch {
+  Write-RestartLog "kaijibot restart could not release the watchdog source=update error=$($_.Exception.Message)"
 }
 
 # Self-cleanup: delete script file and temp directory from within PowerShell.
