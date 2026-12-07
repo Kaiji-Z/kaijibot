@@ -220,6 +220,16 @@ const { resolveKaijiBotPackageRoot } = await import("../infra/kaijibot-root.js")
 const { readConfigFileSnapshot, replaceConfigFile } = await import("../config/config.js");
 const { checkUpdateStatus, fetchNpmPackageTargetStatus, fetchNpmTagVersion, resolveNpmChannelTag } =
   await import("../infra/update-check.js");
+// The mock above compares major.minor.patch only. A same-day re-release differs in the suffix
+// alone, so those tests run the real comparison for their duration.
+const { compareSemverStrings } = await import("../infra/update-check.js");
+const baseCompareSemverStrings = vi.mocked(compareSemverStrings).getMockImplementation();
+if (!baseCompareSemverStrings) {
+  throw new Error("the update-check mock must define compareSemverStrings");
+}
+const { compareSemverStrings: actualCompareSemverStrings } = await vi.importActual<
+  typeof import("../infra/update-check.js")
+>("../infra/update-check.js");
 const { runCommandWithTimeout } = await import("../process/exec.js");
 const { runDaemonRestart, runDaemonInstall } = await import("./daemon-cli.js");
 const { doctorCommand } = await import("../commands/doctor.js");
@@ -359,15 +369,15 @@ describe("update-cli", () => {
     expect(runDaemonRestart).toHaveBeenCalled();
   };
 
-  const setupNonInteractiveDowngrade = async () => {
+  const setupNonInteractiveDowngrade = async (params?: { current?: string; target?: string }) => {
     const tempDir = createCaseDir("kaijibot-update");
     setTty(false);
-    readPackageVersion.mockResolvedValue("2.0.0");
+    readPackageVersion.mockResolvedValue(params?.current ?? "2.0.0");
 
     mockPackageInstallStatus(tempDir);
     vi.mocked(resolveNpmChannelTag).mockResolvedValue({
       tag: "latest",
-      version: "0.0.1",
+      version: params?.target ?? "0.0.1",
     });
     vi.mocked(runGatewayUpdate).mockResolvedValue({
       status: "ok",
@@ -1930,6 +1940,25 @@ describe("update-cli", () => {
     },
   );
 
+  const expectNonInteractiveDowngradeOutcome = (params: {
+    shouldExit: boolean;
+    shouldRunPackageUpdate: boolean;
+  }) => {
+    const downgradeMessageSeen = vi
+      .mocked(defaultRuntime.error)
+      .mock.calls.some((call) => String(call[0]).includes("Downgrade confirmation required."));
+    expect(downgradeMessageSeen).toBe(params.shouldExit);
+    expect(vi.mocked(defaultRuntime.exit).mock.calls.some((call) => call[0] === 1)).toBe(
+      params.shouldExit,
+    );
+    expect(vi.mocked(runGatewayUpdate).mock.calls.length > 0).toBe(false);
+    expect(
+      vi
+        .mocked(runCommandWithTimeout)
+        .mock.calls.some((call) => Array.isArray(call[0]) && call[0][0] === "npm"),
+    ).toBe(params.shouldRunPackageUpdate);
+  };
+
   it.each([
     {
       name: "requires confirmation without --yes",
@@ -1947,20 +1976,40 @@ describe("update-cli", () => {
     await setupNonInteractiveDowngrade();
     await updateCommand(options);
 
-    const downgradeMessageSeen = vi
-      .mocked(defaultRuntime.error)
-      .mock.calls.some((call) => String(call[0]).includes("Downgrade confirmation required."));
-    expect(downgradeMessageSeen).toBe(shouldExit);
-    expect(vi.mocked(defaultRuntime.exit).mock.calls.some((call) => call[0] === 1)).toBe(
-      shouldExit,
-    );
-    expect(vi.mocked(runGatewayUpdate).mock.calls.length > 0).toBe(false);
-    expect(
-      vi
-        .mocked(runCommandWithTimeout)
-        .mock.calls.some((call) => Array.isArray(call[0]) && call[0][0] === "npm"),
-    ).toBe(shouldRunPackageUpdate);
+    expectNonInteractiveDowngradeOutcome({ shouldExit, shouldRunPackageUpdate });
   });
+
+  // Measured 2026-12-06 on the real host: the published 2026.12.6 command refused to install
+  // 2026.12.6-1 ("Downgrade confirmation required."), because semver reads `-1` as a prerelease.
+  it.each([
+    {
+      name: "2026.12.6 to 2026.12.6-1 installs without --yes",
+      current: "2026.12.6",
+      target: "2026.12.6-1",
+      shouldExit: false,
+      shouldRunPackageUpdate: true,
+    },
+    {
+      name: "2026.12.6-1 back to 2026.12.6 is refused",
+      current: "2026.12.6-1",
+      target: "2026.12.6",
+      shouldExit: true,
+      shouldRunPackageUpdate: false,
+    },
+  ])(
+    "same-day re-release: $name in non-interactive mode",
+    async ({ current, target, shouldExit, shouldRunPackageUpdate }) => {
+      await setupNonInteractiveDowngrade({ current, target });
+      vi.mocked(compareSemverStrings).mockImplementation(actualCompareSemverStrings);
+      try {
+        await updateCommand({});
+      } finally {
+        vi.mocked(compareSemverStrings).mockImplementation(baseCompareSemverStrings);
+      }
+
+      expectNonInteractiveDowngradeOutcome({ shouldExit, shouldRunPackageUpdate });
+    },
+  );
 
   it("updateWizardCommand offers dev checkout and forwards selections", async () => {
     const tempDir = createCaseDir("kaijibot-update-wizard");

@@ -368,11 +368,49 @@ export async function resolveNpmChannelTag(params: {
   return { tag: channelTag, version: channelStatus.version };
 }
 
+// KaijiBot numbers a second release of the same date with `-N`: 2026.12.6-1 came out after
+// 2026.12.6. Semver reads that the other way round, a numeric prerelease sorting below the
+// release it belongs to, so by semver every such fix was a downgrade of the release it fixed.
+// Measured 2026-12-06: a host on 2026.12.6 refused to install 2026.12.6-1 without a downgrade
+// confirmation. The update flow needs the order the releases came out in, which is what this
+// compares: a prerelease (-beta.1), then the release, then its same-day re-releases.
 export function compareSemverStrings(a: string | null, b: string | null): number | null {
-  return compareComparableSemver(
-    parseComparableSemver(a, { normalizeLegacyDotBeta: true }),
-    parseComparableSemver(b, { normalizeLegacyDotBeta: true }),
+  const parsedA = parseComparableSemver(a, { normalizeLegacyDotBeta: true });
+  const parsedB = parseComparableSemver(b, { normalizeLegacyDotBeta: true });
+  if (!parsedA || !parsedB) {
+    return null;
+  }
+  const base = compareComparableSemver(
+    { ...parsedA, prerelease: null },
+    { ...parsedB, prerelease: null },
   );
+  if (base !== 0) {
+    return base;
+  }
+  const rereleaseA = sameDayRereleaseNumber(parsedA.prerelease);
+  const rereleaseB = sameDayRereleaseNumber(parsedB.prerelease);
+  if (rereleaseA != null && rereleaseB != null) {
+    return rereleaseA === rereleaseB ? 0 : rereleaseA < rereleaseB ? -1 : 1;
+  }
+  if (rereleaseA != null) {
+    return 1;
+  }
+  if (rereleaseB != null) {
+    return -1;
+  }
+  // Both are the release itself, or at least one is a prerelease: semver's order applies.
+  return compareComparableSemver(parsedA, parsedB);
+}
+
+// 0 for the release of that date, N for its Nth re-release (`-N`), null for a prerelease.
+function sameDayRereleaseNumber(prerelease: string[] | null): number | null {
+  if (!prerelease) {
+    return 0;
+  }
+  const [only] = prerelease;
+  return prerelease.length === 1 && only != null && /^[0-9]+$/.test(only)
+    ? Number.parseInt(only, 10)
+    : null;
 }
 
 export async function checkUpdateStatus(params: {

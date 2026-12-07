@@ -22,9 +22,20 @@ describe("compareSemverStrings", () => {
     expect(compareSemverStrings("1.0.0-beta.2", "1.0.0-beta.1")).toBe(1);
 
     expect(compareSemverStrings("1.0.0-2", "1.0.0-1")).toBe(1);
-    expect(compareSemverStrings("1.0.0-1", "1.0.0-beta.1")).toBe(-1);
+    expect(compareSemverStrings("1.0.0-1", "1.0.0-beta.1")).toBe(1);
     expect(compareSemverStrings("1.0.0.beta.2", "1.0.0-beta.1")).toBe(1);
     expect(compareSemverStrings("1.0.0", "1.0.0.beta.1")).toBe(1);
+  });
+
+  it("orders a same-day re-release after the release it belongs to", () => {
+    // 2026.12.6-1 is the fix that came out after 2026.12.6, not a prerelease of it.
+    expect(compareSemverStrings("2026.12.6", "2026.12.6-1")).toBe(-1);
+    expect(compareSemverStrings("2026.12.6-1", "2026.12.6")).toBe(1);
+    expect(compareSemverStrings("2026.12.6-1", "2026.12.6-2")).toBe(-1);
+    expect(compareSemverStrings("v2026.12.6-1", "2026.12.6-1")).toBe(0);
+    expect(compareSemverStrings("2026.12.6-9", "2026.12.7")).toBe(-1);
+    expect(compareSemverStrings("2026.12.5-9", "2026.12.6-1")).toBe(-1);
+    expect(compareSemverStrings("2026.12.6-beta.1", "2026.12.6-1")).toBe(-1);
   });
 
   it("returns null for invalid inputs", () => {
