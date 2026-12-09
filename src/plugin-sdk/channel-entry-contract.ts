@@ -14,6 +14,7 @@ import {
 } from "../plugins/sdk-alias.js";
 import type { AnyAgentTool, KaijiBotPluginApi, PluginCommandContext } from "../plugins/types.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
+import type { ChannelDoctorLegacyConfigRule } from "./channel-contract.js";
 
 export type { AnyAgentTool, KaijiBotPluginApi, PluginCommandContext };
 
@@ -27,6 +28,18 @@ type BundledEntryModuleRef = {
   exportName?: string;
 };
 
+/**
+ * What a bundled channel's entry states about its plugin's doctor, so that a config read can
+ * settle the channel without loading the plugin.
+ */
+export type BundledChannelEntryDoctor = {
+  /**
+   * The legacy config rules the loaded plugin reports under `doctor.legacyConfigRules`. The two
+   * must stay equal.
+   */
+  legacyConfigRules: ChannelDoctorLegacyConfigRule[];
+};
+
 type DefineBundledChannelEntryOptions<TPlugin = ChannelPlugin> = {
   id: string;
   name: string;
@@ -38,6 +51,13 @@ type DefineBundledChannelEntryOptions<TPlugin = ChannelPlugin> = {
   runtime?: BundledEntryModuleRef;
   registerCliMetadata?: (api: KaijiBotPluginApi) => void;
   registerFull?: (api: KaijiBotPluginApi) => void;
+  /**
+   * What the plugin's doctor is: null when the plugin has none (and the channel's setup plugin
+   * has none either), otherwise the facts of it that a config read needs. Loading the plugin to
+   * find out costs as much as the plugin's whole runtime. Leave it out to state nothing; the
+   * plugin is then loaded for its doctor.
+   */
+  doctor?: BundledChannelEntryDoctor | null;
 };
 
 type DefineBundledChannelSetupEntryOptions = {
@@ -56,6 +76,8 @@ export type BundledChannelEntryContract<TPlugin = ChannelPlugin> = {
   loadChannelPlugin: () => TPlugin;
   loadChannelSecrets?: () => ChannelPlugin["secrets"] | undefined;
   setChannelRuntime?: (runtime: PluginRuntime) => void;
+  /** What the entry states about its plugin's doctor; see `doctor` on the entry options. */
+  doctor?: BundledChannelEntryDoctor | null;
 };
 
 export type BundledChannelSetupEntryContract<TPlugin = ChannelPlugin> = {
@@ -334,6 +356,7 @@ export function defineBundledChannelEntry<TPlugin = ChannelPlugin>({
   runtime,
   registerCliMetadata,
   registerFull,
+  doctor,
 }: DefineBundledChannelEntryOptions<TPlugin>): BundledChannelEntryContract<TPlugin> {
   const resolvedConfigSchema: ChannelEntryConfigSchema<TPlugin> =
     typeof configSchema === "function"
@@ -375,6 +398,7 @@ export function defineBundledChannelEntry<TPlugin = ChannelPlugin>({
     loadChannelPlugin,
     ...(loadChannelSecrets ? { loadChannelSecrets } : {}),
     ...(setChannelRuntime ? { setChannelRuntime } : {}),
+    ...(doctor !== undefined ? { doctor } : {}),
   };
 }
 

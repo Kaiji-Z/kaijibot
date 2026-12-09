@@ -17,4 +17,7 @@ export default defineBundledChannelEntry({
     specifier: "./api.js",
     exportName: "wechatPlugin",
   },
+  // Stated here so that a config read settles the channel without loading the plugin. The plugin
+  // has no doctor; the moment it gets one, this has to state its facts instead.
+  doctor: null,
 });

@@ -69,5 +69,8 @@ describe("channel doctor compatibility mutations", () => {
     expect(result).toHaveLength(1);
     expect(normalizeCompatibilityConfig).toHaveBeenCalledTimes(1);
     expect(mocks.listBundledChannelPlugins).toHaveBeenCalledTimes(1);
+    // A config read runs this for every channel. A bundled channel whose entry states that its
+    // plugin has no doctor is then left unloaded.
+    expect(mocks.listBundledChannelPlugins).toHaveBeenCalledWith({ skipWithoutDoctor: true });
   });
 });

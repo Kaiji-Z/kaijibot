@@ -142,6 +142,28 @@ function assertEntryFileExists(entry) {
   );
 }
 
+// What an entry states about its plugin's doctor has to be what the loaded plugin reports:
+// null when the plugin has no doctor, otherwise the legacy config rules it reports.
+function assertStatedDoctorMatchesPlugin(channelId, context, stated, plugin) {
+  if (stated === null) {
+    assert.equal(
+      plugin?.doctor,
+      undefined,
+      `${channelId} ${context} states its plugin has no doctor, but the loaded plugin has one`,
+    );
+    return;
+  }
+  assert.deepEqual(
+    stated.legacyConfigRules,
+    plugin?.doctor?.legacyConfigRules ?? [],
+    `${channelId} ${context} doctor.legacyConfigRules differ from the loaded plugin's`,
+  );
+}
+
+// What each channel entry states about its plugin's doctor, by channel id. A channel's setup
+// entry is checked against it.
+const statedDoctors = new Map();
+
 async function smokeChannelEntry(entryFile) {
   assertEntryFileExists(entryFile);
   const entry = (await importBuiltModule(entryFile.path)).default;
@@ -153,6 +175,14 @@ async function smokeChannelEntry(entryFile) {
   );
   const plugin = entry.loadChannelPlugin();
   assert.equal(plugin?.id, entryFile.id, `${entryFile.id} channel plugin failed to load`);
+  // A config read settles a channel by what its entry states about the plugin's doctor and
+  // leaves the plugin unloaded, so every bundled channel entry states it.
+  assert.ok(
+    entry.doctor !== undefined,
+    `${entryFile.id} channel entry does not state its plugin's doctor`,
+  );
+  assertStatedDoctorMatchesPlugin(entryFile.id, "channel entry", entry.doctor, plugin);
+  statedDoctors.set(entryFile.id, entry.doctor);
   if (entry.loadChannelSecrets) {
     assertSecretContractShape(
       entry.loadChannelSecrets(),
@@ -179,6 +209,12 @@ async function smokeSetupEntry(entryFile) {
   );
   const plugin = entry.loadSetupPlugin();
   assert.equal(plugin?.id, entryFile.id, `${entryFile.id} setup plugin failed to load`);
+  // A config read merges the setup plugin into the channel's, so what the channel entry states
+  // has to hold for this plugin too.
+  const statedDoctor = statedDoctors.get(entryFile.id);
+  if (statedDoctor !== undefined) {
+    assertStatedDoctorMatchesPlugin(entryFile.id, "channel entry", statedDoctor, plugin);
+  }
   if (entry.loadSetupSecrets) {
     assertSecretContractShape(
       entry.loadSetupSecrets(),
@@ -193,10 +229,15 @@ let channelCount = 0;
 let setupCount = 0;
 let legacySetupCount = 0;
 
+// Channel entries first: each setup entry is checked against what its channel entry states.
 for (const entryFile of entryFiles) {
   if (entryFile.kind === "channel") {
     await smokeChannelEntry(entryFile);
     channelCount += 1;
+  }
+}
+for (const entryFile of entryFiles) {
+  if (entryFile.kind !== "setup") {
     continue;
   }
   if (await smokeSetupEntry(entryFile)) {

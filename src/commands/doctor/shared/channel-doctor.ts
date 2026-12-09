@@ -36,7 +36,9 @@ function safeListActiveChannelPlugins() {
 
 function safeListBundledChannelPlugins() {
   try {
-    return listBundledChannelPlugins();
+    // Only `plugin.doctor` is read from what this lists, so a bundled channel whose entry states
+    // that its plugin has none is left unloaded. A config read runs this for every channel.
+    return listBundledChannelPlugins({ skipWithoutDoctor: true });
   } catch {
     return [];
   }

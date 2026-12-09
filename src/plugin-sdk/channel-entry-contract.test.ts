@@ -4,7 +4,12 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { importFreshModule } from "../../test/helpers/import-fresh.ts";
-import { loadBundledEntryExportSync } from "./channel-entry-contract.js";
+import type { ChannelDoctorLegacyConfigRule } from "./channel-contract.js";
+import {
+  defineBundledChannelEntry,
+  loadBundledEntryExportSync,
+  type BundledChannelEntryDoctor,
+} from "./channel-entry-contract.js";
 
 const tempDirs: string[] = [];
 
@@ -166,5 +171,44 @@ describe("loadBundledEntryExportSync", () => {
         exportName: "sentinel",
       }),
     ).toThrow(`resolved "${path.join(pluginRoot, "src", "secret-contract.js")}"`);
+  });
+});
+
+describe("defineBundledChannelEntry doctor declaration", () => {
+  const rule: ChannelDoctorLegacyConfigRule = {
+    path: ["channels", "demo"],
+    message: "channels.demo.allowPrivateNetwork is legacy",
+    match: () => true,
+  };
+
+  // The plugin module is never resolved while the contract is built, so it is not written.
+  const defineDemoEntry = (doctor?: BundledChannelEntryDoctor | null) =>
+    defineBundledChannelEntry({
+      id: "demo",
+      name: "Demo",
+      description: "Demo channel",
+      importMetaUrl: import.meta.url,
+      plugin: { specifier: "./plugin-that-does-not-exist.js" },
+      ...(doctor !== undefined ? { doctor } : {}),
+    });
+
+  it("carries the legacy config rules the entry declares", () => {
+    const contract = defineDemoEntry({ legacyConfigRules: [rule] });
+
+    expect(contract.doctor?.legacyConfigRules).toEqual([rule]);
+    expect(contract.doctor?.legacyConfigRules[0]?.match).toBe(rule.match);
+  });
+
+  it("carries null when the entry states that its plugin has no doctor", () => {
+    const contract = defineDemoEntry(null);
+
+    expect(contract).toHaveProperty("doctor", null);
+  });
+
+  it("leaves doctor undeclared when the entry says nothing about it", () => {
+    const contract = defineDemoEntry();
+
+    expect(contract).not.toHaveProperty("doctor");
+    expect(contract.kind).toBe("bundled-channel-entry");
   });
 });

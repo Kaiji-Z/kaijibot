@@ -1,10 +1,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTruthyEnvValue } from "../../infra/env.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { resolveKaijiBotPackageRootSync } from "../../infra/kaijibot-root.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type {
   BundledChannelEntryContract,
+  BundledChannelEntryDoctor,
   BundledChannelSetupEntryContract,
 } from "../../plugin-sdk/channel-entry-contract.js";
 import {
@@ -263,9 +265,27 @@ function getBundledChannelState(): BundledChannelState {
   }
 }
 
-export function listBundledChannelPlugins(): readonly ChannelPlugin[] {
+// Kill switch for taking a bundled channel's doctor from what its entry states. Set to 1 to
+// load every channel plugin for its doctor again, as before.
+export const CHANNEL_DOCTOR_DECLARATION_LEGACY_ENV = "KAIJIBOT_CHANNEL_DOCTOR_DECLARATION_LEGACY";
+
+function ignoresDoctorDeclaration(): boolean {
+  return isTruthyEnvValue(process.env[CHANNEL_DOCTOR_DECLARATION_LEGACY_ENV]);
+}
+
+export function listBundledChannelPlugins(options?: {
+  /**
+   * Leave out the channels whose entry states that their plugin has no doctor, without loading
+   * them. For callers that read nothing from the listed plugins but `doctor`.
+   */
+  skipWithoutDoctor?: boolean;
+}): readonly ChannelPlugin[] {
   const state = getBundledChannelState();
+  const skipWithoutDoctor = options?.skipWithoutDoctor === true && !ignoresDoctorDeclaration();
   return state.sortedIds.flatMap((id) => {
+    if (skipWithoutDoctor && state.entriesById.get(id)?.doctor === null) {
+      return [];
+    }
     const plugin = getBundledChannelPlugin(id);
     return plugin ? [plugin] : [];
   });
@@ -300,6 +320,20 @@ export function getBundledChannelPlugin(id: ChannelId): ChannelPlugin | undefine
   } finally {
     pluginLoadInProgressIds.delete(id);
   }
+}
+
+/**
+ * What a bundled channel's entry states about its plugin's doctor: null when the plugin has
+ * none, its facts when it has one. Undefined when the entry states nothing or the legacy switch
+ * is set; the plugin is then loaded for its doctor. A config read settles a channel by it.
+ */
+export function getBundledChannelDeclaredDoctor(
+  id: ChannelId,
+): BundledChannelEntryDoctor | null | undefined {
+  if (ignoresDoctorDeclaration()) {
+    return undefined;
+  }
+  return getBundledChannelState().entriesById.get(id)?.doctor;
 }
 
 export function getBundledChannelSecrets(id: ChannelId): ChannelPlugin["secrets"] | undefined {

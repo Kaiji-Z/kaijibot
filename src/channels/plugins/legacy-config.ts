@@ -1,6 +1,7 @@
 import type { LegacyConfigRule } from "../../config/legacy.shared.js";
 import { listPluginDoctorLegacyConfigRules } from "../../plugins/doctor-contract-registry.js";
 import { getBootstrapChannelPlugin } from "./bootstrap-registry.js";
+import { getBundledChannelDeclaredDoctor } from "./bundled.js";
 import type { ChannelId } from "./types.js";
 
 function collectConfiguredChannelIds(raw: unknown): ChannelId[] {
@@ -16,15 +17,25 @@ function collectConfiguredChannelIds(raw: unknown): ChannelId[] {
     .map((channelId) => channelId as ChannelId);
 }
 
+function resolveChannelLegacyConfigRules(channelId: ChannelId): LegacyConfigRule[] {
+  // A bundled channel's entry states its doctor up front: that the plugin has none, or the
+  // rules it reports. Loading the plugin to find out costs as much as the plugin's whole runtime.
+  const declared = getBundledChannelDeclaredDoctor(channelId);
+  if (declared === null) {
+    return [];
+  }
+  if (declared) {
+    return [...declared.legacyConfigRules];
+  }
+  const plugin = getBootstrapChannelPlugin(channelId);
+  return plugin?.doctor?.legacyConfigRules ?? [];
+}
+
 export function collectChannelLegacyConfigRules(raw?: unknown): LegacyConfigRule[] {
   const channelIds = collectConfiguredChannelIds(raw);
   const rules: LegacyConfigRule[] = [];
   for (const channelId of channelIds) {
-    const plugin = getBootstrapChannelPlugin(channelId);
-    if (!plugin) {
-      continue;
-    }
-    rules.push(...(plugin.doctor?.legacyConfigRules ?? []));
+    rules.push(...resolveChannelLegacyConfigRules(channelId));
   }
   rules.push(...listPluginDoctorLegacyConfigRules({ pluginIds: channelIds }));
 
