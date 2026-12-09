@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { importFreshModule } from "../../../test/helpers/import-fresh.ts";
 import { setActivePluginRegistry } from "../../plugins/runtime.js";
 import { createSessionConversationTestRegistry } from "../../test-utils/session-conversation-registry.js";
 import type { SessionEntry } from "./types.js";
@@ -19,8 +20,10 @@ vi.mock("./store.js", () => ({
   loadSessionStore: () => storeState.store,
 }));
 
-let extractDeliveryInfo: typeof import("./delivery-info.js").extractDeliveryInfo;
-let parseSessionThreadInfo: typeof import("./delivery-info.js").parseSessionThreadInfo;
+type DeliveryInfo = typeof import("./delivery-info.js");
+
+let extractDeliveryInfo: DeliveryInfo["extractDeliveryInfo"];
+let parseSessionThreadInfo: DeliveryInfo["parseSessionThreadInfo"];
 
 const buildEntry = (deliveryContext: SessionEntry["deliveryContext"]): SessionEntry => ({
   sessionId: "session-1",
@@ -29,7 +32,13 @@ const buildEntry = (deliveryContext: SessionEntry["deliveryContext"]): SessionEn
 });
 
 beforeAll(async () => {
-  ({ extractDeliveryInfo, parseSessionThreadInfo } = await import("./delivery-info.js"));
+  // Lanes run without isolation locally. A file that loaded ../sessions.js earlier in this
+  // worker has already evaluated ./delivery-info.js against the real config and store, where
+  // the mocks above do not apply. An instance of its own requests those imports again.
+  ({ extractDeliveryInfo, parseSessionThreadInfo } = await importFreshModule<DeliveryInfo>(
+    import.meta.url,
+    "./delivery-info.js?scope=delivery-info-test",
+  ));
 });
 
 beforeEach(() => {
