@@ -1,6 +1,7 @@
 {
   "id": "wechat",
   "channels": ["wechat"],
+  "noChannelConfigSurface": true,
   "configSchema": {
     "type": "object",
     "additionalProperties": false,

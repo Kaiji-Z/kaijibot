@@ -133,6 +133,12 @@ export type PluginManifest = {
   configContracts?: PluginManifestConfigContracts;
   channelConfigs?: Record<string, PluginManifestChannelConfig>;
   /**
+   * True when a plugin with channels has no channel config schema of its own. Config reads then
+   * load no config surface module for its channels instead of probing the plugin's public
+   * surfaces, which for some plugins is the whole runtime.
+   */
+  noChannelConfigSurface?: boolean;
+  /**
    * Static model catalog metadata from the plugin manifest. Used by the gateway
    * to seed model definitions into runtime config when a provider API key is
    * saved via the control UI (matching onboard behavior).
@@ -575,6 +581,7 @@ export function loadPluginManifest(
   const contracts = normalizeManifestContracts(raw.contracts);
   const configContracts = normalizeManifestConfigContracts(raw.configContracts);
   const channelConfigs = normalizeChannelConfigs(raw.channelConfigs);
+  const noChannelConfigSurface = raw.noChannelConfigSurface === true;
 
   let uiHints: Record<string, PluginConfigUiHint> | undefined;
   if (isRecord(raw.uiHints)) {
@@ -609,6 +616,7 @@ export function loadPluginManifest(
       contracts,
       configContracts,
       channelConfigs,
+      ...(noChannelConfigSurface ? { noChannelConfigSurface } : {}),
     },
     manifestPath,
   };

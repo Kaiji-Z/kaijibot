@@ -22,9 +22,17 @@ const KAIJIBOT_PACKAGE_ROOT =
     moduleUrl: import.meta.url,
   }) ?? fileURLToPath(new URL("../..", import.meta.url));
 
+// A bundled channel that has no runtime schema keeps having none for the life of the
+// process. Looking again would rebuild the plugin-sdk alias table only to re-read a
+// surface that has not changed.
+const channelsWithoutRuntimeSchema = new Set<string>();
+
 function getDirectChannelRuntimeSchema(channelId: string): ChannelConfigRuntimeSchema | undefined {
   if (!directChannelRuntimeSchemasCache) {
     directChannelRuntimeSchemasCache = new Map();
+  }
+  if (channelsWithoutRuntimeSchema.has(channelId)) {
+    return undefined;
   }
 
   const cached = directChannelRuntimeSchemasCache.get(channelId);
@@ -62,6 +70,7 @@ function getDirectChannelRuntimeSchema(channelId: string): ChannelConfigRuntimeS
     }
   }
 
+  channelsWithoutRuntimeSchema.add(channelId);
   return undefined;
 }
 

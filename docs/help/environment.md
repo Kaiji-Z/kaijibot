@@ -135,6 +135,17 @@ When set, `KAIJIBOT_HOME` replaces the system home directory (`$HOME` / `os.home
 
 `KAIJIBOT_HOME` can also be set to a tilde path (e.g. `~/svc`), which gets expanded using `$HOME` before use.
 
+## Config-read rollback switches
+
+Every command reads the config before it does anything else. Four optimizations make that read cheaper, and each has a switch that turns it back off. Leave the switches unset for the default; set one to `1` only to roll that optimization back.
+
+| Variable                                     | What `=1` brings back                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `KAIJIBOT_CHANNEL_DOCTOR_DECLARATION_LEGACY` | Loading every bundled channel plugin to collect its doctor, although the channel's entry states it.                 |
+| `KAIJIBOT_CHANNEL_CONFIG_SURFACE_LEGACY`     | Probing the public surface modules of a channel plugin that declares in its manifest that it has no config surface. |
+| `KAIJIBOT_CHANNEL_CONFIG_LOADER_LEGACY`      | Loading every channel config surface through the transpiling loader, where Node's own loader would do.              |
+| `KAIJIBOT_PLUGIN_LOADER_ALIAS_LEGACY`        | Handing the plugin loader's alias table to jiti unprepared, so jiti sorts it again for every module it loads.       |
+
 ## nvm users: web_fetch TLS failures
 
 If Node.js was installed via **nvm** (not the system package manager), the built-in `fetch()` uses

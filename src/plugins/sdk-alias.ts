@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTruthyEnvValue } from "../infra/env.js";
 import { resolveKaijiBotPackageRootSync } from "../infra/kaijibot-root.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 
@@ -427,6 +428,50 @@ export function resolvePluginRuntimeModulePath(
   return null;
 }
 
+// Kill switch for handing jiti an alias table that is already in jiti's key order. Set
+// KAIJIBOT_PLUGIN_LOADER_ALIAS_LEGACY=1 to pass the table through untouched, as before.
+export const PLUGIN_LOADER_ALIAS_LEGACY_ENV = "KAIJIBOT_PLUGIN_LOADER_ALIAS_LEGACY";
+
+// jiti takes the first alias key that prefixes a specifier, so it orders keys deepest
+// first. It repeats that for every loader it creates — one per transpiled module, each
+// ordering the whole table again — and skips it when the table carries this marker, which
+// is jiti's own notion of "already ordered".
+const JITI_NORMALIZED_ALIAS = Symbol.for("pathe:normalizedAlias");
+const orderedAliasTables = new WeakMap<Record<string, string>, Record<string, string>>();
+
+function isAliasTargetBehindKey(target: string, key: string): boolean {
+  if (!target.startsWith(key)) {
+    return false;
+  }
+  const next = target[key.length];
+  return next === undefined || next === "/" || next === "\\";
+}
+
+function orderAliasTableForJiti(aliasMap: Record<string, string>): Record<string, string> {
+  const ordered = orderedAliasTables.get(aliasMap);
+  if (ordered) {
+    return ordered;
+  }
+  const entries = Object.entries(aliasMap);
+  const keys = entries.map(([key]) => key);
+  // A target that sits behind another key is a chained alias, which jiti resolves while it
+  // orders the table. Such a table is left alone so that jiti still does.
+  const hasChainedAlias = entries.some(([, target]) =>
+    keys.some((key) => isAliasTargetBehindKey(target, key)),
+  );
+  const result = hasChainedAlias
+    ? aliasMap
+    : Object.defineProperty(
+        Object.fromEntries(
+          entries.toSorted(([left], [right]) => right.split("/").length - left.split("/").length),
+        ),
+        JITI_NORMALIZED_ALIAS,
+        { value: true, enumerable: false },
+      );
+  orderedAliasTables.set(aliasMap, result);
+  return result;
+}
+
 export function buildPluginLoaderJitiOptions(aliasMap: Record<string, string>) {
   return {
     interopDefault: true,
@@ -436,13 +481,15 @@ export function buildPluginLoaderJitiOptions(aliasMap: Record<string, string>) {
     extensions: [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".js", ".mjs", ".cjs", ".json"],
     ...(Object.keys(aliasMap).length > 0
       ? {
-          alias: aliasMap,
+          alias: isTruthyEnvValue(process.env[PLUGIN_LOADER_ALIAS_LEGACY_ENV])
+            ? aliasMap
+            : orderAliasTableForJiti(aliasMap),
         }
       : {}),
   };
 }
 
-function supportsNativeJitiRuntime(): boolean {
+export function supportsNativeJitiRuntime(): boolean {
   const versions = process.versions as { bun?: string };
   return typeof versions.bun !== "string" && process.platform !== "win32";
 }

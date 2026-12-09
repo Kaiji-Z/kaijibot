@@ -1,13 +1,14 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bundledDistPluginFile,
   bundledPluginFile,
   bundledPluginRoot,
 } from "../../test/helpers/bundled-plugin-paths.js";
-import { withEnv } from "../test-utils/env.js";
+import { captureEnv, withEnv } from "../test-utils/env.js";
 import {
   buildPluginLoaderAliasMap,
   createPluginLoaderJitiCacheKey,
@@ -15,6 +16,7 @@ import {
   isBundledPluginExtensionPath,
   listPluginSdkAliasCandidates,
   listPluginSdkExportedSubpaths,
+  PLUGIN_LOADER_ALIAS_LEGACY_ENV,
   normalizeJitiAliasTargetPath,
   resolvePluginLoaderJitiConfig,
   resolvePluginLoaderJitiTryNative,
@@ -41,6 +43,19 @@ async function getCreateJiti() {
 const fixtureTempDirs: string[] = [];
 const fixtureRoot = makeTrackedTempDir("kaijibot-sdk-alias-root", fixtureTempDirs);
 let tempDirIndex = 0;
+
+// The suite states the default table whatever the process was started with: a rollback switch
+// exported in the shell neither turns it red nor skips parts of it.
+let restoreAliasSwitch: ReturnType<typeof captureEnv> | undefined;
+
+beforeEach(() => {
+  restoreAliasSwitch = captureEnv([PLUGIN_LOADER_ALIAS_LEGACY_ENV]);
+  delete process.env[PLUGIN_LOADER_ALIAS_LEGACY_ENV];
+});
+
+afterEach(() => {
+  restoreAliasSwitch?.restore();
+});
 
 function makeTempDir() {
   const dir = path.join(fixtureRoot, `case-${tempDirIndex++}`);
@@ -644,6 +659,123 @@ describe("plugin sdk alias helpers", () => {
     expect(options.extensions).toContain(".js");
     expect(options.extensions).toContain(".ts");
     expect("alias" in options).toBe(false);
+  });
+
+  // jiti takes the first alias key that prefixes a specifier, so it orders keys deepest
+  // first. It repeats that ordering every time it creates a loader — one per transpiled
+  // module — unless the table carries its "already normalized" marker.
+  function makeAliasOrderFixture() {
+    const root = makeTempDir();
+    const files = {
+      "kaijibot/extension-api": path.join(root, "dist", "extensionAPI.js"),
+      "kaijibot/plugin-sdk": path.join(root, "dist", "root-alias.cjs"),
+      "kaijibot/plugin-sdk/core": path.join(root, "dist", "plugin-sdk", "core.js"),
+      "@kaijibot/plugin-sdk/core": path.join(root, "dist", "plugin-sdk", "core.js"),
+    } satisfies Record<string, string>;
+    for (const file of new Set(Object.values(files))) {
+      mkdirSafeDir(path.dirname(file));
+      fs.writeFileSync(file, "export {};\n");
+    }
+    return { files, corePath: files["kaijibot/plugin-sdk/core"] };
+  }
+
+  function settleResolve(loader: { resolve: (id: string) => string }, id: string) {
+    try {
+      return { resolved: loader.resolve(id) };
+    } catch (error) {
+      return { failed: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  it("hands jiti an alias table in jiti's own key order, marked as already normalized", () => {
+    const { files } = makeAliasOrderFixture();
+
+    const options = buildPluginLoaderJitiOptions(files);
+
+    expect(Object.keys(options.alias ?? {})).toEqual([
+      "kaijibot/plugin-sdk/core",
+      "@kaijibot/plugin-sdk/core",
+      "kaijibot/extension-api",
+      "kaijibot/plugin-sdk",
+    ]);
+    const byAlias = ([left]: [string, string], [right]: [string, string]) =>
+      left.localeCompare(right);
+    expect(Object.entries(options.alias ?? {}).toSorted(byAlias)).toEqual(
+      Object.entries(files).toSorted(byAlias),
+    );
+    expect((options.alias as Record<symbol, unknown>)[Symbol.for("pathe:normalizedAlias")]).toBe(
+      true,
+    );
+  });
+
+  it("resolves every alias through jiti exactly as jiti's own table ordering does", async () => {
+    const createJiti = await getCreateJiti();
+    const { files, corePath } = makeAliasOrderFixture();
+
+    const preparedLoader = createJiti(import.meta.url, buildPluginLoaderJitiOptions(files));
+    const rawLoader = createJiti(import.meta.url, {
+      interopDefault: true,
+      tryNative: false,
+      extensions: [".ts", ".js"],
+      alias: files,
+    });
+
+    // The key nested under another key must win over the key it extends.
+    expect(settleResolve(preparedLoader, "kaijibot/plugin-sdk/core")).toEqual({
+      resolved: corePath,
+    });
+    for (const id of [
+      "kaijibot/plugin-sdk/core",
+      "kaijibot/plugin-sdk/core/nested.ts",
+      "@kaijibot/plugin-sdk/core",
+      "kaijibot/plugin-sdk",
+      "kaijibot/plugin-sdkish",
+      "kaijibot/plugin-sdk/unknown",
+      "kaijibot/extension-api",
+    ]) {
+      expect(settleResolve(preparedLoader, id)).toEqual(settleResolve(rawLoader, id));
+    }
+  });
+
+  it("leaves a table with a chained alias for jiti to rewrite", async () => {
+    const createJiti = await getCreateJiti();
+    const aliasMap: Record<string, string> = {
+      "kaijibot/plugin-sdk/first": "kaijibot/plugin-sdk/second/deep",
+      "kaijibot/plugin-sdk/second": "/repo/dist/plugin-sdk/second.js",
+    };
+
+    const options = buildPluginLoaderJitiOptions(aliasMap);
+
+    expect(options.alias).toBe(aliasMap);
+
+    const prepared = createJiti(import.meta.url, options);
+    const raw = createJiti(import.meta.url, { ...options, alias: aliasMap });
+    expect(settleResolve(prepared, "kaijibot/plugin-sdk/first/x.ts")).toEqual(
+      settleResolve(raw, "kaijibot/plugin-sdk/first/x.ts"),
+    );
+  });
+
+  it("hands jiti the alias table untouched when the legacy switch is set", () => {
+    const { files } = makeAliasOrderFixture();
+
+    const options = withEnv({ [PLUGIN_LOADER_ALIAS_LEGACY_ENV]: "1" }, () =>
+      buildPluginLoaderJitiOptions(files),
+    );
+
+    expect(options.alias).toBe(files);
+  });
+
+  // The optimization above leans on a jiti internal. Should a jiti upgrade stop recognizing
+  // the marker, loading would silently get slow again while every behavioral test stays
+  // green — this one is what turns red then.
+  it("sets a marker the installed jiti still recognizes", () => {
+    const jitiPackageDir = path.dirname(
+      createRequire(import.meta.url).resolve("jiti/package.json"),
+    );
+
+    expect(fs.readFileSync(path.join(jitiPackageDir, "dist", "jiti.cjs"), "utf-8")).toContain(
+      "pathe:normalizedAlias",
+    );
   });
 
   it("uses transpiled Jiti loads for source TypeScript plugin entries", () => {

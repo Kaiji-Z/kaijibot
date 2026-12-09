@@ -153,6 +153,7 @@ Those belong in your plugin code and `package.json`.
 | `providerAuthChoices`               | No       | `object[]`                       | Cheap auth-choice metadata for onboarding pickers, preferred-provider resolution, and simple CLI flag wiring.                                                                                                |
 | `contracts`                         | No       | `object`                         | Static bundled capability snapshot for speech, realtime transcription, realtime voice, media-understanding, image-generation, music-generation, video-generation, web-fetch, web search, and tool ownership. |
 | `channelConfigs`                    | No       | `Record<string, object>`         | Manifest-owned channel config metadata merged into discovery and validation surfaces before runtime loads.                                                                                                   |
+| `noChannelConfigSurface`            | No       | `true`                           | Set when a plugin with channels has no channel config schema of its own. Config reads then load no config surface module for its channels instead of probing the plugin's public surfaces.                   |
 | `skills`                            | No       | `string[]`                       | Skill directories to load, relative to the plugin root.                                                                                                                                                      |
 | `name`                              | No       | `string`                         | Human-readable plugin name.                                                                                                                                                                                  |
 | `description`                       | No       | `string`                         | Short summary shown in plugin surfaces.                                                                                                                                                                      |
@@ -450,6 +451,12 @@ See [Configuration reference](/gateway/configuration) for the full `plugins.*` s
 - `channelEnvVars` is the cheap metadata path for shell-env fallback, setup
   prompts, and similar channel surfaces that should not boot plugin runtime
   just to inspect env names.
+- `noChannelConfigSurface` is for a channel plugin whose config KaijiBot validates on its
+  own, with no schema contributed by the plugin. A config read then loads no config surface
+  module for its channels. Without it, the read probes the plugin's public surfaces for a
+  schema, which for some plugins means loading the whole runtime. To probe anyway, set
+  `KAIJIBOT_CHANNEL_CONFIG_SURFACE_LEGACY=1` (see
+  [Environment variables](/help/environment#config-read-rollback-switches)).
 - `providerAuthChoices` is the cheap metadata path for auth-choice pickers,
   `--auth-choice` resolution, preferred-provider mapping, and simple onboarding
   CLI flag registration before provider runtime loads. For runtime wizard

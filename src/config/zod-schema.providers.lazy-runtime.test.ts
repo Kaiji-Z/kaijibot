@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importFreshModule } from "../../test/helpers/import-fresh.ts";
 import type { BundledPluginMetadata } from "../plugins/bundled-plugin-metadata.js";
 import type { PluginManifestChannelConfig } from "../plugins/manifest.js";
@@ -22,6 +22,13 @@ describe("ChannelsSchema bundled runtime loading", () => {
     vi.doMock("../plugins/bundled-channel-config-metadata.js", () => ({
       collectBundledChannelConfigs: (params: unknown) => collectBundledChannelConfigsMock(params),
     }));
+  });
+
+  // The lanes run without isolation locally. A mock left registered here is what a later file
+  // in the same worker gets when it first evaluates one of these modules.
+  afterEach(() => {
+    vi.doUnmock("../plugins/bundled-plugin-metadata.js");
+    vi.doUnmock("../plugins/bundled-channel-config-metadata.js");
   });
 
   it("skips bundled channel runtime discovery when only core channel keys are present", async () => {
@@ -117,6 +124,32 @@ describe("ChannelsSchema bundled runtime loading", () => {
         includeSyntheticChannelConfigs: false,
       }),
     ]);
+    expect(collectBundledChannelConfigsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not look up a bundled runtime surface again after it was found missing", async () => {
+    listBundledPluginMetadataMock.mockReturnValue([
+      {
+        dirName: "discord",
+        manifest: {
+          channels: ["discord"],
+        },
+      } as unknown as BundledPluginMetadata,
+    ]);
+    collectBundledChannelConfigsMock.mockReturnValue(undefined);
+
+    const runtime = await importFreshModule<typeof import("./zod-schema.providers.js")>(
+      import.meta.url,
+      "./zod-schema.providers.js?scope=channels-plugin-owned-missing-runtime",
+    );
+
+    expect(runtime.ChannelsSchema.parse({ discord: { keep: "first" } })).toEqual({
+      discord: { keep: "first" },
+    });
+    expect(runtime.ChannelsSchema.parse({ discord: { keep: "second" } })).toEqual({
+      discord: { keep: "second" },
+    });
+
     expect(collectBundledChannelConfigsMock).toHaveBeenCalledTimes(1);
   });
 });

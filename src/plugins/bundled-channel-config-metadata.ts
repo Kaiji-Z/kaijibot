@@ -3,6 +3,7 @@ import path from "node:path";
 import { createJiti } from "jiti";
 import { buildChannelConfigSchema } from "../channels/plugins/config-schema.js";
 import type { ChannelConfigRuntimeSchema } from "../channels/plugins/types.plugin.js";
+import { isTruthyEnvValue } from "../infra/env.js";
 import {
   normalizeBundledPluginStringList,
   trimBundledPluginString,
@@ -12,7 +13,12 @@ import type {
   PluginManifest,
   PluginManifestChannelConfig,
 } from "./manifest.js";
-import { buildPluginLoaderJitiOptions, resolvePluginLoaderJitiConfig } from "./sdk-alias.js";
+import {
+  buildPluginLoaderJitiOptions,
+  createPluginLoaderJitiCacheKey,
+  resolvePluginLoaderJitiConfig,
+  supportsNativeJitiRuntime,
+} from "./sdk-alias.js";
 import type { PluginConfigUiHint } from "./types.js";
 
 const PUBLIC_SURFACE_SOURCE_EXTENSIONS = [".ts", ".mts", ".js", ".mjs", ".cts", ".cjs"] as const;
@@ -70,13 +76,37 @@ function resolveConfigSchemaExport(imported: Record<string, unknown>): ChannelCo
   return null;
 }
 
+// Kill switch for loading channel config surfaces with Node first. Set
+// KAIJIBOT_CHANNEL_CONFIG_LOADER_LEGACY=1 to send every surface module through
+// jiti's transpiler again, as before.
+export const CHANNEL_CONFIG_LOADER_LEGACY_ENV = "KAIJIBOT_CHANNEL_CONFIG_LOADER_LEGACY";
+
+// Kill switch for trusting a manifest that says its plugin has no channel config surface. Set
+// KAIJIBOT_CHANNEL_CONFIG_SURFACE_LEGACY=1 to probe the plugin's surface modules again, as before.
+export const CHANNEL_CONFIG_SURFACE_LEGACY_ENV = "KAIJIBOT_CHANNEL_CONFIG_SURFACE_LEGACY";
+
+function probesSurfaceDespiteDeclaration(env: NodeJS.ProcessEnv): boolean {
+  return isTruthyEnvValue(env[CHANNEL_CONFIG_SURFACE_LEGACY_ENV]);
+}
+
+function prefersNativeChannelConfigLoader(env: NodeJS.ProcessEnv): boolean {
+  return supportsNativeJitiRuntime() && !isTruthyEnvValue(env[CHANNEL_CONFIG_LOADER_LEGACY_ENV]);
+}
+
 function getJiti(modulePath: string) {
-  const { tryNative, aliasMap, cacheKey } = resolvePluginLoaderJitiConfig({
+  const { tryNative: entryTryNative, aliasMap } = resolvePluginLoaderJitiConfig({
     modulePath,
     argv1: process.argv[1],
     moduleUrl: import.meta.url,
     preferBuiltDist: true,
   });
+  // A config surface is loaded only to read the schema it exports. Letting Node
+  // load the modules it can keeps them on the canonical module graph and spares
+  // jiti the transpiling of everything the entry imports, which for the WeChat
+  // entry is close to a thousand modules. An entry or dependency Node cannot
+  // load still goes through the transpiler.
+  const tryNative = entryTryNative || prefersNativeChannelConfigLoader(process.env);
+  const cacheKey = createPluginLoaderJitiCacheKey({ tryNative, aliasMap });
   const cached = jitiLoaders.get(cacheKey);
   if (cached) {
     return cached;
@@ -138,7 +168,14 @@ export function collectBundledChannelConfigs(params: {
     return Object.keys(existingChannelConfigs).length > 0 ? existingChannelConfigs : undefined;
   }
 
-  const surfaceModulePath = resolveChannelConfigSchemaModulePath(params.pluginDir);
+  // The manifest can state that there is no surface to find. Probing for one loads the plugin's
+  // public surface, which for a plugin that keeps its whole runtime there buys nothing.
+  const declaredEmpty =
+    params.manifest.noChannelConfigSurface === true &&
+    !probesSurfaceDespiteDeclaration(process.env);
+  const surfaceModulePath = declaredEmpty
+    ? undefined
+    : resolveChannelConfigSchemaModulePath(params.pluginDir);
   const surface = surfaceModulePath ? loadChannelConfigSurfaceModuleSync(surfaceModulePath) : null;
 
   for (const channelId of channelIds) {
