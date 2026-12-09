@@ -1,9 +1,16 @@
 import { spinner } from "@clack/prompts";
 import { formatDurationPrecise } from "../../infra/format-time/format-duration.ts";
+import { resolveUpdateTargetRisk } from "../../infra/update-check.js";
+import { PRIMARY_PACKAGE_NAME } from "../../infra/update-global.js";
+import {
+  detectInstallDirRenameFailure,
+  isWorkingDirectoryInsideOnDisk,
+} from "../../infra/update-install-dir-in-use.js";
 import type {
   UpdateRunResult,
   UpdateStepInfo,
   UpdateStepProgress,
+  UpdateStepResult,
 } from "../../infra/update-runner.js";
 import { defaultRuntime } from "../../runtime.js";
 import { normalizeLowercaseStringOrEmpty } from "../../shared/string-coerce.js";
@@ -39,7 +46,7 @@ function getStepLabel(step: UpdateStepInfo): string {
   return key ? t(key) : step.name;
 }
 
-export function inferUpdateFailureHints(result: UpdateRunResult): string[] {
+export async function inferUpdateFailureHints(result: UpdateRunResult): Promise<string[]> {
   if (result.status !== "error") {
     return [];
   }
@@ -64,7 +71,12 @@ export function inferUpdateFailureHints(result: UpdateRunResult): string[] {
   if (result.mode !== "npm") {
     return [];
   }
-  const failedStep = [...result.steps].toReversed().find((step) => step.exitCode !== 0);
+  const failedSteps = result.steps.filter((step) => step.exitCode !== 0);
+  // What an npm install failed of is in the install step's output. The run goes on after a
+  // failed install, and the verify and doctor steps that follow only report that it failed, so
+  // the step that failed last is not necessarily the one that says why.
+  const failedStep =
+    failedSteps.findLast((step) => step.name.startsWith("global update")) ?? failedSteps.at(-1);
   if (!failedStep) {
     return [];
   }
@@ -85,7 +97,119 @@ export function inferUpdateFailureHints(result: UpdateRunResult): string[] {
     hints.push(t("cli.update.hint.nativeDepExample"));
   }
 
+  if (failedStep.name.startsWith("global update")) {
+    hints.push(...(await inferInstallFolderInUseHints(result, failedStep)));
+  }
+
   return hints;
+}
+
+// npm's lines for this failure name neither the folder nor what holds it (measured 2026-12-09
+// on Windows 11); the rename and its error code do.
+async function inferInstallFolderInUseHints(
+  result: UpdateRunResult,
+  failedStep: UpdateStepResult,
+): Promise<string[]> {
+  const renameFailure = detectInstallDirRenameFailure({
+    stderr: failedStep.stderrTail ?? "",
+    packageName: PRIMARY_PACKAGE_NAME,
+  });
+  if (!renameFailure) {
+    return [];
+  }
+  const hints = [
+    t(
+      renameFailure.code === "EBUSY"
+        ? "cli.update.hint.installDirBusy"
+        : "cli.update.hint.installDirLocked",
+    ),
+  ];
+  const packageRoot = renameFailure.packageRoot ?? result.root ?? "";
+  if (await isWorkingDirectoryInsideOnDisk(failedStep.cwd, packageRoot)) {
+    hints.push(
+      t("cli.update.hint.installDirIsCwd", { cwd: failedStep.cwd }),
+      t("cli.update.hint.installDirOwnCwdAction"),
+    );
+  } else {
+    hints.push(t("cli.update.hint.installDirInUseAction"));
+  }
+  return hints;
+}
+
+/**
+ * Why a registry lookup came back without a version, in words. `lookupError` is what the
+ * lookup reports: the HTTP status, or what Node's fetch threw.
+ */
+export function describeRegistryLookupError(lookupError: string | null): string {
+  const error = lookupError?.trim();
+  if (!error) {
+    return "the version could not be looked up";
+  }
+  if (error === "HTTP 404") {
+    return "the registry has no such version";
+  }
+  const httpStatus = /^HTTP (\d+)$/.exec(error);
+  if (httpStatus) {
+    return `the registry answered HTTP ${httpStatus[1]}`;
+  }
+  if (/abort|timed? ?out/i.test(error)) {
+    return "the registry did not answer in time";
+  }
+  if (/json|unexpected (token|end)/i.test(error)) {
+    return "the registry did not send a package record";
+  }
+  return "the registry could not be reached";
+}
+
+export type UpdateTargetNotice =
+  | { kind: "none" }
+  | { kind: "downgrade"; prompt: string; nonInteractive: string[] }
+  | { kind: "unknown"; prompt: string; nonInteractive: string[]; note: string };
+
+/**
+ * What `update` says about the version it is about to install, from what the registry said.
+ * A known older version asks for confirmation, as it always did. An unknown one asks too, as
+ * it may be older — but as what it is: through v2026.12.9 the lookup gave the registry 3.5 s,
+ * it answered in 2-4 s on the operator's other computer (measured 2026-12-09), and `update`
+ * asked "Downgrading from 2026.12.7 to latest (unknown) can break configuration" there for an
+ * upgrade.
+ */
+export function resolveUpdateTargetNotice(params: {
+  currentVersion: string | null;
+  targetVersion: string | null;
+  /** What the user asked for, in the form the command shows it. */
+  targetSpec: string;
+  /** Why `targetVersion` is null, in the lookup's words. */
+  lookupError: string | null;
+}): UpdateTargetNotice {
+  const risk = resolveUpdateTargetRisk({
+    currentVersion: params.currentVersion,
+    targetVersion: params.targetVersion,
+  });
+  if (risk.targetUnknown) {
+    const reason = describeRegistryLookupError(params.lookupError);
+    const subject = `The version that ${params.targetSpec} installs`;
+    return {
+      kind: "unknown",
+      prompt: `${subject} could not be determined: ${reason}. It may be a downgrade. Install it anyway?`,
+      nonInteractive: [
+        "Confirmation required.",
+        `${subject} could not be determined (${reason}), so it may be a downgrade. Re-run in a TTY to confirm.`,
+      ],
+      note: `${subject} could not be determined (${reason}); a real run asks to confirm installing it.`,
+    };
+  }
+  if (risk.downgradeRisk && params.currentVersion && params.targetVersion) {
+    return {
+      kind: "downgrade",
+      prompt: `Downgrading from ${params.currentVersion} to ${params.targetVersion} can break configuration. Continue?`,
+      nonInteractive: [
+        "Downgrade confirmation required.",
+        "Downgrading can break configuration. Re-run in a TTY to confirm.",
+      ],
+    };
+  }
+  return { kind: "none" };
 }
 
 export type ProgressController = {
@@ -156,7 +280,10 @@ type PrintResultOptions = UpdateCommandOptions & {
   hideSteps?: boolean;
 };
 
-export function printResult(result: UpdateRunResult, opts: PrintResultOptions): void {
+export async function printResult(
+  result: UpdateRunResult,
+  opts: PrintResultOptions,
+): Promise<void> {
   if (opts.json) {
     defaultRuntime.writeJson(result);
     return;
@@ -204,7 +331,7 @@ export function printResult(result: UpdateRunResult, opts: PrintResultOptions): 
     }
   }
 
-  const hints = inferUpdateFailureHints(result);
+  const hints = await inferUpdateFailureHints(result);
   if (hints.length > 0) {
     defaultRuntime.log("");
     defaultRuntime.log(theme.heading(t("cli.update.result.recoveryHints")));

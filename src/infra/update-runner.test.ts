@@ -7,6 +7,8 @@ import { createSuiteTempRootTracker } from "../test-helpers/temp-dir.js";
 import { withEnvAsync } from "../test-utils/env.js";
 import { pathExists } from "../utils.js";
 import { resolveStableNodePath } from "./stable-node-path.js";
+import { isWorkingDirectoryInside } from "./update-install-dir-in-use.js";
+import { NPM_INSTALL_DIR_IN_USE_OUTPUT } from "./update-install-dir-in-use.test-helpers.js";
 import { runGatewayUpdate } from "./update-runner.js";
 
 type CommandResponse = { stdout?: string; stderr?: string; code?: number | null };
@@ -1147,6 +1149,130 @@ describe.skipIf(process.env.CI)("runGatewayUpdate", () => {
       "global update",
       "global update (omit optional)",
     ]);
+  });
+
+  // A global install replaces the package folder, and the manager's first step is to rename
+  // it. On Windows that rename fails while any process keeps the folder as its working
+  // directory (EBUSY, reproduced 2026-12-09), and with `cwd: pkgRoot` that process was the
+  // manager itself: every update started through the gateway failed there.
+  function createInstallCwdHarness(params: {
+    pkgRoot: string;
+    nodeModules: string;
+    baseInstall?: () => Promise<CommandResult>;
+    omitOptionalInstall?: () => Promise<CommandResult>;
+  }) {
+    const baseInstallKey = "npm i -g kaijibot@latest --no-fund --no-audit --loglevel=error";
+    const omitOptionalInstallKey =
+      "npm i -g kaijibot@latest --omit=optional --no-fund --no-audit --loglevel=error";
+    const installCwds: Array<string | undefined> = [];
+    const calls: string[] = [];
+    const runCommand = async (
+      argv: string[],
+      options?: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number },
+    ): Promise<CommandResult> => {
+      const key = argv.join(" ");
+      calls.push(key);
+      if (key === `git -C ${params.pkgRoot} rev-parse --show-toplevel`) {
+        return { stdout: "", stderr: "not a git repository", code: 128 };
+      }
+      if (key === "npm root -g") {
+        return { stdout: params.nodeModules, stderr: "", code: 0 };
+      }
+      if (key === "pnpm root -g") {
+        return { stdout: "", stderr: "", code: 1 };
+      }
+      if (key === baseInstallKey) {
+        installCwds.push(options?.cwd);
+        if (params.baseInstall) {
+          return await params.baseInstall();
+        }
+        await writeGlobalPackageVersion(params.pkgRoot);
+        return { stdout: "ok", stderr: "", code: 0 };
+      }
+      if (key === omitOptionalInstallKey) {
+        installCwds.push(options?.cwd);
+        return (
+          (await params.omitOptionalInstall?.()) ?? { stdout: "", stderr: "not found", code: 1 }
+        );
+      }
+      return { stdout: "", stderr: "", code: 0 };
+    };
+    return { calls, installCwds, runCommand };
+  }
+
+  it("runs the global npm install from outside the package folder it replaces", async () => {
+    const { nodeModules, pkgRoot } = await createGlobalPackageFixture(tempDir);
+    const { runCommand } = createInstallCwdHarness({ pkgRoot, nodeModules });
+
+    const result = await runWithCommand(runCommand, { cwd: pkgRoot });
+
+    expect(result.status).toBe("ok");
+    // The folder that owns the global node_modules: it exists whenever the package does.
+    expect(result.steps.map((step) => step.cwd)).toEqual([tempDir]);
+    expect(isWorkingDirectoryInside(result.steps[0]?.cwd ?? "", pkgRoot)).toBe(false);
+  });
+
+  it("keeps the working directory outside the package folder on the --omit=optional retry", async () => {
+    const { nodeModules, pkgRoot } = await createGlobalPackageFixture(tempDir);
+    const { installCwds, runCommand } = createInstallCwdHarness({
+      pkgRoot,
+      nodeModules,
+      baseInstall: async () => ({ stdout: "", stderr: "node-gyp failed", code: 1 }),
+      omitOptionalInstall: async () => {
+        await writeGlobalPackageVersion(pkgRoot);
+        return { stdout: "ok", stderr: "", code: 0 };
+      },
+    });
+
+    const result = await runWithCommand(runCommand, { cwd: pkgRoot });
+
+    expect(result.status).toBe("ok");
+    expect(installCwds).toEqual([tempDir, tempDir]);
+  });
+
+  it("does not retry with --omit=optional when the package folder could not be renamed", async () => {
+    const { nodeModules, pkgRoot } = await createGlobalPackageFixture(tempDir);
+    const { calls, runCommand } = createInstallCwdHarness({
+      pkgRoot,
+      nodeModules,
+      baseInstall: async () => ({ stdout: "", stderr: NPM_INSTALL_DIR_IN_USE_OUTPUT, code: 1 }),
+    });
+
+    const result = await runWithCommand(runCommand, { cwd: pkgRoot });
+
+    expect(result.status).toBe("error");
+    expect(result.reason).toBe("global update");
+    // The retry cannot get past the same rename; it would only add a second failed attempt.
+    expect(result.steps.map((step) => step.name)).toEqual(["global update"]);
+    expect(calls.some((call) => call.includes("--omit=optional"))).toBe(false);
+  });
+
+  it("lets KAIJIBOT_UPDATE_INSTALL_CWD pin the install working directory", async () => {
+    const { nodeModules, pkgRoot } = await createGlobalPackageFixture(tempDir);
+    const pinned = path.join(tempDir, "pinned-cwd");
+    await fs.mkdir(pinned);
+    const { runCommand } = createInstallCwdHarness({ pkgRoot, nodeModules });
+
+    const result = await withEnvAsync(
+      { KAIJIBOT_UPDATE_INSTALL_CWD: pinned },
+      async () => await runWithCommand(runCommand, { cwd: pkgRoot }),
+    );
+
+    expect(result.status).toBe("ok");
+    expect(result.steps[0]?.cwd).toBe(pinned);
+  });
+
+  it("ignores a KAIJIBOT_UPDATE_INSTALL_CWD that is not an absolute path", async () => {
+    const { nodeModules, pkgRoot } = await createGlobalPackageFixture(tempDir);
+    const { runCommand } = createInstallCwdHarness({ pkgRoot, nodeModules });
+
+    const result = await withEnvAsync(
+      { KAIJIBOT_UPDATE_INSTALL_CWD: "relative/folder" },
+      async () => await runWithCommand(runCommand, { cwd: pkgRoot }),
+    );
+
+    expect(result.status).toBe("ok");
+    expect(result.steps[0]?.cwd).toBe(tempDir);
   });
 
   it("fails global npm update when the installed version misses the requested correction", async () => {

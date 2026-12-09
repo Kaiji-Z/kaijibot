@@ -44,6 +44,17 @@ vi.mock("../infra/update-runner.js", () => ({
   runGatewayUpdate: vi.fn(),
 }));
 
+// The real helper, behind a mock the tests can read: where it runs relative to the npm install
+// is the point (measured 2026-12-09, Windows: npm cannot rename the package folder while this
+// command's working directory is inside it).
+vi.mock("../infra/update-install-dir-in-use.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../infra/update-install-dir-in-use.js")>();
+  return {
+    ...actual,
+    leavePackageFoldersForInstall: vi.fn(actual.leavePackageFoldersForInstall),
+  };
+});
+
 vi.mock("../infra/kaijibot-root.js", () => ({
   resolveKaijiBotPackageRoot: vi.fn(),
   resolveKaijiBotPackageRootSync: vi.fn(() => process.cwd()),
@@ -55,9 +66,8 @@ vi.mock("../config/config.js", () => ({
   resolveGatewayPort: vi.fn(() => 18789),
 }));
 
-vi.mock("../infra/update-check.js", () => ({
-  checkUpdateStatus: vi.fn(),
-  compareSemverStrings: vi.fn((left: string | null, right: string | null) => {
+vi.mock("../infra/update-check.js", () => {
+  const compareSemverStrings = vi.fn((left: string | null, right: string | null) => {
     const parse = (value: string | null) => {
       if (!value) {
         return null;
@@ -84,11 +94,27 @@ vi.mock("../infra/update-check.js", () => ({
       }
     }
     return 0;
-  }),
-  fetchNpmPackageTargetStatus: vi.fn(),
-  fetchNpmTagVersion: vi.fn(),
-  resolveNpmChannelTag: vi.fn(),
-}));
+  });
+  return {
+    checkUpdateStatus: vi.fn(),
+    compareSemverStrings,
+    // Goes through the comparison above, so the tests that swap in the real comparison
+    // (same-day re-releases) move this along with it.
+    resolveUpdateTargetRisk: (params: {
+      currentVersion: string | null;
+      targetVersion: string | null;
+    }) => ({
+      targetUnknown: params.currentVersion != null && params.targetVersion == null,
+      downgradeRisk:
+        params.currentVersion != null &&
+        params.targetVersion != null &&
+        (compareSemverStrings(params.currentVersion, params.targetVersion) ?? 0) > 0,
+    }),
+    fetchNpmPackageTargetStatus: vi.fn(),
+    fetchNpmTagVersion: vi.fn(),
+    resolveNpmChannelTag: vi.fn(),
+  };
+});
 
 vi.mock("../infra/runtime-guard.js", () => ({
   nodeVersionSatisfiesEngine,
@@ -241,6 +267,7 @@ const { compareSemverStrings: actualCompareSemverStrings } = await vi.importActu
   typeof import("../infra/update-check.js")
 >("../infra/update-check.js");
 const { runCommandWithTimeout } = await import("../process/exec.js");
+const { leavePackageFoldersForInstall } = await import("../infra/update-install-dir-in-use.js");
 const { runDaemonRestart, runDaemonInstall } = await import("./daemon-cli.js");
 const { doctorCommand } = await import("../commands/doctor.js");
 const { defaultRuntime } = await import("../runtime.js");
@@ -2079,6 +2106,174 @@ describe("update-cli", () => {
       expectNonInteractiveDowngradeOutcome({ shouldExit, shouldRunPackageUpdate });
     },
   );
+
+  // Measured 2026-12-09 on the operator's other Windows computer: registry.npmjs.org answered
+  // in 2-4 s, the version lookup gave it 3.5 s, and for what was an upgrade `update` printed
+  // "Downgrading from 2026.12.7 to latest (unknown) can break configuration. Continue?".
+  describe("a target version the registry did not name", () => {
+    const NPM_INSTALL_ARGV = [
+      "npm",
+      "i",
+      "-g",
+      "kaijibot@latest",
+      "--no-fund",
+      "--no-audit",
+      "--loglevel=error",
+    ];
+
+    const setupUnknownTarget = async () => {
+      const tempDir = createCaseDir("kaijibot-update-unknown-target");
+      setTty(false);
+      readPackageVersion.mockResolvedValue("2026.12.7");
+
+      mockPackageInstallStatus(tempDir);
+      vi.mocked(resolveNpmChannelTag).mockResolvedValue({
+        tag: "latest",
+        version: null,
+        error: "AbortError: This operation was aborted",
+      });
+      vi.mocked(defaultRuntime.error).mockClear();
+      vi.mocked(defaultRuntime.exit).mockClear();
+      return tempDir;
+    };
+
+    const collectErrors = () =>
+      vi
+        .mocked(defaultRuntime.error)
+        .mock.calls.map((call) => String(call[0]))
+        .join("\n");
+
+    it("refuses without --yes and says why, without calling it a downgrade", async () => {
+      await setupUnknownTarget();
+
+      await updateCommand({});
+
+      expect(collectErrors()).toContain(
+        "The version that kaijibot@latest installs could not be determined (the registry did not answer in time)",
+      );
+      expect(collectErrors()).not.toContain("Downgrading from");
+      expect(collectErrors()).not.toContain("Downgrade confirmation required.");
+      expect(defaultRuntime.exit).toHaveBeenCalledWith(1);
+      expect(runCommandWithTimeout).not.toHaveBeenCalledWith(NPM_INSTALL_ARGV, expect.any(Object));
+    });
+
+    it("asks in a TTY, and installs on yes", async () => {
+      await setupUnknownTarget();
+      setTty(true);
+      confirm.mockResolvedValueOnce(true);
+
+      await updateCommand({});
+
+      const prompts = confirm.mock.calls.map(([options]) => String(options.message));
+      expect(prompts.join("\n")).toContain(
+        "The version that kaijibot@latest installs could not be determined: the registry did not answer in time. It may be a downgrade. Install it anyway?",
+      );
+      expect(runCommandWithTimeout).toHaveBeenCalledWith(NPM_INSTALL_ARGV, expect.any(Object));
+    });
+
+    it("previews it in a dry run", async () => {
+      await setupUnknownTarget();
+      vi.mocked(defaultRuntime.writeJson).mockClear();
+
+      await updateCommand({ dryRun: true, json: true });
+
+      const preview = vi.mocked(defaultRuntime.writeJson).mock.calls.at(-1)?.[0] as {
+        targetVersion: string | null;
+        targetUnknown: boolean;
+        downgradeRisk: boolean;
+        notes: string[];
+      };
+      expect(preview.targetVersion).toBeNull();
+      expect(preview.targetUnknown).toBe(true);
+      expect(preview.downgradeRisk).toBe(false);
+      expect(preview.notes.join("\n")).toContain("the registry did not answer in time");
+    });
+  });
+
+  // npm installs from the registry its configuration names — a mirror, where the public one is
+  // slow — and the version lookup used to ask the public one regardless.
+  it("looks the target version up in the registry npm is configured with", async () => {
+    const tempDir = createCaseDir("kaijibot-update-registry");
+    mockPackageInstallStatus(tempDir);
+
+    await withEnvAsync({ npm_config_registry: "https://registry.npmmirror.com/" }, async () => {
+      await updateCommand({ yes: true });
+    });
+
+    expect(resolveNpmChannelTag).toHaveBeenCalledWith(
+      expect.objectContaining({ registry: "https://registry.npmmirror.com" }),
+    );
+    expect(fetchNpmPackageTargetStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ registry: "https://registry.npmmirror.com" }),
+    );
+  });
+
+  it("reads the registry from npm's user configuration", async () => {
+    const tempDir = createCaseDir("kaijibot-update-user-registry");
+    mockPackageInstallStatus(tempDir);
+    await fs.mkdir(tempDir, { recursive: true });
+    const userNpmrc = path.join(tempDir, "user.npmrc");
+    await fs.writeFile(userNpmrc, "registry=https://registry.npmmirror.com/\n");
+    try {
+      await withEnvAsync(
+        { npm_config_registry: undefined, NPM_CONFIG_USERCONFIG: userNpmrc },
+        async () => {
+          await updateCommand({ dryRun: true });
+        },
+      );
+
+      expect(resolveNpmChannelTag).toHaveBeenCalledWith(
+        expect.objectContaining({ registry: "https://registry.npmmirror.com" }),
+      );
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("asks the public registry again under KAIJIBOT_UPDATE_LOOKUP_LEGACY", async () => {
+    const tempDir = createCaseDir("kaijibot-update-legacy-lookup");
+    mockPackageInstallStatus(tempDir);
+
+    await withEnvAsync(
+      {
+        KAIJIBOT_UPDATE_LOOKUP_LEGACY: "1",
+        npm_config_registry: "https://registry.npmmirror.com/",
+      },
+      async () => {
+        await updateCommand({ dryRun: true });
+      },
+    );
+
+    expect(resolveNpmChannelTag).toHaveBeenCalledWith(
+      expect.objectContaining({ registry: "https://registry.npmjs.org" }),
+    );
+  });
+
+  // Measured 2026-12-09 (Windows 11): npm's first step renames the package folder, and that
+  // fails with EBUSY while any process has the folder as its working directory — this command
+  // included, when it was started there.
+  it("moves its own working directory out of the install folder before it runs npm", async () => {
+    const tempDir = createCaseDir("kaijibot-update-inside");
+    mockPackageInstallStatus(tempDir);
+    vi.mocked(leavePackageFoldersForInstall).mockClear();
+
+    await updateCommand({ yes: true });
+
+    const leave = vi.mocked(leavePackageFoldersForInstall);
+    expect(leave).toHaveBeenCalledWith({
+      cwd: process.cwd(),
+      packageRoots: [null, tempDir],
+      fallback: path.dirname(path.dirname(tempDir)),
+    });
+    const runCommand = vi.mocked(runCommandWithTimeout);
+    const npmInstall = runCommand.mock.calls.findIndex(
+      ([argv]) => Array.isArray(argv) && argv[0] === "npm" && argv[1] === "i",
+    );
+    expect(npmInstall).toBeGreaterThanOrEqual(0);
+    expect(leave.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      runCommand.mock.invocationCallOrder[npmInstall] ?? 0,
+    );
+  });
 
   it("updateWizardCommand offers dev checkout and forwards selections", async () => {
     const tempDir = createCaseDir("kaijibot-update-wizard");

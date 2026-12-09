@@ -41,11 +41,47 @@ kaijibot --update
 - `--yes`: skip confirmation prompts (for example downgrade confirmation)
 - `--force`: reinstall the package even when the installed version is already the latest.
 
-Note: downgrades require confirmation because older versions can break configuration.
+Note: downgrades require confirmation because older versions can break configuration. So does
+a target whose version the registry did not name: it may be older too (see below).
 
 For a package install (npm/pnpm/bun), when the registry's version is the one already
 installed, `kaijibot update` stops there instead of reinstalling, running doctor and
 restarting. Pass `--force` to reinstall anyway (`--force --dry-run` previews that).
+
+## Confirmation for package installs
+
+The target version is looked up in the registry npm itself is configured with (the
+`npm_config_registry` environment variable, then the `.npmrc` of the working directory, then
+the user's `~/.npmrc`), with up to 10 s for the answer. Two targets are confirmed before
+anything is installed:
+
+- a version older than the one installed: a downgrade, which can break configuration;
+- a target whose version the registry did not name, because the lookup timed out or the
+  registry has no such version. `update` says which of the two it is instead of reporting a
+  downgrade.
+
+`--yes` answers yes to both. Where there is no terminal to ask in, both stop with exit code 1.
+
+## An install folder that is in use (Windows)
+
+`npm i -g` replaces the install folder, and its first step is to rename the old one. Windows
+refuses that while any program has the folder open as its current directory; npm then ends
+with `EBUSY: resource busy or locked, rename '...\node_modules\kaijibot'`. The installed
+version is left as it was.
+
+`kaijibot update` moves its own working directory out of the folder before running npm. When
+another program holds it, the update still fails and its recovery hints say so: close the
+program that has the npm package folder (`%APPDATA%\npm\node_modules\kaijibot` by default)
+open — a terminal, an editor or an Explorer window that was started in it — and run
+`kaijibot update` again from another folder. Restarting the computer clears it too.
+
+## Environment variables
+
+- `KAIJIBOT_UPDATE_LOOKUP_LEGACY=1`: the version lookup as it was through v2026.12.9, which
+  asks the public registry only and gives it 3.5 s.
+- `KAIJIBOT_UPDATE_INSTALL_CWD=<absolute folder>`: where npm runs during an update the Gateway
+  started (from the Control UI or the agent's `gateway` tool). It is the folder that owns the
+  global `node_modules` by default, never the package folder itself.
 
 ## `update status`
 

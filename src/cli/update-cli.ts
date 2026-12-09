@@ -92,7 +92,7 @@ ${fmtExamples}
 ${theme.heading("Notes:")}
   - Switch channels with --channel stable|beta|dev
   - For global installs: auto-updates via detected package manager when possible (see docs/install/updating.md)
-  - Downgrades require confirmation (can break configuration)
+  - Downgrades require confirmation (can break configuration); so does a target whose version could not be looked up
   - Skips update if the working directory has uncommitted changes
 
 ${theme.muted("Docs:")} ${formatDocsLink("/cli/update", "gitee.com/kaiji1126/kaijibot/blob/main/docs/cli/update.md")}`;

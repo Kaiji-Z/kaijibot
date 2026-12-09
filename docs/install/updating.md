@@ -141,6 +141,7 @@ To return to latest: `git checkout main && git pull`.
 
 - Run `kaijibot doctor` again and read the output carefully.
 - For `kaijibot update --channel dev` on source checkouts, the updater auto-bootstraps `pnpm` when needed. If you see a pnpm/corepack bootstrap error, install `pnpm` manually (or re-enable `corepack`) and rerun the update.
+- `npm error code EBUSY ... rename '...\node_modules\kaijibot'` on Windows: a program has the install folder open as its current directory. The installed version is unchanged; see [update](/cli/update).
 - Check: [Troubleshooting](/gateway/troubleshooting)
 - Report issues: [github.com/Kaiji-Z/kaijibot/issues](https://github.com/Kaiji-Z/kaijibot/issues)
 

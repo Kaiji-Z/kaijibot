@@ -130,6 +130,12 @@ export const zhCN: TranslationMap = {
         eaccesExample: "示例: npm config set prefix ~/.local && npm i -g kaijibot@latest",
         nativeDepFailure: "检测到原生可选依赖构建失败。更新器会自动使用 --omit=optional 重试。",
         nativeDepExample: "如果仍然失败: npm i -g kaijibot@latest --omit=optional",
+        installDirBusy: "npm 无法替换安装目录：有程序正把它当作自己的当前目录。",
+        installDirLocked: "npm 无法替换安装目录：目录里的某个文件或子文件夹正被某个程序打开。",
+        installDirIsCwd: "本命令自己就在该目录里运行（工作目录：{cwd}）。",
+        installDirInUseAction:
+          "请关闭占用 npm 包目录的程序（打开着该目录的编辑器、终端或资源管理器窗口；重启电脑也能解除占用），然后重新运行更新。已安装的版本没有变化。",
+        installDirOwnCwdAction: "请换一个目录重新运行更新。已安装的版本没有变化。",
       },
       result: {
         heading: "更新结果:",

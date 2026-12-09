@@ -11,6 +11,7 @@ import {
   fetchNpmTagVersion,
   formatGitInstallLabel,
   resolveNpmChannelTag,
+  resolveUpdateTargetRisk,
 } from "./update-check.js";
 
 describe("compareSemverStrings", () => {
@@ -260,6 +261,94 @@ describe("checkUpdateStatus", () => {
           manager: "npm",
         },
       });
+    });
+  });
+});
+
+// Measured 2026-12-09 on the operator's other Windows computer: registry.npmjs.org answered in
+// 2-4 s there, the lookup gave it 3.5 s, the update read "latest (unknown)" and asked to confirm
+// a downgrade that was really an upgrade.
+describe("registry lookup", () => {
+  async function withStubbedFetch<T>(respond: (url: string) => Response, run: () => Promise<T>) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        return respond(url);
+      }),
+    );
+    try {
+      return await run();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it("fetches the target from the given registry", async () => {
+    const urls: string[] = [];
+    await withStubbedFetch(
+      (url) => {
+        urls.push(url);
+        return { ok: true, status: 200, json: async () => ({ version: "9.9.9" }) } as Response;
+      },
+      async () => {
+        await expect(
+          fetchNpmPackageTargetStatus({
+            target: "latest",
+            timeoutMs: 1000,
+            registry: "https://registry.npmmirror.com/",
+          }),
+        ).resolves.toMatchObject({ version: "9.9.9" });
+      },
+    );
+
+    expect(urls).toEqual(["https://registry.npmmirror.com/kaijibot/latest"]);
+  });
+
+  it("says why a channel tag has no version", async () => {
+    await withStubbedFetch(
+      () => ({ ok: false, status: 404, json: async () => ({}) }) as Response,
+      async () => {
+        await expect(
+          resolveNpmChannelTag({
+            channel: "stable",
+            timeoutMs: 1000,
+            registry: "https://registry.example.test",
+          }),
+        ).resolves.toEqual({ tag: "latest", version: null, error: "HTTP 404" });
+      },
+    );
+  });
+});
+
+describe("resolveUpdateTargetRisk", () => {
+  it("flags a known lower version as a downgrade", () => {
+    expect(resolveUpdateTargetRisk({ currentVersion: "2.0.0", targetVersion: "1.9.0" })).toEqual({
+      targetUnknown: false,
+      downgradeRisk: true,
+    });
+  });
+
+  it("never presents an unknown target as a downgrade", () => {
+    expect(resolveUpdateTargetRisk({ currentVersion: "2026.12.7", targetVersion: null })).toEqual({
+      targetUnknown: true,
+      downgradeRisk: false,
+    });
+  });
+
+  it("raises neither flag for a newer or the same version, or without a current version", () => {
+    expect(resolveUpdateTargetRisk({ currentVersion: "1.0.0", targetVersion: "1.0.1" })).toEqual({
+      targetUnknown: false,
+      downgradeRisk: false,
+    });
+    expect(resolveUpdateTargetRisk({ currentVersion: "1.0.0", targetVersion: "1.0.0" })).toEqual({
+      targetUnknown: false,
+      downgradeRisk: false,
+    });
+    expect(resolveUpdateTargetRisk({ currentVersion: null, targetVersion: null })).toEqual({
+      targetUnknown: false,
+      downgradeRisk: false,
     });
   });
 });

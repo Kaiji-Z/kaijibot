@@ -31,6 +31,10 @@ import {
   resolveGlobalInstallSpec,
 } from "./update-global.js";
 import {
+  detectInstallDirRenameFailure,
+  resolveGlobalInstallCwd,
+} from "./update-install-dir-in-use.js";
+import {
   managerInstallIgnoreScriptsArgs,
   managerInstallArgs,
   managerScriptArgs,
@@ -361,6 +365,15 @@ function shouldRetryWindowsInstallIgnoringScripts(manager: "pnpm" | "bun" | "npm
 
 function shouldPreferIgnoreScriptsForWindowsPreflight(manager: "pnpm" | "bun" | "npm"): boolean {
   return process.platform === "win32" && manager === "pnpm";
+}
+
+// A retry cannot get past a rename that failed because the folder is in use; it would only add
+// a second failed attempt before the user learns what to close.
+function isInstallFolderInUse(step: UpdateStepResult, packageName: string): boolean {
+  return (
+    step.exitCode !== 0 &&
+    detectInstallDirRenameFailure({ stderr: step.stderrTail ?? "", packageName }) !== null
+  );
 }
 
 function resolveWindowsBuildNodeOptions(baseOptions: string | undefined): string {
@@ -1124,11 +1137,14 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
       tag,
       env: globalInstallEnv,
     });
+    // Not in the package folder: npm's first step renames that, and on Windows it cannot while
+    // the manager itself runs there (EBUSY). Every update started through the gateway did.
+    const installCwd = resolveGlobalInstallCwd(pkgRoot);
     const updateStep = await runStep({
       runCommand,
       name: "global update",
       argv: globalInstallArgs(installTarget, spec),
-      cwd: pkgRoot,
+      cwd: installCwd,
       timeoutMs,
       env: globalInstallEnv,
       progress,
@@ -1138,14 +1154,14 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
     steps.push(updateStep);
 
     let finalStep = updateStep;
-    if (updateStep.exitCode !== 0) {
+    if (updateStep.exitCode !== 0 && !isInstallFolderInUse(updateStep, packageName)) {
       const fallbackArgv = globalInstallFallbackArgs(installTarget, spec);
       if (fallbackArgv) {
         const fallbackStep = await runStep({
           runCommand,
           name: "global update (omit optional)",
           argv: fallbackArgv,
-          cwd: pkgRoot,
+          cwd: installCwd,
           timeoutMs,
           env: globalInstallEnv,
           progress,

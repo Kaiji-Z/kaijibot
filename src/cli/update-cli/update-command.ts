@@ -21,6 +21,7 @@ import {
 import { tryResolveGatewayService } from "../../daemon/service.js";
 import { isWindowsServiceLegacyMode } from "../../daemon/windows-service-legacy.js";
 import { findVerifiedGatewayListenerPidsOnPortSync } from "../../infra/gateway-processes.js";
+import { resolveNpmInstallRegistry } from "../../infra/npm-registry-config.js";
 import { writeGatewayRestartHandoffSync } from "../../infra/restart-handoff.js";
 import { nodeVersionSatisfiesEngine } from "../../infra/runtime-guard.js";
 import {
@@ -29,12 +30,7 @@ import {
   DEFAULT_PACKAGE_CHANNEL,
   normalizeUpdateChannel,
 } from "../../infra/update-channels.js";
-import {
-  compareSemverStrings,
-  fetchNpmPackageTargetStatus,
-  resolveNpmChannelTag,
-  checkUpdateStatus,
-} from "../../infra/update-check.js";
+import { checkUpdateStatus, fetchNpmPackageTargetStatus } from "../../infra/update-check.js";
 import {
   collectInstalledGlobalPackageErrors,
   canResolveRegistryVersionForPackageTarget,
@@ -45,6 +41,10 @@ import {
   resolveGlobalInstallTarget,
   resolveGlobalInstallSpec,
 } from "../../infra/update-global.js";
+import {
+  leavePackageFoldersForInstall,
+  resolveGlobalInstallCwd,
+} from "../../infra/update-install-dir-in-use.js";
 import { runGatewayUpdate, type UpdateRunResult } from "../../infra/update-runner.js";
 import { holdWatchdogForRestart } from "../../infra/watchdog-guard.js";
 import { syncPluginsForUpdateChannel, updateNpmInstalledPlugins } from "../../plugins/update.js";
@@ -64,7 +64,7 @@ import {
   waitForGatewayListenersToLeavePort,
 } from "../daemon-cli/restart-health.js";
 import { t } from "../i18n/translate.js";
-import { createUpdateProgress, printResult } from "./progress.js";
+import { createUpdateProgress, printResult, type UpdateTargetNotice } from "./progress.js";
 import { prepareRestartScript, runRestartScript } from "./restart-helper.js";
 import { loadRestartPhaseModules } from "./restart-modules.js";
 import {
@@ -79,13 +79,13 @@ import {
   resolveGitInstallDir,
   resolveGlobalManager,
   resolveNodeRunner,
-  resolveTargetVersion,
   resolveUpdateRoot,
   runUpdateStep,
   tryWriteCompletionCache,
   type UpdateCommandOptions,
 } from "./shared.js";
 import { suppressDeprecations } from "./suppress-deprecations.js";
+import { resolvePackageUpdateTarget } from "./target.js";
 
 const CLI_NAME = resolveCliName();
 // `gateway install --force` is a child CLI run. Measured on a slow zh-CN Windows machine:
@@ -144,6 +144,7 @@ function tryResolveInvocationCwd(): string | undefined {
 async function resolvePackageRuntimePreflightError(params: {
   tag: string;
   timeoutMs?: number;
+  registry?: string;
 }): Promise<string | null> {
   if (!canResolveRegistryVersionForPackageTarget(params.tag)) {
     return null;
@@ -155,6 +156,7 @@ async function resolvePackageRuntimePreflightError(params: {
   const status = await fetchNpmPackageTargetStatus({
     target,
     timeoutMs: params.timeoutMs,
+    registry: params.registry,
   });
   if (status.error) {
     return null;
@@ -212,6 +214,8 @@ type UpdateDryRunPreview = {
   currentVersion: string | null;
   targetVersion: string | null;
   downgradeRisk: boolean;
+  /** The registry did not say which version the target is. */
+  targetUnknown: boolean;
   actions: string[];
   notes: string[];
 };
@@ -238,6 +242,10 @@ function printDryRunPreview(preview: UpdateDryRunPreview, jsonMode: boolean): vo
   }
   if (preview.downgradeRisk) {
     defaultRuntime.log(theme.warn("  Downgrade confirmation would be required in a real run."));
+  } else if (preview.targetUnknown) {
+    defaultRuntime.log(
+      theme.warn("  Target version unknown: a real run asks to confirm installing it."),
+    );
   }
 
   defaultRuntime.log("");
@@ -442,6 +450,19 @@ async function runPackageInstallUpdate(params: {
     });
   }
 
+  // npm's first step is to rename the package folder, and Windows refuses while this command's
+  // own working directory is inside it (EBUSY, measured 2026-12-09), so that is moved out first.
+  try {
+    await leavePackageFoldersForInstall({
+      cwd: tryResolveInvocationCwd(),
+      packageRoots: [pkgRoot, params.root],
+      fallback: resolveGlobalInstallCwd(pkgRoot ?? params.root),
+    });
+  } catch {
+    // Nothing moved: the install runs as it would have, and the hints after a failed one
+    // name the folder.
+  }
+
   const updateStep = await runUpdateStep({
     name: "global update",
     argv: globalInstallArgs(installTarget, installSpec),
@@ -543,7 +564,7 @@ async function runGitUpdate(params: {
       durationMs: Date.now() - params.startedAt,
     };
     params.stop();
-    printResult(result, { ...params.opts, hideSteps: params.showProgress });
+    await printResult(result, { ...params.opts, hideSteps: params.showProgress });
     defaultRuntime.exit(1);
     return result;
   }
@@ -947,38 +968,33 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
   const channel = requestedChannel ?? storedChannel ?? defaultChannel;
 
   const explicitTag = normalizeTag(opts.tag);
-  let tag = explicitTag ?? channelToNpmTag(channel);
-  let currentVersion: string | null = null;
-  let targetVersion: string | null = null;
-  let downgradeRisk = false;
-  let fallbackToLatest = false;
-  let packageInstallSpec: string | null = null;
-  let targetComparison: number | null = null;
-
-  if (updateInstallKind !== "git") {
-    currentVersion = switchToPackage ? null : await readPackageVersion(root);
-    if (explicitTag) {
-      targetVersion = await resolveTargetVersion(tag, timeoutMs);
-    } else {
-      targetVersion = await resolveNpmChannelTag({ channel, timeoutMs }).then((resolved) => {
-        tag = resolved.tag;
-        fallbackToLatest = channel === "beta" && resolved.tag === "latest";
-        return resolved.version;
-      });
-    }
-    targetComparison =
-      currentVersion && targetVersion ? compareSemverStrings(currentVersion, targetVersion) : null;
-    downgradeRisk =
-      canResolveRegistryVersionForPackageTarget(tag) &&
-      !fallbackToLatest &&
-      currentVersion != null &&
-      (targetVersion == null || (targetComparison != null && targetComparison > 0));
-    packageInstallSpec = resolveGlobalInstallSpec({
-      packageName: DEFAULT_PACKAGE_NAME,
-      tag,
-      env: process.env,
-    });
-  }
+  const channelTag = explicitTag ?? channelToNpmTag(channel);
+  // npm's registry, read from its configuration once per run: the target version is looked up
+  // there, and so is the Node version it requires.
+  let registryRequest: Promise<string> | null = null;
+  const resolveRegistry = (): Promise<string> => {
+    registryRequest ??= resolveNpmInstallRegistry({ cwd: invocationCwd, env: process.env });
+    return registryRequest;
+  };
+  const target =
+    updateInstallKind !== "git"
+      ? await resolvePackageUpdateTarget({
+          tag: channelTag,
+          explicitTag: explicitTag !== null,
+          channel,
+          switchToPackage,
+          root,
+          timeoutMs,
+          registry: await resolveRegistry(),
+        })
+      : null;
+  const tag = target?.tag ?? channelTag;
+  const currentVersion = target?.currentVersion ?? null;
+  const targetVersion = target?.targetVersion ?? null;
+  const fallbackToLatest = target?.fallbackToLatest ?? false;
+  const targetNotice: UpdateTargetNotice = target?.notice ?? { kind: "none" };
+  const downgradeRisk = targetNotice.kind === "downgrade";
+  const targetUnknown = targetNotice.kind === "unknown";
 
   // The channel target is the version already on disk. Reinstalling that build costs
   // minutes (measured: about 20 on a slow Windows host) and restarts a healthy gateway
@@ -1017,7 +1033,9 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     } else if (alreadyLatest) {
       actions.push("Skip reinstall: the installed version already matches the target");
     } else {
-      actions.push(`Run global package manager update with spec ${packageInstallSpec ?? tag}`);
+      actions.push(
+        `Run global package manager update with spec ${target?.packageInstallSpec ?? tag}`,
+      );
     }
     actions.push("Run plugin update sync after core update");
     actions.push(
@@ -1043,6 +1061,9 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     if (explicitTag && !canResolveRegistryVersionForPackageTarget(tag)) {
       notes.push("Non-registry package specs skip npm version lookup and downgrade previews.");
     }
+    if (targetNotice.kind === "unknown") {
+      notes.push(targetNotice.note);
+    }
 
     printDryRunPreview(
       {
@@ -1057,10 +1078,11 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
         requestedChannel,
         storedChannel,
         effectiveChannel: channel,
-        tag: packageInstallSpec ?? tag,
+        tag: target?.packageInstallSpec ?? tag,
         currentVersion,
         targetVersion,
         downgradeRisk,
+        targetUnknown,
         actions,
         notes,
       },
@@ -1069,22 +1091,17 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     return;
   }
 
-  if (downgradeRisk && !opts.yes) {
+  // A downgrade, or a target whose version the registry did not name: both may put an older
+  // build in place, so both are confirmed. `--yes` answers yes to both.
+  if (targetNotice.kind !== "none" && !opts.yes) {
     if (!process.stdin.isTTY || opts.json) {
-      defaultRuntime.error(
-        [
-          "Downgrade confirmation required.",
-          "Downgrading can break configuration. Re-run in a TTY to confirm.",
-        ].join("\n"),
-      );
+      defaultRuntime.error(targetNotice.nonInteractive.join("\n"));
       defaultRuntime.exit(1);
       return;
     }
 
-    const targetLabel = targetVersion ?? `${tag} (unknown)`;
-    const message = `Downgrading from ${currentVersion} to ${targetLabel} can break configuration. Continue?`;
     const ok = await confirm({
-      message: stylePromptMessage(message),
+      message: stylePromptMessage(targetNotice.prompt),
       initialValue: false,
     });
     if (isCancel(ok) || !ok) {
@@ -1106,6 +1123,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
     const runtimePreflightError = await resolvePackageRuntimePreflightError({
       tag,
       timeoutMs,
+      registry: await resolveRegistry(),
     });
     if (runtimePreflightError) {
       defaultRuntime.error(runtimePreflightError);
@@ -1193,7 +1211,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
       theme.success(`${CLI_NAME} is already up to date (${installedVersionMatchingTarget}).`),
     );
   } else {
-    printResult(result, { ...opts, hideSteps: showProgress });
+    await printResult(result, { ...opts, hideSteps: showProgress });
   }
 
   if (result.status === "error") {

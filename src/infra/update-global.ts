@@ -25,7 +25,7 @@ export type ResolvedGlobalInstallTarget = ResolvedGlobalInstallCommand & {
   packageRoot: string | null;
 };
 
-const PRIMARY_PACKAGE_NAME = "kaijibot";
+export const PRIMARY_PACKAGE_NAME = "kaijibot";
 const ALL_PACKAGE_NAMES = [PRIMARY_PACKAGE_NAME] as const;
 const GLOBAL_RENAME_PREFIX = ".";
 export const KAIJIBOT_MAIN_PACKAGE_SPEC = "github:kaijibot/kaijibot#main";

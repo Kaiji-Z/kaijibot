@@ -101,19 +101,22 @@ export function normalizeVersionTag(tag: string): string | null {
 
 export { readPackageName, readPackageVersion };
 
+// `error` is why `version` is null — no such tag, no answer in time — so it is only there
+// when there is one.
 export async function resolveTargetVersion(
   tag: string,
   timeoutMs?: number,
-): Promise<string | null> {
+  registry?: string,
+): Promise<{ version: string | null; error?: string }> {
   if (!canResolveRegistryVersionForPackageTarget(tag)) {
-    return null;
+    return { version: null };
   }
   const direct = normalizeVersionTag(tag);
   if (direct) {
-    return direct;
+    return { version: direct };
   }
-  const res = await fetchNpmTagVersion({ tag, timeoutMs });
-  return res.version ?? null;
+  const res = await fetchNpmTagVersion({ tag, timeoutMs, registry });
+  return res.error ? { version: res.version, error: res.error } : { version: res.version };
 }
 
 export async function isGitCheckout(root: string): Promise<boolean> {

@@ -146,6 +146,16 @@ export const en: TranslationMap = {
         nativeDepFailure:
           "Detected native optional dependency build failure. The updater retries with --omit=optional automatically.",
         nativeDepExample: "If it still fails: npm i -g kaijibot@latest --omit=optional",
+        installDirBusy:
+          "npm could not replace the install folder: a program has it open as its current directory.",
+        installDirLocked:
+          "npm could not replace the install folder: a file or a subfolder inside it is open in a program.",
+        installDirIsCwd:
+          "This command is itself running inside that folder (its working directory: {cwd}).",
+        installDirInUseAction:
+          "Close the program that has the npm package folder open (an editor, a terminal or a file explorer window on it; restarting the computer clears it too), then rerun the update. The installed version was not changed.",
+        installDirOwnCwdAction:
+          "Run the update again from another folder. The installed version was not changed.",
       },
       result: {
         heading: "Update Result:",

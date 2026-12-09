@@ -3,6 +3,11 @@ import path from "node:path";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { fetchWithTimeout } from "../utils/fetch-timeout.js";
 import { detectPackageManager as detectPackageManagerImpl } from "./detect-package-manager.js";
+import {
+  normalizeNpmRegistryUrl,
+  resolveNpmLookupTimeoutMs,
+  resolveNpmRegistry,
+} from "./npm-registry-config.js";
 import { compareComparableSemver, parseComparableSemver } from "./semver-compare.js";
 import { channelToNpmTag, type UpdateChannel } from "./update-channels.js";
 
@@ -294,8 +299,13 @@ export async function checkDepsStatus(params: {
 
 export async function fetchNpmLatestVersion(params?: {
   timeoutMs?: number;
+  registry?: string;
 }): Promise<RegistryStatus> {
-  const res = await fetchNpmTagVersion({ tag: "latest", timeoutMs: params?.timeoutMs });
+  const res = await fetchNpmTagVersion({
+    tag: "latest",
+    timeoutMs: params?.timeoutMs,
+    registry: params?.registry,
+  });
   return {
     latestVersion: res.version,
     error: res.error,
@@ -305,14 +315,19 @@ export async function fetchNpmLatestVersion(params?: {
 export async function fetchNpmPackageTargetStatus(params: {
   target: string;
   timeoutMs?: number;
+  /** Registry base URL; defaults to the one npm is configured with, when that is known. */
+  registry?: string;
 }): Promise<NpmPackageTargetStatus> {
-  const timeoutMs = params.timeoutMs ?? 3500;
+  const timeoutMs = resolveNpmLookupTimeoutMs(params.timeoutMs);
+  // The registry as the caller named it, without its trailing slash; npm's own when none is.
+  const registry =
+    (params.registry ? normalizeNpmRegistryUrl(params.registry) : null) ?? resolveNpmRegistry();
   const target = params.target;
   try {
     const res = await fetchWithTimeout(
-      `https://registry.npmjs.org/kaijibot/${encodeURIComponent(target)}`,
+      `${registry}/kaijibot/${encodeURIComponent(target)}`,
       {},
-      Math.max(250, timeoutMs),
+      timeoutMs,
     );
     if (!res.ok) {
       return { target, version: null, nodeEngine: null, error: `HTTP ${res.status}` };
@@ -332,10 +347,12 @@ export async function fetchNpmPackageTargetStatus(params: {
 export async function fetchNpmTagVersion(params: {
   tag: string;
   timeoutMs?: number;
+  registry?: string;
 }): Promise<NpmTagStatus> {
   const res = await fetchNpmPackageTargetStatus({
     target: params.tag,
     timeoutMs: params.timeoutMs,
+    registry: params.registry,
   });
   return {
     tag: params.tag,
@@ -347,16 +364,18 @@ export async function fetchNpmTagVersion(params: {
 export async function resolveNpmChannelTag(params: {
   channel: UpdateChannel;
   timeoutMs?: number;
-}): Promise<{ tag: string; version: string | null }> {
+  registry?: string;
+}): Promise<{ tag: string; version: string | null; error?: string }> {
   const channelTag = channelToNpmTag(params.channel);
-  const channelStatus = await fetchNpmTagVersion({ tag: channelTag, timeoutMs: params.timeoutMs });
+  const lookup = { timeoutMs: params.timeoutMs, registry: params.registry };
+  const channelStatus = await fetchNpmTagVersion({ tag: channelTag, ...lookup });
   if (params.channel !== "beta") {
-    return { tag: channelTag, version: channelStatus.version };
+    return withLookupError({ tag: channelTag, version: channelStatus.version }, channelStatus);
   }
 
-  const latestStatus = await fetchNpmTagVersion({ tag: "latest", timeoutMs: params.timeoutMs });
+  const latestStatus = await fetchNpmTagVersion({ tag: "latest", ...lookup });
   if (!latestStatus.version) {
-    return { tag: channelTag, version: channelStatus.version };
+    return withLookupError({ tag: channelTag, version: channelStatus.version }, channelStatus);
   }
   if (!channelStatus.version) {
     return { tag: "latest", version: latestStatus.version };
@@ -366,6 +385,44 @@ export async function resolveNpmChannelTag(params: {
     return { tag: "latest", version: latestStatus.version };
   }
   return { tag: channelTag, version: channelStatus.version };
+}
+
+// `error` is what tells a caller why `version` is null (no such tag, no answer in time), so it
+// is only present when there is one: the successful shape stays `{ tag, version }`.
+function withLookupError(
+  resolved: { tag: string; version: string | null },
+  status: NpmTagStatus,
+): { tag: string; version: string | null; error?: string } {
+  return status.error ? { ...resolved, error: status.error } : resolved;
+}
+
+export type UpdateTargetRisk = {
+  /** The registry did not say which version the target is. */
+  targetUnknown: boolean;
+  /** The target is a known version older than the current one. */
+  downgradeRisk: boolean;
+};
+
+/**
+ * What installing `targetVersion` over `currentVersion` needs confirmed. An unknown target is
+ * not a downgrade: `update` used to report it as one ("Downgrading from 2026.12.7 to latest
+ * (unknown) can break configuration", 2026-12-09, for what was an upgrade it could not name).
+ */
+export function resolveUpdateTargetRisk(params: {
+  currentVersion: string | null;
+  targetVersion: string | null;
+}): UpdateTargetRisk {
+  if (params.currentVersion == null) {
+    return { targetUnknown: false, downgradeRisk: false };
+  }
+  if (params.targetVersion == null) {
+    return { targetUnknown: true, downgradeRisk: false };
+  }
+  const comparison = compareSemverStrings(params.currentVersion, params.targetVersion);
+  return {
+    targetUnknown: false,
+    downgradeRisk: comparison != null && comparison > 0,
+  };
 }
 
 // KaijiBot numbers a second release of the same date with `-N`: 2026.12.6-1 came out after
