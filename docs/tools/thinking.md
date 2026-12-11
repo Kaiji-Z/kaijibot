@@ -17,6 +17,7 @@ title: "Thinking Levels"
   - high → “ultrathink” (max budget)
   - xhigh → “ultrathink+” (GPT-5.2 + Codex models, and Z.AI GLM-5.3 models)
   - adaptive → provider-managed adaptive reasoning budget (supported for Anthropic Claude 4.6 model family)
+  - auto → the deterministic per-turn tier router — see [Auto thinking levels](#auto-thinking-levels)
   - `x-high`, `x_high`, `extra-high`, `extra high`, and `extra_high` map to `xhigh`.
   - `highest`, `max` map to `high`.
 - Provider notes:
@@ -98,7 +99,35 @@ title: "Thinking Levels"
 - Picking another level writes the session override immediately via `sessions.patch`; it does not wait for the next send and it is not a one-shot `thinkingOnce` override.
 - The first option is always `Default (<resolved level>)`, where the resolved default comes from the active session model: `adaptive` for Claude 4.6 on Anthropic/Bedrock, `high` for Z.AI GLM-5.3 models, `low` for other reasoning-capable models, `off` otherwise.
 - The picker stays provider-aware:
-  - most providers show `off | minimal | low | medium | high | adaptive`
-  - Z.AI GLM-5.3 models show `off | minimal | low | medium | high | xhigh`
-  - other Z.AI models show binary `off | on`
+  - most providers show `auto | off | minimal | low | medium | high | adaptive`
+  - Z.AI GLM-5.3 models show `auto | off | minimal | low | medium | high | xhigh`
+  - other Z.AI models show `auto | off | on`
+  - `auto` is localized (`Auto` / `自动`) and sorts first.
+
+## Auto thinking levels
+
+- `auto` (per session or `agents.defaults.thinkingDefault: "auto"`) classifies each user turn into a
+  canonical tier — `low` (facts, chat, mechanical asks, confirmations), `medium` (substantive
+  single-file work, comparisons, 1–2 tool calls, deep behavior questions), `high` (multi-module
+  engineering, debugging campaigns, proofs, algorithms, security review) — with a deterministic,
+  zero-LLM router (`src/agent-engine/thinking-levels/router.ts`). Continuation turns ("继续",
+  "就这么办") inherit the previous turn's tier. The full task definitions live in
+  [docs/auto-thinking-levels.md](/auto-thinking-levels) §3.6.
+- The tier maps onto what the model accepts through its capability layer: runtime-learned 400
+  rejections (TTL) > the model's declared thinking map (zai GLM-5.3 family: tier low → `low`,
+  medium → `high`, high → `max` wire effort) > a conservative pass-through. A rejected level is
+  recorded with a 24h TTL and hidden until re-verified; retries snap to the nearest supported level.
+- The router only picks the **starting** tier. Two consecutive failing tool steps escalate the tier
+  for the next step — only up, at most twice per run, capped at the model's top level.
+- Gated by `agents.defaults.thinkingAuto.enabled` (default `false`). Flag off, `auto` resolves to
+  the legacy `adaptive` semantic and every request stays byte-identical to pre-change behavior.
+  Knobs: `escalationConsecutiveToolFailures` (2), `maxEscalationsPerRun` (2),
+  `rejectionTtlHours` (24), `decisionLogging` (true).
+- Visibility: `/status` shows `Think: auto → <last routed tier>`; the per-turn decision (tier,
+  level, signals, reason) lands in the session entry (`autoRouteTier` / `autoRoute` optional
+  fields) and the gateway verbose log (`[thinking-auto] ...`).
+- Probe the model's accepted levels with
+  `kaijibot thinking-levels refresh [--json] [--provider zai] [--model glm-5.3-flash] [--dry]`
+  — it records accepted vs proven-effective levels (a level counts as proven when the reply carries
+  reasoning tokens) and writes the override table atomically.
 - `/think:<level>` still works and updates the same stored session level, so chat directives and the picker stay in sync.

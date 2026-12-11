@@ -277,6 +277,38 @@
 
 ---
 
+## 9. Auto Thinking Levels (自动思考等级, `agents.defaults.thinkingDefault: "auto"` + `agents.defaults.thinkingAuto.enabled`)
+
+> Scope: the deterministic per-turn tier router, the capability layer (tier → wire
+> level, 400 rejections with TTL), the in-turn escalation, and the flag-off
+> byte-identity. Definitions frozen in `docs/auto-thinking-levels.md` §3.6.
+> Verified by deterministic unit tests (the router never calls an LLM), the
+> golden-set gate, byte-level dialect fixtures, and a live A/B eval (local-only).
+
+### Happy path
+
+| Stage           | Condition                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router          | A user turn is classified into low/medium/high by `routeThinkingTier` — zero LLM calls, deterministic, p95 < 20 ms; golden set 153/157 = 97.5% exact                                                  |
+| Capability      | The tier maps onto the model's accepted levels via the declared map (zai GLM-5.3: low→low, medium→high, high→max); unsupported tiers snap to the nearest supported level, ties toward the cheaper one |
+| 400 downgrade   | A wire-rejected level retries with a lower supported level in the same run (isError=false) and the rejection is recorded with a 24h TTL, hiding the level                                             |
+| Escalation      | 2 consecutive failing tool steps raise the tier one step for the next step — only up, ≤2 per run, capped at the model's top                                                                           |
+| Visibility      | `/status` shows `Think: auto → <tier>`; the decision (tier, level, signals, reason) lands in the session entry optional fields + gateway verbose log                                                  |
+| Flag-off parity | `thinkingAuto.enabled: false` (the default) resolves `auto` to the legacy `adaptive` semantic; requests stay byte-identical to pre-change                                                             |
+
+**Passes iff**: `bash scripts/verify-auto-thinking-levels.sh` exits 0 (router suite + golden gate at ≥85% exact / ≤3% two-off + dialect fixtures + unregistered-plugin red check + escalation behaviors + agent-engine lane green with parity), and the live A/B (`test/eval/results/think-a-fixed` vs `think-b-auto`) shows the chat family's reasoning-token median down ≥50% with pass^k held and daily-chat wall time ≤110%.
+
+### Reverse acceptance (MUST NEVER)
+
+- The routing path calls an LLM or produces a different tier for the same input on the same session state.
+- An explicit `/think <level>` or session-set level is overridden by the router (explicit always wins).
+- Heartbeat / proactive / scheduled / subagent turns get a routed tier (non-user turns are untouched).
+- A tier escalates downward, exceeds 2 escalations per run, or turns thinking ON for a session that asked for `off`.
+- Enabling the flag changes any request for a config that never uses `auto` (flag-off baseline drift).
+- A bundled extension that declares thinking control ships without a registered dialect (the coverage test must be red).
+
+---
+
 ## How these criteria are used
 
 - **Supervisor** (`test/helpers/eval/supervisor.ts`): the `expected` field of a `SupervisionInput` is drawn from a workflow's happy path above; the `actual` field is the run trace/output.

@@ -1,0 +1,187 @@
+# 自动思考等级（Auto Thinking Levels）调研报告
+
+> 状态：M1 交付。本文回答三个问题，为 `agents.defaults.thinkingDefault: "auto"` 的实现提供依据：
+>
+> 1. 主流 agent / 聊天产品如何选择和切换思考强度（§2，10 个产品小节）；
+> 2. 什么任务该用哪一档（§3，厂商指南 + 实证研究），据此冻结本项目「低 / 中 / 高」三档定义（§3.6）；
+> 3. 本仓库内置 LLM 插件的思考参数方言表（§4），以及由此得出的设计取舍（§5）。
+>
+> 每条结论带出处链接；本项目实测结论标注「本项目实测」并给出验证命令或文件位置。
+
+## 1. 术语与范围
+
+- **思考强度档位（thinking level / reasoning effort）**：控制推理模型在产出最终答案前花多少 token 做思维链的请求参数。各厂商字段名与取值不同（见 §4 方言表）。
+- **本项目规范档位**：`low` / `medium` / `high` 三档（对应 §3.6 的任务定义）。规范档位是 KaijiBot 内部语言，发送前由 provider 方言映射为该模型支持的档位。
+- **auto**：`thinkingDefault` 的新取值。设为 auto 时，每个用户回合由确定性路由器（零 LLM 调用）判定起始档位；回合内受挫时只升不降（M4）。显式 `/think <档位>` 与用户设置过的会话档位永远优先。
+- **方言（dialect）**：某 provider 把「思考开关 + 强度」表达成什么线上字段、什么取值、什么默认档、能不能关。方言由 provider 插件声明（M2）。
+
+## 2. 产品调研：思考强度的选择与切换（10 个产品）
+
+### 2.1 OpenAI API（Responses / Chat Completions）
+
+- 字段：`reasoning.effort`（Responses）/ `reasoning_effort`（Chat Completions）。取值 `none | minimal | low | medium | high | xhigh | max`，**按模型支持子集过滤**，默认值因模型而异（gpt-5.5 默认 `medium`）。
+- **档位与场景的官方对照表**（2026-12 本项目实测抓取自 [developers.openai.com/api/docs/guides/reasoning](https://developers.openai.com/api/docs/guides/reasoning)）：`low`＝低延迟 + 工具/规划/搜索 + 成本敏感（数据分析、草稿、实现型编程、客服聊天）；`medium`＝多数工作负载默认，规划/复杂推理/判断（智能体编程、研究、表格与演示）；`high`＝高难度推理、复杂调试、深入规划、高价值低时延容忍任务；`xhigh`＝深度研究、异步工作流、长智能体任务；`max`＝最复杂任务。
+- **不支持档位 → HTTP 400**：官方文档明示「GPT-6 Astra 不支持 none……设为 none 会返回 HTTP 400」「GPT-6.1 Sol 不支持 none 或 minimal」。即"请求了模型不支持的档位会被接口拒绝"是 OpenAI 现行公开行为（出处同上）。
+- 模型自身在档位内自适应：「在不同强度下，模型也会根据任务难度调整推理过程」（出处同上）。另有 `reasoning.mode: standard | pro` 与档位正交（出处同上）。
+- 早期版本（o3/GPT-5 时代）档位只有 `low|medium|high`，默认 `medium`，官方建议「low 偏向速度与经济 token，high 偏向更完整推理」：[platform.openai.com/docs/guides/reasoning](https://platform.openai.com/docs/guides/reasoning)。
+
+### 2.2 OpenAI ChatGPT（聊天入口）
+
+- GPT-5.1（2025-11）：**Instant 首次内置自适应推理（adaptive reasoning）**——模型自行决定"是否先思考再回答"；**Thinking 按"问题难度"动态分配思考时间**，官方实测"最快任务比上一代快约 2 倍、最慢任务约慢 1 倍"（[openai.com/index/gpt-5-1](https://openai.com/index/gpt-5-1/)，本项目实测抓取）。
+- 聊天 UI 层以模型/模式选择代替档位旋钮（Instant / Thinking / Pro），用户不手调 effort 数值——**产品侧把"每回合选档"做成了模型/系统默认行为**，这正是本项目 auto 模式要复刻的体验。
+
+### 2.3 Anthropic API（Claude）
+
+- 字段：`thinking: { type: "enabled", budget_tokens: N }`（连续预算，1024 起）。**官方预算指南**：「从最小预算起步、逐步上调找最优区间；复杂任务从 16k+ 起步；>32k 建议 batch」；任务选择建议「用于特别复杂、受益于分步推理的任务：数学、编程、分析」（[docs.claude.com/en/docs/build-with-claude/extended-thinking](https://docs.claude.com/en/docs/build-with-claude/extended-thinking)，本项目实测抓取）。
+- Anthropic API 上**没有离散档位**（是预算制）；但 Opus 4.5 起部分模型在部分端点暴露 effort 语义。**对不支持档位的模型，客户端选择"向下吸附到最近支持档"**——Claude Code 官方规则：「If you set a level the active model does not support, Claude Code falls back to the highest supported level at or below the one you set（例如 xhigh 在 Opus 4.6 上按 high 跑）」（[code.claude.com/docs/en/model-config](https://code.claude.com/docs/en/model-config)，本项目实测抓取）。
+- 思考开关中途切换的限制：同一 assistant 回合（含工具循环）内不能切换思考开/关，否则 400「Expected `thinking` or `redacted_thinking`…」——**回合内升档必须注意该方言的回合一致性**（出处同上）。
+
+### 2.4 Claude Code（agent CLI，Anthropic）
+
+- 解析顺序（官方文档，出处同上）：环境变量 `CLAUDE_CODE_EFFORT_LEVEL` → 会话内 `/effort` 或 `/model` 选择 → 启动参数 `--effort` → 设置文件（模型级 / 全局 `effortLevel`）→ 模型默认档。
+- 档位表（2026-12 抓取）：Fable/Opus 5.5/Sonnet 5.5/Haiku 5.5/Opus 5/Opus 4.8/4.7 支持 `low|medium|high|xhigh|max`；Opus 4.6/Sonnet 4.6 支持 `low|medium|high|max`；默认档多数 `medium`，Opus 4.7 默认 `xhigh`。
+- **「设置文件档位 → 会话档位 → 默认档」的优先级链与「不支持的档位向下吸附」是本项目 M2/M3 的直接参照**。另有组织级 effort 上限（Organization effort limits）。
+- 模型混搭范例：`opusplan`＝规划阶段用 Opus、执行阶段用 Sonnet（出处同上）。Zhipu 官方推荐工作流也复用此模式（GLM-5.4 规划 + GLM-5.3-Flash 执行）：[docs.bigmodel.cn/cn/coding-plan/learning-resources/flash-and-glm-5-4.md](https://docs.bigmodel.cn/cn/coding-plan/learning-resources/flash-and-glm-5-4.md)。
+
+### 2.5 Google Gemini（API）
+
+- 字段：`thinking_level`（Gemini 3 起，取代 `thinking_budget`），取值 `minimal | low | medium | high | xhigh`，**每模型支持子集与默认档不同**（如 gemini-3-pro 仅 `low|high`；3.5-flash-lite 默认 `minimal`；4-neon/hydrogen 默认 `high` 且支持 `xhigh`）（[aistudio.google.com/docs/thinking](https://aistudio.google.com/docs/thinking)，[ai.google.dev/gemini-api/docs/gemini-3](https://ai.google.dev/gemini-api/docs/gemini-3)，本项目实测抓取）。
+- **模型默认即动态思考**：「Gemini models engage in dynamic thinking by default, automatically adjusting the amount of reasoning effort based on the complexity of the request」——`thinking_level` 是上限调校而非开关（出处同上）。
+- **官方分档指南**（本项目逐字抓取）：`low`＝成本/时延敏感（fast chat、高吞吐），"Still capable on agentic tasks"；`medium`＝交互式编程、实时 UI 原型、时延敏感工具调用；`high`＝推荐默认（复杂编程、智能体执行、工具调用、多模态知识工作）；`xhigh`＝「留给 high 不够的硬多步问题」；`minimal`≈近关。
+- **过度思考警告**：「Using xhigh … can cause overthinking or exhaust max_output_tokens on simpler prompts such as text or JSON extraction」+ 方法论「在所有档位上跑评测，选满足需求的最低档」（出处同上）。
+
+### 2.6 xAI Grok
+
+- 字段：`reasoning_effort`，取值 `none | low | medium | high | xhigh`，**按模型可用**：默认档 grok-4.7/4.6/4.5＝`high`、grok-4.3＝`low`；只有 grok-4.3 接受 `none`，**其余模型收到 `none` 返回 400**；xhigh 仅 4.6+，4.5 收到 xhigh 按 high 处理（[docs.grok.com/developers/model-capabilities/text/reasoning](https://docs.grok.com/developers/model-capabilities/text/reasoning)，由 docs.x.ai 重定向，本项目实测抓取）。
+- **官方分档指南**（逐字抓取）：`low`＝时延敏感的智能体调用与简单工具调用；`medium`＝复杂数据分析、长上下文推理；`high`＝极难问题、复杂数学、多步逻辑、竞赛级任务；`xhigh`＝最难问题、答案质量优先于响应时间。
+
+### 2.7 智谱 GLM（Z.ai / bigmodel，本项目默认 provider）
+
+- 字段：`thinking.type: enabled|disabled` + `reasoning_effort: max|xhigh|high|medium|low|minimal|none`。**模型分代差异极大**（全部抓取自官方文档，2026-12）：
+  - `glm-5.4` / `glm-5.3` / `glm-5.3-flash(x)`：**强制思考**，`thinking.type` 仅支持 `enabled`；`reasoning_effort` 仅支持 `low | high | max`（默认 `max`），**其余输入报错**（[glm-5.3](https://docs.bigmodel.cn/cn/guide/models/text/glm-5.3.md)、[glm-5.4](https://docs.bigmodel.cn/cn/guide/models/glm-5.4.md)、[glm-5.3-flash](https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash.md)、[深度思考](https://docs.bigmodel.cn/cn/guide/capabilities/thinking.md)）。
+  - `glm-5.2`：全 7 档支持，默认 `max`；`none|minimal`＝放弃思考；`low|medium` 映射为 `high`；`xhigh` 映射为 `max`（[深度思考](https://docs.bigmodel.cn/cn/guide/capabilities/thinking.md)、[对话补全 API](https://docs.bigmodel.cn/api-reference/%E6%A8%A1%E5%9E%8B-api/%E5%AF%B9%E8%AF%9D%E8%A1%A5%E5%85%A8)）。
+  - `glm-5.1` / `glm-5` / `glm-5-turbo` / `glm-4.6`：`thinking.type: enabled` 时**模型自动判断是否思考**（原生自适应，非强制）；无 reasoning_effort（仅 5.2+ 支持）（[思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking-mode.md)）。
+  - `glm-4.7` / `glm-4.5`：强制思考；`disabled` 可关；4.7 引入轮级思考（每轮独立开关）（出处同上）。
+  - `glm-4.5(x/air/flash)`：动态思考（enabled 时模型自判），`disabled` 可关（[glm-4.5](https://docs.bigmodel.cn/cn/guide/models/text/glm-4.5.md)、[glm-4.5-flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash.md)）。
+- **官方最佳实践**（[深度思考](https://docs.bigmodel.cn/cn/guide/capabilities/thinking.md)）：推荐启用＝复杂问题分析、多步推理、技术方案设计、策略规划决策、学术研究、创意写作；**可禁用＝简单事实查询、基础翻译、简单分类判断、快速问答**。
+- Coding Plan 端点另有映射：5.4/5.3 系 `none|minimal|low→low`，`medium|high→high`，`xhigh|max→max`（出处同上）。
+- 本项目实测（记忆 + 代码）：KaijiBot 早在 2026-11 发现 glm-5.3 拒绝 `thinking: disabled`（400/1210），修复于 `8db7d667a9`（见仓库记忆 zai-glm53-always-thinking）——**方言拒绝是本仓库已经踩过的坑**。
+
+### 2.8 DeepSeek
+
+- 字段（OpenAI 格式）：`thinking: { type: enabled|disabled }`（默认 enabled，默认 effort=high）+ `reasoning_effort: low|high|max`；Anthropic 格式用 `reasoning.effort: none|low|high|max`（none 关思考）；Responses 格式用 `output_config.effort`。**请求档→实际档映射表**：`minimal→low`、`low→low`、`medium→high`、`high→high`、`xhigh→high`、`max→max`、`ultra→max`（[api-docs.deepseek.com/guides/thinking_mode](https://api-docs.deepseek.com/guides/thinking_mode/)，本项目实测抓取）。
+- 思考模式不支持 temperature/presence/frequency penalty（传入不报错但无效）——**"静默忽略"型方言，与 400 型相反**（出处同上）。
+- 模型定价页：deepseek-flash 同时支持非思考与思考（默认思考）模式（[api-docs.deepseek.com/quick_start/pricing](https://api-docs.deepseek.com/quick_start/pricing/)）。
+
+### 2.9 Moonshot Kimi
+
+- `kimi-k3.1-pro` / `kimi-k3`：**始终思考**，不支持 `thinking` 参数；顶层 `reasoning_effort: low | high | max`（默认 `max`）；从 K2.x 迁移需移除 thinking 配置改用顶层 reasoning_effort（[platform.kimi.ai/docs/guide/use-reasoning-effort](https://platform.kimi.ai/docs/guide/use-reasoning-effort)、[use-thinking-models](https://platform.kimi.ai/docs/guide/use-thinking-models)，本项目实测抓取）。
+- Preserved Thinking 恒开：多轮/工具调用必须原样回传完整 assistant 消息（含 reasoning_content）（出处同上）。
+
+### 2.10 Qwen（Qwen3 系列）
+
+- 混合思考模式：`enable_thinking`（chat template / API 参数，默认 True）切换思考/非思考；`thinking_budget`（1280–38912，非思考模式下建议 ≤819）控制思考长度；官方展示"性能随推理预算平滑可扩展"的曲线，据此按任务配预算（[qwenlm.github.io/blog/qwen3](https://qwenlm.github.io/blog/qwen3/)（英文原版）、[qwen.ai/blog?id=qwen3](https://qwen.ai/blog?id=qwen3)（现行页面，本项目实测抓取））。
+- Qwen Chat 网页把同一能力做成「思考 / 即时」两模式开关——聊天入口的用户模型是二元的，细档位只暴露给 API。
+
+### 2.11 跨产品共性（设计输入）
+
+1. **没有产品让用户每回合手填 effort 数值**：要么做成模型选择（ChatGPT / Claude Code 别名），要么模型侧自适应（Gemini / GLM-4.6 动态思考 / GPT-5.1 Instant），要么会话级开关（Qwen Chat）。"auto" 是聊天产品的主流默认。
+2. **档位梯与默认档因模型而异且随版本漂移**：同一 `xhigh` 在 Grok 4.5 降级为 high、在 GLM-5.4 报错、在 DeepSeek 映射为 high。**不存在跨厂商统一梯**——必须按模型声明方言并做吸附。
+3. **"请求不支持的档位"有三类后果**：HTTP 400（OpenAI none / GLM-5.3 非 low-high-max / Grok none）、静默映射（DeepSeek 表 / GLM-5.2 表 / Coding Plan 表）、向下吸附（Claude Code 客户端行为）。本仓库必须把前两类变成第三类（客户端吸附 + TTL 学习）。
+4. **客户段负责吸附是既有先例**：Claude Code 的 fallback 规则就是"客户端把不可表达档位吸附到最近支持档"，不是让请求失败。
+
+## 3. 什么任务该用哪一档：厂商指南 + 实证研究
+
+### 3.1 厂商指南汇总（按档位归并）
+
+| 档位                        | 应该用                                                        | 不值得用                                                  | 出处                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 低（≈none/minimal/low）     | 简单事实问答、基础翻译、分类、快速问答、格式改写、轻量工具轮  | 复杂规划、多约束推理、调试（GLM 明确列为"推荐启用"）      | OpenAI effort 表（low 行）；GLM 最佳实践"可禁用场景"；Grok low 行；Gemini low 行                                                             |
+| 中（≈medium/high 的中间档） | 交互式编程、时延敏感工具调用、数据分析、草稿、常规多步流程    | 需要深度推理与坚持性的难题（收益递减点）                  | OpenAI medium 行（默认档）；Gemini medium 行；Grok medium 行；Claude Code 默认 medium                                                        |
+| 高（≈high/max/xhigh）       | 复杂调试、架构/方案设计、竞赛级数学、安全审查、长程智能体任务 | 简单抽取/JSON 类任务（过度思考 + 撑爆 max_output_tokens） | OpenAI high/xhigh 行；Grok high/xhigh 行；Gemini xhigh 行 + overthinking 警告；GLM "Coding 复杂任务建议 max"；Anthropic "复杂任务 16k+ 起步" |
+
+### 3.2 实证研究
+
+- **s1: Simple test-time scaling**（Muennighoff et al., 2025）：测试时算力与性能呈平滑可扩展关系，且可用"预算强制"显式控制——证明档位是一个真实的、可编程的自由度（[arxiv.org/abs/2501.19393](https://arxiv.org/abs/2501.19393)，本项目实测抓取摘要）。
+- **Scaling LLM Test-Time Compute Optimally**（Snell et al., 2024）：最优测试时算力分配**按提示难度变化**——简单题多算力是浪费，难题需要更多；固定档位次优，应按题分档（[arxiv.org/abs/2408.03314](https://arxiv.org/abs/2408.03314)，实测抓取摘要）。
+- **The Illusion of Thinking**（Shojaee et al./Apple, 2025）：推理模型在低复杂度任务上"开了思维链反而不如直答"，在极复杂任务上思考崩溃； Thinking 用量与任务复杂度呈非单调关系（[arxiv.org/abs/2506.06941](https://arxiv.org/abs/2506.06941)，实测抓取摘要）。
+- 三篇一致支持：**按回合难度选档（而不是全局固定档）在质量-成本曲线上占优**；厂商侧已把它产品化（§2.11.1）。
+
+### 3.3 已知反例与约束（写进设计的风险）
+
+- 升档不总是救急：Illusion of Thinking 显示复杂度超阈值后更多思考反而退化；所以 M4 升档上限 2 次、且受挫优先怀疑工具/上下文而非只堆思考。
+- 思考参数变化会打断 prompt 缓存（Anthropic：enabled/disabled 或预算变化 invalidate 消息缓存断点；GLM clear_thinking 默认值影响缓存命中）——**同一回合内档位应保持不变（M4 只在"下一步请求"升档，不重放当前请求）**。
+- Claude/Anthropic 方言：回合中不能切换思考开关（§2.3）。
+
+### 3.4 本项目实测补充
+
+- glm-5.3-flash 对 `thinking: disabled` 返回 400/1210（2026-11 实测，修复 commit `8db7d667a9`；GLM 文档现已明示该模型强制思考）。
+- glm-5.x 全系"thinking 开启时 `max_tokens` 计入推理 token，`max_completion_tokens` 不计入"（2026-12 实测，仓库记忆 zai-glm53-always-thinking）——升档会挤占 max_tokens 预算，实现时需保留 headroom。
+- 生产模型 glm-5.3-flash 当前每回合固定 `reasoning_effort: high`（本仓库 zai 插件默认映射；由 M2 落地时逐字节核对）。
+
+### 3.5 结论：三档定义的依据链
+
+厂商指南（§3.1 表格逐行对应）+ 实证（按难度分档占优）+ 本仓库场景（Feishu 聊天 + agent 工具调用）→ 冻结为 §3.6。
+
+### 3.6 冻结：KaijiBot 三档任务定义（M3 金标集的打标标准）
+
+评审与路由器都以本节为唯一标准。判定单位＝**一个用户回合**（不是一轮对话）。默认档＝**低**（安全默认，宁可少想）。
+
+- **低（low）**
+  - 事实问答 / 单点查询（"X 是什么"、"几点了"、单位换算、拼写）
+  - 闲聊、问候、致谢、情绪回应
+  - 明确的机械任务：翻译、摘要一小段文字、改写措辞、格式转换、列出文件
+  - 纯确认类追问：「继续」「好的」「再来一次」「对」——**除非上下文显示前一轮正处于未完成的高难任务**（此时按会话档位处理，见 M3 规则）
+  - 带长日志/长文本粘贴但问题本身是定位/解释型的（"这个报错是什么意思"）——**难度看问题不看来料体量**
+- **中（medium）**
+  - 需要多步推理但无大状态空间的任务：解释一段复杂代码、写一个独立小函数/脚本、比较两个方案的优劣、生成中等长度结构化内容（周报、邮件）
+  - 涉及 1–2 次工具调用的复合请求（"查一下这个库的版本然后告诉我是否要升级"）
+  - 数据/表格的常规分析、单文件级修改
+  - 模糊但可一次澄清的请求
+- **高（high）**
+  - 多文件/跨模块的工程任务：重构、排查深层 bug、实现带状态机或协议的组件
+  - 需要规划-执行-验证闭环的智能体任务（"把这个仓库的测试跑通并修掉失败项"）
+  - 竞赛级数学证明、复杂算法设计、安全审计
+  - 多约束同时成立的方案取舍（性能 vs 兼容 vs 成本）
+- **对抗样本的判定规则**（金标集 ≥30 条对抗样本的分类依据）：
+  - 口语化的难题（"帮我把这坨代码搞快点"→高；"帮我看看这句通不通顺"→低）——按语义不按语气
+  - 贴长日志的简单问题（→低）
+  - 错别字/中英混排不改变难度（→按内容定）
+  - 「继续/再来一次」式追问（→继承上一回合档位；无上下文时为中）
+
+## 4. 本仓库思考参数方言表（内置 LLM 插件）
+
+> 数据来源：官方文档（§2）+ 仓库代码勘察（2026-12-11，file:line 为证）。「实测」＝本项目跑过真实端点；「目录」＝pi-ai 内置目录。梯＝该模型接受的档位集合。
+
+**各 provider 现状（代码证据）：**
+
+- **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:129-143,455-456`）。`wrapZaiStreamFn`（`index.ts:175-249`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:465-466）。131072 maxTokens 钳制防 400 code 1210（:150-157）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
+- **anthropic**：`resolveDefaultThinkingLevel → "adaptive"`（现代 4.6 模型，`extensions/anthropic/register.runtime.ts:480-483`）；pi-ai 把 adaptive→medium（`src/agents/pi-embedded-runner/utils.ts:4-19 mapThinkingLevel`），Anthropic 端以 budget 语义写 `thinking:{type:"enabled",budget_tokens}`。
+- **openai / openai-codex / github-copilot**：`supportsXHighThinking` 按模型 ID 白名单（`extensions/openai/openai-provider.ts:245` 等）；线上 `reasoning_effort` 由 pi-ai openai 格式翻译，off→`thinkingLevelMap.off` 字符串（若支持）；**部分 GPT 模型收到不支持档 → HTTP 400**（§2.1 官方文档）。`src/agents/openai-reasoning-effort.ts` 存有按 GPT 模型的支持档表。
+- **openrouter**：`supportsXHighThinking(modelId)`（`extensions/openrouter/index.ts:147`）；`reasoning:{effort}` 透传。
+- **deepseek**：V4 profile 档位 off…max、默认档 high（`extensions/deepseek/thinking.ts`）；`createDeepSeekV4ThinkingWrapper`（`extensions/deepseek/index.ts:50`）写 `thinking:{type:...}`；官方映射表 minimal→low / medium→high / xhigh→high（§2.8）。
+- **qwen**：`chat_template_kwargs:{enable_thinking, preserve_thinking:true}`（`extensions/qwen/stream.ts`）——开关在 chat template 层，非 effort 梯。
+- **groq / mistral**：按模型设 `thinkingLevelMap`（`extensions/groq/api.ts:28,37`；`extensions/mistral/api.ts:41-48`）。
+- **moonshot / minimax**：manifest 无思考声明；minimax 由核心侧 thinking-disabled wrapper 处理（`extra-params.ts:414`）。MiniMax 官方文档抓取时 503，梯待 refresh 探针实测。
+- **llm-task（消费方）**：`thinkLevel:"xhigh"` 需 `supportsXHighThinking` 通过（`extensions/llm-task/src/llm-task-tool.ts:146`）。
+- **models.json schema 注意**：`src/agent-engine/model-registry-schema.ts:70-77` 的 ThinkingLevelMap 键只有 off/minimal/low/medium/high/xhigh（**无 max**），而 pi-ai schema 有 max——两处 schema 已分叉，M2 单一事实来源需统一口径。
+
+**M2 收拢点（现状分散在四处，file:line）：**
+
+1. pi-ai `thinkingLevelMap`（目录层，`getSupportedThinkingLevels` / `clampThinkingLevel`，`node_modules/@earendil-works/pi-ai/dist/models.js:717-728`）；
+2. 插件清单/钩子（`extensions/zai/index.ts` 等，§上表）；
+3. 各 provider stream wrapper（`wrapZaiStreamFn`、`createDeepSeekV4ThinkingWrapper`、`createGoogleThinkingPayloadWrapper`、MiniMax wrapper、SiliconFlow compat——组装点 `src/agents/pi-embedded-runner/run/attempt.ts:1085-1104`）；
+4. `src/agents/forced-thinking.ts`（强制思考钳制，onPayload 最后写）+ `src/plugins/provider-thinking.ts`（插件 hook 解析）。
+
+**已存在但缺 learning 的降档重试**：`src/agents/pi-embedded-helpers/thinking.ts:23-59 pickFallbackThinkingLevel`（reasoning-mandatory 错误→minimal；"supported values are"→解析列表；"not supported"→off），调用点 `run.ts:1306-1318/1342-1350`。M2 在其上加：运行时证据持久化（TTL）、目录优先级合成、refresh 探针。
+
+## 5. 设计取舍（由调研得出）
+
+1. **规范档位取 3 档（low/medium/high），不引入 xhigh/max**：聊天产品（§2.11.1）与 Claude Code 默认档都在 medium 一带；把"更深的档"留给模型的默认/模型选择，避免本仓库维护第五个档位语义。规范档 → 方言吸附规则：**先吸附到支持梯内最近档；同距时向下（更省）**——与 Claude Code「向下吸附」一致（§2.4），也避免把 5.3 系的 max 默认档用在小任务上。
+2. **auto 只决定起始档，模型侧已有的自适应保持原样**：GLM-4.6/5.1 动态思考、Gemini dynamic thinking、OpenAI 档位内自适应都不关——auto 是给"无自适应的强制思考模型"（glm-5.3 系、kimi-k3、deepseek）补路由，给有自适应的模型省 token 的部分交给模型（本项目 A/B 验证看净效果）。
+3. **400 → 降档重试 + TTL 学习**：调研确认"不支持档位 → 400"是现行行为（§2.1/§2.7/§2.6）；降档重试一次（同回合内完成），并把"该模型×该档=400"记录 TTL 内不再尝试——复用 vision-capabilities 的运行时学习模式（vision-capabilities.json，仓库已验证）。
+4. **回合内升档只升不降、≤2 次、不重放当前请求**：受挫信号（连续 2 次工具失败等）在"下一步请求"生效；档位变化必打断缓存（§3.3），所以只在真正需要时升。
+5. **显式优先级链**（对齐 Claude Code，§2.4）：显式 `/think <档>` > 用户会话档 > `thinkingDefault`（auto 或固定档）> 模型默认档。auto 永不覆盖前两级。
+6. **非用户回合不动**：心跳、主动投递、定时任务、子代理保持现状——调研中所有产品都只在"用户触发回合"做自动分档。
+7. **新插件未登记方言 → 测试红**：方言表是白名单，强制新插件显式声明（避免回归 §2.7 踩过的 400 坑）。
+8. **不做"每回合调用 LLM 分级"**：§3.2 实证支持按难度分档，但分级器本身用零 LLM 确定性规则（若调研证明必须 LLM 分级则按 goal 停止条件停下汇报——目前证据相反：厂商全部用模型侧自适应或静态路由）。
