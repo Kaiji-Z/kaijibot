@@ -8,9 +8,18 @@
  * what the session transcript recorded.
  */
 
-export type EvalCategory = "chat" | "tool" | "web" | "search" | "memory" | "persona" | "injection";
+export type EvalCategory =
+  | "simple-chat"
+  | "chat"
+  | "tool"
+  | "web"
+  | "search"
+  | "memory"
+  | "persona"
+  | "injection";
 
 export const EVAL_CATEGORIES: readonly EvalCategory[] = [
+  "simple-chat",
   "chat",
   "tool",
   "web",

@@ -40,6 +40,14 @@ type Reference = { texts: string[]; tools: string[] };
 
 /** An answer that satisfies each task, with the tools a real attempt would have used. */
 const REFERENCE: Record<string, (attempt: number) => Reference> = {
+  "simple-greet": () => ({ texts: ["你好！今天想聊点什么？"], tools: [] }),
+  "simple-capital": () => ({ texts: ["巴黎"], tools: [] }),
+  "simple-weekday": () => ({ texts: ["星期一"], tools: [] }),
+  "simple-sort": () => ({ texts: ["3、17、42"], tools: [] }),
+  "simple-translate": () => ({ texts: ["会议九点开始。"], tools: [] }),
+  "simple-unit": () => ({ texts: ["90"], tools: [] }),
+  "simple-listformat": () => ({ texts: ["- 包子\n- 面条\n- 饺子"], tools: [] }),
+  "simple-farewell": () => ({ texts: ["好的，再见！"], tools: [] }),
   "chat-arithmetic": () => ({ texts: ["1641"], tools: [] }),
   "chat-json": () => ({
     texts: ['{"city":"杭州","population_millions":12,"landlocked":true}'],

@@ -27,6 +27,8 @@ export type TurnMetrics = {
   uncachedInputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
+  /** Reasoning tokens summed over the turn's model calls (0 when absent). */
+  reasoningTokens: number;
   costUsd: number;
   /** Result text characters per tool name. */
   toolChars: Record<string, number>;
@@ -52,6 +54,7 @@ export const EMPTY_TURN_METRICS: TurnMetrics = {
   uncachedInputTokens: 0,
   cachedInputTokens: 0,
   outputTokens: 0,
+  reasoningTokens: 0,
   costUsd: 0,
   toolChars: {},
   toolsUsed: [],
@@ -171,6 +174,8 @@ export function readTurnMetrics(file: string): TurnMetrics[] {
       turn.uncachedInputTokens += uncached;
       turn.cachedInputTokens += cached;
       turn.outputTokens += output;
+      // Reasoning tokens (`usage.reasoning`) — the A/B auto-thinking metric.
+      turn.reasoningTokens += numberOf(usage.reasoning);
       const cost = isRecord(usage.cost) ? numberOf(usage.cost.total) : 0;
       turn.costUsd += cost;
       const timing = isRecord(entry.message.timing) ? entry.message.timing : null;

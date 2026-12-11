@@ -109,6 +109,7 @@ export function rewritePaths(
 export function applyEvalOverrides(
   config: Record<string, unknown>,
   loopSwitches: LoopSwitches,
+  configSwitches: Record<string, unknown> = {},
 ): string[] {
   const changes: string[] = [];
   setPath(config, "cognitive.enabled", true);
@@ -133,6 +134,11 @@ export function applyEvalOverrides(
     `agents.defaults.loop.stageTiming = true (measurement; both sides of a comparison carry it)`,
     `agents.defaults.loop switches set for this run: ${names.length === 0 ? "none" : names.join(", ")}`,
   );
+  // The A/B arm's auto-thinking knobs, applied on their own config paths.
+  for (const [fullPath, value] of Object.entries(configSwitches)) {
+    setPath(config, fullPath, value);
+    changes.push(`${fullPath} = ${JSON.stringify(value)}`);
+  }
   return changes;
 }
 
@@ -163,6 +169,7 @@ export function setupEvalCopy(params: {
   port: number;
   token: string;
   loopSwitches: LoopSwitches;
+  configSwitches?: Record<string, unknown>;
   seedFiles: readonly SeedFile[];
 }): EvalCopy {
   if (params.realHome === params.homeDir || params.realStateDir.startsWith(params.homeDir)) {
@@ -205,7 +212,7 @@ export function setupEvalCopy(params: {
   });
   const changes = [
     ...sanitized.changes,
-    ...applyEvalOverrides(sanitized.config, params.loopSwitches),
+    ...applyEvalOverrides(sanitized.config, params.loopSwitches, params.configSwitches ?? {}),
   ];
   fs.writeFileSync(configPath, `${JSON.stringify(sanitized.config, null, 2)}\n`, { mode: 0o600 });
 

@@ -266,6 +266,7 @@ export async function playAttempt(params: AttemptParams): Promise<AttemptRow> {
     uncachedInputTokens: sum((turn) => turn.uncachedInputTokens),
     cachedInputTokens: sum((turn) => turn.cachedInputTokens),
     outputTokens: sum((turn) => turn.outputTokens),
+    reasoningTokens: sum((turn) => turn.reasoningTokens),
     costUsd: sum((turn) => turn.costUsd),
     toolChars,
     toolsUsed,

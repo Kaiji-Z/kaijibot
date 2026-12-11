@@ -6,6 +6,8 @@
  *   --compare <label>        set the run against an earlier label's report
  *   --filter <list>          comma-separated task ids and categories
  *   --set agents.defaults.loop.<name>=<value>   a loop switch in the copy's config
+ *   --set agents.defaults.thinkingDefault=<value> / --set agents.defaults.thinkingAuto.<name>=<value>
+ *                            the auto-thinking knobs (A/B arm selection)
  *   --fresh                  replace the label's earlier copy and results
  *   --debug-context          the gateway's KAIJIBOT_DEBUG_CONTEXT output
  *   --list                   print the task set
@@ -20,6 +22,8 @@ export type Args = {
   compare: string | null;
   filter: string | null;
   loopSwitches: LoopSwitches;
+  /** Full-path config overrides outside the loop block (auto thinking A/B). */
+  configSwitches: Record<string, unknown>;
   fresh: boolean;
   debugContext: boolean;
 };
@@ -30,6 +34,12 @@ export const DIRECT_HOSTS_ENV = "KAIJIBOT_EVAL_DIRECT_HOSTS";
 export const DEFAULT_DIRECT_HOSTS: readonly string[] = ["api.z.ai", "open.bigmodel.cn"];
 
 const LOOP_SWITCH_PREFIX = "agents.defaults.loop.";
+
+/** Config paths outside the loop block the A/B arm selection may set. */
+const CONFIG_SET_PATHS: readonly RegExp[] = [
+  /^agents\.defaults\.thinkingDefault$/,
+  /^agents\.defaults\.thinkingAuto\.[A-Za-z][A-Za-z0-9]*$/,
+];
 
 function positiveInt(raw: string | undefined, flag: string): number {
   const value = Number(raw);
@@ -60,6 +70,16 @@ export function parseLoopSwitch(raw: string): [string, unknown] {
   return [key.slice(LOOP_SWITCH_PREFIX.length), parseScalar(raw.slice(equals + 1))];
 }
 
+/** An auto-thinking knob as `[fullPath, value]`, or null when the path is not one. */
+export function parseConfigSwitch(raw: string): [string, unknown] | null {
+  const equals = raw.indexOf("=");
+  const key = raw.slice(0, equals);
+  if (equals < 1 || !CONFIG_SET_PATHS.some((pattern) => pattern.test(key))) {
+    return null;
+  }
+  return [key, parseScalar(raw.slice(equals + 1))];
+}
+
 export function parseArgs(argv: readonly string[]): Args {
   const args: Args = {
     command: "run",
@@ -68,6 +88,7 @@ export function parseArgs(argv: readonly string[]): Args {
     compare: null,
     filter: null,
     loopSwitches: {},
+    configSwitches: {},
     fresh: false,
     debugContext: false,
   };
@@ -105,8 +126,14 @@ export function parseArgs(argv: readonly string[]): Args {
         if (value === undefined) {
           throw new Error("--set needs agents.defaults.loop.<name>=<value>");
         }
-        const [name, switchValue] = parseLoopSwitch(value);
-        args.loopSwitches = { ...args.loopSwitches, [name]: switchValue };
+        const configSwitch = parseConfigSwitch(value);
+        if (configSwitch !== null) {
+          const [fullPath, switchValue] = configSwitch;
+          args.configSwitches = { ...args.configSwitches, [fullPath]: switchValue };
+        } else {
+          const [name, switchValue] = parseLoopSwitch(value);
+          args.loopSwitches = { ...args.loopSwitches, [name]: switchValue };
+        }
         index += 1;
         break;
       }

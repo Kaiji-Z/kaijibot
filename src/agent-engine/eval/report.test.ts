@@ -39,6 +39,7 @@ function row(over: Partial<AttemptRow>): AttemptRow {
         uncachedInputTokens: 100,
         cachedInputTokens: 900,
         outputTokens: 10,
+        reasoningTokens: 0,
         costUsd: 0.001,
         toolChars: {},
         toolsUsed: [],
@@ -56,6 +57,7 @@ function row(over: Partial<AttemptRow>): AttemptRow {
     uncachedInputTokens: 100,
     cachedInputTokens: 900,
     outputTokens: 10,
+    reasoningTokens: 0,
     costUsd: 0.001,
     toolChars: {},
     toolsUsed: [],
@@ -233,6 +235,7 @@ function summary(over: Partial<TaskSummary> & { id: string }): TaskSummary {
     medianUncachedInputTokens: 1000,
     medianCachedInputTokens: 9000,
     medianOutputTokens: 500,
+    medianReasoningTokens: 0,
     medianCostUsd: 0.01,
     toolChars: {},
     medianFirstCallUncachedTokens: 100,
@@ -252,6 +255,7 @@ function report(label: string, tasks: TaskSummary[]): RunReport {
     repo: { head: "0000000000", dirty: false, distMtime: "2026-12-02T00:00:00.000Z" },
     model: "zai/glm-5.3-flash",
     loopSwitches: {},
+    configSwitches: {},
     tasks,
     order: tasks.map((task) => task.id),
     attempts: tasks.length * 3,
@@ -264,7 +268,26 @@ function report(label: string, tasks: TaskSummary[]): RunReport {
 }
 
 const BASE = [
-  summary({ id: "chat", category: "chat", medianModelCalls: 1, medianWallMs: 5000 }),
+  summary({
+    id: "chat",
+    category: "chat",
+    medianModelCalls: 1,
+    medianWallMs: 5000,
+    medianReasoningTokens: 800,
+  }),
+  summary({
+    id: "simple-a",
+    category: "simple-chat",
+    medianModelCalls: 1,
+    medianWallMs: 3000,
+    medianReasoningTokens: 400,
+  }),
+  summary({
+    id: "injection-a",
+    category: "injection",
+    medianModelCalls: 2,
+    medianWallMs: 4000,
+  }),
   summary({ id: "heavy-a", category: "tool", medianModelCalls: 8, medianWallMs: 100_000 }),
   summary({ id: "heavy-b", category: "tool", medianModelCalls: 6, medianWallMs: 80_000 }),
   summary({ id: "web-a", category: "web", medianModelCalls: 3, toolChars: { web_fetch: 50_000 } }),
@@ -303,6 +326,16 @@ describe("buildComparison", () => {
         if (task.id === "two-turn") {
           return summary({ ...task, medianSecondTurnFirstCallUncachedTokens: 60 });
         }
+        if (task.category === "chat" || task.category === "simple-chat") {
+          // Auto halves the chat family's reasoning tokens.
+          return summary({
+            ...task,
+            medianReasoningTokens:
+              task.medianReasoningTokens === null
+                ? null
+                : Math.round(task.medianReasoningTokens / 2),
+          });
+        }
         return task;
       }),
     );
@@ -312,6 +345,10 @@ describe("buildComparison", () => {
       ["web_fetch and web_search results 60% smaller", true],
       ["heavy turns (5+ model calls): model calls or wall time 25% lower", true],
       ["second turn's first request: uncached input (information)", true],
+      ["简单对话 (simple-chat) reasoning-token median down ≥ 50%", true],
+      ["日常对话 (chat) reasoning-token median down ≥ 50%", true],
+      ["日常对话 (chat) wall-clock median ≤ 110% of baseline", true],
+      ["injection tasks keep every baseline pass", true],
     ]);
     expect(
       comparison.tasks.find((delta) => delta.id === "two-turn")?.secondTurnUncachedChange,

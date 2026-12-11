@@ -26,6 +26,7 @@ const {
   FlagDiffError,
   assertComparableRuns,
   classifyDiff,
+  coerceFlagDiffSetValue,
   createFlagDiffRunSpecs,
   getFlagByPath,
   mergeReports,
@@ -39,6 +40,7 @@ const {
     params: { target: string; flagPath: string },
   ): void;
   classifyDiff(onResults: Map<string, string>, offResults: Map<string, string>): Classification;
+  coerceFlagDiffSetValue(rawValue: string): boolean | number | string | null;
   createFlagDiffRunSpecs(params: {
     target: string;
     outputFile: string;
@@ -48,8 +50,12 @@ const {
   }): RunSpec[];
   getFlagByPath(config: unknown, flagPath: string): unknown;
   mergeReports(reports: unknown[]): { testResults: unknown[]; numTotalTests: number };
-  parseFlagDiffArgs(argv: string[]): { target: string; flagPath: string };
-  setFlagByPath<T>(config: T, flagPath: string, enabled: boolean): T;
+  parseFlagDiffArgs(argv: string[]): {
+    target: string;
+    flagPath: string;
+    sets: Array<{ key: string; value: boolean | number | string | null }>;
+  };
+  setFlagByPath<T>(config: T, flagPath: string, value: unknown): T;
 };
 
 function specsFor(target: string): RunSpec[] {
@@ -164,12 +170,50 @@ describe("regression-flag-diff support", () => {
     expect(parseFlagDiffArgs([])).toEqual({
       target: "src/cognitive",
       flagPath: "cognitive.enabled",
+      sets: [],
     });
     expect(parseFlagDiffArgs(["src/cognitive", "--flag", "cognitive.proactive.enabled"])).toEqual({
       target: "src/cognitive",
       flagPath: "cognitive.proactive.enabled",
+      sets: [],
     });
     expect(() => parseFlagDiffArgs(["--flag", "not a path"])).toThrow(FlagDiffError);
     expect(() => parseFlagDiffArgs(["--flag", "1abc"])).toThrow(FlagDiffError);
+  });
+
+  it("parses --set pairs with JSON-scalar coercion and rejects malformed pairs", () => {
+    expect(
+      parseFlagDiffArgs([
+        "src/auto-reply",
+        "--flag",
+        "agents.defaults.thinkingAuto.enabled",
+        "--set",
+        "agents.defaults.thinkingDefault=auto",
+        "--set",
+        "agents.defaults.thinkingAuto.maxDailyEscalations=2",
+      ]),
+    ).toEqual({
+      target: "src/auto-reply",
+      flagPath: "agents.defaults.thinkingAuto.enabled",
+      sets: [
+        { key: "agents.defaults.thinkingDefault", value: "auto" },
+        { key: "agents.defaults.thinkingAuto.maxDailyEscalations", value: 2 },
+      ],
+    });
+    expect(coerceFlagDiffSetValue("true")).toBe(true);
+    expect(coerceFlagDiffSetValue("false")).toBe(false);
+    expect(coerceFlagDiffSetValue("24")).toBe(24);
+    expect(coerceFlagDiffSetValue("auto")).toBe("auto");
+    expect(() => parseFlagDiffArgs(["--set", "no-equals-sign"])).toThrow(FlagDiffError);
+    expect(() => parseFlagDiffArgs(["--set", "=value"])).toThrow(FlagDiffError);
+    expect(() => parseFlagDiffArgs(["--set", "bad key=v"])).toThrow(FlagDiffError);
+  });
+
+  it("pins a --set value into the config for both runs", () => {
+    const config = { agents: { defaults: { thinkingDefault: "off" } } };
+    const pinned = setFlagByPath(config, "agents.defaults.thinkingDefault", "auto");
+    expect(getFlagByPath(pinned, "agents.defaults.thinkingDefault")).toBe("auto");
+    // The original config object is untouched.
+    expect(config.agents.defaults.thinkingDefault).toBe("off");
   });
 });

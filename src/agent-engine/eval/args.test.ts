@@ -10,9 +10,29 @@ describe("parseArgs", () => {
       compare: null,
       filter: null,
       loopSwitches: {},
+      configSwitches: {},
       fresh: false,
       debugContext: false,
     });
+  });
+
+  it("reads the auto-thinking knob switches into configSwitches", () => {
+    const args = parseArgs([
+      "--label",
+      "b",
+      "--set",
+      "agents.defaults.thinkingDefault=auto",
+      "--set",
+      "agents.defaults.thinkingAuto.enabled=true",
+      "--set",
+      "agents.defaults.loop.stableSystemPrompt=false",
+    ]);
+    expect(args.configSwitches).toEqual({
+      "agents.defaults.thinkingDefault": "auto",
+      "agents.defaults.thinkingAuto.enabled": true,
+    });
+    expect(args.loopSwitches).toEqual({ stableSystemPrompt: false });
+    expect(() => parseArgs(["--label", "b", "--set", "cognitive.enabled=true"])).toThrow();
   });
 
   it("reads every flag", () => {

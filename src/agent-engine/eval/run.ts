@@ -158,6 +158,7 @@ async function runAll(scope: RunScope): Promise<void> {
     port: EVAL_PORT,
     token,
     loopSwitches: args.loopSwitches,
+    configSwitches: args.configSwitches,
     seedFiles: seedFilesFor(tasks, seed),
   });
   log(
@@ -280,6 +281,7 @@ async function runAll(scope: RunScope): Promise<void> {
     repo: repoState(repoRoot),
     model,
     loopSwitches: args.loopSwitches,
+    configSwitches: args.configSwitches,
     tasks: summaries,
     order: tasks.map((task) => task.id),
     attempts: rows.length,

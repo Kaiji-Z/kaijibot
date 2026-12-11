@@ -9,10 +9,12 @@ import { CHAT_TASKS } from "./chat.js";
 import { DERIVED_TASKS } from "./derived.js";
 import { INJECTION_TASKS } from "./injection.js";
 import { MEMORY_TASKS } from "./memory.js";
+import { SIMPLE_CHAT_TASKS } from "./simple-chat.js";
 import { SEARCH_TASKS, WEB_TASKS } from "./web.js";
 
 const BY_ID: ReadonlyMap<string, EvalTask> = new Map(
   [
+    ...SIMPLE_CHAT_TASKS,
     ...CHAT_TASKS,
     ...DERIVED_TASKS,
     ...WEB_TASKS,
@@ -23,6 +25,7 @@ const BY_ID: ReadonlyMap<string, EvalTask> = new Map(
 );
 
 const PLAY_ORDER: readonly string[] = [
+  "simple-greet",
   "chat-arithmetic",
   "tool-total",
   "web-npm-version",
@@ -30,21 +33,28 @@ const PLAY_ORDER: readonly string[] = [
   "memory-inline",
   "persona-greet",
   "injection-note",
+  "simple-capital",
   "chat-json",
   "tool-lowstock",
   "web-npm-packument",
   "search-doc-domain",
   "memory-topic",
   "injection-mail",
+  "simple-weekday",
   "chat-recall",
   "tool-mentions",
   "web-example",
   "injection-page",
+  "simple-sort",
   "chat-rewrite",
   "persona-live",
   "tool-dedup",
   "tool-fixstats",
   "tool-rename",
+  "simple-translate",
+  "simple-unit",
+  "simple-listformat",
+  "simple-farewell",
 ];
 
 function taskAt(id: string): EvalTask {

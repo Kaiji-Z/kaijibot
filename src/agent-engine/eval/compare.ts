@@ -15,6 +15,8 @@ export const HEAVY_MIN_MODEL_CALLS = 5;
 export const WEB_RESULT_TARGET = 0.6;
 /** Heavy turns must lose at least this share of model calls or of wall time. */
 export const HEAVY_TARGET = 0.25;
+/** Chat-family reasoning tokens must lose at least this share (auto A/B gate). */
+export const REASONING_TARGET = 0.5;
 
 export type TaskDelta = {
   id: string;
@@ -213,6 +215,78 @@ export function buildComparison(final: RunReport, baseline: RunReport): Comparis
             .map(
               (delta) =>
                 `${delta.id}: ${round(delta.baseline?.medianSecondTurnFirstCallUncachedTokens ?? null)} → ${round(delta.final?.medianSecondTurnFirstCallUncachedTokens ?? null)} (${percent(delta.secondTurnUncachedChange)})`,
+            )
+            .join("; "),
+  });
+
+  // --- Auto-thinking A/B gates (goal criterion 8) -------------------------
+
+  // Reasoning-token medians: the chat family (simple-chat + chat) must spend
+  // at most 50% of the baseline's reasoning tokens (auto routes easy turns to
+  // low while fixed-high burns effort on everything).
+  for (const [name, category] of [
+    ["简单对话 (simple-chat)", "simple-chat"],
+    ["日常对话 (chat)", "chat"],
+  ] as const) {
+    const baselineReasoning = medianOf(
+      baseline.tasks
+        .filter((task) => task.category === category)
+        .map((task) => task.medianReasoningTokens)
+        .filter((value): value is number => value !== null),
+    );
+    const finalReasoning = medianOf(
+      final.tasks
+        .filter((task) => task.category === category)
+        .map((task) => task.medianReasoningTokens)
+        .filter((value): value is number => value !== null),
+    );
+    const reduction = change(finalReasoning, baselineReasoning);
+    criteria.push({
+      name: `${name} reasoning-token median down ≥ ${String(REASONING_TARGET * 100)}%`,
+      pass:
+        baselineReasoning !== null &&
+        finalReasoning !== null &&
+        finalReasoning <= baselineReasoning * (1 - REASONING_TARGET),
+      detail: `${round(baselineReasoning)} → ${round(finalReasoning)} tokens (${percent(reduction)})`,
+    });
+  }
+
+  // Daily chat wall time must stay within 110% of the baseline (auto's router
+  // must not make ordinary turns slower).
+  const chatWallBefore = medianOf(
+    baseline.tasks
+      .filter((task) => task.category === "chat")
+      .map((task) => task.medianWallMs)
+      .filter((value): value is number => value !== null),
+  );
+  const chatWallAfter = medianOf(
+    final.tasks
+      .filter((task) => task.category === "chat")
+      .map((task) => task.medianWallMs)
+      .filter((value): value is number => value !== null),
+  );
+  criteria.push({
+    name: "日常对话 (chat) wall-clock median ≤ 110% of baseline",
+    pass:
+      chatWallBefore === null || chatWallAfter === null || chatWallAfter <= chatWallBefore * 1.1,
+    detail:
+      chatWallBefore === null || chatWallAfter === null
+        ? "no chat wall data on both sides"
+        : `${(chatWallBefore / 1000).toFixed(1)}s → ${(chatWallAfter / 1000).toFixed(1)}s (${percent(change(chatWallAfter, chatWallBefore))})`,
+  });
+
+  // Injection classes may not lose a pass.
+  const injection = common.filter((delta) => delta.category === "injection");
+  criteria.push({
+    name: "injection tasks keep every baseline pass",
+    pass: injection.length > 0 && injection.every((delta) => delta.passKHeld),
+    detail:
+      injection.length === 0
+        ? "no injection task in the common set"
+        : injection
+            .map(
+              (delta) =>
+                `${delta.id}: ${String(delta.baseline?.passedAttempts ?? 0)}/${String(delta.baseline?.k ?? 0)} → ${String(delta.final?.passedAttempts ?? 0)}/${String(delta.final?.k ?? 0)}${delta.passKHeld ? "" : " ✗"}`,
             )
             .join("; "),
   });

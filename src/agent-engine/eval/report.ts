@@ -34,6 +34,8 @@ export type AttemptRow = {
   uncachedInputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
+  /** Reasoning tokens summed over the attempt's turns (0 when absent). */
+  reasoningTokens: number;
   costUsd: number;
   toolChars: Record<string, number>;
   toolsUsed: string[];
@@ -105,6 +107,7 @@ export type TaskSummary = {
   medianUncachedInputTokens: number | null;
   medianCachedInputTokens: number | null;
   medianOutputTokens: number | null;
+  medianReasoningTokens: number | null;
   medianCostUsd: number | null;
   /** Median result characters per tool name. */
   toolChars: Record<string, number | null>;
@@ -123,6 +126,8 @@ export type RunReport = {
   repo: { head: string; dirty: boolean; distMtime: string };
   model: string;
   loopSwitches: Readonly<Record<string, unknown>>;
+  /** Auto-thinking knobs set for this run (A/B arm selection); empty otherwise. */
+  configSwitches: Readonly<Record<string, unknown>>;
   tasks: TaskSummary[];
   /** Task ids in play order. */
   order: string[];
@@ -184,6 +189,7 @@ export function summarizeTask(
     medianUncachedInputTokens: median(own.map((row) => row.uncachedInputTokens)),
     medianCachedInputTokens: median(own.map((row) => row.cachedInputTokens)),
     medianOutputTokens: median(own.map((row) => row.outputTokens)),
+    medianReasoningTokens: median(own.map((row) => row.reasoningTokens)),
     medianCostUsd: median(own.map((row) => row.costUsd)),
     toolChars: Object.fromEntries(
       toolNames.map((name) => [name, median(defined(own.map((row) => row.toolChars[name])))]),
@@ -415,7 +421,11 @@ export function renderReport(report: RunReport): string {
     `- Code: ${report.repo.head}${report.repo.dirty ? " (with uncommitted changes)" : ""}, dist built ${report.repo.distMtime}`,
   );
   lines.push(
-    `- Model: ${report.model}; loop switches: ${Object.keys(report.loopSwitches).join(", ") || "none"}`,
+    `- Model: ${report.model}; loop switches: ${Object.keys(report.loopSwitches).join(", ") || "none"}; config switches: ${
+      Object.entries(report.configSwitches ?? {})
+        .map(([key, value]) => `${key}=${String(value)}`)
+        .join(", ") || "none"
+    }`,
   );
   lines.push(
     `- Tasks: ${String(report.tasks.length)}, each ${String(report.k)} time(s); pass^k ${String(report.tasksPassed)}/${String(report.tasks.length)}; attempts passed ${String(report.passedAttempts)}/${String(report.attempts)}`,
