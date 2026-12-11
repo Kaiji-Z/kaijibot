@@ -130,9 +130,15 @@ export async function handleDirectiveOnly(
     // If no argument was provided, show the current level
     if (!directives.rawThinkLevel) {
       const level = currentThinkLevel ?? "off";
+      // "auto" resolves per turn (docs/auto-thinking-levels.md): surface the
+      // tier the last user turn routed to when the session has one.
+      const levelText =
+        level === "auto" && sessionEntry?.autoRouteTier
+          ? `auto → ${sessionEntry.autoRouteTier}`
+          : level;
       return {
         text: withOptions(
-          `Current thinking level: ${level}.`,
+          `Current thinking level: ${levelText}.`,
           formatThinkingLevels(resolvedProvider, resolvedModel),
         ),
       };

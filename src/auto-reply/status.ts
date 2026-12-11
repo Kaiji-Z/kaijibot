@@ -687,7 +687,10 @@ export function buildStatusMessage(args: StatusArgs): string {
   });
   const optionParts = [
     `Runtime: ${runtime.label}`,
-    `Think: ${thinkLevel}`,
+    // Auto thinking shows the tier the last routed turn landed on.
+    thinkLevel === "auto"
+      ? `Think: auto → ${args.sessionEntry?.autoRouteTier ?? "pending"}`
+      : `Think: ${thinkLevel}`,
     fastMode ? "Fast: on" : null,
     textVerbosity ? `Text: ${textVerbosity}` : null,
     verboseLabel,

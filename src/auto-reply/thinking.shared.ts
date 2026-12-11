@@ -3,7 +3,21 @@ import {
   normalizeOptionalLowercaseString,
 } from "../shared/string-coerce.js";
 
-export type ThinkLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "adaptive";
+/**
+ * User-facing thinking levels. "auto" enables the deterministic per-turn tier
+ * router (docs/auto-thinking-levels.md); at resolution time it becomes a
+ * concrete level (flag off → the legacy "adaptive" semantic, flag on → routed
+ * tier via the capability layer).
+ */
+export type ThinkLevel =
+  | "auto"
+  | "off"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "adaptive";
 export type VerboseLevel = "off" | "on" | "full";
 export type NoticeLevel = "off" | "on" | "full";
 export type ElevatedLevel = "off" | "on" | "ask" | "full";
@@ -16,7 +30,16 @@ export type ThinkingCatalogEntry = {
   reasoning?: boolean;
 };
 
-const BASE_THINKING_LEVELS: ThinkLevel[] = ["off", "minimal", "low", "medium", "high", "adaptive"];
+// "auto" sorts first so pickers (Control UI, /think help) offer Auto up top.
+const BASE_THINKING_LEVELS: ThinkLevel[] = [
+  "auto",
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "adaptive",
+];
 const NO_THINKING_LEVELS: ThinkLevel[] = [...BASE_THINKING_LEVELS];
 
 export function isBinaryThinkingProvider(provider?: string | null): boolean {
@@ -40,8 +63,13 @@ export function normalizeThinkLevel(raw?: string | null): ThinkLevel | undefined
     return undefined;
   }
   const collapsed = key.replace(/[\s_-]+/g, "");
-  if (collapsed === "adaptive" || collapsed === "auto") {
+  if (collapsed === "adaptive") {
     return "adaptive";
+  }
+  // "auto" is preserved as its own value (the per-turn tier router); flag-off
+  // resolution maps it back to the legacy "adaptive" semantic downstream.
+  if (collapsed === "auto") {
+    return "auto";
   }
   if (collapsed === "xhigh" || collapsed === "extrahigh") {
     return "xhigh";

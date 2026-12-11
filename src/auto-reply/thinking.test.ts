@@ -67,10 +67,17 @@ describe("normalizeThinkLevel", () => {
     expect(normalizeThinkLevel("on")).toBe("low");
   });
 
-  it("accepts adaptive and auto aliases", () => {
+  it("accepts adaptive as its own value", () => {
     expect(normalizeThinkLevel("adaptive")).toBe("adaptive");
-    expect(normalizeThinkLevel("auto")).toBe("adaptive");
     expect(normalizeThinkLevel("Adaptive")).toBe("adaptive");
+  });
+
+  it("preserves auto as the per-turn router value (docs/auto-thinking-levels.md)", () => {
+    // "auto" no longer collapses to "adaptive": it is the flag-gated per-turn
+    // tier-router value. Flag-off resolution maps it back to the legacy
+    // "adaptive" semantic downstream (get-reply-run + mapThinkingLevel).
+    expect(normalizeThinkLevel("auto")).toBe("auto");
+    expect(normalizeThinkLevel("Auto")).toBe("auto");
   });
 });
 

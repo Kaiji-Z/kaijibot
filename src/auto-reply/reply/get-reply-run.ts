@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import {
+  isUserTurnForAutoThinking,
+  resolveAutoThinkLevelForTurn,
+} from "../../agent-engine/thinking-levels/auto.js";
 import { resolveSessionAuthProfileOverride } from "../../agents/auth-profiles/session-override.js";
 import type { ExecToolDefaults } from "../../agents/bash-tools.js";
 import { resolveFastModeState } from "../../agents/fast-mode.js";
@@ -12,6 +16,7 @@ import {
 import { resolveSessionStoreEntry } from "../../config/sessions/store.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
 import { logVerbose } from "../../globals.js";
+import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { clearCommandLane, getQueueSize } from "../../process/command-queue.js";
 import { normalizeMainKey } from "../../routing/session-key.js";
 import { normalizeOptionalString } from "../../shared/string-coerce.js";
@@ -50,6 +55,10 @@ import type { TypingController } from "./typing.js";
 
 type AgentDefaults = NonNullable<KaijiBotConfig["agents"]>["defaults"];
 type ExecOverrides = Pick<ExecToolDefaults, "host" | "security" | "ask" | "node">;
+
+// Per-turn auto-thinking decisions (docs/auto-thinking-levels.md §5): visible
+// in gateway logs without verbose mode, gated per turn by decisionLogging.
+const thinkingAutoLog = createSubsystemLogger("auto-reply/thinking-auto");
 
 export function buildExecOverridePromptHint(params: {
   execOverrides?: ExecOverrides;
@@ -622,6 +631,63 @@ export async function runPreparedReply(
         await updateSessionStore(storePath, (store) => {
           store[sessionKey] = sessionEntry;
         });
+      }
+    }
+  }
+  // Auto thinking: resolve "auto" into a concrete tier-routed level
+  // (docs/auto-thinking-levels.md §5). Flag off keeps the legacy "adaptive"
+  // semantic, so flag-off behavior stays byte-identical to pre-change. Only
+  // genuine user turns route — heartbeats and system-provenance turns keep
+  // "adaptive" too (the route text is the user's own message body without
+  // the control prefix or structural context, i.e. ctx.CommandBody).
+  if (resolvedThinkLevel === "auto") {
+    const autoCfg = cfg.agents?.defaults?.thinkingAuto;
+    const autoResult = resolveAutoThinkLevelForTurn({
+      autoEnabled: autoCfg?.enabled === true,
+      userTurn: isUserTurnForAutoThinking({
+        isHeartbeat,
+        provenanceKind: (ctx.InputProvenance ?? sessionCtx.InputProvenance)?.kind,
+      }),
+      text: rawBodyTrimmed,
+      provider,
+      modelId: model,
+      prevTurnTier: sessionEntry?.autoRouteTier,
+    });
+    resolvedThinkLevel = autoResult.level;
+    if (autoResult.decision) {
+      const decision = autoResult.decision;
+      if (autoCfg?.decisionLogging !== false) {
+        thinkingAutoLog.info("auto thinking resolved", {
+          tier: decision.tier,
+          level: decision.level,
+          signals: decision.signals.join("|") || "none",
+          source: decision.source,
+          reason: decision.reason,
+        });
+      }
+      // Continuations inherit this tier on the next turn (optional session
+      // fields; persisted immediately like the xhigh clamp above).
+      if (sessionEntry) {
+        sessionEntry.autoRouteTier = decision.tier;
+        if (autoCfg?.decisionLogging !== false) {
+          sessionEntry.autoRoute = {
+            tier: decision.tier,
+            level: decision.level,
+            signals: decision.signals,
+            reason: decision.reason,
+            at: Date.now(),
+          };
+        }
+        sessionEntry.updatedAt = Date.now();
+        if (sessionStore && sessionKey) {
+          sessionStore[sessionKey] = sessionEntry;
+        }
+        if (storePath) {
+          const { updateSessionStore } = await loadSessionStoreRuntime();
+          await updateSessionStore(storePath, (store) => {
+            store[sessionKey] = sessionEntry;
+          });
+        }
       }
     }
   }
