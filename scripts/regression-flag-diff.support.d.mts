@@ -22,11 +22,17 @@ export class FlagDiffError extends Error {
   constructor(code: string, message: string);
 }
 
-export function parseFlagDiffArgs(argv: string[]): { target: string; flagPath: string };
+export function parseFlagDiffArgs(argv: string[]): {
+  target: string;
+  flagPath: string;
+  sets: Array<{ key: string; value: boolean | number | string | null }>;
+};
+
+export function coerceFlagDiffSetValue(rawValue: string): boolean | number | string | null;
 
 export function resolveRealConfigPath(env?: NodeJS.ProcessEnv): string;
 
-export function setFlagByPath<T>(config: T, flagPath: string, enabled: boolean): T;
+export function setFlagByPath<T>(config: T, flagPath: string, value: unknown): T;
 
 export function getFlagByPath(config: unknown, flagPath: string): unknown;
 

@@ -17,21 +17,61 @@ export class FlagDiffError extends Error {
 // ---------------------------------------------------------------------------
 // Args.
 // ---------------------------------------------------------------------------
+const SET_KEY_RE = /^[a-zA-Z_][\w]*(:?\.[a-zA-Z_][\w]*)*$/;
+
+/**
+ * Coerce a `--set` value: "true"/"false" become booleans, digit strings become
+ * numbers, anything else stays a string. Config values are JSON, so the two
+ * temp configs need real JSON scalars, not strings-that-look-like-booleans.
+ */
+export function coerceFlagDiffSetValue(rawValue) {
+  const value = String(rawValue);
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
+  if (value === "null") {
+    return null;
+  }
+  if (/^-?\d+(\.\d+)?$/.test(value)) {
+    return Number(value);
+  }
+  return value;
+}
+
 export function parseFlagDiffArgs(argv) {
   const positional = [];
   let flagPath = "cognitive.enabled";
+  const sets = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--flag") {
       flagPath = argv[i + 1] ?? "";
       i += 1;
+    } else if (argv[i] === "--set") {
+      const pair = argv[i + 1] ?? "";
+      i += 1;
+      const eq = pair.indexOf("=");
+      if (eq <= 0) {
+        throw new FlagDiffError(
+          "invalid_set_pair",
+          `Invalid --set pair: "${pair}" (expected <config.path>=<value>)`,
+        );
+      }
+      const key = pair.slice(0, eq);
+      if (!SET_KEY_RE.test(key)) {
+        throw new FlagDiffError("invalid_set_pair", `Invalid --set path: "${key}"`);
+      }
+      sets.push({ key, value: coerceFlagDiffSetValue(pair.slice(eq + 1)) });
     } else {
       positional.push(argv[i]);
     }
   }
-  if (!/^[a-zA-Z_][\w]*(:?\.[a-zA-Z_][\w]*)*$/.test(flagPath)) {
+  if (!SET_KEY_RE.test(flagPath)) {
     throw new FlagDiffError("invalid_flag_path", `Invalid --flag path: "${flagPath}"`);
   }
-  return { target: positional[0] ?? "src/cognitive", flagPath };
+  return { target: positional[0] ?? "src/cognitive", flagPath, sets };
 }
 
 // ---------------------------------------------------------------------------

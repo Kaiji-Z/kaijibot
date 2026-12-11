@@ -125,7 +125,7 @@ async function runVitestWithConfig({ configPath, target, outputFile, env }) {
 // Main.
 // ---------------------------------------------------------------------------
 async function main() {
-  const { target, flagPath } = parseFlagDiffArgs(process.argv.slice(2));
+  const { target, flagPath, sets } = parseFlagDiffArgs(process.argv.slice(2));
   const realConfigPath = resolveRealConfigPath();
   const baseConfig = await readJsonMaybe(realConfigPath);
 
@@ -139,13 +139,26 @@ async function main() {
   const onOutput = path.join(workDir, "on-results.json");
   const offOutput = path.join(workDir, "off-results.json");
 
-  await writeFile(onConfigPath, JSON.stringify(setFlagByPath(baseConfig, flagPath, true), null, 2));
+  // --set pins extra config values in BOTH temp configs (e.g. pin
+  // agents.defaults.thinkingDefault=auto so the boolean flag toggles routing
+  // against a fixed enum value).
+  const applySets = (config) =>
+    sets.reduce((acc, { key, value }) => setFlagByPath(acc, key, value), config);
+  await writeFile(
+    onConfigPath,
+    JSON.stringify(applySets(setFlagByPath(baseConfig, flagPath, true)), null, 2),
+  );
   await writeFile(
     offConfigPath,
-    JSON.stringify(setFlagByPath(baseConfig, flagPath, false), null, 2),
+    JSON.stringify(applySets(setFlagByPath(baseConfig, flagPath, false)), null, 2),
   );
 
   console.log(`Flag-regression diff — target: ${target}, flag: ${flagPath}`);
+  if (sets.length > 0) {
+    console.log(
+      `Pinned (--set): ${sets.map(({ key, value }) => `${key}=${JSON.stringify(value)}`).join(", ")}`,
+    );
+  }
   console.log(`Real config: ${realConfigPath}`);
   console.log(`Temp configs: ${workDir}\n`);
 
