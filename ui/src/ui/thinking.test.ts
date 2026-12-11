@@ -13,6 +13,7 @@ describe("thinking level helpers", () => {
       // Z.AI takes the level as a reasoning effort on these models; "on" would land on the lowest.
       expect(isBinaryThinkingProvider("zai", model)).toBe(false);
       expect(listThinkingLevelLabels("zai", model)).toEqual([
+        "auto",
         "off",
         "minimal",
         "low",
@@ -20,7 +21,9 @@ describe("thinking level helpers", () => {
         "high",
         "xhigh",
       ]);
-      expect(formatThinkingLevels("zai", model)).toBe("off, minimal, low, medium, high, xhigh");
+      expect(formatThinkingLevels("zai", model)).toBe(
+        "auto, off, minimal, low, medium, high, xhigh",
+      );
       expect(resolveThinkingDefaultForModel({ provider: "zai", model })).toBe("high");
       expect(resolveThinkingDefaultForModel({ provider: "z.ai", model })).toBe("high");
     },
@@ -28,9 +31,9 @@ describe("thinking level helpers", () => {
 
   it("keeps the other Z.AI models on the on/off switch", () => {
     expect(isBinaryThinkingProvider("zai", "glm-5.1")).toBe(true);
-    expect(listThinkingLevelLabels("zai", "glm-5.1")).toEqual(["off", "on"]);
+    expect(listThinkingLevelLabels("zai", "glm-5.1")).toEqual(["auto", "off", "on"]);
     // Without the model id the provider alone decides, as before.
-    expect(listThinkingLevelLabels("zai")).toEqual(["off", "on"]);
+    expect(listThinkingLevelLabels("zai")).toEqual(["auto", "off", "on"]);
     expect(
       resolveThinkingDefaultForModel({
         provider: "zai",
@@ -43,6 +46,7 @@ describe("thinking level helpers", () => {
   it("leaves the other providers as they were", () => {
     expect(isBinaryThinkingProvider("anthropic", "claude-opus-4-6")).toBe(false);
     expect(listThinkingLevelLabels("openai", "gpt-5")).toEqual([
+      "auto",
       "off",
       "minimal",
       "low",

@@ -6,9 +6,18 @@ export type ThinkingCatalogEntry = {
   reasoning?: boolean;
 };
 
-const BASE_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "adaptive"] as const;
-const BINARY_THINKING_LEVELS = ["off", "on"] as const;
-const GLM53_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh"] as const;
+// "auto" (the per-turn tier router) sorts first so pickers offer Auto up top.
+const BASE_THINKING_LEVELS = [
+  "auto",
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "adaptive",
+] as const;
+const BINARY_THINKING_LEVELS = ["auto", "off", "on"] as const;
+const GLM53_THINKING_LEVELS = ["auto", "off", "minimal", "low", "medium", "high", "xhigh"] as const;
 const ANTHROPIC_CLAUDE_46_MODEL_RE = /^claude-(?:opus|sonnet)-4(?:\.|-)6(?:$|[-.])/i;
 const AMAZON_BEDROCK_CLAUDE_46_MODEL_RE = /claude-(?:opus|sonnet)-4(?:\.|-)6(?:$|[-.])/i;
 const ZAI_GLM53_MODEL_RE = /^glm-5\.3(?:$|-)/i;
@@ -46,8 +55,13 @@ export function normalizeThinkLevel(raw?: string | null): string | undefined {
   }
   const key = normalizeLowercaseStringOrEmpty(raw);
   const collapsed = key.replace(/[\s_-]+/g, "");
-  if (collapsed === "adaptive" || collapsed === "auto") {
+  if (collapsed === "adaptive") {
     return "adaptive";
+  }
+  // "auto" is preserved as its own value (per-turn tier router); the gateway
+  // resolves it to a concrete level per turn.
+  if (collapsed === "auto") {
+    return "auto";
   }
   if (collapsed === "xhigh" || collapsed === "extrahigh") {
     return "xhigh";

@@ -528,6 +528,7 @@ export const de: TranslationMap = {
     disconnected: "Verbindung zum Gateway getrennt.",
     refreshTitle: "Chat-Daten aktualisieren",
     thinkingToggle: "Ausgabe des Assistenten ein-/ausblenden",
+    thinkingAutoLabel: "Auto",
     toolCallsToggle: "Tool-Aufrufe und Tool-Ergebnisse umschalten",
     focusToggle: "Fokusmodus ein-/ausschalten (Seitenleiste + Kopfzeile ausblenden)",
     hideCronSessions: "Cron-Sitzungen ausblenden",

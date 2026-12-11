@@ -528,6 +528,7 @@ export const tr: TranslationMap = {
     disconnected: "Gateway bağlantısı kesildi.",
     refreshTitle: "Sohbet verilerini yenile",
     thinkingToggle: "Asistanın düşünme/çalışma çıktısını aç/kapat",
+    thinkingAutoLabel: "Auto",
     toolCallsToggle: "Araç çağrılarını ve araç sonuçlarını aç/kapat",
     focusToggle: "Odak modunu aç/kapat (kenar çubuğunu + sayfa başlığını gizle)",
     hideCronSessions: "Cron oturumlarını gizle",

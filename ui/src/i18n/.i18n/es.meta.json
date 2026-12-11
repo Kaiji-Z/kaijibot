@@ -1,5 +1,6 @@
 {
   "fallbackKeys": [
+    "chat.thinkingAutoLabel",
     "config.advancedSettings",
     "config.apiKeys",
     "config.apiKeysDesc",
@@ -154,12 +155,12 @@
     "tabs.settings",
     "tabs.tasks"
   ],
-  "generatedAt": "2026-11-11T15:01:03.442Z",
+  "generatedAt": "2026-12-11T11:24:44.835Z",
   "locale": "es",
   "model": "gpt-5.4",
   "provider": "openai",
-  "sourceHash": "3b3e048168f679c60cef43aba545f0e7d0e4f0cd18a58d363930c073ad4e2347",
-  "totalKeys": 877,
+  "sourceHash": "bbe538bcf5ffe600893fbe8eb161abf21fc8e48c4df937847d5fa8a4ae9d83c1",
+  "totalKeys": 878,
   "translatedKeys": 724,
   "workflow": 1
 }

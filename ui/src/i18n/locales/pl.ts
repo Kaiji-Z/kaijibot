@@ -526,6 +526,7 @@ export const pl: TranslationMap = {
     disconnected: "Rozłączono z Gateway.",
     refreshTitle: "Odśwież dane czatu",
     thinkingToggle: "Przełącz wyświetlanie myślenia/pracy asystenta",
+    thinkingAutoLabel: "Auto",
     toolCallsToggle: "Przełącz wyświetlanie wywołań narzędzi i wyników narzędzi",
     focusToggle: "Przełącz tryb skupienia (ukryj pasek boczny i nagłówek strony)",
     hideCronSessions: "Ukryj sesje Cron",

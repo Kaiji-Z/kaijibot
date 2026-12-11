@@ -298,7 +298,8 @@ function buildThinkingOptions(
 
   for (const label of listThinkingLevelLabels(provider, model)) {
     const normalized = normalizeThinkLevel(label) ?? normalizeLowercaseStringOrEmpty(label);
-    addOption(normalized);
+    // "auto" gets a localized label; the other levels stay title-cased values.
+    addOption(normalized, normalized === "auto" ? t("chat.thinkingAutoLabel") : undefined);
   }
   if (currentOverride) {
     addOption(currentOverride);

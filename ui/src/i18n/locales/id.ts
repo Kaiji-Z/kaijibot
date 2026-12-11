@@ -523,6 +523,7 @@ export const id: TranslationMap = {
     disconnected: "Terputus dari gateway.",
     refreshTitle: "Refresh data chat",
     thinkingToggle: "Alihkan output berpikir/bekerja asisten",
+    thinkingAutoLabel: "Auto",
     toolCallsToggle: "Alihkan panggilan alat dan hasil alat",
     focusToggle: "Alihkan mode fokus (sembunyikan bilah samping + header halaman)",
     hideCronSessions: "Sembunyikan sesi cron",
