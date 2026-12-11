@@ -1,3 +1,4 @@
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import type { Command } from "commander";
 import { ModelRegistry } from "../agent-engine/model-registry.js";
 import { getAgentDir } from "../agent-engine/paths.js";
@@ -55,13 +56,22 @@ export function registerThinkingLevelsCli(program: Command): void {
         const evidence = new ThinkingEvidenceStore(
           options.evidencePath ? { filePath: options.evidencePath } : {},
         );
+        // A probe sends the model's provider key. A provider without an
+        // api_key credential on this host is skipped, never probed with a
+        // made-up key.
+        const hasApiKey = (model: Model<Api>): boolean =>
+          credentials[model.provider]?.type === "api_key";
+        const resolveApiKey = (model: Model<Api>): string | undefined => {
+          const credential = credentials[model.provider];
+          return credential?.type === "api_key" ? credential.key : undefined;
+        };
 
         if (options.dry) {
           const plan = models
             .filter((m) => !options.provider || m.provider === options.provider)
             .filter((m) => !options.model || m.id.includes(options.model))
             .filter((m) => m.reasoning)
-            .map((m) => ({ provider: m.provider, modelId: m.id }));
+            .map((m) => ({ provider: m.provider, modelId: m.id, hasKey: hasApiKey(m) }));
           const payload = {
             dryRun: true,
             evidencePath: evidence.path,
@@ -72,7 +82,7 @@ export function registerThinkingLevelsCli(program: Command): void {
             options,
             payload,
             () =>
-              `Dry run: ${plan.length} reasoning model(s) would be probed; evidence at ${evidence.path}`,
+              `Dry run: ${plan.length} reasoning model(s) would be probed (${plan.filter((m) => !m.hasKey).length} without credentials, skipped); evidence at ${evidence.path}`,
           );
           return;
         }
@@ -82,6 +92,7 @@ export function registerThinkingLevelsCli(program: Command): void {
           provider: options.provider,
           modelFilter: options.model ? [options.model] : undefined,
           evidence,
+          resolveApiKey,
         });
         emit(
           options,
@@ -89,7 +100,8 @@ export function registerThinkingLevelsCli(program: Command): void {
           () =>
             `Probed ${report.results.length} level(s): ${report.summary.accepted} accepted, ` +
             `${report.summary.proven} proven, ${report.summary.rejected} rejected, ` +
-            `${report.summary.skipped} skipped, ${report.summary.error} error. ` +
+            `${report.summary.skipped} skipped (budget), ${report.summary.noKey} skipped (no credentials), ` +
+            `${report.summary.error} error. ` +
             `Evidence: ${report.evidencePath}`,
         );
       },

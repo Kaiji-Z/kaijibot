@@ -7,24 +7,39 @@
  *   level;
  * - "proven" = HTTP 200 AND reasoning tokens (or reasoning_content) observed
  *   in the response, proving the level had an effect;
- * - a 400 that names the thinking parameter records a rejection with TTL, so
- *   the auto router stops trying it until re-verification.
+ * - a 400/422 that names the thinking parameter records a rejection with TTL,
+ *   so the auto router stops trying it until re-verification;
+ * - anything else (authentication, billing, a rate limit, a wrong URL, a
+ *   timeout) is an "error": it says nothing about the level and must never
+ *   hide it.
+ *
+ * Credentials: a probe sends the key `resolveApiKey` returns for its model. A
+ * model without one is reported as "skipped-no-key" and sends nothing — a
+ * probe never goes out with a made-up key.
  *
  * Probe budget: at most three attempts per model×level inside 24h (goal
- * budget line). Refresh never invents wire formats: models whose dialect is
- * unknown are reported as pass-through (conservative fallback) and skipped.
+ * budget line). A probe that is skipped does not consume budget.
  */
 
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { piAiStreamFn } from "../transport.js";
+import { isThinkingLevelRejectionMessage } from "./downgrade.js";
 import { ThinkingEvidenceStore } from "./evidence.js";
 import { PI_LEVEL_ORDER, type PiThinkingLevel } from "./tiers.js";
+
+export type RefreshProbeStatus =
+  | "accepted"
+  | "proven"
+  | "rejected"
+  | "skipped-budget"
+  | "skipped-no-key"
+  | "error";
 
 export interface RefreshProbeResult {
   provider: string;
   modelId: string;
   level: PiThinkingLevel;
-  status: "accepted" | "proven" | "rejected" | "skipped-budget" | "error";
+  status: RefreshProbeStatus;
   httpStatus?: number;
   detail?: string;
 }
@@ -33,7 +48,14 @@ export interface RefreshReport {
   probedAt: string;
   evidencePath: string;
   results: RefreshProbeResult[];
-  summary: { accepted: number; proven: number; rejected: number; skipped: number; error: number };
+  summary: {
+    accepted: number;
+    proven: number;
+    rejected: number;
+    skipped: number;
+    noKey: number;
+    error: number;
+  };
 }
 
 export interface RefreshOptions {
@@ -44,6 +66,11 @@ export interface RefreshOptions {
   /** Max levels probed per model (ladder order, cheapest first). Default: all. */
   maxLevelsPerModel?: number;
   evidence?: ThinkingEvidenceStore;
+  /**
+   * The API key a probe sends for a model. No key, no probe: every level of a
+   * model is then reported as "skipped-no-key".
+   */
+  resolveApiKey?: (model: Model<Api>) => string | undefined;
   /** Probe prompt; tiny by default to keep the cost negligible. */
   probeText?: string;
   /** Per-probe timeout ms. */
@@ -53,6 +80,7 @@ export interface RefreshOptions {
 
 const PROBE_TEXT = "ping";
 const DEFAULT_TIMEOUT_MS = 30_000;
+const DETAIL_MAX_CHARS = 200;
 
 export async function refreshThinkingLevels(options: RefreshOptions): Promise<RefreshReport> {
   const evidence = options.evidence ?? new ThinkingEvidenceStore();
@@ -67,6 +95,7 @@ export async function refreshThinkingLevels(options: RefreshOptions): Promise<Re
     if (options.modelFilter?.length && !options.modelFilter.some((f) => model.id.includes(f))) {
       continue;
     }
+    const apiKey = options.resolveApiKey?.(model)?.trim() || undefined;
     // Probe pi levels the model declares (string entries + pass-through
     // non-off keys of the map); null-mapped levels are skipped as unsupported.
     const levels = probeLevelsForModel(model).slice(
@@ -74,6 +103,15 @@ export async function refreshThinkingLevels(options: RefreshOptions): Promise<Re
       options.maxLevelsPerModel ?? PI_LEVEL_ORDER.length,
     );
     for (const level of levels) {
+      if (!apiKey) {
+        results.push({
+          provider: model.provider,
+          modelId: model.id,
+          level,
+          status: "skipped-no-key",
+        });
+        continue;
+      }
       if (evidence.probeBudgetRemaining(model.provider, model.id, level) <= 0) {
         results.push({
           provider: model.provider,
@@ -84,7 +122,7 @@ export async function refreshThinkingLevels(options: RefreshOptions): Promise<Re
         continue;
       }
       await evidence.recordProbeAttempt(model.provider, model.id, level);
-      const outcome = await probeLevel(model, level, probeText, timeoutMs);
+      const outcome = await probeLevel(model, level, apiKey, probeText, timeoutMs);
       if (outcome.status === "accepted" || outcome.status === "proven") {
         await evidence.recordAcceptance(model.provider, model.id, level, outcome.status);
       } else if (outcome.status === "rejected") {
@@ -106,6 +144,7 @@ export async function refreshThinkingLevels(options: RefreshOptions): Promise<Re
     proven: results.filter((r) => r.status === "proven").length,
     rejected: results.filter((r) => r.status === "rejected").length,
     skipped: results.filter((r) => r.status === "skipped-budget").length,
+    noKey: results.filter((r) => r.status === "skipped-no-key").length,
     error: results.filter((r) => r.status === "error").length,
   };
   return {
@@ -139,9 +178,40 @@ interface ProbeOutcome {
   detail?: string;
 }
 
+/** Parameter names and refusal wordings of a thinking-level rejection. */
+const PARAMETER_WORDS = /reasoning|thinking|effort/i;
+const REFUSAL_WORDS = /not supported|unsupported|invalid|illegal|must be one of|非法|不支持|无效/i;
+
+/**
+ * Classify a failed probe. Only a 400/422 whose message names the thinking
+ * parameter is a level rejection; every other failure (401/403 auth, 402
+ * billing, 404 wrong URL, 429 rate limit, 5xx, transport errors, timeouts)
+ * is an "error" — recording it as a rejection would hide a perfectly good
+ * level for the whole TTL.
+ */
+export function classifyProbeFailure(rawMessage: string | undefined): ProbeOutcome {
+  const detail = (rawMessage ?? "").trim().slice(0, DETAIL_MAX_CHARS);
+  if (!detail) {
+    return { status: "error", detail: "probe attempt failed" };
+  }
+  // Client-side HTTP failures surface as "<status>: <body>".
+  const statusMatch = detail.match(/^(\d{3})\s*:/);
+  const httpStatus = statusMatch ? Number.parseInt(statusMatch[1] ?? "", 10) : undefined;
+  const namesTheParameter =
+    isThinkingLevelRejectionMessage(detail) ||
+    /not supported|unsupported/i.test(detail) ||
+    (PARAMETER_WORDS.test(detail) && REFUSAL_WORDS.test(detail));
+  const isParameterRefusalStatus = httpStatus === 400 || httpStatus === 422;
+  if ((httpStatus === undefined || isParameterRefusalStatus) && namesTheParameter) {
+    return { status: "rejected", httpStatus, detail };
+  }
+  return { status: "error", httpStatus, detail };
+}
+
 async function probeLevel(
   model: Model<Api>,
   level: PiThinkingLevel,
+  apiKey: string,
   probeText: string,
   timeoutMs: number,
 ): Promise<ProbeOutcome> {
@@ -156,7 +226,7 @@ async function probeLevel(
         ] as never,
       },
       {
-        apiKey: "probe",
+        apiKey,
         reasoning: level,
         maxTokens: 256,
         signal: controller.signal,
@@ -189,12 +259,7 @@ async function probeLevel(
       return { status: "error", detail: "no terminal message" };
     }
     if (message.stopReason === "error" || message.stopReason === "aborted") {
-      const detail = message.errorMessage ?? "";
-      // Client-side HTTP rejections surface as "4xx: <body>"; text matching
-      // keeps provider-specific wordings working on top of that.
-      return /(^|\D)4\d\d\s*:|not supported|unsupported|invalid|reasoning|thinking/i.test(detail)
-        ? { status: "rejected", detail: detail.slice(0, 200) }
-        : { status: "error", detail: detail.slice(0, 200) || "probe attempt failed" };
+      return classifyProbeFailure(message.errorMessage);
     }
     const hasReasoningTokens = (message.usage?.reasoning ?? 0) > 0;
     return {
@@ -204,7 +269,7 @@ async function probeLevel(
         : "no reasoning tokens in probe reply",
     };
   } catch (error) {
-    return { status: "error", detail: String(error).slice(0, 200) };
+    return { status: "error", detail: String(error).slice(0, DETAIL_MAX_CHARS) };
   } finally {
     clearTimeout(timer);
   }

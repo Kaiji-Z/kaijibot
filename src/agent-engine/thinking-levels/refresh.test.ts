@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ThinkingEvidenceStore } from "./evidence.js";
-import { refreshThinkingLevels } from "./refresh.js";
+import { classifyProbeFailure, refreshThinkingLevels } from "./refresh.js";
 
 function makeModel(id: string, thinkingLevelMap?: Record<string, string | null>): Model<Api> {
   return {
@@ -16,19 +16,30 @@ function makeModel(id: string, thinkingLevelMap?: Record<string, string | null>)
     baseUrl: "http://127.0.0.1",
     reasoning: true,
     input: ["text"],
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    cost: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 },
     contextWindow: 8192,
     maxTokens: 512,
     ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
   } as Model<Api>;
 }
 
+const FORCED_THINKING_OFF = {
+  off: "low",
+  minimal: "low",
+  low: "low",
+  medium: "high",
+  xhigh: "max",
+};
+
 describe("thinking-levels refresh (local fake provider, zero external network)", () => {
   let server: Server | undefined;
   let baseUrl = "";
+  /** Every request the fake provider saw: bearer and the effort on the wire. */
+  let requests: { authorization: string | undefined; reasoningEffort: unknown }[];
 
   beforeEach(() => {
     baseUrl = "";
+    requests = [];
   });
 
   afterEach(async () => {
@@ -58,7 +69,11 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
           } catch {
             body = {};
           }
-          const status = handler?.(body, 0) ?? 200;
+          requests.push({
+            authorization: request.headers.authorization,
+            reasoningEffort: body["reasoning_effort"],
+          });
+          const status = handler?.(body, requests.length - 1) ?? 200;
           if (status !== 200) {
             response.writeHead(status, { "content-type": "application/json" });
             response.end(
@@ -99,6 +114,8 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
     });
   }
 
+  const withKey = { resolveApiKey: () => "probe" };
+
   it("probes declared levels, records acceptances, and writes the evidence table", async () => {
     await startFakeProvider();
     const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
@@ -109,8 +126,9 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
         makeModel("fake-reasoning", { off: null, medium: null, max: null }),
         { baseUrl },
       );
-      const report = await refreshThinkingLevels({ models: [model], evidence });
+      const report = await refreshThinkingLevels({ models: [model], evidence, ...withKey });
       expect(report.summary.error).toBe(0);
+      expect(report.summary.noKey).toBe(0);
       const probedLevels = report.results.map((r) => r.level);
       expect(probedLevels).toEqual(["minimal", "low", "high", "xhigh"]);
       expect(report.results.every((r) => r.status === "accepted" || r.status === "proven")).toBe(
@@ -139,9 +157,10 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
         makeModel("fake-ladder", { off: null, minimal: null, xhigh: "xhigh" }),
         { baseUrl },
       );
-      const report = await refreshThinkingLevels({ models: [model], evidence });
+      const report = await refreshThinkingLevels({ models: [model], evidence, ...withKey });
       const rejected = report.results.find((r) => r.level === "xhigh");
       expect(rejected?.status).toBe("rejected");
+      expect(rejected?.httpStatus).toBe(400);
       const active = evidence.activeRejections("fake", "fake-ladder");
       expect(active.map((r) => r.level)).toContain("xhigh");
       expect(active.every((r) => r.ttlUntil > Date.now())).toBe(true);
@@ -159,10 +178,12 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
         makeModel("budget-model", { off: null, minimal: null, low: null, xhigh: null, max: null }),
         { baseUrl },
       );
-      for (let round = 0; round < 4; round++) {
-        const report = await refreshThinkingLevels({ models: [model], evidence });
+      for (let round = 0; round < 4; round += 1) {
+        const report = await refreshThinkingLevels({ models: [model], evidence, ...withKey });
         if (round === 3) {
-          expect(report.results.find((r) => r.level === "high")?.status).toBe("skipped-budget");
+          expect(report.results.find((r) => r.level === "high")).toMatchObject({
+            status: "skipped-budget",
+          });
         }
       }
       // Fourth refresh skipped the probe; budget was consumed by the first three.
@@ -170,5 +191,124 @@ describe("thinking-levels refresh (local fake provider, zero external network)",
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("sends the resolved key on the wire for every probe", async () => {
+    await startFakeProvider();
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      const model = Object.assign(makeModel("keyed-model", FORCED_THINKING_OFF), { baseUrl });
+      const report = await refreshThinkingLevels({
+        models: [model],
+        evidence,
+        resolveApiKey: (probed) => (probed.id === "keyed-model" ? "real-key-for-test" : undefined),
+      });
+      expect(report.results.every((r) => r.status === "accepted")).toBe(true);
+      expect(requests.length).toBe(report.results.length);
+      expect(requests.length).toBeGreaterThan(0);
+      expect([...new Set(requests.map((r) => r.authorization))]).toEqual([
+        "Bearer real-key-for-test",
+      ]);
+      // Each probe is pinned to its own level: the mapped efforts differ.
+      expect(new Set(requests.map((r) => r.reasoningEffort)).size).toBeGreaterThan(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a model without a key is skipped: no request, no budget spent", async () => {
+    await startFakeProvider();
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      const model = Object.assign(makeModel("keyless-model", FORCED_THINKING_OFF), { baseUrl });
+      const report = await refreshThinkingLevels({
+        models: [model],
+        evidence,
+        resolveApiKey: () => undefined,
+      });
+      expect(report.results.length).toBeGreaterThan(0);
+      expect(report.results.every((r) => r.status === "skipped-no-key")).toBe(true);
+      expect(report.summary.noKey).toBe(report.results.length);
+      expect(requests).toEqual([]);
+      expect(evidence.probeBudgetRemaining("fake", "keyless-model", "low")).toBe(3);
+
+      // Without a resolver at all a probe still never leaves with a made-up key.
+      const noResolver = await refreshThinkingLevels({ models: [model], evidence });
+      expect(noResolver.results.every((r) => r.status === "skipped-no-key")).toBe(true);
+      expect(requests).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("an authentication failure is an error, never a recorded rejection", async () => {
+    await startFakeProvider(() => 401);
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      const model = Object.assign(makeModel("auth-model", FORCED_THINKING_OFF), { baseUrl });
+      const report = await refreshThinkingLevels({ models: [model], evidence, ...withKey });
+      expect(report.results.length).toBeGreaterThan(0);
+      expect(report.results.map((r) => r.status)).toEqual(report.results.map(() => "error"));
+      expect(report.results[0]?.httpStatus).toBe(401);
+      expect(report.summary.rejected).toBe(0);
+      expect(evidence.activeRejections("fake", "auth-model")).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a rate limit is an error, never a recorded rejection", async () => {
+    await startFakeProvider(() => 429);
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      const model = Object.assign(makeModel("limited-model", FORCED_THINKING_OFF), { baseUrl });
+      const report = await refreshThinkingLevels({ models: [model], evidence, ...withKey });
+      expect(report.results.every((r) => r.status === "error")).toBe(true);
+      expect(report.summary.rejected).toBe(0);
+      expect(evidence.activeRejections("fake", "limited-model")).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("classifyProbeFailure", () => {
+  it("rejects only a parameter refusal that names the thinking parameter", () => {
+    expect(classifyProbeFailure("400: reasoning effort medium is not supported")).toMatchObject({
+      status: "rejected",
+      httpStatus: 400,
+    });
+    expect(
+      classifyProbeFailure('422: {"error":{"message":"Invalid value for reasoning_effort"}}'),
+    ).toMatchObject({ status: "rejected", httpStatus: 422 });
+    expect(classifyProbeFailure("reasoning effort not supported by this model")).toMatchObject({
+      status: "rejected",
+    });
+    // Chinese refusal wordings name the parameter the same way.
+    expect(classifyProbeFailure("400: 参数 reasoning_effort 非法")).toMatchObject({
+      status: "rejected",
+    });
+  });
+
+  it("treats every other failure as an error so a good level is never hidden", () => {
+    const errors = [
+      '401: {"error":{"message":"Invalid API key"}}',
+      "403: forbidden",
+      "402: insufficient balance",
+      "404: model not found",
+      "429: rate limit exceeded, invalid request timing",
+      "500: internal error, reasoning backend unavailable",
+      "400: max_tokens exceeds the model limit",
+      "Request was aborted",
+    ];
+    for (const message of errors) {
+      expect(classifyProbeFailure(message).status, message).toBe("error");
+    }
+    expect(classifyProbeFailure(undefined)).toMatchObject({ status: "error" });
+    expect(classifyProbeFailure("   ")).toMatchObject({ status: "error" });
   });
 });
