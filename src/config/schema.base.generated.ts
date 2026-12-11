@@ -4729,10 +4729,40 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                     type: "string",
                     const: "adaptive",
                   },
+                  {
+                    type: "string",
+                    const: "auto",
+                  },
                 ],
                 title: "Default Thinking Level",
                 description:
                   'Default thinking level when no /think directive is present: "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive". Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+              },
+              thinkingAuto: {
+                type: "object",
+                properties: {
+                  enabled: {
+                    type: "boolean",
+                  },
+                  escalationConsecutiveToolFailures: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 9007199254740991,
+                  },
+                  maxEscalationsPerRun: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 9007199254740991,
+                  },
+                  rejectionTtlHours: {
+                    type: "number",
+                    minimum: 0,
+                  },
+                  decisionLogging: {
+                    type: "boolean",
+                  },
+                },
+                additionalProperties: false,
               },
               verboseDefault: {
                 anyOf: [
@@ -5782,7 +5812,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 },
                 thinkingDefault: {
                   type: "string",
-                  enum: ["off", "minimal", "low", "medium", "high", "xhigh", "adaptive"],
+                  enum: ["off", "minimal", "low", "medium", "high", "xhigh", "adaptive", "auto"],
                   title: "Agent Thinking Default",
                   description:
                     "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set.",

@@ -331,8 +331,10 @@ export type AgentDefaultsConfig = {
   nativeLoop?: boolean;
   /** Vector memory search configuration (per-agent overrides supported). */
   memorySearch?: MemorySearchConfig;
-  /** Default thinking level when no /think directive is present. */
-  thinkingDefault?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "adaptive";
+  /** Default thinking level when no /think directive is present. "auto" enables the deterministic per-turn router (docs/auto-thinking-levels.md). */
+  thinkingDefault?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "adaptive" | "auto";
+  /** Auto thinking-level routing knobs; consulted only when thinkingDefault is "auto". */
+  thinkingAuto?: ThinkingAutoConfig;
   /** Default verbose level when no /verbose directive is present. */
   verboseDefault?: "off" | "on" | "full";
   /** Default elevated level when no /elevated directive is present. */
@@ -455,6 +457,23 @@ export type AgentDefaultsConfig = {
    * agent loop are untouched. Default: false.
    */
   backgroundBatch?: boolean;
+};
+
+export type ThinkingAutoConfig = {
+  /**
+   * Master switch for auto thinking-level routing. Default: false (flag-off
+   * behavior stays byte-identical; a resolved "auto" falls back to the legacy
+   * "adaptive" semantic).
+   */
+  enabled?: boolean;
+  /** Consecutive tool failures that escalate the tier for the next step. Default: 2. */
+  escalationConsecutiveToolFailures?: number;
+  /** Max in-turn escalations per run; tiers only ever go up. Default: 2. */
+  maxEscalationsPerRun?: number;
+  /** Hours a 400-rejected thinking level stays hidden before re-verification. Default: 24. */
+  rejectionTtlHours?: number;
+  /** Record each turn's tier decision (signals, result, reason) in the session entry and gateway log. Default: true. */
+  decisionLogging?: boolean;
 };
 
 export type AgentCompactionMode = "default" | "safeguard";

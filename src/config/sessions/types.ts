@@ -157,6 +157,24 @@ export type SessionEntry = {
   abortCutoffTimestamp?: number;
   chatType?: SessionChatType;
   thinkingLevel?: string;
+  /**
+   * The tier the auto router assigned to this session's last user turn
+   * (docs/auto-thinking-levels.md). Continuation turns inherit it. Optional —
+   * only written while auto thinking is enabled.
+   */
+  autoRouteTier?: "low" | "medium" | "high";
+  /**
+   * The auto router's last decision on this session (signals, chosen level
+   * and reason), for visibility in the status card and debugging. Optional —
+   * only written while auto thinking is enabled and decision logging is on.
+   */
+  autoRoute?: {
+    tier: "low" | "medium" | "high";
+    level: string;
+    signals: string[];
+    reason: string;
+    at: number;
+  };
   fastMode?: boolean;
   verboseLevel?: string;
   reasoningLevel?: string;

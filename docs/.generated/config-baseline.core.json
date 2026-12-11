@@ -4749,6 +4749,66 @@
       "hasChildren": false
     },
     {
+      "path": "agents.defaults.thinkingAuto",
+      "kind": "core",
+      "type": "object",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": true
+    },
+    {
+      "path": "agents.defaults.thinkingAuto.decisionLogging",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.thinkingAuto.enabled",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.thinkingAuto.escalationConsecutiveToolFailures",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.thinkingAuto.maxEscalationsPerRun",
+      "kind": "core",
+      "type": "integer",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
+      "path": "agents.defaults.thinkingAuto.rejectionTtlHours",
+      "kind": "core",
+      "type": "number",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [],
+      "hasChildren": false
+    },
+    {
       "path": "agents.defaults.thinkingDefault",
       "kind": "core",
       "type": "string",
@@ -7344,7 +7404,8 @@
         "medium",
         "high",
         "xhigh",
-        "adaptive"
+        "adaptive",
+        "auto"
       ],
       "deprecated": false,
       "sensitive": false,

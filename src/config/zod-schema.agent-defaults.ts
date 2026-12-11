@@ -200,7 +200,17 @@ export const AgentDefaultsSchema = z
         z.literal("high"),
         z.literal("xhigh"),
         z.literal("adaptive"),
+        z.literal("auto"),
       ])
+      .optional(),
+    thinkingAuto: z
+      .object({
+        enabled: z.boolean().optional(),
+        escalationConsecutiveToolFailures: z.number().int().min(1).optional(),
+        maxEscalationsPerRun: z.number().int().min(0).optional(),
+        rejectionTtlHours: z.number().min(0).optional(),
+        decisionLogging: z.boolean().optional(),
+      })
       .optional(),
     verboseDefault: z.union([z.literal("off"), z.literal("on"), z.literal("full")]).optional(),
     elevatedDefault: z
