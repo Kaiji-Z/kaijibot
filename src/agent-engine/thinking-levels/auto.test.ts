@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import type { ThinkLevel } from "../../auto-reply/thinking.shared.js";
+import {
+  isUserTurnForAutoThinking,
+  resolveAutoThinkLevelForTurn,
+  resolveRunnerEntryThinkLevel,
+} from "./auto.js";
+
+describe("resolveAutoThinkLevelForTurn", () => {
+  it("flag off falls back to the legacy adaptive semantic without routing", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: false,
+      text: "帮我把这个系统做整体架构重构，先给方案",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+    });
+    expect(r.level).toBe("adaptive");
+    expect(r.decision).toBeUndefined();
+  });
+
+  it("flag on routes a simple turn to the low tier level", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "今天天气不错，帮我记一下明天下午三点开会",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+    });
+    expect(r.decision?.tier).toBe("low");
+    expect(r.level).toBe("low");
+    expect(r.decision?.source).toBe("catalog");
+    expect(r.decision?.reason.length).toBeGreaterThan(0);
+    expect(Array.isArray(r.decision?.signals)).toBe(true);
+  });
+
+  it("flag on maps the medium tier through the declared tierMap (GLM-5.3 medium → high)", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "为什么这个服务跑得快，负载一高就很慢？帮我分析下性能",
+      provider: "zai",
+      modelId: "glm-5.3",
+    });
+    expect(r.decision?.tier).toBe("medium");
+    expect(r.decision?.tierMapped).toBe(true);
+    expect(r.level).toBe("high");
+  });
+
+  it("the high tier lands on max and is spelled xhigh for the user level", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "帮我把这个 8 万行的服务做整体架构重构，先给方案",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+    });
+    expect(r.decision?.tier).toBe("high");
+    expect(r.decision?.piLevel).toBe("max");
+    expect(r.level).toBe("xhigh");
+  });
+
+  it("an unknown model falls back to the tier as-is (conservative pass-through)", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "为什么这个服务跑得快，负载一高就很慢",
+      provider: "unknownprov",
+      modelId: "mystery-1",
+    });
+    expect(r.decision?.tier).toBe("medium");
+    expect(r.decision?.source).toBe("fallback");
+    expect(r.decision?.tierMapped).toBe(false);
+    expect(r.level).toBe("medium");
+  });
+
+  it("a bare continuation without context takes medium (frozen rule)", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "继续",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+    });
+    expect(r.decision?.tier).toBe("medium");
+    expect(r.level).toBe("high");
+  });
+
+  it("a continuation stem inherits the previous turn's tier", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      text: "继续，把第二步展开",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+      prevTurnTier: "low",
+    });
+    expect(r.decision?.tier).toBe("low");
+    expect(r.level).toBe("low");
+  });
+
+  it("a non-user turn never routes, even with the flag on", () => {
+    const r = resolveAutoThinkLevelForTurn({
+      autoEnabled: true,
+      userTurn: false,
+      text: "帮我把这个系统做整体架构重构，先给方案",
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+    });
+    expect(r.level).toBe("adaptive");
+    expect(r.decision).toBeUndefined();
+  });
+});
+
+describe("isUserTurnForAutoThinking", () => {
+  it("direct channel turns are user turns (provenance undefined)", () => {
+    expect(isUserTurnForAutoThinking({})).toBe(true);
+    expect(isUserTurnForAutoThinking({ isHeartbeat: false, provenanceKind: "external_user" })).toBe(
+      true,
+    );
+  });
+
+  it("heartbeats are never user turns — heartbeat beats flag-on", () => {
+    expect(isUserTurnForAutoThinking({ isHeartbeat: true })).toBe(false);
+    expect(isUserTurnForAutoThinking({ isHeartbeat: true, provenanceKind: "external_user" })).toBe(
+      false,
+    );
+  });
+
+  it("internal-system and inter-session provenance are never user turns", () => {
+    expect(isUserTurnForAutoThinking({ provenanceKind: "internal_system" })).toBe(false);
+    expect(isUserTurnForAutoThinking({ provenanceKind: "inter_session" })).toBe(false);
+  });
+});
+
+describe("resolveRunnerEntryThinkLevel", () => {
+  it("coerces a leftover auto to the legacy adaptive at the runner boundary", () => {
+    expect(resolveRunnerEntryThinkLevel("auto")).toBe("adaptive");
+  });
+
+  it("keeps every other level untouched", () => {
+    const levels: ThinkLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "adaptive"];
+    for (const level of levels) {
+      expect(resolveRunnerEntryThinkLevel(level)).toBe(level);
+    }
+  });
+});

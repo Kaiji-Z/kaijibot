@@ -1,0 +1,174 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Api, Model } from "@earendil-works/pi-ai/compat";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ThinkingEvidenceStore } from "./evidence.js";
+import { refreshThinkingLevels } from "./refresh.js";
+
+function makeModel(id: string, thinkingLevelMap?: Record<string, string | null>): Model<Api> {
+  return {
+    id,
+    name: id,
+    api: "openai-completions",
+    provider: "fake",
+    baseUrl: "http://127.0.0.1",
+    reasoning: true,
+    input: ["text"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 8192,
+    maxTokens: 512,
+    ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+  } as Model<Api>;
+}
+
+describe("thinking-levels refresh (local fake provider, zero external network)", () => {
+  let server: Server | undefined;
+  let baseUrl = "";
+
+  beforeEach(() => {
+    baseUrl = "";
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => {
+      if (!server) {
+        resolve();
+        return;
+      }
+      server.close(() => resolve());
+    });
+    server = undefined;
+  });
+
+  function startFakeProvider(
+    handler?: (body: Record<string, unknown>, index: number) => number,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      server = createServer((request, response) => {
+        let raw = "";
+        request.on("data", (chunk: Buffer) => {
+          raw += chunk.toString();
+        });
+        request.on("end", () => {
+          let body: Record<string, unknown> = {};
+          try {
+            body = JSON.parse(raw) as Record<string, unknown>;
+          } catch {
+            body = {};
+          }
+          const status = handler?.(body, 0) ?? 200;
+          if (status !== 200) {
+            response.writeHead(status, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                error: { message: "reasoning effort not supported by this model", code: "1210" },
+              }),
+            );
+            return;
+          }
+          if (body["stream"] === true) {
+            // SSE shape, as the OpenAI-completions adapter expects.
+            response.writeHead(200, {
+              "content-type": "text/event-stream",
+              "cache-control": "no-cache",
+            });
+            response.write('data: {"choices":[{"delta":{"content":"ok"}}]}\n\n');
+            response.write(
+              'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}\n\n',
+            );
+            response.write("data: [DONE]\n\n");
+            response.end();
+            return;
+          }
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }],
+              usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+            }),
+          );
+        });
+      });
+      server.listen(0, "127.0.0.1", () => {
+        const address = server?.address();
+        baseUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/v1`;
+        resolve();
+      });
+    });
+  }
+
+  it("probes declared levels, records acceptances, and writes the evidence table", async () => {
+    await startFakeProvider();
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      // Map nulls mark unsupported levels: off/medium/max are excluded from probing.
+      const model = Object.assign(
+        makeModel("fake-reasoning", { off: null, medium: null, max: null }),
+        { baseUrl },
+      );
+      const report = await refreshThinkingLevels({ models: [model], evidence });
+      expect(report.summary.error).toBe(0);
+      const probedLevels = report.results.map((r) => r.level);
+      expect(probedLevels).toEqual(["minimal", "low", "high", "xhigh"]);
+      expect(report.results.every((r) => r.status === "accepted" || r.status === "proven")).toBe(
+        true,
+      );
+      expect(report.evidencePath).toBe(join(dir, "evidence.json"));
+      const persisted = JSON.parse(readFileSync(join(dir, "evidence.json"), "utf8")) as {
+        entries: Record<string, { acceptances: { level: string }[] }>;
+      };
+      expect(persisted.entries["fake::fake-reasoning"]).toBeDefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("records a rejection with TTL when the endpoint refuses a level with 400", async () => {
+    await startFakeProvider((body) => {
+      return (body as { reasoning_effort?: string }).reasoning_effort === "xhigh" ? 400 : 200;
+    });
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      // Declare xhigh so the probe reaches the wire as xhigh (undeclared
+      // levels are clamped by pi-ai before the request leaves the process).
+      const model = Object.assign(
+        makeModel("fake-ladder", { off: null, minimal: null, xhigh: "xhigh" }),
+        { baseUrl },
+      );
+      const report = await refreshThinkingLevels({ models: [model], evidence });
+      const rejected = report.results.find((r) => r.level === "xhigh");
+      expect(rejected?.status).toBe("rejected");
+      const active = evidence.activeRejections("fake", "fake-ladder");
+      expect(active.map((r) => r.level)).toContain("xhigh");
+      expect(active.every((r) => r.ttlUntil > Date.now())).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces the probe budget: at most 3 attempts per model×level per 24h window", async () => {
+    await startFakeProvider();
+    const dir = mkdtempSync(join(tmpdir(), "thinking-refresh-"));
+    try {
+      const evidence = new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+      const model = Object.assign(
+        makeModel("budget-model", { off: null, minimal: null, low: null, xhigh: null, max: null }),
+        { baseUrl },
+      );
+      for (let round = 0; round < 4; round++) {
+        const report = await refreshThinkingLevels({ models: [model], evidence });
+        if (round === 3) {
+          expect(report.results.find((r) => r.level === "high")?.status).toBe("skipped-budget");
+        }
+      }
+      // Fourth refresh skipped the probe; budget was consumed by the first three.
+      expect(evidence.probeBudgetRemaining("fake", "budget-model", "high")).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

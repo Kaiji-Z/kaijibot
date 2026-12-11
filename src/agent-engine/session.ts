@@ -42,6 +42,7 @@ import {
 } from "./session-compaction.js";
 import { convertToLlm } from "./session-messages.js";
 import { DEFAULT_RETRY_SETTINGS, isRetryableError, type RetrySettings } from "./session-retry.js";
+import { ThinkingEscalator } from "./thinking-levels/escalation.js";
 import type { ModelTransport } from "./transport.js";
 import type {
   AgentEvent,
@@ -115,6 +116,11 @@ export interface EngineSessionOptions {
   stepBudget?: AgentLoopConfig["stepBudget"];
   /** Lower reasoning effort to `low` on routine tool-followup steps. */
   routineStepsLowEffort?: boolean;
+  /**
+   * Auto-thinking escalation (docs/auto-thinking-levels.md M4). Undefined
+   * disables it — the loop behavior is then byte-identical to before.
+   */
+  thinkingEscalator?: ThinkingEscalator;
   /**
    * KaijiBot's own (`agents.defaults.loop.checkpointTool`): asked between two
    * steps of a run. Returns the instructions of a compaction the `checkpoint`
@@ -216,6 +222,7 @@ export class EngineSession implements LoopSession {
       stageTiming: options.stageTiming,
       stepBudget: options.stepBudget,
       routineStepsLowEffort: options.routineStepsLowEffort,
+      thinkingEscalator: options.thinkingEscalator,
       prepareNextTurn: takeCheckpointRequest
         ? (signal) => this.compactAtCheckpointRequest(takeCheckpointRequest, signal)
         : undefined,

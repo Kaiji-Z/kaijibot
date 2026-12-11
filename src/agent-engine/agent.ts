@@ -19,6 +19,7 @@ import type {
 } from "@earendil-works/pi-ai/compat";
 import { runAgentLoop, runAgentLoopContinue } from "./loop.js";
 import { createUserMessage } from "./session-messages.js";
+import { ThinkingEscalator } from "./thinking-levels/escalation.js";
 import { modelTransportAsStreamFn, piAiStreamFn, type ModelTransport } from "./transport.js";
 import type {
   AgentContext,
@@ -230,6 +231,13 @@ export interface EngineAgentOptions {
   stepBudget?: AgentLoopConfig["stepBudget"];
   /** Lower reasoning effort to `low` on routine tool-followup steps (`AgentLoopConfig.routineStepsLowEffort`). */
   routineStepsLowEffort?: boolean;
+  /**
+   * Auto-thinking escalation (docs/auto-thinking-levels.md M4): observes tool
+   * failures per turn and raises the thinking tier through the loop's
+   * prepareNextTurn snapshot. Undefined (the default) disables escalation —
+   * loop behavior is then byte-identical to before.
+   */
+  thinkingEscalator?: ThinkingEscalator;
 }
 
 export class EngineAgent implements LoopAgent {
@@ -266,6 +274,8 @@ export class EngineAgent implements LoopAgent {
   stepBudget: AgentLoopConfig["stepBudget"];
   /** Whether routine tool-followup steps lower reasoning effort to `low`. */
   routineStepsLowEffort: boolean;
+  /** Auto-thinking escalation (undefined = disabled). */
+  readonly thinkingEscalator: ThinkingEscalator | undefined;
 
   constructor(options: EngineAgentOptions = {}) {
     const state = createAgentState(options.initialState);
@@ -292,6 +302,7 @@ export class EngineAgent implements LoopAgent {
     this.stageTiming = options.stageTiming ?? false;
     this.stepBudget = options.stepBudget;
     this.routineStepsLowEffort = options.routineStepsLowEffort ?? false;
+    this.thinkingEscalator = options.thinkingEscalator;
   }
 
   /**
@@ -489,9 +500,24 @@ export class EngineAgent implements LoopAgent {
       routineStepsLowEffort: this.routineStepsLowEffort,
       beforeToolCall: this.beforeToolCall,
       afterToolCall: this.afterToolCall,
-      prepareNextTurn: this.prepareNextTurn
-        ? async () => await this.prepareNextTurn?.(this.signal)
-        : undefined,
+      prepareNextTurn:
+        this.prepareNextTurn || this.thinkingEscalator
+          ? async () => {
+              const checkpointSnapshot = this.prepareNextTurn
+                ? await this.prepareNextTurn(this.signal)
+                : undefined;
+              const escalation = this.thinkingEscalator?.nextTurnSnapshot(
+                this.stateData.thinkingLevel,
+              );
+              if (escalation === undefined) {
+                return checkpointSnapshot;
+              }
+              return {
+                ...checkpointSnapshot,
+                thinkingLevel: escalation.thinkingLevel as ThinkingLevel,
+              };
+            }
+          : undefined,
       convertToLlm: this.convertToLlm,
       transformContext: this.transformContext,
       getApiKey: this.getApiKey,
@@ -590,6 +616,7 @@ export class EngineAgent implements LoopAgent {
         if (event.message.role === "assistant" && event.message.errorMessage) {
           this.stateData.errorMessage = event.message.errorMessage;
         }
+        this.thinkingEscalator?.observeToolResults(event.toolResults);
         break;
       case "agent_end":
         this.stateData.streamingMessage = undefined;
