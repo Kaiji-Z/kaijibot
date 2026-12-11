@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
+import { resolveRunnerEntryThinkLevel } from "../../agent-engine/thinking-levels/auto.js";
+import { resolveThinkingCapability } from "../../agent-engine/thinking-levels/capability.js";
+import { maybeCapabilityThinkingFallback } from "../../agent-engine/thinking-levels/downgrade.js";
+import { ThinkingEvidenceStore } from "../../agent-engine/thinking-levels/evidence.js";
+import { thinkLevelForPiLevel } from "../../agent-engine/thinking-levels/tiers.js";
 import type { ThinkLevel } from "../../auto-reply/thinking.js";
 import {
   ensureContextEnginesInitialized,
@@ -354,9 +359,18 @@ export async function runEmbeddedPiAgent(
           : [undefined];
       let profileIndex = 0;
 
-      const initialThinkLevel = params.thinkLevel ?? "off";
+      // Runner entry boundary (docs/auto-thinking-levels.md §5): the reply
+      // path resolves "auto" before reaching the loop; an "auto" that still
+      // arrives here (cron / CLI / subagent / session patch) takes the legacy
+      // "adaptive" semantic regardless of the auto flag.
+      const initialThinkLevel = resolveRunnerEntryThinkLevel(params.thinkLevel ?? "off");
       let thinkLevel = initialThinkLevel;
       const attemptedThinking = new Set<ThinkLevel>();
+      // Auto thinking (flag-gated): the capability layer + TTL evidence only
+      // engage when agents.defaults.thinkingAuto.enabled is true. Flag-off
+      // keeps the static pickFallbackThinkingLevel ladder byte-identical.
+      const thinkingAutoEnabled = params.config?.agents?.defaults?.thinkingAuto?.enabled === true;
+      const thinkingEvidence = thinkingAutoEnabled ? new ThinkingEvidenceStore() : undefined;
       let apiKeyInfo: ApiKeyInfo | null = null;
       let lastProfileId: string | undefined;
       let runtimeAuthState: RuntimeAuthState | null = null;
@@ -1303,10 +1317,24 @@ export async function runEmbeddedPiAgent(
                 profileRotated: true,
               });
             }
-            const fallbackThinking = pickFallbackThinkingLevel({
+            const capabilityFallback = await maybeCapabilityThinkingFallback({
+              capability: thinkingAutoEnabled
+                ? resolveThinkingCapability({ provider, modelId, evidence: thinkingEvidence })
+                : undefined,
+              evidence: thinkingEvidence,
+              provider,
+              modelId,
               message: errorText,
               attempted: attemptedThinking,
             });
+            const fallbackThinking =
+              (capabilityFallback
+                ? (thinkLevelForPiLevel(capabilityFallback.level) as ThinkLevel)
+                : undefined) ??
+              pickFallbackThinkingLevel({
+                message: errorText,
+                attempted: attemptedThinking,
+              });
             if (fallbackThinking) {
               log.warn(
                 `unsupported thinking level for ${provider}/${modelId}; retrying with ${fallbackThinking}`,
@@ -1339,10 +1367,24 @@ export async function runEmbeddedPiAgent(
             throw promptError;
           }
 
-          const fallbackThinking = pickFallbackThinkingLevel({
+          const capabilityFallback = await maybeCapabilityThinkingFallback({
+            capability: thinkingAutoEnabled
+              ? resolveThinkingCapability({ provider, modelId, evidence: thinkingEvidence })
+              : undefined,
+            evidence: thinkingEvidence,
+            provider,
+            modelId,
             message: lastAssistant?.errorMessage,
             attempted: attemptedThinking,
           });
+          const fallbackThinking =
+            (capabilityFallback
+              ? (thinkLevelForPiLevel(capabilityFallback.level) as ThinkLevel)
+              : undefined) ??
+            pickFallbackThinkingLevel({
+              message: lastAssistant?.errorMessage,
+              attempted: attemptedThinking,
+            });
           if (fallbackThinking && !aborted) {
             log.warn(
               `unsupported thinking level for ${provider}/${modelId}; retrying with ${fallbackThinking}`,

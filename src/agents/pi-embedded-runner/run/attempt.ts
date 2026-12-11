@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import { SessionManager } from "../../../agent-engine/session-store.js";
 import { createEngineSession } from "../../../agent-engine/session.js";
+import { resolveThinkingCapability } from "../../../agent-engine/thinking-levels/capability.js";
+import { ThinkingEscalator } from "../../../agent-engine/thinking-levels/escalation.js";
 import type { LoopSession, AgentMessage } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
@@ -741,6 +743,23 @@ export async function runEmbeddedAttempt(
     });
 
     const loopSwitches = resolveLoopSwitches(params.config);
+    // Auto thinking escalation (M4): consecutive failing tool steps raise the
+    // tier through the loop's prepareNextTurn seam. Flag-gated — undefined
+    // when disabled keeps engine behavior byte-identical.
+    const thinkingAutoCfg = params.config?.agents?.defaults?.thinkingAuto;
+    const thinkingEscalator =
+      thinkingAutoCfg?.enabled === true
+        ? new ThinkingEscalator({
+            capability: resolveThinkingCapability({
+              provider: params.model.provider,
+              modelId: params.model.id,
+              model: params.model,
+            }),
+            threshold: thinkingAutoCfg.escalationConsecutiveToolFailures,
+            maxEscalations: thinkingAutoCfg.maxEscalationsPerRun,
+            log: (line) => log.warn(line),
+          })
+        : undefined;
     const baseAppendPrompt =
       resolveSystemPromptOverride({
         config: params.config,
@@ -966,6 +985,7 @@ export async function runEmbeddedAttempt(
         takeCheckpointRequest: checkpointTool ? () => checkpointRequests.shift() : undefined,
         stepBudget: loopSwitches.stepBudget,
         routineStepsLowEffort: loopSwitches.routineStepsLowEffort,
+        thinkingEscalator,
         // The engine's threshold runs on the model's window, or on the loop's
         // context budget when one is set (`agents.defaults.loop.contextBudgetTokens`).
         compactionSettings: () => ({

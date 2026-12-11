@@ -1,3 +1,4 @@
+import type { ThinkLevel } from "../auto-reply/thinking.js";
 import { resolveThinkingDefaultForModel } from "../auto-reply/thinking.shared.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import {
@@ -42,7 +43,7 @@ function getLog(): ReturnType<typeof createSubsystemLogger> {
   return log;
 }
 
-export type ThinkLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "adaptive";
+export type { ThinkLevel };
 
 export type ModelAliasIndex = {
   byAlias: Map<string, { alias: string; ref: ModelRef }>;

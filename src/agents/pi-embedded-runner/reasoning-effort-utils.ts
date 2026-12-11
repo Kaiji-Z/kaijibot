@@ -6,7 +6,7 @@ export function mapThinkingLevelToReasoningEffort(thinkingLevel: ThinkLevel): Re
   if (thinkingLevel === "off") {
     return "none";
   }
-  if (thinkingLevel === "adaptive") {
+  if (thinkingLevel === "adaptive" || thinkingLevel === "auto") {
     return "medium";
   }
   return thinkingLevel;

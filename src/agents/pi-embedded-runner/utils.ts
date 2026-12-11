@@ -13,6 +13,11 @@ export function mapThinkingLevel(level?: ThinkLevel): ThinkingLevel {
   if (level === "adaptive") {
     return "medium";
   }
+  // Defensive: an unconverted "auto" (the reply path resolves it earlier)
+  // keeps the legacy auto → adaptive → medium semantic.
+  if (level === "auto") {
+    return "medium";
+  }
   return level;
 }
 
