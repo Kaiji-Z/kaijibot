@@ -80,6 +80,11 @@ const entrySpecs: readonly CommandGroupDescriptorSpec<SubCliRegistrar>[] = [
       exportName: "registerCapabilityCli",
     },
     {
+      commandNames: ["thinking-levels"],
+      loadModule: () => import("../thinking-levels-cli.js"),
+      exportName: "registerThinkingLevelsCli",
+    },
+    {
       commandNames: ["approvals"],
       loadModule: () => import("../exec-approvals-cli.js"),
       exportName: "registerExecApprovalsCli",

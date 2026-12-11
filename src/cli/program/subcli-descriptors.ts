@@ -34,6 +34,11 @@ const subCliCommandCatalog = defineCommandDescriptorCatalog([
     hasSubcommands: true,
   },
   {
+    name: "thinking-levels",
+    description: t("cli.commands.thinkingLevels.description"),
+    hasSubcommands: true,
+  },
+  {
     name: "approvals",
     description: t("cli.commands.approvals.description"),
     hasSubcommands: true,

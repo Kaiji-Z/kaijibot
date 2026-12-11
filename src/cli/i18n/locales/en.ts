@@ -395,6 +395,19 @@ export const en: TranslationMap = {
       docs: {
         description: "Search the live KaijiBot docs",
       },
+      thinkingLevels: {
+        description: "Inspect and refresh runtime thinking-level evidence",
+        refresh: {
+          description:
+            "Probe each model's thinking ladder and write the evidence table (small paid probes)",
+          optionJson: "Emit the full report as JSON",
+          optionProvider: "Restrict probes to one provider id",
+          optionModel: "Restrict probes to models whose id contains this fragment",
+          optionModelsJson: "Load models from this models.json instead of the agent dir",
+          optionEvidencePath: "Write the evidence table to this file",
+          optionDry: "List what would be probed without sending any request",
+        },
+      },
       qa: {
         description: "Run QA scenarios and launch the private QA debugger UI",
       },

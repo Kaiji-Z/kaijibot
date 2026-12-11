@@ -367,6 +367,18 @@ export const zhCN: TranslationMap = {
       docs: {
         description: "搜索 KaijiBot 在线文档",
       },
+      thinkingLevels: {
+        description: "查看并刷新运行时思考档位证据表",
+        refresh: {
+          description: "探测各模型的思考档位梯并写出证据表（会产生小额探针消耗）",
+          optionJson: "以 JSON 输出完整报告",
+          optionProvider: "只探测指定 provider",
+          optionModel: "只探测 id 含该片段的模型",
+          optionModelsJson: "从该 models.json 读取模型（代替 agent 目录）",
+          optionEvidencePath: "把证据表写到该文件",
+          optionDry: "只列出将探测的模型，不发任何请求",
+        },
+      },
       qa: {
         description: "运行 QA 场景并启动私有 QA 调试 UI",
       },
