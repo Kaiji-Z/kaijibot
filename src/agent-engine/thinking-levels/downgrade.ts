@@ -138,6 +138,12 @@ export async function recordThinkingRejection(
  * auto flag is active (capability provided), recording the rejection with a
  * TTL. Without a capability (flag off) this returns undefined and the caller
  * keeps its pre-existing static ladder — flag-off behavior is byte-identical.
+ *
+ * A downgrade decision requires actual rejection evidence: the retry sites
+ * also run after successful attempts (no assistant error message), where the
+ * legacy pickFallbackThinkingLevel returned undefined and the run must NOT be
+ * rerun. Without this guard every successful flag-on turn would be executed
+ * twice (observed in the think-b-auto eval arm, 2026-12-11).
  */
 export async function maybeCapabilityThinkingFallback(params: {
   capability?: ThinkingCapability;
@@ -149,7 +155,7 @@ export async function maybeCapabilityThinkingFallback(params: {
 }): Promise<
   { level: PiModelThinkingLevel; reason: ThinkingDowngradeDecision["reason"] } | undefined
 > {
-  if (!params.capability) {
+  if (!params.capability || !isThinkingLevelRejectionMessage(params.message)) {
     return undefined;
   }
   const pick = pickCapabilityDowngrade({

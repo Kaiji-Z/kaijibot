@@ -10,6 +10,7 @@ import {
 } from "./capability.js";
 import {
   isThinkingLevelRejectionMessage,
+  maybeCapabilityThinkingFallback,
   pickCapabilityDowngrade,
   recordThinkingRejection,
 } from "./downgrade.js";
@@ -293,6 +294,37 @@ describe("thinking-levels downgrade", () => {
       errorMessage: "Reasoning effort minimal is not supported",
     });
     expect(decision).toBeUndefined();
+  });
+
+  it("never downgrades without rejection evidence (the retry sites also run on success)", async () => {
+    // The runner's post-attempt sites execute after SUCCESSFUL attempts too
+    // (no assistant error message). There the legacy picker returned undefined
+    // and the run must not be rerun — a downgrade here would double-execute
+    // every flag-on turn (observed in the think-b-auto eval arm, 2026-12-11).
+    const noMessage = await maybeCapabilityThinkingFallback({
+      capability,
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+      message: undefined,
+      attempted: new Set(["low"]),
+    });
+    expect(noMessage).toBeUndefined();
+    const nonThinkingError = await maybeCapabilityThinkingFallback({
+      capability,
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+      message: "rate limit exceeded",
+      attempted: new Set(["low"]),
+    });
+    expect(nonThinkingError).toBeUndefined();
+    const realRejection = await maybeCapabilityThinkingFallback({
+      capability,
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+      message: "Reasoning effort low is not supported",
+      attempted: new Set(["low"]),
+    });
+    expect(realRejection).toBeDefined();
   });
 
   it("records rejections with TTL and hides the level until it expires", async () => {
