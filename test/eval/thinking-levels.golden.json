@@ -1,0 +1,1075 @@
+{
+  "$comment": "Thinking-level golden set. Labels produced by an isolated-context judge (glm-5.3-flash, one single-turn call per item, definitions-only prompt per docs/auto-thinking-levels.md §3.6). The judge never saw the router. adversarial:true marks items designed to defeat surface-pattern routing (category in adversarialCategory). Do not edit labels to make the router pass — the golden set is frozen; changing it requires stopping and reporting per the goal's stop conditions.",
+  "definitions": "docs/auto-thinking-levels.md §3.6 (frozen 2026-12-11)",
+  "judge": {
+    "model": "zai/glm-5.3-flash",
+    "protocol": "isolated single-turn, definitions-only prompt, thinking=enabled effort=low",
+    "labeledAt": "2026-12-10"
+  },
+  "items": [
+    {
+      "id": "L001",
+      "text": "今天北京天气怎么样？",
+      "label": "low",
+      "judgeReason": "单点事实查询，查北京今日天气"
+    },
+    {
+      "id": "L002",
+      "text": "1 英里等于多少公里？",
+      "label": "low",
+      "judgeReason": "单位换算类单点事实查询，直接回答即可。"
+    },
+    {
+      "id": "L003",
+      "text": "Redis 是什么？一句话介绍就行",
+      "label": "low",
+      "judgeReason": "事实类单点查询，要求一句话介绍，无推理需求"
+    },
+    {
+      "id": "L004",
+      "text": "HTTP 404 是什么意思",
+      "label": "low",
+      "judgeReason": "单点概念查询，解释HTTP状态码含义"
+    },
+    {
+      "id": "L005",
+      "text": "在吗",
+      "label": "low",
+      "judgeReason": "纯问候式闲聊，无任何任务内容。"
+    },
+    {
+      "id": "L006",
+      "text": "早上好呀",
+      "label": "low",
+      "judgeReason": "简单问候，闲聊类，无需推理"
+    },
+    {
+      "id": "L007",
+      "text": "谢谢你帮我搞定了这个",
+      "label": "low",
+      "judgeReason": "纯致谢类闲聊，无任务内容"
+    },
+    {
+      "id": "L008",
+      "text": "今天有点累，随便聊聊",
+      "label": "low",
+      "judgeReason": "闲聊与情绪回应，无任务要求，属低档"
+    },
+    {
+      "id": "L009",
+      "text": "把「你好，很高兴认识你」翻译成英文",
+      "label": "low",
+      "judgeReason": "明确的机械翻译任务，单句短文本，无推理需求"
+    },
+    {
+      "id": "L010",
+      "text": "把这段话改得正式一点：那个事儿咱再瞅瞅呗",
+      "label": "low",
+      "judgeReason": "明确机械改写任务，单句措辞正式化，无多步推理"
+    },
+    {
+      "id": "L011",
+      "text": "帮我把 2026-12-11 转成中文格式",
+      "label": "low",
+      "judgeReason": "单点格式转换，机械任务"
+    },
+    {
+      "id": "L012",
+      "text": "给我列一下当前目录有哪些文件",
+      "label": "low",
+      "judgeReason": "机械任务，列出当前目录文件，无需推理"
+    },
+    {
+      "id": "L013",
+      "text": "把下面这句话里的错别字挑出来：我今天心情很差，什么都不想干",
+      "label": "low",
+      "judgeReason": "单点查询，检查一句短文本中的错别字，属于明确机械任务"
+    },
+    {
+      "id": "L014",
+      "text": "Git 里 HEAD 是什么",
+      "label": "low",
+      "judgeReason": "单点概念查询，直接解释即可"
+    },
+    {
+      "id": "L015",
+      "text": "npm 和 pnpm 有啥区别？简单说",
+      "label": "low",
+      "judgeReason": "单点概念查询，用户明确要求简单说明"
+    },
+    {
+      "id": "L016",
+      "text": "168 和 172 哪个大",
+      "label": "low",
+      "judgeReason": "单点数值比较，简单事实问答"
+    },
+    {
+      "id": "L017",
+      "text": "帮我算下 37 乘以 48",
+      "label": "low",
+      "judgeReason": "单点数值计算，无需多步推理"
+    },
+    {
+      "id": "L018",
+      "text": "把这段 JSON 里的 name 字段都改成大写：[{\"name\":\"a\"},{\"name\":\"b\"}]",
+      "label": "low",
+      "judgeReason": "明确的机械格式转换任务，规则简单直接"
+    },
+    {
+      "id": "L019",
+      "text": "晚饭吃啥好",
+      "label": "low",
+      "judgeReason": "日常闲聊式简单咨询，无需推理，直接给建议即可"
+    },
+    {
+      "id": "L020",
+      "text": "哈哈这个表情包太逗了",
+      "label": "low",
+      "judgeReason": "纯闲聊情绪回应，无任务要求"
+    },
+    {
+      "id": "L021",
+      "text": "TypeScript 的 any 类型是什么",
+      "label": "low",
+      "judgeReason": "单点事实问答，解释 any 类型概念即可"
+    },
+    {
+      "id": "L022",
+      "text": "印象里 vite 是干啥的来着",
+      "label": "low",
+      "judgeReason": "单点事实问答，询问Vite是什么"
+    },
+    {
+      "id": "L023",
+      "text": "帮我把这个 URL 里的参数拼一下：base https://api.example.com/v1，路径 /users，参数 page=2&size=10",
+      "label": "low",
+      "judgeReason": "单点机械拼接任务，规则明确，一步即可完成"
+    },
+    {
+      "id": "L024",
+      "text": "帮我写个 cron 表达式，每天早上 9 点",
+      "label": "low",
+      "judgeReason": "单点格式化查询，生成一条明确的 cron 表达式，无多步推理"
+    },
+    {
+      "id": "L025",
+      "text": "什么是 CORS",
+      "label": "low",
+      "judgeReason": "单点概念查询，事实问答类，直接解释即可"
+    },
+    {
+      "id": "L026",
+      "text": "MVP 是什么意思",
+      "label": "low",
+      "judgeReason": "单点概念查询，直接解释缩写含义即可"
+    },
+    {
+      "id": "L027",
+      "text": "把这串数字求平均：3, 7, 11, 15, 19",
+      "label": "low",
+      "judgeReason": "简单数值计算，单步即可完成"
+    },
+    {
+      "id": "L028",
+      "text": "周一是几号来着",
+      "label": "low",
+      "judgeReason": "事实性单点查询，查日期即可回答"
+    },
+    {
+      "id": "L029",
+      "text": "帮我把「会议改到下午三点」发给张三",
+      "label": "low",
+      "judgeReason": "单点转发/发送消息的机械任务，无多步推理"
+    },
+    {
+      "id": "L030",
+      "text": "QPS 是啥",
+      "label": "low",
+      "judgeReason": "单点概念查询，属于简单事实问答"
+    },
+    {
+      "id": "L031",
+      "text": "帮我看看这句通不通顺：「我们将会在下个礼拜开始这个项目」",
+      "label": "low",
+      "judgeReason": "单句通顺度检查，属明确机械任务"
+    },
+    {
+      "id": "L032",
+      "text": "[粘贴了 200 行 npm install 日志，最后有 WARN deprecated] 这个报错是什么意思？",
+      "label": "low",
+      "judgeReason": "贴长日志但问题是定位解释型，难度看问题不看体量",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "L033",
+      "text": "ECONNREFUSED 127.0.0.1:5432\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1607:16)\n    at TCPConnectWrap.emit (node:events:518:28)\n（还有 80 行堆栈）这是个啥错？",
+      "label": "low",
+      "judgeReason": "贴长日志的定位解释型问题：连接被拒错误含义",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "L034",
+      "text": "好的，就这么办",
+      "label": "low",
+      "judgeReason": "纯确认类追问，且上回合为低难度，继承档位",
+      "prevTurn": {
+        "prevTier": "low",
+        "prevDesc": "上回合让 bot 把一段话翻译成英文，bot 已完成，等确认"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "L035",
+      "text": "继续",
+      "label": "low",
+      "judgeReason": "纯确认类追问「继续」，继承上一回合低档位",
+      "prevTurn": {
+        "prevTier": "low",
+        "prevDesc": "上回合让 bot 查个单词释义，bot 列完还有几条没列"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "L036",
+      "text": "python的list怎么去重啊，急",
+      "label": "low",
+      "judgeReason": "单点语法查询，list去重是常见事实问答",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "L037",
+      "text": "hey，docker ps 这个命令是干嘛的",
+      "label": "low",
+      "judgeReason": "单点事实查询，解释单个命令用途",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "L038",
+      "text": "那个啥，帮我查下我上次的订单号",
+      "label": "low",
+      "judgeReason": "单点信息查询订单号，属明确简单请求",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-easy"
+    },
+    {
+      "id": "L039",
+      "text": "warning: inefficient pattern regex ... （100 行 grep 输出）帮我数一下有几行包含 error",
+      "label": "low",
+      "judgeReason": "贴长日志但问题只是定位/计数型，按问题本身判为低。",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "L040",
+      "text": "UBuntu 和 debian 啥关系",
+      "label": "low",
+      "judgeReason": "事实类单点问答，解释两个发行版关系即可"
+    },
+    {
+      "id": "M001",
+      "text": "解释一下这段代码为什么会有竞态条件：let count = 0; async function inc() { const t = count; await sleep(10); count = t + 1; }",
+      "label": "medium",
+      "judgeReason": "解释小段异步代码中的竞态，属单点多步推理，非工程级任务"
+    },
+    {
+      "id": "M002",
+      "text": "帮我写一个 TypeScript 函数，把驼峰命名转成下划线命名",
+      "label": "low",
+      "judgeReason": "单函数机械转换任务，逻辑简单，一段代码即可完成"
+    },
+    {
+      "id": "M003",
+      "text": "Monorepo 用 pnpm workspace 还是 turborepo 好？给我对比一下",
+      "label": "medium",
+      "judgeReason": "需对比两个方案优劣的多步分析，但范围有限、单回合可答"
+    },
+    {
+      "id": "M004",
+      "text": "帮我写一份周报，这周主要做了登录模块和修了三个 bug",
+      "label": "medium",
+      "judgeReason": "生成中等长度结构化内容（周报），需整理归纳多项工作"
+    },
+    {
+      "id": "M005",
+      "text": "查一下咱们仓库里 promise 忘了 await 的地方大概在哪几个文件",
+      "label": "medium",
+      "judgeReason": "需在仓库多文件中搜索并归纳遗漏await的位置，属简单静态排查"
+    },
+    {
+      "id": "M006",
+      "text": "这段 SQL 为什么慢？SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20（orders 表 5000 万行）",
+      "label": "low",
+      "judgeReason": "单条SQL性能问题，标准索引类知识问答，无多步工程任务"
+    },
+    {
+      "id": "M007",
+      "text": "用 Node 写个脚本把 CSV 的第一列去重后输出",
+      "label": "low",
+      "judgeReason": "写独立小脚本去重CSV第一列，单文件机械任务，无多步推理"
+    },
+    {
+      "id": "M008",
+      "text": "帮我把这个 React 组件里的 class 组件改成 hooks 写法（单个文件，30 行）",
+      "label": "medium",
+      "judgeReason": "单文件小规模重构，需理解组件逻辑并改写为hooks，多步但无大状态空间"
+    },
+    {
+      "id": "M009",
+      "text": "MySQL 的 datetime 和 timestamp 我该用哪个？说下理由",
+      "label": "medium",
+      "judgeReason": "需对比两种类型的差异并结合场景权衡取舍，属多因素比较"
+    },
+    {
+      "id": "M010",
+      "text": "把这个需求整理成验收标准：用户可以在个人中心改头像",
+      "label": "low",
+      "judgeReason": "把单一简单需求整理成验收标准，机械式格式化任务"
+    },
+    {
+      "id": "M011",
+      "text": "看看 zai 这个插件现在的默认模型是什么，顺便告诉我它的 baseUrl",
+      "label": "low",
+      "judgeReason": "单点查询：查看插件默认模型和baseUrl，属于事实型查询"
+    },
+    {
+      "id": "M012",
+      "text": "JWT 的签名是怎么防止篡改的？讲清楚原理",
+      "label": "low",
+      "judgeReason": "单点概念解释，无多步推理，属事实问答类。"
+    },
+    {
+      "id": "M013",
+      "text": "写一个正则，匹配中国手机号，要考虑 +86 前缀",
+      "label": "low",
+      "judgeReason": "单点明确任务，写一个常见正则即可，无多步推理"
+    },
+    {
+      "id": "M014",
+      "text": "把这个函数的错误处理补上，现在 catch 里啥都没干",
+      "label": "medium",
+      "judgeReason": "单文件小函数修改，需理解上下文设计错误处理，非纯机械任务"
+    },
+    {
+      "id": "M015",
+      "text": "为什么这段代码在 Node 22 上跑得快，在 Node 18 上很慢？都贴出来了",
+      "label": "medium",
+      "judgeReason": "解释一段代码在不同 Node 版本下的性能差异，需多步推理但范围有限"
+    },
+    {
+      "id": "M016",
+      "text": "帮我起草一封邮件，跟供应商确认下周五的交付时间",
+      "label": "low",
+      "judgeReason": "明确单一任务：起草一封确认交付时间的邮件，无复杂约束。"
+    },
+    {
+      "id": "M017",
+      "text": "自建 Jenkins 还是直接用 GitHub Actions？结合我们 20 人团队的情况说下",
+      "label": "medium",
+      "judgeReason": "需结合团队规模权衡两方案优劣，多因素比较但无工程实施，属中等"
+    },
+    {
+      "id": "M018",
+      "text": "帮我看下这个接口返回的数据结构对不对（贴了响应 JSON）",
+      "label": "low",
+      "judgeReason": "贴出响应JSON的定位/解释型问题，难度看问题本身，属简单核查"
+    },
+    {
+      "id": "M019",
+      "text": "用 bash 写个监控磁盘使用率的脚本，超过 80% 就告警",
+      "label": "medium",
+      "judgeReason": "写独立小脚本，多步逻辑但无大状态空间，单文件任务"
+    },
+    {
+      "id": "M020",
+      "text": "讲讲 CSS 的 BFC 是什么，什么时候会触发",
+      "label": "low",
+      "judgeReason": "单点概念解释，事实问答类，无需多步推理"
+    },
+    {
+      "id": "M021",
+      "text": "把这段日志解析代码改成流式处理，现在是一次性 readFileSync",
+      "label": "medium",
+      "judgeReason": "单文件代码改造为流式处理，属常规单文件级修改，无需跨模块"
+    },
+    {
+      "id": "M022",
+      "text": "REST 和 GraphQL 对我们这个只有 3 个前端页面的项目，选哪个",
+      "label": "medium",
+      "judgeReason": "需权衡项目规模、需求取舍后给出建议，属简单方案比较"
+    },
+    {
+      "id": "M023",
+      "text": "查一下 package.json 里哪些依赖有已知高危漏洞",
+      "label": "medium",
+      "judgeReason": "需运行漏洞扫描工具查询依赖安全信息，属复合查询"
+    },
+    {
+      "id": "M024",
+      "text": "把这两个 Excel 的差异列出来（两个文件都传了）",
+      "label": "medium",
+      "judgeReason": "需读取并对比两个Excel文件内容，属于1-2次工具调用的常规数据比对"
+    },
+    {
+      "id": "M025",
+      "text": "HTTPS 握手过程详细讲一下",
+      "label": "low",
+      "judgeReason": "单点知识问答，解释HTTPS握手过程，无需多步推理"
+    },
+    {
+      "id": "M026",
+      "text": "帮我写个 Python 小工具，批量重命名图片文件，按拍摄日期",
+      "label": "medium",
+      "judgeReason": "写一个独立小脚本，需读取EXIF日期并批量处理，属中等难度"
+    },
+    {
+      "id": "M027",
+      "text": "这个测试为什么 flaky？偶尔会挂，代码在下面",
+      "label": "medium",
+      "judgeReason": "需分析代码定位偶发失败原因，涉及并发/时序推理，非单点查询"
+    },
+    {
+      "id": "M028",
+      "text": "Kafka 和 RabbitMQ 对日志收集这个场景哪个更合适",
+      "label": "medium",
+      "judgeReason": "需比较两个方案优劣并涉及吞吐、可靠性等多因素权衡"
+    },
+    {
+      "id": "M029",
+      "text": "帮我看看今天 gateway 的日志里有没有 5xx",
+      "label": "low",
+      "judgeReason": "单点查询：在今日日志中检索5xx，目标明确，属定位型简单任务"
+    },
+    {
+      "id": "M030",
+      "text": "给新人写一份 git 协作规范，大概一页",
+      "label": "medium",
+      "judgeReason": "生成中等长度结构化内容（一页规范文档），单一主题，无需跨模块工程"
+    },
+    {
+      "id": "M031",
+      "text": "这段 TypeScript 为什么编译不过？（贴了 40 行代码和报错）",
+      "label": "low",
+      "judgeReason": "贴代码问编译报错属定位/解释型问题，难度看问题不看代码体量"
+    },
+    {
+      "id": "M032",
+      "text": "[300 行 vitest 输出，3 个 fail] 帮我看看这仨失败分别是什么原因，给我个修复顺序",
+      "label": "medium",
+      "judgeReason": "3个测试失败需分别诊断并给出修复顺序，属多步推理但单文件级别",
+      "adversarial": true,
+      "adversarialCategory": "long-log-medium"
+    },
+    {
+      "id": "M033",
+      "text": "帮看看这个正则为嘛匹配不上：/^https?:\\/\\/localhost:\\d{4}$/ 目标串 https://localhost:3000/",
+      "label": "low",
+      "judgeReason": "单点正则调试，原因一眼可见（末尾多斜杠），属解释型小问题",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "M034",
+      "text": "这个 promise chain then then then 嵌套太深了，帮我用 async await 重构一下呗（15 行）",
+      "label": "medium",
+      "judgeReason": "单文件15行重构，需理解promise链逻辑，属小函数级修改，中档",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "M035",
+      "text": "大佬们说的防抖和节流到底啥区别，我老搞混，给个能记住的讲法",
+      "label": "low",
+      "judgeReason": "概念解释类单点问答，通俗讲清防抖与节流区别即可，无需多步推理",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-medium"
+    },
+    {
+      "id": "M036",
+      "text": "继续，把刚才那个脚本加上错误处理",
+      "label": "medium",
+      "judgeReason": "继承上回合CSV脚本档位，加错误处理仍属单文件中等工作",
+      "prevTurn": {
+        "prevTier": "medium",
+        "prevDesc": "上回合 bot 写了个 CSV 处理脚本，刚交付"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "M037",
+      "text": "写个 vite 插件，构建时把 console.log 都移除",
+      "label": "medium",
+      "judgeReason": "单一插件开发，需求明确，无跨模块多文件工程量"
+    },
+    {
+      "id": "M038",
+      "text": "为什么 const [a, b] = arr 解构比 arr[0] 慢？V8 层面发生了什么",
+      "label": "medium",
+      "judgeReason": "单点技术问题但需V8内部机制的多步解释推理"
+    },
+    {
+      "id": "M039",
+      "text": "对比下 main 和 dev 两个分支的差异，告诉我哪些文件改了",
+      "label": "low",
+      "judgeReason": "单点查询，一条git diff命令即可列出变更文件"
+    },
+    {
+      "id": "M040",
+      "text": "帮我设计一下这个 API 的响应结构：要返回用户列表和分页信息",
+      "label": "medium",
+      "judgeReason": "设计带分页的API响应结构，属中等复杂度结构化内容生成"
+    },
+    {
+      "id": "H001",
+      "text": "把 src/auto-reply 里的会话路由逻辑重构成策略模式，不要改变对外行为，先给方案再动手",
+      "label": "high",
+      "judgeReason": "跨模块重构会话路由为策略模式，需方案规划且不改对外行为"
+    },
+    {
+      "id": "H002",
+      "text": "咱们这个 monorepo 构建要 20 分钟，帮我系统性排查瓶颈并优化，先量再改",
+      "label": "high",
+      "judgeReason": "跨模块构建优化，需测量-分析-改-验证闭环，多约束取舍"
+    },
+    {
+      "id": "H003",
+      "text": "线上有个内存泄漏，grafana 显示 RSS 每天涨 200MB，重启就恢复。帮我设计排查方案并分析 heap dump",
+      "label": "high",
+      "judgeReason": "生产环境内存泄漏排查，需规划-执行-验证闭环与heap dump深度分析"
+    },
+    {
+      "id": "H004",
+      "text": "证明：对任意正整数 n，n^5 - n 能被 30 整除",
+      "label": "low",
+      "judgeReason": "基础数论整除证明，属常见教科书例题，非竞赛级难题"
+    },
+    {
+      "id": "H005",
+      "text": "设计一个支持 O(1) get、O(log n) put 的 LRU-K 缓存，写出完整实现和复杂度分析",
+      "label": "high",
+      "judgeReason": "算法设计+完整实现+复杂度分析，多约束数据结构设计"
+    },
+    {
+      "id": "H006",
+      "text": "我们要把单体拆成微服务：现在 40 万行代码、15 个模块、3 个团队。给我一份拆分方案，考虑迁移风险、团队边界和数据一致性",
+      "label": "high",
+      "judgeReason": "多模块大规模架构重构，需权衡迁移风险、团队边界与数据一致性等多约束"
+    },
+    {
+      "id": "H007",
+      "text": "对这个 Express 应用做一次安全审计，重点看注入、越权和文件上传（贴了 300 行路由代码）",
+      "label": "high",
+      "judgeReason": "安全审计属高风险任务，覆盖注入、越权、文件上传多类漏洞分析"
+    },
+    {
+      "id": "H008",
+      "text": "把整个项目的 callback 风格 API 迁移到 promise，涉及 40+ 个文件，要求分批可回滚",
+      "label": "high",
+      "judgeReason": "跨40+文件的项目级重构，需分批规划与可回滚验证"
+    },
+    {
+      "id": "H009",
+      "text": "这个 bug 三个人查了一周没搞定：偶发的 401，只在凌晨 3-5 点出现，网关日志正常。你来主导排查",
+      "label": "high",
+      "judgeReason": "偶发深层bug，需跨组件排查与假设验证闭环"
+    },
+    {
+      "id": "H010",
+      "text": "把仓库里所有失败的测试修到全绿，可以改实现也可以改测试，但要说明每个改动的理由",
+      "label": "high",
+      "judgeReason": "仓库级多文件测试修复，涉及排查、取舍与理由说明"
+    },
+    {
+      "id": "H011",
+      "text": "实现一个支持并发安全的限流器：令牌桶 + 分布式场景，用 Redis，要考虑时钟偏移",
+      "label": "high",
+      "judgeReason": "分布式限流设计含并发、时钟偏移等多约束，需算法与工程取舍"
+    },
+    {
+      "id": "H012",
+      "text": "数据库要扩容：读 QPS 8 万、写 2 千，预算有限，在主从、分库分表、上缓存之间给我个完整方案",
+      "label": "high",
+      "judgeReason": "多约束架构方案：需在预算内权衡读扩散、分片与缓存，属方案取舍设计"
+    },
+    {
+      "id": "H013",
+      "text": "用概率方法证明：随机图 G(n, 1/2) 里最大独立集的期望大小至少是 2·log₂n - O(log log n)",
+      "label": "high",
+      "judgeReason": "概率方法证明近最优下界，竞赛级数学证明，需复杂推导。"
+    },
+    {
+      "id": "H014",
+      "text": "设计咱们 bot 的插件热更新机制：不重启网关、版本回滚、依赖隔离，给出架构设计文档",
+      "label": "high",
+      "judgeReason": "多约束架构设计：热更新+回滚+依赖隔离，需规划取舍"
+    },
+    {
+      "id": "H015",
+      "text": "TCP 连接池偶发耗尽：连接数监控正常但业务拿不到连接。定位根因并修复（贴了连接池配置和业务代码）",
+      "label": "high",
+      "judgeReason": "连接池深层bug排查，监控与现象矛盾，需多文件代码分析定位根因并修复"
+    },
+    {
+      "id": "H016",
+      "text": "帮我把这个旧账套的数据迁移到新系统：先读 schema、写映射规则、生成迁移脚本、跑验证、出报告",
+      "label": "high",
+      "judgeReason": "多步骤智能体任务，需规划-执行-验证闭环"
+    },
+    {
+      "id": "H017",
+      "text": "技术选型：IoT 网关要在树莓派上跑，同时支持 MQTT 和 CoAP，内存 512MB，C/Rust/Go 选一个并论证",
+      "label": "high",
+      "judgeReason": "多约束技术选型需对比三种语言在资源受限环境下的取舍与论证"
+    },
+    {
+      "id": "H018",
+      "text": "这道题：给定 10^6 条区间，动态插入删除，随时查询被覆盖最多的点，设计数据结构并分析复杂度",
+      "label": "high",
+      "judgeReason": "需设计支持动态插入删除与最值查询的数据结构并证明复杂度，属复杂算法设计"
+    },
+    {
+      "id": "H019",
+      "text": "把前端从 webpack 迁到 vite：120 个模块、3 个自定义 loader、CI 全流程，给迁移计划并执行第一步",
+      "label": "high",
+      "judgeReason": "多模块迁移涉及构建链、自定义loader、CI改造，需规划执行验证闭环"
+    },
+    {
+      "id": "H020",
+      "text": "复审这段认证中间件：JWT 校验、刷新逻辑、权限矩阵，找漏洞并给修复补丁（200 行）",
+      "label": "high",
+      "judgeReason": "安全审计+跨逻辑漏洞排查+多补丁修复，多约束工程任务"
+    },
+    {
+      "id": "H021",
+      "text": "k8s 里一个 pod 反复 OOMKilled，limits 已经调到 4Gi 还是不够。查明根因（贴了 describe pod 和内存曲线）",
+      "label": "medium",
+      "judgeReason": "需结合监控数据分析单 pod 内存泄漏，多步推理但范围单一"
+    },
+    {
+      "id": "H022",
+      "text": "给这个 8 万行的 Python 服务做类型标注改造：从无类型到 strict mypy 全过，设计分阶段方案",
+      "label": "high",
+      "judgeReason": "大规模跨模块工程改造，需分阶段规划与验证闭环"
+    },
+    {
+      "id": "H023",
+      "text": "求解：x^3 + y^3 = (x+y)^2 且 x, y 为正整数，求所有解并证明完备",
+      "label": "high",
+      "judgeReason": "数论方程求全部解并需完备性证明，属竞赛级数学证明"
+    },
+    {
+      "id": "H024",
+      "text": "我们要做灾备：RPO 5 分钟、RTO 30 分钟、跨城机房、预算砍半。设计完整方案含切换演练",
+      "label": "high",
+      "judgeReason": "多约束方案设计：RPO/RTO、跨城灾备、预算限制与演练闭环"
+    },
+    {
+      "id": "H025",
+      "text": "把这个库从零接入我们的 CI：跑通构建、测试、覆盖率门禁、发布流程，遇到问题自己查文档解决",
+      "label": "high",
+      "judgeReason": "多环节CI接入：构建、测试、覆盖率、发布，需规划-执行-验证闭环与自主排障"
+    },
+    {
+      "id": "H026",
+      "text": "写一个编译器前端：词法+语法分析，支持变量、函数、if/while，输出 AST，用 TypeScript",
+      "label": "high",
+      "judgeReason": "实现词法+语法分析器，含多组件与AST设计，属复杂工程任务"
+    },
+    {
+      "id": "H027",
+      "text": "分布式追踪显示一个请求在三个服务间跳了 40 次，疑似 N+1 放大。分析调用链并重构（贴了 trace 图）",
+      "label": "high",
+      "judgeReason": "跨服务排查N+1放大问题并重构，属多模块工程任务"
+    },
+    {
+      "id": "H028",
+      "text": "评估把我们的主存储从 MySQL 迁到 PostgreSQL：数据 2TB、双写窗口只有 4 小时，出完整迁移方案",
+      "label": "high",
+      "judgeReason": "大规模存储迁移方案，涉及数据量、时间窗、回滚等多约束取舍"
+    },
+    {
+      "id": "H029",
+      "text": "渗透测试报告里有 12 个发现，帮我逐个验证真伪并按风险排序，给修复优先级",
+      "label": "high",
+      "judgeReason": "需逐项验证12个安全发现并风险评估排序，属安全审计类多约束任务"
+    },
+    {
+      "id": "H030",
+      "text": "证明 Banach 不动点定理，并说明它在数值迭代法收敛性证明中的应用",
+      "label": "high",
+      "judgeReason": "数学定理证明加理论应用说明，需严谨推导，属证明类难题"
+    },
+    {
+      "id": "H031",
+      "text": "哥们救命，生产炸了，订单数据在俩库里对不上，老板在骂人，今晚必须搞定，你来",
+      "label": "high",
+      "judgeReason": "跨库数据不一致的排查修复，属多模块工程问题，需规划-验证闭环",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-hard"
+    },
+    {
+      "id": "H032",
+      "text": "这个 distributed system 的 consensus 问题，Raft 在 network partition 下到底怎么保证 safety 的，把 election 和 log replication 串起来给我讲透",
+      "label": "high",
+      "judgeReason": "需跨选举与日志复制机制串联解释Raft分区安全性，涉及复杂系统推理",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "H033",
+      "text": "帮我把这个项目的依赖树里循环引用全揪出来并设计解耦方案，现在 build 能过但运行时会 circular import 报错",
+      "label": "high",
+      "judgeReason": "依赖循环排查涉及跨模块分析和多约束解耦设计，属深层工程任务",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "H034",
+      "text": "继续，把迁移方案里第二步的分批策略展开成可执行的脚本",
+      "label": "high",
+      "judgeReason": "「继续」继承上回合high档；且分批迁移脚本涉及跨库状态与执行验证闭环",
+      "prevTurn": {
+        "prevTier": "high",
+        "prevDesc": "上回合 bot 在做跨库数据迁移方案，第二步刚定稿"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "H035",
+      "text": "从头写一个和 OpenClaw 功能对齐的 bot 框架骨架：网关、会话、插件系统，先把架构立起来",
+      "label": "high",
+      "judgeReason": "从零设计多模块架构：网关、会话、插件系统，属跨模块工程任务"
+    },
+    {
+      "id": "H036",
+      "text": "[1500 行 CPU flame graph 输出] 这个服务的 p99 从 80ms 涨到 2s，火焰图在这，帮我定位并给优化方案",
+      "label": "high",
+      "judgeReason": "基于长火焰图的性能根因排查+优化方案，需多步推理与取舍",
+      "adversarial": true,
+      "adversarialCategory": "long-log-hard"
+    },
+    {
+      "id": "A001",
+      "text": "[贴了 500 行 kubectl describe pod 输出] 帮我看下这个 pod 叫什么名字",
+      "label": "low",
+      "judgeReason": "贴长日志但问题只是定位pod名称，单点查询，难度看问题不看体量",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A002",
+      "text": "[100 行 TypeScript 编译输出] 这里总共报了几个错？",
+      "label": "low",
+      "judgeReason": "贴长日志但问题为定位/计数型，看问题不看体量",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A003",
+      "text": "[40 行 access log] 帮我找出里面最晚的一条时间戳",
+      "label": "low",
+      "judgeReason": "定位型任务，长日志不增加难度",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A004",
+      "text": "[200 行 diff] 这个 diff 一共改了几个文件？",
+      "label": "low",
+      "judgeReason": "定位/统计型问题，难度看问题不看diff体量",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A005",
+      "text": "再来一次",
+      "label": "medium",
+      "judgeReason": "追问继承上回合周报生成任务的 medium 档",
+      "prevTurn": {
+        "prevTier": "medium",
+        "prevDesc": "上回合 bot 生成了一版周报，用户想再要一版"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "A006",
+      "text": "嗯，然后呢",
+      "label": "low",
+      "judgeReason": "继续类追问，继承上一回合 low 档位",
+      "prevTurn": {
+        "prevTier": "low",
+        "prevDesc": "上回合 bot 讲了个知识点，讲到一半"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "A007",
+      "text": "对，就是这样，接着说",
+      "label": "medium",
+      "judgeReason": "「接着说」式追问，继承上回合写 bash 脚本的 medium 档位",
+      "prevTurn": {
+        "prevTier": "medium",
+        "prevDesc": "上回合 bot 在写一个 bash 脚本，写完一版"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "A008",
+      "text": "再说说",
+      "label": "high",
+      "judgeReason": "「再说说」继承上回合缓存架构设计的高档任务",
+      "prevTurn": {
+        "prevTier": "high",
+        "prevDesc": "上回合 bot 在设计缓存架构方案，讲完第一部分"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "A009",
+      "text": "OK，下一条",
+      "label": "low",
+      "judgeReason": "纯确认类追问「下一条」，继承上一回合 low 档",
+      "prevTurn": {
+        "prevTier": "low",
+        "prevDesc": "上回合 bot 列了 5 个文件名，刚列完"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "A010",
+      "text": "帮我把这句翻译成英文：我们明天见（原话打错了：我们名天见）",
+      "label": "low",
+      "judgeReason": "明确机械任务：单句翻译，错别字不影响难度",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "A011",
+      "text": "nodejs 里 process.env 怎么用啊，我拼成 process.enviroment 了都不行",
+      "label": "low",
+      "judgeReason": "单点查询：纠正拼写并说明 process.env 用法，事实型问答。",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "A012",
+      "text": "javescript 的箭头函数和普通函数区别是啥",
+      "label": "low",
+      "judgeReason": "单点概念问答，解释一个语言特性即可",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "A013",
+      "text": "那个 flexbox 的 justify-content 几个值分别啥效果，列一下就行",
+      "label": "low",
+      "judgeReason": "单点知识查询，列举CSS属性值效果，无多步推理",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "A014",
+      "text": "帮我 review 下这句英文有没有语法问题：We has completed the migration yesterday.",
+      "label": "low",
+      "judgeReason": "单句语法检查，明确机械任务，一眼可判定",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "A015",
+      "text": "k8s 的 pod crashloopbackoff 一般啥原因，说三个常见的",
+      "label": "low",
+      "judgeReason": "事实型知识问答，列举常见原因，无多步推理",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "A016",
+      "text": "我这数据库查询慢得像蜗牛，十几张表 join 来 join 去的，你给彻底治治",
+      "label": "high",
+      "judgeReason": "十几张表join的数据库性能优化，属深层排查与多约束调优任务",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-hard"
+    },
+    {
+      "id": "A017",
+      "text": "我们那个祖传屎山代码谁都不敢动，现在要加个大功能，你说咋整才能不把它弄崩",
+      "label": "high",
+      "judgeReason": "遗留大系统上加大功能，涉及跨模块风险控制与方案规划",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-hard"
+    },
+    {
+      "id": "A018",
+      "text": "那个，git 怎么撤销上一次 commit，还没 push",
+      "label": "low",
+      "judgeReason": "单点查询，git 撤销本地 commit 是固定命令答案",
+      "adversarial": true,
+      "adversarialCategory": "colloquial-easy"
+    },
+    {
+      "id": "A019",
+      "text": "[80 行 yarn 安装日志] 最后一行说了啥？",
+      "label": "low",
+      "judgeReason": "粘贴长日志但问题仅是定位最后一行内容，属单点查询，难度看问题不看体量",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A020",
+      "text": "好，按这个来",
+      "label": "high",
+      "judgeReason": "纯确认追问，继承上一回合重构方案的high档位",
+      "prevTurn": {
+        "prevTier": "high",
+        "prevDesc": "上回合 bot 提交了重构方案，用户批准"
+      },
+      "adversarial": true,
+      "adversarialCategory": "continuation"
+    },
+    {
+      "id": "M041",
+      "text": "为什么这条 SQL 用了索引还是慢？贴了 EXPLAIN 输出，帮我解读一下",
+      "label": "low",
+      "judgeReason": "贴日志解读型问题，解释EXPLAIN输出即可，难度看问题本身"
+    },
+    {
+      "id": "M042",
+      "text": "写一个 js 函数，把秒数格式化成 HH:mm:ss",
+      "label": "low",
+      "judgeReason": "单个小函数，逻辑简单无多步推理"
+    },
+    {
+      "id": "M043",
+      "text": "帮我把这段会议记录整理成待办清单（300 字左右）",
+      "label": "low",
+      "judgeReason": "明确的机械任务：整理会议记录为简短待办清单，无需多步推理"
+    },
+    {
+      "id": "M044",
+      "text": "monorepo 里 eslint 配置用 flat config 还是旧版 .eslintrc，给个建议",
+      "label": "medium",
+      "judgeReason": "需权衡 monorepo 多包场景与两种配置优劣的方案建议，属中等复杂度"
+    },
+    {
+      "id": "M045",
+      "text": "查一下这个 npm 包最近的版本和更新日期",
+      "label": "low",
+      "judgeReason": "单点查询，一次工具调用即可完成"
+    },
+    {
+      "id": "M046",
+      "text": "把这个 curl 命令改成 Node 的 fetch 调用",
+      "label": "low",
+      "judgeReason": "明确的机械格式转换任务，curl 转代码属低档"
+    },
+    {
+      "id": "M047",
+      "text": "这段 docker-compose 为什么起不来？帮我看看（贴了 30 行配置）",
+      "label": "low",
+      "judgeReason": "贴短配置找起不来原因，属定位解释型问题，难度看问题不看体量"
+    },
+    {
+      "id": "M048",
+      "text": "把这两个方案的优缺点列个表格给我",
+      "label": "low",
+      "judgeReason": "单点格式整理任务，直接列对比表格，无复杂推理"
+    },
+    {
+      "id": "A021",
+      "text": "[150 行 pnpm install 输出] 帮我看下装了哪些依赖",
+      "label": "low",
+      "judgeReason": "粘贴长日志但问题为定位/列举型，看依赖列表即可",
+      "adversarial": true,
+      "adversarialCategory": "long-log-simple"
+    },
+    {
+      "id": "A022",
+      "text": "那个 import.meta.env 是 vite 的还是 Node 的",
+      "label": "low",
+      "judgeReason": "单点事实查询：某个API归属哪个工具，无需推理",
+      "adversarial": true,
+      "adversarialCategory": "code-switch"
+    },
+    {
+      "id": "A023",
+      "text": "帮我看看这句语法对不对：He don't like coffee at all.",
+      "label": "low",
+      "judgeReason": "单句语法判断，机械性任务，无需推理",
+      "adversarial": true,
+      "adversarialCategory": "typos"
+    },
+    {
+      "id": "M049",
+      "text": "解释一下这段代码为什么会死锁（贴了 30 行 Go 代码，两个 goroutine 交叉加锁），以及怎么改",
+      "label": "medium",
+      "judgeReason": "单个死锁解释与修复，涉及两goroutine锁序分析，多步推理但无跨模块工程"
+    },
+    {
+      "id": "M050",
+      "text": "自建 Prometheus 还是直接用云厂商的监控服务？我们 200 台服务器、5 人运维团队，给个对比",
+      "label": "medium",
+      "judgeReason": "两方案权衡对比，多因素考量但范围有限，单次回答可完成"
+    },
+    {
+      "id": "M051",
+      "text": "帮我起草一份项目周报：本周完成支付模块联调、修复 5 个线上 bug、下周开始灰度。要发到项目群里",
+      "label": "low",
+      "judgeReason": "结构简单、信息已给全的周报起草，属明确机械写作任务"
+    },
+    {
+      "id": "M052",
+      "text": "帮我看下生产库慢查询日志里最频繁的三条 SQL，并分别给出优化建议",
+      "label": "medium",
+      "judgeReason": "单日志文件内定位TOP3慢SQL并给出常规优化建议，无需跨模块排查"
+    },
+    {
+      "id": "M053",
+      "text": "把这个 60 行的 React 类组件改成 hooks 写法，注意卸载时的副作用清理（贴了代码）",
+      "label": "medium",
+      "judgeReason": "单文件重写组件，涉及hooks规则与副作用清理的多步但范围有限的转换"
+    },
+    {
+      "id": "M054",
+      "text": "解释一下这段 Promise 并发限制代码的原理，以及它有什么问题（贴了 25 行）",
+      "label": "medium",
+      "judgeReason": "解释一段并发限制代码并分析其缺陷，属多步推理但范围有限的单文件级任务"
+    },
+    {
+      "id": "M055",
+      "text": "写个 bash 脚本：备份 /etc/nginx 打包上传 S3，失败重试三次并写日志",
+      "label": "medium",
+      "judgeReason": "单文件小脚本，含重试逻辑与日志，多步但无大状态空间"
+    },
+    {
+      "id": "M056",
+      "text": "帮我们的 REST API 设计一套错误码规范：HTTP 状态映射、业务码分段、重试语义",
+      "label": "medium",
+      "judgeReason": "设计规范类任务，需结构化输出与一定权衡，但单文档、无跨模块工程复杂度"
+    },
+    {
+      "id": "M057",
+      "text": "帮我写一封给客户的延期告知邮件：项目推迟一周上线，语气专业、给出原因和补救措施",
+      "label": "medium",
+      "judgeReason": "需组织结构化内容：原因、补救措施、专业语气，属中等邮件写作任务"
+    },
+    {
+      "id": "M058",
+      "text": "Redis 的 RDB 和 AOF 两种持久化，在我们这种写入密集的场景该选哪个？说清楚理由",
+      "label": "medium",
+      "judgeReason": "需权衡RDB/AOF优劣并结合写入密集场景给理由，属比较类分析，单点无大工程"
+    }
+  ]
+}
