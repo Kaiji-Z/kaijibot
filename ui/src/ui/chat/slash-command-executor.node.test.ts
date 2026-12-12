@@ -492,7 +492,7 @@ describe("executeSlashCommand directives", () => {
     expect(request).toHaveBeenNthCalledWith(1, "sessions.list", {});
   });
 
-  it("reports the current thinking level for bare /think", async () => {
+  it("reports auto for a session that never set a thinking level", async () => {
     const request = vi.fn(async (method: string, _payload?: unknown) => {
       if (method === "sessions.list") {
         return {
@@ -504,11 +504,6 @@ describe("executeSlashCommand directives", () => {
           ],
         };
       }
-      if (method === "models.list") {
-        return {
-          models: [{ id: "gpt-4.1-mini", provider: "openai", reasoning: true }],
-        };
-      }
       throw new Error(`unexpected method: ${method}`);
     });
 
@@ -519,11 +514,13 @@ describe("executeSlashCommand directives", () => {
       "",
     );
 
+    // Unset means "auto" (the gateway routes every user turn); the status
+    // reads the session only, no model catalog.
     expect(result.content).toBe(
-      "Current thinking level: low.\nOptions: off, minimal, low, medium, high, adaptive.",
+      "Current thinking level: auto.\nOptions: auto, off, minimal, low, medium, high, adaptive.",
     );
+    expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenNthCalledWith(1, "sessions.list", {});
-    expect(request).toHaveBeenNthCalledWith(2, "models.list", {});
   });
 
   it("offers the levels of an always-thinking Z.AI model for bare /think", async () => {
@@ -533,9 +530,6 @@ describe("executeSlashCommand directives", () => {
           sessions: [row("agent:main:main", { modelProvider: "zai", model: "glm-5.3-flash" })],
         };
       }
-      if (method === "models.list") {
-        return { models: [{ id: "glm-5.3-flash", provider: "zai", reasoning: true }] };
-      }
       throw new Error(`unexpected method: ${method}`);
     });
 
@@ -547,7 +541,7 @@ describe("executeSlashCommand directives", () => {
     );
 
     expect(result.content).toBe(
-      "Current thinking level: high.\nOptions: off, minimal, low, medium, high, xhigh.",
+      "Current thinking level: auto.\nOptions: auto, off, minimal, low, medium, high, xhigh.",
     );
   });
 

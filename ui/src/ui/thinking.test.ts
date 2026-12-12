@@ -24,8 +24,9 @@ describe("thinking level helpers", () => {
       expect(formatThinkingLevels("zai", model)).toBe(
         "auto, off, minimal, low, medium, high, xhigh",
       );
-      expect(resolveThinkingDefaultForModel({ provider: "zai", model })).toBe("high");
-      expect(resolveThinkingDefaultForModel({ provider: "z.ai", model })).toBe("high");
+      // Unset means "auto": the gateway routes every user turn.
+      expect(resolveThinkingDefaultForModel({ provider: "zai", model })).toBe("auto");
+      expect(resolveThinkingDefaultForModel({ provider: "z.ai", model })).toBe("auto");
     },
   );
 
@@ -34,13 +35,23 @@ describe("thinking level helpers", () => {
     expect(listThinkingLevelLabels("zai", "glm-5.1")).toEqual(["auto", "off", "on"]);
     // Without the model id the provider alone decides, as before.
     expect(listThinkingLevelLabels("zai")).toEqual(["auto", "off", "on"]);
+    expect(resolveThinkingDefaultForModel({ provider: "zai", model: "glm-5.1" })).toBe("auto");
+  });
+
+  it("defaults every model to auto except Claude 4.6, which keeps adaptive", () => {
+    expect(resolveThinkingDefaultForModel({ provider: "openai", model: "gpt-5" })).toBe("auto");
+    expect(resolveThinkingDefaultForModel({ provider: "openai", model: "gpt-4.1-mini" })).toBe(
+      "auto",
+    );
     expect(
-      resolveThinkingDefaultForModel({
-        provider: "zai",
-        model: "glm-5.1",
-        catalog: [{ provider: "zai", id: "glm-5.1", reasoning: true }],
-      }),
-    ).toBe("low");
+      resolveThinkingDefaultForModel({ provider: "anthropic", model: "claude-opus-4-6" }),
+    ).toBe("adaptive");
+    expect(
+      resolveThinkingDefaultForModel({ provider: "amazon-bedrock", model: "claude-sonnet-4-6" }),
+    ).toBe("adaptive");
+    expect(
+      resolveThinkingDefaultForModel({ provider: "anthropic", model: "claude-opus-4-5" }),
+    ).toBe("auto");
   });
 
   it("leaves the other providers as they were", () => {

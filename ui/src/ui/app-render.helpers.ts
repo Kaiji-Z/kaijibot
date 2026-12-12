@@ -316,13 +316,7 @@ function resolveChatThinkingSelectState(state: AppViewState): ChatThinkingSelect
       : "";
   const { provider, model } = resolveThinkingTargetModel(state);
   const defaultLevel =
-    provider && model
-      ? resolveThinkingDefaultForModel({
-          provider,
-          model,
-          catalog: state.chatModelCatalog ?? [],
-        })
-      : "off";
+    provider && model ? resolveThinkingDefaultForModel({ provider, model }) : "auto";
   return {
     currentOverride,
     defaultLabel: `Default (${defaultLevel})`,

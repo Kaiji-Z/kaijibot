@@ -936,7 +936,8 @@ describe("chat view", () => {
     );
     expect(thinkingSelect).not.toBeNull();
     expect(thinkingSelect?.value).toBe("");
-    expect(thinkingSelect?.options[0]?.textContent?.trim()).toBe("Default (off)");
+    // Unset means "auto": the gateway routes every user turn.
+    expect(thinkingSelect?.options[0]?.textContent?.trim()).toBe("Default (auto)");
   });
 
   it("patches the current session thinking level from the chat header picker", async () => {

@@ -1,11 +1,5 @@
 import { normalizeLowercaseStringOrEmpty } from "./string-coerce.ts";
 
-export type ThinkingCatalogEntry = {
-  provider: string;
-  id: string;
-  reasoning?: boolean;
-};
-
 // "auto" (the per-turn tier router) sorts first so pickers offer Auto up top.
 const BASE_THINKING_LEVELS = [
   "auto",
@@ -106,25 +100,22 @@ export function formatThinkingLevels(provider?: string | null, model?: string | 
   return listThinkingLevelLabels(provider, model).join(", ");
 }
 
+// The level an unset session runs at, for display only (the gateway resolves
+// the real level). Unset means "auto": every user turn is routed per turn
+// (docs/auto-thinking-levels.md §5). A configured default
+// (agents.defaults.thinkingDefault) is not visible here.
 export function resolveThinkingDefaultForModel(params: {
   provider: string;
   model: string;
-  catalog?: ThinkingCatalogEntry[];
 }): string {
   const normalizedProvider = normalizeThinkingProviderId(params.provider);
   const modelId = params.model.trim();
+  // Claude 4.6 keeps its configured "adaptive" rule on the gateway side.
   if (normalizedProvider === "anthropic" && ANTHROPIC_CLAUDE_46_MODEL_RE.test(modelId)) {
     return "adaptive";
   }
   if (normalizedProvider === "amazon-bedrock" && AMAZON_BEDROCK_CLAUDE_46_MODEL_RE.test(modelId)) {
     return "adaptive";
   }
-  // Z.AI picks the effort for this level, which is how the model runs unless the user chooses.
-  if (isZaiGlm53Model(normalizedProvider, modelId)) {
-    return "high";
-  }
-  const candidate = params.catalog?.find(
-    (entry) => entry.provider === params.provider && entry.id === params.model,
-  );
-  return candidate?.reasoning ? "low" : "off";
+  return "auto";
 }

@@ -254,10 +254,10 @@ async function executeThink(
 
   if (!rawLevel) {
     try {
-      const { session, models } = await loadThinkingCommandState(client, sessionKey);
+      const { session } = await loadThinkingCommandState(client, sessionKey);
       return {
         content: formatDirectiveOptions(
-          `Current thinking level: ${resolveCurrentThinkingLevel(session, models)}.`,
+          `Current thinking level: ${resolveCurrentThinkingLevel(session)}.`,
           formatThinkingLevels(session?.modelProvider, session?.model),
         ),
       };
@@ -620,14 +620,8 @@ function resolveCurrentSession(
 }
 
 async function loadThinkingCommandState(client: GatewayBrowserClient, sessionKey: string) {
-  const [sessions, models] = await Promise.all([
-    client.request<SessionsListResult>("sessions.list", {}),
-    loadModelCatalog(client),
-  ]);
-  return {
-    session: resolveCurrentSession(sessions, sessionKey),
-    models,
-  };
+  const sessions = await client.request<SessionsListResult>("sessions.list", {});
+  return { session: resolveCurrentSession(sessions, sessionKey) };
 }
 
 async function loadModelCatalog(
@@ -645,21 +639,14 @@ async function loadModelCatalog(
   }
 }
 
-function resolveCurrentThinkingLevel(
-  session: GatewaySessionRow | undefined,
-  models: ModelCatalogEntry[],
-): string {
+function resolveCurrentThinkingLevel(session: GatewaySessionRow | undefined): string {
   const persisted = normalizeThinkLevel(session?.thinkingLevel);
   if (persisted) {
     return persisted;
   }
-  if (!session?.modelProvider || !session.model) {
-    return "off";
-  }
   return resolveThinkingDefaultForModel({
-    provider: session.modelProvider,
-    model: session.model,
-    catalog: models,
+    provider: session?.modelProvider ?? "",
+    model: session?.model ?? "",
   });
 }
 
