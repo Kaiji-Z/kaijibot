@@ -384,6 +384,7 @@ Correction (system prompt injection):
 - Colocated `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when touching logic.
 - Write tests to clean up timers, env, globals, mocks, sockets, temp dirs, module state.
+- **Test isolation**: every vitest config goes through `vitest/vitest.shared.config.ts`, which calls `isolateHomeDir()` (`test/helpers/test-home-isolation.ts`) in the main process before any worker starts — `HOME` and `USERPROFILE` point at a fresh temp dir, so `~/.kaijibot`, `~` paths and `os.homedir()` all resolve inside it; the scoped lanes' `test/setup-state-dir-isolation.ts` additionally sets `KAIJIBOT_STATE_DIR` per test environment. Tests never read or write the developer's real `~/.kaijibot`. A test that needs a home of its own sets `HOME` itself (it replaces the isolated home, never the real one). Do not move the redirect into a setup file: `os.homedir()` in a worker thread follows only the main thread's environment. Exceptions by design: live runs (`KAIJIBOT_LIVE_TEST=1`) keep the real home, and `KAIJIBOT_HOME`, `KAIJIBOT_STATE_DIR` or `KAIJIBOT_CONFIG_PATH` exported by the caller are honored — unset them to get isolation. Child processes inherit the temp home, so they see no shell profile and no global git config.
 - Test performance: avoid `vi.resetModules()` + `await import(...)` in `beforeEach` for heavy modules. Use `beforeAll` + mock resets.
 - Prefer per-instance stubs over prototype mutation in tests.
 - For scoped debugging: `pnpm test <path-or-filter>` (not raw `pnpm vitest run ...`).

@@ -2,12 +2,17 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pluginSdkSubpaths } from "../scripts/lib/plugin-sdk-entries.mjs";
+import { isolateHomeDir } from "../test/helpers/test-home-isolation.ts";
 import {
   BUNDLED_PLUGIN_ROOT_DIR,
   BUNDLED_PLUGIN_TEST_GLOB,
 } from "./vitest.bundled-plugin-paths.ts";
 import { loadVitestExperimentalConfig } from "./vitest.performance-config.ts";
 import { shouldPrintVitestThrottle } from "./vitest.system-load.ts";
+
+// Must run in the vitest main process, before any worker starts: os.homedir()
+// in a worker thread follows only the main thread's environment.
+isolateHomeDir();
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
