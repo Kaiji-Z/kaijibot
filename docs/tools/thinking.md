@@ -21,9 +21,10 @@ title: "Thinking Levels"
   - `x-high`, `x_high`, `extra-high`, `extra high`, and `extra_high` map to `xhigh`.
   - `highest`, `max` map to `high`.
 - Provider notes:
-  - Anthropic Claude 4.6 models default to `adaptive` when no explicit thinking level is set.
+  - Anthropic Claude 4.6 models default to `adaptive` when they are the explicitly configured model and no thinking level is set.
+  - With nothing set, every other model runs at `auto` — see [Auto thinking levels](#auto-thinking-levels).
   - MiniMax (`minimax/*`) on the Anthropic-compatible streaming path defaults to `thinking: { type: "disabled" }` unless you explicitly set thinking in model params or request params. This avoids leaked `reasoning_content` deltas from MiniMax's non-native Anthropic stream format.
-  - Z.AI (`zai/*`) GLM-5.3 models (`glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`) always think, so the level chooses how hard: `off`, `minimal` and `low` run them at Z.AI's lowest `reasoning_effort`, `medium` at its `high` effort, and `xhigh` at `max`. `high` (their default level) and `adaptive` send no effort, and Z.AI picks.
+  - Z.AI (`zai/*`) GLM-5.3 models (`glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`) always think, so the level chooses how hard: `off`, `minimal` and `low` run them at Z.AI's lowest `reasoning_effort`, `medium` at its `high` effort, and `xhigh` at `max`. `high` and `adaptive` send no effort, and Z.AI picks.
   - Other Z.AI (`zai/*`) models only support binary thinking (`on`/`off`). Any non-`off` level is treated as `on` (mapped to `low`).
   - Moonshot (`moonshot/*`) maps `/think off` to `thinking: { type: "disabled" }` and any non-`off` level to `thinking: { type: "enabled" }`. When thinking is enabled, Moonshot only accepts `tool_choice` `auto|none`; KaijiBot normalizes incompatible values to `auto`.
 
@@ -32,8 +33,14 @@ title: "Thinking Levels"
 1. Inline directive on the message (applies only to that message).
 2. Session override (set by sending a directive-only message).
 3. Per-agent default (`agents.list[].thinkingDefault` in config).
-4. Global default (`agents.defaults.thinkingDefault` in config).
-5. Fallback: `adaptive` for Anthropic Claude 4.6 models, `high` for Z.AI GLM-5.3 models, `low` for other reasoning-capable models, `off` otherwise.
+4. Per-model config (`agents.defaults.models["<provider>/<model>"].params.thinking`).
+5. Global default (`agents.defaults.thinkingDefault` in config).
+6. `adaptive` for an explicitly configured Anthropic Claude 4.6 model.
+7. `auto` — the per-turn tier router. **This is the default for every model when nothing above is set** (see [Auto thinking levels](#auto-thinking-levels)).
+
+An explicit `/think <level>` always wins: it sets the session level and the router never touches that turn.
+
+Turns that are not user turns (heartbeats, proactive deliveries, cron jobs, sub-agents, session compaction) have no user text to route. They use the configured level (steps 3–5) and otherwise the per-model default the router replaced: `adaptive` for an explicitly configured Anthropic Claude 4.6 model, `high` for Z.AI GLM-5.3 models, `low` for other reasoning-capable models, `off` otherwise. That is also what a user turn gets when the router is switched off.
 
 ## Setting a session default
 
@@ -97,7 +104,7 @@ title: "Thinking Levels"
 
 - The web chat thinking selector mirrors the session's stored level from the inbound session store/config when the page loads.
 - Picking another level writes the session override immediately via `sessions.patch`; it does not wait for the next send and it is not a one-shot `thinkingOnce` override.
-- The first option is always `Default (<resolved level>)`, where the resolved default comes from the active session model: `adaptive` for Claude 4.6 on Anthropic/Bedrock, `high` for Z.AI GLM-5.3 models, `low` for other reasoning-capable models, `off` otherwise.
+- The first option is always `Default (<level>)`: `Default (auto)` for every model, `Default (adaptive)` for Claude 4.6 on Anthropic/Bedrock. The label describes an unconfigured setup — a default set in `agents.defaults.thinkingDefault` is not reflected here, and `/think` reports the level the gateway actually uses.
 - The picker stays provider-aware:
   - most providers show `auto | off | minimal | low | medium | high | adaptive`
   - Z.AI GLM-5.3 models show `auto | off | minimal | low | medium | high | xhigh`
@@ -106,21 +113,28 @@ title: "Thinking Levels"
 
 ## Auto thinking levels
 
-- `auto` (per session or `agents.defaults.thinkingDefault: "auto"`) classifies each user turn into a
-  canonical tier — `low` (facts, chat, mechanical asks, confirmations), `medium` (substantive
-  single-file work, comparisons, 1–2 tool calls, deep behavior questions), `high` (multi-module
-  engineering, debugging campaigns, proofs, algorithms, security review) — with a deterministic,
-  zero-LLM router (`src/agent-engine/thinking-levels/router.ts`). Continuation turns ("继续",
-  "就这么办") inherit the previous turn's tier. The full task definitions live in
-  [docs/auto-thinking-levels.md](/auto-thinking-levels) §3.6.
+- `auto` is the default. A user turn with no `/think` directive, no session level and no configured
+  default runs at `auto` on every model — nothing has to be set. Setting the session level or
+  `agents.defaults.thinkingDefault` to `"auto"` says the same thing explicitly.
+- `auto` classifies each user turn into a canonical tier — `low` (pure conversation: facts, chat,
+  mechanical text work, confirmations), `medium` (anything that needs a tool call or content from
+  outside the message — lookups, file and log reads, small scripts, comparisons, drafts — plus
+  substantive single-file work and deep behavior questions), `high` (multi-module engineering,
+  debugging campaigns, proofs, algorithms, security review) — with a deterministic, zero-LLM
+  router (`src/agent-engine/thinking-levels/router.ts`). A turn that needs a tool never starts
+  below `medium`. Continuation turns ("继续", "就这么办") inherit the previous turn's tier. The full
+  task definitions live in [docs/auto-thinking-levels.md](/auto-thinking-levels) §3.6.
 - The tier maps onto what the model accepts through its capability layer: runtime-learned 400
   rejections (TTL) > the model's declared thinking map (zai GLM-5.3 family: tier low → `low`,
   medium → `high`, high → `max` wire effort) > a conservative pass-through. A rejected level is
   recorded with a 24h TTL and hidden until re-verified; retries snap to the nearest supported level.
+  A model known not to reason stays at `off` on every tier.
 - The router only picks the **starting** tier. Two consecutive failing tool steps escalate the tier
-  for the next step — only up, at most twice per run, capped at the model's top level.
-- Gated by `agents.defaults.thinkingAuto.enabled` (default `false`). Flag off, `auto` resolves to
-  the legacy `adaptive` semantic and every request stays byte-identical to pre-change behavior.
+  for the next step — only up, at most twice per run, capped at the model's top level, and only for
+  turns the router classified.
+- Switched by `agents.defaults.thinkingAuto.enabled` (default `true`). Switched off, an unset level
+  resolves to the per-model default `auto` replaced (see the resolution order above), an explicitly
+  configured `"auto"` keeps its legacy `adaptive` meaning, and nothing is routed or escalated.
   Knobs: `escalationConsecutiveToolFailures` (2), `maxEscalationsPerRun` (2),
   `rejectionTtlHours` (24), `decisionLogging` (true).
 - Visibility: `/status` shows `Think: auto → <last routed tier>`; the per-turn decision (tier,

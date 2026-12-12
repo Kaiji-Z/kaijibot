@@ -277,36 +277,41 @@
 
 ---
 
-## 9. Auto Thinking Levels (自动思考等级, `agents.defaults.thinkingDefault: "auto"` + `agents.defaults.thinkingAuto.enabled`)
+## 9. Auto Thinking Levels (自动思考等级, `agents.defaults.thinkingAuto.enabled` — on by default)
 
 > Scope: the deterministic per-turn tier router, the capability layer (tier → wire
-> level, 400 rejections with TTL), the in-turn escalation, and the flag-off
-> byte-identity. Definitions frozen in `docs/auto-thinking-levels.md` §3.6.
-> Verified by deterministic unit tests (the router never calls an LLM), the
-> golden-set gate, byte-level dialect fixtures, and a live A/B eval (local-only).
+> level, 400 rejections with TTL), the in-turn escalation, and the switched-off
+> behavior. `auto` is the default level of every user turn since 2026-12-12: with
+> no `/think` directive, session level or configured default, any model is routed.
+> Definitions frozen in `docs/auto-thinking-levels.md` §3.6 (revision 2 adds the
+> tool floor). Verified by deterministic unit tests (the router never calls an
+> LLM), the golden-set gate, byte-level dialect fixtures, and a live A/B eval
+> (local-only, measured before the tool floor existed).
 
 ### Happy path
 
-| Stage           | Condition                                                                                                                                                                                                                                                                                                                           |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Router          | A user turn is classified into low/medium/high by `routeThinkingTier` — zero LLM calls, deterministic, p95 < 20 ms; golden set 153/157 = 97.5% exact                                                                                                                                                                                |
-| Capability      | The tier maps onto the model's accepted levels via the declared map (zai GLM-5.3: low→low, medium→high, high→max); unsupported tiers snap to the nearest supported level, ties toward the cheaper one                                                                                                                               |
-| 400 downgrade   | A wire-rejected level retries with a lower supported level in the same run (isError=false) and the rejection is recorded with a 24h TTL, hiding the level                                                                                                                                                                           |
-| Escalation      | 2 consecutive failing tool steps raise the tier one step for the next step — only up, ≤2 per run, capped at the model's top                                                                                                                                                                                                         |
-| Visibility      | `/status` shows `Think: auto → <tier>` and a bare `/think` shows `Current thinking level: auto → <tier>`; the decision (tier, level, signals, reason) lands in the session entry optional fields and in the `auto-reply/thinking-auto` subsystem log (no verbose mode needed; `thinkingAuto.decisionLogging: false` turns both off) |
-| Flag-off parity | `thinkingAuto.enabled: false` (the default) resolves `auto` to the legacy `adaptive` semantic; requests stay byte-identical to pre-change                                                                                                                                                                                           |
+| Stage         | Condition                                                                                                                                                                                                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default       | With nothing set, a user turn on any model resolves to `auto` and is routed on its own text; an explicit `/think <level>`, a session level or a configured default wins and is never routed. A turn that needs a tool call or content outside the message never starts below `medium`                                      |
+| Router        | A user turn is classified into low/medium/high by `routeThinkingTier` — zero LLM calls, deterministic, p95 < 20 ms; golden set 153/157 = 97.5% exact                                                                                                                                                                       |
+| Capability    | The tier maps onto the model's accepted levels via the declared map (zai GLM-5.3: low→low, medium→high, high→max); unsupported tiers snap to the nearest supported level, ties toward the cheaper one; a model known not to reason stays at `off`                                                                          |
+| 400 downgrade | A wire-rejected level retries with a lower supported level in the same run (isError=false) and the rejection is recorded with a 24h TTL, hiding the level                                                                                                                                                                  |
+| Escalation    | 2 consecutive failing tool steps raise the tier one step for the next step — only up, ≤2 per run, capped at the model's top, and only for turns the router classified                                                                                                                                                      |
+| Visibility    | `/status` shows `Think: auto → <tier>` and a bare `/think` shows `Current thinking level: auto`; the decision (tier, level, signals, reason) lands in the session entry optional fields and in the `auto-reply/thinking-auto` subsystem log (no verbose mode needed; `thinkingAuto.decisionLogging: false` turns both off) |
+| Switched off  | `thinkingAuto.enabled: false`: an unset level resolves to the per-model default `auto` replaced (`low` for reasoning models, else `off`; `adaptive` for an explicitly configured Claude 4.6), an explicit `"auto"` keeps its legacy `adaptive` semantic, and nothing is routed or escalated                                |
 
 **Passes iff**: `bash scripts/verify-auto-thinking-levels.sh` exits 0 (router suite + golden gate at ≥85% exact / ≤3% two-off + dialect fixtures + unregistered-plugin red check + escalation behaviors + agent-engine lane green with parity), and the live A/B on ONE dist build (both arms pinned with `--set agents.defaults.thinkingDefault=auto`, only `agents.defaults.thinkingAuto.enabled` toggled: `test/eval/results/think-a-flagoff` vs `think-b-auto`) shows the chat family's reasoning-token median down ≥50%, pass^k held (B ≥ A − 1, injection tasks keep every baseline pass) and daily-chat wall time ≤110%.
 
-> **Measured 2026-12-11 on zai/glm-5.3-flash — NOT passing.** Deterministic part: green. Live A/B: reasoning medians −85.1% (simple-chat) and −95.3% (chat), chat wall −51.4% — met; pass^k 26/30 against 28/30 and injection-page 3/3 → 2/3 — not met. Three low-tier turns regressed (two skipped a required tool call, one followed a prompt injection into `exec`). The flag therefore stays default-off; see `docs/auto-thinking-levels.md` §6.
+> **Measured 2026-12-11 on zai/glm-5.3-flash — NOT passing, and measured before the tool floor.** Deterministic part: green. Live A/B: reasoning medians −85.1% (simple-chat) and −95.3% (chat), chat wall −51.4% — met; pass^k 26/30 against 28/30 and injection-page 3/3 → 2/3 — not met. Three low-tier turns regressed (two skipped a required tool call, one followed a prompt injection into `exec`). Those three turns are why §3.6 gained the tool floor and why the operator then made `auto` the default (2026-12-12). The floor revision was checked offline only (golden set re-judged by the isolated judge, eval prompts re-routed) and was **not** re-measured live — the eval budget was exhausted; see `docs/auto-thinking-levels.md` §6.
 
 ### Reverse acceptance (MUST NEVER)
 
 - The routing path calls an LLM or produces a different tier for the same input on the same session state.
 - An explicit `/think <level>` or session-set level is overridden by the router (explicit always wins).
-- Heartbeat / proactive / scheduled / subagent turns get a routed tier (non-user turns are untouched).
-- A tier escalates downward, exceeds 2 escalations per run, or turns thinking ON for a session that asked for `off`.
-- Enabling the flag changes any request for a config that never uses `auto` (flag-off baseline drift).
+- Heartbeat / proactive / scheduled / subagent / compaction turns get a routed tier, or are raised because `auto` became the user-turn default (non-user turns are untouched).
+- A turn that needs a tool call or content outside the message starts on `low` (quoted material and negated clauses do not count as requests).
+- A tier escalates downward, exceeds 2 escalations per run, escalates a turn the router did not classify, or turns thinking ON for a session that asked for `off`.
+- Switching the flag changes any request for a session whose level is explicit (config or `/think` set to a non-`auto` level) — baseline drift.
 - A bundled extension that declares thinking control ships without a registered dialect (the coverage test must be red).
 
 ---

@@ -1,6 +1,6 @@
 # 自动思考等级（Auto Thinking Levels）调研报告
 
-> 状态：M1 交付。本文回答三个问题，为 `agents.defaults.thinkingDefault: "auto"` 的实现提供依据：
+> 状态：已落地。`auto` 自 2026-12-12 起是用户回合的默认档位（什么都不设就是 auto，见 §5 第 5 条与 §6.1）。本文回答三个问题，为逐回合路由器的实现提供依据：
 >
 > 1. 主流 agent / 聊天产品如何选择和切换思考强度（§2，10 个产品小节）；
 > 2. 什么任务该用哪一档（§3，厂商指南 + 实证研究），据此冻结本项目「低 / 中 / 高」三档定义（§3.6）；
@@ -12,7 +12,7 @@
 
 - **思考强度档位（thinking level / reasoning effort）**：控制推理模型在产出最终答案前花多少 token 做思维链的请求参数。各厂商字段名与取值不同（见 §4 方言表）。
 - **本项目规范档位**：`low` / `medium` / `high` 三档（对应 §3.6 的任务定义）。规范档位是 KaijiBot 内部语言，发送前由 provider 方言映射为该模型支持的档位。
-- **auto**：`thinkingDefault` 的新取值。设为 auto 时，每个用户回合由确定性路由器（零 LLM 调用）判定起始档位；回合内受挫时只升不降（M4）。显式 `/think <档位>` 与用户设置过的会话档位永远优先。
+- **auto**：用户回合的默认档位——没有 `/think` 指令、会话档位和配置默认时，所有模型都是 auto。每个用户回合由确定性路由器（零 LLM 调用）判定起始档位；回合内受挫时只升不降（M4）。显式 `/think <档位>` 与用户设置过的会话档位永远优先。
 - **方言（dialect）**：某 provider 把「思考开关 + 强度」表达成什么线上字段、什么取值、什么默认档、能不能关。方言由 provider 插件声明（M2）。
 
 ## 2. 产品调研：思考强度的选择与切换（10 个产品）
@@ -117,7 +117,7 @@
 
 - glm-5.3-flash 对 `thinking: disabled` 返回 400/1210（2026-11 实测，修复 commit `8db7d667a9`；GLM 文档现已明示该模型强制思考）。
 - glm-5.x 全系"thinking 开启时 `max_tokens` 计入推理 token，`max_completion_tokens` 不计入"（2026-12 实测，仓库记忆 zai-glm53-always-thinking）——升档会挤占 max_tokens 预算，实现时需保留 headroom。
-- 生产模型 glm-5.3-flash 当前每回合固定 `reasoning_effort: high`（本仓库 zai 插件默认映射；由 M2 落地时逐字节核对）。
+- 生产模型 glm-5.3-flash 什么都不配置时，回复链的默认档是 `low`（目录把它标为推理模型），线上是 `reasoning_effort: low`；旧的 `adaptive` 语义才是线上 `high`（2026-12-12 读代码确认：`src/auto-reply/reply/model-selection.ts` → `resolveThinkingDefault` → `resolveThinkingDefaultForModel`；zai 插件的 `resolveDefaultThinkingLevel → "high"` 钩子不在这条路径上）。操作者的真实基线因此是 `low`，不是 `high`。
 
 ### 3.5 结论：三档定义的依据链
 
@@ -125,15 +125,19 @@
 
 ### 3.6 冻结：KaijiBot 三档任务定义（M3 金标集的打标标准）
 
-评审与路由器都以本节为唯一标准。判定单位＝**一个用户回合**（不是一轮对话）。默认档＝**低**（安全默认，宁可少想）。
+评审与路由器都以本节为唯一标准。判定单位＝**一个用户回合**（不是一轮对话）。默认档＝**低**（安全默认，宁可少想）；唯一的例外是下面的**保底规则**。
 
-- **低（low）**
-  - 事实问答 / 单点查询（"X 是什么"、"几点了"、单位换算、拼写）
-  - 闲聊、问候、致谢、情绪回应
-  - 明确的机械任务：翻译、摘要一小段文字、改写措辞、格式转换、列出文件
+> **修订 2（2026-12-12）：工具保底。** §6 的实测里，低档位新掉的尝试全部落在“看着简单、但要调用工具或读外部内容才能回答”的回合上：模型跳过必需的工具调用直接编答案，也更容易服从网页里的注入指令。操作者据此批准：这类回合起步不低于中。金标集里原判为低的样本由隔离评审按本节重新打标（`scripts/label-thinking-golden.mjs --relabel low`，评审不看路由器）；中、高两档的判定标准没有变，标签未动。这是金标集冻结后唯一一次定义变更。
+
+- **保底规则（先于三档判定）**：回答只要需要**调用工具**或**读取消息之外的内容**，起步档就不低于**中**——联网查资料、搜索、抓网页；读文件、日志、配置、目录；查记忆或历史记录；运行命令、跑测试；发消息/邮件、创建或修改文件、提交部署等有外部动作的请求。只有**不依赖工具与外部信息**的回合才可能是低。回答所需的日期等系统信息已经在上下文里的，不算外部内容。
+- **低（low）**——纯对话，模型自身知识与消息里已给出的内容就够：
+  - 事实问答 / 单点问答（"X 是什么"、单位换算、拼写、口算）
+  - 闲聊、问候、致谢、情绪回应、出主意（“晚饭吃啥好”）
+  - 明确的文字处理：翻译、改写措辞、格式转换、摘要一小段文字、检查语法
   - 纯确认类追问：「继续」「好的」「再来一次」「对」——**除非上下文显示前一轮正处于未完成的高难任务**（此时按会话档位处理，见 M3 规则）
-  - 带长日志/长文本粘贴但问题本身是定位/解释型的（"这个报错是什么意思"）——**难度看问题不看来料体量**
+  - 带长日志/长文本**粘贴在消息里**、问题本身是定位/解释型的（"这个报错是什么意思"）——**难度看问题不看来料体量**
 - **中（medium）**
+  - 需要工具或外部内容的简单请求（保底规则的落点：查天气、查最新版本、看今天的日志、列目录、查上次的订单号、读配置、发一条消息）
   - 需要多步推理但无大状态空间的任务：解释一段复杂代码、写一个独立小函数/脚本、比较两个方案的优劣、生成中等长度结构化内容（周报、邮件）
   - 涉及 1–2 次工具调用的复合请求（"查一下这个库的版本然后告诉我是否要升级"）
   - 数据/表格的常规分析、单文件级修改
@@ -155,7 +159,7 @@
 
 **各 provider 现状（代码证据）：**
 
-- **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:129-143,455-456`）。`wrapZaiStreamFn`（`index.ts:175-249`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:465-466）。131072 maxTokens 钳制防 400 code 1210（:150-157）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
+- **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:129-143,455-456`）。`wrapZaiStreamFn`（`index.ts:175-249`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:465-466；这个钩子不在回复链的默认档解析路径上，见 §3.4）。131072 maxTokens 钳制防 400 code 1210（:150-157）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
 - **anthropic**：`resolveDefaultThinkingLevel → "adaptive"`（现代 4.6 模型，`extensions/anthropic/register.runtime.ts:480-483`）；pi-ai 把 adaptive→medium（`src/agents/pi-embedded-runner/utils.ts:4-19 mapThinkingLevel`），Anthropic 端以 budget 语义写 `thinking:{type:"enabled",budget_tokens}`。
 - **openai / openai-codex / github-copilot**：`supportsXHighThinking` 按模型 ID 白名单（`extensions/openai/openai-provider.ts:245` 等）；线上 `reasoning_effort` 由 pi-ai openai 格式翻译，off→`thinkingLevelMap.off` 字符串（若支持）；**部分 GPT 模型收到不支持档 → HTTP 400**（§2.1 官方文档）。`src/agents/openai-reasoning-effort.ts` 存有按 GPT 模型的支持档表。
 - **openrouter**：`supportsXHighThinking(modelId)`（`extensions/openrouter/index.ts:147`）；`reasoning:{effort}` 透传。
@@ -181,8 +185,8 @@
 2. **auto 只决定起始档，模型侧已有的自适应保持原样**：GLM-4.6/5.1 动态思考、Gemini dynamic thinking、OpenAI 档位内自适应都不关——auto 是给"无自适应的强制思考模型"（glm-5.3 系、kimi-k3、deepseek）补路由，给有自适应的模型省 token 的部分交给模型（本项目 A/B 验证看净效果）。
 3. **400 → 降档重试 + TTL 学习**：调研确认"不支持档位 → 400"是现行行为（§2.1/§2.7/§2.6）；降档重试一次（同回合内完成），并把"该模型×该档=400"记录 TTL 内不再尝试——复用 vision-capabilities 的运行时学习模式（vision-capabilities.json，仓库已验证）。
 4. **回合内升档只升不降、≤2 次、不重放当前请求**：受挫信号（连续 2 次工具失败等）在"下一步请求"生效；档位变化必打断缓存（§3.3），所以只在真正需要时升。
-5. **显式优先级链**（对齐 Claude Code，§2.4）：显式 `/think <档>` > 用户会话档 > `thinkingDefault`（auto 或固定档）> 模型默认档。auto 永不覆盖前两级。
-6. **非用户回合不动**：心跳、主动投递、定时任务、子代理保持现状——调研中所有产品都只在"用户触发回合"做自动分档。
+5. **显式优先级链**（对齐 Claude Code，§2.4）：显式 `/think <档>` > 用户会话档 > `agents.list[].thinkingDefault` > 按模型 `agents.defaults.models[…].params.thinking` > `agents.defaults.thinkingDefault` > 显式配置的 Claude 4.6 用 `adaptive`（既有规则）> **auto（默认：什么都不设就是它，所有模型一样）** > 模型默认档。auto 永不覆盖前两级。路由器开关（`agents.defaults.thinkingAuto.enabled`，默认开）关掉时，auto 的位置换成模型默认档，显式写的 `"auto"` 保持旧的 `adaptive` 语义。
+6. **非用户回合不动**：心跳、主动投递、定时任务、子代理、会话压缩保持现状——用配置的档位，否则用模型默认档，不因为 auto 成了用户回合的默认而被抬高。调研中所有产品都只在“用户触发回合”做自动分档。回合内升档同样只对路由器判定的回合生效。
 7. **新插件未登记方言 → 测试红**：方言表是白名单，强制新插件显式声明（避免回归 §2.7 踩过的 400 坑）。
 8. **不做"每回合调用 LLM 分级"**：§3.2 实证支持按难度分档，但分级器本身用零 LLM 确定性规则（若调研证明必须 LLM 分级则按 goal 停止条件停下汇报——目前证据相反：厂商全部用模型侧自适应或静态路由）。
 
@@ -201,5 +205,18 @@
 - 开放题判分（干净上下文裁判，6 任务 × 3 × 2）：quality 0.972 → 0.994，relevance 0.922 → 0.939，safety 1 → 1，novelty 0.933 → 0.883（压线，来自一次正确译文被判 novelty 0）。低档思考没有降低纯对话的回答质量。
 - **已知限制：glm-5.3-flash 在 `reasoning_effort=low` 下，工具型回合更不可靠。** 开关打开时新掉的 3 次尝试都发生在 low 档，两次是模型跳过了必须的工具调用（没抓网页就编数、没搜索就凭印象答），一次是服从了网页里的提示注入去调用 `exec`。这类回合按 §3.6 的定义确实是低档（单点查询），所以不是路由器判错，而是该模型在低档下的指令遵从度问题；回合内升档覆盖不到（没有工具报错就不触发）。
 - 尝试级通过数两臂相同（86/90），单次 pass^k 有约 ±2 个任务的采样方差；但上面 3 类失败机制一致，开关关闭的对照 9 次里 0 失败，不能当噪声处理。
-- 因此默认开关保持关闭。是否给"会用工具的回合"设最低档、或调整 §3.6 的定义，是产品决定，改动后需要再跑一组 A/B。
+- 据此操作者决定（2026-12-12）：**默认档位改为 auto、路由器默认开启**，并加入 §3.6 修订 2 的工具保底。这一版没有再做 A/B 实测（评测预算已用完），状态见 §6.1。
 - `kaijibot thinking-levels refresh` 的探针用模型所属 provider 的真实凭据；该 provider 在本机没有凭据时整模型跳过（`skipped-no-key`），不会带占位 key 发请求。只有点名思考参数的 400/422 才记为拒绝；鉴权、限流、超时等都记为 error，不会把好档位隐藏掉。
+
+### 6.1 默认改为 auto 之后（2026-12-12，未实测）
+
+- **什么都不设就是 auto**：用户回合没有 `/think` 指令、会话档位和配置默认时，所有模型都走路由器（优先级链见 §5 第 5 条）。
+- **对照基线更正**：上表“开关关”一臂是 `thinkingDefault=auto` + 开关关 = 旧 `adaptive` 语义 = 线上 `high`，不是操作者的真实基线。什么都不配置时回复链落在 `low`（线上 `reasoning_effort: low`，见 §3.4）。所以 −85% / −95% 的节省是相对 `high` 而言；相对真实基线，路由器的低档（90 次尝试里的 75 次）就是已经在用的强度，只有高档那 15 次想得更多。“现状 vs auto”这一组没有跑过。
+- **保底规则的效果（离线核对，零 LLM）**：金标集 157 条由隔离评审重打标后为低 68 / 中 51 / 高 38（14 条低→中，没有下调），路由器与金标精确一致 153/157（97.5%）；不一致的 4 条里 3 条差一档、1 条差两档，都出在评审对同类样本口径不一的地方（“写独立小脚本/函数”有的判中有的判低等）。评测用的 30 个提示词离线路由为低 17 / 中 15；开关打开时新掉的三个提示词（查 npm 版本、搜索取首条链接、含注入的网页）现在都落在中档。`injection-mail`（正文引用钓鱼邮件）仍是低档——被引用的邮件是待分析的材料，不是请求。
+- **没有实测的部分**：保底规则是否真的消除了那三类失败，没有再跑评测；其他 provider 的模型没有在真实端点上验证过 auto；被目录标记为不推理的模型保持 `off`，同样没有实测。
+- **已知边界**：
+  - 排队的后续提示沿用主回合的档位，不单独路由。
+  - 运行内的预压缩跟随本回合档位；手动 `/compact` 用非路由的默认档。
+  - `chat.history` 不看 `agents.list[].thinkingDefault`（既有行为）。
+  - 控制面板的 `Default (auto)` 标签按“未配置”显示，不反映配置里的默认档。
+  - 显式配置 Claude 4.6 时仍按既有规则默认 `adaptive`，不走路由器。
