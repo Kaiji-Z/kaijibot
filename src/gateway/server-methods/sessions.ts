@@ -178,6 +178,7 @@ function emitSessionsChanged(
             parentSessionKey: sessionRow.parentSessionKey,
             childSessions: sessionRow.childSessions,
             thinkingLevel: sessionRow.thinkingLevel,
+            autoRouteTier: sessionRow.autoRouteTier,
             fastMode: sessionRow.fastMode,
             verboseLevel: sessionRow.verboseLevel,
             reasoningLevel: sessionRow.reasoningLevel,

@@ -733,6 +733,29 @@ describe("listSessionsFromStore selected model display", () => {
     expect(result.sessions[0]?.modelProvider).toBe("anthropic");
     expect(result.sessions[0]?.model).toBe("claude-opus-4-6");
   });
+
+  test("exposes the auto routing tier from the session entry", () => {
+    const cfg = createModelDefaultsConfig({
+      primary: "anthropic/claude-opus-4-6",
+    });
+
+    const result = listSessionsFromStore({
+      cfg,
+      storePath: "/tmp/sessions.json",
+      store: {
+        "agent:main:main": {
+          sessionId: "sess-main",
+          updatedAt: Date.now(),
+          thinkingLevel: "auto",
+          autoRouteTier: "medium",
+        } as SessionEntry,
+      },
+      opts: {},
+    });
+
+    expect(result.sessions[0]?.thinkingLevel).toBe("auto");
+    expect(result.sessions[0]?.autoRouteTier).toBe("medium");
+  });
 });
 
 describe("resolveSessionModelIdentityRef", () => {

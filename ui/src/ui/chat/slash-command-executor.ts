@@ -255,9 +255,14 @@ async function executeThink(
   if (!rawLevel) {
     try {
       const { session } = await loadThinkingCommandState(client, sessionKey);
+      // "auto" resolves per turn (docs/auto-thinking-levels.md §5): mirror the
+      // gateway's text command and surface the tier the last user turn routed to.
+      const level = resolveCurrentThinkingLevel(session);
+      const levelText =
+        level === "auto" && session?.autoRouteTier ? `auto → ${session.autoRouteTier}` : level;
       return {
         content: formatDirectiveOptions(
-          `Current thinking level: ${resolveCurrentThinkingLevel(session)}.`,
+          `Current thinking level: ${levelText}.`,
           formatThinkingLevels(session?.modelProvider, session?.model),
         ),
       };

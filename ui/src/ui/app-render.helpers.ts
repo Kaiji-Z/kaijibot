@@ -253,6 +253,8 @@ type ChatThinkingSelectOption = {
 type ChatThinkingSelectState = {
   currentOverride: string;
   defaultLabel: string;
+  /** Tier the auto router chose for the session's last user turn (display only). */
+  autoTier?: "low" | "medium" | "high";
   options: ChatThinkingSelectOption[];
 };
 
@@ -317,9 +319,18 @@ function resolveChatThinkingSelectState(state: AppViewState): ChatThinkingSelect
   const { provider, model } = resolveThinkingTargetModel(state);
   const defaultLevel =
     provider && model ? resolveThinkingDefaultForModel({ provider, model }) : "auto";
+  // "auto" resolves per turn (docs/auto-thinking-levels.md §5): surface the
+  // tier the session's last routed user turn landed on, but only while auto is
+  // what actually runs — an explicit /think level keeps its own level.
+  const autoTier =
+    currentOverride === "auto" || (currentOverride === "" && defaultLevel === "auto")
+      ? activeRow?.autoRouteTier
+      : undefined;
+  const defaultAutoLabel = autoTier ? `auto → ${autoTier}` : "auto";
   return {
     currentOverride,
-    defaultLabel: `Default (${defaultLevel})`,
+    defaultLabel: `Default (${defaultLevel === "auto" ? defaultAutoLabel : defaultLevel})`,
+    ...(autoTier ? { autoTier } : {}),
     options: buildThinkingOptions(provider, model, currentOverride),
   };
 }
@@ -899,7 +910,8 @@ export function renderModelChip(state: AppViewState, open: boolean, onToggle: ()
 }
 
 export function renderThinkingChip(state: AppViewState, open: boolean, onToggle: () => void) {
-  const { currentOverride, defaultLabel, options } = resolveChatThinkingSelectState(state);
+  const { currentOverride, defaultLabel, autoTier, options } =
+    resolveChatThinkingSelectState(state);
   const busy =
     state.chatLoading || state.chatSending || Boolean(state.chatRunId) || state.chatStream !== null;
   const disabled = !state.connected || busy || !state.client;
@@ -917,18 +929,27 @@ export function renderThinkingChip(state: AppViewState, open: boolean, onToggle:
     if (n === "high") {
       return "●●●";
     }
-    if (n === "default") {
+    if (n === "default" || n === "auto") {
       return "Auto";
     }
     return val.slice(0, 3);
   };
-  const display = currentOverride === "" ? "Auto" : levelDots(currentOverride);
+  const isAuto = currentOverride === "" || currentOverride === "auto";
+  const display = isAuto
+    ? autoTier
+      ? `Auto ${levelDots(autoTier)}`
+      : "Auto"
+    : levelDots(currentOverride);
+  const title =
+    currentOverride === ""
+      ? defaultLabel
+      : isAuto
+        ? autoTier
+          ? `auto → ${autoTier}`
+          : "auto"
+        : currentOverride;
   return html`
-    <label
-      class="thinking-chip"
-      title=${currentOverride === "" ? defaultLabel : currentOverride}
-      style="position:relative;display:inline-flex;"
-    >
+    <label class="thinking-chip" title=${title} style="position:relative;display:inline-flex;">
       <button
         class="thinking-chip__trigger"
         type="button"

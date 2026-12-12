@@ -411,6 +411,8 @@ export type GatewaySessionRow = {
   systemSent?: boolean;
   abortedLastRun?: boolean;
   thinkingLevel?: string;
+  /** Tier the auto router chose for this session's last user turn (read-only display). */
+  autoRouteTier?: "low" | "medium" | "high";
   fastMode?: boolean;
   verboseLevel?: string;
   reasoningLevel?: string;

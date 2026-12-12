@@ -3,7 +3,7 @@
 import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import { getSafeLocalStorage } from "../../local-storage.ts";
-import { renderChatSessionSelect } from "../app-render.helpers.ts";
+import { renderChatSessionSelect, renderThinkingChip } from "../app-render.helpers.ts";
 import type { AppViewState } from "../app-view-state.ts";
 import {
   createModelCatalog,
@@ -60,6 +60,7 @@ function createChatHeaderState(
     model?: string | null;
     modelProvider?: string | null;
     thinkingLevel?: string | null;
+    autoRouteTier?: "low" | "medium" | "high";
     models?: ModelCatalogEntry[];
     omitSessionFromList?: boolean;
   } = {},
@@ -108,6 +109,7 @@ function createChatHeaderState(
       });
       if (result.sessions[0]) {
         result.sessions[0].thinkingLevel = currentThinkingLevel ?? undefined;
+        result.sessions[0].autoRouteTier = overrides.autoRouteTier;
       }
       return result;
     }
@@ -135,6 +137,7 @@ function createChatHeaderState(
       });
       if (result.sessions[0]) {
         result.sessions[0].thinkingLevel = currentThinkingLevel ?? undefined;
+        result.sessions[0].autoRouteTier = overrides.autoRouteTier;
       }
       return result;
     })(),
@@ -938,6 +941,42 @@ describe("chat view", () => {
     expect(thinkingSelect?.value).toBe("");
     // Unset means "auto": the gateway routes every user turn.
     expect(thinkingSelect?.options[0]?.textContent?.trim()).toBe("Default (auto)");
+  });
+
+  it("shows the routed auto tier in the chat header picker", async () => {
+    const { state } = createChatHeaderState({
+      model: "gpt-5",
+      modelProvider: "openai",
+      autoRouteTier: "medium",
+    });
+    const container = document.createElement("div");
+    render(renderChatSessionSelect(state), container);
+
+    const thinkingSelect = container.querySelector<HTMLSelectElement>(
+      'select[data-chat-thinking-select="true"]',
+    );
+    expect(thinkingSelect).not.toBeNull();
+    expect(thinkingSelect?.value).toBe("");
+    expect(thinkingSelect?.options[0]?.textContent?.trim()).toBe("Default (auto → medium)");
+  });
+
+  it("shows the routed auto tier on the thinking chip", async () => {
+    const { state } = createChatHeaderState({
+      model: "gpt-5",
+      modelProvider: "openai",
+      autoRouteTier: "medium",
+    });
+    const container = document.createElement("div");
+    render(
+      renderThinkingChip(state, false, () => undefined),
+      container,
+    );
+
+    const trigger = container.querySelector(".thinking-chip__trigger");
+    expect(trigger?.textContent).toContain("Auto ●●");
+    expect(container.querySelector(".thinking-chip")?.getAttribute("title")).toBe(
+      "Default (auto → medium)",
+    );
   });
 
   it("patches the current session thinking level from the chat header picker", async () => {

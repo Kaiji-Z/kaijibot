@@ -173,4 +173,81 @@ describe("sessions view", () => {
     expect(onDeselectAll).not.toHaveBeenCalled();
     expect(onSelectPage).not.toHaveBeenCalled();
   });
+
+  it("shows the routed auto tier on an unset thinking level", async () => {
+    const container = document.createElement("div");
+    render(
+      renderSessions(
+        buildProps(
+          buildResult({
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: Date.now(),
+            modelProvider: "openai",
+            model: "gpt-5",
+            autoRouteTier: "medium",
+          }),
+        ),
+      ),
+      container,
+    );
+    await Promise.resolve();
+
+    const thinking = container.querySelectorAll("select")[0] as HTMLSelectElement | undefined;
+    expect(thinking?.value).toBe("");
+    const selected = Array.from(thinking?.options ?? []).find((option) => option.value === "");
+    expect(selected?.textContent?.trim()).toBe("default (auto → medium)");
+  });
+
+  it("marks an explicit auto thinking level with the routed tier", async () => {
+    const container = document.createElement("div");
+    render(
+      renderSessions(
+        buildProps(
+          buildResult({
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: Date.now(),
+            modelProvider: "openai",
+            model: "gpt-5",
+            thinkingLevel: "auto",
+            autoRouteTier: "high",
+          }),
+        ),
+      ),
+      container,
+    );
+    await Promise.resolve();
+
+    const thinking = container.querySelectorAll("select")[0] as HTMLSelectElement | undefined;
+    expect(thinking?.value).toBe("auto");
+    const selected = Array.from(thinking?.options ?? []).find((option) => option.value === "auto");
+    expect(selected?.textContent?.trim()).toBe("Auto → high");
+  });
+
+  it("keeps an explicit auto level on a binary thinking provider", async () => {
+    const container = document.createElement("div");
+    render(
+      renderSessions(
+        buildProps(
+          buildResult({
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: Date.now(),
+            modelProvider: "zai",
+            model: "glm-4.6",
+            thinkingLevel: "auto",
+            autoRouteTier: "low",
+          }),
+        ),
+      ),
+      container,
+    );
+    await Promise.resolve();
+
+    const thinking = container.querySelectorAll("select")[0] as HTMLSelectElement | undefined;
+    expect(thinking?.value).toBe("auto");
+    const selected = Array.from(thinking?.options ?? []).find((option) => option.value === "auto");
+    expect(selected?.textContent?.trim()).toBe("Auto → low");
+  });
 });

@@ -5,7 +5,11 @@ import { icons } from "../icons.ts";
 import { pathForTab } from "../navigation.ts";
 import { formatSessionTokens } from "../presenter.ts";
 import { normalizeLowercaseStringOrEmpty, normalizeOptionalString } from "../string-coerce.ts";
-import { isBinaryThinkingProvider } from "../thinking.ts";
+import {
+  isBinaryThinkingProvider,
+  listThinkingLevelLabels,
+  resolveThinkingDefaultForModel,
+} from "../thinking.ts";
 import type {
   GatewaySessionRow,
   SessionCompactionCheckpoint,
@@ -64,8 +68,6 @@ export type SessionsProps = {
   onRestoreCheckpoint: (sessionKey: string, checkpointId: string) => void | Promise<void>;
 };
 
-const THINK_LEVELS = ["", "off", "minimal", "low", "medium", "high", "xhigh"] as const;
-const BINARY_THINK_LEVELS = ["", "off", "on"] as const;
 const VERBOSE_LEVELS = [
   { value: "", label: "inherit" },
   { value: "off", label: "off (explicit)" },
@@ -80,13 +82,6 @@ const FAST_LEVELS = [
 const REASONING_LEVELS = ["", "off", "on", "stream"] as const;
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
-function resolveThinkLevelOptions(
-  provider?: string | null,
-  model?: string | null,
-): readonly string[] {
-  return isBinaryThinkingProvider(provider, model) ? BINARY_THINK_LEVELS : THINK_LEVELS;
-}
-
 function withCurrentOption(options: readonly string[], current: string): string[] {
   if (!current) {
     return [...options];
@@ -95,6 +90,36 @@ function withCurrentOption(options: readonly string[], current: string): string[
     return [...options];
   }
   return [...options, current];
+}
+
+/**
+ * Label for one thinking-level option. The empty value means "no override":
+ * it runs at the model default, which is the auto router for user turns
+ * (docs/auto-thinking-levels.md §5). The routed tier is read-only state from
+ * the session's last user turn, so only rows that actually routed show it.
+ */
+function resolveThinkLevelOptionLabel(params: {
+  level: string;
+  provider?: string | null;
+  model?: string | null;
+  autoRouteTier?: "low" | "medium" | "high";
+}): string {
+  if (!params.level) {
+    const defaultLevel = resolveThinkingDefaultForModel({
+      provider: params.provider ?? "",
+      model: params.model ?? "",
+    });
+    const autoTier = defaultLevel === "auto" ? params.autoRouteTier : undefined;
+    if (autoTier) {
+      return `default (auto → ${autoTier})`;
+    }
+    return defaultLevel === "adaptive" ? "default (adaptive)" : "default";
+  }
+  if (params.level === "auto") {
+    const autoLabel = t("chat.thinkingAutoLabel");
+    return params.autoRouteTier ? `${autoLabel} → ${params.autoRouteTier}` : autoLabel;
+  }
+  return params.level;
 }
 
 function withCurrentLabeledOption(
@@ -114,7 +139,8 @@ function resolveThinkLevelDisplay(value: string, isBinary: boolean): string {
   if (!isBinary) {
     return value;
   }
-  if (!value || value === "off") {
+  // "auto" is a universal level (the per-turn router), not a binary on/off value.
+  if (!value || value === "off" || value === "auto") {
     return value;
   }
   return "on";
@@ -444,8 +470,10 @@ function renderRows(row: GatewaySessionRow, props: SessionsProps) {
   const rawThinking = row.thinkingLevel ?? "";
   const isBinaryThinking = isBinaryThinkingProvider(row.modelProvider, row.model);
   const thinking = resolveThinkLevelDisplay(rawThinking, isBinaryThinking);
+  // "" is the "no override" option (runs at the model default / auto router),
+  // so it must stay even though the shared level list starts at "auto".
   const thinkLevels = withCurrentOption(
-    resolveThinkLevelOptions(row.modelProvider, row.model),
+    ["", ...listThinkingLevelLabels(row.modelProvider, row.model)],
     thinking,
   );
   const fastMode = row.fastMode === true ? "on" : row.fastMode === false ? "off" : "";
@@ -572,7 +600,12 @@ function renderRows(row: GatewaySessionRow, props: SessionsProps) {
           ${thinkLevels.map(
             (level) =>
               html`<option value=${level} ?selected=${thinking === level}>
-                ${level || "inherit"}
+                ${resolveThinkLevelOptionLabel({
+                  level,
+                  provider: row.modelProvider,
+                  model: row.model,
+                  autoRouteTier: row.autoRouteTier,
+                })}
               </option>`,
           )}
         </select>

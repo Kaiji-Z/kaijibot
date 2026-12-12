@@ -232,5 +232,5 @@
   - 排队的后续提示沿用主回合的档位，不单独路由。
   - 运行内的预压缩跟随本回合档位；手动 `/compact` 用非路由的默认档。
   - `chat.history` 不看 `agents.list[].thinkingDefault`（既有行为）。
-  - 控制面板的 `Default (auto)` 标签按“未配置”显示，不反映配置里的默认档。
+  - 控制面板的 `Default (auto → <tier>)` 与会话表的 `default (auto → <tier>)` 里，tier 来自 `sessionEntry.autoRouteTier`（最近一次按 auto 路由的用户回合，只读）；auto 部分仍是按“未配置”推断的，不反映 `agents.defaults.thinkingDefault` 等配置里的默认档。
   - 显式配置 Claude 4.6 时仍按既有规则默认 `adaptive`，不走路由器。
