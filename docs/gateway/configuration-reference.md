@@ -1119,9 +1119,9 @@ Time format in system prompt. Default: `auto` (OS preference).
 Your configured aliases always win over defaults.
 
 Z.AI GLM-4.x models automatically enable thinking mode unless you set `--thinking off` or define `agents.defaults.models["zai/<model>"].params.thinking` yourself.
-Z.AI GLM-5.3 models always think; the thinking level chooses the reasoning effort (`off`/`minimal`/`low` → `low`, `medium` → `high`, `xhigh` → `max`), and their default level `high` leaves the effort to Z.AI.
+Z.AI GLM-5.3 models always think; the thinking level chooses the reasoning effort (`off`/`minimal`/`low` → `low`, `medium` → `high`, `xhigh` → `max`). With no thinking level set they run at `auto`: the per-turn router starts each user turn at `low`, `medium` (effort `high`) or `high` (effort `max`) — see [Auto thinking levels](/auto-thinking-levels).
 Z.AI models enable `tool_stream` by default for tool call streaming. Set `agents.defaults.models["zai/<model>"].params.tool_stream` to `false` to disable it.
-Anthropic Claude 4.6 models default to `adaptive` thinking when no explicit thinking level is set.
+With no thinking level set anywhere, every model runs at `auto` (the per-turn tier router, on by default; switch: `agents.defaults.thinkingAuto.enabled`). Anthropic Claude 4.6 models default to `adaptive` instead when they are the explicitly configured model.
 
 ### `agents.defaults.cliBackends`
 
@@ -1621,7 +1621,7 @@ scripts/sandbox-browser-setup.sh   # optional browser image
 - `model`: string form overrides `primary` only; object form `{ primary, fallbacks }` overrides both (`[]` disables global fallbacks). Cron jobs that only override `primary` still inherit default fallbacks unless you set `fallbacks: []`.
 - `params`: per-agent stream params merged over the selected model entry in `agents.defaults.models`. Use this for agent-specific overrides like `cacheRetention`, `temperature`, or `maxTokens` without duplicating the whole model catalog.
 - `skills`: optional per-agent skill allowlist. If omitted, the agent inherits `agents.defaults.skills` when set; an explicit list replaces defaults instead of merging, and `[]` means no skills.
-- `thinkingDefault`: optional per-agent default thinking level (`off | minimal | low | medium | high | xhigh | adaptive`). Overrides `agents.defaults.thinkingDefault` for this agent when no per-message or session override is set.
+- `thinkingDefault`: optional per-agent default thinking level (`off | minimal | low | medium | high | xhigh | adaptive | auto`). Overrides `agents.defaults.thinkingDefault` for this agent when no per-message or session override is set. Unset means `auto` (the per-turn router).
 - `reasoningDefault`: optional per-agent default reasoning visibility (`on | off | stream`). Applies when no per-message or session reasoning override is set.
 - `fastModeDefault`: optional per-agent default for fast mode (`true | false`). Applies when no per-message or session fast-mode override is set.
 - `runtime`: optional per-agent runtime descriptor. Use `type: "acp"` with `runtime.acp` defaults (`agent`, `backend`, `mode`, `cwd`) when the agent should default to ACP harness sessions.

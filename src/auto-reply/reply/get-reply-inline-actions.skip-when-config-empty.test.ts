@@ -96,6 +96,7 @@ const createHandleInlineActionsInput = (params: {
     resolvedReasoningLevel: "off",
     resolvedElevatedLevel: "off",
     resolveDefaultThinkingLevel: async () => "off",
+    resolveNonRoutedThinkingLevel: async () => "off",
     provider: "openai",
     model: "gpt-4o-mini",
     contextTokens: 0,

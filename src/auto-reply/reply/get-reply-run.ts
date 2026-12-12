@@ -6,6 +6,7 @@ import {
 import { resolveSessionAuthProfileOverride } from "../../agents/auth-profiles/session-override.js";
 import type { ExecToolDefaults } from "../../agents/bash-tools.js";
 import { resolveFastModeState } from "../../agents/fast-mode.js";
+import { isThinkingAutoEnabled } from "../../agents/model-selection.js";
 import { t } from "../../cli/i18n/translate.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { resolveGroupSessionKey } from "../../config/sessions/group.js";
@@ -635,25 +636,38 @@ export async function runPreparedReply(
     }
   }
   // Auto thinking: resolve "auto" into a concrete tier-routed level
-  // (docs/auto-thinking-levels.md §5). Flag off keeps the legacy "adaptive"
-  // semantic, so flag-off behavior stays byte-identical to pre-change. Only
-  // genuine user turns route — heartbeats and system-provenance turns keep
-  // "adaptive" too (the route text is the user's own message body without
-  // the control prefix or structural context, i.e. ctx.CommandBody).
+  // (docs/auto-thinking-levels.md §5). "auto" is what a user turn gets when
+  // nothing explicit is configured, so this is the default path, not an
+  // opt-in one. Only genuine user turns route — the route text is the user's
+  // own message body without the control prefix or structural context, i.e.
+  // ctx.CommandBody. A non-user turn (heartbeat, proactive delivery, system
+  // provenance) has no user text to route and keeps the level it ran at
+  // before "auto" existed (config, else model capability), so those turns
+  // are not silently raised. With the router switched off, "auto" keeps the
+  // legacy "adaptive" semantic.
+  // Set when the router chose this turn's level; tells the runner that
+  // in-run escalation is allowed (an explicit /think level is never raised).
+  let thinkingAutoRouted = false;
   if (resolvedThinkLevel === "auto") {
     const autoCfg = cfg.agents?.defaults?.thinkingAuto;
+    const userTurn = isUserTurnForAutoThinking({
+      isHeartbeat,
+      provenanceKind: (ctx.InputProvenance ?? sessionCtx.InputProvenance)?.kind,
+    });
     const autoResult = resolveAutoThinkLevelForTurn({
-      autoEnabled: autoCfg?.enabled === true,
-      userTurn: isUserTurnForAutoThinking({
-        isHeartbeat,
-        provenanceKind: (ctx.InputProvenance ?? sessionCtx.InputProvenance)?.kind,
-      }),
+      autoEnabled: isThinkingAutoEnabled(cfg),
+      userTurn,
+      // Only a non-user turn needs it; resolving would load the model catalog.
+      ...(userTurn ? {} : { nonUserLevel: await modelState.resolveNonRoutedThinkingLevel() }),
+      // A model the catalog says cannot reason stays at "off".
+      ...(userTurn ? { modelReasoning: await modelState.resolveModelReasoning() } : {}),
       text: rawBodyTrimmed,
       provider,
       modelId: model,
       prevTurnTier: sessionEntry?.autoRouteTier,
     });
     resolvedThinkLevel = autoResult.level;
+    thinkingAutoRouted = autoResult.decision !== undefined;
     if (autoResult.decision) {
       const decision = autoResult.decision;
       if (autoCfg?.decisionLogging !== false) {
@@ -865,6 +879,7 @@ export async function runPreparedReply(
       authProfileId,
       authProfileIdSource,
       thinkLevel: resolvedThinkLevel,
+      thinkingAutoRouted,
       fastMode: useFastReplyRuntime
         ? false
         : resolveFastModeState({

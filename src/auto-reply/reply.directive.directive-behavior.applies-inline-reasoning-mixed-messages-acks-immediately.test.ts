@@ -66,7 +66,7 @@ describe("directive behavior", () => {
     await withTempHome(async (home) => {
       const text = await runThinkDirectiveAndGetText(home);
       expect(text).toContain("Current thinking level: high");
-      expect(text).toContain("Options: off, minimal, low, medium, high, adaptive.");
+      expect(text).toContain("Options: auto, off, minimal, low, medium, high, adaptive.");
       expect(runEmbeddedPiAgentMock).not.toHaveBeenCalled();
     });
   });

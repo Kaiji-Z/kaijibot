@@ -883,6 +883,13 @@ export const FIELD_LABELS: Record<string, string> = {
   "secrets.resolution.maxRefsPerProvider": "Secret Resolution Max Refs/Provider",
   "secrets.resolution.maxBatchBytes": "Secret Resolution Max Batch Bytes",
   "agents.defaults.thinkingDefault": "Default Thinking Level",
+  "agents.defaults.thinkingAuto": "Auto Thinking Router",
+  "agents.defaults.thinkingAuto.enabled": "Auto Thinking Router Switch",
+  "agents.defaults.thinkingAuto.escalationConsecutiveToolFailures":
+    "Auto Thinking Escalation Tool Failures",
+  "agents.defaults.thinkingAuto.maxEscalationsPerRun": "Auto Thinking Max Escalations Per Run",
+  "agents.defaults.thinkingAuto.rejectionTtlHours": "Auto Thinking Rejection TTL Hours",
+  "agents.defaults.thinkingAuto.decisionLogging": "Auto Thinking Decision Logging",
   "agents.defaults.verboseDefault": "Default Verbosity",
   "agents.defaults.elevatedDefault": "Default Elevated Level",
   "agents.defaults.blockStreamingDefault": "Default Block Streaming",

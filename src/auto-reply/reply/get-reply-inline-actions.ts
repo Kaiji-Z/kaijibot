@@ -134,6 +134,9 @@ export async function handleInlineActions(params: {
   resolveDefaultThinkingLevel: Awaited<
     ReturnType<typeof createModelSelectionState>
   >["resolveDefaultThinkingLevel"];
+  resolveNonRoutedThinkingLevel: Awaited<
+    ReturnType<typeof createModelSelectionState>
+  >["resolveNonRoutedThinkingLevel"];
   provider: string;
   model: string;
   contextTokens: number;
@@ -173,6 +176,7 @@ export async function handleInlineActions(params: {
     blockReplyChunking,
     resolvedBlockStreamingBreak,
     resolveDefaultThinkingLevel,
+    resolveNonRoutedThinkingLevel,
     provider,
     model,
     contextTokens,
@@ -403,6 +407,7 @@ export async function handleInlineActions(params: {
       blockReplyChunking,
       resolvedBlockStreamingBreak,
       resolveDefaultThinkingLevel,
+      resolveNonRoutedThinkingLevel,
       provider,
       model,
       contextTokens,

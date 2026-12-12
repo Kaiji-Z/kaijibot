@@ -744,19 +744,21 @@ export async function runEmbeddedAttempt(
 
     const loopSwitches = resolveLoopSwitches(params.config);
     // Auto thinking escalation (M4): consecutive failing tool steps raise the
-    // tier through the loop's prepareNextTurn seam. Flag-gated — undefined
-    // when disabled keeps engine behavior byte-identical.
+    // tier through the loop's prepareNextTurn seam. Only for a turn whose
+    // starting level came from the auto router — an explicit /think level is
+    // the user's decision and is never raised. Undefined for every other run
+    // keeps engine behavior unchanged.
     const thinkingAutoCfg = params.config?.agents?.defaults?.thinkingAuto;
     const thinkingEscalator =
-      thinkingAutoCfg?.enabled === true
+      params.thinkingAutoRouted === true
         ? new ThinkingEscalator({
             capability: resolveThinkingCapability({
               provider: params.model.provider,
               modelId: params.model.id,
               model: params.model,
             }),
-            threshold: thinkingAutoCfg.escalationConsecutiveToolFailures,
-            maxEscalations: thinkingAutoCfg.maxEscalationsPerRun,
+            threshold: thinkingAutoCfg?.escalationConsecutiveToolFailures,
+            maxEscalations: thinkingAutoCfg?.maxEscalationsPerRun,
             log: (line) => log.warn(line),
           })
         : undefined;

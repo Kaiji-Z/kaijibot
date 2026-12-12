@@ -138,4 +138,57 @@ describe("handleCompactCommand", () => {
       }),
     );
   });
+
+  it("keeps the pre-auto level when the user-turn default is auto", async () => {
+    // Compaction is not a routed turn: with nothing configured a user turn is
+    // "auto", but compaction still runs at the level it ran at before.
+    vi.mocked(compactEmbeddedPiSession).mockResolvedValueOnce({ ok: true, compacted: true });
+
+    await handleCompactCommand(
+      {
+        ...buildCompactParams("/compact", {
+          commands: { text: true },
+          channels: { whatsapp: { allowFrom: ["*"] } },
+        } as KaijiBotConfig),
+        resolveDefaultThinkingLevel: async () => "auto",
+        resolveNonRoutedThinkingLevel: async () => "low",
+        sessionEntry: {
+          sessionId: "session-1",
+          updatedAt: Date.now(),
+          totalTokens: 12345,
+        },
+      } as HandleCommandsParams,
+      true,
+    );
+
+    expect(vi.mocked(compactEmbeddedPiSession)).toHaveBeenCalledWith(
+      expect.objectContaining({ thinkLevel: "low" }),
+    );
+  });
+
+  it("compacts at the session's explicit level", async () => {
+    vi.mocked(compactEmbeddedPiSession).mockResolvedValueOnce({ ok: true, compacted: true });
+
+    await handleCompactCommand(
+      {
+        ...buildCompactParams("/compact", {
+          commands: { text: true },
+          channels: { whatsapp: { allowFrom: ["*"] } },
+        } as KaijiBotConfig),
+        resolvedThinkLevel: "high",
+        resolveDefaultThinkingLevel: async () => "auto",
+        resolveNonRoutedThinkingLevel: async () => "low",
+        sessionEntry: {
+          sessionId: "session-1",
+          updatedAt: Date.now(),
+          totalTokens: 12345,
+        },
+      } as HandleCommandsParams,
+      true,
+    );
+
+    expect(vi.mocked(compactEmbeddedPiSession)).toHaveBeenCalledWith(
+      expect.objectContaining({ thinkLevel: "high" }),
+    );
+  });
 });

@@ -2,6 +2,7 @@ import { getAcpSessionManager } from "../acp/control-plane/manager.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../acp/policy.js";
 import { toAcpRuntimeError } from "../acp/runtime/errors.js";
 import { resolveAcpSessionCwd } from "../acp/runtime/session-identifiers.js";
+import { resolveAutoThinkLevelForTurn } from "../agent-engine/thinking-levels/auto.js";
 import {
   formatThinkingLevels,
   formatXHighModelHint,
@@ -80,7 +81,8 @@ import {
   parseModelRef,
   resolveConfiguredModelRef,
   resolveDefaultModelForAgent,
-  resolveThinkingDefault,
+  isThinkingAutoEnabled,
+  resolveUserTurnThinkingDefault,
 } from "./model-selection.js";
 import { buildWorkspaceSkillSnapshot } from "./skills.js";
 import { matchesSkillFilter } from "./skills/filter.js";
@@ -703,18 +705,38 @@ async function agentCommandInternal(
       }
     }
 
+    let thinkingAutoRouted = false;
     if (!resolvedThinkLevel) {
       let catalogForThinking = modelCatalog ?? allowedModelCatalog;
       if (!catalogForThinking || catalogForThinking.length === 0) {
         modelCatalog = await loadModelCatalog({ config: cfg });
         catalogForThinking = modelCatalog;
       }
-      resolvedThinkLevel = resolveThinkingDefault({
+      resolvedThinkLevel = resolveUserTurnThinkingDefault({
         cfg,
         provider,
         model,
         catalog: catalogForThinking,
       });
+    }
+    // The prompt is a user turn: with nothing explicit it is "auto", routed
+    // here on the prompt text exactly like a channel message (the runner
+    // never routes). An explicit --thinking / --thinking-once value or a
+    // persisted session level was resolved above and is never routed.
+    if (resolvedThinkLevel === "auto") {
+      const catalogEntry = (modelCatalog ?? allowedModelCatalog).find(
+        (entry) => entry.provider === provider && entry.id === model,
+      );
+      const autoResult = resolveAutoThinkLevelForTurn({
+        autoEnabled: isThinkingAutoEnabled(cfg),
+        text: opts.message ?? "",
+        provider,
+        modelId: model,
+        // A model the catalog says cannot reason stays at "off".
+        modelReasoning: catalogEntry?.reasoning,
+      });
+      resolvedThinkLevel = autoResult.level;
+      thinkingAutoRouted = autoResult.decision !== undefined;
     }
     if (resolvedThinkLevel === "xhigh" && !supportsXHighThinking(provider, model)) {
       const explicitThink = Boolean(thinkOnce || thinkOverride);
@@ -807,6 +829,7 @@ async function agentCommandInternal(
               body,
               isFallbackRetry,
               resolvedThinkLevel,
+              thinkingAutoRouted,
               timeoutMs,
               runId,
               opts,

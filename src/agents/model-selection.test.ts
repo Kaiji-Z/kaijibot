@@ -19,8 +19,10 @@ import {
   resolveAllowedModelRef,
   resolveConfiguredModelRef,
   resolveSubagentConfiguredModelSelection,
+  isThinkingAutoEnabled,
   resolveThinkingDefault,
   resolveModelRefFromString,
+  resolveUserTurnThinkingDefault,
 } from "./model-selection.js";
 
 const EXPLICIT_ALLOWLIST_CONFIG = {
@@ -1161,6 +1163,105 @@ describe("model-selection", () => {
           ],
         }),
       ).toBe("low");
+    });
+  });
+
+  describe("resolveUserTurnThinkingDefault (auto is the user-turn default)", () => {
+    const reasoningCatalog = [
+      { provider: "zai", id: "glm-5.3-flash", name: "GLM-5.3-Flash", reasoning: true },
+    ];
+
+    it("resolves to auto when nothing is configured and the router is on (the default)", () => {
+      expect(
+        resolveUserTurnThinkingDefault({
+          cfg: {} as KaijiBotConfig,
+          provider: "zai",
+          model: "glm-5.3-flash",
+          catalog: reasoningCatalog,
+        }),
+      ).toBe("auto");
+    });
+
+    it("falls back to the model capability when the router is switched off", () => {
+      const cfg = {
+        agents: { defaults: { thinkingAuto: { enabled: false } } },
+      } as KaijiBotConfig;
+      expect(
+        resolveUserTurnThinkingDefault({
+          cfg,
+          provider: "zai",
+          model: "glm-5.3-flash",
+          catalog: reasoningCatalog,
+        }),
+      ).toBe("low");
+      expect(
+        resolveUserTurnThinkingDefault({ cfg, provider: "openai", model: "gpt-4o-mini" }),
+      ).toBe("off");
+    });
+
+    it("an explicitly configured level wins over auto", () => {
+      const cfg = { agents: { defaults: { thinkingDefault: "high" } } } as KaijiBotConfig;
+      expect(resolveUserTurnThinkingDefault({ cfg, provider: "zai", model: "glm-5.3-flash" })).toBe(
+        "high",
+      );
+    });
+
+    it("a per-model params.thinking wins over the global default", () => {
+      const cfg = {
+        agents: {
+          defaults: {
+            thinkingDefault: "auto",
+            models: { "zai/glm-5.3-flash": { params: { thinking: "low" } } },
+          },
+        },
+      } as KaijiBotConfig;
+      expect(resolveUserTurnThinkingDefault({ cfg, provider: "zai", model: "glm-5.3-flash" })).toBe(
+        "low",
+      );
+    });
+  });
+
+  describe("resolveThinkingDefault (callers that cannot route a turn)", () => {
+    it("treats a configured auto as not configured and answers with the model capability", () => {
+      const cfg = { agents: { defaults: { thinkingDefault: "auto" } } } as KaijiBotConfig;
+      expect(
+        resolveThinkingDefault({
+          cfg,
+          provider: "zai",
+          model: "glm-5.3-flash",
+          catalog: [
+            { provider: "zai", id: "glm-5.3-flash", name: "GLM-5.3-Flash", reasoning: true },
+          ],
+        }),
+      ).toBe("low");
+      expect(resolveThinkingDefault({ cfg, provider: "openai", model: "gpt-4o-mini" })).toBe("off");
+    });
+
+    it("still honors an explicitly pinned level", () => {
+      const cfg = { agents: { defaults: { thinkingDefault: "medium" } } } as KaijiBotConfig;
+      expect(resolveThinkingDefault({ cfg, provider: "zai", model: "glm-5.3-flash" })).toBe(
+        "medium",
+      );
+    });
+  });
+
+  describe("isThinkingAutoEnabled", () => {
+    it("is on unless it is switched off explicitly", () => {
+      expect(isThinkingAutoEnabled(undefined)).toBe(true);
+      expect(isThinkingAutoEnabled({} as KaijiBotConfig)).toBe(true);
+      expect(
+        isThinkingAutoEnabled({ agents: { defaults: { thinkingAuto: {} } } } as KaijiBotConfig),
+      ).toBe(true);
+      expect(
+        isThinkingAutoEnabled({
+          agents: { defaults: { thinkingAuto: { enabled: false } } },
+        } as KaijiBotConfig),
+      ).toBe(false);
+      expect(
+        isThinkingAutoEnabled({
+          agents: { defaults: { thinkingAuto: { enabled: true } } },
+        } as KaijiBotConfig),
+      ).toBe(true);
     });
   });
 });

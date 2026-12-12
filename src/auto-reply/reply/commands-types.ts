@@ -55,6 +55,11 @@ export type HandleCommandsParams = {
   blockReplyChunking?: BlockReplyChunking;
   resolvedBlockStreamingBreak?: "text_end" | "message_end";
   resolveDefaultThinkingLevel: () => Promise<ThinkLevel | undefined>;
+  /**
+   * The level for a call that cannot route a turn (compaction): the config,
+   * else the model capability. Only needed where "auto" must not apply.
+   */
+  resolveNonRoutedThinkingLevel?: () => Promise<ThinkLevel | undefined>;
   provider: string;
   model: string;
   contextTokens: number;

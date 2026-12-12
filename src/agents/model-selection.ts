@@ -777,12 +777,19 @@ export function resolveAllowedModelRef(params: {
   return { ref: resolved.ref, key: status.key };
 }
 
-export function resolveThinkingDefault(params: {
+type ThinkingDefaultParams = {
   cfg: KaijiBotConfig;
   provider: string;
   model: string;
   catalog?: ModelCatalogEntry[];
-}): ThinkLevel {
+};
+
+/**
+ * The explicitly configured default only: the model's `params.thinking`, then
+ * `agents.defaults.thinkingDefault`, then the Claude 4.6 "adaptive" rule.
+ * Undefined when nothing is configured.
+ */
+function resolveConfiguredThinkingDefault(params: ThinkingDefaultParams): ThinkLevel | undefined {
   const normalizedProvider = normalizeProviderId(params.provider);
   const normalizedModel = normalizeLowercaseStringOrEmpty(params.model).replace(/\./g, "-");
   const catalogCandidate = params.catalog?.find(
@@ -811,7 +818,8 @@ export function resolveThinkingDefault(params: {
     perModelThinking === "medium" ||
     perModelThinking === "high" ||
     perModelThinking === "xhigh" ||
-    perModelThinking === "adaptive"
+    perModelThinking === "adaptive" ||
+    perModelThinking === "auto"
   ) {
     return perModelThinking;
   }
@@ -829,11 +837,55 @@ export function resolveThinkingDefault(params: {
   ) {
     return "adaptive";
   }
+  return undefined;
+}
+
+function resolveModelCapabilityThinkingDefault(params: ThinkingDefaultParams): ThinkLevel {
   return resolveThinkingDefaultForModel({
     provider: params.provider,
     model: params.model,
     catalog: params.catalog,
   });
+}
+
+/**
+ * Default thinking level for callers that cannot route a turn (cron,
+ * subagents, session compaction, heartbeats): explicit config, else the model
+ * capability ("low" for reasoning models, else "off").
+ *
+ * "auto" is the per-turn tier router and needs a user turn to route, so a
+ * configured "auto" is not an answer here — it falls through to the model
+ * capability exactly like an unset key (docs/auto-thinking-levels.md §5,
+ * rule 6).
+ */
+export function resolveThinkingDefault(params: ThinkingDefaultParams): ThinkLevel {
+  const configured = resolveConfiguredThinkingDefault(params);
+  if (configured !== undefined && configured !== "auto") {
+    return configured;
+  }
+  return resolveModelCapabilityThinkingDefault(params);
+}
+
+/**
+ * Default thinking level for a user turn when neither a /think directive nor
+ * the session sets one: explicit config, else "auto" — the per-turn tier
+ * router, which is on unless `agents.defaults.thinkingAuto.enabled` is false
+ * (docs/auto-thinking-levels.md §5, rule 5).
+ */
+export function resolveUserTurnThinkingDefault(params: ThinkingDefaultParams): ThinkLevel {
+  const configured = resolveConfiguredThinkingDefault(params);
+  if (configured !== undefined) {
+    return configured;
+  }
+  if (isThinkingAutoEnabled(params.cfg)) {
+    return "auto";
+  }
+  return resolveModelCapabilityThinkingDefault(params);
+}
+
+/** The per-turn thinking tier router is on unless it is switched off explicitly. */
+export function isThinkingAutoEnabled(cfg: Pick<KaijiBotConfig, "agents"> | undefined): boolean {
+  return cfg?.agents?.defaults?.thinkingAuto?.enabled !== false;
 }
 
 /** Default reasoning level when session/directive do not set it: "on" if model supports reasoning, else "off". */

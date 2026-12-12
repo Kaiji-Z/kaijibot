@@ -241,6 +241,8 @@ vi.mock("./model-selection.js", () => ({
   resolveConfiguredModelRef: () => ({ provider: "anthropic", model: "claude" }),
   resolveDefaultModelForAgent: () => ({ provider: "anthropic", model: "claude" }),
   resolveThinkingDefault: () => "low",
+  isThinkingAutoEnabled: () => false,
+  resolveUserTurnThinkingDefault: () => "low",
 }));
 
 vi.mock("./skills.js", () => ({

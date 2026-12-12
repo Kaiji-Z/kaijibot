@@ -537,6 +537,7 @@ export async function getReplyFromConfig(
     blockReplyChunking,
     resolvedBlockStreamingBreak,
     resolveDefaultThinkingLevel: modelState.resolveDefaultThinkingLevel,
+    resolveNonRoutedThinkingLevel: modelState.resolveNonRoutedThinkingLevel,
     provider,
     model,
     contextTokens,

@@ -199,7 +199,7 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.list":
     "Explicit list of configured agents with IDs and optional overrides for model, tools, identity, and workspace. Keep IDs stable over time so bindings, approvals, and session routing remain deterministic.",
   "agents.list[].thinkingDefault":
-    "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set.",
+    'Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set. Unset means "auto" (the per-turn router).',
   "agents.list[].reasoningDefault":
     "Optional per-agent default reasoning visibility (on|off|stream). Applies when no per-message or session reasoning override is set.",
   "agents.list[].fastModeDefault":
@@ -1653,7 +1653,19 @@ export const FIELD_HELP: Record<string, string> = {
   "secrets.resolution.maxBatchBytes":
     "Maximum total bytes resolved across all secrets in a single batch (default: implementation-defined). Caps memory usage during resolution.",
   "agents.defaults.thinkingDefault":
-    'Default thinking level when no /think directive is present: "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive". Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+    'Default thinking level when no /think directive is present. Defaults to "auto": a deterministic per-turn router picks low, medium, or high from the user message (see docs/auto-thinking-levels.md). Set "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive" to pin a level instead. Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+  "agents.defaults.thinkingAuto":
+    'Knobs for the per-turn thinking tier router, which runs whenever a user turn\'s level is "auto" (the default).',
+  "agents.defaults.thinkingAuto.enabled":
+    "Switch the per-turn thinking tier router. Default: true — with nothing else configured every user turn is routed. Set false and turns use the configured level or the model's own default instead.",
+  "agents.defaults.thinkingAuto.escalationConsecutiveToolFailures":
+    "Consecutive failing tool steps before an auto-routed run raises its thinking tier for the next step (default: 2).",
+  "agents.defaults.thinkingAuto.maxEscalationsPerRun":
+    "Most thinking tier escalations per auto-routed run; the tier only ever goes up (default: 2).",
+  "agents.defaults.thinkingAuto.rejectionTtlHours":
+    "Hours a thinking level rejected by the model endpoint (HTTP 400) stays hidden for that model before it is verified again (default: 24).",
+  "agents.defaults.thinkingAuto.decisionLogging":
+    "Record each turn's tier decision (tier, level, signals, reason) on the session entry and in the gateway log (default: true).",
   "agents.defaults.verboseDefault":
     'Default verbosity level when no /verbose directive is present: "off", "on", or "full". Controls how much detail the assistant includes in responses.',
   "agents.defaults.elevatedDefault":

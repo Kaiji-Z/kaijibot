@@ -99,6 +99,15 @@ export const handleCompactCommand: CommandHandler = async (params) => {
     agentId: params.agentId,
     isGroup: params.isGroup,
   });
+  // Compaction is not a routed turn: "auto" is what a user turn gets when
+  // nothing is configured, but compaction keeps the level it ran at before
+  // "auto" existed (the config, else the model capability).
+  const requestedThinkLevel =
+    params.resolvedThinkLevel ?? (await params.resolveDefaultThinkingLevel());
+  const thinkLevel =
+    requestedThinkLevel === "auto"
+      ? ((await params.resolveNonRoutedThinkingLevel?.()) ?? "off")
+      : requestedThinkLevel;
   const result = await runtime.compactEmbeddedPiSession({
     sessionId,
     sessionKey: params.sessionKey,
@@ -122,7 +131,7 @@ export const handleCompactCommand: CommandHandler = async (params) => {
     skillsSnapshot: params.sessionEntry.skillsSnapshot,
     provider: params.provider,
     model: params.model,
-    thinkLevel: params.resolvedThinkLevel ?? (await params.resolveDefaultThinkingLevel()),
+    thinkLevel,
     bashElevated: {
       enabled: false,
       allowed: false,

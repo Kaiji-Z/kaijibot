@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CURRENT_SESSION_VERSION, SessionManager } from "../../agent-engine/session-store.js";
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
-import { resolveThinkingDefault } from "../../agents/model-selection.js";
+import { resolveUserTurnThinkingDefault } from "../../agents/model-selection.js";
 import { rewriteTranscriptEntriesInSessionFile } from "../../agents/pi-embedded-runner/transcript-rewrite.js";
 import { resolveAgentTimeoutMs } from "../../agents/timeout.js";
 import {
@@ -1380,7 +1380,9 @@ export const chatHandlers: GatewayRequestHandlers = {
       });
       const resolvedModel = resolveSessionModelRef(cfg, entry, sessionAgentId);
       const catalog = await context.loadGatewayModelCatalog();
-      thinkingLevel = resolveThinkingDefault({
+      // What a user turn of this session runs at with nothing set: the config,
+      // else "auto" (the per-turn tier router) — the pickers show that level.
+      thinkingLevel = resolveUserTurnThinkingDefault({
         cfg,
         provider: resolvedModel.provider,
         model: resolvedModel.model,

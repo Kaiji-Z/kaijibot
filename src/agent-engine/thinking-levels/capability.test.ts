@@ -102,9 +102,38 @@ describe("thinking-levels capability", () => {
       model: makeModel(),
     });
     expect(capability.canTurnOff).toBe(false);
+    expect(capability.canThink).toBe(true);
     expect(capability.source).toBe("catalog");
     expect(capability.supportedLevels).toContain("medium");
     expect(capability.tierMap).toEqual({ low: "low", medium: "high", high: "max" });
+  });
+
+  it("marks a model that cannot reason: there is nothing to route", () => {
+    const capability = resolveThinkingCapability({
+      provider: "openai",
+      modelId: "gpt-4o-mini",
+      model: makeModel({
+        id: "gpt-4o-mini",
+        provider: "openai",
+        reasoning: false,
+        thinkingLevelMap: undefined,
+      }),
+    });
+    expect(capability.canThink).toBe(false);
+  });
+
+  it("takes the reasoning flag from a catalog entry when the model is not in the pi catalog", () => {
+    const declaredFalse = resolveThinkingCapability({
+      provider: "customprov",
+      modelId: "local-7b",
+      reasoning: false,
+    });
+    expect(declaredFalse.source).toBe("fallback");
+    expect(declaredFalse.canThink).toBe(false);
+    expect(
+      resolveThinkingCapability({ provider: "customprov", modelId: "local-7b", reasoning: true })
+        .canThink,
+    ).toBe(true);
   });
 
   it("falls back to today's behavior for unknown models (everything passes through, off allowed)", () => {
@@ -114,6 +143,8 @@ describe("thinking-levels capability", () => {
     });
     expect(capability.source).toBe("fallback");
     expect(capability.canTurnOff).toBe(true);
+    // An unknown model is not assumed to be unable to reason.
+    expect(capability.canThink).toBe(true);
     expect(capability.supportedLevels).toEqual(["off", "minimal", "low", "medium", "high"]);
     expect(capability.tierMap).toBeUndefined();
   });

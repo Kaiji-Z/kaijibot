@@ -4736,33 +4736,51 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 ],
                 title: "Default Thinking Level",
                 description:
-                  'Default thinking level when no /think directive is present: "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive". Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+                  'Default thinking level when no /think directive is present. Defaults to "auto": a deterministic per-turn router picks low, medium, or high from the user message (see docs/auto-thinking-levels.md). Set "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive" to pin a level instead. Higher levels produce more thorough reasoning at the cost of latency and tokens.',
               },
               thinkingAuto: {
                 type: "object",
                 properties: {
                   enabled: {
                     type: "boolean",
+                    title: "Auto Thinking Router Switch",
+                    description:
+                      "Switch the per-turn thinking tier router. Default: true — with nothing else configured every user turn is routed. Set false and turns use the configured level or the model's own default instead.",
                   },
                   escalationConsecutiveToolFailures: {
                     type: "integer",
                     minimum: 1,
                     maximum: 9007199254740991,
+                    title: "Auto Thinking Escalation Tool Failures",
+                    description:
+                      "Consecutive failing tool steps before an auto-routed run raises its thinking tier for the next step (default: 2).",
                   },
                   maxEscalationsPerRun: {
                     type: "integer",
                     minimum: 0,
                     maximum: 9007199254740991,
+                    title: "Auto Thinking Max Escalations Per Run",
+                    description:
+                      "Most thinking tier escalations per auto-routed run; the tier only ever goes up (default: 2).",
                   },
                   rejectionTtlHours: {
                     type: "number",
                     minimum: 0,
+                    title: "Auto Thinking Rejection TTL Hours",
+                    description:
+                      "Hours a thinking level rejected by the model endpoint (HTTP 400) stays hidden for that model before it is verified again (default: 24).",
                   },
                   decisionLogging: {
                     type: "boolean",
+                    title: "Auto Thinking Decision Logging",
+                    description:
+                      "Record each turn's tier decision (tier, level, signals, reason) on the session entry and in the gateway log (default: true).",
                   },
                 },
                 additionalProperties: false,
+                title: "Auto Thinking Router",
+                description:
+                  'Knobs for the per-turn thinking tier router, which runs whenever a user turn\'s level is "auto" (the default).',
               },
               verboseDefault: {
                 anyOf: [
@@ -5815,7 +5833,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                   enum: ["off", "minimal", "low", "medium", "high", "xhigh", "adaptive", "auto"],
                   title: "Agent Thinking Default",
                   description:
-                    "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set.",
+                    'Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set. Unset means "auto" (the per-turn router).',
                 },
                 reasoningDefault: {
                   type: "string",
@@ -23654,7 +23672,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.list[].thinkingDefault": {
       label: "Agent Thinking Default",
-      help: "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set.",
+      help: 'Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set. Unset means "auto" (the per-turn router).',
       tags: ["advanced"],
     },
     "agents.list[].reasoningDefault": {
@@ -27677,7 +27695,37 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.defaults.thinkingDefault": {
       label: "Default Thinking Level",
-      help: 'Default thinking level when no /think directive is present: "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive". Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+      help: 'Default thinking level when no /think directive is present. Defaults to "auto": a deterministic per-turn router picks low, medium, or high from the user message (see docs/auto-thinking-levels.md). Set "off", "minimal", "low", "medium", "high", "xhigh", or "adaptive" to pin a level instead. Higher levels produce more thorough reasoning at the cost of latency and tokens.',
+      tags: ["advanced"],
+    },
+    "agents.defaults.thinkingAuto": {
+      label: "Auto Thinking Router",
+      help: 'Knobs for the per-turn thinking tier router, which runs whenever a user turn\'s level is "auto" (the default).',
+      tags: ["advanced"],
+    },
+    "agents.defaults.thinkingAuto.enabled": {
+      label: "Auto Thinking Router Switch",
+      help: "Switch the per-turn thinking tier router. Default: true — with nothing else configured every user turn is routed. Set false and turns use the configured level or the model's own default instead.",
+      tags: ["advanced"],
+    },
+    "agents.defaults.thinkingAuto.escalationConsecutiveToolFailures": {
+      label: "Auto Thinking Escalation Tool Failures",
+      help: "Consecutive failing tool steps before an auto-routed run raises its thinking tier for the next step (default: 2).",
+      tags: ["advanced"],
+    },
+    "agents.defaults.thinkingAuto.maxEscalationsPerRun": {
+      label: "Auto Thinking Max Escalations Per Run",
+      help: "Most thinking tier escalations per auto-routed run; the tier only ever goes up (default: 2).",
+      tags: ["performance"],
+    },
+    "agents.defaults.thinkingAuto.rejectionTtlHours": {
+      label: "Auto Thinking Rejection TTL Hours",
+      help: "Hours a thinking level rejected by the model endpoint (HTTP 400) stays hidden for that model before it is verified again (default: 24).",
+      tags: ["advanced"],
+    },
+    "agents.defaults.thinkingAuto.decisionLogging": {
+      label: "Auto Thinking Decision Logging",
+      help: "Record each turn's tier decision (tier, level, signals, reason) on the session entry and in the gateway log (default: true).",
       tags: ["advanced"],
     },
     "agents.defaults.verboseDefault": {

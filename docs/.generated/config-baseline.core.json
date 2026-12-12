@@ -4755,7 +4755,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "advanced"
+      ],
+      "label": "Auto Thinking Router",
+      "help": "Knobs for the per-turn thinking tier router, which runs whenever a user turn's level is \"auto\" (the default).",
       "hasChildren": true
     },
     {
@@ -4765,7 +4769,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "advanced"
+      ],
+      "label": "Auto Thinking Decision Logging",
+      "help": "Record each turn's tier decision (tier, level, signals, reason) on the session entry and in the gateway log (default: true).",
       "hasChildren": false
     },
     {
@@ -4775,7 +4783,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "advanced"
+      ],
+      "label": "Auto Thinking Router Switch",
+      "help": "Switch the per-turn thinking tier router. Default: true — with nothing else configured every user turn is routed. Set false and turns use the configured level or the model's own default instead.",
       "hasChildren": false
     },
     {
@@ -4785,7 +4797,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "advanced"
+      ],
+      "label": "Auto Thinking Escalation Tool Failures",
+      "help": "Consecutive failing tool steps before an auto-routed run raises its thinking tier for the next step (default: 2).",
       "hasChildren": false
     },
     {
@@ -4795,7 +4811,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "performance"
+      ],
+      "label": "Auto Thinking Max Escalations Per Run",
+      "help": "Most thinking tier escalations per auto-routed run; the tier only ever goes up (default: 2).",
       "hasChildren": false
     },
     {
@@ -4805,7 +4825,11 @@
       "required": false,
       "deprecated": false,
       "sensitive": false,
-      "tags": [],
+      "tags": [
+        "advanced"
+      ],
+      "label": "Auto Thinking Rejection TTL Hours",
+      "help": "Hours a thinking level rejected by the model endpoint (HTTP 400) stays hidden for that model before it is verified again (default: 24).",
       "hasChildren": false
     },
     {
@@ -4819,7 +4843,7 @@
         "advanced"
       ],
       "label": "Default Thinking Level",
-      "help": "Default thinking level when no /think directive is present: \"off\", \"minimal\", \"low\", \"medium\", \"high\", \"xhigh\", or \"adaptive\". Higher levels produce more thorough reasoning at the cost of latency and tokens.",
+      "help": "Default thinking level when no /think directive is present. Defaults to \"auto\": a deterministic per-turn router picks low, medium, or high from the user message (see docs/auto-thinking-levels.md). Set \"off\", \"minimal\", \"low\", \"medium\", \"high\", \"xhigh\", or \"adaptive\" to pin a level instead. Higher levels produce more thorough reasoning at the cost of latency and tokens.",
       "hasChildren": false
     },
     {
@@ -7413,7 +7437,7 @@
         "advanced"
       ],
       "label": "Agent Thinking Default",
-      "help": "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set.",
+      "help": "Optional per-agent default thinking level. Overrides agents.defaults.thinkingDefault for this agent when no per-message or session override is set. Unset means \"auto\" (the per-turn router).",
       "hasChildren": false
     },
     {

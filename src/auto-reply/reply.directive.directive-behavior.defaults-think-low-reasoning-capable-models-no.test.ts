@@ -52,7 +52,8 @@ async function runReplyToCurrentCase(home: string, text: string) {
 async function expectThinkStatusForReasoningModel(params: {
   home: string;
   reasoning: boolean;
-  expectedLevel: "low" | "off";
+  expectedLevel: "low" | "off" | "auto";
+  thinkingAuto?: { enabled: boolean };
 }): Promise<void> {
   loadModelCatalogMock.mockResolvedValueOnce([
     {
@@ -66,12 +67,15 @@ async function expectThinkStatusForReasoningModel(params: {
   const res = await getReplyFromConfig(
     { Body: "/think", From: "+1222", To: "+1222", CommandAuthorized: true },
     {},
-    makeWhatsAppDirectiveConfig(params.home, { model: "anthropic/claude-opus-4-6" }),
+    makeWhatsAppDirectiveConfig(params.home, {
+      model: "anthropic/claude-opus-4-6",
+      ...(params.thinkingAuto ? { thinkingAuto: params.thinkingAuto } : {}),
+    }),
   );
 
   const text = replyText(res);
   expect(text).toContain(`Current thinking level: ${params.expectedLevel}`);
-  expect(text).toContain("Options: off, minimal, low, medium, high, adaptive.");
+  expect(text).toContain("Options: auto, off, minimal, low, medium, high, adaptive.");
 }
 
 function mockReasoningCapableCatalog() {
@@ -125,24 +129,40 @@ describe("directive behavior", () => {
     ({ getReplyFromConfig } = await import("./reply.js"));
   });
 
-  it("covers /think status and reasoning defaults for reasoning and non-reasoning models", async () => {
+  it("shows auto as the current level when nothing is configured, whatever the model", async () => {
+    await withTempHome(async (home) => {
+      for (const reasoning of [true, false]) {
+        await expectThinkStatusForReasoningModel({ home, reasoning, expectedLevel: "auto" });
+      }
+      expect(runEmbeddedPiAgentMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it("shows the model capability level once the router is switched off", async () => {
     await withTempHome(async (home) => {
       await expectThinkStatusForReasoningModel({
         home,
         reasoning: true,
         expectedLevel: "low",
+        thinkingAuto: { enabled: false },
       });
       await expectThinkStatusForReasoningModel({
         home,
         reasoning: false,
         expectedLevel: "off",
+        thinkingAuto: { enabled: false },
       });
       expect(runEmbeddedPiAgentMock).not.toHaveBeenCalled();
+    });
+  });
 
+  it("covers reasoning defaults for reasoning and non-reasoning models", async () => {
+    await withTempHome(async (home) => {
       runEmbeddedPiAgentMock.mockClear();
 
       for (const scenario of [
         {
+          // Nothing configured: the turn is routed ("hello" → low tier).
           expectedThinkLevel: "low" as const,
           expectedReasoningLevel: "off" as const,
         },

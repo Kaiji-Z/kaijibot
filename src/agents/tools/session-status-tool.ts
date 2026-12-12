@@ -31,6 +31,7 @@ import {
   modelKey,
   resolveDefaultModelForAgent,
   resolveModelRefFromString,
+  resolveUserTurnThinkingDefault,
 } from "../model-selection.js";
 import {
   describeSessionStatusTool,
@@ -507,7 +508,14 @@ export function createSessionStatusTool(opts?: {
         resolvedVerboseLevel: (statusSessionEntry.verboseLevel ?? "off") as VerboseLevel,
         resolvedReasoningLevel: (statusSessionEntry.reasoningLevel ?? "off") as ReasoningLevel,
         resolvedElevatedLevel: statusSessionEntry.elevatedLevel as ElevatedLevel | undefined,
-        resolveDefaultThinkingLevel: async () => cfg.agents?.defaults?.thinkingDefault,
+        // The default a user turn gets with nothing set for the session: the
+        // config, else "auto" (the per-turn tier router).
+        resolveDefaultThinkingLevel: async () =>
+          resolveUserTurnThinkingDefault({
+            cfg,
+            provider: providerForCard,
+            model: defaultModelForCard,
+          }),
         isGroup,
         defaultGroupActivation: () => "mention",
         taskLineOverride: taskLine,

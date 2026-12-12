@@ -80,6 +80,12 @@ export type RunEmbeddedPiAgentParams = {
   authProfileId?: string;
   authProfileIdSource?: "auto" | "user";
   thinkLevel?: ThinkLevel;
+  /**
+   * True when `thinkLevel` was chosen by the auto thinking router for this
+   * turn (docs/auto-thinking-levels.md §5). It gates in-run escalation: an
+   * explicit /think level is the user's decision and is never raised.
+   */
+  thinkingAutoRouted?: boolean;
   fastMode?: boolean;
   verboseLevel?: VerboseLevel;
   reasoningLevel?: ReasoningLevel;

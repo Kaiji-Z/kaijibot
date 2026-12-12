@@ -170,6 +170,7 @@ export function buildEmbeddedRunBaseParams(params: {
     model: params.model,
     ...params.authProfile,
     thinkLevel: params.run.thinkLevel,
+    thinkingAutoRouted: params.run.thinkingAutoRouted === true ? true : undefined,
     verboseLevel: params.run.verboseLevel,
     reasoningLevel: params.run.reasoningLevel,
     execOverrides: params.run.execOverrides,

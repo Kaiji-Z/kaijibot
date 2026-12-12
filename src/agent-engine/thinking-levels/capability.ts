@@ -43,6 +43,12 @@ export interface ThinkingCapability {
   canTurnOff: boolean;
   /** Where the answer came from (highest layer that contributed a constraint). */
   source: ThinkingCapabilitySource;
+  /**
+   * False when the resolved model is known not to reason at all. Such a model
+   * has nothing to route: every tier stays "off", the level it ran at before
+   * auto existed (unknown models are not assumed either way).
+   */
+  canThink: boolean;
   /** pi levels hidden by an unexpired runtime rejection. */
   rejectedLevels: string[];
   /**
@@ -58,6 +64,12 @@ export interface ThinkingCapabilityParams {
   modelId: string;
   /** The resolved pi Model; falls back to the pi-ai catalog when omitted. */
   model?: Model<Api>;
+  /**
+   * Whether the model reasons, for a caller that only holds a catalog entry
+   * (the gateway model catalog). Given, it decides `canThink` instead of the
+   * pi Model's own flag, which needs the model to be in the pi-ai catalog.
+   */
+  reasoning?: boolean;
   evidence?: ThinkingEvidenceStore;
   /** Plugin policy hooks (same shapes as src/plugins/types.ts). */
   hooks?: {
@@ -131,6 +143,7 @@ export function resolveThinkingCapability(params: ThinkingCapabilityParams): Thi
     defaultLevel,
     canTurnOff,
     source,
+    canThink: (params.reasoning ?? model?.reasoning) !== false,
     rejectedLevels,
     tierMap: builtinTierMap(provider, modelId),
   };

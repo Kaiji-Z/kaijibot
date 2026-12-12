@@ -331,9 +331,14 @@ export type AgentDefaultsConfig = {
   nativeLoop?: boolean;
   /** Vector memory search configuration (per-agent overrides supported). */
   memorySearch?: MemorySearchConfig;
-  /** Default thinking level when no /think directive is present. "auto" enables the deterministic per-turn router (docs/auto-thinking-levels.md). */
+  /**
+   * Default thinking level when no /think directive is present. Unset means
+   * "auto": the deterministic per-turn router classifies each user turn
+   * (docs/auto-thinking-levels.md). "auto" is also accepted explicitly; any
+   * other level pins it.
+   */
   thinkingDefault?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "adaptive" | "auto";
-  /** Auto thinking-level routing knobs; consulted only when thinkingDefault is "auto". */
+  /** Auto thinking-level routing knobs, consulted whenever a user turn runs at "auto" (the default). */
   thinkingAuto?: ThinkingAutoConfig;
   /** Default verbose level when no /verbose directive is present. */
   verboseDefault?: "off" | "on" | "full";
@@ -461,9 +466,11 @@ export type AgentDefaultsConfig = {
 
 export type ThinkingAutoConfig = {
   /**
-   * Master switch for auto thinking-level routing. Default: false (flag-off
-   * behavior stays byte-identical; a resolved "auto" falls back to the legacy
-   * "adaptive" semantic).
+   * Master switch for the per-turn thinking tier router. Default: true — with
+   * nothing else configured every user turn is routed. Set false to switch
+   * the router off: turns then use the configured level or the model's own
+   * default, and an explicit "auto" falls back to the legacy "adaptive"
+   * semantic.
    */
   enabled?: boolean;
   /** Consecutive tool failures that escalate the tier for the next step. Default: 2. */

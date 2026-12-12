@@ -237,6 +237,8 @@ export function createFollowupRunner(params: {
                 model,
                 ...authProfile,
                 thinkLevel: run.thinkLevel,
+                // A queued prompt keeps the tier its turn was routed to.
+                thinkingAutoRouted: run.thinkingAutoRouted === true,
                 verboseLevel: run.verboseLevel,
                 reasoningLevel: run.reasoningLevel,
                 suppressToolErrorWarnings: opts?.suppressToolErrorWarnings,

@@ -14,6 +14,7 @@ import {
   resolvePersistedOverrideModelRef,
   resolveReasoningDefault,
   resolveThinkingDefault,
+  resolveUserTurnThinkingDefault,
 } from "../../agents/model-selection.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
@@ -37,7 +38,24 @@ type ModelSelectionState = {
   allowedModelKeys: Set<string>;
   allowedModelCatalog: ModelCatalog;
   resetModelOverride: boolean;
+  /**
+   * Default thinking level for a user turn that has no /think directive and no
+   * session level: the agent / model / global config, else "auto" (the
+   * per-turn tier router, docs/auto-thinking-levels.md §5).
+   */
   resolveDefaultThinkingLevel: () => Promise<ThinkLevel>;
+  /**
+   * Default thinking level for a call that cannot route a turn (non-user
+   * turns, session compaction): the config, else the model capability — what
+   * every caller got before "auto" became the user-turn default. Never "auto".
+   */
+  resolveNonRoutedThinkingLevel: () => Promise<Exclude<ThinkLevel, "auto">>;
+  /**
+   * Whether the selected model reasons, per the gateway model catalog
+   * (undefined = not declared). The auto router keeps a model that cannot
+   * reason at "off", the level it ran at before "auto" existed.
+   */
+  resolveModelReasoning: () => Promise<boolean | undefined>;
   /** Default reasoning level from model capability: "on" if model has reasoning, else "off". */
   resolveDefaultReasoningLevel: () => Promise<"on" | "off">;
   needsModelCatalog: boolean;
@@ -54,10 +72,19 @@ export function createFastTestModelSelectionState(params: {
     allowedModelKeys: new Set<string>(),
     allowedModelCatalog: [],
     resetModelOverride: false,
-    resolveDefaultThinkingLevel: async () => params.agentCfg?.thinkingDefault as ThinkLevel,
+    resolveDefaultThinkingLevel: async () =>
+      (params.agentCfg?.thinkingDefault as ThinkLevel | undefined) ?? "auto",
+    resolveNonRoutedThinkingLevel: async () =>
+      withoutAutoLevel(params.agentCfg?.thinkingDefault as ThinkLevel | undefined),
+    resolveModelReasoning: async () => undefined,
     resolveDefaultReasoningLevel: async () => "off",
     needsModelCatalog: false,
   };
+}
+
+/** "auto" pins nothing for a call that cannot route a turn; it degrades to the legacy "off". */
+function withoutAutoLevel(level: ThinkLevel | undefined): Exclude<ThinkLevel, "auto"> {
+  return level !== undefined && level !== "auto" ? level : "off";
 }
 
 function shouldLogModelSelectionTiming(): boolean {
@@ -405,30 +432,69 @@ export async function createModelSelectionState(params: {
     }
   }
 
-  let defaultThinkingLevel: ThinkLevel | undefined;
-  const resolveDefaultThinkingLevel = async () => {
-    if (defaultThinkingLevel) {
-      return defaultThinkingLevel;
-    }
+  const loadCatalogForThinking = async () => {
     let catalogForThinking = modelCatalog ?? allowedModelCatalog;
     if (!catalogForThinking || catalogForThinking.length === 0) {
       modelCatalog = await (await loadModelCatalogRuntime()).loadModelCatalog({ config: cfg });
       logStage("catalog-loaded-for-thinking", `entries=${modelCatalog.length}`);
       catalogForThinking = modelCatalog;
     }
-    const resolved = resolveThinkingDefault({
-      cfg,
-      provider,
-      model,
-      catalog: catalogForThinking,
-    });
-    const agentThinkingDefault = agentEntry?.thinkingDefault as ThinkLevel | undefined;
+    return catalogForThinking;
+  };
+  const agentThinkingDefault = agentEntry?.thinkingDefault as ThinkLevel | undefined;
+
+  // User turns: the agent / model / global config, else "auto" (the per-turn
+  // tier router, on unless agents.defaults.thinkingAuto.enabled is false).
+  // Explicit levels always win; "auto" itself is resolved per turn in
+  // get-reply-run (docs/auto-thinking-levels.md §5).
+  let defaultThinkingLevel: ThinkLevel | undefined;
+  const resolveDefaultThinkingLevel = async () => {
+    if (defaultThinkingLevel) {
+      return defaultThinkingLevel;
+    }
     defaultThinkingLevel =
       agentThinkingDefault ??
-      resolved ??
-      (agentCfg?.thinkingDefault as ThinkLevel | undefined) ??
-      "off";
+      resolveUserTurnThinkingDefault({
+        cfg,
+        provider,
+        model,
+        catalog: await loadCatalogForThinking(),
+      });
     return defaultThinkingLevel;
+  };
+
+  // Calls that cannot route a turn (non-user turns, session compaction) keep
+  // the default every caller had before "auto" existed: the config, else the
+  // model capability. "auto" pins nothing, so it falls through like an unset
+  // key.
+  let nonRoutedThinkingLevel: Exclude<ThinkLevel, "auto"> | undefined;
+  const resolveNonRoutedThinkingLevel = async () => {
+    if (nonRoutedThinkingLevel) {
+      return nonRoutedThinkingLevel;
+    }
+    nonRoutedThinkingLevel = withoutAutoLevel(
+      (agentThinkingDefault === "auto" ? undefined : agentThinkingDefault) ??
+        resolveThinkingDefault({
+          cfg,
+          provider,
+          model,
+          catalog: await loadCatalogForThinking(),
+        }),
+    );
+    return nonRoutedThinkingLevel;
+  };
+
+  // Only a guard: a failed or missing catalog leaves the router on the
+  // pi-ai catalog, never fails the turn.
+  const resolveModelReasoning = async (): Promise<boolean | undefined> => {
+    try {
+      const entry = (await loadCatalogForThinking()).find(
+        (candidate) => candidate.provider === provider && candidate.id === model,
+      );
+      return typeof entry?.reasoning === "boolean" ? entry.reasoning : undefined;
+    } catch {
+      return undefined;
+    }
   };
 
   const resolveDefaultReasoningLevel = async (): Promise<"on" | "off"> => {
@@ -452,6 +518,8 @@ export async function createModelSelectionState(params: {
     allowedModelCatalog,
     resetModelOverride,
     resolveDefaultThinkingLevel,
+    resolveNonRoutedThinkingLevel,
+    resolveModelReasoning,
     resolveDefaultReasoningLevel,
     needsModelCatalog,
   };

@@ -55,7 +55,7 @@ import {
   resolveAuthProfileOrder,
   shouldPreferExplicitConfigApiKeyAuth,
 } from "../model-auth.js";
-import { normalizeProviderId } from "../model-selection.js";
+import { isThinkingAutoEnabled, normalizeProviderId } from "../model-selection.js";
 import { ensureKaijiBotModelsJson } from "../models-config.js";
 import { resolveWithModelCatalog } from "../models-config.resolve.js";
 import { disposeSessionMcpRuntime } from "../pi-bundle-mcp-tools.js";
@@ -360,16 +360,20 @@ export async function runEmbeddedPiAgent(
       let profileIndex = 0;
 
       // Runner entry boundary (docs/auto-thinking-levels.md §5): the reply
-      // path resolves "auto" before reaching the loop; an "auto" that still
-      // arrives here (cron / CLI / subagent / session patch) takes the legacy
-      // "adaptive" semantic regardless of the auto flag.
+      // path resolves "auto" per turn before reaching the loop, and the
+      // non-routable callers (cron, CLI, subagents) never pass it — their
+      // resolver treats a configured "auto" as not configured. An "auto" that
+      // still arrives here is a leftover from some other path; it takes the
+      // legacy "adaptive" semantic regardless of the auto flag.
       const initialThinkLevel = resolveRunnerEntryThinkLevel(params.thinkLevel ?? "off");
       let thinkLevel = initialThinkLevel;
       const attemptedThinking = new Set<ThinkLevel>();
-      // Auto thinking (flag-gated): the capability layer + TTL evidence only
-      // engage when agents.defaults.thinkingAuto.enabled is true. Flag-off
-      // keeps the static pickFallbackThinkingLevel ladder byte-identical.
-      const thinkingAutoEnabled = params.config?.agents?.defaults?.thinkingAuto?.enabled === true;
+      // Auto thinking: the capability layer + TTL evidence engage unless the
+      // router is switched off explicitly (agents.defaults.thinkingAuto.enabled
+      // === false), so a level the endpoint rejects is downgraded and learned
+      // on every run. Switched off, the static pickFallbackThinkingLevel
+      // ladder is used alone.
+      const thinkingAutoEnabled = isThinkingAutoEnabled(params.config);
       const thinkingEvidence = thinkingAutoEnabled ? new ThinkingEvidenceStore() : undefined;
       let apiKeyInfo: ApiKeyInfo | null = null;
       let lastProfileId: string | undefined;

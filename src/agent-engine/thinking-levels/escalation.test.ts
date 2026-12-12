@@ -27,6 +27,7 @@ const ZAI_GLM53: ThinkingCapability = {
   supportedLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
   defaultLevel: "high",
   canTurnOff: false,
+  canThink: true,
   source: "catalog",
   rejectedLevels: [],
   tierMap: { low: "low", medium: "high", high: "max" },
@@ -39,6 +40,7 @@ const GENERIC: ThinkingCapability = {
   supportedLevels: ["off", "minimal", "low", "medium", "high"],
   defaultLevel: "low",
   canTurnOff: true,
+  canThink: true,
   source: "fallback",
   rejectedLevels: [],
 };
