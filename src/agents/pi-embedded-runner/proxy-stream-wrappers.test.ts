@@ -113,4 +113,67 @@ describe("proxy stream wrappers", () => {
       { type: "text", text: "system prompt", cache_control: { type: "ephemeral" } },
     ]);
   });
+
+  it("writes the run-level reasoning effort when the call asks for none", () => {
+    const payload: Record<string, unknown> = {};
+    const baseStreamFn: StreamFn = (model, _context, options) => {
+      options?.onPayload?.(payload, model);
+      return createAssistantMessageEventStream();
+    };
+
+    const wrapped = createOpenRouterWrapper(baseStreamFn, "low");
+    void wrapped(
+      {
+        api: "openai-completions",
+        provider: "openrouter",
+        id: "deepseek/deepseek-v4",
+      } as Model<"openai-completions">,
+      { messages: [] },
+      {},
+    );
+
+    expect(payload.reasoning).toEqual({ effort: "low" });
+  });
+
+  it("lets an in-run escalated call reasoning win over the run level", () => {
+    const payload: Record<string, unknown> = {};
+    const baseStreamFn: StreamFn = (model, _context, options) => {
+      options?.onPayload?.(payload, model);
+      return createAssistantMessageEventStream();
+    };
+
+    const wrapped = createOpenRouterWrapper(baseStreamFn, "low");
+    void wrapped(
+      {
+        api: "openai-completions",
+        provider: "openrouter",
+        id: "deepseek/deepseek-v4",
+      } as Model<"openai-completions">,
+      { messages: [] },
+      { reasoning: "xhigh" } as never,
+    );
+
+    expect(payload.reasoning).toEqual({ effort: "xhigh" });
+  });
+
+  it("keeps the run-level effort when the call reasoning matches it", () => {
+    const payload: Record<string, unknown> = {};
+    const baseStreamFn: StreamFn = (model, _context, options) => {
+      options?.onPayload?.(payload, model);
+      return createAssistantMessageEventStream();
+    };
+
+    const wrapped = createOpenRouterWrapper(baseStreamFn, "low");
+    void wrapped(
+      {
+        api: "openai-completions",
+        provider: "openrouter",
+        id: "deepseek/deepseek-v4",
+      } as Model<"openai-completions">,
+      { messages: [] },
+      { reasoning: "low" } as never,
+    );
+
+    expect(payload.reasoning).toEqual({ effort: "low" });
+  });
 });

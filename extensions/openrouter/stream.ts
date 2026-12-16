@@ -135,7 +135,7 @@ function stripTrailingOpenRouterAssistantPrefillMessages(payload: Record<string,
 }
 
 function resolveOpenRouterDeepSeekV4ReasoningEffort(
-  thinkingLevel: DeepSeekV4ThinkingLevel,
+  thinkingLevel: DeepSeekV4ThinkingLevel | "max",
 ): DeepSeekV4ReasoningEffort {
   switch (thinkingLevel) {
     case "minimal":
@@ -151,6 +151,20 @@ function resolveOpenRouterDeepSeekV4ReasoningEffort(
       return "high";
   }
   return "high";
+}
+
+/**
+ * The level this call asks for: the loop can escalate a later step in-run, so
+ * the call's own reasoning wins over the run's starting level. pi's level
+ * vocabulary is wider than the core ThinkLevel ("max" exists), so the result
+ * carries it and the effort resolver's fallback keeps unknown names on the
+ * provider default.
+ */
+function resolveDeepSeekV4CallThinkingLevel(
+  runLevel: DeepSeekV4ThinkingLevel,
+  callReasoning: NonNullable<Parameters<StreamFn>[2]>["reasoning"],
+): DeepSeekV4ThinkingLevel | "max" {
+  return callReasoning !== undefined && callReasoning !== runLevel ? callReasoning : runLevel;
 }
 
 function isEnabledReasoningValue(value: unknown): boolean {
@@ -226,7 +240,7 @@ function createOpenRouterAnthropicPrefillWrapper(baseStreamFn: StreamFn | undefi
   );
 }
 
-function createOpenRouterDeepSeekV4ThinkingWrapper(
+export function createOpenRouterDeepSeekV4ThinkingWrapper(
   baseStreamFn: StreamFn | undefined,
   thinkingLevel: ProviderWrapStreamFnContext["thinkingLevel"],
 ): StreamFn | undefined {
@@ -237,14 +251,15 @@ function createOpenRouterDeepSeekV4ThinkingWrapper(
     if (!shouldPatchDeepSeekV4OpenRouterPayload(model)) {
       return baseStreamFn(model, context, options);
     }
-    const reasoningEffort = resolveOpenRouterDeepSeekV4ReasoningEffort(thinkingLevel);
     const originalOnPayload = options?.onPayload;
     return baseStreamFn(model, context, {
       ...options,
       onPayload: (payload) => {
         if (payload && typeof payload === "object") {
           const p = payload as Record<string, unknown>;
-          p.reasoning_effort = reasoningEffort;
+          p.reasoning_effort = resolveOpenRouterDeepSeekV4ReasoningEffort(
+            resolveDeepSeekV4CallThinkingLevel(thinkingLevel, options?.reasoning),
+          );
           if (!isOpenRouterReasoningPayloadEnabled(p)) {
             p.reasoning = { enabled: true, exclude: false };
           }

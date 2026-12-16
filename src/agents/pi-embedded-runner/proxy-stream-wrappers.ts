@@ -18,8 +18,8 @@ function resolveKilocodeAppHeaders(): Record<string, string> {
 }
 
 function mapThinkingLevelToOpenRouterReasoningEffort(
-  thinkingLevel: ThinkLevel,
-): "none" | "minimal" | "low" | "medium" | "high" | "xhigh" {
+  thinkingLevel: ProxyReasoningLevel,
+): "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" {
   if (thinkingLevel === "off") {
     return "none";
   }
@@ -29,7 +29,24 @@ function mapThinkingLevelToOpenRouterReasoningEffort(
   return thinkingLevel;
 }
 
-function normalizeProxyReasoningPayload(payload: unknown, thinkingLevel?: ThinkLevel): void {
+type ProxyCallReasoning = NonNullable<Parameters<StreamFn>[2]>["reasoning"];
+type ProxyReasoningLevel = ThinkLevel | "max";
+
+/**
+ * The level this call asks for: the loop can escalate a later step in-run, so
+ * the call's own reasoning wins over the run's starting level.
+ */
+function resolveProxyCallThinkingLevel(
+  runLevel: ThinkLevel | undefined,
+  callReasoning: ProxyCallReasoning,
+): ProxyReasoningLevel | undefined {
+  return callReasoning !== undefined && callReasoning !== runLevel ? callReasoning : runLevel;
+}
+
+function normalizeProxyReasoningPayload(
+  payload: unknown,
+  thinkingLevel?: ProxyReasoningLevel,
+): void {
   if (!payload || typeof payload !== "object") {
     return;
   }
@@ -112,7 +129,10 @@ export function createOpenRouterWrapper(
         headers,
       },
       (payload) => {
-        normalizeProxyReasoningPayload(payload, thinkingLevel);
+        normalizeProxyReasoningPayload(
+          payload,
+          resolveProxyCallThinkingLevel(thinkingLevel, options?.reasoning),
+        );
       },
     );
   };
@@ -147,7 +167,10 @@ export function createKilocodeWrapper(
         headers,
       },
       (payload) => {
-        normalizeProxyReasoningPayload(payload, thinkingLevel);
+        normalizeProxyReasoningPayload(
+          payload,
+          resolveProxyCallThinkingLevel(thinkingLevel, options?.reasoning),
+        );
       },
     );
   };
