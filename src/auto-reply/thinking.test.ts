@@ -58,6 +58,20 @@ describe("normalizeThinkLevel", () => {
     expect(normalizeThinkLevel("  extra high  ")).toBe("xhigh");
   });
 
+  it("maps the wire-level top names to the user-facing xhigh", () => {
+    expect(normalizeThinkLevel("max")).toBe("xhigh");
+    expect(normalizeThinkLevel("ultra")).toBe("xhigh");
+    expect(normalizeThinkLevel("ultrathink")).toBe("xhigh");
+    expect(normalizeThinkLevel("highest")).toBe("xhigh");
+  });
+
+  it("keeps the high aliases that do not name the top tier", () => {
+    expect(normalizeThinkLevel("high")).toBe("high");
+    expect(normalizeThinkLevel("thinkhardest")).toBe("high");
+    // "think-hard" is claimed by the low bucket's aliases (pre-existing).
+    expect(normalizeThinkLevel("think-hard")).toBe("low");
+  });
+
   it("does not over-match nearby xhigh words", () => {
     expect(normalizeThinkLevel("extra-highest")).toBeUndefined();
     expect(normalizeThinkLevel("xhigher")).toBeUndefined();

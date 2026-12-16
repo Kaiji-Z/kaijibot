@@ -237,6 +237,8 @@
 
 ### 6.2 最终档位：模型实际回答所用的级别（2026-12-16）
 
+- **`/think max`、`/think ultra`、`/think highest`、`/think ultrathink` 归一化为 xhigh（2026-12-17 起）**：此前它们落在中档语义的 `high`，在支持 xhigh 的模型上反而比 `/think xhigh` 想得少；现在它们是最高用户档 xhigh 的别名（线路上的 `max` 对用户显示就是 xhigh），显式 `/think` 依旧不参与升档。不支持 xhigh 的模型沿用既有守卫：显式给出时提示改用 `/think high`，会话/配置来源的 xhigh 自动降为 high。`models.json` 的 `thinkingLevelMap` schema 也补上了 `max` 键，与 pi-ai 的 schema 对齐。
+
 - **定义**：一次运行里，产生最终回答的那次模型调用所请求的思考级别（`agentMeta.thinkLevelFinal`，按用户写法，`max` 记作 `xhigh`）。它等于本轮起始级别，除非运行中发生过升档（M4）或逐步降档（`agents.defaults.loop.routineStepsLowEffort`，默认关）。它不是路由档位（低/中/高），也不等于 `/think` 或路由给出的起始值。
 - **在哪里看**：
   - 飞书卡片脚注 `Agent: … | Model: … | Provider: … | Think: <级别>`。流式过程中是起始级别；卡片收尾时如果运行中升过档，显示 `Think: <起始>→<最终>`。纯文本回复没有脚注。

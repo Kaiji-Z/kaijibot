@@ -89,10 +89,14 @@ export function normalizeThinkLevel(raw?: string | null): ThinkLevel | undefined
   if (["mid", "med", "medium", "thinkharder", "think-harder", "harder"].includes(key)) {
     return "medium";
   }
-  if (
-    ["high", "ultra", "ultrathink", "think-hard", "thinkhardest", "highest", "max"].includes(key)
-  ) {
+  if (["high", "thinkhardest"].includes(key)) {
     return "high";
+  }
+  // "max"/"ultra" name the wire-level top on several providers; the
+  // user-facing top is xhigh (the engine spells the wire "max" as xhigh), and
+  // the xhigh guard demotes it on models that do not support xhigh.
+  if (["max", "ultra", "ultrathink", "highest"].includes(key)) {
+    return "xhigh";
   }
   if (["think"].includes(key)) {
     return "minimal";
