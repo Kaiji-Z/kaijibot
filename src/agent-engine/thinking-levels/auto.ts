@@ -13,7 +13,11 @@
  */
 
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
-import { resolveRequestThinking, resolveThinkingCapability } from "./capability.js";
+import {
+  resolveRequestThinking,
+  resolveThinkingCapability,
+  type ThinkingSourceDeclaration,
+} from "./capability.js";
 import type { ThinkingEvidenceStore } from "./evidence.js";
 import { routeThinkingTier } from "./router.js";
 import {
@@ -125,6 +129,8 @@ export function resolveAutoThinkLevelForTurn(params: {
   modelReasoning?: boolean | undefined;
   prevTurnTier?: ThinkingTier | undefined;
   evidence?: ThinkingEvidenceStore | undefined;
+  /** A per-host declaration (e.g. OpenRouter's models API); consulted only where the catalog map is silent. */
+  sourceDeclaration?: ThinkingSourceDeclaration | undefined;
 }): AutoThinkLevelResult {
   if (params.userTurn === false) {
     // A non-user turn (heartbeat / proactive delivery / system provenance):
@@ -149,6 +155,7 @@ export function resolveAutoThinkLevelForTurn(params: {
     model: params.model,
     reasoning: params.modelReasoning,
     evidence: params.evidence,
+    sourceDeclaration: params.sourceDeclaration,
   });
   // A model that cannot reason at all has nothing to route: every tier is
   // "off", which is also the level it ran at before auto existed. The tier is

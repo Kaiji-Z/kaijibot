@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
 import {
+  declaredEffortsToPiLevels,
   resolveThinkingCapability,
   resolveRequestThinking,
   tierForPiLevel,
@@ -431,5 +432,122 @@ describe("thinking-levels downgrade", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("thinking-levels capability (host declaration)", () => {
+  it("derives the ladder, default and source from an OpenRouter declaration", () => {
+    const capability = resolveThinkingCapability({
+      provider: "openrouter",
+      // Not in the pi-ai catalog: the declaration is the only source.
+      modelId: "acme/declared-only",
+      sourceDeclaration: { supportedEfforts: ["xhigh", "high", "none"], defaultEffort: "high" },
+    });
+    // Ladder-ascending; "none" is a disable, not a ladder level.
+    expect(capability.supportedLevels).toEqual(["high", "xhigh"]);
+    expect(capability.canTurnOff).toBe(true);
+    expect(capability.defaultLevel).toBe("high");
+    expect(capability.source).toBe("declaration");
+  });
+
+  it("marks a mandatory declaration unable to turn thinking off", () => {
+    const capability = resolveThinkingCapability({
+      provider: "openrouter",
+      modelId: "acme/mandatory-only",
+      sourceDeclaration: {
+        supportedEfforts: ["high", "medium", "low", "minimal"],
+        mandatory: true,
+      },
+    });
+    expect(capability.canTurnOff).toBe(false);
+    expect(capability.supportedLevels).toEqual(["minimal", "low", "medium", "high"]);
+    expect(capability.defaultLevel).toBe("medium");
+  });
+
+  it("never overrides a catalog thinkingLevelMap with the declaration", () => {
+    const capability = resolveThinkingCapability({
+      provider: "openrouter",
+      modelId: "acme/mapped",
+      model: {
+        // Null entries hide levels; absent keys would keep them.
+        thinkingLevelMap: {
+          off: null,
+          minimal: null,
+          low: "low",
+          medium: null,
+          high: "high",
+          xhigh: null,
+          max: null,
+        },
+        reasoning: true,
+      } as never,
+      sourceDeclaration: { supportedEfforts: ["high"], mandatory: true, defaultEffort: "high" },
+    });
+    expect(capability.source).toBe("catalog");
+    expect(capability.canTurnOff).toBe(true);
+    expect(capability.supportedLevels).toEqual(["low", "high"]);
+  });
+
+  it("keeps the gateway-accepts-any form from narrowing the ladder", () => {
+    const capability = resolveThinkingCapability({
+      provider: "openrouter",
+      modelId: "acme/any-effort",
+      sourceDeclaration: { supportedEfforts: null },
+    });
+    expect(capability.source).toBe("declaration");
+    expect(capability.supportedLevels).toEqual(["off", "minimal", "low", "medium", "high"]);
+  });
+
+  it("maps declared wire efforts onto the pi ladder", () => {
+    expect(
+      declaredEffortsToPiLevels(["max", "xhigh", "high", "medium", "low", "minimal", "none"]),
+    ).toEqual(["minimal", "low", "medium", "high", "xhigh", "max"]);
+  });
+});
+
+describe("thinking-levels capability (wire dialect)", () => {
+  it("attaches the documented dialect to the capability", () => {
+    const zai = resolveThinkingCapability({ provider: "zai", modelId: "glm-5.3-flash" });
+    expect(zai.unsupportedBehaviour).toBe("reject");
+
+    const deepseek = resolveThinkingCapability({
+      provider: "deepseek",
+      modelId: "deepseek-flash",
+    });
+    expect(deepseek.unsupportedBehaviour).toBe("map");
+    expect(deepseek.remap).toMatchObject({ medium: "high", xhigh: "high" });
+
+    const qwen = resolveThinkingCapability({ provider: "qwen", modelId: "qwen4-max" });
+    expect(qwen.unsupportedBehaviour).toBe("map");
+    expect(qwen.remap).toMatchObject({ max: "xhigh" });
+
+    const unknown = resolveThinkingCapability({ provider: "openai", modelId: "gpt-5.2" });
+    expect(unknown.unsupportedBehaviour).toBeUndefined();
+  });
+
+  it("records where the default level came from", () => {
+    const declared = resolveThinkingCapability({
+      provider: "openrouter",
+      modelId: "acme/declared-only",
+      sourceDeclaration: { supportedEfforts: ["xhigh", "high", "none"], defaultEffort: "high" },
+    });
+    expect(declared.defaultLevelSource).toBe("declaration");
+
+    const offNamed = resolveThinkingCapability({
+      provider: "acme",
+      modelId: "acme/alwaysthinks",
+      model: { thinkingLevelMap: { off: "low", low: "low" }, reasoning: true } as never,
+    });
+    expect(offNamed.defaultLevelSource).toBe("catalog-off");
+  });
+
+  it("lets a declaration override the builtin dialect", () => {
+    const capability = resolveThinkingCapability({
+      provider: "deepseek",
+      modelId: "deepseek-flash",
+      sourceDeclaration: { unsupportedBehaviour: "reject" },
+    });
+    expect(capability.unsupportedBehaviour).toBe("reject");
+    expect(capability.remap).toMatchObject({ medium: "high" });
   });
 });

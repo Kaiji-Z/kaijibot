@@ -84,6 +84,7 @@ import {
   isThinkingAutoEnabled,
   resolveUserTurnThinkingDefault,
 } from "./model-selection.js";
+import { resolveOpenRouterReasoningDeclaration } from "./pi-embedded-runner/openrouter-model-capabilities.js";
 import { buildWorkspaceSkillSnapshot } from "./skills.js";
 import { matchesSkillFilter } from "./skills/filter.js";
 import { getSkillsSnapshotVersion, shouldRefreshSnapshotForVersion } from "./skills/refresh.js";
@@ -734,6 +735,7 @@ async function agentCommandInternal(
         modelId: model,
         // A model the catalog says cannot reason stays at "off".
         modelReasoning: catalogEntry?.reasoning,
+        sourceDeclaration: resolveOpenRouterReasoningDeclaration({ provider, modelId: model }),
       });
       resolvedThinkLevel = autoResult.level;
       thinkingAutoRouted = autoResult.decision !== undefined;

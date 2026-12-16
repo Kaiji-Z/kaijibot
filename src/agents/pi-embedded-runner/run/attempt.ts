@@ -122,6 +122,7 @@ import { prepareGooglePromptCacheStreamFn } from "../google-prompt-cache.js";
 import { getDmHistoryLimitFromSessionKey, limitHistoryTurns } from "../history.js";
 import { log } from "../logger.js";
 import { buildEmbeddedMessageActionDiscoveryInput } from "../message-action-discovery-input.js";
+import { resolveOpenRouterReasoningDeclaration } from "../openrouter-model-capabilities.js";
 import {
   collectPromptCacheToolNames,
   beginPromptCacheObservation,
@@ -758,6 +759,12 @@ export async function runEmbeddedAttempt(
               provider: params.model.provider,
               modelId: params.model.id,
               model: params.model,
+              sourceDeclaration: resolveOpenRouterReasoningDeclaration({
+                provider: params.model.provider,
+                modelId: params.model.id,
+                baseUrl:
+                  typeof params.model.baseUrl === "string" ? params.model.baseUrl : undefined,
+              }),
             }),
             threshold: thinkingAutoCfg?.escalationConsecutiveToolFailures,
             maxEscalations: thinkingAutoCfg?.maxEscalationsPerRun,

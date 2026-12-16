@@ -37,4 +37,8 @@ export const PROVIDER_DIALECTS: Record<string, ThinkingDialect> = {
   anthropic: "anthropic-messages",
   "anthropic-vertex": "anthropic-messages",
   google: "google",
+  // The xAI catalog models run the responses API; the xAI payload wrapper
+  // preserves pi-ai's reasoning fields for models whose thinkingLevelMap
+  // declares the effort (extensions/xai/stream.ts).
+  xai: "openai-responses",
 };

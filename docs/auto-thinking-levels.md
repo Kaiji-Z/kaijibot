@@ -90,6 +90,37 @@
 3. **"请求不支持的档位"有三类后果**：HTTP 400（OpenAI none / GLM-5.3 非 low-high-max / Grok none）、静默映射（DeepSeek 表 / GLM-5.2 表 / Coding Plan 表）、向下吸附（Claude Code 客户端行为）。本仓库必须把前两类变成第三类（客户端吸附 + TTL 学习）。
 4. **客户段负责吸附是既有先例**：Claude Code 的 fallback 规则就是"客户端把不可表达档位吸附到最近支持档"，不是让请求失败。
 
+### 2.12 跨厂商思考档位总表（2026-12-16/17 复核）
+
+> 可信度：标注「核对」的行是本次调研亲自抓取官方原文核对过的；其余来自 2026-12-16 的三路调研代理读官方文档（当时记录），引用前建议再核对。同一模型在不同托管方（自家端点 / Coding Plan / 第三方聚合）的默认档与映射可能不同。补充结论见 §6.2 的 GLM-5.3-flash 线上探测（不传 effort 的表现接近 `high`，与文档说的默认 `max` 不符）。
+
+| 厂商 / 模型（2026-12 现役）     | 线上参数                                                      | 旗舰实际接受档                                                                         | 不传时                                | 能否关                                                         | 不支持档的后果                                              |
+| ------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
+| OpenAI GPT-6.3/6.2/6.1/6 系     | `reasoning.effort`（另有正交 `reasoning.mode: standard/pro`） | low/medium/high/xhigh/max（6.3 Astra 明示；6.1 Terra、6 Luna 未逐档枚举，默认 medium） | 多数 medium；GPT-6.1 Sol 默认 medium  | 多数否（Astra/Sol 系 `none` → 400；6.1 Sol 连 `minimal` 也拒） | 400（核对）                                                 |
+| Anthropic Claude 4.7+/5.x       | `thinking.type: adaptive` + `output_config.effort`            | low…max（5 值；4.6 系无 xhigh）                                                        | high（Opus 5.5、Haiku 5.5 为 medium） | 多数否                                                         | 400；旧式 enabled+budget 在 4.7+ 直接拒绝（核对 effort 页） |
+| Google Gemini 4 / 3.x           | `thinking_level`                                              | minimal/low/medium/high/xhigh，按模型取子集                                            | 按模型（多为 high/medium）            | 否                                                             | 报错                                                        |
+| xAI Grok 4.7/4.6/4.5/4.3        | `reasoning_effort`                                            | low…xhigh（4.5 上 xhigh 静默按 high）                                                  | high（4.3 为 low）                    | 仅 4.3（其余 `none` → 400）                                    | 400 或静默映射                                              |
+| Mistral Large 4                 | `reasoning_effort`                                            | low/medium/high（API 枚举 7 值）                                                       | high                                  | 否                                                             | 400                                                         |
+| 智谱 GLM-5.4/5.3/flash(x)       | `thinking.type` + `reasoning_effort`                          | low/high/max（3 档）                                                                   | 文档写 max（线上见 §6.2）             | 否（400/1210，本项目实测）                                     | 报错（核对）；Coding Plan 端点静默映射                      |
+| DeepSeek V4 / flash             | `thinking.type` + `reasoning_effort`                          | low/high/max（3 档）+ off                                                              | high                                  | 能                                                             | 静默映射（minimal→low、medium/xhigh→high、ultra→max）       |
+| Qwen qwen4 / 3.8 系             | `enable_thinking` + `thinking_budget` + `reasoning_effort`    | 3 档 + 开关 + 预算（预算与 effort 互斥，同时设置报错）                                 | qwen4 默认 high、3.8 系默认 xhigh     | 能（混合模型）                                                 | 静默映射 + 互斥报错（核对）                                 |
+| Moonshot Kimi K3                | 顶层 `reasoning_effort`（无 thinking 参数）                   | low/high/max（3 档）                                                                   | max                                   | 否                                                             | —                                                           |
+| MiniMax M4                      | `thinking.type: adaptive` + `reasoning_effort`                | low…max（5 档）                                                                        | max                                   | 否（`disabled`/`none` → 400）                                  | 400                                                         |
+| 字节 Seed 2.x                   | `thinking.type` + `reasoning_effort`                          | minimal/low/medium/high（xhigh、max → high）                                           | high                                  | 能                                                             | 静默映射                                                    |
+| Amazon Nova 2                   | `reasoningConfig.type` + `maxReasoningEffort`                 | low/medium/high（3 档）                                                                | 关                                    | 能                                                             | —                                                           |
+| 混元 hy4 / 小米 MiMo / InternLM | 开关（部分带 budget）                                         | 0–1 档                                                                                 | 开                                    | 能                                                             | —                                                           |
+| StepFun step-5                  | `reasoning_effort`                                            | low…max（5 档）                                                                        | 未核实                                | 未核实                                                         | —                                                           |
+
+要点：**词表在向 OpenAI 的 7 个名字收敛，但每个模型只实现其中子集；顶部还在加档（xhigh → max → ultra/persistent）；「不能关」成为常态，最低档就是事实上的关；同一模型在不同托管方默认档不同。**
+
+### 2.13 社区在维护每模型的思考档位数据吗
+
+- **机器可读、自动更新**：OpenRouter `GET /api/v1/models` 的 `reasoning` 对象（`supported_efforts` / `default_effort` / `default_enabled` / `mandatory` / `supports_max_tokens`，本项目已消费，见 §6.3）；Vercel AI Gateway 的 `reasoning_options`；Codex CLI 与 Copilot CLI 的服务端能力目录（仅自家模型）。
+- **社区共同编辑**：models.dev（按托管方 TOML 记录 `reasoning = { supported, effort, toggle, budget }`，机器人 + PR 维护，opencode / pi / Cline 消费；无默认档字段，自述为参考性数据）；pi-ai 的生成目录（models.dev v2 + OpenRouter + Vercel + 手写家族规则）；LiteLLM（统一 `reasoning_effort` + effort→预算映射）。
+- **小型专项库**：texra-ai/llm-zoo、awaku7/llmcapa、deximple/model-tf（每条事实带来源 URL + 核对日期，每日 CI）。
+- **各家手工表**（普遍滞后于新模型）：aider、Roo/Kilo Code、Claude Code、Gemini CLI、Crush（枚举停在 low/medium/high）、Goose（硬编码模型名）。
+- **吸附规则没有行业共识**：Claude Code 向下吸附；Cline 就近、同距取更强；pi 先向上再向下；本项目就近、同距取省（`src/agent-engine/thinking-levels/tiers.ts snapPiLevel`）。
+
 ## 3. 什么任务该用哪一档：厂商指南 + 实证研究
 
 ### 3.1 厂商指南汇总（按档位归并）
@@ -160,7 +191,7 @@
 **各 provider 现状（代码证据）：**
 
 - **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:144-158,492`）。`wrapZaiStreamFn`（`index.ts:197-286`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`，级别取自**单次调用**而不是整轮的起始级别（2026-12-16 起，见 §6.2）；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:502-503；这个钩子不在回复链的默认档解析路径上，见 §3.4）。131072 maxTokens 钳制防 400 code 1210（:165-172）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
-- **anthropic**：`resolveDefaultThinkingLevel → "adaptive"`（现代 4.6 模型，`extensions/anthropic/register.runtime.ts:480-483`）；pi-ai 把 adaptive→medium（`src/agents/pi-embedded-runner/utils.ts:4-19 mapThinkingLevel`），Anthropic 端以 budget 语义写 `thinking:{type:"enabled",budget_tokens}`。
+- **anthropic**：`resolveDefaultThinkingLevel → "adaptive"`（现代 4.6 模型，`extensions/anthropic/register.runtime.ts:480-483`）；pi-ai 把 adaptive→medium（`src/agents/pi-embedded-runner/utils.ts:4-19 mapThinkingLevel`）。**Anthropic 端的写法由 pi-ai 目录的 `compat.forceAdaptiveThinking` 决定**（`node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js`）：现代 Claude 模型（目录里 12/18 个带该标志）发 `thinking:{type:"adaptive"}` + `output_config:{effort}`，`effort` 由 `thinkingLevelMap[level]` 映射；旧式 `thinking:{type:"enabled",budget_tokens}` 只在没有该标志时使用——而官方文档已把 enabled+budget 标为 legacy（4.7+ 直接拒绝），所以实际全部走 adaptive + effort。
 - **openai / openai-codex / github-copilot**：`supportsXHighThinking` 按模型 ID 白名单（`extensions/openai/openai-provider.ts:245` 等）；线上 `reasoning_effort` 由 pi-ai openai 格式翻译，off→`thinkingLevelMap.off` 字符串（若支持）；**部分 GPT 模型收到不支持档 → HTTP 400**（§2.1 官方文档）。`src/agents/openai-reasoning-effort.ts` 存有按 GPT 模型的支持档表。
 - **openrouter**：`supportsXHighThinking(modelId)`（`extensions/openrouter/index.ts:147`）；`reasoning:{effort}` 透传。
 - **deepseek**：V4 profile 档位 off…max、默认档 high（`extensions/deepseek/thinking.ts`）；`createDeepSeekV4ThinkingWrapper`（`extensions/deepseek/index.ts:50`）写 `thinking:{type:...}`；官方映射表 minimal→low / medium→high / xhigh→high（§2.8）。
@@ -246,4 +277,14 @@
 - **M4 升档在此之前从未生效**，三处缺陷已修：运行没有把“本轮级别来自 auto 路由”传给执行层，升档器从未被创建；升档器用 pi 级别名反推档位，在 GLM-5.3 上把中档（级别 `high`）当成顶档；zai 的请求包装器按整轮起始级别写 effort，把升档后的那一步写回原 effort。现在只有 auto 路由的回合会升档，显式 `/think` 的级别不会被抬高。
 - **GLM-5.3 上的线上 effort**：级别 `low` → `reasoning_effort: low`；`medium` → `high`；`xhigh` → `max`；级别 `high` 不写 effort（zai 插件有意交给 provider 决定，`GLM53_EFFORT_BY_LEVEL` 不含 `high`），官方文档写明的默认值是 `max`。所以路由的中档（级别 `high`）发出去的是 provider 的默认档，只有低档确定与它不同。
 - **线上观测**（glm-5.3-flash，coding 端点，同一道数论题，按插件写出的请求体直接调 API；每档 8 次 = 2 次 + 6 轮交错采样，2026-12-16）：推理 token（`usage.completion_tokens_details.reasoning_tokens`）的中位数——`low` 0.7K、`max` 3.3K、不传 5.8K、`high` 6.1K。`low` 的 8 次全部低于 1K；其余三档单次落在 1.0K–8.2K（3 次顶到 8192 的输出上限，计的是下界），同一档两次调用最多相差 8 倍。交错的 6 轮里，显式 `max` 有 5 轮少于 `high`、5 轮少于不传（4 轮两者都少）。也就是说，在这个模型上推理 token 并没有按 `high < max` 递增，不传 effort 的表现接近显式 `high`，而不是文档所说的默认值 `max`（原因未查）；路由的中档（不传）用掉的思考量不低于高档（`max`）。结论只到「`low` 明显不同，其余三档不是递增关系」：只测了一个提示词、一个模型，回答质量没有评测，glm-5.3 本体没有测。
-- **未覆盖**：deepinfra / qwen / deepseek / openrouter / ollama 的流包装器同样在创建时读取整轮级别；它们是否会把升档后的级别改写回去没有逐个核对。这些 provider 上卡片显示的仍是引擎请求的级别。
+- **未覆盖**：deepinfra / qwen / deepseek / openrouter / ollama 的流包装器同样在创建时读取整轮级别；它们是否会把升档后的级别改写回去没有逐个核对。这些 provider 上卡片显示的仍是引擎请求的级别。（2026-12-17 更新：这条已在 5 个 provider 上核对并修复——openrouter 的 DeepSeek-V4 包装器、deepinfra 复用的同一包装器、SDK 代理包装器（openrouter-compatible / kilocode）确有此缺陷并已改为逐次调用取级别；deepseek 插件（effort 由 pi-ai 按次写）与 ollama（二值开关，off 起点的回合不可能升档）核对为无此问题；qwen 在同一轮重写，见 §6.4。）
+
+### 6.3 托管方声明、线路方言与两种深探针（2026-12-17）
+
+- **OpenRouter 声明**：`GET /api/v1/models` 的 `reasoning` 对象（`supported_efforts` / `default_effort` / `mandatory` / `supports_max_tokens`）被能力缓存解析（`src/agents/pi-embedded-runner/openrouter-model-capabilities.ts`），并在**目录映射缺失时**才生效：supportedLevels 由声明推出、defaultLevel 取 `default_effort`、`mandatory: true` 禁止关闭思考。目录 map 与 models.json 覆盖永远优先于声明；`supported_efforts: null` 表示网关接受任何名字；声明里的 `none` 视为「关闭」而不是梯上的一级。auto 路由、降档路径、升档能力与 `thinking-levels refresh` 都会传递声明。
+- **线路方言字段**：`ThinkingCapability.unsupportedBehaviour`（`reject` = 报 400 / `map` = 静默映射，来自 `capability.ts` 的 `BUILTIN_WIRE_DIALECTS` 或声明）与 `remap`（文档公布的请求值→实际值，目前收录 DeepSeek V4 与 Qwen4 两家），以及 `defaultLevelSource`（默认档来自 hook / 目录 off 项 / 声明）。zai GLM-5.3/5.4 系收录为 `reject`。
+- **两种 opt-in 探针**（`thinking-levels refresh --probe-default / --probe-enum`，各自消耗既有 24h 探针预算，伪级别 `off` / `enum`）：
+  - `--probe-default`：一次真正**不带 effort 字段**的请求（包装器剥掉适配器补写的字段）+ 每个受支持档一次大输出上限（默认 8192）的请求，按推理 token 找「不传 ≈ 哪一档」。结论是统计性的「最接近 X 档（n=…）」，顶到输出上限的样本记为下界并从比较中剔除。
+  - `--probe-enum`：经 thinkingLevelMap 把一个非法 effort 值送到线上（绕过 pi-ai 的钳制），400/422 报错里列出合法取值就解析出来；列不出来记 `unenumerable`，端点对非法值照单全收记 `accepted-invalid`。
+
+### 6.4 各 provider 包装器的逐次级别核对（2026-12-17）

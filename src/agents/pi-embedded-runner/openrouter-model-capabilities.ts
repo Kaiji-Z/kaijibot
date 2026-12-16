@@ -35,6 +35,15 @@ const DISK_CACHE_FILENAME = "openrouter-models.json";
 // Types
 // ---------------------------------------------------------------------------
 
+interface OpenRouterApiReasoning {
+  supported_efforts?: string[] | null;
+  default_effort?: string;
+  default_enabled?: boolean;
+  mandatory?: boolean;
+  supports_max_tokens?: boolean;
+  persistent?: boolean;
+}
+
 interface OpenRouterApiModel {
   id: string;
   name?: string;
@@ -43,6 +52,7 @@ interface OpenRouterApiModel {
     modality?: string;
   };
   supported_parameters?: string[];
+  reasoning?: OpenRouterApiReasoning;
   context_length?: number;
   max_completion_tokens?: number;
   max_output_tokens?: number;
@@ -57,10 +67,24 @@ interface OpenRouterApiModel {
   };
 }
 
+/**
+ * What the OpenRouter catalog declares about a model's reasoning-depth
+ * control (GET /api/v1/models → `reasoning`). `supportedEfforts: null` means
+ * the gateway accepts any effort name; an absent `supportedEfforts` means the
+ * model does not expose effort selection at all.
+ */
+export interface OpenRouterReasoningDeclaration {
+  supportedEfforts?: string[] | null;
+  defaultEffort?: string;
+  mandatory?: boolean;
+  supportsMaxTokens?: boolean;
+}
+
 export interface OpenRouterModelCapabilities {
   name: string;
   input: Array<"text" | "image">;
   reasoning: boolean;
+  reasoningDeclaration?: OpenRouterReasoningDeclaration;
   contextWindow: number;
   maxTokens: number;
   cost: {
@@ -152,18 +176,49 @@ let cache: Map<string, OpenRouterModelCapabilities> | undefined;
 let fetchInFlight: Promise<void> | undefined;
 const skipNextMissRefresh = new Set<string>();
 
-function parseModel(model: OpenRouterApiModel): OpenRouterModelCapabilities {
+function parseReasoningDeclaration(
+  raw: OpenRouterApiReasoning | undefined,
+): OpenRouterReasoningDeclaration | undefined {
+  if (!raw || typeof raw !== "object") {
+    return undefined;
+  }
+  const declaration: OpenRouterReasoningDeclaration = {};
+  if (raw.supported_efforts === null) {
+    declaration.supportedEfforts = null;
+  } else if (Array.isArray(raw.supported_efforts) && raw.supported_efforts.length > 0) {
+    const efforts = raw.supported_efforts.filter(
+      (effort): effort is string => typeof effort === "string" && effort.length > 0,
+    );
+    if (efforts.length > 0) {
+      declaration.supportedEfforts = efforts;
+    }
+  }
+  if (typeof raw.default_effort === "string" && raw.default_effort.length > 0) {
+    declaration.defaultEffort = raw.default_effort;
+  }
+  if (raw.mandatory === true) {
+    declaration.mandatory = true;
+  }
+  if (raw.supports_max_tokens === true) {
+    declaration.supportsMaxTokens = true;
+  }
+  return Object.keys(declaration).length > 0 ? declaration : undefined;
+}
+
+export function parseOpenRouterModel(model: OpenRouterApiModel): OpenRouterModelCapabilities {
   const input: Array<"text" | "image"> = ["text"];
   const modality = model.architecture?.modality ?? model.modality ?? "";
   const inputModalities = modality.split("->")[0] ?? "";
   if (inputModalities.includes("image")) {
     input.push("image");
   }
+  const reasoningDeclaration = parseReasoningDeclaration(model.reasoning);
 
   return {
     name: model.name || model.id,
     input,
     reasoning: model.supported_parameters?.includes("reasoning") ?? false,
+    ...(reasoningDeclaration ? { reasoningDeclaration } : {}),
     contextWindow: model.context_length || 128_000,
     maxTokens:
       model.top_provider?.max_completion_tokens ??
@@ -206,7 +261,7 @@ async function doFetch(): Promise<void> {
       if (!model.id) {
         continue;
       }
-      map.set(model.id, parseModel(model));
+      map.set(model.id, parseOpenRouterModel(model));
     }
 
     cache = map;
@@ -299,4 +354,27 @@ export function getOpenRouterModelCapabilities(
   }
 
   return result;
+}
+
+/**
+ * The OpenRouter catalog's reasoning declaration for this model, when the
+ * request actually goes to OpenRouter. Undefined for every other provider, so
+ * a caller can pass the result straight into the capability layer's
+ * `sourceDeclaration` without its own gate.
+ */
+export function resolveOpenRouterReasoningDeclaration(params: {
+  provider: string;
+  modelId: string;
+  baseUrl?: string;
+}): OpenRouterReasoningDeclaration | undefined {
+  const provider = params.provider.trim().toLowerCase();
+  const baseUrl = params.baseUrl?.trim().toLowerCase() ?? "";
+  const isOpenRouter =
+    provider === "openrouter" ||
+    baseUrl === "https://openrouter.ai/api/v1" ||
+    baseUrl.startsWith("https://openrouter.ai/api/");
+  if (!isOpenRouter) {
+    return undefined;
+  }
+  return getOpenRouterModelCapabilities(params.modelId)?.reasoningDeclaration;
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,6 +111,105 @@ describe("openrouter-model-capabilities", () => {
 
       expect(module.getOpenRouterModelCapabilities("acme/missing-model")).toBeUndefined();
       expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+describe("openrouter reasoning declaration", () => {
+  it("parses the catalog reasoning declaration", async () => {
+    const { parseOpenRouterModel } = await importOpenRouterModelCapabilities("decl-parse");
+    const caps = parseOpenRouterModel({
+      id: "deepseek/deepseek-v4-pro",
+      name: "DeepSeek: DeepSeek V4 Pro",
+      supported_parameters: ["reasoning", "reasoning_effort"],
+      reasoning: {
+        mandatory: false,
+        supported_efforts: ["xhigh", "high", "none"],
+        default_effort: "high",
+      },
+    });
+    expect(caps.reasoningDeclaration).toEqual({
+      supportedEfforts: ["xhigh", "high", "none"],
+      defaultEffort: "high",
+    });
+    expect(caps.reasoning).toBe(true);
+  });
+
+  it("keeps supported_efforts null as gateway-accepts-any and carries the flags", async () => {
+    const { parseOpenRouterModel } = await importOpenRouterModelCapabilities("decl-null");
+    const anyEffort = parseOpenRouterModel({
+      id: "acme/null-efforts",
+      supported_parameters: ["reasoning"],
+      reasoning: { supported_efforts: null, mandatory: true },
+    });
+    expect(anyEffort.reasoningDeclaration).toEqual({ supportedEfforts: null, mandatory: true });
+
+    const budgetOnly = parseOpenRouterModel({
+      id: "acme/budget-only",
+      supported_parameters: ["reasoning"],
+      reasoning: { mandatory: false, default_enabled: true, supports_max_tokens: true },
+    });
+    expect(budgetOnly.reasoningDeclaration).toEqual({ supportsMaxTokens: true });
+  });
+
+  it("omits the declaration when the reasoning object is empty or missing", async () => {
+    const { parseOpenRouterModel } = await importOpenRouterModelCapabilities("decl-empty");
+    expect(
+      parseOpenRouterModel({
+        id: "acme/empty",
+        supported_parameters: ["reasoning"],
+        reasoning: { mandatory: false },
+      }).reasoningDeclaration,
+    ).toBeUndefined();
+    expect(
+      parseOpenRouterModel({ id: "acme/plain", supported_parameters: ["reasoning"] })
+        .reasoningDeclaration,
+    ).toBeUndefined();
+  });
+
+  it("gates the declaration lookup on the OpenRouter route", async () => {
+    await withOpenRouterStateDir(async (stateDir) => {
+      const cacheDir = join(stateDir, "cache");
+      mkdirSync(cacheDir, { recursive: true });
+      writeFileSync(
+        join(cacheDir, "openrouter-models.json"),
+        JSON.stringify({
+          models: {
+            "deepseek/deepseek-v4-pro": {
+              name: "DeepSeek: DeepSeek V4 Pro",
+              input: ["text"],
+              reasoning: true,
+              reasoningDeclaration: {
+                supportedEfforts: ["xhigh", "high", "none"],
+                defaultEffort: "high",
+              },
+              contextWindow: 128000,
+              maxTokens: 8192,
+            },
+          },
+        }),
+        "utf-8",
+      );
+      const module = await importOpenRouterModelCapabilities("decl-gate");
+      expect(
+        module.resolveOpenRouterReasoningDeclaration({
+          provider: "openrouter",
+          modelId: "deepseek/deepseek-v4-pro",
+        }),
+      ).toEqual({ supportedEfforts: ["xhigh", "high", "none"], defaultEffort: "high" });
+      expect(
+        module.resolveOpenRouterReasoningDeclaration({
+          provider: "zai",
+          modelId: "deepseek/deepseek-v4-pro",
+        }),
+      ).toBeUndefined();
+      expect(
+        module.resolveOpenRouterReasoningDeclaration({
+          provider: "acme",
+          modelId: "deepseek/deepseek-v4-pro",
+          baseUrl: "https://api.acme.example/v1",
+        }),
+      ).toBeUndefined();
     });
   });
 });

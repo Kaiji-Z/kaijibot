@@ -84,6 +84,7 @@ import { runContextEngineMaintenance } from "./context-engine-maintenance.js";
 import { resolveGlobalLane, resolveSessionLane } from "./lanes.js";
 import { log } from "./logger.js";
 import { resolveModelAsync } from "./model.js";
+import { resolveOpenRouterReasoningDeclaration } from "./openrouter-model-capabilities.js";
 import { handleAssistantFailover } from "./run/assistant-failover.js";
 import { runEmbeddedAttempt } from "./run/attempt.js";
 import { createEmbeddedRunAuthController } from "./run/auth-controller.js";
@@ -1326,7 +1327,15 @@ export async function runEmbeddedPiAgent(
             }
             const capabilityFallback = await maybeCapabilityThinkingFallback({
               capability: thinkingAutoEnabled
-                ? resolveThinkingCapability({ provider, modelId, evidence: thinkingEvidence })
+                ? resolveThinkingCapability({
+                    provider,
+                    modelId,
+                    evidence: thinkingEvidence,
+                    sourceDeclaration: resolveOpenRouterReasoningDeclaration({
+                      provider,
+                      modelId,
+                    }),
+                  })
                 : undefined,
               evidence: thinkingEvidence,
               provider,
@@ -1376,7 +1385,15 @@ export async function runEmbeddedPiAgent(
 
           const capabilityFallback = await maybeCapabilityThinkingFallback({
             capability: thinkingAutoEnabled
-              ? resolveThinkingCapability({ provider, modelId, evidence: thinkingEvidence })
+              ? resolveThinkingCapability({
+                  provider,
+                  modelId,
+                  evidence: thinkingEvidence,
+                  sourceDeclaration: resolveOpenRouterReasoningDeclaration({
+                    provider,
+                    modelId,
+                  }),
+                })
               : undefined,
             evidence: thinkingEvidence,
             provider,

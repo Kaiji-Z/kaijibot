@@ -7,6 +7,7 @@ import { resolveSessionAuthProfileOverride } from "../../agents/auth-profiles/se
 import type { ExecToolDefaults } from "../../agents/bash-tools.js";
 import { resolveFastModeState } from "../../agents/fast-mode.js";
 import { isThinkingAutoEnabled } from "../../agents/model-selection.js";
+import { resolveOpenRouterReasoningDeclaration } from "../../agents/pi-embedded-runner/openrouter-model-capabilities.js";
 import { t } from "../../cli/i18n/translate.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { resolveGroupSessionKey } from "../../config/sessions/group.js";
@@ -665,6 +666,7 @@ export async function runPreparedReply(
       provider,
       modelId: model,
       prevTurnTier: sessionEntry?.autoRouteTier,
+      sourceDeclaration: resolveOpenRouterReasoningDeclaration({ provider, modelId: model }),
     });
     resolvedThinkLevel = autoResult.level;
     thinkingAutoRouted = autoResult.decision !== undefined;

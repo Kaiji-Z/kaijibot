@@ -312,3 +312,191 @@ describe("classifyProbeFailure", () => {
     expect(classifyProbeFailure("   ")).toMatchObject({ status: "error" });
   });
 });
+
+describe("thinking-levels refresh (host declaration)", () => {
+  function tempEvidence(): ThinkingEvidenceStore {
+    const dir = mkdtempSync(join(tmpdir(), "kb-refresh-decl-"));
+    return new ThinkingEvidenceStore({ filePath: join(dir, "evidence.json") });
+  }
+
+  it("restricts probes to declared levels and marks declaredSupported", async () => {
+    const report = await refreshThinkingLevels({
+      models: [makeModel("deepseek/deepseek-v4-pro")],
+      resolveDeclaration: () => ({
+        supportedEfforts: ["xhigh", "high", "none"],
+        defaultEffort: "high",
+      }),
+      evidence: tempEvidence(),
+    });
+    expect(report.declarations).toEqual([
+      {
+        provider: "fake",
+        modelId: "deepseek/deepseek-v4-pro",
+        supportedEfforts: ["xhigh", "high", "none"],
+        defaultEffort: "high",
+      },
+    ]);
+    expect(report.results.map((r) => r.level).toSorted()).toEqual(["high", "xhigh"]);
+    for (const result of report.results) {
+      expect(result.status).toBe("skipped-no-key");
+      expect(result.declaredSupported).toBe(true);
+    }
+  });
+
+  it("keeps every level probeable when the declaration accepts any effort", async () => {
+    const report = await refreshThinkingLevels({
+      models: [makeModel("acme/any-effort")],
+      resolveDeclaration: () => ({ supportedEfforts: null }),
+      evidence: tempEvidence(),
+    });
+    expect(report.results.map((r) => r.level)).toContain("low");
+    expect(report.results.every((r) => r.declaredSupported === undefined)).toBe(true);
+    expect(report.declarations).toEqual([
+      { provider: "fake", modelId: "acme/any-effort", supportedEfforts: null },
+    ]);
+  });
+});
+
+describe("thinking-levels refresh (default-effort and error-enum probes)", () => {
+  function startUsageFake(params: {
+    /** Reasoning tokens per wire effort; the empty string is "no effort sent". */
+    reasoningByEffort: Record<string, number>;
+    rejectWhen?: (effort: string | undefined) => boolean;
+    rejectMessage?: string;
+  }): Promise<{ baseUrl: string; efforts: (string | undefined)[] }> {
+    const efforts: (string | undefined)[] = [];
+    return new Promise((resolve) => {
+      const server = createServer((request, response) => {
+        let raw = "";
+        request.on("data", (chunk: Buffer) => {
+          raw += chunk.toString();
+        });
+        request.on("end", () => {
+          let body: Record<string, unknown> = {};
+          try {
+            body = JSON.parse(raw) as Record<string, unknown>;
+          } catch {
+            body = {};
+          }
+          const effort =
+            typeof body["reasoning_effort"] === "string"
+              ? (body["reasoning_effort"] as string)
+              : undefined;
+          efforts.push(effort);
+          if (params.rejectWhen?.(effort)) {
+            response.writeHead(400, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                error: {
+                  message: params.rejectMessage ?? "reasoning effort not supported",
+                  code: "1210",
+                },
+              }),
+            );
+            return;
+          }
+          const tokens = params.reasoningByEffort[effort ?? ""] ?? 0;
+          response.writeHead(200, { "content-type": "text/event-stream" });
+          response.write('data: {"choices":[{"delta":{"content":"ok"}}]}\n\n');
+          response.write(
+            `data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":${tokens + 1},"total_tokens":${tokens + 2},"completion_tokens_details":{"reasoning_tokens":${tokens}}}}\n\n`,
+          );
+          response.write("data: [DONE]\n\n");
+          response.end();
+        });
+      });
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        resolve({ baseUrl: `http://127.0.0.1:${port}/v1`, efforts });
+      });
+      // The describe's afterEach closes only `server`; close this one via unref.
+      server.unref();
+    });
+  }
+
+  it("runs the default-effort probe and names the closest level", async () => {
+    const fake = await startUsageFake({
+      reasoningByEffort: { "": 5900, low: 6000, medium: 300, high: 5800 },
+    });
+    const report = await refreshThinkingLevels({
+      models: [Object.assign(makeModel("acme/default-probe"), { baseUrl: fake.baseUrl })],
+      resolveApiKey: () => "probe",
+      probeDefaultEffort: true,
+      probeText: "ping",
+    });
+    const probe = report.defaultProbes?.[0];
+    expect(probe).toBeDefined();
+    expect(probe?.defaultReasoningTokens).toBe(5900);
+    // No map on the model: every ladder level is sampled.
+    expect(probe?.perLevel.map((e) => e.level).toSorted()).toEqual([
+      "high",
+      "low",
+      "max",
+      "medium",
+      "minimal",
+      "xhigh",
+    ]);
+    expect(probe?.closest).toEqual({ level: "low", deltaRatio: expect.any(Number) });
+    expect(probe?.n).toBe(6);
+    // The probe without an effort went out with no reasoning_effort on the wire.
+    expect(fake.efforts).toContain(undefined);
+  });
+
+  it("omits censored samples from the closest computation", async () => {
+    const fake = await startUsageFake({
+      reasoningByEffort: { "": 100, low: 8192 },
+      // The model's map names only low: one per-level sample, censored at the cap.
+    });
+    const model = Object.assign(
+      makeModel("acme/censored", {
+        off: null,
+        minimal: null,
+        low: "low",
+        medium: null,
+        high: null,
+        xhigh: null,
+        max: null,
+      }),
+      { baseUrl: fake.baseUrl },
+    );
+    const report = await refreshThinkingLevels({
+      models: [model],
+      resolveApiKey: () => "probe",
+      probeDefaultEffort: true,
+      defaultProbeMaxTokens: 8192,
+      probeText: "ping",
+    });
+    const probe = report.defaultProbes?.[0];
+    expect(probe?.perLevel[0]?.censored).toBe(true);
+    expect(probe?.closest).toBeUndefined();
+    expect(probe?.n).toBe(0);
+  });
+
+  it("enumerates legal efforts from a listing validation error", async () => {
+    const fake = await startUsageFake({
+      reasoningByEffort: {},
+      rejectWhen: (effort) => effort === "__kaijibot_invalid_effort__",
+      rejectMessage: "Invalid reasoning effort: must be one of 'low', 'high', 'max'",
+    });
+    const report = await refreshThinkingLevels({
+      models: [Object.assign(makeModel("acme/enum"), { baseUrl: fake.baseUrl })],
+      resolveApiKey: () => "probe",
+      probeErrorEnum: true,
+      probeText: "ping",
+    });
+    expect(report.errorEnumProbes?.[0]?.status).toBe("enumerated");
+    expect(report.errorEnumProbes?.[0]?.values).toEqual(["low", "high", "max"]);
+  });
+
+  it("reports accepted-invalid when the endpoint answers 200 for an invalid effort", async () => {
+    const fake = await startUsageFake({ reasoningByEffort: {} });
+    const report = await refreshThinkingLevels({
+      models: [Object.assign(makeModel("acme/lenient"), { baseUrl: fake.baseUrl })],
+      resolveApiKey: () => "probe",
+      probeErrorEnum: true,
+      probeText: "ping",
+    });
+    expect(report.errorEnumProbes?.[0]?.status).toBe("accepted-invalid");
+  });
+});

@@ -7,6 +7,7 @@ import {
   refreshThinkingLevels,
   type RefreshReport,
 } from "../agent-engine/thinking-levels/refresh.js";
+import { resolveOpenRouterReasoningDeclaration } from "../agents/pi-embedded-runner/openrouter-model-capabilities.js";
 import {
   AuthStorage,
   discoverModels,
@@ -36,6 +37,8 @@ export function registerThinkingLevelsCli(program: Command): void {
     .option("--models-json <path>", t("cli.commands.thinkingLevels.refresh.optionModelsJson"))
     .option("--evidence-path <path>", t("cli.commands.thinkingLevels.refresh.optionEvidencePath"))
     .option("--dry", t("cli.commands.thinkingLevels.refresh.optionDry"))
+    .option("--probe-default", "Also probe which supported level the default effort behaves like")
+    .option("--probe-enum", "Also probe an invalid effort value to enumerate the legal ones")
     .action(
       async (options: {
         json?: boolean;
@@ -44,6 +47,8 @@ export function registerThinkingLevelsCli(program: Command): void {
         modelsJson?: string;
         evidencePath?: string;
         dry?: boolean;
+        probeDefault?: boolean;
+        probeEnum?: boolean;
       }) => {
         const agentDir = getAgentDir();
         const credentials = resolvePiCredentialsForDiscovery(agentDir);
@@ -93,17 +98,49 @@ export function registerThinkingLevelsCli(program: Command): void {
           modelFilter: options.model ? [options.model] : undefined,
           evidence,
           resolveApiKey,
+          resolveDeclaration: (model) =>
+            resolveOpenRouterReasoningDeclaration({
+              provider: model.provider,
+              modelId: model.id,
+              baseUrl: typeof model.baseUrl === "string" ? model.baseUrl : undefined,
+            }),
+          probeDefaultEffort: options.probeDefault,
+          probeErrorEnum: options.probeEnum,
         });
-        emit(
-          options,
-          report,
-          () =>
+        emit(options, report, () => {
+          const defaultLine =
+            report.defaultProbes && report.defaultProbes.length > 0
+              ? report.defaultProbes
+                  .map(
+                    (p) =>
+                      `${p.modelId}: default ≈ ${p.closest ? p.closest.level : "?"} ` +
+                      `(default ${p.defaultReasoningTokens} tok, n=${p.n})`,
+                  )
+                  .join("; ") + ". "
+              : "";
+          const enumLine =
+            report.errorEnumProbes && report.errorEnumProbes.length > 0
+              ? report.errorEnumProbes
+                  .map((p) =>
+                    p.status === "enumerated"
+                      ? `${p.modelId}: legal efforts ${p.values?.join(", ")}`
+                      : `${p.modelId}: ${p.status}`,
+                  )
+                  .join("; ") + ". "
+              : "";
+          return (
             `Probed ${report.results.length} level(s): ${report.summary.accepted} accepted, ` +
             `${report.summary.proven} proven, ${report.summary.rejected} rejected, ` +
             `${report.summary.skipped} skipped (budget), ${report.summary.noKey} skipped (no credentials), ` +
             `${report.summary.error} error. ` +
-            `Evidence: ${report.evidencePath}`,
-        );
+            (report.declarations.length > 0
+              ? `${report.declarations.length} host declaration(s) attached. `
+              : "") +
+            defaultLine +
+            enumLine +
+            `Evidence: ${report.evidencePath}`
+          );
+        });
       },
     );
 }

@@ -23,6 +23,7 @@ import {
   deriveCanTurnOff,
   deriveSupportedLevels,
   isPiModelThinkingLevel,
+  PI_LEVEL_ORDER,
   snapPiLevel,
   tierAsPiLevel,
   TIER_ORDER,
@@ -31,7 +32,56 @@ import {
   type ThinkingTier,
 } from "./tiers.js";
 
-export type ThinkingCapabilitySource = "runtime-evidence" | "catalog" | "fallback";
+export type ThinkingCapabilitySource = "runtime-evidence" | "catalog" | "declaration" | "fallback";
+
+/** What the wire does with an effort value outside the model's supported set. */
+export type UnsupportedThinkingBehaviour = "reject" | "map" | "unknown";
+
+/**
+ * A per-host declaration of a model's reasoning control, as an aggregator
+ * publishes it (OpenRouter's GET /api/v1/models `reasoning` object). Strictly
+ * below the catalog map: a pi Model with a thinkingLevelMap outranks it.
+ */
+export type ThinkingSourceDeclaration = {
+  /** Wire effort names the host accepts; null = the host accepts any name. */
+  supportedEfforts?: readonly string[] | null;
+  /** The effort the model runs at when the request omits one. */
+  defaultEffort?: string;
+  /** True when reasoning cannot be turned off on this host. */
+  mandatory?: boolean;
+  /** Documented behaviour for effort values outside the supported set. */
+  unsupportedBehaviour?: Exclude<UnsupportedThinkingBehaviour, "unknown">;
+  /** Documented request-value → actual-value mapping, when the host remaps. */
+  remap?: Record<string, string>;
+};
+
+/** Wire effort name → pi ladder level ("none" is a disable, not a ladder level). */
+const DECLARED_EFFORT_TO_PI_LEVEL: Record<string, PiModelThinkingLevel> = {
+  minimal: "minimal",
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+};
+
+/**
+ * The pi levels a host declaration names, ladder-ascending. "none" maps to
+ * disabling, which the effort ladder never contains (canTurnOff owns it), so
+ * it is dropped here.
+ */
+export function declaredEffortsToPiLevels(efforts: readonly string[]): PiModelThinkingLevel[] {
+  const mapped = new Set<string>();
+  for (const effort of efforts) {
+    const level = DECLARED_EFFORT_TO_PI_LEVEL[effort.trim().toLowerCase()];
+    if (level) {
+      mapped.add(level);
+    }
+  }
+  return PI_LEVEL_ORDER.filter(
+    (level) => level !== "off" && mapped.has(level),
+  ) as PiModelThinkingLevel[];
+}
 
 export interface ThinkingCapability {
   provider: string;
@@ -52,6 +102,16 @@ export interface ThinkingCapability {
   canThink: boolean;
   /** pi levels hidden by an unexpired runtime rejection. */
   rejectedLevels: string[];
+  /** Where defaultLevel came from, when it is not the medium fallback. */
+  defaultLevelSource?: "hook" | "catalog-off" | "declaration";
+  /**
+   * Documented behaviour for an effort outside the supported set (reject =
+   * HTTP 400, map = silently remapped). Present only when documentation names
+   * the dialect; "unknown" is omitted.
+   */
+  unsupportedBehaviour?: UnsupportedThinkingBehaviour;
+  /** Documented request-value → actual-value remap, when the dialect maps. */
+  remap?: Record<string, string>;
   /**
    * Canonical-tier → pi level map consulted ONLY by the auto router. Declared
    * per model family from vendor guidance; explicit /think requests never see
@@ -72,6 +132,12 @@ export interface ThinkingCapabilityParams {
    */
   reasoning?: boolean;
   evidence?: ThinkingEvidenceStore;
+  /**
+   * A per-host declaration (e.g. OpenRouter's models API `reasoning` object).
+   * Consulted only where the catalog map is silent: supportedLevels when the
+   * model carries no thinkingLevelMap, canTurnOff and defaultLevel likewise.
+   */
+  sourceDeclaration?: ThinkingSourceDeclaration;
   /** Plugin policy hooks (same shapes as src/plugins/types.ts). */
   hooks?: {
     supportsXHighThinking?: (context: { provider: string; modelId: string }) => boolean | undefined;
@@ -110,6 +176,49 @@ function builtinTierMap(
   return BUILTIN_TIER_MAPS.find((entry) => entry.match(provider, modelId))?.tiers;
 }
 
+/**
+ * Documented wire dialects: what a provider does with an effort value outside
+ * the model's supported set. Sources cited in docs/auto-thinking-levels.md §2
+ * (fetched 2026-12-16/17): the GLM-5.3/5.4 family rejects unknown efforts
+ * with an error; DeepSeek V4 and Alibaba's Qwen4 silently remap per published
+ * tables. Provider plugins keep owning the wire write — this table is
+ * descriptive metadata for the capability layer and the refresh report.
+ */
+const BUILTIN_WIRE_DIALECTS: {
+  match: (provider: string, modelId: string) => boolean;
+  unsupportedBehaviour: Exclude<UnsupportedThinkingBehaviour, "unknown">;
+  remap?: Record<string, string>;
+}[] = [
+  {
+    match: (provider, modelId) => provider === "zai" && /^glm-5\.[34]/i.test(modelId),
+    unsupportedBehaviour: "reject",
+  },
+  {
+    match: (provider, modelId) => provider === "deepseek" && /^deepseek-(flash|v4)/i.test(modelId),
+    unsupportedBehaviour: "map",
+    remap: { minimal: "low", medium: "high", xhigh: "high", ultra: "max" },
+  },
+  {
+    match: (provider, modelId) =>
+      (provider === "qwen" || provider === "modelstudio" || provider === "dashscope") &&
+      /^qwen(4|3\.8)/i.test(modelId),
+    unsupportedBehaviour: "map",
+    remap: { minimal: "low", medium: "high", max: "xhigh" },
+  },
+];
+
+function builtinWireDialect(
+  provider: string,
+  modelId: string,
+):
+  | {
+      unsupportedBehaviour: Exclude<UnsupportedThinkingBehaviour, "unknown">;
+      remap?: Record<string, string>;
+    }
+  | undefined {
+  return BUILTIN_WIRE_DIALECTS.find((entry) => entry.match(provider, modelId));
+}
+
 export function resolveThinkingCapability(params: ThinkingCapabilityParams): ThinkingCapability {
   const provider = params.provider.trim();
   const modelId = params.modelId.trim();
@@ -120,33 +229,65 @@ export function resolveThinkingCapability(params: ThinkingCapabilityParams): Thi
     ? params.evidence.activeRejections(provider, modelId).map((r) => r.level)
     : [];
 
+  const declaration = params.sourceDeclaration;
+  const hasDeclaredMap = Boolean(levelMap);
   const hasCatalog = Boolean(levelMap) || Boolean(model);
-  const supportedLevels = hasCatalog
+  const declaredLevels =
+    declaration && Array.isArray(declaration.supportedEfforts)
+      ? declaredEffortsToPiLevels(declaration.supportedEfforts)
+      : undefined;
+  // A declared effort ladder applies only where the catalog map is silent.
+  const supportedLevels = hasDeclaredMap
     ? deriveSupportedLevels(levelMap, rejectedLevels)
-    : FALLBACK_LADDER.filter((level) => !rejectedLevels.includes(level));
+    : declaredLevels && declaredLevels.length > 0
+      ? declaredLevels.filter((level) => !rejectedLevels.includes(level))
+      : hasCatalog
+        ? deriveSupportedLevels(undefined, rejectedLevels)
+        : FALLBACK_LADDER.filter((level) => !rejectedLevels.includes(level));
 
-  const canTurnOff = hasCatalog ? deriveCanTurnOff(levelMap) : true;
+  const canTurnOff = hasDeclaredMap
+    ? deriveCanTurnOff(levelMap)
+    : declaration?.mandatory === true
+      ? false
+      : deriveCanTurnOff(undefined);
 
   const defaultLevel = resolveDefaultLevel({
     modelId,
     levelMap,
     hooks: params.hooks,
     supportedLevels,
+    declaredDefaultEffort: hasDeclaredMap ? undefined : declaration?.defaultEffort,
   });
 
   const source: ThinkingCapabilitySource =
-    rejectedLevels.length > 0 ? "runtime-evidence" : hasCatalog ? "catalog" : "fallback";
+    rejectedLevels.length > 0
+      ? "runtime-evidence"
+      : hasDeclaredMap
+        ? "catalog"
+        : declaration !== undefined
+          ? "declaration"
+          : hasCatalog
+            ? "catalog"
+            : "fallback";
+
+  const dialect = builtinWireDialect(provider, modelId);
+  const unsupportedBehaviour: UnsupportedThinkingBehaviour =
+    declaration?.unsupportedBehaviour ?? dialect?.unsupportedBehaviour ?? "unknown";
+  const remap = declaration?.remap ?? dialect?.remap;
 
   return {
     provider,
     modelId,
     supportedLevels,
-    defaultLevel,
+    defaultLevel: defaultLevel.level,
+    defaultLevelSource: defaultLevel.source,
     canTurnOff,
     source,
     canThink: (params.reasoning ?? model?.reasoning) !== false,
     rejectedLevels,
     tierMap: builtinTierMap(provider, modelId),
+    ...(unsupportedBehaviour !== "unknown" ? { unsupportedBehaviour } : {}),
+    ...(remap ? { remap } : {}),
   };
 }
 
@@ -166,24 +307,40 @@ function resolveDefaultLevel(args: {
   levelMap: Record<string, string | null | undefined> | undefined;
   hooks: ThinkingCapabilityParams["hooks"];
   supportedLevels: PiModelThinkingLevel[];
-}): PiThinkingLevel {
-  const { modelId, levelMap, hooks, supportedLevels } = args;
+  declaredDefaultEffort?: string;
+}): { level: PiThinkingLevel; source: "hook" | "catalog-off" | "declaration" | undefined } {
+  const { modelId, levelMap, hooks, supportedLevels, declaredDefaultEffort } = args;
   const hookLevel = hooks?.resolveDefaultThinkingLevel?.({ provider: "", modelId }) ?? undefined;
   if (hookLevel && isPiModelThinkingLevel(hookLevel)) {
     const snapped = snapPiLevel(hookLevel, supportedLevels);
     if (snapped && snapped !== "off") {
-      return snapped;
+      return { level: snapped, source: "hook" };
     }
   }
   // Models that always think run at the effort their off-entry names.
   const offEffort = levelMap?.off;
   if (typeof offEffort === "string") {
-    return (isPiModelThinkingLevel(offEffort) ? offEffort : "low") as PiThinkingLevel;
+    return {
+      level: (isPiModelThinkingLevel(offEffort) ? offEffort : "low") as PiThinkingLevel,
+      source: "catalog-off",
+    };
+  }
+  // The host declaration's default effort (e.g. OpenRouter default_effort).
+  // "none" means reasoning-off by default, which this seam cannot express —
+  // canTurnOff owns disabling instead.
+  if (declaredDefaultEffort && declaredDefaultEffort !== "none") {
+    const snapped = snapPiLevel(declaredDefaultEffort, supportedLevels);
+    if (snapped && snapped !== "off") {
+      return { level: snapped, source: "declaration" };
+    }
   }
   const snappedDefault = snapPiLevel("medium", supportedLevels);
-  return (
-    snappedDefault && snappedDefault !== "off" ? snappedDefault : "medium"
-  ) as PiThinkingLevel;
+  return {
+    level: (snappedDefault && snappedDefault !== "off"
+      ? snappedDefault
+      : "medium") as PiThinkingLevel,
+    source: undefined,
+  };
 }
 
 /**
