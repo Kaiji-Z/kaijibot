@@ -1,6 +1,13 @@
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 
-export type OpenAIReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+export type OpenAIReasoningEffort =
+  | "none"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
 
 export type OpenAIApiReasoningEffort = OpenAIReasoningEffort;
 
@@ -19,6 +26,7 @@ const ALL_OPENAI_REASONING_EFFORTS = [
   "medium",
   "high",
   "xhigh",
+  "max",
 ] as const satisfies readonly OpenAIApiReasoningEffort[];
 
 const GPT_5_REASONING_EFFORTS = ["minimal", "low", "medium", "high"] as const;
@@ -29,6 +37,22 @@ const GPT_PRO_REASONING_EFFORTS = ["medium", "high", "xhigh"] as const;
 const GPT_5_PRO_REASONING_EFFORTS = ["high"] as const;
 const GPT_51_CODEX_MAX_REASONING_EFFORTS = ["none", "medium", "high", "xhigh"] as const;
 const GPT_51_CODEX_MINI_REASONING_EFFORTS = ["medium"] as const;
+// GPT-6 facts from the official reasoning guide
+// (developers.openai.com/api/docs/guides/reasoning, fetched 2026-12-17):
+// GPT-6.3 Astra "supports low, medium, high, xhigh, and max"; GPT-6.2 Astra,
+// GPT-6.2 Sol and GPT-6 Astra reject `none` (HTTP 400) with nothing else
+// named as unsupported; GPT-6.1 Sol rejects `none` and `minimal` and defaults
+// to medium. Values the guide does not name stay out of the ladder.
+const GPT_63_ASTRA_REASONING_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const GPT_6_NO_NONE_REASONING_EFFORTS = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+const GPT_61_SOL_REASONING_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const GENERIC_REASONING_EFFORTS = ["low", "medium", "high"] as const;
 
 function normalizeModelId(id: string | null | undefined): string {
@@ -65,6 +89,15 @@ export function resolveOpenAISupportedReasoningEfforts(
     typeof model.provider === "string" ? model.provider : "",
   );
   const id = normalizeModelId(typeof model.id === "string" ? model.id : undefined);
+  if (/^gpt-6\.3-astra(?:-|$)/u.test(id)) {
+    return GPT_63_ASTRA_REASONING_EFFORTS;
+  }
+  if (/^gpt-6\.1-sol(?:-|$)/u.test(id)) {
+    return GPT_61_SOL_REASONING_EFFORTS;
+  }
+  if (/^gpt-6(?:\.\d+)?-(?:astra|sol)(?:-|$)/u.test(id)) {
+    return GPT_6_NO_NONE_REASONING_EFFORTS;
+  }
   if (id === "gpt-5.1-codex-mini") {
     return GPT_51_CODEX_MINI_REASONING_EFFORTS;
   }
@@ -124,6 +157,9 @@ export function resolveOpenAIReasoningEffortForModel(params: {
   }
   if (requested === "xhigh" && supported.includes("high")) {
     return "high";
+  }
+  if (requested === "max" && supported.includes("xhigh")) {
+    return "xhigh";
   }
   return supported.find((effort) => effort !== "none");
 }

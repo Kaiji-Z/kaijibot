@@ -132,3 +132,64 @@ describe("resolveOpenAIReasoningEffortForModel", () => {
     ).toBe("high");
   });
 });
+
+describe("resolveOpenAISupportedReasoningEfforts (GPT-6)", () => {
+  it("returns the documented ladder for gpt-6.3-astra", () => {
+    expect(
+      resolveOpenAISupportedReasoningEfforts({ provider: "openai", id: "gpt-6.3-astra" }),
+    ).toEqual(["low", "medium", "high", "xhigh", "max"]);
+  });
+
+  it("keeps minimal for GPT-6 models where only none is rejected", () => {
+    expect(
+      resolveOpenAISupportedReasoningEfforts({ provider: "openai", id: "gpt-6.2-sol" }),
+    ).toEqual(["minimal", "low", "medium", "high", "xhigh", "max"]);
+    expect(
+      resolveOpenAISupportedReasoningEfforts({ provider: "openai", id: "gpt-6-astra" }),
+    ).toEqual(["minimal", "low", "medium", "high", "xhigh", "max"]);
+  });
+
+  it("drops none and minimal for gpt-6.1-sol", () => {
+    expect(
+      resolveOpenAISupportedReasoningEfforts({ provider: "openai", id: "gpt-6.1-sol" }),
+    ).toEqual(["low", "medium", "high", "xhigh", "max"]);
+  });
+
+  it("strips dated snapshot suffixes before matching", () => {
+    expect(
+      resolveOpenAISupportedReasoningEfforts({
+        provider: "openai",
+        id: "gpt-6.3-astra-2026-12-01",
+      }),
+    ).toEqual(["low", "medium", "high", "xhigh", "max"]);
+  });
+});
+
+describe("resolveOpenAIReasoningEffortForModel (max)", () => {
+  it("keeps a supported max", () => {
+    expect(
+      resolveOpenAIReasoningEffortForModel({
+        model: { provider: "openai", id: "gpt-6.3-astra" },
+        effort: "max",
+      }),
+    ).toBe("max");
+  });
+
+  it("falls back from max to xhigh when max is unsupported", () => {
+    expect(
+      resolveOpenAIReasoningEffortForModel({
+        model: { provider: "openai", id: "gpt-5.2" },
+        effort: "max",
+      }),
+    ).toBe("xhigh");
+  });
+
+  it("rejects none for a model whose set has no none", () => {
+    expect(
+      resolveOpenAIReasoningEffortForModel({
+        model: { provider: "openai", id: "gpt-6.3-astra" },
+        effort: "none",
+      }),
+    ).toBeUndefined();
+  });
+});
