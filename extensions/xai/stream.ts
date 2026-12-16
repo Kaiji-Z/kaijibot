@@ -155,6 +155,50 @@ function normalizeXaiResponsesToolResultPayload(
   payloadObj.input = normalizedInput;
 }
 
+type ReasoningCapableModel = {
+  reasoning?: unknown;
+  thinkingLevelMap?: unknown;
+};
+
+/**
+ * The reasoning effort pi-ai put on this payload, when it is one of the
+ * model's declared wire values. pi-ai writes `reasoning.effort` on the
+ * responses API and `reasoning_effort` on the completions API; a value is
+ * declared when the model's thinkingLevelMap maps some level to it. Anything
+ * else — a model without a level map, a non-reasoning model, or an effort the
+ * map does not declare — keeps the old Grok-4-era rule and the reasoning
+ * controls are stripped, so an unlisted model never receives a level it may
+ * reject with HTTP 400.
+ */
+function resolveDeclaredReasoningEffort(
+  model: ReasoningCapableModel,
+  payloadObj: Record<string, unknown>,
+): string | undefined {
+  if (model.reasoning !== true) {
+    return undefined;
+  }
+  const levelMap = model.thinkingLevelMap;
+  if (!levelMap || typeof levelMap !== "object" || Array.isArray(levelMap)) {
+    return undefined;
+  }
+  const declared = new Set<string>();
+  for (const value of Object.values(levelMap as Record<string, unknown>)) {
+    if (typeof value === "string" && value.length > 0) {
+      declared.add(value);
+    }
+  }
+  if (declared.size === 0) {
+    return undefined;
+  }
+  const reasoning = payloadObj.reasoning;
+  if (reasoning !== null && typeof reasoning === "object" && !Array.isArray(reasoning)) {
+    const effort = (reasoning as Record<string, unknown>).effort;
+    return typeof effort === "string" && declared.has(effort) ? effort : undefined;
+  }
+  const effort = payloadObj.reasoning_effort;
+  return typeof effort === "string" && declared.has(effort) ? effort : undefined;
+}
+
 export function createXaiToolPayloadCompatibilityWrapper(
   baseStreamFn: StreamFn | undefined,
 ): StreamFn {
@@ -170,9 +214,15 @@ export function createXaiToolPayloadCompatibilityWrapper(
             payloadObj.tools = payloadObj.tools.map((tool) => stripUnsupportedStrictFlag(tool));
           }
           normalizeXaiResponsesToolResultPayload(payloadObj, model);
-          delete payloadObj.reasoning;
-          delete payloadObj.reasoningEffort;
-          delete payloadObj.reasoning_effort;
+          if (resolveDeclaredReasoningEffort(model, payloadObj) === undefined) {
+            delete payloadObj.reasoning;
+            delete payloadObj.reasoningEffort;
+            delete payloadObj.reasoning_effort;
+          } else {
+            // pi-ai's declared reasoning shape stays; the camelCase option
+            // name is never an xAI wire field.
+            delete payloadObj.reasoningEffort;
+          }
         }
         return originalOnPayload?.(payload, model);
       },

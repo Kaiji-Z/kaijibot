@@ -16,6 +16,17 @@ type XaiTestPayload = Record<string, unknown> & {
 };
 type XaiStreamApi = Extract<Api, "openai-completions" | "openai-responses">;
 
+// The grok-4.5/4.6/4.7 catalog map: off and max are null (not supported), the rest map to themselves.
+const GROK_46_LEVEL_MAP = {
+  off: null,
+  minimal: null,
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: null,
+};
+
 function captureWrappedModelId(params: {
   modelId: string;
   fastMode: boolean;
@@ -46,6 +57,7 @@ function runXaiToolPayloadWrapper(params: {
   api?: XaiStreamApi;
   modelId?: string;
   input?: string[];
+  modelExtras?: { reasoning?: boolean; thinkingLevelMap?: Record<string, string | null> };
 }) {
   const baseStreamFn: StreamFn = (_model, _context, options) => {
     options?.onPayload?.(params.payload, {} as Model<XaiStreamApi>);
@@ -62,6 +74,7 @@ function runXaiToolPayloadWrapper(params: {
         params.modelId ??
         (api === "openai-completions" ? "grok-4-1-fast-reasoning" : "grok-4-fast"),
       ...(params.input ? { input: params.input } : {}),
+      ...(params.modelExtras ? params.modelExtras : {}),
     } as Model<XaiStreamApi>,
     { messages: [] } as Context,
     {},
@@ -176,6 +189,108 @@ describe("xai stream wrappers", () => {
     expect(payload).not.toHaveProperty("reasoning");
     expect(payload).not.toHaveProperty("reasoningEffort");
     expect(payload).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("keeps a declared reasoning effort on the payload", () => {
+    const payload: XaiTestPayload = { reasoning: { effort: "low", summary: "auto" } };
+    runXaiToolPayloadWrapper({
+      payload,
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: true, thinkingLevelMap: GROK_46_LEVEL_MAP },
+    });
+
+    expect(payload.reasoning).toEqual({ effort: "low", summary: "auto" });
+    expect(payload).not.toHaveProperty("reasoningEffort");
+    expect(payload).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("keeps a declared reasoning_effort on the completions payload shape", () => {
+    const payload: XaiTestPayload = { reasoning_effort: "xhigh" };
+    runXaiToolPayloadWrapper({
+      payload,
+      api: "openai-completions",
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: true, thinkingLevelMap: GROK_46_LEVEL_MAP },
+    });
+
+    expect(payload.reasoning_effort).toBe("xhigh");
+    expect(payload).not.toHaveProperty("reasoning");
+  });
+
+  it("strips an effort the model does not declare", () => {
+    const payload: XaiTestPayload = { reasoning: { effort: "none" } };
+    runXaiToolPayloadWrapper({
+      payload,
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: true, thinkingLevelMap: GROK_46_LEVEL_MAP },
+    });
+
+    expect(payload).not.toHaveProperty("reasoning");
+  });
+
+  it("keeps the declared off value of grok-4.3", () => {
+    const payload: XaiTestPayload = { reasoning: { effort: "none" } };
+    runXaiToolPayloadWrapper({
+      payload,
+      modelId: "grok-4.3",
+      modelExtras: {
+        reasoning: true,
+        thinkingLevelMap: { ...GROK_46_LEVEL_MAP, off: "none" },
+      },
+    });
+
+    expect(payload.reasoning).toEqual({ effort: "none" });
+  });
+
+  it("still strips reasoning controls without a map, a reasoning flag, or a non-empty map", () => {
+    const noMap: XaiTestPayload = { reasoning: { effort: "low" }, reasoning_effort: "low" };
+    runXaiToolPayloadWrapper({
+      payload: noMap,
+      modelId: "grok-4-fast",
+      modelExtras: { reasoning: true },
+    });
+    expect(noMap).not.toHaveProperty("reasoning");
+    expect(noMap).not.toHaveProperty("reasoning_effort");
+
+    const notReasoning: XaiTestPayload = { reasoning: { effort: "low" } };
+    runXaiToolPayloadWrapper({
+      payload: notReasoning,
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: false, thinkingLevelMap: GROK_46_LEVEL_MAP },
+    });
+    expect(notReasoning).not.toHaveProperty("reasoning");
+
+    const emptyMap: XaiTestPayload = { reasoning_effort: "low" };
+    runXaiToolPayloadWrapper({
+      payload: emptyMap,
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: true, thinkingLevelMap: { low: null } },
+    });
+    expect(emptyMap).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("still strips the strict tool flag when a reasoning effort is preserved", () => {
+    const payload: XaiTestPayload = {
+      reasoning: { effort: "high", summary: "auto" },
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "write",
+            parameters: { type: "object", properties: {} },
+            strict: true,
+          },
+        },
+      ],
+    };
+    runXaiToolPayloadWrapper({
+      payload,
+      modelId: "grok-4.6",
+      modelExtras: { reasoning: true, thinkingLevelMap: GROK_46_LEVEL_MAP },
+    });
+
+    expect(payload.reasoning).toEqual({ effort: "high", summary: "auto" });
+    expect(payload.tools?.[0]?.function).not.toHaveProperty("strict");
   });
 
   it("moves image-bearing tool results out of function_call_output payloads", () => {
