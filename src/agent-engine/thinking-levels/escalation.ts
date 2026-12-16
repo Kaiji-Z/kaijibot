@@ -6,13 +6,13 @@
  * itself is unchanged, and the escalator is constructed only when the auto
  * flag is active, so flag-off runs behave byte-identically.
  *
- * The tier state is tracked explicitly (not derived from the pi level): a
- * declared tierMap makes the wire level diverge from the tier (GLM-5.3 maps
- * tier medium → wire high), so deriving "current tier" from the wire would
- * mis-count the ladder.
+ * The tier is tracked explicitly. It is read once, from the first level seen,
+ * through the model's tierMap (`tierForPiLevel`): GLM-5.3 runs tier medium at
+ * pi "high", so reading the tier off the level name alone would call it the
+ * top tier and block escalation.
  */
 
-import type { ThinkingCapability } from "./capability.js";
+import { tierForPiLevel, type ThinkingCapability } from "./capability.js";
 import {
   nextTierUp,
   PI_LEVEL_ORDER,
@@ -32,25 +32,6 @@ export interface ThinkingEscalationDecision {
 function ladderPosition(level: string): number {
   const index = (PI_LEVEL_ORDER as readonly string[]).indexOf(level);
   return index >= 0 ? index : -1;
-}
-
-/** The tier a starting pi level corresponds to (xhigh/max read as the top). */
-function tierFromPiLevel(level: string): ThinkingTier | undefined {
-  switch (level) {
-    case "minimal":
-    case "low":
-      return "low";
-    case "medium":
-      return "medium";
-    case "high":
-    case "xhigh":
-    case "max":
-      return "high";
-    default:
-      // "off" (or unknown): escalation never turns thinking on for a user
-      // who asked for none.
-      return undefined;
-  }
 }
 
 export class ThinkingEscalator {
@@ -86,7 +67,7 @@ export class ThinkingEscalator {
    */
   nextTurnSnapshot(currentLevel: string): { thinkingLevel: string } | undefined {
     if (this.currentTier === undefined) {
-      this.currentTier = tierFromPiLevel(currentLevel);
+      this.currentTier = tierForPiLevel(this.params.capability, currentLevel);
     }
     const threshold = this.params.threshold ?? 2;
     const maxEscalations = this.params.maxEscalations ?? 2;

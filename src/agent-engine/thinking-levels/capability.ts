@@ -25,6 +25,7 @@ import {
   isPiModelThinkingLevel,
   snapPiLevel,
   tierAsPiLevel,
+  TIER_ORDER,
   type PiModelThinkingLevel,
   type PiThinkingLevel,
   type ThinkingTier,
@@ -229,6 +230,37 @@ export function resolveRequestThinking(
     return { level: capability.defaultLevel, requested, snapped: true };
   }
   return { level: snapped as PiThinkingLevel, requested, snapped: true };
+}
+
+/**
+ * The canonical tier a pi level stands for on this model. The declared tierMap
+ * decides first — GLM-5.3 runs tier medium at pi "high", so reading the level
+ * alone would call it the top tier — and levels the map does not name fall back
+ * to the coarse reading (xhigh/max are the top tier). "off" and unknown levels
+ * have no tier.
+ */
+export function tierForPiLevel(
+  capability: Pick<ThinkingCapability, "tierMap">,
+  level: string,
+): ThinkingTier | undefined {
+  for (const tier of TIER_ORDER) {
+    if (capability.tierMap?.[tier] === level) {
+      return tier;
+    }
+  }
+  switch (level) {
+    case "minimal":
+    case "low":
+      return "low";
+    case "medium":
+      return "medium";
+    case "high":
+    case "xhigh":
+    case "max":
+      return "high";
+    default:
+      return undefined;
+  }
 }
 
 /** The wire effort the model's map names for a pi level (absent key → pass-through). */

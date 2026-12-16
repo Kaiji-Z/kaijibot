@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import os from "node:os";
+import type { ThinkingLevel } from "@earendil-works/pi-ai/compat";
 import { SessionManager } from "../../../agent-engine/session-store.js";
 import { createEngineSession } from "../../../agent-engine/session.js";
 import { resolveThinkingCapability } from "../../../agent-engine/thinking-levels/capability.js";
@@ -192,6 +193,7 @@ import {
   buildEmbeddedSubscriptionParams,
   cleanupEmbeddedAttemptResources,
 } from "./attempt.subscription-cleanup.js";
+import { wrapStreamFnObserveThinkingLevel } from "./attempt.thinking-level.js";
 import {
   appendAttemptCacheTtlIfNeeded,
   composeSystemPromptWithHookContext,
@@ -1242,6 +1244,18 @@ export async function runEmbeddedAttempt(
           return inner(model, nextContext as typeof context, options);
         };
       }
+
+      // The reasoning level of the latest model call is the one the run's final
+      // answer was produced at (escalation and routine-step lowering change it
+      // per step). Inside the yield wrapper, so an aborted pseudo-call that
+      // never reaches the provider is not reported as the final level.
+      let finalThinkLevel: ThinkingLevel | undefined;
+      activeSession.agent.streamFn = wrapStreamFnObserveThinkingLevel(
+        activeSession.agent.streamFn,
+        (level) => {
+          finalThinkLevel = level;
+        },
+      );
 
       const innerStreamFn = activeSession.agent.streamFn;
       activeSession.agent.streamFn = (model, context, options) => {
@@ -2586,6 +2600,7 @@ export async function runEmbeddedAttempt(
         assistantTexts,
         toolMetas: toolMetasNormalized,
         lastAssistant,
+        finalThinkLevel,
         lastToolError: getLastToolError?.(),
         didSendViaMessagingTool: didSendViaMessagingTool(),
         messagingToolSentTexts: getMessagingToolSentTexts(),

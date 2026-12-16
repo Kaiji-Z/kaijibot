@@ -728,6 +728,9 @@ export async function runEmbeddedPiAgent(
             agentId: workspaceResolution.agentId,
             legacyBeforeAgentStartResult,
             thinkLevel,
+            // Gates in-run escalation; without this line the attempt never built
+            // an escalator, so consecutive tool failures never raised the tier.
+            thinkingAutoRouted: params.thinkingAutoRouted,
             fastMode: params.fastMode,
             verboseLevel: params.verboseLevel,
             reasoningLevel: params.reasoningLevel,
@@ -1560,6 +1563,10 @@ export async function runEmbeddedPiAgent(
             lastRunPromptUsage,
             lastTurnTotal,
           });
+          // The level the model's last step actually ran at. A downgrade retry
+          // already moved `thinkLevel`; escalation and the routine-step lowering
+          // happen inside the attempt, so the last call's level is the answer.
+          const thinkLevelFinal = thinkLevelForPiLevel(attempt.finalThinkLevel ?? thinkLevel);
           const agentMeta: EmbeddedPiAgentMeta = {
             sessionId: sessionIdUsed,
             provider: lastAssistant?.provider ?? provider,
@@ -1568,6 +1575,7 @@ export async function runEmbeddedPiAgent(
             lastCallUsage: usageMeta.lastCallUsage,
             promptTokens: usageMeta.promptTokens,
             compactionCount: autoCompactionCount > 0 ? autoCompactionCount : undefined,
+            thinkLevelFinal,
           };
 
           const payloads = buildEmbeddedRunPayloads({

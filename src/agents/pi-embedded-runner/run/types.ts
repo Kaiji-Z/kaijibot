@@ -1,4 +1,4 @@
-import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai/compat";
+import type { Api, AssistantMessage, Model, ThinkingLevel } from "@earendil-works/pi-ai/compat";
 import type { AuthStorageLike } from "../../../agent-engine/auth-storage.js";
 import type { ModelRegistryLike } from "../../../agent-engine/model-registry.js";
 import type { AgentMessage } from "../../../agent-engine/types.js";
@@ -73,6 +73,13 @@ export type EmbeddedRunAttemptResult = {
   assistantTexts: string[];
   toolMetas: Array<{ toolName: string; meta?: string }>;
   lastAssistant: AssistantMessage | undefined;
+  /**
+   * The reasoning level the attempt's last model call asked for — the one the
+   * final answer was produced at. In-run escalation and the routine-step
+   * lowering both change it inside the loop, so it can differ from the level
+   * the attempt started with. Undefined when no model call was made.
+   */
+  finalThinkLevel?: ThinkingLevel;
   lastToolError?: ToolErrorSummary;
   didSendViaMessagingTool: boolean;
   didSendDeterministicApprovalPrompt?: boolean;

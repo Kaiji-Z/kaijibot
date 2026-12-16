@@ -645,6 +645,84 @@ describe.skipIf(process.env.CI)("zai provider plugin", () => {
     },
   );
 
+  // A step the loop escalated in-run asks for another reasoning level than the
+  // run's; the transport builds the request from the call's own level.
+  async function captureEscalatedRequest(params: {
+    model: Model<"openai-completions">;
+    thinkingLevel: ProviderWrapStreamFnContext["thinkingLevel"];
+    reasoning: NonNullable<Parameters<StreamFn>[2]>["reasoning"];
+  }): Promise<Record<string, unknown>> {
+    const provider = await registerSingleProviderPlugin(plugin);
+    let payload: Record<string, unknown> | undefined;
+    const baseStreamFn: StreamFn = (model, context, options) => {
+      const built = buildOpenAICompletionsParams(model as never, context, options as never);
+      options?.onPayload?.(built as never, model as never);
+      payload = built as Record<string, unknown>;
+      return {} as ReturnType<StreamFn>;
+    };
+
+    const wrapped = provider.wrapStreamFn?.({
+      provider: "zai",
+      modelId: params.model.id,
+      extraParams: {},
+      thinkingLevel: params.thinkingLevel,
+      streamFn: baseStreamFn,
+    } as never);
+
+    await wrapped?.(
+      params.model,
+      { messages: [{ role: "user", content: "hi", timestamp: 1 }] } as Context,
+      { reasoning: params.reasoning } as never,
+    );
+    if (!payload) {
+      throw new Error("no request captured");
+    }
+    return payload;
+  }
+
+  it.each(["low", "high"] as const)(
+    "writes the top effort for a step escalated to max in a run that started at %s",
+    async (thinkingLevel) => {
+      const payload = await captureEscalatedRequest({
+        model: alwaysThinkingModel(),
+        thinkingLevel,
+        reasoning: "max",
+      });
+
+      expect(payload.reasoning_effort).toBe("max");
+      expect(payload).not.toHaveProperty("thinking");
+    },
+  );
+
+  it("no longer writes the run's effort over a step the loop moved to another level", async () => {
+    // Level "high" goes out as built (the provider picks that effort), whatever
+    // level the run started at.
+    const asBuilt = await captureEscalatedRequest({
+      model: alwaysThinkingModel(),
+      thinkingLevel: "high",
+      reasoning: "high",
+    });
+    const payload = await captureEscalatedRequest({
+      model: alwaysThinkingModel(),
+      thinkingLevel: "low",
+      reasoning: "high",
+    });
+
+    expect(payload).toEqual(asBuilt);
+    expect(payload).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("still writes the run's effort for a step that asks for the run's own level", async () => {
+    const payload = await captureEscalatedRequest({
+      model: alwaysThinkingModel(),
+      thinkingLevel: "low",
+      reasoning: "low",
+    });
+
+    expect(payload.reasoning_effort).toBe("low");
+    expect(payload).not.toHaveProperty("thinking");
+  });
+
   it("keeps preserved thinking on and adds the effort of the level", async () => {
     const payload = await captureRequest({
       model: alwaysThinkingModel(),

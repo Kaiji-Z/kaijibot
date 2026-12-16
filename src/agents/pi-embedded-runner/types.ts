@@ -29,6 +29,13 @@ export type EmbeddedPiAgentMeta = {
     cacheWrite?: number;
     total?: number;
   };
+  /**
+   * The thinking level the model's final answer was produced at, in the
+   * user-facing spelling ("max" is spelled "xhigh"): the level of the run's
+   * last model call. That is the starting level after any downgrade retry,
+   * with in-run escalation and the routine-step lowering applied.
+   */
+  thinkLevelFinal?: string;
 };
 
 export type EmbeddedPiRunMeta = {

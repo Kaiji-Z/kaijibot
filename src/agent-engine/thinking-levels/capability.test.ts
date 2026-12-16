@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveThinkingCapability,
   resolveRequestThinking,
+  tierForPiLevel,
   wireEffortForLevel,
 } from "./capability.js";
 import {
@@ -259,6 +260,34 @@ describe("thinking-levels capability", () => {
     expect(
       wireEffortForLevel(makeModel({ thinkingLevelMap: { high: null } }), "high"),
     ).toBeUndefined();
+  });
+
+  it("reads the canonical tier back off a pi level through the declared tier map", () => {
+    const capability = resolveThinkingCapability({
+      provider: "zai",
+      modelId: "glm-5.3-flash",
+      model: makeModel(),
+    });
+    expect(capability.tierMap).toEqual({ low: "low", medium: "high", high: "max" });
+    expect(tierForPiLevel(capability, "low")).toBe("low");
+    expect(tierForPiLevel(capability, "high")).toBe("medium"); // not the top tier
+    expect(tierForPiLevel(capability, "max")).toBe("high");
+    // A level the map does not name takes the coarse reading.
+    expect(tierForPiLevel(capability, "xhigh")).toBe("high");
+    expect(tierForPiLevel(capability, "medium")).toBe("medium");
+  });
+
+  it("reads the tier off the level name on a model without a tier map", () => {
+    const capability = resolveThinkingCapability({ provider: "demo", modelId: "demo-1" });
+    expect(capability.tierMap).toBeUndefined();
+    expect(tierForPiLevel(capability, "minimal")).toBe("low");
+    expect(tierForPiLevel(capability, "medium")).toBe("medium");
+    expect(tierForPiLevel(capability, "xhigh")).toBe("high");
+  });
+
+  it("gives thinking off and unknown levels no tier", () => {
+    expect(tierForPiLevel({}, "off")).toBeUndefined();
+    expect(tierForPiLevel({}, "adaptive")).toBeUndefined();
   });
 });
 

@@ -118,6 +118,30 @@ describe("ThinkingEscalator (tier ladder)", () => {
     expect(escalator.nextTurnSnapshot("low")).toBeUndefined();
     expect(escalator.state().escalationsUsed).toBe(0);
   });
+
+  it("reads the starting tier through the model's tierMap (GLM-5.3 medium runs at pi high)", () => {
+    // Tier medium is sent as pi "high". Reading the tier off the level name
+    // alone would call it the top tier, and the run could never escalate.
+    const escalator = new ThinkingEscalator({ capability: ZAI_GLM53 });
+    failing(escalator);
+    failing(escalator);
+    expect(escalator.nextTurnSnapshot("high")?.thinkingLevel).toBe("max"); // tier high → wire max
+    expect(escalator.state().escalationsUsed).toBe(1);
+    // The top tier now: a fresh failure streak has nowhere to go.
+    failing(escalator);
+    failing(escalator);
+    expect(escalator.nextTurnSnapshot("max")).toBeUndefined();
+  });
+
+  it("reads the tier off the level name on a model without a tierMap", () => {
+    const escalator = new ThinkingEscalator({ capability: GENERIC, threshold: 1 });
+    failing(escalator);
+    expect(escalator.nextTurnSnapshot("minimal")?.thinkingLevel).toBe("medium"); // tier low
+    failing(escalator);
+    expect(escalator.nextTurnSnapshot("medium")?.thinkingLevel).toBe("high"); // tier medium
+    failing(escalator);
+    expect(escalator.nextTurnSnapshot("high")).toBeUndefined(); // tier high
+  });
 });
 
 describe("EngineAgent × ThinkingEscalator (prepareNextTurn seam)", () => {
@@ -131,14 +155,22 @@ describe("EngineAgent × ThinkingEscalator (prepareNextTurn seam)", () => {
     throw new Error("boom");
   });
 
-  async function runEscalation(params: { thinkingEscalator: ThinkingEscalator | undefined }) {
+  async function runEscalation(params: {
+    thinkingEscalator: ThinkingEscalator | undefined;
+    thinkingLevel?: "low" | "high";
+  }) {
     const fake = createFakeStreamFn([
       toolCallResponse([boomCall("call_1")]),
       toolCallResponse([boomCall("call_2")]),
       textResponse("gave up"),
     ]);
     const agent = new EngineAgent({
-      initialState: { model: FAKE_MODEL, systemPrompt: "S", tools: [boom], thinkingLevel: "low" },
+      initialState: {
+        model: FAKE_MODEL,
+        systemPrompt: "S",
+        tools: [boom],
+        thinkingLevel: params.thinkingLevel ?? "low",
+      },
       streamFn: fake.streamFn,
       thinkingEscalator: params.thinkingEscalator,
     });
@@ -151,6 +183,16 @@ describe("EngineAgent × ThinkingEscalator (prepareNextTurn seam)", () => {
       thinkingEscalator: new ThinkingEscalator({ capability: GENERIC }),
     });
     expect(reasoning).toEqual(["low", "low", "medium"]);
+  });
+
+  it("escalates a tierMap model that starts on the medium tier (pi high) to the top", async () => {
+    // GLM-5.3 sends tier medium as pi "high": the tier comes from the model's
+    // tierMap, so the run still has a tier to escalate to.
+    const reasoning = await runEscalation({
+      thinkingEscalator: new ThinkingEscalator({ capability: ZAI_GLM53 }),
+      thinkingLevel: "high",
+    });
+    expect(reasoning).toEqual(["high", "high", "max"]);
   });
 
   it("keeps the reasoning level unchanged without an escalator (flag-off)", async () => {

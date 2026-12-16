@@ -91,7 +91,8 @@ function resolveGlm5ForwardCompatModel(
 // request the agent loop builds for a zai model carries no effort, so each level
 // used to run at the provider's default. "high" and "adaptive" are left out on
 // purpose: a request at those levels goes out as built, and the provider keeps
-// picking the effort.
+// picking the effort. The level is read off each call, not off the run: the
+// loop can move a later step to another level in-run.
 const GLM53_EFFORT_BY_LEVEL = {
   off: "low",
   minimal: "low",
@@ -100,7 +101,11 @@ const GLM53_EFFORT_BY_LEVEL = {
   xhigh: "max",
 } as const;
 
-type Glm53EffortLevel = keyof typeof GLM53_EFFORT_BY_LEVEL;
+/** The reasoning level one model call asks for (`options.reasoning`). */
+type ZaiCallReasoning = NonNullable<Parameters<StreamFn>[2]>["reasoning"];
+
+/** A run's thinking level, or the reasoning level a single call asks for. */
+type ZaiCallThinkingLevel = ProviderWrapStreamFnContext["thinkingLevel"] | ZaiCallReasoning;
 
 function isAlwaysThinkingModel(model: { id: string }): boolean {
   if (resolveZaiDeclaredThinkingLevelMap(model.id)?.off !== undefined) {
@@ -110,15 +115,25 @@ function isAlwaysThinkingModel(model: { id: string }): boolean {
   return modelId === "glm-5.3" || modelId.startsWith("glm-5.3-");
 }
 
-function isGlm53EffortLevel(
-  thinkingLevel: ProviderWrapStreamFnContext["thinkingLevel"],
-): thinkingLevel is Glm53EffortLevel {
-  return (
-    thinkingLevel === "minimal" ||
-    thinkingLevel === "low" ||
-    thinkingLevel === "medium" ||
-    thinkingLevel === "xhigh"
-  );
+/**
+ * The effort a call asks for by its level on a model that always thinks: the
+ * map's levels, plus pi's other name for the top one ("max", which the loop
+ * sends for a step escalated to the top tier). "high" is left out here as in
+ * the map — the provider keeps picking that effort.
+ */
+function resolveGlm53CallEffort(level: ZaiCallThinkingLevel): string | undefined {
+  switch (level) {
+    case "minimal":
+    case "low":
+      return "low";
+    case "medium":
+      return "high";
+    case "xhigh":
+    case "max":
+      return "max";
+    default:
+      return undefined;
+  }
 }
 
 // pi-ai's bundled catalog carries a level map for the models it lists: `null`
@@ -168,13 +183,32 @@ function shouldPreserveZaiThinking(extraParams?: Record<string, unknown>): boole
   return isTrueParam(extraParams?.preserveThinking) || isTrueParam(extraParams?.preserve_thinking);
 }
 
-function isDisabledThinkingLevel(thinkingLevel: ProviderWrapStreamFnContext["thinkingLevel"]) {
+function isDisabledThinkingLevel(thinkingLevel: ZaiCallThinkingLevel) {
   return thinkingLevel === "off";
+}
+
+/**
+ * The level a call is answered at: the run's, except for a call that asks for
+ * another reasoning level. In-run escalation moves a later step to a level
+ * above the run's (docs/auto-thinking-levels.md), and a wrapper built once for
+ * the run would answer that step at the run's effort. "adaptive" runs at
+ * "medium" and an unset level at "off", so those calls are the run's own.
+ */
+function resolveZaiCallThinkingLevel(
+  runLevel: ProviderWrapStreamFnContext["thinkingLevel"],
+  reasoning: ZaiCallReasoning,
+): ZaiCallThinkingLevel {
+  const runCallLevel = runLevel === "adaptive" ? "medium" : (runLevel ?? "off");
+  return reasoning !== undefined && reasoning !== runCallLevel ? reasoning : runLevel;
 }
 
 function createZaiPayloadPatchStreamWrapper(
   baseStreamFn: StreamFn | undefined,
-  patchFn: (params: { payload: Record<string, unknown>; model: Parameters<StreamFn>[0] }) => void,
+  patchFn: (params: {
+    payload: Record<string, unknown>;
+    model: Parameters<StreamFn>[0];
+    reasoning: ZaiCallReasoning;
+  }) => void,
 ): StreamFn {
   if (!baseStreamFn) {
     throw new Error("zai stream: base stream fn not provided");
@@ -185,7 +219,11 @@ function createZaiPayloadPatchStreamWrapper(
       ...options,
       onPayload: (payload) => {
         if (payload && typeof payload === "object") {
-          patchFn({ payload: payload as Record<string, unknown>, model });
+          patchFn({
+            payload: payload as Record<string, unknown>,
+            model,
+            reasoning: options?.reasoning,
+          });
         }
         return originalOnPayload?.(payload, model);
       },
@@ -208,21 +246,17 @@ function wrapZaiStreamFn(ctx: ProviderWrapStreamFnContext) {
   const preserveThinking = shouldPreserveZaiThinking(ctx.extraParams);
   const thinkingLevel = ctx.thinkingLevel;
 
-  // "high", "adaptive" and an unset level are sent exactly as built.
-  if (
-    !isDisabledThinkingLevel(thinkingLevel) &&
-    !isGlm53EffortLevel(thinkingLevel) &&
-    !preserveThinking
-  ) {
-    return streamFn;
-  }
-
-  streamFn = createZaiPayloadPatchStreamWrapper(streamFn, ({ payload, model }) => {
+  // Every run is wrapped: the loop can move a later step to another level
+  // in-run, in any run. "high", "adaptive" and an unset level are still sent
+  // exactly as built, so a call at the run's own level is not touched.
+  streamFn = createZaiPayloadPatchStreamWrapper(streamFn, ({ payload, model, reasoning }) => {
     if (model.api !== "openai-completions" || model.provider !== PROVIDER_ID) {
       return;
     }
 
-    if (isDisabledThinkingLevel(thinkingLevel)) {
+    const callLevel = resolveZaiCallThinkingLevel(thinkingLevel, reasoning);
+
+    if (isDisabledThinkingLevel(callLevel)) {
       const offEffort = model.thinkingLevelMap?.off;
       if (typeof offEffort === "string") {
         // The model always thinks and rejects "disabled": run it at its lowest effort.
@@ -234,10 +268,13 @@ function wrapZaiStreamFn(ctx: ProviderWrapStreamFnContext) {
       return;
     }
 
-    if (isGlm53EffortLevel(thinkingLevel) && isAlwaysThinkingModel(model)) {
-      // The model always thinks: the level names how hard.
-      delete payload.thinking;
-      payload.reasoning_effort = GLM53_EFFORT_BY_LEVEL[thinkingLevel];
+    if (isAlwaysThinkingModel(model)) {
+      const effort = resolveGlm53CallEffort(callLevel);
+      if (effort !== undefined) {
+        // The model always thinks: the level names how hard.
+        delete payload.thinking;
+        payload.reasoning_effort = effort;
+      }
     }
 
     if (preserveThinking) {
