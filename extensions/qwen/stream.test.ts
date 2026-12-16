@@ -97,6 +97,63 @@ describe.skipIf(process.env.CI)("createQwenThinkingWrapper", () => {
     expect(capturePayload({ model: { reasoning: false } })).toStrictEqual({});
     expect(capturePayload({ model: { api: "openai-responses" as never } })).toStrictEqual({});
   });
+
+  it("writes the declared reasoning effort for the call level", () => {
+    const payload = capturePayload({
+      reasoning: "medium",
+      model: { thinkingLevelMap: { low: "low", medium: "medium", high: "high", xhigh: "xhigh" } },
+    });
+
+    expect(payload).toEqual({ enable_thinking: true, reasoning_effort: "medium" });
+  });
+
+  it("writes the mapped wire value instead of the level name", () => {
+    const payload = capturePayload({
+      model: { thinkingLevelMap: { low: "low", medium: "high", high: "xhigh" } },
+    });
+
+    expect(payload).toEqual({ enable_thinking: true, reasoning_effort: "xhigh" });
+  });
+
+  it("prefers the per-call reasoning level over the run level", () => {
+    const payload = capturePayload({
+      thinkingLevel: "low",
+      reasoning: "xhigh",
+      model: { thinkingLevelMap: { low: "low", medium: "medium", high: "high", xhigh: "xhigh" } },
+    });
+
+    expect(payload).toEqual({ enable_thinking: true, reasoning_effort: "xhigh" });
+  });
+
+  it("does not send reasoning_effort for models without a declared map", () => {
+    const payload = capturePayload({
+      reasoning: "medium",
+      initialPayload: { reasoning_effort: "high", thinking_budget: 4096 },
+    });
+
+    expect(payload).toEqual({ enable_thinking: true, thinking_budget: 4096 });
+  });
+
+  it("never sends reasoning_effort together with thinking_budget", () => {
+    const payload = capturePayload({
+      model: { thinkingLevelMap: { low: "low", medium: "medium", high: "high" } },
+      initialPayload: { thinking_budget: 8192 },
+    });
+
+    expect(payload).toEqual({ enable_thinking: true, reasoning_effort: "high" });
+  });
+
+  it("keeps the chat-template models free of reasoning_effort", () => {
+    const payload = capturePayload({
+      thinkingFormat: "qwen-chat-template",
+      model: { thinkingLevelMap: { low: "low", medium: "medium", high: "high" } },
+      initialPayload: { reasoning_effort: "high" },
+    });
+
+    expect(payload).toEqual({
+      chat_template_kwargs: { enable_thinking: true, preserve_thinking: true },
+    });
+  });
 });
 
 describe("wrapQwenProviderStream", () => {
