@@ -17,6 +17,19 @@ export type ModelSelectedContext = {
   thinkLevel: string | undefined;
 };
 
+/**
+ * Context passed to onRunMeta once the agent run is over, before its final
+ * reply is delivered.
+ */
+export type RunMetaContext = {
+  /**
+   * The thinking level the model's final answer was produced at (user-facing
+   * spelling): the level the run started with, with any in-run escalation
+   * applied. Undefined when the run made no model call.
+   */
+  thinkLevelFinal?: string;
+};
+
 export type TypingPolicy =
   | "auto"
   | "user_message"
@@ -137,6 +150,10 @@ export type GetReplyOptions = {
   /** Called when the actual model is selected (including after fallback).
    * Use this to get model/provider/thinkLevel for responsePrefix template interpolation. */
   onModelSelected?: (ctx: ModelSelectedContext) => void;
+  /** Called when the agent run is over, before the final reply is delivered.
+   * Carries what only the finished run knows, such as the thinking level the
+   * final answer was produced at. */
+  onRunMeta?: (ctx: RunMetaContext) => void;
   disableBlockStreaming?: boolean;
   /** Timeout for block reply delivery (ms). */
   blockReplyTimeoutMs?: number;

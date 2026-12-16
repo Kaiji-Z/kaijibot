@@ -86,6 +86,11 @@ export async function persistSessionUsageUpdate(params: {
   promptTokens?: number;
   usageIsContextSnapshot?: boolean;
   systemPromptReport?: SessionSystemPromptReport;
+  /**
+   * The thinking level the run's final answer was produced at (user-facing
+   * spelling). Stored on the session entry for `/status`.
+   */
+  lastReplyThinking?: string;
   cliSessionId?: string;
   cliSessionBinding?: import("../../config/sessions.js").CliSessionBinding;
   logLabel?: string;
@@ -158,6 +163,7 @@ export async function persistSessionUsageUpdate(params: {
           // context utilization is stale/unknown.
           patch.totalTokens = totalTokens;
           patch.totalTokensFresh = typeof totalTokens === "number";
+          setLastReplyThinking(patch, params.lastReplyThinking);
           return applyCliSessionIdToSessionPatch(params, entry, patch);
         },
       });
@@ -167,7 +173,7 @@ export async function persistSessionUsageUpdate(params: {
     return;
   }
 
-  if (params.modelUsed || params.contextTokensUsed) {
+  if (params.modelUsed || params.contextTokensUsed || params.lastReplyThinking !== undefined) {
     try {
       await updateSessionStoreEntry({
         storePath,
@@ -180,11 +186,18 @@ export async function persistSessionUsageUpdate(params: {
             systemPromptReport: params.systemPromptReport ?? entry.systemPromptReport,
             updatedAt: Date.now(),
           };
+          setLastReplyThinking(patch, params.lastReplyThinking);
           return applyCliSessionIdToSessionPatch(params, entry, patch);
         },
       });
     } catch (err) {
       logVerbose(`failed to persist ${label}model/context update: ${String(err)}`);
     }
+  }
+}
+
+function setLastReplyThinking(patch: Partial<SessionEntry>, level: string | undefined): void {
+  if (level !== undefined) {
+    patch.lastReplyThinking = level;
   }
 }

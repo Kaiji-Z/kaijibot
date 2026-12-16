@@ -685,12 +685,16 @@ export function buildStatusMessage(args: StatusArgs): string {
     provider: activeProvider,
     model: activeModel,
   });
+  const lastReplyThinking = args.sessionEntry?.lastReplyThinking;
   const optionParts = [
     `Runtime: ${runtime.label}`,
     // Auto thinking shows the tier the last routed turn landed on.
     thinkLevel === "auto"
       ? `Think: auto → ${args.sessionEntry?.autoRouteTier ?? "pending"}`
       : `Think: ${thinkLevel}`,
+    // The level the last reply was produced at. The Think part above is the
+    // session's setting; the two differ after an in-run escalation.
+    lastReplyThinking ? `Last reply think: ${lastReplyThinking}` : null,
     fastMode ? "Fast: on" : null,
     textVerbosity ? `Text: ${textVerbosity}` : null,
     verboseLabel,

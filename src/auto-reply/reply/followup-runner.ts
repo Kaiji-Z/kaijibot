@@ -315,6 +315,7 @@ export function createFollowupRunner(params: {
           providerUsed,
           contextTokensUsed,
           systemPromptReport: runResult.meta?.systemPromptReport,
+          lastReplyThinking: runResult.meta?.agentMeta?.thinkLevelFinal,
           cliSessionBinding: runResult.meta?.agentMeta?.cliSessionBinding,
           usageIsContextSnapshot: isCliProvider(providerUsed, runtimeConfig),
           logLabel: "followup",

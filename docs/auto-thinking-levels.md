@@ -159,7 +159,7 @@
 
 **各 provider 现状（代码证据）：**
 
-- **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:129-143,455-456`）。`wrapZaiStreamFn`（`index.ts:175-249`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:465-466；这个钩子不在回复链的默认档解析路径上，见 §3.4）。131072 maxTokens 钳制防 400 code 1210（:150-157）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
+- **zai**（extensions/zai）：manifest 为 glm-5.3 / glm-5.3-flash / glm-5.3-flashx 声明 `thinkingLevelMap {off:"low", minimal:"low", low:"low", medium:"high", xhigh:"max"}`（`kaijibot.plugin.json`；`high`/`max` 键缺省＝原样透传）；`reconcileThinkingLevelMap` 经 `normalizeResolvedModel` 钩子把该 map 重放到每个已解析模型上（`extensions/zai/index.ts:144-158,492`）。`wrapZaiStreamFn`（`index.ts:197-286`）在线上写 `thinking:{type:"enabled",clear_thinking:false}` + `reasoning_effort`，级别取自**单次调用**而不是整轮的起始级别（2026-12-16 起，见 §6.2）；`off` 在强制思考模型上删 `thinking` 并置 `reasoning_effort:low`。默认档 hook：`resolveDefaultThinkingLevel → "high"`（:502-503；这个钩子不在回复链的默认档解析路径上，见 §3.4）。131072 maxTokens 钳制防 400 code 1210（:165-172）。**实测**：glm-5.3 系拒绝 `thinking:{type:"disabled"}`（400/1210，2026-11-28 修复 `8db7d667a9`）。
 - **anthropic**：`resolveDefaultThinkingLevel → "adaptive"`（现代 4.6 模型，`extensions/anthropic/register.runtime.ts:480-483`）；pi-ai 把 adaptive→medium（`src/agents/pi-embedded-runner/utils.ts:4-19 mapThinkingLevel`），Anthropic 端以 budget 语义写 `thinking:{type:"enabled",budget_tokens}`。
 - **openai / openai-codex / github-copilot**：`supportsXHighThinking` 按模型 ID 白名单（`extensions/openai/openai-provider.ts:245` 等）；线上 `reasoning_effort` 由 pi-ai openai 格式翻译，off→`thinkingLevelMap.off` 字符串（若支持）；**部分 GPT 模型收到不支持档 → HTTP 400**（§2.1 官方文档）。`src/agents/openai-reasoning-effort.ts` 存有按 GPT 模型的支持档表。
 - **openrouter**：`supportsXHighThinking(modelId)`（`extensions/openrouter/index.ts:147`）；`reasoning:{effort}` 透传。
@@ -234,3 +234,14 @@
   - `chat.history` 不看 `agents.list[].thinkingDefault`（既有行为）。
   - 控制面板的 `Default (auto → <tier>)` 与会话表的 `default (auto → <tier>)` 里，tier 来自 `sessionEntry.autoRouteTier`（最近一次按 auto 路由的用户回合，只读）；auto 部分仍是按“未配置”推断的，不反映 `agents.defaults.thinkingDefault` 等配置里的默认档。
   - 显式配置 Claude 4.6 时仍按既有规则默认 `adaptive`，不走路由器。
+
+### 6.2 最终档位：模型实际回答所用的级别（2026-12-16）
+
+- **定义**：一次运行里，产生最终回答的那次模型调用所请求的思考级别（`agentMeta.thinkLevelFinal`，按用户写法，`max` 记作 `xhigh`）。它等于本轮起始级别，除非运行中发生过升档（M4）或逐步降档（`agents.defaults.loop.routineStepsLowEffort`，默认关）。它不是路由档位（低/中/高），也不等于 `/think` 或路由给出的起始值。
+- **在哪里看**：
+  - 飞书卡片脚注 `Agent: … | Model: … | Provider: … | Think: <级别>`。流式过程中是起始级别；卡片收尾时如果运行中升过档，显示 `Think: <起始>→<最终>`。纯文本回复没有脚注。
+  - `/status` 的 `Last reply think: <级别>`（会话条目 `lastReplyThinking`），纯文本回复也能查到。
+- **M4 升档在此之前从未生效**，三处缺陷已修：运行没有把“本轮级别来自 auto 路由”传给执行层，升档器从未被创建；升档器用 pi 级别名反推档位，在 GLM-5.3 上把中档（级别 `high`）当成顶档；zai 的请求包装器按整轮起始级别写 effort，把升档后的那一步写回原 effort。现在只有 auto 路由的回合会升档，显式 `/think` 的级别不会被抬高。
+- **GLM-5.3 上的线上 effort**：级别 `low` → `reasoning_effort: low`；`medium` → `high`；`xhigh` → `max`；级别 `high` 不写 effort（zai 插件有意交给 provider 决定，`GLM53_EFFORT_BY_LEVEL` 不含 `high`），官方文档写明的默认值是 `max`。所以路由的中档（级别 `high`）发出去的是 provider 的默认档，只有低档确定与它不同。
+- **线上观测**（glm-5.3-flash，coding 端点，同一道数论题，按插件写出的请求体直接调 API；每档 8 次 = 2 次 + 6 轮交错采样，2026-12-16）：推理 token（`usage.completion_tokens_details.reasoning_tokens`）的中位数——`low` 0.7K、`max` 3.3K、不传 5.8K、`high` 6.1K。`low` 的 8 次全部低于 1K；其余三档单次落在 1.0K–8.2K（3 次顶到 8192 的输出上限，计的是下界），同一档两次调用最多相差 8 倍。交错的 6 轮里，显式 `max` 有 5 轮少于 `high`、5 轮少于不传（4 轮两者都少）。也就是说，在这个模型上推理 token 并没有按 `high < max` 递增，不传 effort 的表现接近显式 `high`，而不是文档所说的默认值 `max`（原因未查）；路由的中档（不传）用掉的思考量不低于高档（`max`）。结论只到「`low` 明显不同，其余三档不是递增关系」：只测了一个提示词、一个模型，回答质量没有评测，glm-5.3 本体没有测。
+- **未覆盖**：deepinfra / qwen / deepseek / openrouter / ollama 的流包装器同样在创建时读取整轮级别；它们是否会把升档后的级别改写回去没有逐个核对。这些 provider 上卡片显示的仍是引擎请求的级别。

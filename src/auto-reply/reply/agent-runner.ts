@@ -444,6 +444,12 @@ export async function runReplyAgent(params: {
     }
 
     const payloadArray = runResult.payloads ?? [];
+    // Known only now that the run is over, and wanted before the final reply
+    // goes out: a channel may print it on that reply.
+    const thinkLevelFinal = runResult.meta?.agentMeta?.thinkLevelFinal;
+    if (thinkLevelFinal !== undefined) {
+      opts?.onRunMeta?.({ thinkLevelFinal });
+    }
 
     if (blockReplyPipeline) {
       await blockReplyPipeline.flush({ force: true });
@@ -521,6 +527,7 @@ export async function runReplyAgent(params: {
       providerUsed,
       contextTokensUsed,
       systemPromptReport: runResult.meta?.systemPromptReport,
+      lastReplyThinking: thinkLevelFinal,
       cliSessionId,
       cliSessionBinding,
       usageIsContextSnapshot: isCliProvider(providerUsed, cfg),

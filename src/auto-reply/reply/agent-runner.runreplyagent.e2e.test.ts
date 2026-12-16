@@ -1118,4 +1118,38 @@ describe("runReplyAgent typing (heartbeat)", () => {
   });
 });
 
+describe("runReplyAgent run meta", () => {
+  it("reports the level the final answer was produced at and stores it on the session", async () => {
+    const accounting = await import("./session-run-accounting.js");
+    const persistSpy = vi.spyOn(accounting, "persistRunSessionUsage");
+    state.runEmbeddedPiAgentMock.mockResolvedValueOnce({
+      payloads: [{ text: "final" }],
+      meta: { agentMeta: { usage: { input: 1, output: 1 }, thinkLevelFinal: "xhigh" } },
+    });
+    const onRunMeta = vi.fn();
+
+    try {
+      const { run } = createMinimalRun({ opts: { isHeartbeat: false, onRunMeta } });
+      await run();
+
+      expect(onRunMeta).toHaveBeenCalledExactlyOnceWith({ thinkLevelFinal: "xhigh" });
+      expect(persistSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ lastReplyThinking: "xhigh" }),
+      );
+    } finally {
+      persistSpy.mockRestore();
+    }
+  });
+
+  it("reports nothing when the run made no model call", async () => {
+    state.runEmbeddedPiAgentMock.mockResolvedValueOnce({ payloads: [], meta: {} });
+    const onRunMeta = vi.fn();
+
+    const { run } = createMinimalRun({ opts: { isHeartbeat: false, onRunMeta } });
+    await run();
+
+    expect(onRunMeta).not.toHaveBeenCalled();
+  });
+});
+
 import type { ReplyPayload } from "../types.js";

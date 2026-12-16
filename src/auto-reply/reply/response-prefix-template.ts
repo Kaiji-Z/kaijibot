@@ -16,6 +16,12 @@ export type ResponsePrefixContext = {
   provider?: string;
   /** Current thinking level (e.g., "high", "low", "off") */
   thinkingLevel?: string;
+  /**
+   * The thinking level the run's final answer was produced at. Written when
+   * the run ends; unlike the fields above it is not known while a reply
+   * streams.
+   */
+  thinkLevelFinal?: string;
   /** Agent identity name */
   identityName?: string;
 };

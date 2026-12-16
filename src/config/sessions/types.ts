@@ -175,6 +175,12 @@ export type SessionEntry = {
     reason: string;
     at: number;
   };
+  /**
+   * The thinking level the session's last reply was produced at (user-facing
+   * spelling) — the level the run started with plus any in-run escalation.
+   * Shown by `/status`. Optional: written once a reply has been produced.
+   */
+  lastReplyThinking?: string;
   fastMode?: boolean;
   verboseLevel?: string;
   reasoningLevel?: string;

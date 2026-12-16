@@ -95,11 +95,33 @@ function fingerprintReplyText(text: string): string {
   return createHash("sha1").update(normalizeReplyTextForMatch(text)).digest("hex").slice(0, 10);
 }
 
+/**
+ * The `Think` segment of a card note: the level the run started at while it
+ * streams, and once the run is over the level the answer was produced at —
+ * `start→final` when the run moved (in-run escalation), else just the level.
+ */
+function resolveThinkNote(prefixCtx: {
+  thinkingLevel?: string;
+  thinkLevelFinal?: string;
+}): string | undefined {
+  const start = prefixCtx.thinkingLevel;
+  const final = prefixCtx.thinkLevelFinal;
+  if (final === undefined) {
+    return start;
+  }
+  return start === undefined || start === final ? final : `${start}→${final}`;
+}
+
 /** Build a card note footer from agent identity and model context. */
 function resolveCardNote(
   agentId: string,
   identity: OutboundIdentity | undefined,
-  prefixCtx: { model?: string; provider?: string },
+  prefixCtx: {
+    model?: string;
+    provider?: string;
+    thinkingLevel?: string;
+    thinkLevelFinal?: string;
+  },
 ): string {
   const name = identity?.name?.trim() || agentId;
   const parts: string[] = [`Agent: ${name}`];
@@ -108,6 +130,10 @@ function resolveCardNote(
   }
   if (prefixCtx.provider) {
     parts.push(`Provider: ${prefixCtx.provider}`);
+  }
+  const think = resolveThinkNote(prefixCtx);
+  if (think) {
+    parts.push(`Think: ${think}`);
   }
   return parts.join(" | ");
 }
@@ -731,6 +757,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
     replyOptions: {
       ...replyOptions,
       onModelSelected: prefixContext.onModelSelected,
+      onRunMeta: prefixContext.onRunMeta,
       disableBlockStreaming: true,
       onItemEvent: progressEnabled
         ? (item: ProgressItemEvent) => handleProgressItem(item)

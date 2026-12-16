@@ -123,6 +123,36 @@ describe("buildStatusMessage", () => {
     expect(normalized).toContain("Reasoning: on");
   });
 
+  it("shows the level the last reply was produced at when the session stores one", () => {
+    const text = buildStatusMessage({
+      agent: { model: "zai/glm-5.3-flash" },
+      sessionEntry: {
+        sessionId: "abc",
+        updatedAt: 0,
+        autoRouteTier: "medium",
+        lastReplyThinking: "xhigh",
+      },
+      sessionKey: "agent:main:main",
+      resolvedThink: "auto",
+      queue: { mode: "collect", depth: 0 },
+    });
+    const normalized = normalizeTestText(text);
+
+    expect(normalized).toContain("Think: auto → medium");
+    expect(normalized).toContain("Last reply think: xhigh");
+  });
+
+  it("prints no last-reply level before the session has one", () => {
+    const text = buildStatusMessage({
+      agent: { model: "zai/glm-5.3-flash" },
+      sessionEntry: { sessionId: "abc", updatedAt: 0, thinkingLevel: "high" },
+      sessionKey: "agent:main:main",
+      queue: { mode: "collect", depth: 0 },
+    });
+
+    expect(normalizeTestText(text)).not.toContain("Last reply think");
+  });
+
   it("shows fast mode when enabled", () => {
     const text = buildStatusMessage({
       agent: {

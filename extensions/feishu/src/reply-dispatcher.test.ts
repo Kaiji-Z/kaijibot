@@ -476,6 +476,95 @@ describe("createFeishuReplyDispatcher streaming behavior", () => {
 
     expect(sendMessageFeishuMock).toHaveBeenCalledTimes(1);
   });
+
+  it("prints the run's thinking level on the streaming card note", async () => {
+    const { result, options } = createDispatcherHarness({ allowReasoningPreview: true });
+
+    result.replyOptions.onModelSelected({
+      provider: "zai",
+      model: "glm-5.3-flash",
+      thinkLevel: "xhigh",
+    });
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+
+    expect(streamingInstances).toHaveLength(1);
+    expect(streamingInstances[0].start).toHaveBeenCalledWith(
+      "oc_chat",
+      "chat_id",
+      expect.objectContaining({ note: expect.stringMatching(/\| Provider: zai \| Think: xhigh$/) }),
+    );
+  });
+
+  it("prints start→final once the run moved the level (in-run escalation)", async () => {
+    const { result, options } = createDispatcherHarness({ allowReasoningPreview: true });
+
+    result.replyOptions.onModelSelected({
+      provider: "zai",
+      model: "glm-5.3-flash",
+      thinkLevel: "high",
+    });
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "这是升级之后才给出的完整回答正文。" });
+    result.replyOptions.onReasoningEnd?.();
+    // The run reports its final level before the final reply is delivered.
+    result.replyOptions.onRunMeta({ thinkLevelFinal: "xhigh" });
+    await options.deliver({ text: "这是升级之后才给出的完整回答正文。" }, { kind: "final" });
+
+    expect(streamingInstances).toHaveLength(1);
+    expect(streamingInstances[0].close).toHaveBeenCalledWith(
+      expect.stringContaining("这是升级之后才给出的完整回答正文。"),
+      expect.objectContaining({ note: expect.stringMatching(/\| Think: high→xhigh$/) }),
+    );
+  });
+
+  it("prints a single level when the run did not move it", async () => {
+    const { result, options } = createDispatcherHarness({ allowReasoningPreview: true });
+
+    result.replyOptions.onModelSelected({
+      provider: "zai",
+      model: "glm-5.3-flash",
+      thinkLevel: "low",
+    });
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "这一轮没有升级档位，回答正文完整。" });
+    result.replyOptions.onReasoningEnd?.();
+    result.replyOptions.onRunMeta({ thinkLevelFinal: "low" });
+    await options.deliver({ text: "这一轮没有升级档位，回答正文完整。" }, { kind: "final" });
+
+    expect(streamingInstances[0].close).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ note: expect.stringMatching(/\| Think: low$/) }),
+    );
+  });
+
+  it("forgets the previous run's final level when the next run selects a model", async () => {
+    const { result, options } = createDispatcherHarness({ allowReasoningPreview: true });
+
+    result.replyOptions.onModelSelected({
+      provider: "zai",
+      model: "glm-5.3-flash",
+      thinkLevel: "high",
+    });
+    result.replyOptions.onRunMeta({ thinkLevelFinal: "xhigh" });
+
+    result.replyOptions.onModelSelected({
+      provider: "zai",
+      model: "glm-5.3-flash",
+      thinkLevel: "low",
+    });
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+
+    expect(streamingInstances[0].start).toHaveBeenCalledWith(
+      "oc_chat",
+      "chat_id",
+      expect.objectContaining({ note: expect.stringMatching(/\| Think: low$/) }),
+    );
+  });
+
   it("suppresses duplicate final text while still sending media", async () => {
     const options = setupNonStreamingAutoDispatcher();
     await options.deliver({ text: "plain final" }, { kind: "final" });
