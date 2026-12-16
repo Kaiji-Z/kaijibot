@@ -382,6 +382,100 @@ describe("createFeishuReplyDispatcher streaming behavior", () => {
     expect(sendMessageFeishuMock).not.toHaveBeenCalled();
     expect(sendMarkdownCardFeishuMock).not.toHaveBeenCalled();
   });
+
+  it("does not reopen a card for a final payload the closed streaming card already showed", async () => {
+    const runtime = createRuntimeLogger();
+    const { result, options } = createDispatcherHarness({
+      runtime,
+      allowReasoningPreview: true,
+    });
+
+    await options.onReplyStart?.();
+    // The card opens on the reasoning preview; both assistant texts of the run
+    // stream into it before the run ends.
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "我先查一下最新的文档。" });
+    result.replyOptions.onPartialReply?.({ text: "查完了，结论是……完整回答正文。" });
+    result.replyOptions.onReasoningEnd?.();
+
+    // Final payloads arrive in message order; the first one closes the card with
+    // everything that streamed, so the second must not open a second card.
+    await options.deliver({ text: "我先查一下最新的文档。" }, { kind: "final" });
+    await options.deliver({ text: "查完了，结论是……完整回答正文。" }, { kind: "final" });
+
+    expect(streamingInstances).toHaveLength(1);
+    const closeArg = streamingInstances[0].close.mock.calls[0][0] as string;
+    expect(closeArg).toContain("我先查一下最新的文档。");
+    expect(closeArg).toContain("查完了，结论是……完整回答正文。");
+    expect(sendMessageFeishuMock).not.toHaveBeenCalled();
+    expect(sendStructuredCardFeishuMock).not.toHaveBeenCalled();
+
+    const logLines = (runtime as unknown as { log: ReturnType<typeof vi.fn> }).log.mock.calls.map(
+      (call: unknown[]) => String(call[0]),
+    );
+    expect(
+      logLines.some((line) => /route=skipped-shown-in-card len=\d+ fp=[0-9a-f]{10}$/.test(line)),
+    ).toBe(true);
+  });
+
+  it("still opens a new card for a final payload the closed card never showed", async () => {
+    const { result, options } = createDispatcherHarness({
+      runtime: createRuntimeLogger(),
+      allowReasoningPreview: true,
+    });
+
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "我先查一下最新的文档。" });
+    result.replyOptions.onReasoningEnd?.();
+
+    await options.deliver({ text: "我先查一下最新的文档。" }, { kind: "final" });
+    await options.deliver({ text: "```ts\nconsole.log('never streamed')\n```" }, { kind: "final" });
+
+    expect(streamingInstances).toHaveLength(2);
+    expect(streamingInstances[1].close).toHaveBeenCalledWith(
+      "```ts\nconsole.log('never streamed')\n```",
+      { note: "Agent: agent" },
+    );
+  });
+
+  it("keeps delivering a short final payload that the card text merely contains", async () => {
+    const { result, options } = createDispatcherHarness({
+      runtime: createRuntimeLogger(),
+      allowReasoningPreview: true,
+    });
+
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "这个回答很长，里面恰好包含好的两个字。" });
+    result.replyOptions.onReasoningEnd?.();
+
+    await options.deliver({ text: "这个回答很长，里面恰好包含好的两个字。" }, { kind: "final" });
+    await options.deliver({ text: "好的" }, { kind: "final" });
+
+    expect(sendMessageFeishuMock).toHaveBeenCalledTimes(1);
+    expect(sendMessageFeishuMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "好的" }),
+    );
+  });
+
+  it("forgets the shown card text when the next reply starts", async () => {
+    const { result, options } = createDispatcherHarness({
+      runtime: createRuntimeLogger(),
+      allowReasoningPreview: true,
+    });
+
+    await options.onReplyStart?.();
+    result.replyOptions.onReasoningStream?.({ text: "Reasoning:\n_thinking_" });
+    result.replyOptions.onPartialReply?.({ text: "上一轮回复的完整正文内容。" });
+    result.replyOptions.onReasoningEnd?.();
+    await options.deliver({ text: "上一轮回复的完整正文内容。" }, { kind: "final" });
+
+    await options.onReplyStart?.();
+    await options.deliver({ text: "上一轮回复的完整正文内容。" }, { kind: "final" });
+
+    expect(sendMessageFeishuMock).toHaveBeenCalledTimes(1);
+  });
   it("suppresses duplicate final text while still sending media", async () => {
     const options = setupNonStreamingAutoDispatcher();
     await options.deliver({ text: "plain final" }, { kind: "final" });

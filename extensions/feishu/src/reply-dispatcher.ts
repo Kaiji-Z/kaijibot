@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { logTypingFailure } from "kaijibot/plugin-sdk/channel-feedback";
 import { createChannelReplyPipeline } from "kaijibot/plugin-sdk/channel-reply-pipeline";
 import {
@@ -62,6 +63,36 @@ function resolveCardHeader(
     title: emoji ? `${emoji} ${name}` : name,
     template: identity?.theme ?? "blue",
   };
+}
+
+/** Lowercase, emoji-free, whitespace-collapsed form used to compare reply texts. */
+function normalizeReplyTextForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\p{Emoji_Presentation}|\p{Extended_Pictographic}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Shortest text that may count as "already shown" by containment; anything shorter
+ *  must equal the whole card text, so a brief "好的" is never swallowed. */
+const MIN_SHOWN_TEXT_LENGTH = 10;
+
+function isTextShownInCard(text: string, shownCardText: string): boolean {
+  if (!shownCardText) {
+    return false;
+  }
+  const needle = normalizeReplyTextForMatch(text);
+  if (!needle) {
+    return false;
+  }
+  const shown = normalizeReplyTextForMatch(shownCardText);
+  return needle.length < MIN_SHOWN_TEXT_LENGTH ? needle === shown : shown.includes(needle);
+}
+
+/** Short stable fingerprint of a reply text, to trace one content across deliveries. */
+function fingerprintReplyText(text: string): string {
+  return createHash("sha1").update(normalizeReplyTextForMatch(text)).digest("hex").slice(0, 10);
 }
 
 /** Build a card note footer from agent identity and model context. */
@@ -225,6 +256,8 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
   let lastPartial = "";
   let reasoningText = "";
   const deliveredFinalTexts = new Set<string>();
+  /** Answer text the streaming cards of the current reply have shown when they closed. */
+  let shownCardText = "";
   let partialUpdateQueue: Promise<void> = Promise.resolve();
   let streamingStartPromise: Promise<void> | null = null;
   type StreamTextUpdateMode = "snapshot" | "delta";
@@ -438,6 +471,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
     }
     await partialUpdateQueue;
     let closeError: unknown = null;
+    let closedAnswerText = "";
     if (streaming?.isActive()) {
       let text = buildCombinedStreamText(reasoningText, streamText);
       // Progress card with no streamed text (silent reply / media-only):
@@ -453,6 +487,8 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
       const finalNote = resolveCardNote(agentId, identity, prefixContext.prefixContext);
       try {
         await streaming.close(text, { note: finalNote, replaceFinal: progressActive || undefined });
+        // The card reached its final state with this answer on screen.
+        closedAnswerText = streamText;
       } catch (error) {
         closeError = error;
         if (options?.reportFailure !== false) {
@@ -461,6 +497,9 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
           );
         }
       }
+    }
+    if (closedAnswerText) {
+      shownCardText = shownCardText ? `${shownCardText}\n${closedAnswerText}` : closedAnswerText;
     }
     stopProgressTicker();
     streaming = null;
@@ -512,6 +551,25 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
     });
   };
 
+  /** One line per outbound reply delivery, so a message that shows up twice can be
+   *  traced to the route that produced each copy. `fp` identifies the content. */
+  const logDeliveryReply = (
+    kind: string,
+    route:
+      | "card-stream"
+      | "card"
+      | "structured-card"
+      | "text"
+      | "media"
+      | "skipped-duplicate-final"
+      | "skipped-shown-in-card",
+    text: string,
+  ) => {
+    params.runtime.log?.(
+      `feishu[${account.accountId}] reply deliver kind=${kind} route=${route} len=${text.length} fp=${fingerprintReplyText(text)}`,
+    );
+  };
+
   const { dispatcher, replyOptions, markDispatchIdle } =
     core.channel.reply.createReplyDispatcherWithTyping({
       responsePrefix: prefixContext.responsePrefix,
@@ -519,6 +577,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
       humanDelay: core.channel.reply.resolveHumanDelayConfig(cfg, agentId),
       onReplyStart: async () => {
         deliveredFinalTexts.clear();
+        shownCardText = "";
         // Anchor the progress threshold clock at run start.
         progressTracker?.setAnchor(Date.now());
         if (streamingEnabled && renderMode === "card") {
@@ -533,14 +592,29 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
         const hasMedia = reply.hasMedia;
         const skipTextForDuplicateFinal =
           info?.kind === "final" && hasText && deliveredFinalTexts.has(text);
-        const shouldDeliverText = hasText && !skipTextForDuplicateFinal;
+        // A streaming card shows every assistant message of the run while it streams,
+        // so a later final payload whose text the card already displayed must not open
+        // a second card: the reader would see the same answer twice.
+        const skipTextShownInCard =
+          info?.kind === "final" &&
+          hasText &&
+          !streaming?.isActive() &&
+          isTextShownInCard(text, shownCardText);
+        const shouldDeliverText = hasText && !skipTextForDuplicateFinal && !skipTextShownInCard;
+        const kind = info?.kind ?? "final";
 
         if (!shouldDeliverText && !hasMedia) {
+          if (skipTextForDuplicateFinal) {
+            logDeliveryReply(kind, "skipped-duplicate-final", text);
+          } else if (skipTextShownInCard) {
+            logDeliveryReply(kind, "skipped-shown-in-card", text);
+          }
           return;
         }
 
         if (shouldDeliverText) {
           const useCard = renderMode === "card" || (renderMode === "auto" && shouldUseCard(text));
+          const hadActiveCard = streaming?.isActive() === true;
 
           if (info?.kind === "block") {
             // Drop internal block chunks unless we can safely consume them as
@@ -569,6 +643,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
             }
             if (info?.kind === "final") {
               streamText = mergeStreamingText(streamText, text);
+              logDeliveryReply(kind, hadActiveCard ? "card-stream" : "card", text);
               const closeError = await closeStreaming(undefined, { reportFailure: false });
               if (closeError !== null) {
                 // The card never received the final text. Reject so the core
@@ -581,6 +656,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
             // Send media even when streaming handled the text
             if (hasMedia) {
               await sendMediaReplies(payload);
+              logDeliveryReply(kind, "media", reply.mediaUrls.join(","));
             }
             return;
           }
@@ -606,6 +682,7 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
                 });
               },
             });
+            logDeliveryReply(kind, "structured-card", text);
           } else {
             await sendChunkedTextReply({
               text,
@@ -623,11 +700,13 @@ export function createFeishuReplyDispatcher(params: CreateFeishuReplyDispatcherP
                 });
               },
             });
+            logDeliveryReply(kind, "text", text);
           }
         }
 
         if (hasMedia) {
           await sendMediaReplies(payload);
+          logDeliveryReply(kind, "media", reply.mediaUrls.join(","));
         }
       },
       onError: async (error, info) => {
