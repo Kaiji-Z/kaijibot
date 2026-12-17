@@ -1,27 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { resolveLastChannelRaw, resolveLastToRaw } from "./session-delivery.js";
 
+// An external route counts as established only for a channel this build can deliver
+// to, so these cases use the bundled feishu and wechat channels.
+
 describe("inter-session lastRoute preservation (fixes #54441)", () => {
-  it("inter-session message does NOT overwrite established Discord lastChannel", () => {
+  it("inter-session message does NOT overwrite established Feishu lastChannel", () => {
     expect(
       resolveLastChannelRaw({
         originatingChannelRaw: "webchat",
-        persistedLastChannel: "discord",
+        persistedLastChannel: "feishu",
         sessionKey: "agent:samantha:main",
         isInterSession: true,
       }),
-    ).toBe("discord");
+    ).toBe("feishu");
   });
 
-  it("inter-session message does NOT overwrite established Telegram lastChannel", () => {
+  it("inter-session message does NOT overwrite established WeChat lastChannel", () => {
     expect(
       resolveLastChannelRaw({
         originatingChannelRaw: "webchat",
-        persistedLastChannel: "telegram",
-        sessionKey: "agent:main:telegram:direct:123456",
+        persistedLastChannel: "wechat",
+        sessionKey: "agent:main:wechat:direct:wx_123456",
         isInterSession: true,
       }),
-    ).toBe("telegram");
+    ).toBe("wechat");
   });
 
   it("inter-session message does NOT overwrite established external lastTo", () => {
@@ -30,12 +33,12 @@ describe("inter-session lastRoute preservation (fixes #54441)", () => {
         originatingChannelRaw: "webchat",
         originatingToRaw: "session:somekey",
         toRaw: "session:somekey",
-        persistedLastTo: "channel:1234567890",
-        persistedLastChannel: "discord",
+        persistedLastTo: "oc_chat1234567890",
+        persistedLastChannel: "feishu",
         sessionKey: "agent:samantha:main",
         isInterSession: true,
       }),
-    ).toBe("channel:1234567890");
+    ).toBe("oc_chat1234567890");
   });
 
   it("regular Discord user message DOES update lastChannel normally", () => {
@@ -81,11 +84,12 @@ describe("inter-session lastRoute preservation (fixes #54441)", () => {
 describe("session delivery direct-session routing overrides", () => {
   it.each([
     "agent:main:direct:user-1",
-    "agent:main:telegram:direct:123456",
-    "agent:main:telegram:account-a:direct:123456",
-    "agent:main:telegram:dm:123456",
-    "agent:main:telegram:direct:123456:thread:99",
-    "agent:main:telegram:account-a:direct:123456:topic:ops",
+    "agent:main:feishu:direct:ou_123456",
+    "agent:main:feishu:account-a:direct:ou_123456",
+    // feishu does not produce `dm` keys; it stays to cover the generic dm marker.
+    "agent:main:feishu:dm:ou_123456",
+    "agent:main:feishu:direct:ou_123456:topic:om_root99",
+    "agent:main:feishu:account-a:direct:ou_123456:topic:om_ops",
   ])(
     "preserves persisted external route when webchat accesses channel-peer session %s (fixes #47745)",
     (sessionKey) => {
@@ -94,19 +98,19 @@ describe("session delivery direct-session routing overrides", () => {
       expect(
         resolveLastChannelRaw({
           originatingChannelRaw: "webchat",
-          persistedLastChannel: "telegram",
+          persistedLastChannel: "feishu",
           sessionKey,
         }),
-      ).toBe("telegram");
+      ).toBe("feishu");
       expect(
         resolveLastToRaw({
           originatingChannelRaw: "webchat",
           originatingToRaw: "session:dashboard",
-          persistedLastChannel: "telegram",
-          persistedLastTo: "123456",
+          persistedLastChannel: "feishu",
+          persistedLastTo: "ou_123456",
           sessionKey,
         }),
-      ).toBe("123456");
+      ).toBe("ou_123456");
     },
   );
 
@@ -114,25 +118,25 @@ describe("session delivery direct-session routing overrides", () => {
     "agent:main:main:direct",
     "agent:main:cron:job-1:dm",
     "agent:main:subagent:worker:direct:user-1",
-    "agent:main:telegram:channel:direct",
-    "agent:main:telegram:account-a:direct",
-    "agent:main:telegram:direct:123456:cron:job-1",
+    "agent:main:feishu:channel:direct",
+    "agent:main:feishu:account-a:direct",
+    "agent:main:feishu:direct:ou_123456:cron:job-1",
   ])("keeps persisted external routes for malformed direct-like key %s", (sessionKey) => {
     expect(
       resolveLastChannelRaw({
         originatingChannelRaw: "webchat",
-        persistedLastChannel: "telegram",
+        persistedLastChannel: "feishu",
         sessionKey,
       }),
-    ).toBe("telegram");
+    ).toBe("feishu");
     expect(
       resolveLastToRaw({
         originatingChannelRaw: "webchat",
         originatingToRaw: "session:dashboard",
-        persistedLastChannel: "telegram",
-        persistedLastTo: "group:12345",
+        persistedLastChannel: "feishu",
+        persistedLastTo: "oc_chat12345",
         sessionKey,
       }),
-    ).toBe("group:12345");
+    ).toBe("oc_chat12345");
   });
 });

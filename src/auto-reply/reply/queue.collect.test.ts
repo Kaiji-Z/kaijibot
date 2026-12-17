@@ -9,6 +9,9 @@ import {
 
 installQueueRuntimeErrorSilencer();
 
+// Only messages from a channel this build can deliver to share a routing key; any other
+// channel is treated as cross-channel and is never collected. These cases use feishu.
+
 describe("followup queue collect routing", () => {
   it("does not collect when destinations differ", async () => {
     const key = `test-collect-diff-to-${Date.now()}`;
@@ -32,8 +35,8 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "one",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
       }),
       settings,
     );
@@ -41,8 +44,8 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "two",
-        originatingChannel: "slack",
-        originatingTo: "channel:B",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_B",
       }),
       settings,
     );
@@ -72,8 +75,8 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "one",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
       }),
       settings,
     );
@@ -81,8 +84,8 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "two",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
       }),
       settings,
     );
@@ -90,12 +93,12 @@ describe("followup queue collect routing", () => {
     scheduleFollowupDrain(key, runFollowup);
     await done.promise;
     expect(calls[0]?.prompt).toContain("[Queued messages while agent was busy]");
-    expect(calls[0]?.originatingChannel).toBe("slack");
-    expect(calls[0]?.originatingTo).toBe("channel:A");
+    expect(calls[0]?.originatingChannel).toBe("feishu");
+    expect(calls[0]?.originatingTo).toBe("oc_chat_A");
   });
 
-  it("collects Slack messages in same thread and preserves string thread id", async () => {
-    const key = `test-collect-slack-thread-same-${Date.now()}`;
+  it("collects topic messages in same topic and preserves string thread id", async () => {
+    const key = `test-collect-feishu-topic-same-${Date.now()}`;
     const calls: FollowupRun[] = [];
     const done = createDeferred<void>();
     const runFollowup = async (run: FollowupRun) => {
@@ -113,9 +116,9 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "one",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
-        originatingThreadId: "1706000000.000001",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
+        originatingThreadId: "om_topic_000001",
       }),
       settings,
     );
@@ -123,9 +126,9 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "two",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
-        originatingThreadId: "1706000000.000001",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
+        originatingThreadId: "om_topic_000001",
       }),
       settings,
     );
@@ -133,11 +136,11 @@ describe("followup queue collect routing", () => {
     scheduleFollowupDrain(key, runFollowup);
     await done.promise;
     expect(calls[0]?.prompt).toContain("[Queued messages while agent was busy]");
-    expect(calls[0]?.originatingThreadId).toBe("1706000000.000001");
+    expect(calls[0]?.originatingThreadId).toBe("om_topic_000001");
   });
 
-  it("does not collect Slack messages when thread ids differ", async () => {
-    const key = `test-collect-slack-thread-diff-${Date.now()}`;
+  it("does not collect topic messages when thread ids differ", async () => {
+    const key = `test-collect-feishu-topic-diff-${Date.now()}`;
     const calls: FollowupRun[] = [];
     const done = createDeferred<void>();
     const expectedCalls = 2;
@@ -158,9 +161,9 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "one",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
-        originatingThreadId: "1706000000.000001",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
+        originatingThreadId: "om_topic_000001",
       }),
       settings,
     );
@@ -168,9 +171,9 @@ describe("followup queue collect routing", () => {
       key,
       createRun({
         prompt: "two",
-        originatingChannel: "slack",
-        originatingTo: "channel:A",
-        originatingThreadId: "1706000000.000002",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat_A",
+        originatingThreadId: "om_topic_000002",
       }),
       settings,
     );
@@ -179,8 +182,8 @@ describe("followup queue collect routing", () => {
     await done.promise;
     expect(calls[0]?.prompt).toBe("one");
     expect(calls[1]?.prompt).toBe("two");
-    expect(calls[0]?.originatingThreadId).toBe("1706000000.000001");
-    expect(calls[1]?.originatingThreadId).toBe("1706000000.000002");
+    expect(calls[0]?.originatingThreadId).toBe("om_topic_000001");
+    expect(calls[1]?.originatingThreadId).toBe("om_topic_000002");
   });
 
   it("retries collect-mode batches without losing queued items", async () => {

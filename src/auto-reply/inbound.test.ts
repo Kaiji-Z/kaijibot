@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
+import { resolveChannelGroupRequireMention } from "../config/group-policy.js";
 import type { GroupKeyResolution } from "../config/sessions.js";
 import { resetPluginRuntimeStateForTest } from "../plugins/runtime.js";
 import { createInboundDebouncer } from "./inbound-debounce.js";
@@ -739,7 +740,9 @@ describe("mention helpers", () => {
   });
 
   it("normalizes zero-width characters", () => {
-    expect(normalizeMentionText("open\u200bclaw")).toBe("kaijibot");
+    // Normalization only strips invisible characters; it does not rename anything.
+    expect(normalizeMentionText("kai\u200bjibot")).toBe("kaijibot");
+    expect(normalizeMentionText("KAI\u200bJIBOT")).toBe("kaijibot");
   });
 
   it("matches patterns case-insensitively", () => {
@@ -786,73 +789,159 @@ describe("mention helpers", () => {
 });
 
 describe("resolveGroupRequireMention", () => {
-  it("respects Discord guild/channel requireMention settings", async () => {
+  // Group requireMention settings are read from the generic per-channel `groups` config; the
+  // per-guild/per-channel layouts of channels this build does not bundle are gone with them.
+  it("respects the channel's group requireMention setting", async () => {
     resetPluginRuntimeStateForTest();
     const cfg: KaijiBotConfig = {
       channels: {
-        discord: {
-          guilds: {
-            "145": {
-              channels: {
-                "123": { requireMention: false },
-              },
-            },
+        feishu: {
+          groups: {
+            oc_chat123: { requireMention: false },
           },
         },
       },
     };
     const ctx: TemplateContext = {
-      Provider: "discord",
-      From: "discord:group:123",
-      GroupChannel: "#general",
-      GroupSpace: "145",
+      Provider: "feishu",
+      From: "feishu:group:oc_chat123",
+      GroupSubject: "general",
     };
     const groupResolution: GroupKeyResolution = {
-      key: "discord:group:123",
-      channel: "discord",
-      id: "123",
+      key: "feishu:group:oc_chat123",
+      channel: "feishu",
+      id: "oc_chat123",
       chatType: "group",
     };
 
     await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(false);
   });
 
-  it("respects Slack channel requireMention settings", async () => {
+  it("uses the wildcard group entry when the specific group has no setting", async () => {
     resetPluginRuntimeStateForTest();
     const cfg: KaijiBotConfig = {
       channels: {
-        slack: {
-          channels: {
-            C123: { requireMention: false },
+        wechat: {
+          groups: {
+            "*": { requireMention: false },
+            room_456: { requireMention: true },
           },
         },
       },
     };
     const ctx: TemplateContext = {
-      Provider: "slack",
-      From: "slack:channel:C123",
-      GroupSubject: "#general",
+      Provider: "wechat",
+      From: "wechat:group:room_123",
+      GroupSubject: "alerts",
     };
     const groupResolution: GroupKeyResolution = {
-      key: "slack:group:C123",
-      channel: "slack",
-      id: "C123",
+      key: "wechat:group:room_123",
+      channel: "wechat",
+      id: "room_123",
       chatType: "group",
     };
 
     await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(false);
   });
 
-  it("uses Slack fallback resolver semantics for default-account wildcard channels", async () => {
+  it("prefers the specific group's setting over the wildcard", async () => {
     resetPluginRuntimeStateForTest();
     const cfg: KaijiBotConfig = {
       channels: {
-        slack: {
-          defaultAccount: "work",
+        wechat: {
+          groups: {
+            "*": { requireMention: false },
+            room_help: { requireMention: true },
+          },
+        },
+      },
+    };
+    const ctx: TemplateContext = {
+      Provider: "wechat",
+      From: "wechat:group:room_help",
+      GroupSubject: "help",
+    };
+    const groupResolution: GroupKeyResolution = {
+      key: "wechat:group:room_help",
+      channel: "wechat",
+      id: "room_help",
+      chatType: "group",
+    };
+
+    await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(true);
+  });
+
+  it("keeps core reply-stage resolution aligned with resolveGroupRequireMention", async () => {
+    // The reply stage resolves requireMention through the same config resolver;
+    // both must agree for the same config and group.
+    resetPluginRuntimeStateForTest();
+    const cfg: KaijiBotConfig = {
+      channels: {
+        feishu: {
+          groups: {
+            "*": { requireMention: false },
+            oc_chat_special: { requireMention: true },
+          },
+        },
+      },
+    };
+    const groupResolution: GroupKeyResolution = {
+      key: "feishu:group:oc_chat_special",
+      channel: "feishu",
+      id: "oc_chat_special",
+      chatType: "group",
+    };
+    const ctx: TemplateContext = {
+      Provider: "feishu",
+      From: "feishu:group:oc_chat_special",
+      GroupSubject: "special",
+    };
+
+    const [throughResolver, throughConfig] = await Promise.all([
+      resolveGroupRequireMention({ cfg, ctx, groupResolution }),
+      Promise.resolve(
+        resolveChannelGroupRequireMention({ cfg, channel: "feishu", groupId: "oc_chat_special" }),
+      ),
+    ]);
+    expect(throughResolver).toBe(true);
+    expect(throughConfig).toBe(throughResolver);
+  });
+
+  it("defaults to requiring mention when no group config exists", async () => {
+    resetPluginRuntimeStateForTest();
+    const cfg: KaijiBotConfig = {
+      channels: {
+        feishu: {
+          groups: {
+            oc_chat_other: { requireMention: false },
+          },
+        },
+      },
+    };
+    const ctx: TemplateContext = {
+      Provider: "feishu",
+      From: "feishu:group:oc_chat_unknown",
+      GroupSubject: "unknown",
+    };
+    const groupResolution: GroupKeyResolution = {
+      key: "feishu:group:oc_chat_unknown",
+      channel: "feishu",
+      id: "oc_chat_unknown",
+      chatType: "group",
+    };
+
+    await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(true);
+  });
+
+  it("reads account-scoped groups when an account id is present", async () => {
+    resetPluginRuntimeStateForTest();
+    const cfg: KaijiBotConfig = {
+      channels: {
+        feishu: {
           accounts: {
             work: {
-              channels: {
-                "*": { requireMention: false },
+              groups: {
+                oc_chat123: { requireMention: false },
               },
             },
           },
@@ -860,75 +949,15 @@ describe("resolveGroupRequireMention", () => {
       },
     };
     const ctx: TemplateContext = {
-      Provider: "slack",
-      From: "slack:channel:C123",
-      GroupSubject: "#alerts",
+      Provider: "feishu",
+      From: "feishu:group:oc_chat123",
+      GroupSubject: "general",
+      AccountId: "work",
     };
     const groupResolution: GroupKeyResolution = {
-      key: "slack:group:C123",
-      channel: "slack",
-      id: "C123",
-      chatType: "group",
-    };
-
-    await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(false);
-  });
-
-  it("keeps core reply-stage resolution aligned for Slack default-account wildcard fallbacks", async () => {
-    resetPluginRuntimeStateForTest();
-    const cfg: KaijiBotConfig = {
-      channels: {
-        slack: {
-          defaultAccount: "work",
-          accounts: {
-            work: {
-              channels: {
-                "*": { requireMention: false },
-              },
-            },
-          },
-        },
-      },
-    };
-    const ctx: TemplateContext = {
-      Provider: "slack",
-      From: "slack:channel:C123",
-      GroupSubject: "#alerts",
-    };
-    const groupResolution: GroupKeyResolution = {
-      key: "slack:group:C123",
-      channel: "slack",
-      id: "C123",
-      chatType: "group",
-    };
-
-    await expect(resolveGroupRequireMention({ cfg, ctx, groupResolution })).resolves.toBe(false);
-  });
-
-  it("uses Discord fallback resolver semantics for guild slug matches", async () => {
-    resetPluginRuntimeStateForTest();
-    const cfg: KaijiBotConfig = {
-      channels: {
-        discord: {
-          guilds: {
-            "145": {
-              slug: "dev",
-              requireMention: false,
-            },
-          },
-        },
-      },
-    };
-    const ctx: TemplateContext = {
-      Provider: "discord",
-      From: "discord:group:123",
-      GroupChannel: "#general",
-      GroupSpace: "dev",
-    };
-    const groupResolution: GroupKeyResolution = {
-      key: "discord:group:123",
-      channel: "discord",
-      id: "123",
+      key: "feishu:group:oc_chat123",
+      channel: "feishu",
+      id: "oc_chat123",
       chatType: "group",
     };
 

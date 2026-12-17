@@ -19,7 +19,7 @@ describe("followup queue deduplication", () => {
     resetRecentQueuedMessageIdDedupe();
   });
 
-  it("deduplicates messages with same Discord message_id", async () => {
+  it("deduplicates messages with same Feishu message_id", async () => {
     const key = `test-dedup-message-id-${Date.now()}`;
     const calls: FollowupRun[] = [];
     const done = createDeferred<void>();
@@ -37,13 +37,15 @@ describe("followup queue deduplication", () => {
       dropPolicy: "summarize",
     };
 
+    // Collect mode only merges queued messages from a channel this build can
+    // deliver to, so the duplicate check runs on feishu traffic.
     const first = enqueueFollowupRun(
       key,
       createRun({
-        prompt: "[Discord Guild #test channel id:123] Hello",
+        prompt: "[Feishu Group #test chat id:oc_chat123] Hello",
         messageId: "m1",
-        originatingChannel: "discord",
-        originatingTo: "channel:123",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat123",
       }),
       settings,
     );
@@ -52,10 +54,10 @@ describe("followup queue deduplication", () => {
     const second = enqueueFollowupRun(
       key,
       createRun({
-        prompt: "[Discord Guild #test channel id:123] Hello (dupe)",
+        prompt: "[Feishu Group #test chat id:oc_chat123] Hello (dupe)",
         messageId: "m1",
-        originatingChannel: "discord",
-        originatingTo: "channel:123",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat123",
       }),
       settings,
     );
@@ -64,10 +66,10 @@ describe("followup queue deduplication", () => {
     const third = enqueueFollowupRun(
       key,
       createRun({
-        prompt: "[Discord Guild #test channel id:123] World",
+        prompt: "[Feishu Group #test chat id:oc_chat123] World",
         messageId: "m2",
-        originatingChannel: "discord",
-        originatingTo: "channel:123",
+        originatingChannel: "feishu",
+        originatingTo: "oc_chat123",
       }),
       settings,
     );

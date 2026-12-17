@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { KaijiBotConfig } from "../../config/config.js";
 import { buildContextReply } from "./commands-context-report.js";
 import type { HandleCommandsParams } from "./commands-types.js";
 
@@ -11,6 +12,7 @@ function makeParams(
     totalTokens?: number | null;
     totalTokensFresh?: boolean;
   },
+  cfg?: KaijiBotConfig,
 ): HandleCommandsParams {
   return {
     command: {
@@ -64,7 +66,7 @@ function makeParams(
         },
       },
     },
-    cfg: {},
+    cfg: cfg ?? {},
     ctx: {},
     commandBody: "",
     commandArgs: [],
@@ -85,15 +87,27 @@ describe("buildContextReply", () => {
     expect(result.text).not.toContain("Bootstrap context is over configured limits");
   });
 
-  it("falls back to config defaults when legacy reports are missing bootstrap limits", async () => {
+  it("falls back to configured limits when legacy reports are missing bootstrap limits", async () => {
     const result = await buildContextReply(
-      makeParams("/context list", false, {
-        omitBootstrapLimits: true,
-      }),
+      makeParams(
+        "/context list",
+        false,
+        { omitBootstrapLimits: true },
+        { agents: { defaults: { bootstrapMaxChars: 20_000, bootstrapTotalMaxChars: 150_000 } } },
+      ),
     );
     expect(result.text).toContain("Bootstrap max/file: 20,000 chars");
     expect(result.text).toContain("Bootstrap max/total: 150,000 chars");
     expect(result.text).not.toContain("Bootstrap max/file: ? chars");
+  });
+
+  it("reports the unlimited default when neither the report nor the config carries limits", async () => {
+    // Bootstrap truncation is off by default in this build.
+    const result = await buildContextReply(
+      makeParams("/context list", false, { omitBootstrapLimits: true }),
+    );
+    expect(result.text).toContain("Bootstrap max/file: ∞ chars");
+    expect(result.text).toContain("Bootstrap max/total: ∞ chars");
   });
 
   it("shows tracked estimate and cached context delta in detail output", async () => {

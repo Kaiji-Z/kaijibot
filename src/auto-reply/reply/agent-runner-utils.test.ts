@@ -200,7 +200,9 @@ describe("agent-runner-utils", () => {
     expect(resolved.embeddedContext.messageTo).toBe("268300329");
   });
 
-  it("uses telegram plugin threading context for native commands", () => {
+  // Only a channel this build knows resolves to a plugin id, so the threading
+  // lookup runs on feishu traffic.
+  it("uses the feishu plugin threading context for native commands", () => {
     hoisted.getChannelPluginMock.mockReturnValue({
       threading: {
         buildToolContext: ({
@@ -220,21 +222,21 @@ describe("agent-runner-utils", () => {
 
     const context = buildThreadingToolContext({
       sessionCtx: {
-        Provider: "telegram",
-        To: "slash:8460800771",
-        OriginatingChannel: "telegram",
-        OriginatingTo: "telegram:-1003841603622",
-        MessageThreadId: 928,
-        MessageSid: "2284",
+        Provider: "feishu",
+        To: "ou_8460800771",
+        OriginatingChannel: "feishu",
+        OriginatingTo: "feishu:oc_chat3841603622",
+        MessageThreadId: "om_topic_928",
+        MessageSid: "om_2284",
       },
-      config: { channels: { telegram: { allowFrom: ["*"] } } },
+      config: { channels: { feishu: { allowFrom: ["*"] } } },
       hasRepliedRef: undefined,
     });
 
     expect(context).toMatchObject({
-      currentChannelId: "telegram:-1003841603622",
-      currentThreadTs: "928",
-      currentMessageId: "2284",
+      currentChannelId: "feishu:oc_chat3841603622",
+      currentThreadTs: "om_topic_928",
+      currentMessageId: "om_2284",
     });
   });
 

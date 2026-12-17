@@ -188,10 +188,19 @@ describe("shouldSuppressMessagingToolReplies", () => {
     ).toBe(true);
   });
 
-  it("suppresses telegram replies even when the active plugin registry omits telegram", () => {
+  it("matches targets exactly when no plugin registers a matcher for the channel", () => {
+    // Telegram is neither loaded nor bundled in this build, so core has no
+    // channel-specific target parser to borrow: only an exact target match suppresses.
     resetPluginRuntimeStateForTest();
     setActivePluginRegistry(createTestRegistry([]));
 
+    expect(
+      shouldSuppressMessagingToolReplies({
+        messageProvider: "telegram",
+        originatingTo: "-100123",
+        messagingToolSentTargets: [{ tool: "message", provider: "telegram", to: "-100123" }],
+      }),
+    ).toBe(true);
     expect(
       shouldSuppressMessagingToolReplies({
         messageProvider: "telegram",
@@ -200,6 +209,6 @@ describe("shouldSuppressMessagingToolReplies", () => {
           { tool: "message", provider: "telegram", to: "-100123", threadId: "77" },
         ],
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
