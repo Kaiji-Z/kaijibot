@@ -30,6 +30,19 @@ function loadTemplate(fileName: string): string {
   return fs.readFileSync(path.join(EXPORT_HTML_DIR, fileName), "utf-8");
 }
 
+// template.html carries its script placeholders in a formatter's layout (`{` newline `{` newline
+// `NAME;` newline `}` newline `}`), so they are matched whitespace-tolerantly. Every value is
+// returned from a replacer function: the inlined libraries contain `$&` and `$$`, which a string
+// replacement would expand.
+const TEMPLATE_PLACEHOLDER_PATTERN = /\{\s*\{\s*([A-Z_]+);?\s*\}\s*\}/g;
+
+function fillTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(TEMPLATE_PLACEHOLDER_PATTERN, (placeholder, name: string) => {
+    const value = values[name];
+    return value === undefined ? placeholder : value;
+  });
+}
+
 function generateHtml(sessionData: SessionData): string {
   const template = loadTemplate("template.html");
   const templateCss = loadTemplate("template.css");
@@ -91,12 +104,13 @@ function generateHtml(sessionData: SessionData): string {
     .replace("/* {{CONTAINER_BG_DECL}} */", `--container-bg: ${containerBg};`)
     .replace("/* {{INFO_BG_DECL}} */", `--info-bg: ${infoBg};`);
 
-  return template
-    .replace("{{CSS}}", css)
-    .replace("{{JS}}", templateJs)
-    .replace("{{SESSION_DATA}}", sessionDataBase64)
-    .replace("{{MARKED_JS}}", markedJs)
-    .replace("{{HIGHLIGHT_JS}}", hljsJs);
+  return fillTemplate(template, {
+    CSS: css,
+    JS: templateJs,
+    SESSION_DATA: sessionDataBase64,
+    MARKED_JS: markedJs,
+    HIGHLIGHT_JS: hljsJs,
+  });
 }
 
 function parseExportArgs(commandBodyNormalized: string): { outputPath?: string } {

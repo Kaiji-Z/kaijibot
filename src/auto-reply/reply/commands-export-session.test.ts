@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { withTempHome } from "../../../test/helpers/temp-home.js";
 import { SessionManager } from "../../agent-engine/session-store.js";
 import type { KaijiBotConfig } from "../../config/config.js";
@@ -20,33 +21,10 @@ vi.mock("./commands-system-prompt.js", () => ({
   }),
 }));
 
-// The vendored marked/highlight bundles are copied into the source tree only at
-// build time. The export only embeds them, so a placeholder keeps the test hermetic.
-const VENDOR_DIR = `${path.sep}export-html${path.sep}vendor${path.sep}`;
-const readFileSync = fs.readFileSync;
-let restoreVendorSpy: (() => void) | undefined;
-
-beforeEach(() => {
-  const vendorSpy = vi
-    .spyOn(fs, "readFileSync")
-    .mockImplementation(((filePath, ...rest) =>
-      String(filePath).includes(VENDOR_DIR)
-        ? "/* vendored library, replaced by the test */"
-        : (readFileSync as (...args: unknown[]) => unknown)(
-            filePath,
-            ...rest,
-          )) as typeof fs.readFileSync);
-  restoreVendorSpy = () => vendorSpy.mockRestore();
-});
-
-afterEach(() => {
-  restoreVendorSpy?.();
-  restoreVendorSpy = undefined;
-});
-
 // /export-session reads the transcript through the engine's session store: the
 // export must carry exactly what the store reads back from the file.
 
+const exportHtmlDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "export-html");
 const SESSION_ID = "export-session";
 const SESSION_KEY = "agent:main:main";
 const SYSTEM_PROMPT = "PARITY-SYSTEM-PROMPT";
@@ -120,6 +98,17 @@ describe("buildExportSessionReply", () => {
       };
       const html = fs.readFileSync(path.join(workspaceDir, exportedFile ?? ""), "utf8");
       expect(html).toContain(Buffer.from(JSON.stringify(expectedData)).toString("base64"));
+      // The exported file is self-contained: the app script and the vendored markdown and
+      // highlight libraries are inlined byte for byte. The template's script placeholders sit in
+      // a formatter's layout and the libraries contain `$&`/`$$`; a plain string replace gets
+      // both wrong.
+      const readAsset = (fileName: string) =>
+        fs.readFileSync(path.join(exportHtmlDir, fileName), "utf8");
+      expect(html).toContain(readAsset("template.js"));
+      expect(html).toContain(readAsset(path.join("vendor", "marked.min.js")));
+      expect(html).toContain(readAsset(path.join("vendor", "highlight.min.js")));
+      expect(html).not.toContain("MARKED_JS");
+      expect(html).not.toContain("HIGHLIGHT_JS");
     });
   });
 

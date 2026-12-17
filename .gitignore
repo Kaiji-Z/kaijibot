@@ -31,6 +31,8 @@ mise.toml
 **/ModuleCache/
 bin/
 vendor/
+# The session HTML export (/export) embeds these two libraries; they are tracked on purpose.
+!src/auto-reply/reply/export-html/vendor/
 
 # Vendor build artifacts
 vendor/a2ui/renderers/lit/dist/
