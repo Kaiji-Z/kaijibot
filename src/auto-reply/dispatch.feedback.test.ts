@@ -195,6 +195,11 @@ function createDispatcher(): ReplyDispatcher {
   };
 }
 
+// detectInsightFollowupFeedback keeps a per (agentId, userId) insight-window cache on the
+// global map; a shared userId would let one test's "outside the window" verdict skip the
+// next test's detection for up to INSIGHT_WINDOW_RECHECK_MS. Unique ids keep tests disjoint.
+let sandboxSequence = 0;
+
 async function withFeedbackSandbox<T>(
   fn: (ctx: { stateDir: string; agentId: string; userId: string }) => Promise<T>,
 ): Promise<T> {
@@ -202,7 +207,8 @@ async function withFeedbackSandbox<T>(
   const previous = process.env.KAIJIBOT_STATE_DIR;
   process.env.KAIJIBOT_STATE_DIR = stateDir;
   try {
-    return await fn({ stateDir, agentId: "main", userId: "ou_test123" });
+    const userId = `ou_fb_${(sandboxSequence += 1)}`;
+    return await fn({ stateDir, agentId: "main", userId });
   } finally {
     if (previous === undefined) {
       delete process.env.KAIJIBOT_STATE_DIR;
@@ -213,7 +219,11 @@ async function withFeedbackSandbox<T>(
   }
 }
 
-async function seedInsightWithDelivery(stateDir: string, deliveredAtMs: number): Promise<string> {
+async function seedInsightWithDelivery(
+  stateDir: string,
+  userId: string,
+  deliveredAtMs: number,
+): Promise<string> {
   const store = new InsightStore(stateDir);
   const id = `insight-${deliveredAtMs}`;
   const record = {
@@ -227,30 +237,34 @@ async function seedInsightWithDelivery(stateDir: string, deliveredAtMs: number):
     sources: [],
     deliveredAt: deliveredAtMs,
   };
-  await store.save("main", "ou_test123", record);
+  await store.save("main", userId, record);
   return id;
 }
 
-async function seedPersonaWithStaleLastProactive(stateDir: string): Promise<void> {
+async function seedPersonaWithStaleLastProactive(stateDir: string, userId: string): Promise<void> {
   const store = new PersonaStore(stateDir);
   const persona = createDefaultPersona();
-  persona.identity.userId = "ou_test123";
+  persona.identity.userId = userId;
   // Simulate the bug: lastProactiveAt was advanced by the time-based
   // no-response penalty (proactive-scheduler.ts:823), so it is far in the
   // past even though an insight was delivered recently.
   persona.feedbackProfile.lastProactiveAt = Date.now() - 2 * 60 * 60 * 1000;
-  await store.save("main", "ou_test123", persona);
+  await store.save("main", userId, persona);
 }
 
-async function readFeedback(stateDir: string, insightId: string): Promise<string | undefined> {
+async function readFeedback(
+  stateDir: string,
+  userId: string,
+  insightId: string,
+): Promise<string | undefined> {
   const store = new InsightStore(stateDir);
-  const record = await store.load("main", "ou_test123", insightId);
+  const record = await store.load("main", userId, insightId);
   return record?.feedback;
 }
 
-async function readTrust(stateDir: string): Promise<number> {
+async function readTrust(stateDir: string, userId: string): Promise<number> {
   const store = new PersonaStore(stateDir);
-  const persona = await store.load("main", "ou_test123");
+  const persona = await store.load("main", userId);
   return persona?.rapport.trustScore ?? -1;
 }
 
@@ -258,13 +272,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitForFeedback(
   stateDir: string,
+  userId: string,
   insightId: string,
   timeoutMs = 3000,
 ): Promise<string | undefined> {
   const deadline = Date.now() + timeoutMs;
   let feedback: string | undefined;
   while (Date.now() < deadline) {
-    feedback = await readFeedback(stateDir, insightId);
+    feedback = await readFeedback(stateDir, userId, insightId);
     if (feedback !== undefined) {
       return feedback;
     }
@@ -279,20 +294,20 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
   });
 
   it("captures feedback when deliveredAt is within the window even if lastProactiveAt is stale", async () => {
-    await withFeedbackSandbox(async ({ stateDir }) => {
+    await withFeedbackSandbox(async ({ stateDir, userId }) => {
       const deliveredAt = Date.now() - 5 * 60 * 1000;
-      const insightId = await seedInsightWithDelivery(stateDir, deliveredAt);
-      await seedPersonaWithStaleLastProactive(stateDir);
+      const insightId = await seedInsightWithDelivery(stateDir, userId, deliveredAt);
+      await seedPersonaWithStaleLastProactive(stateDir, userId);
 
       hoisted.dispatchReplyFromConfigMock.mockImplementation(async () => ({ text: "ok" }));
 
       const ctx = buildTestCtx({
         Body: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
         CommandBody: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
-        SessionKey: "agent:main:feishu:direct:ou_test123",
+        SessionKey: `agent:main:feishu:direct:${userId}`,
         Provider: "feishu",
         Surface: "feishu",
-        From: "ou_test123",
+        From: userId,
         To: "bot",
         ChatType: "direct",
       });
@@ -300,26 +315,26 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
 
       await dispatchInboundMessage({ ctx, cfg, dispatcher: createDispatcher() });
 
-      expect(await waitForFeedback(stateDir, insightId)).toBe("engaged");
-      expect(await readTrust(stateDir)).toBeGreaterThan(0.1);
+      expect(await waitForFeedback(stateDir, userId, insightId)).toBe("engaged");
+      expect(await readTrust(stateDir, userId)).toBeGreaterThan(0.1);
     });
   });
 
   it("does NOT capture feedback when the delivered insight is outside the window", async () => {
-    await withFeedbackSandbox(async ({ stateDir }) => {
+    await withFeedbackSandbox(async ({ stateDir, userId }) => {
       const deliveredAt = Date.now() - 2 * 60 * 60 * 1000;
-      const insightId = await seedInsightWithDelivery(stateDir, deliveredAt);
-      await seedPersonaWithStaleLastProactive(stateDir);
+      const insightId = await seedInsightWithDelivery(stateDir, userId, deliveredAt);
+      await seedPersonaWithStaleLastProactive(stateDir, userId);
 
       hoisted.dispatchReplyFromConfigMock.mockImplementation(async () => ({ text: "ok" }));
 
       const ctx = buildTestCtx({
         Body: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
         CommandBody: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
-        SessionKey: "agent:main:feishu:direct:ou_test123",
+        SessionKey: `agent:main:feishu:direct:${userId}`,
         Provider: "feishu",
         Surface: "feishu",
-        From: "ou_test123",
+        From: userId,
         To: "bot",
         ChatType: "direct",
       });
@@ -328,25 +343,25 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
       await dispatchInboundMessage({ ctx, cfg, dispatcher: createDispatcher() });
 
       await sleep(150);
-      expect(await readFeedback(stateDir, insightId)).toBeUndefined();
+      expect(await readFeedback(stateDir, userId, insightId)).toBeUndefined();
     });
   });
 
   it("does NOT capture unrelated messages even inside the window", async () => {
-    await withFeedbackSandbox(async ({ stateDir }) => {
+    await withFeedbackSandbox(async ({ stateDir, userId }) => {
       const deliveredAt = Date.now() - 5 * 60 * 1000;
-      const insightId = await seedInsightWithDelivery(stateDir, deliveredAt);
-      await seedPersonaWithStaleLastProactive(stateDir);
+      const insightId = await seedInsightWithDelivery(stateDir, userId, deliveredAt);
+      await seedPersonaWithStaleLastProactive(stateDir, userId);
 
       hoisted.dispatchReplyFromConfigMock.mockImplementation(async () => ({ text: "ok" }));
 
       const ctx = buildTestCtx({
         Body: "帮我查一下明天的天气",
         CommandBody: "帮我查一下明天的天气",
-        SessionKey: "agent:main:feishu:direct:ou_test123",
+        SessionKey: `agent:main:feishu:direct:${userId}`,
         Provider: "feishu",
         Surface: "feishu",
-        From: "ou_test123",
+        From: userId,
         To: "bot",
         ChatType: "direct",
       });
@@ -355,25 +370,25 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
       await dispatchInboundMessage({ ctx, cfg, dispatcher: createDispatcher() });
 
       await sleep(150);
-      expect(await readFeedback(stateDir, insightId)).toBeUndefined();
+      expect(await readFeedback(stateDir, userId, insightId)).toBeUndefined();
     });
   });
 
   it("captures followup-request pattern as positive feedback", async () => {
-    await withFeedbackSandbox(async ({ stateDir }) => {
+    await withFeedbackSandbox(async ({ stateDir, userId }) => {
       const deliveredAt = Date.now() - 5 * 60 * 1000;
-      const insightId = await seedInsightWithDelivery(stateDir, deliveredAt);
-      await seedPersonaWithStaleLastProactive(stateDir);
+      const insightId = await seedInsightWithDelivery(stateDir, userId, deliveredAt);
+      await seedPersonaWithStaleLastProactive(stateDir, userId);
 
       hoisted.dispatchReplyFromConfigMock.mockImplementation(async () => ({ text: "ok" }));
 
       const ctx = buildTestCtx({
         Body: "展开解释一下这个洞察是什么意思",
         CommandBody: "展开解释一下这个洞察是什么意思",
-        SessionKey: "agent:main:feishu:direct:ou_test123",
+        SessionKey: `agent:main:feishu:direct:${userId}`,
         Provider: "feishu",
         Surface: "feishu",
-        From: "ou_test123",
+        From: userId,
         To: "bot",
         ChatType: "direct",
       });
@@ -381,25 +396,25 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
 
       await dispatchInboundMessage({ ctx, cfg, dispatcher: createDispatcher() });
 
-      expect(await waitForFeedback(stateDir, insightId)).toBe("positive");
+      expect(await waitForFeedback(stateDir, userId, insightId)).toBe("positive");
     });
   });
 
   it("skips when cognitive is disabled", async () => {
-    await withFeedbackSandbox(async ({ stateDir }) => {
+    await withFeedbackSandbox(async ({ stateDir, userId }) => {
       const deliveredAt = Date.now() - 5 * 60 * 1000;
-      const insightId = await seedInsightWithDelivery(stateDir, deliveredAt);
-      await seedPersonaWithStaleLastProactive(stateDir);
+      const insightId = await seedInsightWithDelivery(stateDir, userId, deliveredAt);
+      await seedPersonaWithStaleLastProactive(stateDir, userId);
 
       hoisted.dispatchReplyFromConfigMock.mockImplementation(async () => ({ text: "ok" }));
 
       const ctx = buildTestCtx({
         Body: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
         CommandBody: "建筑的承重路径和代码结构确实很像，AI agent的探路也是结构问题",
-        SessionKey: "agent:main:feishu:direct:ou_test123",
+        SessionKey: `agent:main:feishu:direct:${userId}`,
         Provider: "feishu",
         Surface: "feishu",
-        From: "ou_test123",
+        From: userId,
         To: "bot",
         ChatType: "direct",
       });
@@ -408,7 +423,7 @@ describe("detectInsightFollowupFeedback full pipeline", () => {
       await dispatchInboundMessage({ ctx, cfg, dispatcher: createDispatcher() });
 
       await sleep(150);
-      expect(await readFeedback(stateDir, insightId)).toBeUndefined();
+      expect(await readFeedback(stateDir, userId, insightId)).toBeUndefined();
     });
   });
 });
