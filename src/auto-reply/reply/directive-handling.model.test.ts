@@ -253,6 +253,8 @@ async function resolveModelInfoReply(
 
 describe("/model chat UX", () => {
   it("shows summary for /model with no args", async () => {
+    // baseConfig() configures no model, so this is also the fresh-install case:
+    // resolving the default throws MissingAgentModelConfigError there.
     const reply = await resolveModelInfoReply();
 
     expect(reply?.text).toContain("Current:");

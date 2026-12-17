@@ -1,4 +1,5 @@
 import { resolveAuthStorePathForDisplay } from "../../agents/auth-profiles.js";
+import { MissingAgentModelConfigError } from "../../agents/defaults.js";
 import {
   type ModelAliasIndex,
   modelKey,
@@ -61,11 +62,20 @@ function buildModelPickerCatalog(params: {
   aliasIndex: ModelAliasIndex;
   allowedModelCatalog: Array<{ provider: string; id?: string; name?: string }>;
 }): ModelPickerCatalogEntry[] {
-  const resolvedDefault = resolveConfiguredModelRef({
-    cfg: params.cfg,
-    defaultProvider: params.defaultProvider,
-    defaultModel: params.defaultModel,
-  });
+  // /model often runs before the first model is configured (fresh installs);
+  // degrade to "no configured default" instead of throwing.
+  let resolvedDefault: { provider: string; model: string } | undefined;
+  try {
+    resolvedDefault = resolveConfiguredModelRef({
+      cfg: params.cfg,
+      defaultProvider: params.defaultProvider,
+      defaultModel: params.defaultModel,
+    });
+  } catch (err) {
+    if (!(err instanceof MissingAgentModelConfigError)) {
+      throw err;
+    }
+  }
 
   const buildConfiguredCatalog = (): ModelPickerCatalogEntry[] => {
     const out: ModelPickerCatalogEntry[] = [];
@@ -98,7 +108,9 @@ function buildModelPickerCatalog(params: {
       pushRef(resolved.ref);
     };
 
-    pushRef(resolvedDefault);
+    if (resolvedDefault) {
+      pushRef(resolvedDefault);
+    }
 
     const modelConfig = params.cfg.agents?.defaults?.model;
     const modelFallbacks =
@@ -179,7 +191,7 @@ function buildModelPickerCatalog(params: {
   }
 
   // Ensure the configured default is always present (even when no allowlist).
-  if (resolvedDefault.model) {
+  if (resolvedDefault?.model) {
     push({
       provider: resolvedDefault.provider,
       id: resolvedDefault.model,
