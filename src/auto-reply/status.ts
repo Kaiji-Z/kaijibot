@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import { resolveContextTokensForModel } from "../agents/context.js";
-import { DEFAULT_CONTEXT_TOKENS, DEFAULT_MODEL, DEFAULT_PROVIDER } from "../agents/defaults.js";
+import {
+  DEFAULT_CONTEXT_TOKENS,
+  DEFAULT_MODEL,
+  DEFAULT_PROVIDER,
+  MissingAgentModelConfigError,
+} from "../agents/defaults.js";
 import { resolveModelAuthMode } from "../agents/model-auth.js";
 import {
   buildModelAliasIndex,
@@ -433,12 +438,20 @@ export function buildStatusMessage(args: StatusArgs): string {
           defaults: args.agent ?? {},
         },
       } as KaijiBotConfig);
-  const resolved = resolveConfiguredModelRef({
-    cfg: selectionConfig,
-    defaultProvider: DEFAULT_PROVIDER,
-    defaultModel: DEFAULT_MODEL,
-    allowPluginNormalization: false,
-  });
+  // /status must answer on an install that has no model configured yet.
+  let resolved: { provider?: string; model?: string } = {};
+  try {
+    resolved = resolveConfiguredModelRef({
+      cfg: selectionConfig,
+      defaultProvider: DEFAULT_PROVIDER,
+      defaultModel: DEFAULT_MODEL,
+      allowPluginNormalization: false,
+    });
+  } catch (err) {
+    if (!(err instanceof MissingAgentModelConfigError)) {
+      throw err;
+    }
+  }
   const selectedProvider = entry?.providerOverride ?? resolved.provider ?? DEFAULT_PROVIDER;
   const selectedModel = entry?.modelOverride ?? resolved.model ?? DEFAULT_MODEL;
   const modelRefs = resolveSelectedAndActiveModel({

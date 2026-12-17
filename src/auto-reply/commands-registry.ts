@@ -1,4 +1,8 @@
-import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "../agents/defaults.js";
+import {
+  DEFAULT_MODEL,
+  DEFAULT_PROVIDER,
+  MissingAgentModelConfigError,
+} from "../agents/defaults.js";
 import { resolveConfiguredModelRef } from "../agents/model-selection.js";
 import type { SkillCommandSpec } from "../agents/skills.js";
 import { getChannelPlugin } from "../channels/plugins/index.js";
@@ -300,15 +304,24 @@ function resolveDefaultCommandContext(cfg?: KaijiBotConfig): {
   provider: string;
   model: string;
 } {
-  const resolved = resolveConfiguredModelRef({
-    cfg: cfg ?? ({} as KaijiBotConfig),
-    defaultProvider: DEFAULT_PROVIDER,
-    defaultModel: DEFAULT_MODEL,
-  });
-  return {
-    provider: resolved.provider ?? DEFAULT_PROVIDER,
-    model: resolved.model ?? DEFAULT_MODEL,
-  };
+  // Argument menus render before the first model is configured (fresh installs);
+  // degrade to the empty default instead of throwing MissingAgentModelConfigError.
+  try {
+    const resolved = resolveConfiguredModelRef({
+      cfg: cfg ?? ({} as KaijiBotConfig),
+      defaultProvider: DEFAULT_PROVIDER,
+      defaultModel: DEFAULT_MODEL,
+    });
+    return {
+      provider: resolved.provider ?? DEFAULT_PROVIDER,
+      model: resolved.model ?? DEFAULT_MODEL,
+    };
+  } catch (err) {
+    if (!(err instanceof MissingAgentModelConfigError)) {
+      throw err;
+    }
+    return { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL };
+  }
 }
 
 export type ResolvedCommandArgChoice = { value: string; label: string };

@@ -108,36 +108,61 @@ describe("commands registry", () => {
     expect(native.find((spec) => spec.name === "demo_skill")).toBeTruthy();
   });
 
-  it("applies discord native command overrides", () => {
+  // A channel's native command names come from its plugin's commands adapter. No plugin bundled
+  // in this build renames any, so a test plugin stands in for one that does.
+  function installNativeRenamePlugin() {
+    setActivePluginRegistry(
+      createTestRegistry([
+        {
+          pluginId: "acme",
+          source: "test",
+          plugin: {
+            ...createChannelTestPluginBase({ id: "acme" }),
+            commands: {
+              resolveNativeCommandName: ({
+                commandKey,
+                defaultName,
+              }: {
+                commandKey: string;
+                defaultName: string;
+              }) =>
+                commandKey === "tts"
+                  ? "voice"
+                  : commandKey === "status"
+                    ? "agentstatus"
+                    : defaultName,
+            },
+          },
+        },
+      ]),
+    );
+  }
+
+  it("applies a channel plugin's native command overrides", () => {
+    installNativeRenamePlugin();
     const native = listNativeCommandSpecsForConfig(
       { commands: { native: true } },
-      { provider: "discord" },
+      { provider: "acme" },
     );
     expect(native.find((spec) => spec.name === "voice")).toBeTruthy();
-    expect(findCommandByNativeName("voice", "discord")?.key).toBe("tts");
-    expect(findCommandByNativeName("tts", "discord")).toBeUndefined();
-  });
-
-  it("applies slack native command overrides", () => {
-    const native = listNativeCommandSpecsForConfig(
-      { commands: { native: true } },
-      { provider: "slack" },
-    );
     expect(native.find((spec) => spec.name === "agentstatus")).toBeTruthy();
-    expect(findCommandByNativeName("agentstatus", "slack")?.key).toBe("status");
-    expect(findCommandByNativeName("status", "slack")).toBeUndefined();
+    expect(findCommandByNativeName("voice", "acme")?.key).toBe("tts");
+    expect(findCommandByNativeName("agentstatus", "acme")?.key).toBe("status");
+    expect(findCommandByNativeName("tts", "acme")).toBeUndefined();
+    expect(findCommandByNativeName("status", "acme")).toBeUndefined();
   });
 
-  it("keeps discord native command specs within slash-command limits", () => {
+  it("keeps native command specs within slash-command limits", () => {
+    installNativeRenamePlugin();
     const cfg = { commands: { native: true } };
-    const native = listNativeCommandSpecsForConfig(cfg, { provider: "discord" });
+    const native = listNativeCommandSpecsForConfig(cfg, { provider: "acme" });
     for (const spec of native) {
       expect(spec.name).toMatch(/^[a-z0-9_-]{1,32}$/);
       expect(spec.description.length).toBeGreaterThan(0);
       expect(spec.description.length).toBeLessThanOrEqual(100);
       expect(spec.args?.length ?? 0).toBeLessThanOrEqual(25);
 
-      const command = findCommandByNativeName(spec.name, "discord");
+      const command = findCommandByNativeName(spec.name, "acme");
       expect(command).toBeTruthy();
 
       const args = command?.args ?? spec.args ?? [];
@@ -165,7 +190,7 @@ describe("commands registry", () => {
           command,
           arg,
           cfg,
-          provider: "discord",
+          provider: "acme",
         });
         if (choices.length === 0) {
           continue;
@@ -413,7 +438,12 @@ describe("commands registry args", () => {
       ],
     };
 
-    const menu = resolveCommandArgMenu({ command, args: undefined, cfg: {} as never });
+    // The default context is the configured model; resolving it needs one.
+    const menu = resolveCommandArgMenu({
+      command,
+      args: undefined,
+      cfg: { agents: { defaults: { model: { primary: "openai/gpt-4o" } } } } as never,
+    });
     expect(menu?.arg.name).toBe("level");
     expect(menu?.choices).toEqual([
       { label: "low", value: "low" },
@@ -427,8 +457,32 @@ describe("commands registry args", () => {
     } | null;
     expect(seenChoice?.commandKey).toBe("think");
     expect(seenChoice?.argName).toBe("level");
-    expect(seenChoice?.provider).toBeTruthy();
-    expect(seenChoice?.model).toBeTruthy();
+    expect(seenChoice?.provider).toBe("openai");
+    expect(seenChoice?.model).toBe("gpt-4o");
+  });
+
+  it("resolves function-based choices when no model is configured", () => {
+    // Argument menus render before onboarding picks a model; the choice function then
+    // gets an empty provider/model instead of a thrown MissingAgentModelConfigError.
+    const command: ChatCommandDefinition = {
+      key: "think",
+      description: "think",
+      textAliases: [],
+      scope: "both",
+      argsMenu: "auto",
+      argsParsing: "positional",
+      args: [
+        {
+          name: "level",
+          description: "level",
+          type: "string",
+          choices: ({ provider, model }) => (provider && model ? ["low", "high"] : ["model first"]),
+        },
+      ],
+    };
+
+    const menu = resolveCommandArgMenu({ command, args: undefined, cfg: {} as never });
+    expect(menu?.choices).toEqual([{ label: "model first", value: "model first" }]);
   });
 
   it("does not show menus when args were provided as raw text only", () => {
