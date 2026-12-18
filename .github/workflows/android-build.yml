@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "scripts/launcher-bundles.sh"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
@@ -34,12 +35,8 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Download Termux APK and bundle into project
-        run: |
-          mkdir -p android/app/src/main/res/raw
-          curl -fsSL -o android/app/src/main/res/raw/termux.apk \
-            "https://github.com/Kaiji-Z/kaijibot/releases/download/v2026.6.25-1/termux-arm64.apk"
-          ls -lh android/app/src/main/res/raw/termux.apk
+      - name: Fetch bundled APKs and verify them against android/bundles.lock.json
+        run: bash scripts/launcher-bundles.sh fetch
 
       - name: Build debug APK
         working-directory: android
@@ -55,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view launcher > /dev/null 2>&1; then
-            gh release create launcher --title "KaijiBot Launcher APK" --latest --notes "Android 一键安装包（内置 Termux）。安装后打开，按提示操作即可。不需要更新此 APK — 它会自动安装最新版 KaijiBot。"
+            gh release create launcher --title "KaijiBot Launcher APK" --latest --notes "Android 一键安装包（内置 Termux 与 Tailscale）。打开后先选『本机』或『远端』，按提示操作。KaijiBot 本体在本机会自动更新；内置的 Tailscale 随此 APK 更新。"
           else
             gh release edit launcher --latest
           fi

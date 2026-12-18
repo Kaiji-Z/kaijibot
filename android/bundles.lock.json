@@ -1,0 +1,20 @@
+[
+  {
+    "name": "termux",
+    "package": "com.termux",
+    "version": "0.118.3",
+    "versionCode": 1002,
+    "file": "android/app/src/main/res/raw/termux.apk",
+    "url": "https://github.com/Kaiji-Z/kaijibot/releases/download/v2026.6.25-1/termux-arm64.apk",
+    "sha256": "72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e"
+  },
+  {
+    "name": "tailscale",
+    "package": "com.tailscale.ipn",
+    "version": "1.106.7",
+    "versionCode": 299575270,
+    "file": "android/app/src/main/res/raw/tailscale.apk",
+    "url": "https://pkgs.tailscale.com/stable/tailscale-android-universal-1.106.7.apk",
+    "sha256": "de7e58c3c3fbda418580a9048a5d4e12edebf57990ac2c2aa44ddc78f3109463"
+  }
+]

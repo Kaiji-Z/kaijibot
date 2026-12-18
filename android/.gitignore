@@ -4,8 +4,10 @@ build/
 *.apk
 local.properties
 
-# Bundled Termux APK (downloaded during CI build)
+# Bundled APKs (never committed; fetch with `bash scripts/launcher-bundles.sh fetch`,
+# pinned in bundles.lock.json)
 app/src/main/res/raw/termux.apk
+app/src/main/res/raw/tailscale.apk
 
 # IDE
 .idea/
