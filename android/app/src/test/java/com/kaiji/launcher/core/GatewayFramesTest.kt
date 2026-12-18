@@ -2,8 +2,10 @@ package com.kaiji.launcher.core
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GatewayFramesTest {
@@ -67,6 +69,44 @@ class GatewayFramesTest {
         assertEquals(setOf("token"), shared.keys().asSequence().toSet())
         val none = frame(GatewayAuth.None, "n", 1L).getJSONObject("params").getJSONObject("auth")
         assertEquals(emptySet<String>(), none.keys().asSequence().toSet())
+    }
+
+    @Test
+    fun aSharedIdentityClaimsThePlatformTheControlUiPageClaims() {
+        // The gateway pins a paired device's metadata and asks for a new approval on any other
+        // claim, so the app claims what the page claims: its platform, and no device family.
+        val frame = GatewayFrames.buildConnectFrame(
+            ConnectInput(
+                identity = identity,
+                auth = GatewayAuth.BootstrapToken("b"),
+                nonce = "n",
+                signedAtMs = 1L,
+                displayName = "KaijiBot Android",
+                appVersion = "1.0",
+                platform = "Linux x86_64",
+                deviceFamily = "",
+            ),
+        )
+        val params = frame.getJSONObject("params")
+        val client = params.getJSONObject("client")
+        assertEquals("Linux x86_64", client.str("platform"))
+        assertFalse(client.has("deviceFamily"))
+        // The signature covers the same claim, normalized the way the gateway normalizes it.
+        val payload = DeviceAuth.buildPayloadV3(
+            identity,
+            DeviceAuth.CLIENT_ID,
+            DeviceAuth.CLIENT_MODE,
+            DeviceAuth.ROLE,
+            DeviceAuth.OPERATOR_SCOPES,
+            1L,
+            "b",
+            "n",
+            "Linux x86_64",
+            "",
+        )
+        val signature = requireNotNull(params.getJSONObject("device").str("signature"))
+        assertTrue(DeviceAuth.verify(identity.publicKey, payload, signature))
+        assertFalse(DeviceAuth.verify(identity.publicKey, payload.replace("linux x86_64", "android"), signature))
     }
 
     @Test

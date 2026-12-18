@@ -5,7 +5,11 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
 
-/** A remote gateway the phone is paired with. One identity (the app's) serves them all. */
+/**
+ * A remote gateway the phone connects to. One identity (the app's) serves them all.
+ * A profile without a device token was saved by address only (the advanced manual entry):
+ * the in-app Control UI pairs it, and notifications stay off until it is paired.
+ */
 data class GatewayProfile(
     val id: String,
     val wsUrl: String,
@@ -18,6 +22,7 @@ data class GatewayProfile(
 ) {
     val pageUrl: String = wsUrlToPageUrl(wsUrl)
     val host: String = hostOf(wsUrl)
+    val isPaired: Boolean = deviceToken.isNotEmpty()
 }
 
 object ProfileCodec {
@@ -31,6 +36,10 @@ object ProfileCodec {
             lastOpenedAtMs = nowMs,
         )
 
+    /** A gateway saved by address only; it becomes paired once the in-app Control UI is approved. */
+    fun fromAddress(wsUrl: String, nowMs: Long): GatewayProfile =
+        fromSetupCode(SetupCode(gatewayWsUrl = wsUrl, bootstrapToken = ""), deviceToken = "", scopes = emptyList(), nowMs = nowMs)
+
     fun toJson(profile: GatewayProfile): JSONObject = JSONObject()
         .put("id", profile.id)
         .put("wsUrl", profile.wsUrl)
@@ -43,12 +52,12 @@ object ProfileCodec {
 
     fun fromJson(obj: JSONObject): GatewayProfile? {
         val wsUrl = obj.str("wsUrl") ?: return null
-        val deviceToken = obj.str("deviceToken") ?: return null
         return try {
             GatewayProfile(
                 id = obj.str("id") ?: UUID.randomUUID().toString(),
                 wsUrl = wsUrl,
-                deviceToken = deviceToken,
+                // An absent token means "not paired yet", not a corrupt record.
+                deviceToken = obj.optString("deviceToken"),
                 scopes = obj.optJSONArray("scopes")?.let(GatewayFrames::strings) ?: emptyList(),
                 pairedAtMs = obj.optLong("pairedAtMs", 0L),
                 lastOpenedAtMs = obj.optLong("lastOpenedAtMs", 0L),

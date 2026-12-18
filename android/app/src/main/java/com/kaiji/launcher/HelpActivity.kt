@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
@@ -48,6 +49,12 @@ class HelpActivity : AppCompatActivity() {
         findViewById<View>(R.id.cmdBoot).setOnClickListener {
             openTermuxBootInstall()
         }
+
+        // Third-party notices: the two bundled installers, as shipped (name, version, license, source).
+        findViewById<TextView>(R.id.termuxVersion).text = BuildConfig.TERMUX_VERSION
+        findViewById<TextView>(R.id.tailscaleVersion).text = BuildConfig.TAILSCALE_VERSION
+        findViewById<View>(R.id.pkgTermux).setOnClickListener { openUrl("https://github.com/termux/termux-app") }
+        findViewById<View>(R.id.pkgTailscale).setOnClickListener { openUrl("https://tailscale.com") }
     }
 
     private fun copyAndLaunchTermux(command: String) {
@@ -94,6 +101,16 @@ class HelpActivity : AppCompatActivity() {
             startActivity(intent)
         } catch (_: Exception) {
             Toast.makeText(this, "打开浏览器失败，命令已复制", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: Exception) {
+            Toast.makeText(this, "打开浏览器失败", Toast.LENGTH_SHORT).show()
         }
     }
 }

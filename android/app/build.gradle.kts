@@ -1,7 +1,19 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// The bundled installers are pinned in one place, bundles.lock.json, and read here at build time
+// so the app can tell an outdated Tailscale from the bundled one without opening the APK.
+val bundledApks: List<Map<String, Any>> = (JsonSlurper().parse(rootProject.file("bundles.lock.json")) as List<*>)
+    .map { entry -> (entry as Map<*, *>).entries.associate { (key, value) -> key.toString() to value as Any } }
+
+fun bundledVersion(packageName: String): String = "\"${bundledApks.first { it["package"] == packageName }["version"]}\""
+
+fun bundledVersionCode(packageName: String): String =
+    "${(bundledApks.first { it["package"] == packageName }["versionCode"] as Number).toLong()}L"
 
 android {
     namespace = "com.kaiji.launcher"
@@ -13,6 +25,14 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+
+        buildConfigField("String", "TERMUX_VERSION", bundledVersion("com.termux"))
+        buildConfigField("String", "TAILSCALE_VERSION", bundledVersion("com.tailscale.ipn"))
+        buildConfigField("long", "TAILSCALE_VERSION_CODE", bundledVersionCode("com.tailscale.ipn"))
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     aaptOptions {
@@ -40,7 +60,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.browser:browser:1.8.0")
 
     // Unified entry (see android/README.md): gateway WebSocket, Ed25519 device signing, QR scanning.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

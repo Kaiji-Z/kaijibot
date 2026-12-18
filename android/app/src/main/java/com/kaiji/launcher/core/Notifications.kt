@@ -70,6 +70,13 @@ class SeenMessages(private val capacity: Int = 1000) {
     /** True when the key was new. */
     @Synchronized
     fun add(key: String): Boolean = keys.put(key, true) == null
+
+    @Synchronized
+    fun contains(key: String): Boolean = keys.containsKey(key)
+
+    /** The remembered keys, oldest first, for persistence across process restarts. */
+    @Synchronized
+    fun snapshot(): List<String> = keys.keys.toList()
 }
 
 enum class NotifyDecision {
@@ -134,4 +141,74 @@ object NotifyPolicy {
             .filter { ctx.seen.add(it.key) }
             .takeLast(maxCount)
     }
+}
+
+/** The catch-up after a (re)connect, session by session. Pure, so the first-connection rule is tested. */
+object CatchUp {
+    data class Outcome(val notified: List<AssistantMessage>, val latestMessageMs: Long?)
+
+    /**
+     * Where-and-when identity of a message. Live `chat` events carry no transcript id while
+     * `chat.history` entries do, so this is the one identity both paths share.
+     */
+    fun eventKey(message: AssistantMessage): String = "ev:${message.sessionKey}|${message.timestampMs}"
+
+    /** After a live message: remember its event identity, so the next catch-up recognizes its history entry. */
+    fun markLive(message: AssistantMessage, seen: SeenMessages) {
+        seen.add(eventKey(message))
+    }
+
+    /**
+     * One `chat.history` result against the stored [baselineMs]. A baseline of 0 means this gateway
+     * was never connected before: only record, nothing is replayed.
+     */
+    fun forSession(
+        historyOldestFirst: List<AssistantMessage>,
+        baselineMs: Long,
+        ctx: NotifyContext,
+        maxCount: Int = 5,
+    ): Outcome {
+        val latest = historyOldestFirst.maxOfOrNull { it.timestampMs }
+        if (baselineMs <= 0L) {
+            historyOldestFirst.forEach { entry ->
+                ctx.seen.add(eventKey(entry))
+                ctx.seen.add(entry.key)
+            }
+            return Outcome(emptyList(), latest)
+        }
+        // An entry that already arrived live (same where-and-when) must not be reported twice.
+        historyOldestFirst.forEach { entry ->
+            if (ctx.seen.contains(eventKey(entry))) {
+                ctx.seen.add(entry.key)
+            }
+        }
+        return Outcome(NotifyPolicy.catchUp(historyOldestFirst, baselineMs, ctx, maxCount), latest)
+    }
+
+    /** The next baseline: the gateway's "now", unless a message is stamped later. */
+    fun nextBaseline(previousMs: Long, nowTs: Long?, latestMessageMs: Long?): Long =
+        maxOf(previousMs, nowTs ?: 0L, latestMessageMs ?: 0L)
+}
+
+/** Per-gateway memory for the catch-up: the server-time baseline and the dedup keys. */
+data class NotifyState(val baselineMs: Long = 0L, val seenKeys: List<String> = emptyList())
+
+object NotifyStateCodec {
+    fun toJson(state: NotifyState): String = JSONObject()
+        .put("baselineMs", state.baselineMs)
+        .put("seenKeys", JSONArray(state.seenKeys))
+        .toString()
+
+    fun fromJson(text: String?): NotifyState = try {
+        val obj = JSONObject(text.orEmpty())
+        NotifyState(
+            baselineMs = obj.optLong("baselineMs"),
+            seenKeys = obj.optJSONArray("seenKeys")?.let(GatewayFrames::strings) ?: emptyList(),
+        )
+    } catch (_: org.json.JSONException) {
+        NotifyState()
+    }
+
+    /** Restores the dedup keys, oldest first, into a bounded set. */
+    fun seenOf(state: NotifyState): SeenMessages = SeenMessages().also { seen -> state.seenKeys.forEach { seen.add(it) } }
 }

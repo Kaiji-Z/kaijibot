@@ -1,0 +1,78 @@
+package com.kaiji.launcher.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GatewayLinksTest {
+    private val remote: GatewayProfile
+    private val unpaired: GatewayProfile
+
+    init {
+        val setupCode = requireNotNull(
+            SetupCodeDecoder.decode(
+                java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    """{"url":"wss://box.ts.net","bootstrapToken":"b"}""".toByteArray(Charsets.UTF_8),
+                ),
+            ),
+        )
+        remote = ProfileCodec.fromSetupCode(setupCode, deviceToken = "dev-1", scopes = DeviceAuth.OPERATOR_SCOPES, nowMs = 1L)
+        unpaired = ProfileCodec.fromAddress("wss://box.ts.net", nowMs = 5L)
+    }
+
+    @Test
+    fun aPairedGatewayOpensWithItsTokenInTheFragmentOnly() {
+        val url = GatewayLinks.pageFor(remote, sessionKey = "agent:main:main")
+        assertEquals("https://box.ts.net/#token=dev-1&session=agent%3Amain%3Amain", url)
+        assertFalse(url.substringBefore('#').contains("dev-1"))
+        // A paired gateway always carries its token: it is how the page authenticates.
+        assertEquals("https://box.ts.net/#token=dev-1", GatewayLinks.pageFor(remote))
+    }
+
+    @Test
+    fun theOnPhoneGatewayOpensWithoutAToken() {
+        val local = GatewayLinks.localProfile()
+        assertEquals("local", local.id)
+        assertEquals("http://127.0.0.1:18789/", local.pageUrl)
+        assertEquals("ws://127.0.0.1:18789", local.wsUrl)
+        assertFalse(local.isPaired)
+        assertEquals("http://127.0.0.1:18789/", GatewayLinks.pageFor(local))
+        assertEquals("http://127.0.0.1:18789/#session=agent%3Amain", GatewayLinks.pageFor(local, "agent:main"))
+    }
+
+    @Test
+    fun logLinesNeverCarryTheFragment() {
+        assertEquals("https://box.ts.net/", GatewayLinks.logSafe("https://box.ts.net/#token=dev-1"))
+        assertEquals("https://box.ts.net", GatewayLinks.originOf("https://box.ts.net/"))
+        assertEquals("http://127.0.0.1:18798", GatewayLinks.originOf("http://127.0.0.1:18798/"))
+        assertEquals("http://127.0.0.1:18798/__launcher_seed__", GatewayLinks.seedUrl("http://127.0.0.1:18798/"))
+    }
+
+    @Test
+    fun manualAddressesAcceptSecureGatewayUrlsOnly() {
+        assertEquals("wss://box.ts.net", ManualEntry.normalizeWsUrl("  https://box.ts.net/  "))
+        assertEquals("wss://box.ts.net:8443/ws", ManualEntry.normalizeWsUrl("wss://box.ts.net:8443/ws"))
+        assertNull(ManualEntry.normalizeWsUrl("http://box.ts.net"))
+        assertNull(ManualEntry.normalizeWsUrl("ws://127.0.0.1:18799"))
+        assertNull(ManualEntry.normalizeWsUrl("box.ts.net"))
+        assertNull(ManualEntry.normalizeWsUrl("https://user:pass@box.ts.net"))
+        assertNull(ManualEntry.normalizeWsUrl("https://box.ts.net?x=1#token=leak"))
+        assertNull(ManualEntry.normalizeWsUrl("https://"))
+    }
+
+    @Test
+    fun aGatewaySavedByAddressOnlyIsNotPairedAndSurvivesStorage() {
+        assertFalse(unpaired.isPaired)
+        assertEquals("https://box.ts.net/", unpaired.pageUrl)
+        assertEquals("https://box.ts.net/", GatewayLinks.pageFor(unpaired))
+
+        val restored = ProfileCodec.decodeAll(ProfileCodec.encodeAll(listOf(unpaired, remote)))
+        assertEquals(listOf(unpaired, remote), restored)
+        assertFalse(restored[0].isPaired)
+        assertTrue(restored[1].isPaired)
+        // records without a ws URL are still dropped
+        assertTrue(ProfileCodec.decodeAll("""[{"id":"x","deviceToken":"t"}]""").isEmpty())
+    }
+}

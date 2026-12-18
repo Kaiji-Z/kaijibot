@@ -42,6 +42,14 @@ data class ConnectInput(
     val displayName: String,
     val appVersion: String,
     val scopes: List<String> = DeviceAuth.OPERATOR_SCOPES,
+    /**
+     * What the connection claims as its platform and device family. The gateway pins both at the
+     * pairing approval and asks for a new approval when a later connection claims anything else,
+     * so a native client that shares its identity with the Control UI page must claim what the
+     * page claims: its `navigator.platform`, and no device family (blank = field omitted).
+     */
+    val platform: String = DeviceAuth.PLATFORM,
+    val deviceFamily: String = DeviceAuth.DEVICE_FAMILY,
 )
 
 /** Frame builders and parsers for the gateway WebSocket protocol (v3), mirroring the reference client. */
@@ -61,8 +69,8 @@ object GatewayFrames {
             signedAtMs = input.signedAtMs,
             token = input.auth.signedToken.ifEmpty { null },
             nonce = input.nonce,
-            platform = DeviceAuth.PLATFORM,
-            deviceFamily = DeviceAuth.DEVICE_FAMILY,
+            platform = input.platform,
+            deviceFamily = input.deviceFamily,
         )
         val device = JSONObject()
             .put("id", input.identity.deviceId)
@@ -74,9 +82,11 @@ object GatewayFrames {
             .put("id", DeviceAuth.CLIENT_ID)
             .put("displayName", input.displayName)
             .put("version", input.appVersion)
-            .put("platform", DeviceAuth.PLATFORM)
-            .put("deviceFamily", DeviceAuth.DEVICE_FAMILY)
-            .put("mode", DeviceAuth.CLIENT_MODE)
+            .put("platform", input.platform)
+        if (input.deviceFamily.isNotBlank()) {
+            client.put("deviceFamily", input.deviceFamily)
+        }
+        client.put("mode", DeviceAuth.CLIENT_MODE)
         val params = JSONObject()
             .put("minProtocol", PROTOCOL)
             .put("maxProtocol", PROTOCOL)

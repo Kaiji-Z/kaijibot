@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome status-bar icon: a ring with a K -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,1 0,16a8,8 0 1,1 0,-16z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.5,6.5h2.4v4.6l4.2,-4.6h3.1l-5.2,5.6 5.4,6.4h-3.2l-4.3,-5.3v5.3h-2.4z" />
+</vector>

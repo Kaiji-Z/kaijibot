@@ -3,9 +3,20 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Reconnect the notification service as soon as the network comes back -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- The two apps the guides hand off to -->
     <queries>
         <package android:name="com.termux" />
+        <package android:name="com.tailscale.ipn" />
     </queries>
 
     <application
@@ -16,6 +27,7 @@
         android:theme="@style/Theme.KaijiBot"
         android:usesCleartextTraffic="true">
 
+        <!-- The only exported activity: the first screen (「KaijiBot 安装在哪里？」) -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -31,10 +43,32 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
-            android:name=".WebUiActivity"
+            android:name=".LocalActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".RemoteActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".PairingActivity"
+            android:exported="false"
+            android:parentActivityName=".RemoteActivity" />
+
+        <activity
+            android:name=".GatewayActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- dataSync has a time budget only from targetSdk 35; this app targets 34 (see android/README.md) -->
+        <service
+            android:name=".service.NotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -39,98 +39,71 @@
             android:textColor="@color/ink_2"
             android:textSize="12sp"
             android:letterSpacing="0.08"
-            android:layout_marginBottom="24dp" />
+            android:layout_marginBottom="8dp" />
 
-        <!-- Status indicator — terminal inline style -->
+        <!-- The one question this screen asks -->
         <TextView
-            android:id="@+id/statusText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:fontFamily="monospace"
-            android:text="// termux: ready"
-            android:textColor="@color/accent"
-            android:textSize="11sp"
-            android:layout_marginBottom="20dp" />
-
-        <!-- Terminal block -->
-        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_terminal"
-            android:padding="16dp"
-            android:layout_marginBottom="20dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:text="// 粘贴到 Termux 执行"
-                android:textColor="@color/ink_3"
-                android:textSize="11sp"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:id="@+id/installCmd"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:text="$ curl -fsSL https://gitee.com/kaiji1126/kaijibot/raw/main/scripts/install-termux.sh | bash"
-                android:textColor="@color/accent"
-                android:textSize="12sp"
-                android:lineSpacingExtra="2dp" />
-
-        </LinearLayout>
-
-        <!-- Primary CTA with glow -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp">
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_button_glow" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/actionButton"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                app:backgroundTint="@color/accent"
-                app:rippleColor="#33FFFFFF"
-                android:text="复制命令并打开 Termux"
-                android:textColor="@color/bg_void"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:elevation="6dp"
-                app:strokeWidth="0dp" />
-
-        </FrameLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="16dp"
-            android:background="@color/line" />
+            android:gravity="center"
+            android:text="@string/home_title"
+            android:textColor="@color/ink_1"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="28dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/openWebUiButton"
+            android:id="@+id/localButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="64dp"
             app:backgroundTint="@color/bg_surface"
             app:rippleColor="@color/accent_dim"
             app:strokeColor="@color/line"
             app:strokeWidth="1dp"
-            app:cornerRadius="12dp"
-            android:text="打开控制面板"
-            android:textColor="@color/accent"
-            android:textSize="14sp"
-            android:fontFamily="monospace" />
+            app:cornerRadius="14dp"
+            android:text="@string/home_local_button"
+            android:textColor="@color/ink_1"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/localStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:fontFamily="monospace"
+            android:text="@string/detecting"
+            android:textColor="@color/ink_2"
+            android:textSize="12sp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="24dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/remoteButton"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            app:backgroundTint="@color/bg_surface"
+            app:rippleColor="@color/accent_dim"
+            app:strokeColor="@color/line"
+            app:strokeWidth="1dp"
+            app:cornerRadius="14dp"
+            android:text="@string/home_remote_button"
+            android:textColor="@color/ink_1"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/remoteStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:fontFamily="monospace"
+            android:text="@string/detecting"
+            android:textColor="@color/ink_2"
+            android:textSize="12sp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/helpButton"
@@ -138,9 +111,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="16dp"
             android:fontFamily="monospace"
-            android:text="~ /常用操作"
+            android:text="@string/home_help"
             android:textColor="@color/ink_2"
             android:textSize="13sp"
             app:rippleColor="@color/accent_dim" />
