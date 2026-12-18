@@ -51,6 +51,26 @@ class GatewayLinksTest {
     }
 
     @Test
+    fun theSeedNavigationLandsOnTheBlankPageOrOnWhateverTheServiceWorkerServedUnderIt() {
+        val page = "http://127.0.0.1:18798/"
+        // The blank page itself.
+        assertTrue(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/__launcher_seed__"))
+        assertTrue(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/__launcher_seed__#x"))
+        // Once the Control UI's service worker controls the origin it serves the app there, and
+        // the app's router rewrites the address before the page finishes loading.
+        assertTrue(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/__launcher_seed__/chat?session=agent%3Amain%3Amain"))
+        assertTrue(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/__launcher_seed__?x=1"))
+        // The real page's own address never counts.
+        assertFalse(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/"))
+        assertFalse(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/#token=dev-1"))
+        assertFalse(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/chat"))
+        // Nor does a look-alike path, another port, or another origin.
+        assertFalse(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18798/__launcher_seed__x"))
+        assertFalse(GatewayLinks.isSeedDocument(page, "http://127.0.0.1:18799/__launcher_seed__"))
+        assertFalse(GatewayLinks.isSeedDocument(page, "https://evil.example/__launcher_seed__"))
+    }
+
+    @Test
     fun manualAddressesAcceptSecureGatewayUrlsOnly() {
         assertEquals("wss://box.ts.net", ManualEntry.normalizeWsUrl("  https://box.ts.net/  "))
         assertEquals("wss://box.ts.net:8443/ws", ManualEntry.normalizeWsUrl("wss://box.ts.net:8443/ws"))

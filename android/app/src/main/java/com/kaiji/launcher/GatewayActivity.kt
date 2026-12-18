@@ -29,7 +29,6 @@ import com.kaiji.launcher.core.GatewayProfile
 import com.kaiji.launcher.core.IdentityCodec
 import com.kaiji.launcher.service.NotificationService
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 
 /**
  * The in-app Control UI: one full-screen WebView per gateway.
@@ -48,7 +47,6 @@ class GatewayActivity : AppCompatActivity() {
 
         /** Debug builds only: the on-phone gateway's page URL (the isolated smoke gateway). */
         const val EXTRA_LOCAL_URL = "localUrl"
-        private const val SEED_HTML = "<!doctype html><html><body></body></html>"
 
         fun open(context: Context, profileId: String, sessionKey: String? = null, localPageUrl: String? = null) {
             context.startActivity(intent(context, profileId, sessionKey, localPageUrl))
@@ -153,6 +151,7 @@ class GatewayActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        SeedPage.disarm()
         uploadCallback?.onReceiveValue(null)
         uploadCallback = null
         pendingMicrophone = null
@@ -184,6 +183,7 @@ class GatewayActivity : AppCompatActivity() {
             return
         }
         seedPending = true
+        SeedPage.arm(GatewayLinks.seedUrl(profile.pageUrl))
         webView.loadUrl(GatewayLinks.seedUrl(profile.pageUrl))
     }
 
@@ -203,6 +203,7 @@ class GatewayActivity : AppCompatActivity() {
                 LauncherLog.warn("device identity unavailable; the page will make its own", e)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
+                        SeedPage.disarm()
                         loadPage()
                     }
                 }
@@ -215,6 +216,7 @@ class GatewayActivity : AppCompatActivity() {
                 }
                 view.evaluateJavascript(script) {
                     LauncherLog.event("WEB_SEEDED", "origin" to GatewayLinks.originOf(profile.pageUrl))
+                    SeedPage.disarm()
                     loadPage()
                 }
             }
@@ -226,6 +228,8 @@ class GatewayActivity : AppCompatActivity() {
             // Debuggable builds only: the smoke scripts read page state through the DevTools protocol.
             WebView.setWebContentsDebuggingEnabled(true)
         }
+        // The Control UI's service worker must not be the one answering the seed page.
+        SeedPage.install()
         val pageScheme = Uri.parse(profile.pageUrl).scheme ?: "https"
         val pageHost = Uri.parse(profile.pageUrl).host ?: ""
         val seedUrl = GatewayLinks.seedUrl(profile.pageUrl)
@@ -243,14 +247,7 @@ class GatewayActivity : AppCompatActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // The seed page shares the gateway's origin, so its localStorage is the Control UI's.
                 if (request.url.toString() == seedUrl) {
-                    return WebResourceResponse(
-                        "text/html",
-                        "utf-8",
-                        200,
-                        "OK",
-                        emptyMap(),
-                        ByteArrayInputStream(SEED_HTML.toByteArray(Charsets.UTF_8)),
-                    )
+                    return SeedPage.response()
                 }
                 return null
             }
@@ -270,7 +267,7 @@ class GatewayActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (seedPending && url == seedUrl) {
+                if (seedPending && GatewayLinks.isSeedDocument(profile.pageUrl, url)) {
                     seedPending = false
                     seedIdentity(view)
                     return

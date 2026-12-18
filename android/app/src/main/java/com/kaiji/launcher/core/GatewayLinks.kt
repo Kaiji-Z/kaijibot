@@ -55,6 +55,19 @@ object GatewayLinks {
 
     /** A blank page on the gateway's own origin, so its localStorage is the Control UI's. */
     fun seedUrl(pageUrl: String): String = pageUrl + SEED_PATH_SUFFIX
+
+    /**
+     * Whether a finished document is where the seed navigation landed. Normally that is the blank
+     * page itself. Once the Control UI's service worker controls the origin it answers that
+     * navigation itself and the app boots under the seed path, its router rewriting the address
+     * before the page finishes loading — anything under the seed path still counts. The real
+     * page's own address never does.
+     */
+    fun isSeedDocument(pageUrl: String, documentUrl: String): Boolean {
+        val document = documentUrl.substringBefore('#')
+        val seed = seedUrl(pageUrl)
+        return document == seed || document.startsWith("$seed/") || document.startsWith("$seed?")
+    }
 }
 
 /** The advanced "enter the address by hand" foldout. */
