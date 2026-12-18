@@ -1,6 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  LAUNCHER_PAIRING_BOOTSTRAP_PROFILE,
+  LAUNCHER_PAIRING_OPERATOR_SCOPES,
+} from "../shared/device-bootstrap-profile.js";
 import { createTrackedTempDirs } from "../test-utils/tracked-temp-dirs.js";
 import {
   clearDeviceBootstrapTokens,
@@ -459,5 +463,47 @@ describe("device bootstrap tokens", () => {
       ok: false,
       reason: "bootstrap_token_invalid",
     });
+  });
+
+  it("lets a full-scope token pair an operator for the Control UI scope set", async () => {
+    const baseDir = await createTempDir();
+    const issued = await issueDeviceBootstrapToken({
+      baseDir,
+      profile: LAUNCHER_PAIRING_BOOTSTRAP_PROFILE,
+    });
+    await expect(
+      verifyBootstrapToken(baseDir, issued.token, {
+        role: "operator",
+        scopes: [...LAUNCHER_PAIRING_OPERATOR_SCOPES],
+      }),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("keeps the silent handoff bounded for a full-scope token", async () => {
+    const baseDir = await createTempDir();
+    // A literal full-scope profile, so this case does not depend on the launcher constant.
+    const issued = await issueDeviceBootstrapToken({
+      baseDir,
+      profile: {
+        roles: ["node", "operator"],
+        scopes: [
+          "operator.admin",
+          "operator.approvals",
+          "operator.pairing",
+          "operator.read",
+          "operator.write",
+        ],
+      },
+    });
+    await verifyBootstrapToken(baseDir, issued.token, { role: "node", scopes: [] });
+    const bound = await getBoundDeviceBootstrapProfile({
+      baseDir,
+      token: issued.token,
+      deviceId: "device-123",
+      publicKey: "public-key-123",
+    });
+    // Bounding is an intersection: it keeps handoff scopes the token carries and
+    // never adds operator.talk.secrets that a full-scope token was not issued with.
+    expect(bound?.scopes).toEqual(["operator.approvals", "operator.read", "operator.write"]);
   });
 });

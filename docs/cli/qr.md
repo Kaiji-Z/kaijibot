@@ -17,6 +17,7 @@ kaijibot qr
 kaijibot qr --setup-code-only
 kaijibot qr --json
 kaijibot qr --remote
+kaijibot qr --full-scopes
 kaijibot qr --url wss://gateway.example/ws
 ```
 
@@ -29,14 +30,15 @@ kaijibot qr --url wss://gateway.example/ws
 - `--password <password>`: override which gateway password the bootstrap flow authenticates against
 - `--setup-code-only`: print only setup code
 - `--no-ascii`: skip ASCII QR rendering
-- `--json`: emit JSON (`setupCode`, `gatewayUrl`, `auth`, `urlSource`)
+- `--json`: emit JSON (`setupCode`, `gatewayUrl`, `auth`, `urlSource`, `fullScopes`)
+- `--full-scopes`: issue the bootstrap token with the full Control UI scope set, so the Android Launcher's in-app Control UI can pair; approval is still required
 
 ## Notes
 
 - `--token` and `--password` are mutually exclusive.
 - The setup code itself now carries an opaque short-lived `bootstrapToken`, not the shared gateway token/password.
 - In the built-in node/operator bootstrap flow, the primary node token still lands with `scopes: []`.
-- If bootstrap handoff also issues an operator token, it stays bounded to the bootstrap allowlist: `operator.approvals`, `operator.read`, `operator.talk.secrets`, `operator.write`.
+- If bootstrap handoff also issues an operator token, it stays bounded to the bootstrap allowlist: `operator.approvals`, `operator.read`, `operator.talk.secrets`, `operator.write`. This holds for `--full-scopes` tokens too: the handoff never grants `operator.admin` or `operator.pairing`.
 - Bootstrap scope checks are role-prefixed. That operator allowlist only satisfies operator requests; non-operator roles still need scopes under their own role prefix.
 - Mobile pairing fails closed for Tailscale/public `ws://` gateway URLs. Private LAN `ws://` remains supported, but Tailscale/public mobile routes should use Tailscale Serve/Funnel or a `wss://` gateway URL.
 - With `--remote`, KaijiBot requires either `gateway.remote.url` or
@@ -50,3 +52,4 @@ kaijibot qr --url wss://gateway.example/ws
 - After scanning, approve device pairing with:
   - `kaijibot devices list`
   - `kaijibot devices approve <requestId>`
+- Android Launcher pairing: the Launcher's in-app Control UI always requests `operator.admin`, `operator.read`, `operator.write`, `operator.approvals`, and `operator.pairing`. The default QR token does not allow `operator.admin` or `operator.pairing`, so pair the Launcher from a remote gateway with `kaijibot qr --full-scopes` and scan it in the Launcher (Remote > Scan QR code). The Launcher shows the approval command while it waits; run `kaijibot devices approve <requestId>` on the computer once. The QR token is valid for 10 minutes and binds the first device that uses it. Without the flag the QR keeps its default behavior.

@@ -328,7 +328,7 @@ function encodeSetupCode(payload: SetupPayload): string {
 
 function buildPairingFlowLines(stepTwo: string): string[] {
   return [
-    "1) Open the iOS app → Settings → Gateway",
+    "1) Open the KaijiBot mobile app → Settings → Gateway",
     `2) ${stepTwo}`,
     "3) Back here, run /pair approve",
     "4) If this code leaks or you are done, run /pair cleanup",
@@ -620,7 +620,7 @@ export default definePluginEntry({
                 api,
                 ctx,
                 target,
-                caption: ["Scan this QR code with the KaijiBot iOS app:", "", ...infoLines].join(
+                caption: ["Scan this QR code with the KaijiBot mobile app:", "", ...infoLines].join(
                   "\n",
                 ),
                 qrFilePath,
@@ -672,7 +672,7 @@ export default definePluginEntry({
             }
             return {
               text: [
-                "Scan this QR code with the KaijiBot iOS app:",
+                "Scan this QR code with the KaijiBot mobile app:",
                 "",
                 formatQrInfoMarkdown({
                   payload,

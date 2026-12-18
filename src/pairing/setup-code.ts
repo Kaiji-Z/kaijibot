@@ -11,7 +11,7 @@ import {
   pickMatchingExternalInterfaceAddress,
   safeNetworkInterfaces,
 } from "../infra/network-interfaces.js";
-import { PAIRING_SETUP_BOOTSTRAP_PROFILE } from "../shared/device-bootstrap-profile.js";
+import { resolvePairingSetupBootstrapProfile } from "../shared/device-bootstrap-profile.js";
 import { resolveGatewayBindUrl } from "../shared/gateway-bind-url.js";
 import {
   isCarrierGradeNatIpv4Address,
@@ -50,6 +50,8 @@ export type ResolvePairingSetupOptions = {
   pairingBaseDir?: string;
   runCommandWithTimeout?: PairingSetupCommandRunner;
   networkInterfaces?: () => ReturnType<typeof os.networkInterfaces>;
+  /** Issue the bootstrap token with the Android Launcher scope set (kaijibot qr --full-scopes). */
+  bootstrapFullScopes?: boolean;
 };
 
 export type PairingSetupResolution =
@@ -374,7 +376,7 @@ export async function resolvePairingSetupFromConfig(
       bootstrapToken: (
         await issueDeviceBootstrapToken({
           baseDir: options.pairingBaseDir,
-          profile: PAIRING_SETUP_BOOTSTRAP_PROFILE,
+          profile: resolvePairingSetupBootstrapProfile(options.bootstrapFullScopes === true),
         })
       ).token,
     },

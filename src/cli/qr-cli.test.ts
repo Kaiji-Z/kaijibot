@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodePairingSetupCode } from "../pairing/setup-code.js";
+import { LAUNCHER_PAIRING_BOOTSTRAP_PROFILE } from "../shared/device-bootstrap-profile.js";
 import { createCliRuntimeCapture, mockRuntimeModule } from "./test-runtime-capture.js";
 
 const mocks = vi.hoisted(() => ({
@@ -48,6 +49,7 @@ const resolveCommandSecretRefsViaGateway = mocks.resolveCommandSecretRefsViaGate
 const qrGenerate = mocks.qrGenerate;
 
 const { registerQrCli } = await import("./qr-cli.js");
+const { issueDeviceBootstrapToken } = await import("../infra/device-bootstrap.js");
 
 function createRemoteQrConfig(params?: { withTailscale?: boolean }) {
   return {
@@ -143,6 +145,7 @@ describe("registerQrCli", () => {
       gatewayUrl?: string;
       auth?: string;
       urlSource?: string;
+      fullScopes?: boolean;
     };
   }
 
@@ -512,5 +515,32 @@ describe("registerQrCli", () => {
     expect(payload.gatewayUrl).toBe("wss://ts-host.tailnet.ts.net");
     expect(payload.auth).toBe("token");
     expect(payload.urlSource).toBe("gateway.tailscale.mode=serve");
+  });
+
+  it("passes --full-scopes to setup code resolution and reports it in json", async () => {
+    loadConfig.mockReturnValue({
+      gateway: {
+        bind: "custom",
+        customBindHost: "127.0.0.1",
+        auth: { mode: "token", token: "tok" },
+      },
+    });
+    await runQr(["--full-scopes", "--json"]);
+    expect(parseLastLoggedQrJson().fullScopes).toBe(true);
+    expect(vi.mocked(issueDeviceBootstrapToken)).toHaveBeenCalledWith(
+      expect.objectContaining({ profile: LAUNCHER_PAIRING_BOOTSTRAP_PROFILE }),
+    );
+  });
+
+  it("points Android Launcher users at --full-scopes by default", async () => {
+    loadConfig.mockReturnValue({
+      gateway: {
+        bind: "custom",
+        customBindHost: "127.0.0.1",
+        auth: { mode: "token", token: "tok" },
+      },
+    });
+    await runQr([]);
+    expect(runtimeLog).toHaveBeenCalledWith(expect.stringContaining("kaijibot qr --full-scopes"));
   });
 });

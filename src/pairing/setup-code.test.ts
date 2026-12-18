@@ -1,5 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SecretInput } from "../config/types.secrets.js";
+import {
+  LAUNCHER_PAIRING_BOOTSTRAP_PROFILE,
+  PAIRING_SETUP_BOOTSTRAP_PROFILE,
+} from "../shared/device-bootstrap-profile.js";
 
 vi.mock("../infra/device-bootstrap.js", () => ({
   issueDeviceBootstrapToken: vi.fn(async () => ({
@@ -211,6 +215,31 @@ describe("pairing setup code", () => {
     },
   ] as const)("$name", ({ payload, expected }) => {
     expect(encodePairingSetupCode(payload)).toBe(expected);
+  });
+
+  it("issues the bounded bootstrap profile by default", async () => {
+    await resolvePairingSetupFromConfig(
+      createCustomGatewayConfig({ mode: "token", token: "tok" }),
+      {
+        env: {},
+      },
+    );
+    expect(issueDeviceBootstrapTokenMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ profile: PAIRING_SETUP_BOOTSTRAP_PROFILE }),
+    );
+  });
+
+  it("issues the launcher profile when bootstrapFullScopes is set", async () => {
+    await resolvePairingSetupFromConfig(
+      createCustomGatewayConfig({ mode: "token", token: "tok" }),
+      {
+        env: {},
+        bootstrapFullScopes: true,
+      },
+    );
+    expect(issueDeviceBootstrapTokenMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ profile: LAUNCHER_PAIRING_BOOTSTRAP_PROFILE }),
+    );
   });
 
   async function resolveCustomGatewaySetup(params: {

@@ -1,5 +1,6 @@
 import path from "node:path";
 import {
+  boundBootstrapProfileForHandoff,
   normalizeDeviceBootstrapProfile,
   PAIRING_SETUP_BOOTSTRAP_PROFILE,
   type DeviceBootstrapProfile,
@@ -406,6 +407,6 @@ export async function getBoundDeviceBootstrapProfile(params: {
     if (record.deviceId?.trim() !== deviceId || recordPublicKey !== publicKey) {
       return null;
     }
-    return resolvePersistedBootstrapProfile(record);
+    return boundBootstrapProfileForHandoff(resolvePersistedBootstrapProfile(record));
   });
 }

@@ -21,6 +21,7 @@ type QrCliOptions = {
   publicUrl?: string;
   token?: string;
   password?: string;
+  fullScopes?: boolean;
 };
 
 function renderQrAscii(data: string): Promise<string> {
@@ -116,6 +117,11 @@ export function registerQrCli(program: Command) {
     .option("--setup-code-only", "Print only the setup code", false)
     .option("--no-ascii", "Skip ASCII QR rendering")
     .option("--json", "Output JSON", false)
+    .option(
+      "--full-scopes",
+      "Let the QR pair the Android Launcher with the full Control UI scope set (operator.admin + operator.pairing)",
+      false,
+    )
     .action(async (opts: QrCliOptions) => {
       try {
         if (opts.token && opts.password) {
@@ -204,6 +210,7 @@ export function registerQrCli(program: Command) {
         const resolved = await resolvePairingSetupFromConfig(cfg, {
           publicUrl,
           preferRemoteUrl: wantsRemote,
+          bootstrapFullScopes: opts.fullScopes === true,
           runCommandWithTimeout: async (argv, runOpts) =>
             await runCommandWithTimeout(argv, {
               timeoutMs: runOpts.timeoutMs,
@@ -227,13 +234,14 @@ export function registerQrCli(program: Command) {
             gatewayUrl: resolved.payload.url,
             auth: resolved.authLabel,
             urlSource: resolved.urlSource,
+            fullScopes: opts.fullScopes === true,
           });
           return;
         }
 
         const lines: string[] = [
           theme.heading("Pairing QR"),
-          "Scan this with the KaijiBot mobile app (Onboarding -> Scan QR).",
+          "Scan this with the KaijiBot mobile app (Android Launcher: Remote > Scan QR code).",
           "",
         ];
 
@@ -247,6 +255,19 @@ export function registerQrCli(program: Command) {
           `${theme.muted("Gateway:")} ${resolved.payload.url}`,
           `${theme.muted("Auth:")} ${resolved.authLabel}`,
           `${theme.muted("Source:")} ${resolved.urlSource}`,
+        );
+
+        if (opts.fullScopes === true) {
+          lines.push(
+            `${theme.muted("Full scopes:")} on (the Android Launcher's in-app Control UI can pair)`,
+          );
+        } else {
+          lines.push(
+            `${theme.muted("Android Launcher:")} run ${theme.command("kaijibot qr --full-scopes")} so its in-app Control UI can pair.`,
+          );
+        }
+
+        lines.push(
           "",
           "Approve after scan with:",
           `  ${theme.command("kaijibot devices list")}`,
