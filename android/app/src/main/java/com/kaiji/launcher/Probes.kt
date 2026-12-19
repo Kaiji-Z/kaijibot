@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
 import com.kaiji.launcher.core.GatewayProfile
+import com.kaiji.launcher.core.Reachability
 import com.kaiji.launcher.core.pageUrlToWsUrl
 import com.kaiji.launcher.core.wsUrlToPageUrl
 import java.io.IOException
@@ -120,7 +121,10 @@ object RemoteProbe {
 
     fun statusUrl(pageUrl: String): String = pageUrl.trimEnd('/') + "/api/status"
 
-    /** HTTP 200 within the timeout. Blocking: call it off the main thread. */
+    /**
+     * True when the gateway answers within the timeout — with any status below 500, see
+     * [Reachability]. Blocking: call it off the main thread.
+     */
     fun isGatewayReachable(pageUrl: String, timeoutMs: Int = STATUS_TIMEOUT_MS): Boolean {
         var connection: HttpURLConnection? = null
         return try {
@@ -131,7 +135,7 @@ object RemoteProbe {
                 instanceFollowRedirects = false
                 setRequestProperty("Connection", "close")
             }
-            connection.responseCode == HttpURLConnection.HTTP_OK
+            Reachability.statusCountsAsReachable(connection.responseCode)
         } catch (_: IOException) {
             false
         } catch (_: IllegalArgumentException) {

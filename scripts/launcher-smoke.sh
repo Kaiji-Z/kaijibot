@@ -1,0 +1,608 @@
+#!/usr/bin/env bash
+# Smoke test for the Android launcher, run in Git Bash ON WINDOWS (needs the Android SDK, a JDK 17
+# and WSL). It builds the debug APK from this tree with its JVM unit tests, brings up an isolated
+# throwaway gateway in WSL, and walks the eight smoke steps P1–P8 on an emulator.
+#
+#   bash scripts/launcher-smoke.sh              build the APK, then run P1–P8
+#   bash scripts/launcher-smoke.sh --no-build   run P1–P8 with the APK already in the scratch dir
+#
+# Environment:
+#   ANDROID_SDK_ROOT / ANDROID_HOME   SDK location (default %LOCALAPPDATA%\Android\Sdk)
+#   JAVA_HOME                         JDK 17 (default C:\Program Files\Java\jdk-17)
+#   LAUNCHER_SMOKE_AVD                AVD to start when no emulator is running (default: the first
+#                                     phone or tablet image; TV and watch images are skipped)
+#   LAUNCHER_SMOKE_MIN_FREE_MB        Free host memory an emulator start needs, in MB (default 2500);
+#                                     0 starts it on a host that is short of memory too
+#
+# P1 and P8 expect an emulator image without Termux and Tailscale; the script removes both if an
+# earlier run left them behind. A running emulator is reused and left running; one this script
+# starts is stopped at the end.
+#
+# Output: one `PASS <id> <name> [taps=<n>]` or `FAIL <id> <name> <reason>` line per step and a final
+# `real-home-new-files=<n>`. Exit status 0 only when all eight pass and n is 0. Nothing here touches
+# the production gateway, the real ~/.kaijibot, or ports 18789 / 18995: the isolated gateway listens
+# on 18799, the forwarder that looks like a remote gateway on 18798, and both are stopped at the end.
+#
+# How the phone reaches the gateway: a tiny TCP relay on the emulator's own loopback
+# (scripts/launcher-smoke-relay.sh) forwards 18799 and 18798 to the emulator's host alias. `adb
+# reverse` is not used: it resets idle connections after about 11 s. The host alias itself cannot
+# serve the page because it is not a secure context, and the page needs one to make its identity.
+#
+# Only the first screen is exported. Every other screen is reached through the debug route of the
+# first screen (`--es debugScreen local|remote|gateway`): the app is stopped first and started with
+# `--activity-clear-top`, so a fresh first screen is created and the route runs. The deep link is
+# exercised by tapping the real notification.
+set -u
+export MSYS_NO_PATHCONV=1
+
+PKG=com.kaiji.launcher
+GATEWAY_URL=http://127.0.0.1:18799
+FORWARDER_URL=http://127.0.0.1:18798
+BUILD=1
+[ "${1:-}" = "--no-build" ] && BUILD=0
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_WIN=$(cd "$SCRIPT_DIR/.." && pwd)
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$(cygpath -u "${LOCALAPPDATA:-}" 2>/dev/null)/Android/Sdk}}"
+JDK="${JAVA_HOME:-/c/Program Files/Java/jdk-17}"
+ADB="$SDK/platform-tools/adb.exe"
+EMU="$SDK/emulator/emulator.exe"
+WIN_TEMP="${LOCALAPPDATA:-}/Temp"
+[ -d "$WIN_TEMP" ] || WIN_TEMP="${TEMP:-/tmp}"
+# Mixed form (C:/…) so both bash and the Windows tools accept the path.
+WORK="$(cygpath -m "$WIN_TEMP")/kb-launcher-smoke"
+DST="$WORK/android"
+APK="$DST/app/build/outputs/apk/debug/app-debug.apk"
+
+# The gateway side runs in WSL, from the checkout this script lives in (\\wsl.localhost\<distro>\…).
+case "$REPO_WIN" in
+  //wsl.localhost/*|//wsl\$/*)
+    rest="${REPO_WIN#//wsl.localhost/}"
+    rest="${rest#//wsl\$/}"
+    WSL_DISTRO="${LAUNCHER_SMOKE_WSL_DISTRO:-${rest%%/*}}"
+    WSL_REPO="/${rest#*/}"
+    ;;
+  *)
+    echo "run this from the WSL checkout (\\\\wsl.localhost\\<distro>\\…), not: $REPO_WIN" >&2
+    exit 2
+    ;;
+esac
+
+wsl() { MSYS_NO_PATHCONV=1 wsl.exe -d "$WSL_DISTRO" bash "$WSL_REPO/scripts/launcher-smoke-wsl.sh" "$@" 2>&1 | tr -d '\r'; }
+# Another repository script in WSL, called by path (no inline `$`: wsl.exe would eat them).
+wsl_script() { MSYS_NO_PATHCONV=1 wsl.exe -d "$WSL_DISTRO" bash "$WSL_REPO/$1" "${@:2}" 2>&1 | tr -d '\r'; }
+# The DevTools helper resolves the repo's `ws` module from the Windows side.
+export LAUNCHER_SMOKE_REPO="$REPO_WIN"
+
+adb() { "$ADB" "$@"; }
+
+# KaijiLauncher lines without the logcat prefix.
+lines() { adb logcat -d -s KaijiLauncher:V '*:S' 2>/dev/null | tr -d '\r' | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] KaijiLauncher *: ?//'; }
+
+# waitfor <fixed string> <timeout seconds>: succeed once a collected line contains the string.
+waitfor() {
+  local deadline=$(( $(date +%s) + $2 ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if lines | grep -qF -- "$1"; then return 0; fi
+    sleep 1
+  done
+  echo "  timeout waiting for log line: $1"
+  return 1
+}
+
+# raw_dump: the view tree of the window in front, or nothing when the dump cannot reach an idle
+# screen. It then writes no file, so the previous one is removed first: a stale file would read as
+# the current screen.
+raw_dump() {
+  adb shell rm -f /sdcard/kb-dump.xml
+  adb shell uiautomator dump /sdcard/kb-dump.xml >/dev/null 2>&1
+  adb shell test -s /sdcard/kb-dump.xml 2>/dev/null || { echo "  uiautomator dump did not reach an idle screen" >&2; return 1; }
+  adb exec-out cat /sdcard/kb-dump.xml 2>/dev/null | tr -d '\r'
+}
+
+# The first texts on the screen, for a failure message.
+screen_texts() { dumpxml | grep -oE 'text="[^"]+"' | grep -v 'text=""' | head -4 | tr '\n' ' '; }
+
+# dumpxml: the view tree of the window in front. On a host that is short of memory the emulator's
+# System UI can stop responding right after a cold boot. The app under test keeps working, but the
+# dialog is then the only window the dump sees, so answer "Wait" and dump again. Any other "isn't
+# responding" dialog is left alone and fails the step.
+dumpxml() {
+  local xml bounds nums x1 y1 x2 y2
+  xml=$(raw_dump)
+  case "$xml" in
+    *"System UI isn't responding"*)
+      bounds=$(printf '%s\n' "$xml" | grep -oE '<node [^>]*>' | grep -F 'text="Wait"' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
+      [ -n "$bounds" ] || { printf '%s\n' "$xml"; return 0; }
+      nums=${bounds//[^0-9]/ }
+      read -r x1 y1 x2 y2 <<< "$nums"
+      adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+      echo "  answered Wait on the emulator's \"System UI isn't responding\" dialog (host is short of memory)" >&2
+      sleep 2
+      xml=$(raw_dump)
+      ;;
+  esac
+  printf '%s\n' "$xml"
+}
+
+# The dump is one long line: split it into node elements before looking anything up.
+node_with_id() { dumpxml | grep -oE '<node [^>]*>' | grep -F "resource-id=\"$PKG:id/$1\""; }
+
+# tapid <view id> [seconds to wait]: tap the centre of the first view with that resource id once it
+# is on screen; counts the tap. A view can trail its screen's log line by a moment on a cold
+# emulator, so the default wait is 10 seconds.
+tapid() {
+  local bounds="" nums x1 y1 x2 y2 deadline=$(( $(date +%s) + ${2:-10} ))
+  while :; do
+    bounds=$(node_with_id "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
+    [ -n "$bounds" ] && break
+    [ "$(date +%s)" -lt "$deadline" ] || { echo "  view $1 not found on screen; screen shows: $(screen_texts)"; return 1; }
+    sleep 1
+  done
+  nums=${bounds//[^0-9]/ }
+  read -r x1 y1 x2 y2 <<< "$nums"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+  TAPS=$((TAPS + 1))
+}
+
+# hastext <text> [dumps to take]: the text is on the window in front (one dump by default).
+hastext() {
+  local tries=${2:-1}
+  for _ in $(seq 1 "$tries"); do
+    dumpxml | grep -qF -- "$1" && return 0
+    [ "$tries" -gt 1 ] && sleep 1
+  done
+  return 1
+}
+
+focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus'; }
+
+# installer_in_front: the system installer has the install prompt. While it verifies a 100 MB
+# package its window is only titled "Preparing app…" (no package in the focus line, and nothing in
+# the view tree), so ask which activity is resumed.
+installer_in_front() {
+  for _ in $(seq 1 20); do
+    adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|ResumedActivity:' | grep -q packageinstaller && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# NotificationRecord blocks of this package that carry the text (one record may print it twice).
+notifcount() {
+  adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' \
+    | awk -v t="$1" -v pkg="$PKG" 'BEGIN { RS = "NotificationRecord\\(" } index($0, "pkg=" pkg) && index($0, t) { n++ } END { print n + 0 }'
+}
+
+notifs() {
+  adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' \
+    | awk -v pkg="$PKG" 'BEGIN { RS = "NotificationRecord\\(" } index($0, "pkg=" pkg) {
+        ch = $0; if (match(ch, /channel=[a-z_]+/)) { ch = substr(ch, RSTART, RLENGTH) } else { ch = "channel=?" };
+        t = $0; if (match(t, /android\.title=String \([^)]*\)/)) { t = substr(t, RSTART, RLENGTH) } else { t = "android.title=?" };
+        x = $0; if (match(x, /android\.text=String \([^)]*\)/)) { x = substr(x, RSTART, RLENGTH) } else { x = "android.text=?" };
+        print "  notification " ch " " t " " x }'
+}
+
+# The notification's real PendingIntent: open the shade and tap the row carrying the text. The
+# shade relays out as it opens, so wait until two dumps in a row agree on where the text is.
+tapnotif() {
+  local prev="" bounds="" nums x1 y1 x2 y2
+  adb shell cmd statusbar expand-notifications
+  for _ in 1 2 3 4 5 6 7 8; do
+    sleep 1
+    bounds=$(dumpxml | grep -oE '<node [^>]*>' | grep -F -- "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
+    if [ -n "$bounds" ] && [ "$bounds" = "$prev" ]; then break; fi
+    prev="$bounds"
+  done
+  if [ -z "$bounds" ]; then
+    echo "  notification carrying \"$1\" not found in the shade"
+    adb shell cmd statusbar collapse
+    return 1
+  fi
+  nums=${bounds//[^0-9]/ }
+  read -r x1 y1 x2 y2 <<< "$nums"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+  sleep 1
+  adb shell cmd statusbar collapse
+  TAPS=$((TAPS + 1))
+}
+
+# page <js expression>: evaluate in the Control UI page through DevTools (debuggable builds only);
+# prints `RESULT <JSON string>`.
+page() {
+  local pid
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  [ -n "$pid" ] || { echo "NO_PAGE_TARGET"; return 1; }
+  adb forward --remove tcp:9222 >/dev/null 2>&1
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null
+  node "$WORK/devtools-eval.mjs" "$1" "$FORWARDER_URL" 2>&1 | tail -1
+}
+
+route() {
+  # route <debugScreen> [extra am-start arguments…]
+  # The route only runs when a fresh first screen is created, so stop the app first: while the
+  # first screen exists, `am start` can be handed to the running instance instead.
+  adb shell am force-stop "$PKG"
+  adb shell am start --activity-clear-top -n "$PKG/.MainActivity" --es debugScreen "$@" | tr -d '\r' | tail -1
+}
+
+count_of() { printf '%s\n' "$1" | sed -n "s/^$2//p"; }
+
+STARTED_EMULATOR=0
+RELAY_UP=0
+WSL_UP=0
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if [ "$RELAY_UP" = "1" ]; then bash "$SCRIPT_DIR/launcher-smoke-relay.sh" down > /dev/null 2>&1; fi
+  if [ "$WSL_UP" = "1" ]; then wsl down > /dev/null 2>&1; fi
+  adb forward --remove tcp:9222 > /dev/null 2>&1
+  if [ "$STARTED_EMULATOR" = "1" ]; then adb emu kill > /dev/null 2>&1; fi
+  exit "$rc"
+}
+trap cleanup EXIT
+
+PASSED=0
+TAPS=0
+record() {
+  # record <id> <name> <rc> [reason]
+  if [ "$3" = "0" ]; then
+    echo "PASS $1 $2 taps=$TAPS"
+    PASSED=$((PASSED + 1))
+  else
+    echo "FAIL $1 $2 ${4:-see the lines above}"
+  fi
+  TAPS=0
+}
+
+free_mb() { powershell -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" 2>/dev/null | tr -d '\r'; }
+
+# pick_avd: the first AVD that is a phone or tablet image. The steps tap the screen and load the
+# Control UI in a WebView, so TV and watch images are skipped even where they are listed first.
+pick_avd() {
+  local name avd_home
+  avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    case "$(tr -d '\r' < "$avd_home/$name.avd/config.ini" 2>/dev/null | sed -n 's/^tag\.id=//p' | head -1)" in
+      *tv*|*wear*|*auto*) continue ;;
+    esac
+    printf '%s\n' "$name"
+    return 0
+  done < <("$EMU" -list-avds 2>/dev/null | tr -d '\r')
+  return 1
+}
+
+# ---------------------------------------------------------------- setup
+
+echo "=== setup ==="
+[ -d "$SDK/platform-tools" ] || { echo "Android SDK not found at $SDK (set ANDROID_SDK_ROOT)"; exit 2; }
+[ -d "$JDK" ] || { echo "JDK not found at $JDK (set JAVA_HOME)"; exit 2; }
+[ -x "$ADB" ] || { echo "adb not found at $ADB"; exit 2; }
+mkdir -p "$WORK"
+
+bundles=$(wsl_script scripts/launcher-bundles.sh check)
+echo "$bundles" | sed 's/^/  /'
+if printf '%s\n' "$bundles" | grep -v '^ok' | grep -q .; then
+  echo "bundled APKs missing or wrong: run scripts/launcher-bundles.sh fetch first"
+  exit 2
+fi
+
+if [ "$BUILD" = "1" ]; then
+  rm -rf "$DST"
+  mkdir -p "$DST"
+  cp -r "$REPO_WIN/android/." "$DST/"
+  rm -rf "$DST/.gradle" "$DST/build" "$DST/app/build"
+  printf 'sdk.dir=%s\n' "$(cygpath -m "$SDK")" > "$DST/local.properties"
+  (cd "$DST" && JAVA_HOME="$(cygpath -w "$JDK")" ./gradlew.bat assembleDebug testDebugUnitTest --no-daemon > "$WORK/build.log" 2>&1)
+  build_rc=$?
+  tail -3 "$WORK/build.log" | cut -c1-160
+  [ "$build_rc" = "0" ] || { echo "BUILD_FAILED (see $WORK/build.log)"; exit 2; }
+  echo "unit tests: $(cat "$DST"/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' | awk -F'"' '{ t += $4; f += $8; e += $10 } END { print "tests=" t " failures=" f " errors=" e }')"
+fi
+[ -f "$APK" ] || { echo "APK not found at $APK"; exit 2; }
+APK_BYTES=$(stat -c %s "$APK")
+echo "apk bytes: $APK_BYTES (limit 170 MB)"
+[ "$APK_BYTES" -le 178257920 ] || { echo "APK_OVER_170_MB"; exit 2; }
+
+cat > "$WORK/devtools-eval.mjs" <<'JS'
+// Evaluate a JavaScript expression inside the launcher's Control UI page through the DevTools
+// protocol, which debuggable builds enable. Expects `adb forward tcp:9222 localabstract:…`.
+//   node devtools-eval.mjs <expression> <pageUrlPrefix>
+import { createRequire } from "node:module";
+
+const require = createRequire(process.env.LAUNCHER_SMOKE_REPO + "/package.json");
+const WebSocket = require("ws");
+
+const [expression, urlPrefix] = process.argv.slice(2);
+const targets = (await (await fetch("http://127.0.0.1:9222/json")).json()).filter(
+  (target) => target.type === "page" && String(target.url).startsWith(urlPrefix),
+);
+if (targets.length === 0) {
+  console.log("RESULT NO_PAGE_TARGET");
+  process.exit(2);
+}
+const socket = new WebSocket(targets[0].webSocketDebuggerUrl);
+const timer = setTimeout(() => {
+  console.log("RESULT TIMEOUT");
+  process.exit(3);
+}, 15000);
+socket.on("open", () => {
+  socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
+});
+socket.on("message", (data) => {
+  const frame = JSON.parse(String(data));
+  if (frame.id !== 1) return;
+  console.log(`RESULT ${JSON.stringify(frame.result?.result?.value ?? null)}`);
+  clearTimeout(timer);
+  socket.close();
+});
+socket.on("error", (error) => {
+  console.log(`RESULT ERROR ${error.message}`);
+  process.exit(1);
+});
+JS
+
+if ! adb get-state >/dev/null 2>&1 || [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+  AVD="${LAUNCHER_SMOKE_AVD:-$(pick_avd)}"
+  [ -n "$AVD" ] || { echo "no emulator running and no phone or tablet AVD found"; exit 2; }
+  free=$(free_mb)
+  min_free_mb="${LAUNCHER_SMOKE_MIN_FREE_MB:-2500}"
+  echo "free memory: ${free} MB (needs ${min_free_mb} to start an emulator)"
+  if [ "$min_free_mb" != "0" ] && { [ -z "$free" ] || [ "$free" -lt "$min_free_mb" ]; }; then
+    echo "NOT_ENOUGH_MEMORY to start the emulator (LAUNCHER_SMOKE_MIN_FREE_MB=0 starts it anyway)"
+    exit 2
+  fi
+  echo "starting emulator $AVD"
+  STARTED_EMULATOR=1
+  nohup "$EMU" -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot -netdelay none -netspeed full > /dev/null 2>&1 &
+  # A cold boot without a snapshot can take a few minutes when the host is short of memory.
+  for _ in $(seq 1 160); do
+    adb get-state >/dev/null 2>&1 && [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+    sleep 3
+  done
+fi
+[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { echo "emulator did not boot"; exit 2; }
+echo "device: $(adb devices | tr -d '\r' | sed -n '2p')"
+
+# The eight steps need an image without Termux and Tailscale (P1 and P8 expect both missing); a
+# previous run may have left them behind. Tailscale is installed between P3 and P4 and removed again.
+for package in com.termux com.tailscale.ipn; do
+  if adb shell pm list packages "$package" 2>/dev/null | tr -d '\r' | grep -q "package:$package"; then
+    echo "uninstalling $package (left behind by an earlier run)"
+    adb shell pm uninstall "$package" | tr -d '\r'
+  fi
+done
+
+adb install -r -t "$(cygpath -w "$APK")" 2>&1 | tail -1
+adb shell pm clear "$PKG" | tr -d '\r'
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+for key in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$key" 0
+done
+
+echo "=== gateway and relay ==="
+up_out=$(wsl up)
+echo "$up_out" | sed 's/^/  /'
+WSL_UP=1
+printf '%s\n' "$up_out" | grep -q "gateway GET /api/status -> 200" || { echo "ISOLATED_GATEWAY_DOWN (the WSL side did not report \"gateway GET /api/status -> 200\"; see its lines above — is something else listening on 18798 or 18799?)"; exit 2; }
+bash "$SCRIPT_DIR/launcher-smoke-relay.sh" build | tail -1 | sed 's/^/  /'
+bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up | sed 's/^/  /'
+RELAY_UP=1
+
+# ---------------------------------------------------------------- P1 first screen
+
+echo "=== P1 first screen ==="
+rc=0
+adb logcat -c
+adb shell am force-stop "$PKG"
+adb shell am start -n "$PKG/.MainActivity" | tr -d '\r' | tail -1
+waitfor "HOME local=" 25 || rc=1
+lines | grep -qF "HOME local=termux_missing remote=tailscale_missing" || { echo "  unexpected HOME line: $(lines | grep -m1 'HOME ')"; rc=1; }
+for text in "KaijiBot 安装在哪里" "本机" "远端"; do
+  hastext "$text" 5 || { echo "  text missing: $text"; rc=1; }
+done
+[ "$rc" = 0 ] || echo "  first screen shows: $(screen_texts)"
+record P1 "first screen" "$rc"
+
+# ---------------------------------------------------------------- P2 on-phone guide
+
+echo "=== P2 on-phone guide ==="
+rc=0
+adb logcat -c
+route local --es localUrl "$GATEWAY_URL" --ez skipLocalChecks true > /dev/null
+waitfor "LOCAL_STATE state=ready" 25 || rc=1
+tapid actionButton || rc=1
+waitfor "LOCAL_ACTION OPEN_KAIJIBOT" 10 || rc=1
+waitfor "WEB_LOAD url=$GATEWAY_URL/" 30 || rc=1
+waitfor "NATIVE_HELLO" 20 || rc=1
+sleep 3
+paired=$(wsl paired kaijibot-control-ui)
+echo "$paired" | sed 's/^/  /'
+[ "$(count_of "$paired" 'matched kaijibot-control-ui: ')" = "1" ] || { echo "  expected exactly one kaijibot-control-ui device"; rc=1; }
+record P2 "on-phone guide" "$rc"
+
+# ---------------------------------------------------------------- P3 QR pairing
+
+echo "=== P3 QR pairing ==="
+rc=0
+setup_code=""
+request_id=""
+pair_line=""
+device_prefix=""
+P3_DEVICE=""
+# P2 already paired this app identity with the same isolated gateway; start P3 from a clean app.
+adb shell pm clear "$PKG" | tr -d '\r'
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+adb logcat -c
+setup_code=$(wsl qr | sed -n 's/^SETUP_CODE=//p')
+if [ -z "$setup_code" ]; then
+  echo "  no setup code: $(wsl qr | tr '\n' ' ')"
+  record P3 "QR pairing" 1 "no setup code"
+  rc=2
+else
+  route remote --es setupCode "$setup_code" --ez skipTailscaleCheck true > /dev/null
+  waitfor "PAIR_WAIT requestId=" 30 || rc=1
+  request_id=$(lines | grep -m1 "PAIR_WAIT requestId=" | sed -E 's/.*requestId=//' | tr -d '\r')
+  [ -n "$request_id" ] || rc=1
+  echo "  approval: $(wsl approve "$request_id" | tr '\n' ' ')"
+  waitfor "PAIR_OK" 40 || rc=1
+  pair_line=$(lines | grep -m1 "PAIR_OK")
+  echo "  $pair_line"
+  printf '%s' "$pair_line" | grep -qE "PAIR_OK deviceId=[0-9a-f]{12} scopes=5" || { echo "  PAIR_OK does not show five scopes"; rc=1; }
+  device_prefix=$(printf '%s' "$pair_line" | sed -E 's/.*deviceId=([0-9a-f]{12}).*/\1/')
+  waitfor "WEB_SEEDED" 20 || rc=1
+  waitfor "WEB_LOAD url=$FORWARDER_URL/" 30 || rc=1
+  # The gateway broadcasts `presence` only when a client leaves, so ask who is connected.
+  presence=""
+  for _ in $(seq 1 15); do
+    presence=$(wsl presence "$device_prefix")
+    printf '%s\n' "$presence" | grep -q "PRESENCE_HIT deviceId=$device_prefix mode=webchat" && break
+    sleep 2
+  done
+  echo "$presence" | sed 's/^/  /'
+  printf '%s\n' "$presence" | grep -q "PRESENCE_HIT deviceId=$device_prefix mode=webchat" || { echo "  the page did not join with the paired identity"; rc=1; }
+fi
+[ "$rc" = "2" ] || record P3 "QR pairing" "$rc" "see the lines above"
+P3_DEVICE="$device_prefix"
+
+# ---------------------------------------------------------------- P4 reopen
+
+echo "=== P4 reopen the paired gateway ==="
+rc=0
+# Without Tailscale the remote page only offers "install Tailscale"; the gateway list, and with it
+# the row a user taps, shows once Tailscale is in. P3 reached pairing through the debug route.
+TAILSCALE_APK="$DST/app/src/main/res/raw/tailscale.apk"
+adb install -r -t "$(cygpath -w "$TAILSCALE_APK")" 2>&1 | tail -1 | sed 's/^/  /'
+before=$(wsl paired | sed -n 's/^paired devices: //p')
+adb logcat -c
+adb shell am start --activity-clear-top -n "$PKG/.MainActivity" | tr -d '\r' | tail -1
+waitfor "HOME local=" 25 || rc=1
+tapid remoteButton || rc=1
+row=""
+for _ in $(seq 1 15); do
+  sleep 1
+  row=$(node_with_id gatewayHost)
+  [ -n "$row" ] && break
+done
+if [ -z "$row" ]; then
+  echo "  no gateway row on the remote page: $(screen_texts)"
+  rc=1
+fi
+tapid gatewayHost || rc=1
+waitfor "WEB_LOAD url=$FORWARDER_URL/" 40 || rc=1
+after=$(wsl paired | sed -n 's/^paired devices: //p')
+echo "  paired devices: $before before, $after after"
+[ -n "$before" ] && [ "$before" = "$after" ] || rc=1
+presence=$(wsl presence "$P3_DEVICE")
+echo "$presence" | sed 's/^/  /'
+printf '%s\n' "$presence" | grep -q "PRESENCE_HIT deviceId=$P3_DEVICE mode=webchat" || { echo "  the page did not rejoin with the same identity"; rc=1; }
+record P4 "reopen the paired gateway" "$rc"
+
+# ---------------------------------------------------------------- P5 no notification in the foreground
+
+echo "=== P5 page in the foreground ==="
+rc=0
+focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+adb logcat -c
+injected=$(wsl inject p5)
+echo "$injected" | sed 's/^/  /'
+p5_text=$(printf '%s\n' "$injected" | sed -n 's/^TEXT=//p')
+printf '%s\n' "$injected" | grep -q '^POST_OK$' || rc=1
+waitfor "NOTIFY_SKIP reason=APP_IN_FOREGROUND" 15 || rc=1
+[ "$(notifcount "$p5_text")" = "0" ] || { echo "  a notification was posted while the page was in front"; rc=1; }
+record P5 "no notification in the foreground" "$rc"
+
+# ---------------------------------------------------------------- P6 notification and deep link
+
+echo "=== P6 notification and deep link ==="
+rc=0
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+focus | grep -q "com.kaiji.launcher" && { echo "  the app still has focus after HOME: $(focus)"; rc=1; }
+adb logcat -c
+injected=$(wsl inject p6)
+echo "$injected" | sed 's/^/  /'
+p6_text=$(printf '%s\n' "$injected" | sed -n 's/^TEXT=//p')
+p6_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
+waitfor "NOTIFY session=$p6_session" 20 || rc=1
+[ "$(notifcount "$p6_text")" = "1" ] || { echo "  notification count: $(notifcount "$p6_text") (expected 1)"; rc=1; }
+notifs | sed 's/^/  /'
+notifs | grep -q "channel=kaiji_messages" || { echo "  no kaijibot_messages notification"; rc=1; }
+tapnotif "$p6_text" || rc=1
+waitfor "OPEN_DEEPLINK profile=" 30 || rc=1
+lines | grep -F "OPEN_DEEPLINK profile=" | grep -qF "session=$p6_session" || { echo "  the deep link does not carry the notified conversation"; rc=1; }
+waitfor "WEB_LOAD url=$FORWARDER_URL/" 30 || rc=1
+sleep 5
+focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+encoded=$(printf '%s' "$p6_session" | sed 's/:/%3A/g')
+href=$(page 'location.href' | sed -n 's/^RESULT //p')
+echo "  page href: $href"
+printf '%s' "$href" | grep -qF "session=$encoded" || { echo "  the page did not land in the notified conversation"; rc=1; }
+[ "$(notifcount "$p6_text")" = "0" ] || { echo "  the notification was not cancelled: $(notifcount "$p6_text")"; rc=1; }
+record P6 "notification and deep link" "$rc"
+
+# ---------------------------------------------------------------- P7 catch-up after a reconnect
+
+echo "=== P7 catch-up after a reconnect ==="
+rc=0
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+p6_before=$(notifcount "$p6_text")
+# Airplane mode does not close the loopback relay on the emulator; stopping the relay does.
+bash "$SCRIPT_DIR/launcher-smoke-relay.sh" down > /dev/null 2>&1
+RELAY_UP=0
+adb logcat -c
+waitfor "WS_DOWN" 20 || rc=1
+injected=$(wsl inject p7)
+echo "$injected" | sed 's/^/  /'
+p7_text=$(printf '%s\n' "$injected" | sed -n 's/^TEXT=//p')
+p7_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
+bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up | sed 's/^/  /'
+RELAY_UP=1
+waitfor "NATIVE_HELLO" 90 || rc=1
+waitfor "CATCHUP count=1" 20 || rc=1
+waitfor "NOTIFY session=$p7_session" 20 || rc=1
+[ "$(notifcount "$p7_text")" = "1" ] || { echo "  notification count for the p7 text: $(notifcount "$p7_text") (expected 1)"; rc=1; }
+p6_after=$(notifcount "$p6_text")
+echo "  p6 notifications: $p6_before before P7, $p6_after after (P6's deep link cancelled it)"
+[ "$p6_before" = "$p6_after" ] || { echo "  the catch-up re-notified the p6 message"; rc=1; }
+record P7 "catch-up after a reconnect" "$rc"
+
+# ---------------------------------------------------------------- P8 install prompts
+
+echo "=== P8 install prompts ==="
+rc=0
+# Tailscale went in for P4 and comes out here. The "install Tailscale" prompt only shows while no
+# saved gateway is reachable (a reachable gateway wins over it), so start from a clean app.
+if adb shell pm list packages com.tailscale.ipn 2>/dev/null | tr -d '\r' | grep -q "package:com.tailscale.ipn"; then
+  adb shell pm uninstall com.tailscale.ipn | tr -d '\r' | sed 's/^/  /'
+fi
+adb shell pm clear "$PKG" | tr -d '\r' | sed 's/^/  /'
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+adb logcat -c
+route remote > /dev/null
+waitfor "REMOTE_STATE state=tailscale_missing" 25 || rc=1
+tapid primaryButton || rc=1
+waitfor "INSTALL_PROMPT package=com.tailscale.ipn" 20 || rc=1
+installer_in_front || { echo "  focus: $(focus)"; rc=1; }
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb logcat -c
+route local --es localUrl http://127.0.0.1:18797 > /dev/null
+waitfor "LOCAL_STATE state=termux_missing" 25 || rc=1
+tapid actionButton || rc=1
+waitfor "INSTALL_PROMPT package=com.termux" 20 || rc=1
+installer_in_front || { echo "  focus: $(focus)"; rc=1; }
+adb shell input keyevent KEYCODE_BACK
+record P8 "install prompts" "$rc"
+
+# ---------------------------------------------------------------- verdict
+
+home=$(wsl homecheck | sed -n 's/^real-home-new-files=//p')
+echo "real-home-new-files=${home:-unknown}"
+if [ "$PASSED" = "8" ] && [ "$home" = "0" ]; then exit 0; fi
+exit 1
