@@ -45,31 +45,54 @@ function clearMarker(marker: string) {
   }
 }
 
-async function runGitLsRemote(gitPath: string, target: string, env: NodeJS.ProcessEnv) {
-  await new Promise<void>((resolve) => {
-    const child = spawn(gitPath, ["ls-remote", target], { env, stdio: "ignore" });
-    child.once("error", () => resolve());
-    child.once("close", () => resolve());
+// Upper bound for one spawned command. The exploit regressions assert on a marker file that a
+// payload creates the moment it runs, so a command that is still going carries no further evidence.
+// A real helper can hang for a long time: under WSL's mirrored networking a connect to a closed
+// loopback port such as 127.0.0.1:1 is never refused.
+const SPAWNED_COMMAND_TIMEOUT_MS = 20_000;
+
+type SpawnedCommandOptions = {
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+};
+
+function runSpawnedCommand(command: string, args: string[], options: SpawnedCommandOptions = {}) {
+  return new Promise<void>((resolve) => {
+    // Its own process group, so the timeout also reaches helpers the command started.
+    const child = spawn(command, args, { ...options, stdio: "ignore", detached: true });
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    timer = setTimeout(() => {
+      const pid = child.pid;
+      if (pid !== undefined) {
+        try {
+          process.kill(-pid, "SIGKILL");
+        } catch {
+          // Not a process-group kill platform (Windows): the command alone is stopped below.
+        }
+      }
+      child.kill("SIGKILL");
+      finish();
+    }, SPAWNED_COMMAND_TIMEOUT_MS);
+    child.once("error", finish);
+    child.once("close", finish);
   });
 }
 
-async function runGitCommand(
-  gitPath: string,
-  args: string[],
-  options?: {
-    cwd?: string;
-    env?: NodeJS.ProcessEnv;
-  },
-) {
-  await new Promise<void>((resolve) => {
-    const child = spawn(gitPath, args, {
-      cwd: options?.cwd,
-      env: options?.env,
-      stdio: "ignore",
-    });
-    child.once("error", () => resolve());
-    child.once("close", () => resolve());
-  });
+async function runGitLsRemote(gitPath: string, target: string, env: NodeJS.ProcessEnv) {
+  await runSpawnedCommand(gitPath, ["ls-remote", target], { env });
+}
+
+async function runGitCommand(gitPath: string, args: string[], options?: SpawnedCommandOptions) {
+  await runSpawnedCommand(gitPath, args, options);
 }
 
 async function runGitClone(

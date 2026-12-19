@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { localDateStr } from "./local-date.js";
 import {
   type TopicEntry,
   parseTopicFile,
@@ -156,7 +157,9 @@ describe("createEmptyTopicFile", () => {
 
   it("sets created and updated to today", () => {
     const topic = createEmptyTopicFile("project", "project-decisions");
-    const today = new Date().toISOString().slice(0, 10);
+    // Topic files carry local dates; a UTC "today" differs from it between local midnight and 08:00
+    // in Asia/Shanghai.
+    const today = localDateStr();
     expect(topic.frontmatter.created).toBe(today);
     expect(topic.frontmatter.updated).toBe(today);
   });
