@@ -64,9 +64,11 @@ const DEFAULT_PROVIDER = "openai";
 const DEFAULT_PI_PACKAGE_VERSION = "0.58.3";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const LOCALES_DIR = path.join(ROOT, "ui", "src", "i18n", "locales");
-const I18N_ASSETS_DIR = path.join(ROOT, "ui", "src", "i18n", ".i18n");
-const SOURCE_LOCALE_PATH = path.join(LOCALES_DIR, "en.ts");
+// Which Control UI app the command works on: `ui` (the default, unchanged) or `ui-next` (the
+// new app while it coexists with the old one). `--app` sets it before anything reads a path.
+const CONTROL_UI_APP_DIRS = ["ui", "ui-next"] as const;
+type ControlUiAppDir = (typeof CONTROL_UI_APP_DIRS)[number];
+let appDir: ControlUiAppDir = "ui";
 const SOURCE_LOCALE = "en";
 const MAX_BATCH_ITEMS = 20;
 const DEFAULT_BATCH_CHAR_BUDGET = 2_000;
@@ -115,11 +117,31 @@ function usage(): never {
   console.error(
     [
       "Usage:",
-      "  node --import tsx scripts/control-ui-i18n.ts check",
-      "  node --import tsx scripts/control-ui-i18n.ts sync [--write] [--locale <code>] [--force]",
+      "  node --import tsx scripts/control-ui-i18n.ts check [--app ui|ui-next]",
+      "  node --import tsx scripts/control-ui-i18n.ts sync [--write] [--locale <code>] [--force] [--app ui|ui-next]",
     ].join("\n"),
   );
   process.exit(2);
+}
+
+function resolveAppDir(value: string | undefined): ControlUiAppDir {
+  const normalized = value?.trim();
+  if (normalized === "ui" || normalized === "ui-next") {
+    return normalized;
+  }
+  usage();
+}
+
+function localesDir(): string {
+  return path.join(ROOT, appDir, "src", "i18n", "locales");
+}
+
+function i18nAssetsDir(): string {
+  return path.join(ROOT, appDir, "src", "i18n", ".i18n");
+}
+
+function sourceLocalePath(): string {
+  return path.join(localesDir(), "en.ts");
 }
 
 function parseArgs(argv: string[]) {
@@ -135,6 +157,10 @@ function parseArgs(argv: string[]) {
   for (let index = 0; index < rest.length; index += 1) {
     const part = rest[index];
     switch (part) {
+      case "--app":
+        appDir = resolveAppDir(rest[index + 1]);
+        index += 1;
+        break;
       case "--locale":
         localeFilter = rest[index + 1] ?? null;
         index += 1;
@@ -249,19 +275,19 @@ function cacheKey(segmentId: string, textHash: string, targetLocale: string): st
 }
 
 function localeFilePath(entry: LocaleEntry): string {
-  return path.join(LOCALES_DIR, entry.fileName);
+  return path.join(localesDir(), entry.fileName);
 }
 
 function glossaryPath(entry: LocaleEntry): string {
-  return path.join(I18N_ASSETS_DIR, `glossary.${entry.locale}.json`);
+  return path.join(i18nAssetsDir(), `glossary.${entry.locale}.json`);
 }
 
 function metaPath(entry: LocaleEntry): string {
-  return path.join(I18N_ASSETS_DIR, `${entry.locale}.meta.json`);
+  return path.join(i18nAssetsDir(), `${entry.locale}.meta.json`);
 }
 
 function tmPath(entry: LocaleEntry): string {
-  return path.join(I18N_ASSETS_DIR, `${entry.locale}.tm.jsonl`);
+  return path.join(i18nAssetsDir(), `${entry.locale}.tm.jsonl`);
 }
 
 async function importLocaleModule<T>(filePath: string): Promise<T> {
@@ -1000,9 +1026,9 @@ async function syncLocale(
 ) {
   const localeLabel = formatLocaleLabel(entry.locale, context);
   const localeStartedAt = Date.now();
-  const sourceRaw = await readFile(SOURCE_LOCALE_PATH, "utf8");
+  const sourceRaw = await readFile(sourceLocalePath(), "utf8");
   const sourceHash = sha256(sourceRaw);
-  const sourceMap = (await loadLocaleMap(SOURCE_LOCALE_PATH, "en")) ?? {};
+  const sourceMap = (await loadLocaleMap(sourceLocalePath(), "en")) ?? {};
   const sourceFlat = flattenTranslations(sourceMap);
   const existingPath = localeFilePath(entry);
   const existingMap = (await loadLocaleMap(existingPath, entry.exportName)) ?? {};
@@ -1090,7 +1116,7 @@ async function syncLocale(
             model: resolveConfiguredModel(),
             provider: resolveConfiguredProvider(),
             segment_id: item.key,
-            source_path: `ui/src/i18n/locales/${entry.fileName}`,
+            source_path: `${appDir}/src/i18n/locales/${entry.fileName}`,
             src_lang: SOURCE_LOCALE,
             text: item.text,
             text_hash: item.textHash,
@@ -1208,8 +1234,8 @@ async function syncLocale(
   }
 
   if (!options.checkOnly && options.write) {
-    await mkdir(LOCALES_DIR, { recursive: true });
-    await mkdir(I18N_ASSETS_DIR, { recursive: true });
+    await mkdir(localesDir(), { recursive: true });
+    await mkdir(i18nAssetsDir(), { recursive: true });
     await writeFile(existingPath, expectedLocale, "utf8");
     await writeFile(metaPath(entry), expectedMeta, "utf8");
     await writeFile(glossaryFilePath, expectedGlossary, "utf8");
@@ -1233,10 +1259,13 @@ async function syncLocale(
 
 async function verifyRuntimeLocaleConfig() {
   const registryRaw = await readFile(
-    path.join(ROOT, "ui", "src", "i18n", "lib", "registry.ts"),
+    path.join(ROOT, appDir, "src", "i18n", "lib", "registry.ts"),
     "utf8",
   );
-  const typesRaw = await readFile(path.join(ROOT, "ui", "src", "i18n", "lib", "types.ts"), "utf8");
+  const typesRaw = await readFile(
+    path.join(ROOT, appDir, "src", "i18n", "lib", "types.ts"),
+    "utf8",
+  );
   const expectedLocaleSnippets = LOCALE_ENTRIES.map((entry) => entry.locale);
   for (const locale of expectedLocaleSnippets) {
     if (!registryRaw.includes(`"${locale}"`) || !typesRaw.includes(`| "${locale}"`)) {
@@ -1244,7 +1273,7 @@ async function verifyRuntimeLocaleConfig() {
     }
   }
 
-  const enMap = (await loadLocaleMap(SOURCE_LOCALE_PATH, "en")) ?? {};
+  const enMap = (await loadLocaleMap(sourceLocalePath(), "en")) ?? {};
   const languageMap = enMap.languages;
   const languageKeys =
     languageMap && typeof languageMap === "object"
@@ -1255,7 +1284,7 @@ async function verifyRuntimeLocaleConfig() {
   );
   if (!compareStringArrays(languageKeys, expectedLanguageKeys)) {
     throw new Error(
-      `ui/src/i18n/locales/en.ts languages block is out of sync: expected ${expectedLanguageKeys.join(", ")}, got ${languageKeys.join(", ")}`,
+      `${appDir}/src/i18n/locales/en.ts languages block is out of sync: expected ${expectedLanguageKeys.join(", ")}, got ${languageKeys.join(", ")}`,
     );
   }
 }

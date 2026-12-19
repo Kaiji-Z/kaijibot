@@ -7,14 +7,26 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
-const uiDir = path.join(repoRoot, "ui");
+// Control UI app directories this script can drive. `ui` is the default and stays the default
+// until the new app (`ui-next`) replaces it; every existing caller passes no directory.
+const UI_APP_DIRS = new Set(["ui", "ui-next"]);
 
 const WINDOWS_SHELL_EXTENSIONS = new Set([".cmd", ".bat", ".com"]);
 const WINDOWS_UNSAFE_SHELL_ARG_PATTERN = /[\r\n"&|<>^%!]/;
 
 function usage() {
   // keep this tiny; it's invoked from npm scripts too
-  process.stderr.write("Usage: node scripts/ui.js <install|dev|build|test> [...args]\n");
+  process.stderr.write("Usage: node scripts/ui.js <install|dev|build|test> [ui-next] [...args]\n");
+}
+
+// The app directory is optional and comes right after the action: `build ui-next`. Without it
+// everything behaves as before (ui). The action stays first in `rest`.
+export function resolveUiAppDir(argv) {
+  const [action, second, ...rest] = argv;
+  if (second !== undefined && UI_APP_DIRS.has(second)) {
+    return { appDir: second, rest: [action, ...rest] };
+  }
+  return { appDir: "ui", rest: argv };
 }
 
 function which(cmd) {
@@ -76,23 +88,23 @@ export function assertSafeWindowsShellArgs(args, platform = process.platform) {
   );
 }
 
-function createSpawnOptions(cmd, args, envOverride) {
+function createSpawnOptions(cmd, args, envOverride, cwd) {
   const useShell = shouldUseShellForCommand(cmd);
   if (useShell) {
     assertSafeWindowsShellArgs(args);
   }
   return {
-    cwd: uiDir,
+    cwd,
     stdio: "inherit",
     env: envOverride ?? process.env,
     ...(useShell ? { shell: true } : {}),
   };
 }
 
-function run(cmd, args) {
+function run(cmd, args, cwd) {
   let child;
   try {
-    child = spawn(cmd, args, createSpawnOptions(cmd, args));
+    child = spawn(cmd, args, createSpawnOptions(cmd, args, undefined, cwd));
   } catch (err) {
     console.error(`Failed to launch ${cmd}:`, err);
     process.exit(1);
@@ -110,10 +122,10 @@ function run(cmd, args) {
   });
 }
 
-function runSync(cmd, args, envOverride) {
+function runSync(cmd, args, envOverride, cwd) {
   let result;
   try {
-    result = spawnSync(cmd, args, createSpawnOptions(cmd, args, envOverride));
+    result = spawnSync(cmd, args, createSpawnOptions(cmd, args, envOverride, cwd));
   } catch (err) {
     console.error(`Failed to launch ${cmd}:`, err);
     process.exit(1);
@@ -127,15 +139,22 @@ function runSync(cmd, args, envOverride) {
   }
 }
 
-function depsInstalled(kind) {
+function depsInstalled(kind, appDir, cwd) {
   try {
-    const require = createRequire(path.join(uiDir, "package.json"));
+    const require = createRequire(path.join(cwd, "package.json"));
     require.resolve("vite");
-    require.resolve("dompurify");
+    if (appDir === "ui-next") {
+      require.resolve("react");
+      require.resolve("@vitejs/plugin-react");
+    } else {
+      require.resolve("dompurify");
+      if (kind === "test") {
+        require.resolve("@vitest/browser-playwright");
+        require.resolve("playwright");
+      }
+    }
     if (kind === "test") {
       require.resolve("vitest");
-      require.resolve("@vitest/browser-playwright");
-      require.resolve("playwright");
     }
     return true;
   } catch {
@@ -160,7 +179,9 @@ function resolveScriptAction(action) {
 }
 
 export function main(argv = process.argv.slice(2)) {
-  const [action, ...rest] = argv;
+  const { appDir, rest } = resolveUiAppDir(argv);
+  const uiDir = path.join(repoRoot, appDir);
+  const [action, ...actionArgs] = rest;
   if (!action) {
     usage();
     process.exit(2);
@@ -179,17 +200,17 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   if (action === "install") {
-    run(runner.cmd, ["install", ...rest]);
+    run(runner.cmd, ["install", ...actionArgs], uiDir);
     return;
   }
 
-  if (!depsInstalled(action === "test" ? "test" : "build")) {
+  if (!depsInstalled(action === "test" ? "test" : "build", appDir, uiDir)) {
     const installEnv = process.env;
     const installArgs = ["install"];
-    runSync(runner.cmd, installArgs, installEnv);
+    runSync(runner.cmd, installArgs, installEnv, uiDir);
   }
 
-  run(runner.cmd, ["run", script, ...rest]);
+  run(runner.cmd, ["run", script, ...actionArgs], uiDir);
 }
 
 const isDirectExecution = (() => {

@@ -47,6 +47,7 @@ const TASKS_VITEST_CONFIG = "vitest/vitest.tasks.config.ts";
 const TOOLING_VITEST_CONFIG = "vitest/vitest.tooling.config.ts";
 const TUI_VITEST_CONFIG = "vitest/vitest.tui.config.ts";
 const UI_VITEST_CONFIG = "vitest/vitest.ui.config.ts";
+const UI_NEXT_VITEST_CONFIG = "vitest/vitest.ui-next.config.ts";
 const UTILS_VITEST_CONFIG = "vitest/vitest.utils.config.ts";
 const WIZARD_VITEST_CONFIG = "vitest/vitest.wizard.config.ts";
 const INCLUDE_FILE_ENV_KEY = "KAIJIBOT_VITEST_INCLUDE_FILE";
@@ -83,6 +84,7 @@ const VITEST_CONFIG_BY_KIND = {
   tooling: TOOLING_VITEST_CONFIG,
   tui: TUI_VITEST_CONFIG,
   ui: UI_VITEST_CONFIG,
+  uiNext: UI_NEXT_VITEST_CONFIG,
   utils: UTILS_VITEST_CONFIG,
   wizard: WIZARD_VITEST_CONFIG,
 };
@@ -173,16 +175,24 @@ function toRepoRelativeTarget(arg, cwd) {
   return normalizePathPattern(path.relative(cwd, absolute));
 }
 
+// ui-next holds React tests too (.test.tsx); every other family stays on .test.ts.
+function scopedTestGlobFor(relative) {
+  return relative === "ui-next" || relative.startsWith("ui-next/")
+    ? "**/*.test.{ts,tsx}"
+    : "**/*.test.ts";
+}
+
 function toScopedIncludePattern(arg, cwd) {
   const relative = toRepoRelativeTarget(arg, cwd);
   if (isGlobTarget(relative) || isFileLikeTarget(relative)) {
     return relative;
   }
+  const testGlob = scopedTestGlobFor(relative);
   if (isExistingFileTarget(arg, cwd) || isLikelyFileTarget(relative)) {
     const directory = normalizePathPattern(path.posix.dirname(relative));
-    return directory === "." ? "**/*.test.ts" : `${directory}/**/*.test.ts`;
+    return directory === "." ? testGlob : `${directory}/${testGlob}`;
   }
-  return `${relative.replace(/\/+$/u, "")}/**/*.test.ts`;
+  return `${relative.replace(/\/+$/u, "")}/${testGlob}`;
 }
 
 function listChangedPathsFromGit(baseRef, cwd) {
@@ -238,7 +248,7 @@ function shouldKeepBroadChangedRun(changedPaths) {
 }
 
 function isRoutableChangedTarget(changedPath) {
-  return /^(?:src|test|extensions|ui|packages|apps)(?:\/|$)/u.test(changedPath);
+  return /^(?:src|test|extensions|ui-next|ui|packages|apps)(?:\/|$)/u.test(changedPath);
 }
 
 export function resolveChangedTargetArgs(
@@ -372,6 +382,9 @@ function classifyTarget(arg, cwd) {
   if (relative === "ui" || relative.startsWith("ui/")) {
     return "ui";
   }
+  if (relative === "ui-next" || relative.startsWith("ui-next/")) {
+    return "uiNext";
+  }
   if (relative.startsWith("src/utils/")) {
     return "utils";
   }
@@ -491,6 +504,7 @@ export function buildVitestRunPlans(
     "agent",
     "plugin",
     "ui",
+    "uiNext",
     "utils",
     "wizard",
     "e2e",

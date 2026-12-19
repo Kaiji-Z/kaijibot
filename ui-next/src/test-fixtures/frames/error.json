@@ -1,0 +1,311 @@
+{
+  "note": "Recorded from the isolated gateway on 2026-12-19. No model key on the isolated gateway. The run fails before any lifecycle event: the only signals are a gateway-injected assistant message and a `chat` frame with state final.",
+  "request": {
+    "method": "chat.send",
+    "params": {
+      "sessionKey": "agent:main:main",
+      "message": "只回复 pong"
+    }
+  },
+  "response": {
+    "runId": "run-1797676589",
+    "status": "started"
+  },
+  "frames": [
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "user",
+          "content": "只回复 pong",
+          "timestamp": 1797676590232,
+          "__kaijibot": {
+            "seq": 0
+          }
+        },
+        "messageSeq": 0,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797676414779,
+          "sessionId": "session-main",
+          "systemSent": false,
+          "abortedLastRun": false,
+          "totalTokensFresh": false,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797676414779,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": false,
+        "abortedLastRun": false,
+        "lastChannel": "webchat",
+        "totalTokensFresh": false,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash"
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797676590252,
+        "messageSeq": 0,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797676414779,
+          "sessionId": "session-main",
+          "systemSent": false,
+          "abortedLastRun": false,
+          "totalTokensFresh": false,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797676414779,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": false,
+        "abortedLastRun": false,
+        "lastChannel": "webchat",
+        "totalTokensFresh": false,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash"
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "⚠️ Agent failed before reply: No API key found for provider \"zai\". Auth store: <state>/state/agents/main/agent/auth-profiles.json (agentDir: <state>/state/agents/main/agent). Configure auth for this agent (kaijibot agents add <id>) or copy auth-profiles.json from the main agentDir. | No API key found for provider \"zai\". Auth store: <state>/state/agents/main/agent/auth-profiles.json (agentDir: <state>/state/agents/main/agent). Configure auth for this agent (kaijibot agents add <id>) or copy auth-profiles.json from the main agentDir.\nLogs: kaijibot logs --follow"
+            }
+          ],
+          "timestamp": 1797676594149,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "api": "openai-responses",
+          "provider": "kaijibot",
+          "model": "gateway-injected",
+          "__kaijibot": {
+            "id": "9f3e7225",
+            "seq": 1
+          }
+        },
+        "messageId": "9f3e7225",
+        "messageSeq": 1,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797676592319,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "totalTokensFresh": false,
+          "estimatedCostUsd": 0,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797676592319,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "lastChannel": "webchat",
+        "totalTokensFresh": false,
+        "estimatedCostUsd": 0,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash"
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797676594155,
+        "messageId": "9f3e7225",
+        "messageSeq": 1,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797676592319,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "totalTokensFresh": false,
+          "estimatedCostUsd": 0,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797676592319,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "lastChannel": "webchat",
+        "totalTokensFresh": false,
+        "estimatedCostUsd": 0,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash"
+      }
+    },
+    {
+      "type": "event",
+      "event": "chat",
+      "payload": {
+        "runId": "run-1797676589",
+        "sessionKey": "agent:main:main",
+        "seq": 1,
+        "state": "final",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "⚠️ Agent failed before reply: No API key found for provider \"zai\". Auth store: <state>/state/agents/main/agent/auth-profiles.json (agentDir: <state>/state/agents/main/agent). Configure auth for this agent (kaijibot agents add <id>) or copy auth-profiles.json from the main agentDir. | No API key found for provider \"zai\". Auth store: <state>/state/agents/main/agent/auth-profiles.json (agentDir: <state>/state/agents/main/agent). Configure auth for this agent (kaijibot agents add <id>) or copy auth-profiles.json from the main agentDir.\nLogs: kaijibot logs --follow"
+            }
+          ],
+          "timestamp": 1797676594149,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "api": "openai-responses",
+          "provider": "kaijibot",
+          "model": "gateway-injected"
+        }
+      },
+      "seq": 15
+    }
+  ]
+}

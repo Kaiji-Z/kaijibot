@@ -1,0 +1,1596 @@
+{
+  "note": "Recorded from the isolated gateway on 2026-12-19. One shell command (`echo hi`) on zai/glm-5.3-flash. The recording client started the run (so it gets the targeted `agent` tool stream) and had called sessions.subscribe (so it also gets the `session.tool` mirrors).",
+  "request": {
+    "method": "chat.send",
+    "params": {
+      "sessionKey": "agent:main:main",
+      "message": "运行 shell 命令 echo hi，然后告诉我输出"
+    }
+  },
+  "response": {
+    "runId": "run-1797677726",
+    "status": "started"
+  },
+  "frames": [
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "user",
+          "content": "运行 shell 命令 echo hi，然后告诉我输出",
+          "timestamp": 1797677726651,
+          "__kaijibot": {
+            "seq": 5
+          }
+        },
+        "messageSeq": 5,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677657210,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.0032727,
+          "status": "done",
+          "startedAt": 1797677653127,
+          "endedAt": 1797677656447,
+          "runtimeMs": 3320,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677657210,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.0032727,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "done",
+        "startedAt": 1797677653127,
+        "endedAt": 1797677656447,
+        "runtimeMs": 3320
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797677726658,
+        "messageSeq": 5,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677657210,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.0032727,
+          "status": "done",
+          "startedAt": 1797677653127,
+          "endedAt": 1797677656447,
+          "runtimeMs": 3320,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677657210,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.0032727,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "done",
+        "startedAt": 1797677653127,
+        "endedAt": 1797677656447,
+        "runtimeMs": 3320
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "lifecycle",
+        "data": {
+          "phase": "start",
+          "startedAt": 1797677744783
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 1,
+        "ts": 1797677744783
+      },
+      "seq": 23
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "start",
+        "runId": "run-1797677726",
+        "ts": 1797677744783,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744783,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.0032727,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744783,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.0032727,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Sender (untrusted metadata):\n```json\n{\n  \"label\": \"sampler (operator)\",\n  \"id\": \"operator\",\n  \"name\": \"sampler\",\n  \"username\": \"sampler\"\n}\n```\n\n[Sat 2026-12-19 18:55 GMT+8] 运行 shell 命令 echo hi，然后告诉我输出"
+            }
+          ],
+          "timestamp": 1797677744782,
+          "__kaijibot": {
+            "id": "cef5822a",
+            "seq": 6
+          }
+        },
+        "messageId": "cef5822a",
+        "messageSeq": 6,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677726785,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.0032727,
+          "status": "done",
+          "startedAt": 1797677653127,
+          "endedAt": 1797677656447,
+          "runtimeMs": 3320,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677726785,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.0032727,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "done",
+        "startedAt": 1797677653127,
+        "endedAt": 1797677656447,
+        "runtimeMs": 3320
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797677744788,
+        "messageId": "cef5822a",
+        "messageSeq": 6,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677726785,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.0032727,
+          "status": "done",
+          "startedAt": 1797677653127,
+          "endedAt": 1797677656447,
+          "runtimeMs": 3320,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677726785,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.0032727,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "done",
+        "startedAt": 1797677653127,
+        "endedAt": 1797677656447,
+        "runtimeMs": 3320
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "call_d1dac71946fb46a2a35d7052",
+              "name": "exec",
+              "arguments": {
+                "command": "echo hi"
+              }
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "usage": {
+            "input": 130,
+            "output": 12,
+            "cacheRead": 21760,
+            "cacheWrite": 0,
+            "reasoning": 11,
+            "totalTokens": 21902,
+            "cost": {
+              "input": 0.0000195,
+              "output": 0.000006,
+              "cacheRead": 0.0006527999999999999,
+              "cacheWrite": 0,
+              "total": 0.0006783,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 1797677744790,
+          "responseId": "20261219185546e3e1ae1d7d014f6a",
+          "rawStopReason": "tool_calls",
+          "durationMs": 2192,
+          "__kaijibot": {
+            "id": "5fe301c8",
+            "seq": 7
+          }
+        },
+        "messageId": "5fe301c8",
+        "messageSeq": 7,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797677746985,
+        "messageId": "5fe301c8",
+        "messageSeq": 7,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "start",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "args": {
+            "command": "echo hi"
+          }
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 2,
+        "ts": 1797677746988,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.tool",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "start",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "args": {
+            "command": "echo hi"
+          }
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 2,
+        "ts": 1797677746988,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "tool:call_d1dac71946fb46a2a35d7052",
+          "phase": "start",
+          "kind": "tool",
+          "title": "exec print text, `echo hi`",
+          "status": "running",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "startedAt": 1797677746986
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 3,
+        "ts": 1797677746993
+      },
+      "seq": 25
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "command:call_d1dac71946fb46a2a35d7052",
+          "phase": "start",
+          "kind": "command",
+          "title": "command print text, `echo hi`",
+          "status": "running",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "startedAt": 1797677746986
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 4,
+        "ts": 1797677746993
+      },
+      "seq": 26
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "update",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 5,
+        "ts": 1797677747080,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.tool",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "update",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 5,
+        "ts": 1797677747080,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "tool:call_d1dac71946fb46a2a35d7052",
+          "phase": "update",
+          "kind": "tool",
+          "title": "exec print text, `echo hi`",
+          "status": "running",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 6,
+        "ts": 1797677747083
+      },
+      "seq": 27
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "command:call_d1dac71946fb46a2a35d7052",
+          "phase": "update",
+          "kind": "command",
+          "title": "command print text, `echo hi`",
+          "status": "running",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "progressText": "hi"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 7,
+        "ts": 1797677747084
+      },
+      "seq": 28
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "command_output",
+        "data": {
+          "itemId": "command:call_d1dac71946fb46a2a35d7052",
+          "phase": "delta",
+          "title": "command print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "name": "exec",
+          "output": "hi",
+          "status": "running"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 8,
+        "ts": 1797677747087
+      },
+      "seq": 29
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "result",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "meta": "print text, `echo hi`",
+          "isError": false
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 9,
+        "ts": 1797677747091,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "session.tool",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "tool",
+        "data": {
+          "phase": "result",
+          "name": "exec",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "meta": "print text, `echo hi`",
+          "isError": false
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 9,
+        "ts": 1797677747091,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.003951,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.003951,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783,
+        "abortedLastRun": false
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "tool:call_d1dac71946fb46a2a35d7052",
+          "phase": "end",
+          "kind": "tool",
+          "title": "exec print text, `echo hi`",
+          "status": "completed",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "startedAt": 1797677746986,
+          "endedAt": 1797677747095
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 10,
+        "ts": 1797677747095
+      },
+      "seq": 30
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "item",
+        "data": {
+          "itemId": "command:call_d1dac71946fb46a2a35d7052",
+          "phase": "end",
+          "kind": "command",
+          "title": "command print text, `echo hi`",
+          "status": "completed",
+          "name": "exec",
+          "meta": "print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "startedAt": 1797677746986,
+          "endedAt": 1797677747095,
+          "summary": "hi"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 11,
+        "ts": 1797677747096
+      },
+      "seq": 31
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "command_output",
+        "data": {
+          "itemId": "command:call_d1dac71946fb46a2a35d7052",
+          "phase": "end",
+          "title": "command print text, `echo hi`",
+          "toolCallId": "call_d1dac71946fb46a2a35d7052",
+          "name": "exec",
+          "output": "hi",
+          "status": "completed",
+          "exitCode": 0,
+          "durationMs": 18,
+          "cwd": "<state>/home/.kaijibot/workspace"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 12,
+        "ts": 1797677747096
+      },
+      "seq": 32
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "assistant",
+        "data": {
+          "text": "输出是",
+          "delta": "输出是"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 13,
+        "ts": 1797677748760
+      },
+      "seq": 33
+    },
+    {
+      "type": "event",
+      "event": "chat",
+      "payload": {
+        "runId": "run-1797677726",
+        "sessionKey": "agent:main:main",
+        "seq": 13,
+        "state": "delta",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "输出是"
+            }
+          ],
+          "timestamp": 1797677748761
+        }
+      },
+      "seq": 34
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "assistant",
+        "data": {
+          "text": "输出是：",
+          "delta": "："
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 14,
+        "ts": 1797677748763
+      },
+      "seq": 35
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "assistant",
+        "data": {
+          "text": "输出是：`hi`",
+          "delta": "`hi`"
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 15,
+        "ts": 1797677748764
+      },
+      "seq": 36
+    },
+    {
+      "type": "event",
+      "event": "session.message",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "输出是：`hi`"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "usage": {
+            "input": 19,
+            "output": 8,
+            "cacheRead": 21888,
+            "cacheWrite": 0,
+            "reasoning": 7,
+            "totalTokens": 21915,
+            "cost": {
+              "input": 0.00000285,
+              "output": 0.000004,
+              "cacheRead": 0.0006566399999999999,
+              "cacheWrite": 0,
+              "total": 0.0006634899999999999,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 1797677747100,
+          "responseId": "20261219185547926afbb671004743",
+          "rawStopReason": "stop",
+          "durationMs": 1674,
+          "__kaijibot": {
+            "id": "a895e5d6",
+            "seq": 9
+          }
+        },
+        "messageId": "a895e5d6",
+        "messageSeq": 9,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.00461449,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.00461449,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783
+      }
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "message",
+        "ts": 1797677748777,
+        "messageId": "a895e5d6",
+        "messageSeq": 9,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677744803,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.00461449,
+          "status": "running",
+          "startedAt": 1797677744783,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677744803,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "abortedLastRun": false,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.00461449,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "running",
+        "startedAt": 1797677744783
+      }
+    },
+    {
+      "type": "event",
+      "event": "agent",
+      "payload": {
+        "runId": "run-1797677726",
+        "stream": "lifecycle",
+        "data": {
+          "phase": "end",
+          "endedAt": 1797677748778
+        },
+        "sessionKey": "agent:main:main",
+        "seq": 16,
+        "ts": 1797677748778
+      },
+      "seq": 37
+    },
+    {
+      "type": "event",
+      "event": "chat",
+      "payload": {
+        "runId": "run-1797677726",
+        "sessionKey": "agent:main:main",
+        "seq": 16,
+        "state": "delta",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "输出是：`hi`"
+            }
+          ],
+          "timestamp": 1797677748778
+        }
+      },
+      "seq": 38
+    },
+    {
+      "type": "event",
+      "event": "chat",
+      "payload": {
+        "runId": "run-1797677726",
+        "sessionKey": "agent:main:main",
+        "seq": 16,
+        "state": "final",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "输出是：`hi`"
+            }
+          ],
+          "timestamp": 1797677748778
+        }
+      },
+      "seq": 39
+    },
+    {
+      "type": "event",
+      "event": "sessions.changed",
+      "payload": {
+        "sessionKey": "agent:main:main",
+        "phase": "end",
+        "runId": "run-1797677726",
+        "ts": 1797677748778,
+        "session": {
+          "key": "agent:main:main",
+          "kind": "direct",
+          "displayName": "sampler",
+          "chatType": "direct",
+          "origin": {
+            "label": "sampler",
+            "provider": "webchat",
+            "surface": "webchat",
+            "chatType": "direct"
+          },
+          "updatedAt": 1797677748778,
+          "sessionId": "session-main",
+          "systemSent": true,
+          "abortedLastRun": false,
+          "autoRouteTier": "low",
+          "inputTokens": 21808,
+          "outputTokens": 3,
+          "totalTokens": 21808,
+          "totalTokensFresh": true,
+          "estimatedCostUsd": 0.00461449,
+          "status": "done",
+          "startedAt": 1797677744783,
+          "endedAt": 1797677748778,
+          "runtimeMs": 3995,
+          "modelProvider": "zai",
+          "model": "glm-5.3-flash",
+          "contextTokens": 1000000,
+          "deliveryContext": {
+            "channel": "webchat"
+          },
+          "lastChannel": "webchat"
+        },
+        "updatedAt": 1797677748778,
+        "sessionId": "session-main",
+        "kind": "direct",
+        "chatType": "direct",
+        "origin": {
+          "label": "sampler",
+          "provider": "webchat",
+          "surface": "webchat",
+          "chatType": "direct"
+        },
+        "displayName": "sampler",
+        "deliveryContext": {
+          "channel": "webchat"
+        },
+        "systemSent": true,
+        "inputTokens": 21808,
+        "outputTokens": 3,
+        "lastChannel": "webchat",
+        "totalTokens": 21808,
+        "totalTokensFresh": true,
+        "contextTokens": 1000000,
+        "estimatedCostUsd": 0.00461449,
+        "modelProvider": "zai",
+        "model": "glm-5.3-flash",
+        "status": "done",
+        "startedAt": 1797677744783,
+        "endedAt": 1797677748778,
+        "runtimeMs": 3995,
+        "abortedLastRun": false
+      }
+    }
+  ]
+}

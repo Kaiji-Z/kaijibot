@@ -313,6 +313,35 @@ Example:
 
 Remote access setup details: [Remote access](/gateway/remote).
 
+## Preview: the rebuilt Control UI (`ui-next`)
+
+The rebuilt Control UI is developed in `ui-next/`, next to the current one. The
+Gateway does not serve it by default.
+
+```bash
+pnpm ui-next:build # builds dist/control-ui-next
+pnpm ui-next:dev # dev server on http://127.0.0.1:5174
+```
+
+The dev server proxies `/api`, `/avatar`, `/__kaijibot` and the WebSocket to the
+Gateway at `http://127.0.0.1:18796`; set `KAIJIBOT_CONTROL_UI_DEV_GATEWAY` to use
+another address.
+
+To look at the build in a browser, point the Gateway at it:
+
+```json5
+{
+  gateway: {
+    controlUi: {
+      root: "/path/to/KaijiBot/dist/control-ui-next",
+    },
+  },
+}
+```
+
+Remove `root` to go back to the current UI (`dist/control-ui`). Pairing, the
+`#token=` hand-off and the WebSocket protocol are the same for both.
+
 ## Related
 
 - [Dashboard](/web/dashboard) — gateway dashboard
