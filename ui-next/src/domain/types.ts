@@ -1,0 +1,148 @@
+import type { AgentId } from "./ids.ts";
+
+// The client's object model (spec 4.3). Field names follow what the gateway actually sends
+// (fixtures in test-fixtures/frames, captured from the isolated gateway on 2026-12-19); fields
+// the gateway does not send yet stay optional instead of invented.
+
+/** A bot: one gateway agent (spec 0.4). `agents.list` returns these. */
+export interface Bot {
+  id: AgentId;
+  /** `identity.name` when the gateway has one, else the id (spec 4.3). */
+  name: string;
+  emoji?: string;
+  avatarUrl?: string;
+  workspace?: string;
+  model?: { primary?: string; fallbacks?: string[] };
+  isDefault?: boolean;
+  isCoordinator?: boolean;
+}
+
+export type BotState = "idle" | "working" | "waiting" | "error";
+
+export interface BotStatus {
+  state: BotState;
+  stepTextKey: string;
+  stepTarget?: string;
+  since: number;
+  updatedAt: number;
+  runId?: string;
+  sessionKey?: string;
+  errorText?: string;
+  lastPreview?: string;
+  lastAt?: number;
+}
+
+export type RunState = "running" | "done" | "failed" | "aborted";
+
+export interface RunView {
+  runId: string;
+  sessionKey: string;
+  botId?: AgentId;
+  startedAt?: number;
+  endedAt?: number;
+  state: RunState;
+  steps: StepView[];
+  children: string[];
+  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+}
+
+export type StepKind = "tool" | "thinking" | "text" | "patch" | "command" | "compaction" | "plan";
+
+export interface StepView {
+  id: string;
+  kind: StepKind;
+  toolName?: string;
+  title?: string;
+  target?: string;
+  startedAt: number;
+  endedAt?: number;
+  status: "running" | "done" | "error";
+  isError?: boolean;
+}
+
+/** One entry of “Needs you” (spec 8.2 owns the kinds and the detail payloads). */
+export type AttentionKind =
+  | "approval.exec"
+  | "approval.plugin"
+  | "pairing"
+  | "question"
+  | "run.error"
+  | "run.done"
+  | "handoff.done";
+
+export type AttentionItemStatus = "open" | "acknowledged" | "resolved";
+
+export interface AttentionItem {
+  id: string;
+  kind: AttentionKind;
+  status: AttentionItemStatus;
+  createdAt: number;
+  updatedAt: number;
+  agentId?: AgentId;
+  sessionKey?: string;
+  runId?: string;
+  /** The detail payload is owned by spec 8.2; the store carries it opaquely until T3. */
+  detail: Record<string, unknown>;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  memberAgentIds: AgentId[];
+  defaultAgentId: AgentId;
+  sessionKeys: Record<AgentId, string>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface HandoffRecord {
+  id: string;
+  fromAgentId?: AgentId;
+  toAgentId: AgentId;
+  toSessionKey: string;
+  toRunId: string;
+  createdAt: number;
+  status: RunState;
+  endedAt?: number;
+  preview: string;
+}
+
+/** One row of `sessions.list` / `sessions.changed` (live capture 2026-12-19; absent when idle). */
+export interface SessionRow {
+  key: string;
+  kind: string;
+  displayName?: string;
+  chatType?: string;
+  origin?: { label?: string; provider?: string; surface?: string; chatType?: string };
+  updatedAt: number;
+  sessionId?: string;
+  systemSent?: boolean;
+  abortedLastRun?: boolean;
+  autoRouteTier?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  totalTokensFresh?: boolean;
+  estimatedCostUsd?: number;
+  /** `running` while a run is in flight, `done` after one, absent on an idle session. */
+  status?: string;
+  startedAt?: number;
+  endedAt?: number;
+  runtimeMs?: number;
+  modelProvider?: string;
+  model?: string;
+  contextTokens?: number;
+  deliveryContext?: { channel?: string };
+  lastChannel?: string;
+  lastMessagePreview?: string;
+}
+
+/** The final assistant message of a run, as `chat` `state:"final"` delivered it. */
+export interface FinalMessage {
+  sessionKey: string;
+  runId: string | null;
+  text: string;
+  at: number;
+  /** The gateway-injected failure shape (spec erratum R2): a run that never started. */
+  failed: boolean;
+}

@@ -1,0 +1,361 @@
+@import "tailwindcss";
+
+/* The app's visual language (spec 5.3). The theme variables come from styles/themes.css, which
+   is the old UI's variable blocks verbatim; Tailwind colors are mapped onto them here so that
+   utilities like `bg-accent` follow the active `data-theme` on <html>. */
+
+@theme {
+  --color-bg: var(--bg);
+  --color-bg-content: var(--bg-content);
+  --color-elevated: var(--bg-elevated);
+  --color-hover: var(--bg-hover);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-text: var(--text);
+  --color-text-strong: var(--text-strong);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-2: var(--accent-2);
+  --color-ok: var(--ok);
+  --color-ok-subtle: var(--ok-subtle);
+  --color-warn: var(--warn);
+  --color-warn-subtle: var(--warn-subtle);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--destructive-foreground);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+
+  --font-sans: var(--font-body);
+  --font-mono: var(--mono);
+
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --animate-sheet-fade: sheet-fade 0.2s var(--ease-out);
+  --animate-sheet-up: sheet-up 0.25s var(--ease-out);
+  --animate-sheet-in: sheet-in 0.25s var(--ease-out);
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  font: 400 15px/1.5 var(--font-body);
+  letter-spacing: -0.01em;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+}
+
+@media (min-width: 1200px) {
+  body {
+    font-size: 16px;
+  }
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--mono);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+::selection {
+  background: var(--accent-muted);
+}
+
+/* ── App shell (spec 5.2) ─────────────────────────────────────────────────── */
+
+.app-shell {
+  display: flex;
+  min-height: var(--app-height, 100dvh);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--app-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+}
+
+.app-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-topbar header,
+header.app-topbar {
+  border-bottom: 1px solid var(--border);
+}
+
+.app-topbar__brand {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+/* Left navigation (600 px and up): 80 px, icon plus a short label. */
+.side-nav {
+  width: 80px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 max(env(safe-area-inset-bottom), 12px);
+  border-right: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  position: sticky;
+  top: 0;
+  height: var(--app-height, 100dvh);
+}
+
+.side-nav__brand {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  padding: 4px 0 8px;
+}
+
+.side-nav__items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+/* Bottom tab bar (below 600 px): four tabs. */
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: flex;
+  height: calc(56px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.tab-bar .nav-item {
+  flex: 1;
+}
+
+@media (max-width: 599px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-main {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Navigation items ─────────────────────────────────────────────────────── */
+
+.nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 56px;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-decoration: none;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.nav-item:hover {
+  color: var(--muted-strong);
+  background: var(--bg-hover);
+}
+
+.nav-item--active,
+.nav-item--active:hover {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.nav-item__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.nav-item__label {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.nav-item__badge {
+  position: absolute;
+  top: 6px;
+  right: max(8px, 50% - 16px);
+  min-width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--accent-2);
+}
+
+.nav-item__badge[hidden] {
+  display: none;
+}
+
+/* ── Connection word ──────────────────────────────────────────────────────── */
+
+.badge-retry {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.badge-retry:hover {
+  background: var(--bg-hover);
+}
+
+/* ── Sheet grabber (bottom) ───────────────────────────────────────────────── */
+
+.sheet-grabber {
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 9999px;
+  background: var(--border-strong);
+}
+
+/* ── Skip link ────────────────────────────────────────────────────────────── */
+
+.skip-link {
+  position: absolute;
+  top: -48px;
+  left: 12px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 8px;
+}
+
+/* ── Page placeholder (until the pages land, T2 onward) ───────────────────── */
+
+.page-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px;
+  max-width: 720px;
+  width: 100%;
+}
+
+.page-placeholder__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.page-placeholder__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.page-placeholder__row {
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--bg-hover);
+  animation: placeholder-breathe 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes placeholder-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

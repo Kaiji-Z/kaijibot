@@ -1,0 +1,87 @@
+// What the gateway's `agent` event carries. The interesting fields live in `data`, one shape per
+// `stream` (fixtures 2026-12-19); unknown streams are merged nowhere but still reach the bus.
+
+import type { GatewayEventFrame } from "./gateway.ts";
+
+export type AgentStreamName =
+  | "lifecycle"
+  | "assistant"
+  | "thinking"
+  | "item"
+  | "tool"
+  | "command_output"
+  | "compaction"
+  | string;
+
+export type AgentEventPayload = {
+  runId?: string;
+  stream: AgentStreamName;
+  data?: Record<string, unknown>;
+  sessionKey?: string;
+  seq?: number;
+  ts?: number;
+  error?: unknown;
+};
+
+export type ChatEventPayload = {
+  runId?: string;
+  sessionKey?: string;
+  seq?: number;
+  state?: "delta" | "final" | "error" | "aborted" | string;
+  message?: {
+    role?: string;
+    content?: unknown;
+    timestamp?: number;
+    provider?: string;
+    model?: string;
+    stopReason?: string;
+    usage?: Record<string, unknown>;
+  };
+};
+
+export type SessionChangedPayload = {
+  sessionKey?: string;
+  phase?: "start" | "end" | "message" | string;
+  runId?: string;
+  ts?: number;
+  messageSeq?: number;
+  messageId?: string;
+  session?: Record<string, unknown>;
+};
+
+export type SessionMessagePayload = {
+  sessionKey?: string;
+  message?: {
+    role?: string;
+    content?: unknown;
+    timestamp?: number;
+    provider?: string;
+    model?: string;
+  };
+  messageSeq?: number;
+  messageId?: string;
+  session?: Record<string, unknown>;
+  updatedAt?: number;
+};
+
+export type SessionToolPayload = {
+  runId?: string;
+  stream?: string;
+  data?: Record<string, unknown>;
+  sessionKey?: string;
+  seq?: number;
+  ts?: number;
+  session?: Record<string, unknown>;
+};
+
+/** The one event frame of the gateway protocol — the store layer's name for GatewayEventFrame
+ * (one definition, so the connection layer and the stores cannot drift; payload stays optional
+ * per the protocol, and the store functions treat a non-object payload as no-op via asObject). */
+export type GatewayFrame = GatewayEventFrame;
+
+/** Reads the payload as one of the shapes above; `null` when it is not an object. */
+export function asObject(payload: unknown): Record<string, unknown> | null {
+  return payload !== null && typeof payload === "object" && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)
+    : null;
+}

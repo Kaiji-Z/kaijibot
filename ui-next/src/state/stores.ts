@@ -1,0 +1,68 @@
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { CONNECTION_GAP_EVENT } from "../app/gateway-connection.ts";
+import { gatewayEventBus } from "../gateway/event-bus.ts";
+import type { GatewayFrame } from "../gateway/frames.ts";
+import { createActivityBuffer, type ActivityBuffer } from "./activityBuffer.ts";
+import {
+  applyAttentionFrame,
+  EMPTY_ATTENTION_STATE,
+  type AttentionState,
+} from "./attentionStore.ts";
+import { createBotsStore, type BotsStore } from "./botsStore.ts";
+import {
+  applyCoordinationFrame,
+  EMPTY_COORDINATION_STATE,
+  type CoordinationState,
+} from "./coordinationStore.ts";
+
+// The app-wide stores and the one place every gateway event flows through (spec 9.5: one
+// connection, one bus, the stores in a fixed order). main.tsx hands `dispatch` to the
+// connection as its event hook; the seq-gap listener is the re-pull hook of spec 9.7.
+
+export type AppStores = {
+  // The bound store (getState/setState/subscribe) — state-held actions go through getState().
+  bots: UseBoundStore<StoreApi<BotsStore>>;
+  attention: UseBoundStore<StoreApi<AttentionState>>;
+  coordination: UseBoundStore<StoreApi<CoordinationState>>;
+  activity: ActivityBuffer;
+  /** Pushes one frame through the stores and onto the bus. */
+  dispatch: (frame: GatewayFrame) => void;
+  /** The seq-gap re-pull hook (spec 9.7): the owner re-runs the hello pull through this. */
+  onGap: (handler: () => void) => () => void;
+};
+
+export function createAppStores(): AppStores {
+  const bots = createBotsStore();
+  const attention = create<AttentionState>()(() => EMPTY_ATTENTION_STATE);
+  const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
+  const activity = createActivityBuffer();
+  const gapHandlers = new Set<() => void>();
+  const dispatch = (frame: GatewayFrame) => {
+    gatewayEventBus.emit(frame);
+    // The zustand bound store carries only getState/setState/subscribe; `ingest` is state.
+    bots.getState().ingest(frame);
+    attention.setState((state) => applyAttentionFrame(state, frame));
+    coordination.setState((state) => applyCoordinationFrame(state, frame));
+    activity.push(frame);
+  };
+  gatewayEventBus.on(CONNECTION_GAP_EVENT, () => {
+    for (const handler of [...gapHandlers]) {
+      handler();
+    }
+  });
+  return {
+    bots,
+    attention,
+    coordination,
+    activity,
+    dispatch,
+    onGap: (handler) => {
+      gapHandlers.add(handler);
+      return () => {
+        gapHandlers.delete(handler);
+      };
+    },
+  };
+}
+
+export type { AttentionState, CoordinationState };

@@ -1,0 +1,157 @@
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import {
+  parseThemeSelection,
+  resolveColorScheme,
+  resolveTheme,
+  type ThemeMode,
+  type ThemeName,
+} from "../app/theme.ts";
+import { normalizeGatewayTokenScope } from "../gateway/token-store.ts";
+import { getSafeLocalStorage } from "../local-storage.ts";
+import { useConnectionStore } from "./connectionStore.ts";
+
+// Client settings of the new app (spec 9.5). The theme lives where the old UI keeps it — the
+// same key, the same shape (ui/src/ui/storage.ts) — so that the theme startup script of
+// index.html and the old app read what this store writes (spec 9.9). The other fields of the
+// stored object are left alone: they belong to the old app while the two coexist.
+
+/** The key without a scope. The startup script of index.html reads it before the app loads. */
+export const SETTINGS_KEY = "kaijibot.control.settings.v1";
+const SETTINGS_KEY_PREFIX = "kaijibot.control.settings.v1:";
+
+/** Whatever a stored settings object holds; only `theme` and `themeMode` are read here. */
+export type PersistedSettings = Record<string, unknown>;
+
+export type SettingsPatch = { theme?: ThemeName; themeMode?: ThemeMode };
+
+type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
+
+/** Where a scope's settings are read from, in order: its own entry, `default`, the shared key. */
+function settingsReadKeys(scope: string): string[] {
+  return [`${SETTINGS_KEY_PREFIX}${scope}`, `${SETTINGS_KEY_PREFIX}default`, SETTINGS_KEY];
+}
+
+/** Where a scope's settings are written: the scoped entry and the shared key, same content. */
+export function settingsWriteKeys(scope: string): string[] {
+  return [`${SETTINGS_KEY_PREFIX}${scope}`, SETTINGS_KEY];
+}
+
+export function readPersistedSettings(
+  storage: SettingsStorage | null,
+  scope: string,
+): PersistedSettings {
+  for (const key of settingsReadKeys(scope)) {
+    const raw = storage?.getItem(key);
+    if (!raw) {
+      continue;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as PersistedSettings;
+      }
+    } catch {
+      // A broken entry is the same as none; the next key gets its chance.
+    }
+  }
+  return {};
+}
+
+export function writePersistedSettings(
+  storage: SettingsStorage | null,
+  scope: string,
+  patch: SettingsPatch,
+): void {
+  // The object already stored is the base, so the old app's fields survive.
+  const merged = JSON.stringify({ ...readPersistedSettings(storage, scope), ...patch });
+  for (const key of settingsWriteKeys(scope)) {
+    try {
+      storage?.setItem(key, merged);
+    } catch {
+      // Best effort: a full or blocked storage must not stop the change on screen.
+    }
+  }
+}
+
+const THEME_MODES: ReadonlySet<string> = new Set(["system", "light", "dark"]);
+
+export function parseThemeMode(raw: unknown): ThemeMode {
+  return typeof raw === "string" && THEME_MODES.has(raw) ? (raw as ThemeMode) : "system";
+}
+
+/** Puts the theme on the page the way the old UI does (ui/src/ui/app-settings.ts). */
+export function applyThemeToDocument(root: HTMLElement, theme: ThemeName, mode: ThemeMode): void {
+  const colorScheme = resolveColorScheme(theme, mode);
+  root.dataset.theme = resolveTheme(theme, mode);
+  root.dataset.themeMode = colorScheme;
+  root.style.colorScheme = colorScheme;
+}
+
+export type SettingsState = {
+  theme: ThemeName;
+  themeMode: ThemeMode;
+  setTheme: (theme: ThemeName) => void;
+  setThemeMode: (mode: ThemeMode) => void;
+};
+
+export type SettingsStoreDeps = {
+  read: () => PersistedSettings;
+  write: (patch: SettingsPatch) => void;
+  /** Called with the starting theme once and after every change. */
+  apply?: (theme: ThemeName, mode: ThemeMode) => void;
+};
+
+export function createSettingsStore(
+  deps: SettingsStoreDeps,
+): UseBoundStore<StoreApi<SettingsState>> {
+  const stored = deps.read();
+  const store = create<SettingsState>()((set, get) => ({
+    theme: parseThemeSelection(stored.theme as string | null | undefined),
+    themeMode: parseThemeMode(stored.themeMode),
+    setTheme: (theme) => {
+      set({ theme });
+      sync();
+    },
+    setThemeMode: (themeMode) => {
+      set({ themeMode });
+      sync();
+    },
+  }));
+  const sync = () => {
+    const { theme, themeMode } = store.getState();
+    deps.write({ theme, themeMode });
+    deps.apply?.(theme, themeMode);
+  };
+  const { theme, themeMode } = store.getState();
+  deps.apply?.(theme, themeMode);
+  return store;
+}
+
+/** The scope of the page's gateway; the page's own address until the gateway is known. */
+function settingsScope(): string {
+  const gatewayUrl = useConnectionStore.getState().gatewayUrl || window.location.href;
+  return normalizeGatewayTokenScope(gatewayUrl);
+}
+
+const browserSettingsDeps: SettingsStoreDeps = {
+  read: () => readPersistedSettings(getSafeLocalStorage(), settingsScope()),
+  write: (patch) => writePersistedSettings(getSafeLocalStorage(), settingsScope(), patch),
+  apply: (theme, themeMode) => applyThemeToDocument(document.documentElement, theme, themeMode),
+};
+
+export const browserSettingsStore = createSettingsStore(browserSettingsDeps);
+
+// In `system` mode the page follows the OS while it is open.
+if (typeof window.matchMedia === "function") {
+  try {
+    const query = window.matchMedia("(prefers-color-scheme: light)");
+    query.addEventListener("change", () => {
+      const { theme, themeMode } = browserSettingsStore.getState();
+      if (themeMode === "system") {
+        applyThemeToDocument(document.documentElement, theme, themeMode);
+      }
+    });
+  } catch {
+    // Without a working matchMedia the mode is read once per change, which is enough.
+  }
+}

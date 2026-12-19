@@ -1,0 +1,147 @@
+import { getGatewayConnection } from "../app/gateway-connection.ts";
+import { resolveSessionRedirect } from "../domain/deep-link.ts";
+import type { AttentionItem } from "../domain/types.ts";
+import { asObject } from "../gateway/frames.ts";
+import type { GatewayHelloOk } from "../gateway/gateway.ts";
+import type { GatewayRequest } from "../rpc/agents.ts";
+import { fetchAgents } from "../rpc/agents.ts";
+import { fetchSessions, subscribeSessionChanges } from "../rpc/sessions.ts";
+import { applyAttentionList, type AttentionState } from "./attentionStore.ts";
+import {
+  applyCoordinationSnapshot,
+  type CoordinationGetPayload,
+  type CoordinationState,
+} from "./coordinationStore.ts";
+import type { AppStores } from "./stores.ts";
+
+// The hello pull (spec 9.7): after every hello — first connect, reconnect, and the seq-gap
+// re-pull alike — five queries restore the state, in this order:
+//   agents.list → sessions.list {limit:200, includeLastMessage:true} → sessions.subscribe
+//   → attention.list {status:"all", limit:200} (when the gateway has it)
+//   → coordination.get (when the gateway has it).
+// A failing query never breaks the others; the result records what failed.
+
+export type PullResult = {
+  pulled: string[];
+  failed: { method: string; error: string }[];
+};
+
+const EMPTY_ATTENTION: AttentionState = { items: [], loaded: false };
+const EMPTY_COORDINATION: CoordinationState = {
+  rooms: [],
+  handoffs: [],
+  coordinatorAgentId: null,
+  loaded: false,
+};
+
+function itemsFromListPayload(payload: unknown): AttentionItem[] {
+  if (Array.isArray(payload)) {
+    return payload as AttentionItem[];
+  }
+  const items = asObject(payload)?.items;
+  return Array.isArray(items) ? (items as AttentionItem[]) : [];
+}
+
+export type InitialSyncDeps = {
+  request: GatewayRequest;
+  stores: Pick<AppStores, "bots" | "attention" | "coordination">;
+  /** Whether hello's `features.methods` knows the two methods T3/T4 add. */
+  attentionCapable: boolean;
+  coordinationCapable: boolean;
+};
+
+export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult> {
+  const { request, stores } = deps;
+  const pulled: string[] = [];
+  const failed: { method: string; error: string }[] = [];
+  const step = async (method: string, run: () => Promise<void>) => {
+    try {
+      await run();
+      pulled.push(method);
+    } catch (error) {
+      failed.push({ method, error: String(error).slice(0, 200) });
+    }
+  };
+
+  await step("agents.list", async () => {
+    // zustand's bound store carries only getState/setState/subscribe — the actions live in
+    // getState(), not as properties of the store itself.
+    stores.bots.getState().agentList(await fetchAgents(request));
+  });
+  await step("sessions.list", async () => {
+    stores.bots
+      .getState()
+      .sessionSnapshot(await fetchSessions(request, { limit: 200, includeLastMessage: true }));
+  });
+  await step("sessions.subscribe", async () => {
+    await subscribeSessionChanges(request);
+  });
+  if (deps.attentionCapable) {
+    await step("attention.list", async () => {
+      const payload = await request<unknown>("attention.list", { status: "all", limit: 200 });
+      stores.attention.setState(() =>
+        applyAttentionList(EMPTY_ATTENTION, itemsFromListPayload(payload)),
+      );
+    });
+  }
+  if (deps.coordinationCapable) {
+    await step("coordination.get", async () => {
+      // The shape is pinned against the live gateway at T4.1; until then the pull trusts hello.
+      const payload = await request<unknown>("coordination.get");
+      stores.coordination.setState(() =>
+        applyCoordinationSnapshot(EMPTY_COORDINATION, payload as CoordinationGetPayload),
+      );
+    });
+  }
+  return { pulled, failed };
+}
+
+export type OnHello = (hello: GatewayHelloOk) => Promise<void>;
+
+export type OnHelloDeps = {
+  stores: Pick<AppStores, "bots" | "attention" | "coordination">;
+  navigate: (
+    route: "bot",
+    params: { session: string; id?: string },
+    options: { replace: true },
+  ) => void;
+  /** The page's hash, read after the pull (the `session=<key>` of the deep link). */
+  hash: () => string;
+  /** Overrides the connected singleton (tests); the pull runs while the hello is in the air. */
+  request?: GatewayRequest;
+};
+
+/**
+ * What happens after a hello: the pull, then the `session=<key>` redirect of the deep link
+ * (spec 9.6 step 2) — the sessions are known now, so the bot page can open with its bot.
+ */
+export function createOnHello(deps: OnHelloDeps): OnHello {
+  return async (hello) => {
+    const methods = hello.features?.methods ?? [];
+    const request: GatewayRequest =
+      deps.request ??
+      ((method, params) => {
+        const connection = getGatewayConnection();
+        if (!connection.connected) {
+          return Promise.reject(new Error("gateway not connected"));
+        }
+        return connection.request(method, params);
+      });
+    const result = await runInitialSync({
+      request,
+      stores: deps.stores,
+      attentionCapable: methods.includes("attention.list"),
+      coordinationCapable: methods.includes("coordination.get"),
+    });
+    if (result.failed.length > 0) {
+      console.warn(
+        "[KaijiBot] initial pull incomplete:",
+        result.failed.map((entry) => entry.method).join(", "),
+      );
+    }
+    const redirect = resolveSessionRedirect(deps.hash());
+    if (redirect) {
+      deps.navigate(redirect.route, redirect.params, { replace: true });
+    }
+  };
+}

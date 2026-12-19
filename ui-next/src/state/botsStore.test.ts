@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import type { GatewayFrame } from "../gateway/frames.ts";
+import errorDoc from "../test-fixtures/frames/error.json" with { type: "json" };
+import pongDoc from "../test-fixtures/frames/pong.json" with { type: "json" };
+import toolDoc from "../test-fixtures/frames/tool.json" with { type: "json" };
+import {
+  applyAgentList,
+  applySessionSnapshot,
+  applyBotsFrame,
+  EMPTY_BOTS_STATE,
+  botIdOfSessionKey,
+  isInjectedFailure,
+} from "./botsStore.ts";
+
+// The three fixtures were recorded from the isolated gateway (T0.2); the replays here are the
+// acceptance of spec T1.3 step 5: pong runs working→end, tool has the right steps, error leaves
+// one failed run, and a replay with a seq gap converges to the same state as the full replay.
+
+type FrameDoc = { frames: GatewayFrame[] };
+
+function replay(frames: GatewayFrame[]) {
+  let state = EMPTY_BOTS_STATE;
+  for (const frame of frames) {
+    state = applyBotsFrame(state, frame);
+  }
+  return state;
+}
+
+const PONG_RUN = "run-1797677650";
+const TOOL_RUN = "run-1797677726";
+const SESSION = "agent:main:main";
+
+describe("fixture replay: pong", () => {
+  const state = replay((pongDoc as FrameDoc).frames);
+
+  it("the run goes from running to done", () => {
+    const run = state.runs[PONG_RUN];
+    expect(run).toBeTruthy();
+    expect(run?.state).toBe("done");
+    expect(run?.sessionKey).toBe(SESSION);
+    expect(run?.botId).toBe("main");
+    expect(run?.startedAt).toBe(1797677653127);
+    expect(run?.endedAt).toBe(1797677656447);
+  });
+
+  it("the session row carries the snapshot the gateway sent last", () => {
+    const row = state.rows[SESSION];
+    expect(row?.status).toBe("done");
+    expect(row?.updatedAt).toBe(1797677656447);
+  });
+
+  it("the final message is recorded for the session", () => {
+    const final = state.finals[SESSION];
+    expect(final?.text).toBe("pong");
+    expect(final?.failed).toBe(false);
+    expect(final?.runId).toBe(PONG_RUN);
+  });
+});
+
+describe("fixture replay: tool", () => {
+  const state = replay((toolDoc as FrameDoc).frames);
+
+  it("the run is done and has one step per item of the tool call", () => {
+    const run = state.runs[TOOL_RUN];
+    expect(run?.state).toBe("done");
+    const ids = run?.steps.map((step) => step.id) ?? [];
+    expect(ids).toEqual([
+      "tool:call_d1dac71946fb46a2a35d7052",
+      "command:call_d1dac71946fb46a2a35d7052",
+    ]);
+  });
+
+  it("the tool step ends done with the name and the title the item carried", () => {
+    const step = state.runs[TOOL_RUN]?.steps[0];
+    expect(step?.toolName).toBe("exec");
+    expect(step?.title).toBe("exec print text, `echo hi`");
+    expect(step?.target).toBe("print text, `echo hi`");
+    expect(step?.status).toBe("done");
+    expect(step?.startedAt).toBe(1797677746986);
+  });
+
+  it("the command step ends done too", () => {
+    const step = state.runs[TOOL_RUN]?.steps[1];
+    expect(step?.kind).toBe("command");
+    expect(step?.status).toBe("done");
+  });
+});
+
+describe("fixture replay: error", () => {
+  const state = replay((errorDoc as FrameDoc).frames);
+
+  it("the injected failure leaves one failed run, although no lifecycle ever arrived", () => {
+    const runs = Object.values(state.runs);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.state).toBe("failed");
+    expect(runs[0]?.sessionKey).toBe(SESSION);
+    expect(state.finals[SESSION]?.failed).toBe(true);
+  });
+});
+
+describe("botIdOfSessionKey", () => {
+  it("agent keys carry their bot, other keys do not", () => {
+    expect(botIdOfSessionKey("agent:main:main")).toBe("main");
+    expect(botIdOfSessionKey("agent:writer:subagent:u1")).toBe("writer");
+    expect(botIdOfSessionKey("room:r1:main")).toBeNull();
+  });
+
+  it("isInjectedFailure follows spec erratum R2 (provider kaijibot + the warning prefix)", () => {
+    expect(
+      isInjectedFailure({
+        provider: "kaijibot",
+        content: [{ type: "text", text: "⚠️ Agent failed before reply: boom" }],
+      }),
+    ).toBe(true);
+    expect(
+      isInjectedFailure({
+        provider: "zai",
+        content: [{ type: "text", text: "⚠️ Agent failed before reply: boom" }],
+      }),
+    ).toBe(false);
+    expect(
+      isInjectedFailure({ provider: "kaijibot", content: [{ type: "text", text: "pong" }] }),
+    ).toBe(false);
+  });
+});
+
+describe("seq-gap re-pull (spec 9.7)", () => {
+  const frames = (toolDoc as FrameDoc).frames;
+
+  it("a replay with dropped frames, then the same snapshot, lands in the same row and run state", () => {
+    // Replay half, drop the stretch in the middle (a seq gap the client would detect).
+    const half = Math.floor(frames.length / 2);
+    const dropped = frames.filter((frame) => (frame.seq ?? 0) >= 26 && (frame.seq ?? 0) <= 36);
+    let partial = EMPTY_BOTS_STATE;
+    for (const frame of frames.slice(0, half).filter((frame) => !dropped.includes(frame))) {
+      partial = applyBotsFrame(partial, frame);
+    }
+    expect(dropped.length).toBeGreaterThan(0);
+    // The run may still look running here, because its end frame was dropped.
+    const gapRun = partial.runs[TOOL_RUN];
+    expect(gapRun?.state).toBe("running");
+
+    // The re-pull: the same rows a fresh sessions.list would return (the last row of the fixture).
+    const full = replay(frames);
+    const row = full.rows[SESSION];
+    const healed = applySessionSnapshot(partial, [row]);
+    expect(healed.rows[SESSION]).toEqual(full.rows[SESSION]);
+    // The half-played run whose session is no longer running is gone (its events are lost);
+    // the state the UI shows comes from the row, exactly as in the full replay.
+    expect(healed.runs[TOOL_RUN]).toBeUndefined();
+    expect(healed.rows[SESSION]?.status).toBe(full.rows[SESSION]?.status);
+    expect(healed.sessionsLoaded).toBe(true);
+  });
+
+  it("a finished run survives the re-pull", () => {
+    const full = replay(frames);
+    const row = full.rows[SESSION];
+    if (!row) {
+      throw new Error("the fixture lost the session row");
+    }
+    const healed = applySessionSnapshot(full, [row]);
+    expect(healed.runs[TOOL_RUN]?.state).toBe("done");
+  });
+});
+
+describe("applyAgentList", () => {
+  it("records the bots and the default id", () => {
+    const state = applyAgentList(EMPTY_BOTS_STATE, {
+      bots: [
+        { id: "main", name: "main", isDefault: true },
+        { id: "writer", name: "writer" },
+      ],
+      defaultId: "main",
+    });
+    expect(state.bots.map((bot) => bot.id)).toEqual(["main", "writer"]);
+    expect(state.defaultBotId).toBe("main");
+    expect(state.agentsLoaded).toBe(true);
+  });
+});
