@@ -1,0 +1,384 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useMemo } from "react";
+import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
+import {
+  searchChatCommands,
+  THINK_LEVELS,
+  type ChatCommand,
+} from "../../../domain/chat-commands.ts";
+import { useI18n } from "../../../i18n/index.ts";
+import { sendChat } from "../../../rpc/chat.ts";
+import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
+import {
+  buildApiAttachments,
+  blobToBase64Content,
+  readAttachmentFile,
+  type Attachment,
+} from "./attachments.ts";
+import { VoiceRecorder } from "./recorder.ts";
+
+// The composer (spec 5.6): one text box, three send modes (idle → chat.send, running → 补一句
+// by default with 排队 one chip away), the `/` command panel (local commands handled here,
+// pass-through sent verbatim), and the model / thinking chips behind sessions.patch. A failed
+// send puts the text back in the box with an inline error — nothing is lost.
+
+export type ComposerMode = "send" | "steer" | "queue";
+
+export type SendOutcome =
+  | { kind: "sent" }
+  | { kind: "new-topic" }
+  | { kind: "reset" }
+  | { kind: "failed"; error: string };
+
+export function Composer({
+  sessionKey,
+  botName,
+  running,
+  model,
+  thinkingLevel,
+  onSend,
+  onNewTopic,
+}: {
+  sessionKey: string;
+  botName: string;
+  running: boolean;
+  model?: string;
+  thinkingLevel?: string;
+  onSend: (text: string) => void;
+  onNewTopic: () => void;
+}) {
+  const { t } = useI18n();
+  const connection = useGatewayConnection();
+  const [text, setText] = useState("");
+  const [mode, setMode] = useState<ComposerMode>("steer");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [thinkOpen, setThinkOpen] = useState(false);
+  const [think, setThink] = useState(thinkingLevel ?? "auto");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<VoiceRecorder | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const pickFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) {
+      return;
+    }
+    try {
+      const next = await Promise.all([...files].slice(0, 4).map(readAttachmentFile));
+      setAttachments((current) => [...current, ...next].slice(0, 4));
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    }
+  };
+
+  const transcribe = async (blob: Blob) => {
+    try {
+      const { audioBase64, mimeType } = await blobToBase64Content(blob);
+      const response = await connection.request<{ text?: string }>("stt.transcribe", {
+        audioBase64,
+        ...(mimeType ? { mimeType } : {}),
+      });
+      const heard = (response.text ?? "").trim();
+      if (heard) {
+        setText((current) => (current ? `${current} ${heard}` : heard));
+      }
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    }
+  };
+
+  const toggleMic = () => {
+    if (recording) {
+      const recorder = recorderRef.current;
+      recorderRef.current = null;
+      setRecording(false);
+      if (recorder) {
+        void recorder.stop().then((blob) => {
+          if (blob) {
+            void transcribe(blob);
+          }
+        });
+      }
+      return;
+    }
+    const recorder = new VoiceRecorder({
+      onStart: () => setRecording(true),
+      onStop: () => setRecording(false),
+      onError: (message) => {
+        setRecording(false);
+        recorderRef.current = null;
+        setError(message);
+      },
+    });
+    recorderRef.current = recorder;
+    void recorder.start().then((started) => {
+      if (!started) {
+        recorderRef.current = null;
+        setRecording(false);
+      } else {
+        setRecording(true);
+      }
+    });
+  };
+
+  const matches = useMemo(() => searchChatCommands(text).slice(0, 8), [text]);
+  const slashActive = panel && text.startsWith("/");
+
+  const effectiveMode: ComposerMode = running ? mode : "send";
+
+  const applyLocal = async (command: ChatCommand, rest: string): Promise<SendOutcome | null> => {
+    if (command.name === "new") {
+      await resetSession(connection.request, { key: sessionKey, reason: "new" });
+      return { kind: "new-topic" };
+    }
+    if (command.name === "reset") {
+      await resetSession(connection.request, { key: sessionKey, reason: "reset" });
+      return { kind: "reset" };
+    }
+    if (command.name === "stop") {
+      // Stop belongs to the stop button (chat.abort); `/stop` keeps the gateway's own path.
+      return null;
+    }
+    if (command.name === "model" && rest) {
+      await patchSession(connection.request, { key: sessionKey, model: rest.trim() });
+      return { kind: "sent" };
+    }
+    if (command.name === "think" && rest) {
+      const level = rest.trim().toLowerCase();
+      if (!THINK_LEVELS.includes(level as (typeof THINK_LEVELS)[number])) {
+        return {
+          kind: "failed",
+          error: t("composer.thinkLevels", { levels: THINK_LEVELS.join("/") }),
+        };
+      }
+      await patchSession(connection.request, { key: sessionKey, thinkingLevel: level });
+      setThink(level);
+      return { kind: "sent" };
+    }
+    return null;
+  };
+
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const raw = text.trim();
+    if (!raw || busy) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (raw.startsWith("/")) {
+        const [name, ...restParts] = raw.slice(1).split(/\s+/);
+        const command = searchChatCommands(name ?? "").find((entry) => entry.name === (name ?? ""));
+        const rest = restParts.join(" ");
+        if (command?.local) {
+          const outcome = await applyLocal(command, rest);
+          if (outcome?.kind === "failed") {
+            setError(outcome.error);
+            return;
+          }
+          setText("");
+          if (outcome?.kind === "new-topic") {
+            onNewTopic();
+          }
+          return;
+        }
+        // Pass-through: the gateway's executor runs it.
+        await sendChat(connection.request, {
+          sessionKey,
+          message: raw,
+          idempotencyKey: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        });
+        setText("");
+        onSend(raw);
+        return;
+      }
+      const apiAttachments = buildApiAttachments(attachments);
+      if (effectiveMode === "send") {
+        await sendChat(connection.request, {
+          sessionKey,
+          message: raw,
+          idempotencyKey: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          ...(apiAttachments ? { attachments: apiAttachments } : {}),
+        });
+        onSend(raw);
+      } else if (effectiveMode === "steer") {
+        await steerSession(connection.request, { key: sessionKey, message: raw });
+        onSend(raw);
+      } else {
+        await sendSession(connection.request, { key: sessionKey, message: raw });
+        onSend(raw);
+      }
+      setAttachments([]);
+      setText("");
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+      // The text stays in the box.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickCommand = (command: ChatCommand) => {
+    setText(`/${command.name} `);
+    setPanel(false);
+  };
+
+  return (
+    <div className="composer" data-testid="composer">
+      {slashActive ? (
+        <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
+          {matches.map((command) => (
+            <button
+              key={command.name}
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="composer__command"
+              onClick={() => pickCommand(command)}
+            >
+              <span className="composer__command-name">/{command.name}</span>
+              <span className="composer__command-desc">{command.desc}</span>
+            </button>
+          ))}
+          {matches.length === 0 ? (
+            <div className="composer__command">{t("composer.noMatch")}</div>
+          ) : null}
+        </div>
+      ) : null}
+      {running ? (
+        <div className="composer__modes" role="group" aria-label={t("composer.modeLabel")}>
+          {(["steer", "queue"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={`filter-chip${mode === key ? " is-active" : ""}`}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+            >
+              {t(`action.${key}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="composer__row">
+        <button
+          type="button"
+          className="composer__chip"
+          onClick={() => setThinkOpen((open) => !open)}
+        >
+          {t("composer.thinkChip")}: {think}
+        </button>
+        <span className="composer__chip composer__chip--static">
+          {t("composer.modelChip")}: {model ?? t("composer.modelDefault")}
+        </span>
+        {thinkOpen ? (
+          <div className="composer__think" role="group" aria-label={t("composer.thinkChip")}>
+            {THINK_LEVELS.map((level) => (
+              <button
+                key={level}
+                type="button"
+                className={`filter-chip${think === level ? " is-active" : ""}`}
+                onClick={() => {
+                  setThink(level);
+                  setThinkOpen(false);
+                  void patchSession(connection.request, {
+                    key: sessionKey,
+                    thinkingLevel: level,
+                  }).catch(() => {});
+                }}
+              >
+                {level}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="filter-chip"
+          onClick={() => setPanel((open) => !open)}
+          aria-expanded={panel}
+        >
+          /
+        </button>
+      </div>
+      {attachments.length > 0 ? (
+        <div className="composer__attachments" data-testid="composer-attachments">
+          {attachments.map((attachment) => (
+            <span key={attachment.id} className="composer__attachment">
+              <img src={attachment.dataUrl} alt={attachment.name} />
+              <button
+                type="button"
+                aria-label={`remove ${attachment.name}`}
+                onClick={() =>
+                  setAttachments((current) => current.filter((entry) => entry.id !== attachment.id))
+                }
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <form className="composer__input-row" onSubmit={(event) => void submit(event)}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            void pickFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          className="composer__tool"
+          aria-label={t("composer.attach")}
+          data-testid="composer-attach"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          📎
+        </button>
+        <button
+          type="button"
+          className={`composer__tool${recording ? " is-recording" : ""}`}
+          aria-label={t("composer.mic")}
+          data-testid="composer-mic"
+          onClick={toggleMic}
+        >
+          🎙
+        </button>
+        <textarea
+          className="composer__input"
+          value={text}
+          rows={1}
+          placeholder={t("composer.placeholder", { name: botName })}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (event.target.value.startsWith("/")) {
+              setPanel(true);
+            }
+          }}
+          data-testid="composer-input"
+        />
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={busy || !text.trim()}
+          data-testid="composer-send"
+        >
+          {running ? t(`action.${effectiveMode}`) : t("action.send")}
+        </button>
+      </form>
+      {error ? (
+        <p className="composer__error" role="alert" data-testid="composer-error">
+          {t("composer.sendFailed", { error })}
+        </p>
+      ) : null}
+    </div>
+  );
+}

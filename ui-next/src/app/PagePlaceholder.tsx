@@ -1,4 +1,3 @@
-import { cn } from "../components/cn.ts";
 import { useI18n } from "../i18n/index.ts";
 import { useRoute } from "./router.ts";
 

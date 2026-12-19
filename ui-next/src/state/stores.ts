@@ -10,6 +10,12 @@ import {
 } from "./attentionStore.ts";
 import { createBotsStore, type BotsStore } from "./botsStore.ts";
 import {
+  applyChatFrame,
+  applySessionMessage,
+  EMPTY_CHAT_STATE,
+  type ChatState,
+} from "./chatStore.ts";
+import {
   applyCoordinationFrame,
   EMPTY_COORDINATION_STATE,
   type CoordinationState,
@@ -20,8 +26,10 @@ import {
 // connection as its event hook; the seq-gap listener is the re-pull hook of spec 9.7.
 
 export type AppStores = {
-  // The bound store (getState/setState/subscribe) — state-held actions go through getState().
+  // The bound stores (getState/setState/subscribe) — state-held actions go through getState().
   bots: UseBoundStore<StoreApi<BotsStore>>;
+  /** The bot page's conversation (one session at a time; frames for other sessions are no-ops). */
+  chat: UseBoundStore<StoreApi<ChatState>>;
   attention: UseBoundStore<StoreApi<AttentionState>>;
   coordination: UseBoundStore<StoreApi<CoordinationState>>;
   activity: ActivityBuffer;
@@ -33,6 +41,7 @@ export type AppStores = {
 
 export function createAppStores(): AppStores {
   const bots = createBotsStore();
+  const chat = create<ChatState>()(() => EMPTY_CHAT_STATE);
   const attention = create<AttentionState>()(() => EMPTY_ATTENTION_STATE);
   const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
   const activity = createActivityBuffer();
@@ -41,17 +50,20 @@ export function createAppStores(): AppStores {
     gatewayEventBus.emit(frame);
     // The zustand bound store carries only getState/setState/subscribe; `ingest` is state.
     bots.getState().ingest(frame);
+    chat.setState((state) => applyChatFrame(state, frame));
+    chat.setState((state) => applySessionMessage(state, frame.payload as never));
     attention.setState((state) => applyAttentionFrame(state, frame));
     coordination.setState((state) => applyCoordinationFrame(state, frame));
     activity.push(frame);
   };
   gatewayEventBus.on(CONNECTION_GAP_EVENT, () => {
-    for (const handler of [...gapHandlers]) {
+    for (const handler of Array.from(gapHandlers)) {
       handler();
     }
   });
   return {
     bots,
+    chat,
     attention,
     coordination,
     activity,
@@ -65,4 +77,4 @@ export function createAppStores(): AppStores {
   };
 }
 
-export type { AttentionState, CoordinationState };
+export type { AttentionState, CoordinationState, ChatState };

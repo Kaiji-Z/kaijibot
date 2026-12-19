@@ -1,16 +1,9 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AgentId } from "../domain/ids.ts";
-import type {
-  Bot,
-  FinalMessage,
-  RunView,
-  RunState,
-  SessionRow,
-  StepView,
-} from "../domain/types.ts";
+import { applyAgentEvent, botIdOfSessionKey, ensureRun, finishRun } from "../domain/run-steps.ts";
+import type { Bot, FinalMessage, RunView, SessionRow } from "../domain/types.ts";
 import {
   asObject,
-  type AgentEventPayload,
   type ChatEventPayload,
   type GatewayFrame,
   type SessionMessagePayload,
@@ -20,6 +13,9 @@ import {
 // by key, the runs merged by runId, and the last final message per session. Every change goes
 // through the pure functions of this file — `applyBotsFrame(state, frame) => state` and the
 // `…Loaded` snapshots — so the fixture replays of the tests exercise exactly what the app runs.
+// The run fold itself lives in `domain/run-steps.ts`; this file only routes frames at it.
+
+export { botIdOfSessionKey };
 
 export type BotsState = {
   /** From `agents.list`, in the order the gateway returned them. */
@@ -46,12 +42,6 @@ export const EMPTY_BOTS_STATE: BotsState = {
   runIdsBySession: {},
   finals: {},
 };
-
-/** `agent:<id>:<rest>` → `<id>`; anything else (rooms, channels) has no bot in the key. */
-export function botIdOfSessionKey(sessionKey: string): AgentId | null {
-  const match = /^agent:([^:]+):/.exec(sessionKey);
-  return match?.[1] ?? null;
-}
 
 const INJECTED_FAILURE_PREFIX = "⚠️ Agent failed before reply:";
 
@@ -85,128 +75,9 @@ function textOfContent(content: unknown): string {
   return parts.join("");
 }
 
-function withRun(state: BotsState, run: RunView): BotsState {
-  const runs = { ...state.runs, [run.runId]: run };
-  const order = state.runIdsBySession[run.sessionKey] ?? [];
-  const runIdsBySession = order.includes(run.runId)
-    ? state.runIdsBySession
-    : { ...state.runIdsBySession, [run.sessionKey]: [...order, run.runId] };
-  return { ...state, runs, runIdsBySession };
-}
-
-function ensureRun(
-  state: BotsState,
-  runId: string,
-  sessionKey: string,
-  startedAt?: number,
-): BotsState {
-  const existing = state.runs[runId];
-  if (existing) {
-    if (startedAt !== undefined && existing.startedAt === undefined) {
-      return withRun(state, { ...existing, startedAt });
-    }
-    return state;
-  }
-  return withRun(state, {
-    runId,
-    sessionKey,
-    botId: botIdOfSessionKey(sessionKey) ?? undefined,
-    startedAt,
-    state: "running",
-    steps: [],
-    children: [],
-  });
-}
-
-function finishRun(
-  state: BotsState,
-  runId: string,
-  endedAt: number | undefined,
-  endState: RunState,
-): BotsState {
-  const run = state.runs[runId];
-  if (!run || run.state !== "running") {
-    return state;
-  }
-  return withRun(state, { ...run, endedAt: endedAt ?? run.endedAt, state: endState });
-}
-
-const ITEM_END_DONE = new Set(["completed", "done", "ok"]);
-
-function stepFromItem(data: Record<string, unknown>, previous?: StepView): StepView | null {
-  const id = typeof data.itemId === "string" ? data.itemId : null;
-  if (!id) {
-    return null;
-  }
-  const phase = typeof data.phase === "string" ? data.phase : "start";
-  const status = typeof data.status === "string" ? data.status : undefined;
-  const base: StepView = previous ?? {
-    id,
-    kind: "tool",
-    startedAt: typeof data.startedAt === "number" ? data.startedAt : 0,
-    status: "running",
-  };
-  const next: StepView = {
-    ...base,
-    kind: typeof data.kind === "string" ? (data.kind as StepView["kind"]) : base.kind,
-    toolName: typeof data.name === "string" ? data.name : base.toolName,
-    title: typeof data.title === "string" ? data.title : base.title,
-    target: typeof data.meta === "string" ? data.meta : base.target,
-  };
-  if (phase === "start" && typeof data.startedAt === "number") {
-    next.startedAt = data.startedAt;
-  }
-  if (phase === "end") {
-    next.endedAt = typeof data.endedAt === "number" ? data.endedAt : undefined;
-    next.status = status && !ITEM_END_DONE.has(status) ? "error" : "done";
-    next.isError = next.status === "error";
-  } else if (status === "error" || status === "failed") {
-    next.status = "error";
-    next.isError = true;
-  } else {
-    next.status = "running";
-  }
-  return next;
-}
-
-function applyAgentEvent(state: BotsState, payload: AgentEventPayload): BotsState {
-  const runId = payload.runId;
-  const sessionKey = payload.sessionKey ?? "";
-  const data = payload.data ?? {};
-  const phase = typeof data.phase === "string" ? data.phase : undefined;
-  if (!runId) {
-    return state;
-  }
-  if (payload.stream === "lifecycle") {
-    if (phase === "start") {
-      return ensureRun(state, runId, sessionKey, payload.ts);
-    }
-    if (phase === "end") {
-      return finishRun(state, runId, payload.ts, "done");
-    }
-    if (phase === "error" || phase === "abort") {
-      return finishRun(state, runId, payload.ts, phase === "error" ? "failed" : "aborted");
-    }
-    return state;
-  }
-  const run = state.runs[runId];
-  if (payload.stream === "item") {
-    if (!run || run.state !== "running") {
-      return state;
-    }
-    const step = stepFromItem(
-      data,
-      run.steps.find((step) => step.id === (data.itemId as string)),
-    );
-    if (!step) {
-      return state;
-    }
-    const steps = run.steps.some((existing) => existing.id === step.id)
-      ? run.steps.map((existing) => (existing.id === step.id ? step : existing))
-      : [...run.steps, step];
-    return withRun(state, { ...run, steps });
-  }
-  return state;
+function errorTextOfMessage(message: ChatEventPayload["message"]): string | undefined {
+  const text = textOfContent(message?.content).trim();
+  return text ? text.slice(0, 300) : undefined;
 }
 
 function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState {
@@ -218,7 +89,7 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
   if (payload.state === "final" && message) {
     const failed = isInjectedFailure(message);
     const text = textOfContent(message.content);
-    let next = {
+    let next: BotsState = {
       ...state,
       finals: {
         ...state.finals,
@@ -233,16 +104,28 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
     };
     if (failed && payload.runId) {
       // A failed run that never got a lifecycle still has to exist and be marked failed.
-      next = ensureRun(next, payload.runId, sessionKey, message.timestamp);
-      next = finishRun(next, payload.runId, message.timestamp, "failed");
+      next = { ...next, runs: ensureRun(next.runs, payload.runId, sessionKey, message.timestamp) };
+      next = {
+        ...next,
+        runs: finishRun(next.runs, payload.runId, message.timestamp, "failed", text.slice(0, 300)),
+      };
     }
     return next;
   }
   if (payload.state === "error" && payload.runId) {
-    return finishRun(state, payload.runId, message?.timestamp, "failed");
+    return {
+      ...state,
+      runs: finishRun(
+        state.runs,
+        payload.runId,
+        message?.timestamp,
+        "failed",
+        errorTextOfMessage(message),
+      ),
+    };
   }
   if (payload.state === "aborted" && payload.runId) {
-    return finishRun(state, payload.runId, message?.timestamp, "aborted");
+    return { ...state, runs: finishRun(state.runs, payload.runId, message?.timestamp, "aborted") };
   }
   return state;
 }
@@ -265,10 +148,10 @@ function mergeRow(state: BotsState, raw: Record<string, unknown> | undefined): B
   const ts = typeof raw?.ts === "number" ? raw.ts : undefined;
   if (runId) {
     if (phase === "start") {
-      next = ensureRun(next, runId, row.key, ts ?? merged.startedAt);
+      next = { ...next, runs: ensureRun(next.runs, runId, row.key, ts ?? merged.startedAt) };
     } else if (phase === "end") {
-      next = ensureRun(next, runId, row.key, merged.startedAt);
-      next = finishRun(next, runId, ts ?? merged.endedAt, "done");
+      next = { ...next, runs: ensureRun(next.runs, runId, row.key, merged.startedAt) };
+      next = { ...next, runs: finishRun(next.runs, runId, ts ?? merged.endedAt, "done") };
     }
   }
   return next;
@@ -276,8 +159,10 @@ function mergeRow(state: BotsState, raw: Record<string, unknown> | undefined): B
 
 export function applyBotsFrame(state: BotsState, frame: GatewayFrame): BotsState {
   switch (frame.event) {
-    case "agent":
-      return applyAgentEvent(state, asObject(frame.payload) as AgentEventPayload);
+    case "agent": {
+      const runs = applyAgentEvent(state.runs, asObject(frame.payload) as never);
+      return runs === state.runs ? state : { ...state, runs };
+    }
     case "chat":
       return applyChatEvent(state, asObject(frame.payload) as ChatEventPayload);
     case "sessions.changed":

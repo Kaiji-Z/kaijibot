@@ -50,3 +50,35 @@ export async function subscribeSessionMessages(
     (await request<{ subscribed?: boolean }>("sessions.messages.subscribe", params)) ?? {};
   return payload.subscribed === true;
 }
+
+/** `sessions.steer {key, message}` — injects into the running turn (interrupts if active). */
+export function steerSession(
+  request: GatewayRequest,
+  params: { key: string; message: string },
+): Promise<unknown> {
+  return request("sessions.steer", params);
+}
+
+/** `sessions.send {key, message}` — queues the message for the session's next turn. */
+export function sendSession(
+  request: GatewayRequest,
+  params: { key: string; message: string },
+): Promise<unknown> {
+  return request("sessions.send", params);
+}
+
+/** `sessions.reset {key, reason}` — `new` starts a fresh topic, `reset` clears the context. */
+export function resetSession(
+  request: GatewayRequest,
+  params: { key: string; reason: "new" | "reset" },
+): Promise<unknown> {
+  return request("sessions.reset", params);
+}
+
+/** `sessions.patch {key, ...}` — session-level settings (model, thinkingLevel, …). */
+export function patchSession(
+  request: GatewayRequest,
+  params: { key: string; model?: string | null; thinkingLevel?: string | null },
+): Promise<unknown> {
+  return request("sessions.patch", params);
+}

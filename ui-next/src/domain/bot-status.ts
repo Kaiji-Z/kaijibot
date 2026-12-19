@@ -1,0 +1,159 @@
+import type { StepTranslator } from "./run-steps.ts";
+import { stepTextForStep } from "./step-text.ts";
+import type { AttentionItem, Bot, BotStatus, RunView, SessionRow } from "./types.ts";
+
+// §4.4: the bot state machine, derived on the client from the bot's session rows, its folded
+// runs and the open "needs you" items. Priority: waiting > working > error > idle; within one
+// state the default bot leads, then the most recently updated.
+
+const WAITING_KINDS: ReadonlySet<AttentionItem["kind"]> = new Set([
+  "approval.exec",
+  "approval.plugin",
+  "question",
+]);
+
+export type BotActivity = {
+  bot: Bot;
+  /** Every session row of this bot (main session, subagents, room sessions). */
+  rows: SessionRow[];
+  runs: RunView[];
+  /** The OPEN attention items that belong to this bot. */
+  attention: AttentionItem[];
+};
+
+const STREAM_STEP_KEYS: Record<string, string> = {
+  thinking: "step.thinking",
+  assistant: "step.reply",
+  compaction: "step.compaction",
+  command_output: "step.commandOutput",
+  plan: "step.plan",
+};
+
+function runUpdatedAt(run: RunView): number {
+  let latest = run.startedAt ?? 0;
+  for (const step of run.steps) {
+    latest = Math.max(latest, step.endedAt ?? step.startedAt);
+  }
+  return latest || (run.endedAt ?? 0);
+}
+
+function stepLineOf(run: RunView): BotStatus["stepText"] {
+  const streamKey = run.currentStream ? STREAM_STEP_KEYS[run.currentStream] : undefined;
+  if (streamKey) {
+    return { type: "i18n", key: streamKey };
+  }
+  const last = run.steps[run.steps.length - 1];
+  if (last) {
+    return stepTextForStep(last);
+  }
+  return { type: "i18n", key: "step.generic" };
+}
+
+export function deriveBotStatus(activity: BotActivity, now: number): BotStatus {
+  const { rows, runs, attention } = activity;
+
+  // 1. waiting — an open item that needs this user's decision on one of this bot's threads.
+  const waiting = attention.find(
+    (entry) => entry.status === "open" && WAITING_KINDS.has(entry.kind),
+  );
+  if (waiting) {
+    return {
+      state: "waiting",
+      stepText: null,
+      since: waiting.createdAt,
+      updatedAt: waiting.updatedAt,
+      runId: waiting.runId,
+      sessionKey: waiting.sessionKey,
+    };
+  }
+
+  // 2. working — a run in flight (events) or a row the gateway marks running (mid-join).
+  const runningRun = runs
+    .filter((run) => run.state === "running")
+    .toSorted((a, b) => runUpdatedAt(a) - runUpdatedAt(b))
+    .at(-1);
+  const runningRow = rows.find((entry) => entry.status === "running");
+  if (runningRun || runningRow) {
+    const run = runningRun;
+    const since = run?.startedAt ?? runningRow?.startedAt ?? runningRow?.updatedAt ?? now;
+    return {
+      state: "working",
+      stepText: run ? stepLineOf(run) : { type: "i18n", key: "step.generic" },
+      since,
+      updatedAt: run ? runUpdatedAt(run) || since : (runningRow?.updatedAt ?? now),
+      runId: run?.runId,
+      sessionKey: run?.sessionKey ?? runningRow?.key,
+    };
+  }
+
+  // 3. error — the newest run failed and nothing newer has started since.
+  const failed = runs
+    .filter((run) => run.state === "failed")
+    .toSorted((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0))
+    .at(-1);
+  if (failed) {
+    const endedAt = failed.endedAt ?? 0;
+    const restarted = runs.some((run) => run !== failed && (run.startedAt ?? 0) > endedAt);
+    if (!restarted) {
+      return {
+        state: "error",
+        stepText: null,
+        since: endedAt || failed.startedAt || now,
+        updatedAt: endedAt || failed.startedAt || now,
+        runId: failed.runId,
+        sessionKey: failed.sessionKey,
+        errorText: failed.errorText,
+      };
+    }
+  }
+
+  // 4. idle — the last known activity is the row's last message.
+  const latestRow = rows.toSorted((a, b) => a.updatedAt - b.updatedAt).at(-1);
+  return {
+    state: "idle",
+    stepText: null,
+    since: latestRow?.updatedAt ?? now,
+    updatedAt: latestRow?.updatedAt ?? now,
+    lastPreview: latestRow?.lastMessagePreview,
+    lastAt: latestRow?.updatedAt,
+  };
+}
+
+const STATE_ORDER: BotStatus["state"][] = ["waiting", "working", "error", "idle"];
+
+export function sortBots<T extends { bot: Bot; status: BotStatus }>(entries: T[]): T[] {
+  return entries.toSorted((a, b) => {
+    const byState = STATE_ORDER.indexOf(a.status.state) - STATE_ORDER.indexOf(b.status.state);
+    if (byState !== 0) {
+      return byState;
+    }
+    const byDefault = Number(b.bot.isDefault ?? false) - Number(a.bot.isDefault ?? false);
+    if (byDefault !== 0) {
+      return byDefault;
+    }
+    return b.status.updatedAt - a.status.updatedAt;
+  });
+}
+
+/** 「已 2 分 10 秒」-style duration, in the translator's locale templates. */
+export function formatDuration(ms: number, t: StepTranslator): string {
+  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  if (totalSeconds < 60) {
+    return t("duration.s", { n: String(totalSeconds) });
+  }
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes < 60) {
+    const seconds = totalSeconds % 60;
+    const minutes = t("duration.m", { n: String(totalMinutes) });
+    return seconds > 0 ? `${minutes} ${t("duration.s", { n: String(seconds) })}` : minutes;
+  }
+  const hours = t("duration.h", { n: String(Math.floor(totalMinutes / 60)) });
+  const minutes = totalMinutes % 60;
+  return minutes > 0 ? `${hours} ${t("duration.m", { n: String(minutes) })}` : hours;
+}
+
+/** 「3 小时前」-style relative time for the idle card's footer. */
+export function formatRelative(past: number, now: number, t: StepTranslator): string {
+  const elapsed = Math.max(0, now - past);
+  return t("bot.lastActive", { duration: formatDuration(elapsed, t) });
+}

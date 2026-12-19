@@ -3,14 +3,15 @@ import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 // Applies the stored theme once and follows system light/dark while the page is open.
 import "./state/settingsStore.ts";
+import { AppPages } from "./app/AppPages.tsx";
 import { AppShell } from "./app/AppShell.tsx";
 import { bootstrapApp } from "./app/bootstrap.ts";
 import { getGatewayConnection } from "./app/gateway-connection.ts";
-import { PagePlaceholder } from "./app/PagePlaceholder.tsx";
 import { appRouter } from "./app/router.ts";
 import { detectCapabilities } from "./gateway/capabilities.ts";
 import { useConnectionStore } from "./state/connectionStore.ts";
 import { createOnHello, runInitialSync } from "./state/initial-sync.ts";
+import { StoresProvider } from "./state/stores-context.tsx";
 import { createAppStores } from "./state/stores.ts";
 
 const rootElement = document.getElementById("root");
@@ -65,8 +66,10 @@ if (appRouter.location.unknown) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <AppShell>
-      <PagePlaceholder />
-    </AppShell>
+    <StoresProvider value={stores}>
+      <AppShell>
+        <AppPages />
+      </AppShell>
+    </StoresProvider>
   </StrictMode>,
 );

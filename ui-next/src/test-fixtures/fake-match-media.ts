@@ -63,7 +63,7 @@ export function installFakeLayoutMedia(initial: LayoutKind = "phone"): Installed
           continue;
         }
         list.matches = matches;
-        for (const listener of [...list.listeners.values()]) {
+        for (const listener of Array.from(list.listeners.values())) {
           listener();
         }
       }

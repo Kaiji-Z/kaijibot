@@ -84,7 +84,7 @@ describe("subscribeLayout", () => {
       LAYOUT_MEDIA_QUERIES.wide,
     ]);
     for (const own of listeners.values()) {
-      for (const listener of [...own]) {
+      for (const listener of Array.from(own)) {
         listener();
       }
     }

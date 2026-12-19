@@ -1,0 +1,43 @@
+import type { GatewayRequest } from "./agents.ts";
+
+// The chat-side RPC wrappers the UI calls (live capture 2026-12-19; params from
+// src/gateway/protocol/schema/logs-chat.ts). Note: the OLD UI calls chat.history with
+// `{sessionKey, limit: 200}` and no maxChars (ui/src/ui/controllers/chat.ts:102); maxChars
+// exists in the schema (1..500_000) and the new UI pages with limit: 50 + maxChars.
+
+/** One message row of `chat.history` / `session.message` (the fields the UI reads). */
+export type ChatMessageRow = {
+  role?: string;
+  content?: unknown;
+  timestamp?: number;
+  provider?: string;
+  model?: string;
+  messageId?: string;
+  messageSeq?: number;
+};
+
+/** `chat.history {sessionKey, limit, maxChars}` — the messages of one session, oldest first. */
+export async function fetchChatHistory(
+  request: GatewayRequest,
+  params: { sessionKey: string; limit: number; maxChars: number },
+): Promise<ChatMessageRow[]> {
+  const payload = await request<{ messages?: unknown }>("chat.history", params);
+  const messages = (payload ?? {}).messages;
+  return Array.isArray(messages) ? (messages as ChatMessageRow[]) : [];
+}
+
+/** `chat.abort {sessionKey, runId?}` — stops the run in that session. */
+export function abortChat(
+  request: GatewayRequest,
+  params: { sessionKey: string; runId?: string },
+): Promise<unknown> {
+  return request("chat.abort", params);
+}
+
+/** `chat.send {sessionKey, message, idempotencyKey}` — starts one run (runId = the key). */
+export function sendChat(
+  request: GatewayRequest,
+  params: { sessionKey: string; message: string; idempotencyKey: string },
+): Promise<unknown> {
+  return request("chat.send", params);
+}

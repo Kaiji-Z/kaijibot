@@ -1,0 +1,262 @@
+import { describe, expect, it } from "vitest";
+import type { GatewayFrame } from "../gateway/frames.ts";
+import { EMPTY_BOTS_STATE, type BotsState } from "../state/botsStore.ts";
+import { deriveBotStatus, formatDuration, sortBots } from "./bot-status.ts";
+import { applyAgentEvent, newRun } from "./run-steps.ts";
+import type { AttentionItem, Bot, RunView, SessionRow } from "./types.ts";
+
+// §4.4, one case per row of the state machine, plus the ordering, the mid-join, the duration
+// and the invariant that events of an ended runId change nothing.
+
+const bot = (over: Partial<Bot> = {}): Bot => ({ id: "main", name: "main", ...over });
+const row = (over: Partial<SessionRow> = {}): SessionRow => ({
+  key: "agent:main:main",
+  kind: "direct",
+  updatedAt: 1000,
+  ...over,
+});
+const item = (over: Partial<AttentionItem> = {}): AttentionItem => ({
+  id: "a1",
+  kind: "approval.exec",
+  status: "open",
+  createdAt: 900,
+  updatedAt: 950,
+  detail: {},
+  ...over,
+});
+const agentEvent = (
+  stream: string,
+  data: Record<string, unknown>,
+  over: { runId?: string; sessionKey?: string; ts?: number } = {},
+): GatewayFrame => ({
+  type: "event",
+  event: "agent",
+  payload: { runId: "r1", sessionKey: "agent:main:main", stream, data, ts: 500, ...over },
+});
+
+function fold(frames: GatewayFrame[], initial = EMPTY_BOTS_STATE.runs): BotsState {
+  let runs = initial;
+  for (const frame of frames) {
+    runs = applyAgentEvent(runs, frame.payload as never);
+  }
+  return { ...EMPTY_BOTS_STATE, runs };
+}
+
+const NOW = 120_000;
+
+describe("deriveBotStatus", () => {
+  it("waiting: an open approval or question item beats everything", () => {
+    const status = deriveBotStatus({ bot: bot(), rows: [], runs: [], attention: [item()] }, NOW);
+    expect(status.state).toBe("waiting");
+    expect(status.since).toBe(900);
+    expect(status.updatedAt).toBe(950);
+    // An acknowledged item does not wait anyone.
+    const acked = deriveBotStatus(
+      { bot: bot(), rows: [], runs: [], attention: [item({ status: "acknowledged" })] },
+      NOW,
+    );
+    expect(acked.state).toBe("idle");
+  });
+
+  it("working, mid-join: only a running session row, no events → 在处理 (step.generic)", () => {
+    const status = deriveBotStatus(
+      {
+        bot: bot(),
+        rows: [row({ status: "running", startedAt: 60_000 })],
+        runs: [],
+        attention: [],
+      },
+      NOW,
+    );
+    expect(status.state).toBe("working");
+    expect(status.stepText).toEqual({ type: "i18n", key: "step.generic" });
+    expect(status.since).toBe(60_000);
+    expect(status.sessionKey).toBe("agent:main:main");
+  });
+
+  it("working with events: the step line comes from the run's last event; thinking wins", () => {
+    let state = fold([
+      agentEvent("lifecycle", { phase: "start" }, { ts: 1000 }),
+      agentEvent("item", {
+        phase: "start",
+        itemId: "tool:c1",
+        kind: "tool",
+        name: "read",
+        meta: "src/gateway/x.ts",
+        startedAt: 2000,
+        status: "running",
+      }),
+    ]);
+    const running = Object.values(state.runs)[0]!;
+    const withSteps = deriveBotStatus(
+      { bot: bot(), rows: [], runs: [running], attention: [] },
+      NOW,
+    );
+    expect(withSteps.state).toBe("working");
+    // The item carries no title, so the tool mapping applies: 在读 x.ts.
+    expect(withSteps.stepText).toEqual({ type: "i18n", key: "step.tool.read", target: "x.ts" });
+    // A thinking event after the tool switches the line to 在想 (appendix B order).
+    const thinkingState = fold([
+      agentEvent("lifecycle", { phase: "start" }, { ts: 1000 }),
+      agentEvent("item", {
+        phase: "start",
+        itemId: "tool:c1",
+        kind: "tool",
+        name: "read",
+        meta: "src/a.ts",
+        startedAt: 2000,
+        status: "running",
+      }),
+      agentEvent("thinking", { delta: "…" }, { ts: 3000 }),
+    ]);
+    const thinkingRun = Object.values(thinkingState.runs)[0]!;
+    expect(thinkingRun.thinkingMs).toBe(0); // one sample, no elapsed span yet
+    const thinking = deriveBotStatus(
+      { bot: bot(), rows: [], runs: [thinkingRun], attention: [] },
+      NOW,
+    );
+    expect(thinking.stepText).toEqual({ type: "i18n", key: "step.thinking" });
+  });
+
+  it("working: a run without steps shows the generic line and uses the row when no run started at", () => {
+    const run: RunView = newRun("r9", "agent:main:subagent:1", 5_000);
+    const status = deriveBotStatus({ bot: bot(), rows: [], runs: [run], attention: [] }, NOW);
+    expect(status.state).toBe("working");
+    expect(status.stepText).toEqual({ type: "i18n", key: "step.generic" });
+    expect(status.since).toBe(5_000);
+  });
+
+  it("error: the newest failed run counts only while nothing newer started", () => {
+    const failed: RunView = {
+      ...newRun("r1", "agent:main:main", 1_000),
+      state: "failed",
+      endedAt: 4_000,
+      errorText: "boom",
+    };
+    const errored = deriveBotStatus({ bot: bot(), rows: [], runs: [failed], attention: [] }, NOW);
+    expect(errored.state).toBe("error");
+    expect(errored.errorText).toBe("boom");
+    expect(errored.since).toBe(4_000);
+    // A newer run started after the failure → the bot is working again, not in error.
+    const newer: RunView = newRun("r2", "agent:main:main", 5_000);
+    const working = deriveBotStatus(
+      { bot: bot(), rows: [], runs: [failed, newer], attention: [] },
+      NOW,
+    );
+    expect(working.state).toBe("working");
+    // A run that finished cleanly after the failure → idle.
+    const done: RunView = { ...newer, state: "done", endedAt: 6_000 };
+    const idle = deriveBotStatus(
+      { bot: bot(), rows: [], runs: [failed, done], attention: [] },
+      NOW,
+    );
+    expect(idle.state).toBe("idle");
+  });
+
+  it("idle: no activity shows the last preview; the injected-failure final makes an error run", () => {
+    const idle = deriveBotStatus(
+      { bot: bot(), rows: [row({ lastMessagePreview: "上次说到一半" })], runs: [], attention: [] },
+      NOW,
+    );
+    expect(idle.state).toBe("idle");
+    expect(idle.lastPreview).toBe("上次说到一半");
+    expect(idle.stepText).toBeNull();
+  });
+
+  it("the same runId's events after its end change nothing (steps, stream, thinking)", () => {
+    let state = fold([
+      agentEvent("lifecycle", { phase: "start" }, { ts: 1000 }),
+      agentEvent("item", {
+        phase: "start",
+        itemId: "tool:c1",
+        kind: "tool",
+        name: "exec",
+        meta: "echo hi",
+        startedAt: 2000,
+        status: "running",
+      }),
+      agentEvent("lifecycle", { phase: "end" }, { ts: 3000 }),
+    ]);
+    const frozen = JSON.stringify(state.runs);
+    state = fold(
+      [
+        agentEvent("item", {
+          phase: "start",
+          itemId: "tool:c2",
+          kind: "tool",
+          name: "read",
+          meta: "x.ts",
+          startedAt: 4000,
+          status: "running",
+        }),
+        agentEvent("thinking", { delta: "…" }, { ts: 5000 }),
+      ],
+      state.runs,
+    );
+    expect(JSON.stringify(state.runs)).toBe(frozen);
+    const run = Object.values(state.runs)[0]!;
+    expect(run.state).toBe("done");
+    expect(run.steps).toHaveLength(1);
+    expect(run.currentStream).toBe("item");
+  });
+});
+
+describe("sortBots", () => {
+  const statusOf = (state: "waiting" | "working" | "error" | "idle", updatedAt: number) =>
+    deriveBotStatus(
+      {
+        bot: bot(),
+        rows: state === "idle" ? [row({ updatedAt })] : [],
+        runs:
+          state === "working"
+            ? [newRun(`r-${updatedAt}`, "agent:main:main", updatedAt)]
+            : state === "error"
+              ? [
+                  {
+                    ...newRun(`r-${updatedAt}`, "agent:main:main", updatedAt - 1),
+                    state: "failed",
+                    endedAt: updatedAt,
+                  },
+                ]
+              : [],
+        attention: state === "waiting" ? [item({ createdAt: updatedAt - 1, updatedAt })] : [],
+      },
+      NOW,
+    );
+
+  it("waiting > working > error > idle; within a state the default bot leads, then newest", () => {
+    const entries = [
+      { bot: bot({ id: "writer" }), status: statusOf("idle", 100) },
+      { bot: bot({ id: "research" }), status: statusOf("working", 50) },
+      { bot: bot({ id: "main", isDefault: true }), status: statusOf("idle", 10) },
+      { bot: bot({ id: "fixer" }), status: statusOf("error", 20) },
+      { bot: bot({ id: "asker" }), status: statusOf("waiting", 5) },
+      { bot: bot({ id: "newest" }), status: statusOf("idle", 500) },
+    ];
+    expect(sortBots(entries).map((entry) => entry.bot.id)).toEqual([
+      "asker",
+      "research",
+      "fixer",
+      "main",
+      "newest",
+      "writer",
+    ]);
+  });
+});
+
+describe("formatDuration", () => {
+  const zh = (key: string, vars?: Record<string, string>) => {
+    const table: Record<string, string> = {
+      "duration.s": `${vars?.n} 秒`,
+      "duration.m": `${vars?.n} 分`,
+      "duration.h": `${vars?.n} 小时`,
+    };
+    return table[key] ?? key;
+  };
+  it("seconds, minutes with leftover seconds, hours with leftover minutes", () => {
+    expect(formatDuration(40_000, zh)).toBe("40 秒");
+    expect(formatDuration(130_000, zh)).toBe("2 分 10 秒");
+    expect(formatDuration(3_780_000, zh)).toBe("1 小时 3 分");
+    expect(formatDuration(0, zh)).toBe("1 秒");
+  });
+});

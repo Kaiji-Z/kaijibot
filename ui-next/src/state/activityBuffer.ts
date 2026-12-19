@@ -72,7 +72,7 @@ export function createActivityBuffer(limit = 2000): ActivityBuffer {
       }
       items = [...items, { receivedAt, frame }].slice(-limit);
       currentVersion += 1;
-      for (const listener of [...listeners]) {
+      for (const listener of Array.from(listeners)) {
         listener();
       }
       return true;

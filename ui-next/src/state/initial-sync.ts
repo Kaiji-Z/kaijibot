@@ -78,7 +78,7 @@ export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult>
   });
   if (deps.attentionCapable) {
     await step("attention.list", async () => {
-      const payload = await request<unknown>("attention.list", { status: "all", limit: 200 });
+      const payload = await request("attention.list", { status: "all", limit: 200 });
       stores.attention.setState(() =>
         applyAttentionList(EMPTY_ATTENTION, itemsFromListPayload(payload)),
       );
@@ -87,7 +87,7 @@ export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult>
   if (deps.coordinationCapable) {
     await step("coordination.get", async () => {
       // The shape is pinned against the live gateway at T4.1; until then the pull trusts hello.
-      const payload = await request<unknown>("coordination.get");
+      const payload = await request("coordination.get");
       stores.coordination.setState(() =>
         applyCoordinationSnapshot(EMPTY_COORDINATION, payload as CoordinationGetPayload),
       );

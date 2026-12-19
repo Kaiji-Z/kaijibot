@@ -19,10 +19,18 @@ export interface Bot {
 
 export type BotState = "idle" | "working" | "waiting" | "error";
 
+/**
+ * One step line: either the raw text of an item title (appendix B: an item with a title shows
+ * it directly) or an i18n key whose verb is followed by an optional object (`运行 {target}`).
+ */
+export type StepText =
+  | { type: "raw"; text: string }
+  | { type: "i18n"; key: string; target?: string };
+
 export interface BotStatus {
   state: BotState;
-  stepTextKey: string;
-  stepTarget?: string;
+  /** The current step line; null when there is nothing specific to show. */
+  stepText: StepText | null;
   since: number;
   updatedAt: number;
   runId?: string;
@@ -43,6 +51,15 @@ export interface RunView {
   state: RunState;
   steps: StepView[];
   children: string[];
+  /** The stream of the last `agent` event seen while the run was running (spec 4.4 step line). */
+  currentStream?: string;
+  /** Thinking time accumulated from `thinking`-stream events (last ts − first ts). */
+  thinkingMs?: number;
+  thinkingFirstAt?: number;
+  /** The error text of a failed run (from `chat` `state:"error"` or the injected failure). */
+  errorText?: string;
+  /** Tool args that arrived before their step view (the `tool` stream leads the `item` one). */
+  pendingArgs?: Record<string, string>;
   usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
 }
 
@@ -58,6 +75,8 @@ export interface StepView {
   endedAt?: number;
   status: "running" | "done" | "error";
   isError?: boolean;
+  /** The tool call's input, one `key=value` per arg (from the targeted `tool` stream). */
+  argsSummary?: string;
 }
 
 /** One entry of “Needs you” (spec 8.2 owns the kinds and the detail payloads). */

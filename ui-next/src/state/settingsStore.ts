@@ -105,7 +105,7 @@ export function createSettingsStore(
   deps: SettingsStoreDeps,
 ): UseBoundStore<StoreApi<SettingsState>> {
   const stored = deps.read();
-  const store = create<SettingsState>()((set, get) => ({
+  const store = create<SettingsState>()((set) => ({
     theme: parseThemeSelection(stored.theme as string | null | undefined),
     themeMode: parseThemeMode(stored.themeMode),
     setTheme: (theme) => {

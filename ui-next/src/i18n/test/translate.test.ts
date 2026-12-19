@@ -86,7 +86,7 @@ describe("i18n", () => {
   });
 
   it("names every supported language in every locale", () => {
-    const languageKeys = Object.keys(en.languages as Nested).sort();
+    const languageKeys = Object.keys(en.languages as Nested).toSorted();
     expect(languageKeys).toEqual([
       "de",
       "en",
@@ -103,7 +103,7 @@ describe("i18n", () => {
       "zhTW",
     ]);
     for (const [locale, value] of Object.entries(OTHER_LOCALES)) {
-      expect(Object.keys(value.languages as Nested).sort(), locale).toEqual(languageKeys);
+      expect(Object.keys(value.languages as Nested).toSorted(), locale).toEqual(languageKeys);
     }
   });
 

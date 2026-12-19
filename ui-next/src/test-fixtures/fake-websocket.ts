@@ -9,6 +9,11 @@ export type FakeCloseEvent = { code: number; reason: string; wasClean: boolean }
 type Listener = (event: unknown) => void;
 
 export class FakeWebSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
   static instances: FakeWebSocket[] = [];
   readonly sent: string[] = [];
   readyState = FakeWebSocket.CONNECTING;
@@ -81,15 +86,10 @@ export class FakeWebSocket {
   }
 
   private emit(type: string, event: unknown) {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) {
+    for (const listener of Array.from(this.listeners.get(type) ?? [])) {
       listener(event);
     }
   }
-
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static readonly CLOSING = 2;
-  static readonly CLOSED = 3;
 }
 
 export type InstalledFakeWebSocket = {

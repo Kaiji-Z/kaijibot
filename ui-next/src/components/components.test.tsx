@@ -71,6 +71,7 @@ describe("Chip", () => {
 
 describe("cn", () => {
   it("joins conditional classes and lets the last conflicting Tailwind class win", () => {
+    // eslint-disable-next-line no-constant-binary-expression -- the constant false is the test's subject: cn drops falsy entries
     expect(cn("a", false && "b", undefined, "c")).toBe("a c");
     expect(cn("px-2", "px-4")).toBe("px-4");
   });

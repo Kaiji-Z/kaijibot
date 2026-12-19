@@ -1,0 +1,225 @@
+import { useEffect, useMemo, useState } from "react";
+import { useRoute } from "../../app/router.ts";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { deriveBotStatus } from "../../domain/bot-status.ts";
+import { botIdOfSessionKey } from "../../domain/run-steps.ts";
+import { stripGatewayEnvelope, textOfContent } from "../../domain/timeline.ts";
+import { useI18n } from "../../i18n/index.ts";
+import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
+import { subscribeSessionMessages } from "../../rpc/sessions.ts";
+import { applyChatHistory, timelineOf } from "../../state/chatStore.ts";
+import { useStores } from "../../state/stores-context.tsx";
+import { setGatewayAudioClient } from "./composer/audio-playback.ts";
+import { Composer } from "./composer/Composer.tsx";
+import { InfoPanel } from "./info-panel/InfoPanel.tsx";
+import { CurrentStepBar } from "./run/CurrentStepBar.tsx";
+import { Timeline } from "./timeline/Timeline.tsx";
+
+// The bot page (spec 5.6): one bot, one continuous conversation. T2.3 lands the header and the
+// timeline (history pull + live stream); the composer, info panel and run visuals come in the
+// following cards. The chat store is the page's own instance — one session at a time.
+
+const HISTORY_LIMIT = 50;
+const HISTORY_MAX_CHARS = 20_000;
+
+export function BotPage() {
+  const { params } = useRoute();
+  const { t } = useI18n();
+  const stores = useStores();
+  const bots = stores.bots();
+  const connection = useGatewayConnection();
+  const [infoOpen, setInfoOpen] = useState(false);
+  const botId = params.id ?? "";
+  const bot = bots.bots.find((entry) => entry.id === botId);
+  const chatStore = stores.chat;
+  const sessionKey = useMemo(() => {
+    if (params.session) {
+      return params.session;
+    }
+    const row = Object.values(bots.rows).find((entry) => botIdOfSessionKey(entry.key) === botId);
+    return row?.key ?? `agent:${botId}:main`;
+  }, [bots.rows, botId, params.session]);
+
+  // The page owns one chat store; on session change it pulls the history and subscribes. The
+  // pull waits for the hello: requests before it are rejected with "gateway not connected"
+  // (connection guard), and the connected flip re-runs this effect (live: T2.5 empty-timeline).
+  const connected = connection.status === "connected";
+  useEffect(() => {
+    chatStore.setState((state) => ({
+      ...state,
+      sessionKey,
+      loading: true,
+      rows: [],
+      streaming: { runId: null, text: "" },
+    }));
+    if (!connected) {
+      return;
+    }
+    let cancelled = false;
+    const pull = async () => {
+      try {
+        const rows = await fetchChatHistory(connection.request, {
+          sessionKey,
+          limit: HISTORY_LIMIT,
+          maxChars: HISTORY_MAX_CHARS,
+        });
+        if (!cancelled) {
+          chatStore.setState((state) => applyChatHistory(state, sessionKey, rows));
+        }
+      } catch {
+        if (!cancelled) {
+          chatStore.setState((state) => ({ ...state, loading: false }));
+        }
+      }
+    };
+    void pull();
+    void subscribeSessionMessages(connection.request, { sessionKeys: [sessionKey] }).catch(
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionKey, stores, chatStore, connected]);
+
+  const run = useMemo(() => {
+    const rows = Object.values(bots.rows).filter((entry) => botIdOfSessionKey(entry.key) === botId);
+    const runs = Object.values(bots.runs).filter((entry) => entry.botId === botId);
+    return deriveBotStatus(
+      { bot: bot ?? { id: botId, name: botId }, rows, runs, attention: [] },
+      Date.now(),
+    );
+  }, [bots.rows, bots.runs, botId, bot]);
+
+  // Read-aloud speaks via gateway tts.convert; the module holds the client like the old UI's
+  // app bootstrap does (ui/src/ui/app-gateway.ts:294).
+  useEffect(() => {
+    setGatewayAudioClient(connection);
+  }, [connection]);
+
+  // Subscribing to the chat store: new frames re-render the timeline.
+  const chatState = chatStore();
+  const entries = useMemo(
+    () => timelineOf(chatState, runsFor(chatState.sessionKey, bots.runs)),
+    [chatState, bots.runs],
+  );
+
+  // The current-step bar (§5.11): the newest still-running run of this session, or the waiting
+  // wording (real waiting data arrives with stage 3's attention registry).
+  const activeRun = useMemo(() => {
+    const candidates = runsFor(chatState.sessionKey, bots.runs)
+      .filter((entry) => entry.state === "running")
+      .toSorted((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
+    return candidates.at(-1) ?? null;
+  }, [chatState.sessionKey, bots.runs]);
+  const barMode: "working" | "waiting" | null =
+    run.state === "waiting" ? "waiting" : activeRun ? "working" : null;
+
+  // 重试 re-sends the last user message verbatim (§5.11 step 6); absent when the last timeline
+  // message is not the user's.
+  const retry = useMemo(() => {
+    for (let index = chatState.rows.length - 1; index >= 0; index -= 1) {
+      const row = chatState.rows[index];
+      if (row.role !== "user") {
+        return null;
+      }
+      const text = stripGatewayEnvelope(textOfContent(row.content)).trim();
+      return text ? { text } : null;
+    }
+    return null;
+  }, [chatState.rows]);
+
+  const onStop = () => {
+    const key = chatState.sessionKey;
+    if (!activeRun || !key) {
+      return;
+    }
+    void abortChat(connection.request, {
+      sessionKey: key,
+      runId: activeRun.runId,
+    }).catch(() => {});
+  };
+
+  const onRetry = (message: string) => {
+    void sendChat(connection.request, {
+      sessionKey,
+      message,
+      idempotencyKey: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    }).catch(() => {});
+  };
+
+  return (
+    <section className="page page-bot" data-route="bot">
+      <header className="page-bot__header">
+        <span className="page-bot__name">{bot?.name ?? botId}</span>
+        <span className="page-bot__status">{t(`bot.state.${run.state}`)}</span>
+        <button
+          type="button"
+          className="page-bot__info-toggle"
+          aria-label={t("info.toggle")}
+          data-testid="info-toggle"
+          onClick={() => setInfoOpen((value) => !value)}
+        >
+          ⓘ
+        </button>
+      </header>
+      {barMode ? (
+        <CurrentStepBar
+          run={activeRun ?? { runId: "", sessionKey, state: "running", steps: [], children: [] }}
+          mode={barMode}
+          onStop={onStop}
+        />
+      ) : null}
+      {params.session && params.session !== sessionMainKey(botId) ? (
+        <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
+      ) : null}
+      <div className="page-bot__main">
+        <div className="page-bot__timeline">
+          <Timeline
+            entries={entries}
+            sessionKey={sessionKey}
+            hasMore={chatState.hasMore}
+            loading={chatState.loading}
+            emptyText={t("bot.empty", { name: bot?.name ?? botId })}
+            topicDivided={chatState.topicDivided}
+            onLoadEarlier={() => {}}
+            retry={retry}
+            onRetry={onRetry}
+          />
+        </div>
+        <aside className={`page-bot__info${infoOpen ? " is-open" : ""}`} data-testid="info-aside">
+          <InfoPanel
+            botId={botId}
+            sessionKey={sessionKey}
+            bot={bot ? { id: bot.id, name: bot.name, model: bot.model?.primary } : undefined}
+            runs={runsFor(chatState.sessionKey, bots.runs)}
+          />
+        </aside>
+      </div>
+      <Composer
+        sessionKey={sessionKey}
+        botName={bot?.name ?? botId}
+        running={run.state === "working" || run.state === "waiting"}
+        model={bot?.model?.primary}
+        thinkingLevel="auto"
+        onSend={() => {}}
+        onNewTopic={() =>
+          chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
+        }
+      />
+    </section>
+  );
+}
+
+function sessionMainKey(botId: string): string {
+  return `agent:${botId}:main`;
+}
+
+function runsFor(
+  sessionKey: string | null,
+  runs: Record<string, import("../../domain/types.ts").RunView>,
+) {
+  if (!sessionKey) {
+    return [];
+  }
+  return Object.values(runs).filter((entry) => entry.sessionKey === sessionKey);
+}

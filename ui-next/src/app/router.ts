@@ -111,7 +111,7 @@ export function createRouter(host: RouterHost): Router {
     return next;
   };
   const notify = () => {
-    for (const listener of [...listeners]) {
+    for (const listener of Array.from(listeners)) {
       listener();
     }
   };

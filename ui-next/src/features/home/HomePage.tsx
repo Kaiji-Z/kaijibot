@@ -1,0 +1,357 @@
+import { useEffect, useState } from "react";
+import { appRouter } from "../../app/router.ts";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { Sheet } from "../../components/Sheet.tsx";
+import { deriveBotStatus, formatDuration, sortBots } from "../../domain/bot-status.ts";
+import { botIdOfSessionKey } from "../../domain/run-steps.ts";
+import { stepLineText } from "../../domain/step-text.ts";
+import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../domain/types.ts";
+import { useI18n } from "../../i18n/index.ts";
+import { abortChat } from "../../rpc/chat.ts";
+import { useStores } from "../../state/stores-context.tsx";
+
+// The home page (spec 5.4): every bot as a card — state badge, step line, time, stop — with
+// filter chips; the “needs you” and rooms strips reserve their place and stay hidden while the
+// gateway has no data for them. Status comes from deriveBotStatus (§4.4), never from the page.
+
+export type HomeFilter = "all" | "working" | "waiting" | "idle";
+
+const FILTER_KEY = "kaijibot.control.home-filter.v1";
+
+const FILTER_STATES: Record<Exclude<HomeFilter, "all">, BotState> = {
+  working: "working",
+  waiting: "waiting",
+  idle: "idle",
+};
+
+function readStoredFilter(): HomeFilter {
+  try {
+    const raw = window.localStorage.getItem(FILTER_KEY);
+    return raw === "working" || raw === "waiting" || raw === "idle" ? raw : "all";
+  } catch {
+    return "all";
+  }
+}
+
+export type BotEntry = { bot: Bot; status: BotStatus };
+
+/** One derived entry per bot, in display order (§4.4). */
+export function deriveBotEntries(
+  data: {
+    bots: Bot[];
+    rows: Record<string, SessionRow>;
+    runs: Record<string, import("../../domain/types.ts").RunView>;
+    attention: AttentionItem[];
+  },
+  now: number,
+): BotEntry[] {
+  return sortBots(
+    data.bots.map((bot) => {
+      const rows = Object.values(data.rows).filter(
+        (entry) => botIdOfSessionKey(entry.key) === bot.id,
+      );
+      const runs = Object.values(data.runs).filter((run) => run.botId === bot.id);
+      const open = data.attention.filter(
+        (entry) =>
+          entry.status === "open" &&
+          (entry.agentId === bot.id ||
+            (entry.sessionKey ? botIdOfSessionKey(entry.sessionKey) === bot.id : false)),
+      );
+      return { bot, status: deriveBotStatus({ bot, rows, runs, attention: open }, now) };
+    }),
+  );
+}
+
+function clockTime(at: number): string {
+  return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+export function HomePage() {
+  const stores = useStores();
+  const bots = stores.bots();
+  const attention = stores.attention();
+  const coordination = stores.coordination();
+  const { t } = useI18n();
+  const connection = useGatewayConnection();
+  const [filter, setFilter] = useState<HomeFilter>(readStoredFilter);
+  const [pendingStop, setPendingStop] = useState<BotEntry | null>(null);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [lastDataAt, setLastDataAt] = useState(() => Date.now());
+  const [slowConnect, setSlowConnect] = useState(false);
+
+  // “Last update” for the disconnected header line: whenever the data behind the cards moves.
+  useEffect(() => {
+    setLastDataAt(Date.now());
+  }, [bots.bots, bots.rows, bots.runs, attention.items]);
+
+  // Loading skeletons show for at most 2 s, then the honest “still connecting” line.
+  useEffect(() => {
+    if (bots.agentsLoaded) {
+      setSlowConnect(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowConnect(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [bots.agentsLoaded]);
+
+  const now = Date.now();
+  const entries = deriveBotEntries(
+    { bots: bots.bots, rows: bots.rows, runs: bots.runs, attention: attention.items },
+    now,
+  );
+
+  const visible =
+    filter === "all"
+      ? entries
+      : entries.filter((entry) => entry.status.state === FILTER_STATES[filter]);
+
+  const connected = connection.status === "connected";
+  const disconnected =
+    connection.status === "reconnecting" ||
+    connection.status === "idle" ||
+    connection.status === "connecting";
+
+  const applyFilter = (next: HomeFilter) => {
+    setFilter(next);
+    try {
+      window.localStorage.setItem(FILTER_KEY, next);
+    } catch {
+      // Storage can be unavailable (private mode); the chip still works for this visit.
+    }
+  };
+
+  const confirmStop = async () => {
+    const entry = pendingStop;
+    if (!entry) {
+      return;
+    }
+    setStopping(true);
+    setStopError(null);
+    try {
+      await abortChat(connection.request, {
+        sessionKey: entry.status.sessionKey ?? `agent:${entry.bot.id}:main`,
+        runId: entry.status.runId,
+      });
+      setPendingStop(null);
+    } catch (error) {
+      setStopError(String(error).slice(0, 200));
+    } finally {
+      setStopping(false);
+    }
+  };
+
+  return (
+    <section className="page page-home" data-route="home">
+      <header className="page-home__header">
+        <div className="filter-chips" role="group" aria-label={t("home.filterLabel")}>
+          {(
+            [
+              ["all", "home.filterAll"],
+              ["working", "home.filterWorking"],
+              ["waiting", "home.filterWaiting"],
+              ["idle", "home.filterIdle"],
+            ] as const
+          ).map(([key, labelKey]) => (
+            <button
+              key={key}
+              type="button"
+              className={`filter-chip${filter === key ? " is-active" : ""}`}
+              aria-pressed={filter === key}
+              onClick={() => applyFilter(key)}
+            >
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
+        {disconnected ? (
+          <p className="page-home__last-update" data-testid="last-update">
+            {t("home.lastUpdate", { time: clockTime(lastDataAt) })}
+          </p>
+        ) : null}
+      </header>
+      {!bots.agentsLoaded ? (
+        slowConnect ? (
+          <p className="page-home__connecting">{t("home.stillConnecting")}</p>
+        ) : (
+          <div aria-hidden className="bot-card-skeletons">
+            {[0, 1].map((row) => (
+              <div
+                key={row}
+                className="bot-card-skeleton"
+                style={{ animationDelay: `${row * 120}ms` }}
+              />
+            ))}
+          </div>
+        )
+      ) : entries.length === 0 ? (
+        <div className="page-home__empty">
+          <p>{t("home.empty")}</p>
+          <p className="page-home__empty-hint">{t("home.emptyHint")}</p>
+        </div>
+      ) : (
+        <>
+          <NeedsYouStrip items={attention.items} />
+          <RoomsStrip rooms={coordination.rooms} />
+          <div className="bot-card-list" data-testid="bot-cards">
+            {visible.map((entry) => (
+              <BotCard
+                key={entry.bot.id}
+                entry={entry}
+                connected={connected}
+                onStop={() => setPendingStop(entry)}
+              />
+            ))}
+            {visible.length === 0 ? (
+              <p className="page-home__none">{t("home.filterNone")}</p>
+            ) : null}
+          </div>
+        </>
+      )}
+      <Sheet
+        open={pendingStop !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingStop(null);
+            setStopError(null);
+          }
+        }}
+        title={pendingStop ? t("home.stopConfirmTitle", { name: pendingStop.bot.name }) : ""}
+      >
+        {pendingStop ? (
+          <div className="stop-sheet">
+            <p className="stop-sheet__step">{stepLineText(pendingStop.status.stepText, t)}</p>
+            {stopError ? (
+              <p className="stop-sheet__error" role="alert">
+                {t("home.stopFailed", { error: stopError })}
+              </p>
+            ) : null}
+            <div className="stop-sheet__actions">
+              <button type="button" className="btn" onClick={() => setPendingStop(null)}>
+                {t("action.cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                disabled={stopping}
+                data-testid="confirm-stop"
+                onClick={() => void confirmStop()}
+              >
+                {t("action.stop")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </Sheet>
+    </section>
+  );
+}
+
+function BotCard({
+  entry,
+  connected,
+  onStop,
+}: {
+  entry: BotEntry;
+  connected: boolean;
+  onStop: () => void;
+}) {
+  const { t } = useI18n();
+  const { bot, status } = entry;
+  const working = status.state === "working";
+  const time =
+    working || status.state === "waiting"
+      ? t("home.activeFor", { duration: formatDuration(Math.max(0, Date.now() - status.since), t) })
+      : status.lastAt
+        ? t("bot.lastActive", {
+            duration: formatDuration(Math.max(0, Date.now() - status.lastAt), t),
+          })
+        : "";
+  return (
+    <div className={`bot-card bot-card--${status.state}`} data-bot-id={bot.id}>
+      <a
+        className="bot-card__main"
+        href={`${appRouter.location.dir}bot?id=${encodeURIComponent(bot.id)}`}
+      >
+        <span aria-hidden className="bot-card__avatar">
+          {bot.emoji ?? bot.name.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="bot-card__body">
+          <span className="bot-card__name">
+            {bot.name}
+            {bot.isDefault ? (
+              <span className="bot-card__default">{t("home.defaultMark")}</span>
+            ) : null}
+            <span
+              className={`bot-card__badge${connected ? "" : " is-grey"}`}
+              data-state={status.state}
+            >
+              {t(`bot.state.${status.state}`)}
+            </span>
+          </span>
+          <span className="bot-card__step" data-testid="step-line">
+            {status.state === "idle" && status.lastPreview
+              ? status.lastPreview
+              : stepLineText(status.stepText, t)}
+          </span>
+        </span>
+        <span className="bot-card__time">{time}</span>
+      </a>
+      {working ? (
+        <button
+          type="button"
+          className="bot-card__stop"
+          data-testid="stop-button"
+          onClick={(event) => {
+            event.preventDefault();
+            onStop();
+          }}
+        >
+          {t("action.stop")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The “needs you” strip (spec 5.4): hidden until the gateway has open items (filled in T3.2). */
+export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
+  const { t } = useI18n();
+  const open = items.filter((entry) => entry.status === "open");
+  if (open.length === 0) {
+    return null;
+  }
+  return (
+    <a className="home-strip home-strip--needs-you" href={`${appRouter.location.dir}inbox`}>
+      <span className="home-strip__icon" aria-hidden>
+        ▲
+      </span>
+      <span>{t("home.needsYouStrip", { count: String(open.length) })}</span>
+      <span className="home-strip__action">{t("home.view")}</span>
+    </a>
+  );
+}
+
+/** The rooms strip (spec 5.4): hidden until a room exists (the rooms page comes in T4). */
+export function RoomsStrip({ rooms }: { rooms: Array<{ id: string; name: string }> }) {
+  const { t } = useI18n();
+  if (rooms.length === 0) {
+    return null;
+  }
+  return (
+    <div className="home-strip home-strip--rooms">
+      <span className="home-strip__title">{t("home.rooms")}</span>
+      <div className="home-strip__rooms">
+        {rooms.slice(0, 6).map((room) => (
+          <a
+            key={room.id}
+            className="room-chip"
+            href={`${appRouter.location.dir}room?id=${encodeURIComponent(room.id)}`}
+          >
+            {room.name}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}

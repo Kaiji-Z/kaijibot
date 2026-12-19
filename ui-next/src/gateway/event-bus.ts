@@ -19,10 +19,11 @@ export type EventBus = {
 };
 
 export function createEventBus(): EventBus {
-  const handlers = new Map<string, EventHandler<unknown>[]>();
+  const handlers = new Map<string, EventHandler[]>();
   return {
     on(event, handler) {
       const list = handlers.get(event) ?? [];
+      // oxlint-disable-next-line typescript/no-unnecessary-type-arguments -- the cast bridges variance (TPayload into the unknown-keyed map), it is not a default re-statement
       list.push(handler as EventHandler<unknown>);
       handlers.set(event, list);
       return () => {
@@ -30,6 +31,7 @@ export function createEventBus(): EventBus {
         if (!current) {
           return;
         }
+        // oxlint-disable-next-line typescript/no-unnecessary-type-arguments -- variance bridge, see the push above
         const index = current.indexOf(handler as EventHandler<unknown>);
         if (index >= 0) {
           current.splice(index, 1);
@@ -45,7 +47,7 @@ export function createEventBus(): EventBus {
         return;
       }
       // A snapshot: a handler may subscribe or unsubscribe while the frame is being delivered.
-      for (const handler of [...list]) {
+      for (const handler of list.slice()) {
         try {
           handler(frame.payload, frame);
         } catch (error) {
