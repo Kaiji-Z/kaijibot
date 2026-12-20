@@ -82,8 +82,19 @@ export class SystemRig {
         continue;
       }
       this.answered.add(frame.id);
-      const payload = await responder(frame.params);
-      socket.receive({ type: "res", id: frame.id, ok: true, payload: payload ?? {} });
+      // A responder that throws answers as a gateway error frame (ok:false + error), so
+      // tests can drive the UNAVAILABLE paths (e.g. the cognitive-disabled card).
+      try {
+        const payload = await responder(frame.params);
+        socket.receive({ type: "res", id: frame.id, ok: true, payload: payload ?? {} });
+      } catch (cause) {
+        socket.receive({
+          type: "res",
+          id: frame.id,
+          ok: false,
+          error: { code: "UNAVAILABLE", message: String(cause).replace(/^Error:\s*/, "") },
+        });
+      }
       answeredAny = true;
     }
     if (answeredAny) {

@@ -80,7 +80,9 @@ export function mapHealthSummary(raw: unknown): HealthSummaryView | null {
 }
 
 /** `health` — the overview's data (§5.9). */
-export async function fetchHealthSummary(request: GatewayRequest): Promise<HealthSummaryView | null> {
+export async function fetchHealthSummary(
+  request: GatewayRequest,
+): Promise<HealthSummaryView | null> {
   const payload = await request("health", {});
   return mapHealthSummary(payload);
 }

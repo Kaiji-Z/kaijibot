@@ -223,8 +223,7 @@ export function RunActivity({
             // The argsSummary writes the key as agentId= (live capture 2026-12-20).
             const spawnTarget =
               step.toolName === "sessions_spawn"
-                ? (/(?:^|[,\s])agent(?:Id)?[= ]([^\s,]+)/.exec(step.argsSummary ?? "")?.[1] ??
-                  null)
+                ? (/(?:^|[,\s])agent(?:Id)?[= ]([^\s,]+)/.exec(step.argsSummary ?? "")?.[1] ?? null)
                 : null;
             return (
               <div key={step.id} className={`run-step is-${step.status}`} data-testid="run-step">

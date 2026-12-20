@@ -25,7 +25,12 @@ export type AttentionActionId =
   | "back-to-sender";
 
 /** Kinds that need a decision (§4.5 levels); the notifications module gates these separately. */
-export const MUST_HANDLE_KINDS = new Set(["approval.exec", "approval.plugin", "pairing", "question"]);
+export const MUST_HANDLE_KINDS = new Set([
+  "approval.exec",
+  "approval.plugin",
+  "pairing",
+  "question",
+]);
 
 /** Open items in display order (§5.5): must-handle first, newest first within a group. */
 export function sortOpenAttention(items: AttentionItem[]): AttentionItem[] {

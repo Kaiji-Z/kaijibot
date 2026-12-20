@@ -11,7 +11,9 @@ export type LogTailView = {
 
 export function mapLogTail(raw: unknown): LogTailView {
   const payload = asObject(raw) ?? {};
-  const lines = Array.isArray(payload.lines) ? payload.lines.filter((line): line is string => typeof line === "string") : [];
+  const lines = Array.isArray(payload.lines)
+    ? payload.lines.filter((line): line is string => typeof line === "string")
+    : [];
   return {
     cursor: typeof payload.cursor === "number" ? payload.cursor : 0,
     lines,

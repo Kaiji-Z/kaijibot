@@ -4,8 +4,10 @@ import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { BotsSection } from "./bots/BotsSection.tsx";
+import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
+import { DialoguesSection } from "./dialogues/DialoguesSection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
 import { ModelsSection } from "./models/ModelsSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
@@ -30,6 +32,8 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "usage", labelKey: "system.section.usage" },
   { id: "tasks", labelKey: "system.section.tasks" },
   { id: "skills", labelKey: "system.section.skills" },
+  { id: "cognitive", labelKey: "system.section.cognitive" },
+  { id: "dialogues", labelKey: "system.section.dialogues" },
   { id: "devices", labelKey: "system.section.devices" },
   { id: "coordination", labelKey: "system.section.coordination" },
   { id: "logs", labelKey: "system.section.logs" },
@@ -53,6 +57,12 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "skills") {
     return <SkillsSection />;
+  }
+  if (section === "cognitive") {
+    return <CognitiveSection />;
+  }
+  if (section === "dialogues") {
+    return <DialoguesSection />;
   }
   if (section === "devices") {
     return <DevicesSection />;

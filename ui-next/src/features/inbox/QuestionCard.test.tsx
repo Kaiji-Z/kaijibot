@@ -19,7 +19,12 @@ function item(): AttentionItem {
     status: "open",
     createdAt: Date.now() - 60_000,
     updatedAt: Date.now() - 60_000,
-    detail: { kind: "question", questionId: "question:q1", question: "Which way?", options: ["fast", "safe"] },
+    detail: {
+      kind: "question",
+      questionId: "question:q1",
+      question: "Which way?",
+      options: ["fast", "safe"],
+    },
   };
 }
 
@@ -99,9 +104,7 @@ describe("QuestionCard", () => {
 
   it("a failing answer keeps the card and shows the error inline", async () => {
     const log: RequestLog = [];
-    render(
-      <QuestionCard item={item()} request={makeRequest(log, "question.answer")} />,
-    );
+    render(<QuestionCard item={item()} request={makeRequest(log, "question.answer")} />);
     fireEvent.click(screen.getByTestId("question-option-fast"));
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("gateway exploded");

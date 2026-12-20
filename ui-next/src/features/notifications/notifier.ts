@@ -1,7 +1,7 @@
-import { t } from "../../i18n/lib/translate.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
-import type { AttentionItem } from "../../domain/types.ts";
 import { textOfContent } from "../../domain/timeline.ts";
+import type { AttentionItem } from "../../domain/types.ts";
+import { t } from "../../i18n/lib/translate.ts";
 import { MUST_HANDLE_KINDS, titleKeyOf } from "../inbox/attention-actions.ts";
 
 // The two notification channels of spec §4.5 (built in T3.3). The gateway registry decides what
@@ -154,7 +154,7 @@ export function createNotifier(deps: NotifierDeps) {
         const from =
           typeof item.detail.fromAgentId === "string" ? item.detail.fromAgentId : undefined;
         const agent =
-          item.kind === "handoff.done" ? (from ?? (item.agentId ?? "")) : (item.agentId ?? "");
+          item.kind === "handoff.done" ? (from ?? item.agentId ?? "") : (item.agentId ?? "");
         show(
           t(titleKeyOf(item)),
           item.kind === "handoff.done"

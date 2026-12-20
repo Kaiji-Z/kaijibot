@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
-import type { GatewayEventFrame } from "../../gateway/gateway.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
+import type { GatewayEventFrame } from "../../gateway/gateway.ts";
 import { i18n } from "../../i18n/index.ts";
 import { browserSettingsStore } from "../../state/settingsStore.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";

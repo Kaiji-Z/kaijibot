@@ -413,3 +413,132 @@ export async function setDefaultAgent(request: GatewayRequest, agentId: string):
   raw.agents = { ...raw.agents, defaultId: agentId };
   await patchConfig(request, { raw, baseHash: snapshot.hash ?? "" });
 }
+
+// ── Cognitive (T5.3) — every method answers UNAVAILABLE when cognitive.enabled is false;
+// the section renders the shared disabled card with the raw error message. ───────────────
+
+export type PersonaUser = {
+  userId: string;
+  displayName?: string;
+  domainCount?: number;
+  trustScore?: number;
+  phase?: string;
+  lastActive?: number;
+};
+
+export type PersonaAgentList = { agentId: string; users: PersonaUser[] };
+
+export async function fetchPersonaList(request: GatewayRequest): Promise<PersonaAgentList[]> {
+  const res = asRecord(await request("cognitive.persona.list", {}));
+  const agents = Array.isArray(res?.agents) ? res.agents : [];
+  return agents.map((raw) => {
+    const record = asRecord(raw) ?? {};
+    return {
+      agentId: String(record.agentId ?? ""),
+      users: Array.isArray(record.users) ? (record.users as PersonaUser[]) : [],
+    };
+  });
+}
+
+export async function fetchPersonaDetail(
+  request: GatewayRequest,
+  agentId: string,
+  userId: string,
+): Promise<Record<string, unknown> | null> {
+  return asRecord(await request("cognitive.persona.detail", { agentId, userId }));
+}
+
+export async function fetchInsights(
+  request: GatewayRequest,
+  agentId: string,
+  userId: string,
+): Promise<Record<string, unknown>[]> {
+  const res = asRecord(await request("cognitive.insights.list", { agentId, userId }));
+  const insights = Array.isArray(res?.insights) ? res.insights : [];
+  return insights.map((raw) => asRecord(raw) ?? {});
+}
+
+export function submitInsightFeedback(
+  request: GatewayRequest,
+  agentId: string,
+  userId: string,
+  id: string,
+  feedback: string,
+): Promise<unknown> {
+  return request("cognitive.insights.feedback", { agentId, userId, id, feedback });
+}
+
+export async function fetchEvolutionRecords(
+  request: GatewayRequest,
+  agentId: string,
+  userId: string,
+): Promise<Record<string, unknown>[]> {
+  const res = asRecord(await request("cognitive.evolution.list", { agentId, userId }));
+  const records = Array.isArray(res?.records) ? res.records : [];
+  return records.map((raw) => asRecord(raw) ?? {});
+}
+
+export async function fetchEvolutionAudit(
+  request: GatewayRequest,
+  params: { operation?: string; actor?: string } = {},
+): Promise<Record<string, unknown>[]> {
+  const res = asRecord(await request("cognitive.evolution.audit", params));
+  const entries = Array.isArray(res?.entries) ? res.entries : [];
+  return entries.map((raw) => asRecord(raw) ?? {});
+}
+
+export async function fetchCorrectionUsers(
+  request: GatewayRequest,
+  agentId: string,
+): Promise<string[]> {
+  const res = asRecord(await request("cognitive.corrections.users", { agentId }));
+  return Array.isArray(res?.userIds) ? (res.userIds as string[]) : [];
+}
+
+export async function fetchCorrections(
+  request: GatewayRequest,
+  agentId: string,
+  userId: string,
+): Promise<Record<string, unknown>[]> {
+  const res = asRecord(await request("cognitive.corrections.list", { agentId, userId }));
+  const corrections = Array.isArray(res?.corrections) ? res.corrections : [];
+  return corrections.map((raw) => asRecord(raw) ?? {});
+}
+
+// ── Dialogues (T5.3) ────────────────────────────────────────────────────────────────────
+
+export type DialogueFile = { filename: string; date?: string; time?: string; size?: number };
+
+export type DialogueAgentList = { agentId: string; workspace?: string; dialogues: DialogueFile[] };
+
+export async function fetchDialoguesList(request: GatewayRequest): Promise<DialogueAgentList[]> {
+  const res = asRecord(await request("dialogues.list", {}));
+  const agents = Array.isArray(res?.agents) ? res.agents : [];
+  return agents.map((raw) => {
+    const record = asRecord(raw) ?? {};
+    return {
+      agentId: String(record.agentId ?? ""),
+      workspace: typeof record.workspace === "string" ? record.workspace : undefined,
+      dialogues: Array.isArray(record.dialogues)
+        ? record.dialogues.map((file) => {
+            const fileRecord = asRecord(file) ?? {};
+            return {
+              filename: String(fileRecord.filename ?? ""),
+              date: typeof fileRecord.date === "string" ? fileRecord.date : undefined,
+              time: typeof fileRecord.time === "string" ? fileRecord.time : undefined,
+              size: typeof fileRecord.size === "number" ? fileRecord.size : undefined,
+            };
+          })
+        : [],
+    };
+  });
+}
+
+export async function fetchDialogueContent(
+  request: GatewayRequest,
+  agentId: string,
+  filename: string,
+): Promise<string | null> {
+  const res = asRecord(await request("dialogues.get", { agentId, filename }));
+  return typeof res?.content === "string" ? res.content : null;
+}

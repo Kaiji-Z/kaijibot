@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { AttentionItem } from "../../domain/types.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/attention.ts";
 import { answerQuestion } from "../../rpc/questions.ts";

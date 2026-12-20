@@ -190,7 +190,10 @@ describe("InfoPanel", () => {
       ],
     }));
     stores.bots.getState().agentList({
-      bots: [{ id: "main", name: "main" }, { id: "writer", name: "writer" }],
+      bots: [
+        { id: "main", name: "main" },
+        { id: "writer", name: "writer" },
+      ],
       defaultId: "main",
     });
     stores.bots.setState((state) => ({

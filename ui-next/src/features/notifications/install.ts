@@ -1,7 +1,7 @@
 import { getGatewayConnection } from "../../app/gateway-connection.ts";
 import { appRouter } from "../../app/router.ts";
-import { asObject, type GatewayFrame } from "../../gateway/frames.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
+import { asObject, type GatewayFrame } from "../../gateway/frames.ts";
 import type { GatewayEventFrame } from "../../gateway/gateway.ts";
 import { mapAttentionItem } from "../../rpc/attention.ts";
 import { browserSettingsStore } from "../../state/settingsStore.ts";
@@ -13,8 +13,7 @@ import { createNotifier, type NotificationPort } from "./notifier.ts";
 
 /** The Notification API as the port; `undefined` permission means no Notification support. */
 export const browserNotificationPort: NotificationPort = {
-  permission: () =>
-    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  permission: () => (typeof Notification === "undefined" ? "unsupported" : Notification.permission),
   show: (notification) => {
     const native = new Notification(notification.title, {
       body: notification.body,

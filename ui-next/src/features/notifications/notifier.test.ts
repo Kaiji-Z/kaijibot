@@ -111,7 +111,10 @@ describe("createNotifier", () => {
     expect(shown[0]?.tag).toBe("attention:approval.exec:ap1");
     expect(shown[0]?.title.length).toBeGreaterThan(0);
     shown[0]?.onclick();
-    expect(deps.route).toHaveBeenCalledWith({ route: "inbox", params: { item: "approval.exec:ap1" } });
+    expect(deps.route).toHaveBeenCalledWith({
+      route: "inbox",
+      params: { item: "approval.exec:ap1" },
+    });
     expect(deps.ack).not.toHaveBeenCalled();
   });
 
@@ -128,18 +131,30 @@ describe("createNotifier", () => {
     const { shown, port } = makePort();
     let now = 1_000_000_000_000;
     const notifier = createNotifier(makeDeps(port, { now: () => now }));
-    notifier.handleAttentionItem(item("run.error", { id: "run.error:e1", agentId: "main" }), "added");
+    notifier.handleAttentionItem(
+      item("run.error", { id: "run.error:e1", agentId: "main" }),
+      "added",
+    );
     expect(shown).toHaveLength(1);
     // 9 minutes later, same bot: merged into the first.
     now += RUN_ERROR_MERGE_MS - 60_000;
-    notifier.handleAttentionItem(item("run.error", { id: "run.error:e2", agentId: "main" }), "added");
+    notifier.handleAttentionItem(
+      item("run.error", { id: "run.error:e2", agentId: "main" }),
+      "added",
+    );
     expect(shown).toHaveLength(1);
     // Another bot is not merged.
-    notifier.handleAttentionItem(item("run.error", { id: "run.error:e3", agentId: "writer" }), "added");
+    notifier.handleAttentionItem(
+      item("run.error", { id: "run.error:e3", agentId: "writer" }),
+      "added",
+    );
     expect(shown).toHaveLength(2);
     // Past the window the same bot notifies again.
     now += 2 * 60_000;
-    notifier.handleAttentionItem(item("run.error", { id: "run.error:e4", agentId: "main" }), "added");
+    notifier.handleAttentionItem(
+      item("run.error", { id: "run.error:e4", agentId: "main" }),
+      "added",
+    );
     expect(shown).toHaveLength(3);
   });
 
