@@ -724,24 +724,24 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: '{"mode":"now","text":"…"}',
   },
   "wizard.start": {
-    en: "Starts the first-run setup wizard (the wizard card, T5.8).",
-    zh: "启动首次设置向导（向导卡，T5.8）。",
-    exampleParams: "{}",
+    en: "Starts the first-run setup wizard; the first step comes back in the response. One wizard at a time.",
+    zh: "启动首次设置向导；第一步随响应返回。同时只允许一个向导。",
+    exampleParams: '{"mode":"local"}',
   },
   "wizard.next": {
-    en: "Advances the wizard one step (T5.8).",
-    zh: "向导前进一步（T5.8）。",
-    exampleParams: '{"step":"model","data":{}}',
+    en: "Answers the current step (answer.stepId + value) and advances; without an answer it returns the current step.",
+    zh: "回答当前步（answer.stepId + value）并前进；不带 answer 则返回当前步。",
+    exampleParams: '{"sessionId":"<uuid>","answer":{"stepId":"<uuid>","value":true}}',
   },
   "wizard.cancel": {
-    en: "Cancels the wizard (T5.8).",
-    zh: "取消向导（T5.8）。",
-    exampleParams: "{}",
+    en: "Cancels the wizard session and purges it server-side.",
+    zh: "取消向导会话并在服务端清除。",
+    exampleParams: '{"sessionId":"<uuid>"}',
   },
   "wizard.status": {
-    en: "The wizard's current step (T5.8).",
-    zh: "向导当前步骤（T5.8）。",
-    exampleParams: "{}",
+    en: "The wizard session's status ({status, error}); the UI resumes from wizard.next without an answer.",
+    zh: "向导会话状态（{status, error}）；UI 靠不带 answer 的 wizard.next 续接当前步。",
+    exampleParams: '{"sessionId":"<uuid>"}',
   },
 };
 
@@ -871,22 +871,6 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   "talk.mode": {
     en: "Talk-mode broadcast for mobile talk sessions; requires a connected mobile node (the gateway refuses otherwise).",
     zh: "移动语音会话的 talk 模式广播；需要已连接手机节点（无节点时网关直接拒绝）。",
-  },
-  "wizard.start": {
-    en: "Wired by the setup-wizard card (T5.8), which lands right after the console.",
-    zh: "由紧随控制台之后的设置向导卡（T5.8）接线。",
-  },
-  "wizard.next": {
-    en: "Wired by the setup-wizard card (T5.8), which lands right after the console.",
-    zh: "由紧随控制台之后的设置向导卡（T5.8）接线。",
-  },
-  "wizard.cancel": {
-    en: "Wired by the setup-wizard card (T5.8), which lands right after the console.",
-    zh: "由紧随控制台之后的设置向导卡（T5.8）接线。",
-  },
-  "wizard.status": {
-    en: "Wired by the setup-wizard card (T5.8), which lands right after the console.",
-    zh: "由紧随控制台之后的设置向导卡（T5.8）接线。",
   },
   "exec.approvals.node.get": {
     en: "Per-node approval policy read; the security page covers the global file, node-local policies are ops",

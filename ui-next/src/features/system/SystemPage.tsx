@@ -26,6 +26,7 @@ import { TasksSection } from "./tasks/TasksSection.tsx";
 import { UpdateSection } from "./update/UpdateSection.tsx";
 import { UsageSection } from "./usage/UsageSection.tsx";
 import { VoiceSection } from "./voice/VoiceSection.tsx";
+import { WizardSection } from "./wizard/WizardSection.tsx";
 
 // The system page (spec §5.9): sub-sections under `/system?section=<id>`. Landed so far:
 // overview, devices, logs (T3.4), coordination (T4.5) and bots / models / usage / tasks /
@@ -61,6 +62,7 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "nodes", labelKey: "system.section.nodes" },
   { id: "secrets", labelKey: "system.section.secrets" },
   { id: "console", labelKey: "system.section.console" },
+  { id: "wizard", labelKey: "system.section.wizard" },
 ];
 
 function SectionBody({ section }: { section: string | null }) {
@@ -132,6 +134,9 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "console") {
     return <ConsoleSection />;
+  }
+  if (section === "wizard") {
+    return <WizardSection />;
   }
   return <PagePlaceholder />;
 }

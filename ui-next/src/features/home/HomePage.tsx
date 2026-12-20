@@ -11,6 +11,8 @@ import { abortChat } from "../../rpc/chat.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { sortOpenAttention } from "../inbox/attention-actions.ts";
 import { AttentionCard } from "../inbox/AttentionCard.tsx";
+import { SetupWizard } from "../system/wizard/SetupWizard.tsx";
+import { fetchModelConfigured, SetupCard } from "./setup-card.tsx";
 
 // The home page (spec 5.4): every bot as a card — state badge, step line, time, stop — with
 // filter chips; the “needs you” and rooms strips reserve their place and stay hidden while the
@@ -81,6 +83,9 @@ export function HomePage() {
   const [stopping, setStopping] = useState(false);
   const [lastDataAt, setLastDataAt] = useState(() => Date.now());
   const [slowConnect, setSlowConnect] = useState(false);
+  // T5.8 first-run: null = not checked yet; false = no model configured → show the setup card.
+  const [modelConfigured, setModelConfigured] = useState<boolean | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   // “Last update” for the disconnected header line: whenever the data behind the cards moves.
   useEffect(() => {
@@ -113,6 +118,27 @@ export function HomePage() {
     connection.status === "reconnecting" ||
     connection.status === "idle" ||
     connection.status === "connecting";
+
+  // First-run check (T5.8): while connected, ask the config snapshot whether any model is
+  // configured; a fresh install (nothing set) shows the setup card. Re-checked after the
+  // wizard overlay closes so the card disappears the moment a model exists.
+  useEffect(() => {
+    if (!connected) {
+      setModelConfigured(null);
+      return;
+    }
+    let alive = true;
+    fetchModelConfigured(connection.request)
+      .then((configured) => {
+        if (alive) {
+          setModelConfigured(configured);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [connected, connection.request, wizardOpen]);
 
   const applyFilter = (next: HomeFilter) => {
     setFilter(next);
@@ -193,6 +219,13 @@ export function HomePage() {
         </div>
       ) : (
         <>
+          {modelConfigured === false && connected ? (
+            <SetupCard
+              onLaunch={() => {
+                setWizardOpen(true);
+              }}
+            />
+          ) : null}
           <NeedsYouStrip items={attention.items} />
           <RoomsStrip rooms={coordination.rooms} />
           <div className="bot-card-list" data-testid="bot-cards">
@@ -248,6 +281,12 @@ export function HomePage() {
           </div>
         ) : null}
       </Sheet>
+      <SetupWizard
+        open={wizardOpen}
+        onClose={() => {
+          setWizardOpen(false);
+        }}
+      />
     </section>
   );
 }
