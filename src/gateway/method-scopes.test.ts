@@ -27,6 +27,8 @@ afterEach(() => {
 // Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
 describe.skipIf(process.env.CI)("method scope resolution", () => {
   it.each([
+    ["attention.list", ["operator.read"]],
+    ["attention.ack", ["operator.write"]],
     ["sessions.resolve", ["operator.read"]],
     ["config.schema.lookup", ["operator.read"]],
     ["sessions.create", ["operator.write"]],

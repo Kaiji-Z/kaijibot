@@ -1,5 +1,6 @@
 import type { AttentionItem } from "../domain/types.ts";
 import { asObject, type GatewayFrame } from "../gateway/frames.ts";
+import { mapAttentionItem } from "../rpc/attention.ts";
 
 // The “Needs you” list (spec 9.5). The registry that produces the entries is a gateway addition
 // (spec 8.2, built in T3.1); the store already speaks the shapes the spec fixes: the snapshot
@@ -35,8 +36,9 @@ export function applyAttentionList(state: AttentionState, items: AttentionItem[]
 
 export type AttentionChangedPayload = {
   reason?: "added" | "updated" | "removed" | "bulk" | string;
-  item?: AttentionItem;
-  items?: AttentionItem[];
+  /** Raw gateway-shaped item (`createdAtMs`) — mapped through `mapAttentionItem` on arrival. */
+  item?: unknown;
+  items?: unknown[];
   id?: string;
 };
 
@@ -47,13 +49,26 @@ export function applyAttentionEvent(
   switch (payload.reason) {
     case "added":
     case "updated":
-      return payload.item ? { ...state, items: upsert(state.items, payload.item) } : state;
+    // The gateway's own reasons for a handled item (T3.1): the item arrives with its new
+    // status, so both are updates — they move the card into “已处理”.
+    case "acknowledged":
+    case "resolved": {
+      const item = payload.item === undefined ? null : mapAttentionItem(payload.item);
+      return item ? { ...state, items: upsert(state.items, item) } : state;
+    }
     case "removed":
       return payload.id
         ? { ...state, items: state.items.filter((item) => item.id !== payload.id) }
         : state;
-    case "bulk":
-      return Array.isArray(payload.items) ? { ...state, items: payload.items } : state;
+    case "bulk": {
+      if (!Array.isArray(payload.items)) {
+        return state;
+      }
+      const items = payload.items
+        .map((item) => mapAttentionItem(item))
+        .filter((item): item is AttentionItem => item !== null);
+      return { ...state, items };
+    }
     default:
       return state;
   }

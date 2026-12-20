@@ -1,4 +1,5 @@
 export * from "./schema/agent.js";
+export * from "./schema/attention.js";
 export * from "./schema/auth.js";
 export * from "./schema/agents-models-skills.js";
 export * from "./schema/channels.js";

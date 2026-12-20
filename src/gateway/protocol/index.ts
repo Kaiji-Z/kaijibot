@@ -44,6 +44,10 @@ import {
   AgentsListResultSchema,
   type AgentWaitParams,
   AgentWaitParamsSchema,
+  type AttentionAckParams,
+  AttentionAckParamsSchema,
+  type AttentionListParams,
+  AttentionListParamsSchema,
   type AuthStoreApiKeyParams,
   AuthStoreApiKeyParamsSchema,
   type AuthStoreApiKeyResult,
@@ -320,6 +324,11 @@ export const validateAgentIdentityParams =
   compileTypeBoxValidator<AgentIdentityParams>(AgentIdentityParamsSchema);
 export const validateAgentWaitParams =
   compileTypeBoxValidator<AgentWaitParams>(AgentWaitParamsSchema);
+export const validateAttentionListParams =
+  compileTypeBoxValidator<AttentionListParams>(AttentionListParamsSchema);
+export const validateAttentionAckParams =
+  compileTypeBoxValidator<AttentionAckParams>(AttentionAckParamsSchema);
+
 export const validateWakeParams = compileTypeBoxValidator<WakeParams>(WakeParamsSchema);
 export const validateAgentsListParams =
   compileTypeBoxValidator<AgentsListParams>(AgentsListParamsSchema);

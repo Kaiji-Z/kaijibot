@@ -32,12 +32,14 @@ import {
   resolveControlUiRootOverrideSync,
   resolveControlUiRootSync,
 } from "../infra/control-ui-assets.js";
+import { getPendingDevicePairing, listDevicePairing } from "../infra/device-pairing.js";
 import { isDiagnosticsEnabled } from "../infra/diagnostic-events.js";
 import { isTruthyEnvValue, logAcceptedEnvOption } from "../infra/env.js";
 import { createExecApprovalForwarder } from "../infra/exec-approval-forwarder.js";
 import { onHeartbeatEvent } from "../infra/heartbeat-events.js";
 import { startHeartbeatRunner, type HeartbeatRunner } from "../infra/heartbeat-runner.js";
 import { getMachineDisplayName } from "../infra/machine-name.js";
+import { listNodePairing } from "../infra/node-pairing.js";
 import { ensureKaijiBotCliOnPath } from "../infra/path-env.js";
 import { setGatewaySigusr1RestartPolicy, setPreRestartDeferralCheck } from "../infra/restart.js";
 import {
@@ -852,6 +854,7 @@ export async function startGatewayServer(
     wss,
     preauthConnectionBudget,
     clients,
+    attentionRegistry,
     broadcast,
     broadcastToConnIds,
     agentRunSeq,
@@ -2362,6 +2365,36 @@ export async function startGatewayServer(
     const pluginApprovalHandlers = createPluginApprovalHandlers(pluginApprovalManager, {
       forwarder: execApprovalForwarder,
     });
+    // "Needs you" registry glue (spec §8.6 items 6-7): registry changes go out as
+    // attention.changed, approval/pairing liveness is checked against the sources, and the
+    // pending lists rebuild the registry at boot (in-memory registry, no persistence).
+    attentionRegistry.onChange((item, reason) => {
+      broadcast("attention.changed", { item, reason }, { dropIfSlow: true });
+    });
+    attentionRegistry.setLivenessChecker(async (kind, id) => {
+      if (kind === "approval.exec") {
+        const snapshot = execApprovalManager.getSnapshot(id);
+        return Boolean(snapshot) && snapshot?.resolvedAtMs === undefined;
+      }
+      if (kind === "approval.plugin") {
+        const snapshot = pluginApprovalManager.getSnapshot(id);
+        return Boolean(snapshot) && snapshot?.resolvedAtMs === undefined;
+      }
+      if (kind === "pairing") {
+        const [source, requestId] = id.split(":");
+        if (source === "node") {
+          const pending = (await listNodePairing()).pending;
+          return pending.some((entry) => entry.requestId === requestId);
+        }
+        return Boolean(await getPendingDevicePairing(requestId));
+      }
+      return true;
+    });
+    attentionRegistry.rebuild({
+      execApprovals: execApprovalManager.listPendingRecords(),
+      pluginApprovals: pluginApprovalManager.listPendingRecords(),
+      pairing: [...(await listDevicePairing()).pending, ...(await listNodePairing()).pending],
+    });
     const secretsHandlers = createSecretsHandlers({
       reloadSecrets: async () => {
         const active = getActiveSecretsRuntimeSnapshot();
@@ -2411,6 +2444,7 @@ export async function startGatewayServer(
       deps,
       cron,
       cronStorePath,
+      attentionRegistry,
       execApprovalManager,
       pluginApprovalManager,
       loadGatewayModelCatalog,

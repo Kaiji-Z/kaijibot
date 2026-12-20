@@ -9,6 +9,8 @@ import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat } from "../../rpc/chat.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { sortOpenAttention } from "../inbox/attention-actions.ts";
+import { AttentionCard } from "../inbox/AttentionCard.tsx";
 
 // The home page (spec 5.4): every bot as a card — state badge, step line, time, stop — with
 // filter chips; the “needs you” and rooms strips reserve their place and stay hidden while the
@@ -314,21 +316,28 @@ function BotCard({
   );
 }
 
-/** The “needs you” strip (spec 5.4): hidden until the gateway has open items (filled in T3.2). */
+/** The “needs you” strip (spec 5.4): the count line plus the first open card, inline-actionable
+ * like the inbox (§5.5); hidden while the gateway has no open items. */
 export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
   const { t } = useI18n();
   const open = items.filter((entry) => entry.status === "open");
   if (open.length === 0) {
     return null;
   }
+  const first = sortOpenAttention(open)[0];
   return (
-    <a className="home-strip home-strip--needs-you" href={`${appRouter.location.dir}inbox`}>
-      <span className="home-strip__icon" aria-hidden>
-        ▲
-      </span>
-      <span>{t("home.needsYouStrip", { count: String(open.length) })}</span>
-      <span className="home-strip__action">{t("home.view")}</span>
-    </a>
+    <div className="home-strip home-strip--needs-you">
+      <a className="home-strip__line" href={`${appRouter.location.dir}inbox`}>
+        <span className="home-strip__icon" aria-hidden>
+          ▲
+        </span>
+        <span data-testid="home-needs-you-count">
+          {t("home.needsYouStrip", { count: String(open.length) })}
+        </span>
+        <span className="home-strip__action">{t("home.view")}</span>
+      </a>
+      {first ? <AttentionCard item={first} /> : null}
+    </div>
   );
 }
 

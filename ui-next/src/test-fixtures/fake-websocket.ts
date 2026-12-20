@@ -18,6 +18,8 @@ export class FakeWebSocket {
   readonly sent: string[] = [];
   readyState = FakeWebSocket.CONNECTING;
   closeCalls: Array<{ code?: number; reason?: string }> = [];
+  /** Scripted responder: sees every outgoing frame; may answer synchronously via receive(). */
+  onSend: ((data: string) => void) | null = null;
   private closeEmitted = false;
   private readonly listeners = new Map<string, Set<Listener>>();
 
@@ -49,6 +51,7 @@ export class FakeWebSocket {
 
   send(data: string) {
     this.sent.push(data);
+    this.onSend?.(data);
   }
 
   close(code?: number, reason?: string) {

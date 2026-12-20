@@ -1,0 +1,190 @@
+// @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import type { AttentionItem } from "../../domain/types.ts";
+import type { GatewayFrame } from "../../gateway/frames.ts";
+import { i18n } from "../../i18n/index.ts";
+import { useConnectionStore } from "../../state/connectionStore.ts";
+import { StoresProvider } from "../../state/stores-context.tsx";
+import { createAppStores, type AppStores } from "../../state/stores.ts";
+import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
+import {
+  installFakeWebSocket,
+  type InstalledFakeWebSocket,
+} from "../../test-fixtures/fake-websocket.ts";
+import { InboxPage } from "./InboxPage.tsx";
+
+// Spec §5.5 structure: “等你处理” with must-handle first, “已处理” folded by default, ack-all
+// limited to notices, and the attention.changed `acknowledged` reason moving a card out of the
+// open group (the R10b rule: the ack result AND the event both update the list).
+
+const HELLO = {
+  type: "hello-ok" as const,
+  protocol: 3,
+  server: { version: "test" },
+  features: { methods: [], events: [] },
+};
+
+let itemSeq = 0;
+
+function item(id: string, kind: string, status: "open" | "acknowledged" = "open"): AttentionItem {
+  itemSeq += 1;
+  return {
+    id,
+    kind: kind as AttentionItem["kind"],
+    status,
+    // Distinct timestamps: the sort is createdAt-desc within a group, ties keep insertion
+    // order, and the ordering test wants a deterministic sequence.
+    createdAt: Date.now() - 60_000 + itemSeq * 1000,
+    updatedAt: Date.now() - 60_000 + itemSeq * 1000,
+    detail: {},
+  };
+}
+
+let sockets: InstalledFakeWebSocket;
+let stores: AppStores;
+let ackCalls: Array<{ id: string }>;
+
+beforeEach(async () => {
+  installFakeStorage("localStorage");
+  sockets = installFakeWebSocket();
+  useConnectionStore.getState().reset();
+  configureGatewayConnection("ws://127.0.0.1:5174/ws");
+  await i18n.setLocale("en");
+  stores = createAppStores();
+  ackCalls = [];
+});
+
+/** Answers the singleton's connect (the request gate opens only after a real hello) and
+ * records every attention.ack. Set on the socket INSTANCE — new sockets don't inherit hooks. */
+function wireSocketResponder() {
+  const socket = sockets.last();
+  socket.onSend = (raw: string) => {
+    const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+    if (frame.type === "req" && frame.method === "connect") {
+      socket.receive({
+        type: "res",
+        id: frame.id ?? "",
+        ok: true,
+        payload: {
+          type: "hello-ok",
+          protocol: 3,
+          server: { version: "test" },
+          features: { methods: [], events: [] },
+        },
+      });
+    }
+    if (frame.type === "req" && frame.method === "attention.ack") {
+      ackCalls.push({ id: (frame as { params?: { id?: string } }).params?.id ?? "" });
+      socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: { ok: true } });
+    }
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  getGatewayConnection().stop();
+  sockets.restore();
+  vi.restoreAllMocks();
+});
+
+/** Renders the page and drives the connection to hello-ok: the request gate (R10b) only opens
+ * after the singleton has processed a real hello, so the test waits for the connect frame —
+ * the onSend responder answers it — and flushes before returning. */
+async function boot() {
+  const view = render(
+    <StoresProvider value={stores}>
+      <InboxPage />
+    </StoresProvider>,
+  );
+  const socket = sockets.last();
+  wireSocketResponder();
+  socket.open();
+  socket.receive({ type: "event", event: "connect.challenge", payload: { nonce: "n1" } });
+  await waitFor(() => {
+    expect(socket.sentFrames().some((frame) => frame.method === "connect")).toBe(true);
+  });
+  await act(async () => {});
+  return view;
+}
+
+function seed(items: AttentionItem[]) {
+  act(() => {
+    stores.attention.setState(() => ({ items, loaded: true }));
+  });
+  act(() => {
+    useConnectionStore.getState().connected(HELLO);
+  });
+}
+
+describe("InboxPage", () => {
+  it("empty state when nothing needs you", async () => {
+    seed([]);
+    await boot();
+    expect(screen.getByTestId("inbox-empty").textContent).toBe("Nothing needs you right now.");
+  });
+
+  it("open group puts must-handle first; run.error is a notice with ack-all available", async () => {
+    seed([
+      item("run.error:r1", "run.error"),
+      item("pairing:device:d1", "pairing"),
+      item("approval.exec:ap1", "approval.exec"),
+    ]);
+    await boot();
+    const group = screen.getByTestId("inbox-open");
+    const kinds = Array.from(group.children).map((card) => (card as HTMLElement).dataset.kind);
+    expect(kinds).toEqual(["approval.exec", "pairing", "run.error"]);
+    expect(screen.getByTestId("inbox-ack-all")).toBeDefined();
+  });
+
+  it("done group is folded until the toggle opens it", async () => {
+    seed([item("run.error:r1", "run.error"), item("run.error:r0", "run.error", "acknowledged")]);
+    await boot();
+    expect(screen.queryByTestId("inbox-done-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("inbox-done-toggle"));
+    expect(screen.getByTestId("inbox-done-list").children.length).toBe(1);
+  });
+
+  it("ack-all acks every open notice and nothing else", async () => {
+    seed([
+      item("run.error:r1", "run.error"),
+      item("run.done:r2", "run.done"),
+      item("approval.exec:ap1", "approval.exec"),
+    ]);
+    await boot();
+    fireEvent.click(screen.getByTestId("inbox-ack-all"));
+    await waitFor(() => {
+      // Surface the inline failure too, so a rejected request shows here instead of hanging.
+      const alert = screen.queryByRole("alert");
+      const note = alert === null ? "no acks yet" : "ack failed: ".concat(alert.textContent ?? "");
+      expect(ackCalls.length, note).toBe(2);
+    });
+    expect(ackCalls.slice().toSorted((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "run.done:r2" },
+      { id: "run.error:r1" },
+    ]);
+  });
+
+  it("an attention.changed acknowledged event moves the card out of the open group", async () => {
+    seed([item("run.error:r1", "run.error")]);
+    await boot();
+    expect(screen.getByTestId("inbox-open").children.length).toBe(1);
+    const frame: GatewayFrame = {
+      type: "event",
+      event: "attention.changed",
+      payload: {
+        reason: "acknowledged",
+        item: { ...item("run.error:r1", "run.error"), status: "acknowledged" },
+      },
+    };
+    act(() => {
+      stores.dispatch(frame);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("inbox-open").children.length).toBe(0);
+    });
+    fireEvent.click(screen.getByTestId("inbox-done-toggle"));
+    expect(screen.getByTestId("inbox-done-list").children.length).toBe(1);
+  });
+});

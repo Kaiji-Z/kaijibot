@@ -1,6 +1,8 @@
 import { Bell, Home, Radio, Settings, Users } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { cn } from "../components/cn.ts";
 import { useI18n } from "../i18n/index.ts";
+import { useStores } from "../state/stores-context.tsx";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
 import { appRouter, useRoute, type Route } from "./router.ts";
 import { useLayout } from "./useLayout.ts";
@@ -32,6 +34,24 @@ const SIDE_ITEMS: readonly NavItem[] = [
 
 function NavButton({ item, current }: { item: NavItem; current: Route }) {
   const { t } = useI18n();
+  const stores = useStores();
+  const openCount = stores.attention(
+    (state) => state.items.filter((entry) => entry.status === "open").length,
+  );
+  const badgeRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!item.badge || !badgeRef.current) {
+      return;
+    }
+    const span = badgeRef.current;
+    if (openCount > 0) {
+      span.textContent = String(Math.min(openCount, 99));
+      span.hidden = false;
+    } else {
+      span.textContent = "";
+      span.hidden = true;
+    }
+  }, [item.badge, openCount]);
   const label = t(item.labelKey);
   const Icon = item.icon;
   const active = item.route === current;
@@ -50,7 +70,15 @@ function NavButton({ item, current }: { item: NavItem; current: Route }) {
       <Icon className="nav-item__icon" aria-hidden />
       <span className="nav-item__label">{label}</span>
       {item.badge ? (
-        <span className="nav-item__badge" data-testid="nav-inbox-badge" hidden aria-hidden />
+        <span
+          className="nav-item__badge"
+          data-testid="nav-inbox-badge"
+          ref={badgeRef}
+          hidden
+          aria-label={
+            openCount > 0 ? t("inbox.badgeAria", { count: String(openCount) }) : undefined
+          }
+        />
       ) : null}
     </a>
   );

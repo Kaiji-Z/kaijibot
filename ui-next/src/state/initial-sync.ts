@@ -5,6 +5,7 @@ import { asObject } from "../gateway/frames.ts";
 import type { GatewayHelloOk } from "../gateway/gateway.ts";
 import type { GatewayRequest } from "../rpc/agents.ts";
 import { fetchAgents } from "../rpc/agents.ts";
+import { mapAttentionItem } from "../rpc/attention.ts";
 import { fetchSessions, subscribeSessionChanges } from "../rpc/sessions.ts";
 import { applyAttentionList, type AttentionState } from "./attentionStore.ts";
 import {
@@ -35,11 +36,11 @@ const EMPTY_COORDINATION: CoordinationState = {
 };
 
 function itemsFromListPayload(payload: unknown): AttentionItem[] {
-  if (Array.isArray(payload)) {
-    return payload as AttentionItem[];
-  }
   const items = asObject(payload)?.items;
-  return Array.isArray(items) ? (items as AttentionItem[]) : [];
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  return items.map(mapAttentionItem).filter((item): item is AttentionItem => item !== null);
 }
 
 export type InitialSyncDeps = {

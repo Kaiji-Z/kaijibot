@@ -56,4 +56,39 @@ describe("applyAttentionEvent", () => {
     expect(state.items.map((entry) => entry.id)).toEqual(["x"]);
     expect(applyAttentionFrame(state, { type: "event", event: "chat", payload: {} })).toBe(state);
   });
+
+  it("gateway-shaped payloads (createdAtMs) map to client items with numeric times", () => {
+    // The live `attention.changed` item carries the gateway field names; without the mapping
+    // the card renders "NaN 小时" (createdAt undefined → formatRelative(NaN)).
+    const state = applyAttentionEvent(EMPTY_ATTENTION_STATE, {
+      reason: "added",
+      item: {
+        id: "approval.exec:live",
+        kind: "approval.exec",
+        status: "open",
+        agentId: "main",
+        createdAtMs: 1_700_000_000_000,
+        updatedAtMs: 1_700_000_005_000,
+        detail: { kind: "approval.exec", approvalId: "ap1" },
+      },
+    });
+    expect(state.items).toHaveLength(1);
+    expect(state.items[0]?.createdAt).toBe(1_700_000_000_000);
+    expect(state.items[0]?.updatedAt).toBe(1_700_000_005_000);
+    expect(state.items[0]?.agentId).toBe("main");
+  });
+
+  it("bulk maps each gateway item and drops malformed entries", () => {
+    const state = applyAttentionEvent(EMPTY_ATTENTION_STATE, {
+      reason: "bulk",
+      items: [
+        { id: "a", kind: "run.error", createdAtMs: 10 },
+        { kind: "run.error", createdAtMs: 11 },
+        { id: "c", kind: "run.error" },
+      ],
+    });
+    expect(state.items.map((entry) => entry.id)).toEqual(["a"]);
+    expect(state.items[0]?.updatedAt).toBe(10);
+    expect(state.items[0]?.status).toBe("open");
+  });
 });

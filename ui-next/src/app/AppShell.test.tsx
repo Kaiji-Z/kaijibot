@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../i18n/index.ts";
 import { useConnectionStore } from "../state/connectionStore.ts";
+import { StoresProvider } from "../state/stores-context.tsx";
+import { createAppStores } from "../state/stores.ts";
 import { installFakeLayoutMedia } from "../test-fixtures/fake-match-media.ts";
 import { installFakeStorage, type InstalledStorage } from "../test-fixtures/fake-storage.ts";
 import {
@@ -44,7 +46,13 @@ afterEach(() => {
 
 function boot(layout: "phone" | "medium" | "wide") {
   media = installFakeLayoutMedia(layout);
-  return render(<AppShell />);
+  // The badge count lives in the attention store; the shell renders inside the app's provider.
+  const stores = createAppStores();
+  return render(
+    <StoresProvider value={stores}>
+      <AppShell />
+    </StoresProvider>,
+  );
 }
 
 describe("AppShell", () => {

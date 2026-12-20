@@ -134,6 +134,8 @@ const BASE_METHODS = [
   "agent",
   "agent.identity.get",
   "agent.wait",
+  "attention.list",
+  "attention.ack",
   // WebChat WebSocket-native chat methods
   "chat.history",
   "chat.abort",
@@ -167,6 +169,7 @@ export const GATEWAY_EVENTS = [
   "voicewake.changed",
   "exec.approval.requested",
   "exec.approval.resolved",
+  "attention.changed",
   "plugin.approval.requested",
   "plugin.approval.resolved",
   GATEWAY_EVENT_UPDATE_AVAILABLE,

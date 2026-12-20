@@ -6,6 +6,7 @@ import { ErrorCodes, errorShape } from "./protocol/index.js";
 import { isRoleAuthorizedForMethod, parseGatewayRole } from "./role-policy.js";
 import { agentHandlers } from "./server-methods/agent.js";
 import { agentsHandlers } from "./server-methods/agents.js";
+import { attentionHandlers } from "./server-methods/attention.js";
 import { channelsHandlers } from "./server-methods/channels.js";
 import { chatHandlers } from "./server-methods/chat.js";
 import { cognitiveHandlers } from "./server-methods/cognitive.js";
@@ -73,6 +74,7 @@ function authorizeGatewayMethod(method: string, client: GatewayRequestOptions["c
 export const coreGatewayHandlers: GatewayRequestHandlers = {
   ...cognitiveHandlers,
   ...cognitiveTaskHandlers,
+  ...attentionHandlers,
   ...connectHandlers,
   ...logsHandlers,
   ...voicewakeHandlers,

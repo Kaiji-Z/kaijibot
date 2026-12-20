@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { formatRelative } from "../../domain/bot-status.ts";
+import type { AttentionItem } from "../../domain/types.ts";
+import { useI18n } from "../../i18n/index.ts";
+import type { GatewayRequest } from "../../rpc/attention.ts";
+import {
+  actionsForItem,
+  detailLinesOf,
+  openSeen,
+  runAttentionAction,
+  titleKeyOf,
+  type AttentionActionId,
+} from "./attention-actions.ts";
+
+// One “needs you” entry (spec §5.5): type icon, bot name, title, monospace detail, relative
+// time, per-kind actions. Failure keeps the card in place and shows the error inline.
+
+const KIND_ICONS: Record<string, string> = {
+  "approval.exec": "⚠",
+  "approval.plugin": "⚠",
+  pairing: "协定",
+  question: "？",
+  "run.error": "!",
+  "run.done": "✓",
+  "handoff.done": "→",
+};
+
+const ACTION_LABEL_KEYS: Record<AttentionActionId, string> = {
+  "allow-once": "card.allowOnce",
+  "allow-always": "card.allowAlways",
+  deny: "card.deny",
+  allow: "card.allow",
+  approve: "card.approve",
+  reject: "card.reject",
+  ack: "card.ack",
+  view: "card.view",
+  "view-result": "card.viewResult",
+  "back-to-sender": "card.backToSender",
+};
+
+export type AttentionCardProps = {
+  item: AttentionItem;
+  /** Overrides the connected singleton (tests). */
+  request?: GatewayRequest;
+  /** Fires for actions that navigate (view / view-result / back-to-sender / run.done open). */
+  onNavigate?: () => void;
+};
+
+export function AttentionCard({ item, request, onNavigate }: AttentionCardProps) {
+  const { t } = useI18n();
+  const connection = useGatewayConnection();
+  const connected = connection.status === "connected";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (action: AttentionActionId) => {
+    if (busy) {
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const effectiveRequest: GatewayRequest =
+        request ?? ((method, params) => connection.request(method, params));
+      await runAttentionAction(effectiveRequest, item, action);
+      if (action === "view" || action === "view-result" || action === "back-to-sender") {
+        onNavigate?.();
+      }
+      if (openSeen(item)) {
+        // run.done: opening it counts as confirming it (§5.5).
+        const seenRequest: GatewayRequest =
+          request ?? ((method, params) => connection.request(method, params));
+        void seenRequest("attention.ack", { id: item.id }).catch(() => undefined);
+      }
+    } catch (err) {
+      setError(String(err).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className={`attention-card attention-card--${item.status}`}
+      data-testid="attention-card"
+      data-kind={item.kind}
+    >
+      <div className="attention-card__head">
+        <span className="attention-card__icon" aria-hidden>
+          {KIND_ICONS[item.kind] ?? "•"}
+        </span>
+        <span className="attention-card__title">
+          {t(titleKeyOf(item))}
+          {item.agentId ? <span className="attention-card__bot"> · {item.agentId}</span> : null}
+        </span>
+        <span className="attention-card__time">
+          {formatRelative(item.createdAt, Date.now(), t)}
+        </span>
+      </div>
+      {detailLinesOf(item).length > 0 ? (
+        <pre className="attention-card__detail">{detailLinesOf(item).join("\n")}</pre>
+      ) : null}
+      {error ? (
+        <p className="attention-card__error" role="alert" data-testid="attention-error">
+          {error}
+        </p>
+      ) : null}
+      {actionsForItem(item).length > 0 ? (
+        <div className="attention-card__actions">
+          {actionsForItem(item).map((action) => (
+            <button
+              key={action}
+              type="button"
+              className="btn"
+              data-testid={`attention-${action}`}
+              disabled={busy || (!connected && request === undefined)}
+              onClick={() => void run(action)}
+            >
+              {t(ACTION_LABEL_KEYS[action])}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

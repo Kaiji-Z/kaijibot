@@ -13,6 +13,7 @@ import {
   resolveActivePluginHttpRouteRegistry,
 } from "../plugins/runtime.js";
 import type { RuntimeEnv } from "../runtime.js";
+import { createAttentionRegistry } from "./attention-registry.js";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
 import type { ResolvedGatewayAuth } from "./auth.js";
 import type { ChatAbortControllerEntry } from "./chat-abort.js";
@@ -89,6 +90,7 @@ export async function createGatewayRuntimeState(params: {
   wss: WebSocketServer;
   preauthConnectionBudget: PreauthConnectionBudget;
   clients: Set<GatewayWsClient>;
+  attentionRegistry: ReturnType<typeof createAttentionRegistry>;
   broadcast: GatewayBroadcastFn;
   broadcastToConnIds: GatewayBroadcastToConnIdsFn;
   agentRunSeq: Map<string, number>;
@@ -135,7 +137,21 @@ export async function createGatewayRuntimeState(params: {
     }
 
     const clients = new Set<GatewayWsClient>();
-    const { broadcast, broadcastToConnIds } = createGatewayBroadcaster({ clients });
+    const { broadcast: rawBroadcast, broadcastToConnIds: rawBroadcastToConnIds } =
+      createGatewayBroadcaster({ clients });
+    // "Needs you" registry (spec §8.6 item 6): it must observe every outbound event BEFORE
+    // any module keeps the broadcaster, or events emitted inside handlers (chat.inject,
+    // approvals) would never reach it. observe() ignores events outside its fold table, so
+    // the attention.changed broadcasts fed back through this wrapper are a no-op.
+    const attentionRegistry = createAttentionRegistry();
+    const broadcast: GatewayBroadcastFn = (event, payload, opts) => {
+      attentionRegistry.observe(event, payload);
+      rawBroadcast(event, payload, opts);
+    };
+    const broadcastToConnIds: GatewayBroadcastToConnIdsFn = (event, payload, connIds, opts) => {
+      attentionRegistry.observe(event, payload);
+      rawBroadcastToConnIds(event, payload, connIds, opts);
+    };
 
     const handleHooksRequest = createGatewayHooksRequestHandler({
       deps: params.deps,
@@ -260,6 +276,7 @@ export async function createGatewayRuntimeState(params: {
       wss,
       preauthConnectionBudget,
       clients,
+      attentionRegistry,
       broadcast,
       broadcastToConnIds,
       agentRunSeq,
