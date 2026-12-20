@@ -118,7 +118,12 @@ object GatewayFrames {
 
     /** Outcome of the `connect` request (the frame whose id is the connect request id). */
     sealed class ConnectResult {
-        data class Ok(val deviceToken: String?, val scopes: List<String>) : ConnectResult()
+        data class Ok(
+            val deviceToken: String?,
+            val scopes: List<String>,
+            /** The hello's `features.methods` — the capability probe reads `attention.list` from it (T6.1 K1). */
+            val helloMethods: List<String> = emptyList(),
+        ) : ConnectResult()
 
         /** Not paired yet: `details.requestId` is what the remote operator must approve. */
         data class PairingRequired(val requestId: String?) : ConnectResult()
@@ -134,10 +139,13 @@ object GatewayFrames {
             return null
         }
         if (frame.optBoolean("ok", false)) {
-            val auth = frame.optJSONObject("payload")?.optJSONObject("auth")
+            val payload = frame.optJSONObject("payload")
+            val auth = payload?.optJSONObject("auth")
             return ConnectResult.Ok(
                 deviceToken = auth?.str("deviceToken"),
                 scopes = auth?.optJSONArray("scopes")?.let(::strings) ?: emptyList(),
+                helloMethods = payload?.optJSONObject("features")?.optJSONArray("methods")?.let(::strings)
+                    ?: emptyList(),
             )
         }
         val error = frame.optJSONObject("error")

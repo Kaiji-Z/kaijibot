@@ -9,6 +9,7 @@ data class AssistantMessage(
     val id: String?,
     val text: String,
     val timestampMs: Long,
+    val runId: String? = null,
 ) {
     /** Dedup key: the transcript id when there is one, otherwise where and when it appeared. */
     val key: String = id?.let { "id:$it" } ?: "ev:$sessionKey|$timestampMs"
@@ -26,7 +27,10 @@ object ChatEvents {
         if (payload.str("state") != "final") {
             return null
         }
-        return fromMessage(payload.str("sessionKey") ?: "", payload.optJSONObject("message") ?: return null)
+        val message = fromMessage(payload.str("sessionKey") ?: "", payload.optJSONObject("message") ?: return null)
+        // The runId rides on the event envelope (K1: a run whose outcome was already announced
+        // through `attention.changed` must not notify a second time as a reply).
+        return message?.copy(runId = payload.str("runId"))
     }
 
     /** One entry of `chat.history` → `messages[]` (carries `__kaijibot.id`). */
@@ -115,6 +119,18 @@ object NotifyPolicy {
         }
         if (ctx.suppressWhenChatAppDelivers && ctx.lastChannel in ChatEvents.CHAT_APP_CHANNEL_IDS) {
             return NotifyDecision.SKIP_CHAT_APP_ALREADY_DELIVERED
+        }
+        return NotifyDecision.NOTIFY
+    }
+
+    /** A live `attention.changed` reason=added item (T6.1 K1). The inbox the user is looking at
+     * already shows it, so the foreground suppresses here too. */
+    fun decideAttention(item: AttentionItemView, ctx: NotifyContext): NotifyDecision {
+        if (!ctx.notifyEnabled) {
+            return NotifyDecision.SKIP_DISABLED
+        }
+        if (ctx.appInForegroundForThisGateway) {
+            return NotifyDecision.SKIP_APP_IN_FOREGROUND
         }
         return NotifyDecision.NOTIFY
     }

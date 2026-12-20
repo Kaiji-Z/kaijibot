@@ -44,6 +44,7 @@ class GatewayActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "profileId"
         const val EXTRA_SESSION_KEY = "sessionKey"
+        const val EXTRA_ATTENTION_ID = "attentionId"
 
         /** Debug builds only: the on-phone gateway's page URL (the isolated smoke gateway). */
         const val EXTRA_LOCAL_URL = "localUrl"
@@ -52,8 +53,15 @@ class GatewayActivity : AppCompatActivity() {
             context.startActivity(intent(context, profileId, sessionKey, localPageUrl))
         }
 
-        /** What a notification's deep link starts: the gateway's page, landed in that conversation. */
-        fun intent(context: Context, profileId: String, sessionKey: String?, localPageUrl: String? = null): Intent =
+        /** What a notification's deep link starts: the gateway's page, landed in that conversation —
+         * or, with an [attentionId], on that "needs you" item (T6.1 K2). */
+        fun intent(
+            context: Context,
+            profileId: String,
+            sessionKey: String?,
+            localPageUrl: String? = null,
+            attentionId: String? = null,
+        ): Intent =
             Intent(context, GatewayActivity::class.java)
                 .putExtra(EXTRA_PROFILE_ID, profileId)
                 .apply {
@@ -62,6 +70,9 @@ class GatewayActivity : AppCompatActivity() {
                     }
                     if (localPageUrl != null) {
                         putExtra(EXTRA_LOCAL_URL, localPageUrl)
+                    }
+                    if (attentionId != null) {
+                        putExtra(EXTRA_ATTENTION_ID, attentionId)
                     }
                 }
     }
@@ -72,6 +83,7 @@ class GatewayActivity : AppCompatActivity() {
     private lateinit var profile: GatewayProfile
     private var debugLocalPageUrl: String? = null
     private var requestedSession: String? = null
+    private var requestedAttentionId: String? = null
     private var seedPending = false
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
     private var pendingMicrophone: PermissionRequest? = null
@@ -107,13 +119,15 @@ class GatewayActivity : AppCompatActivity() {
             }
         }
         requestedSession = intent.getStringExtra(EXTRA_SESSION_KEY)
+        requestedAttentionId = intent.getStringExtra(EXTRA_ATTENTION_ID)
         setContentView(R.layout.activity_gateway)
         webView = findViewById(R.id.webView)
         progress = findViewById(R.id.progress)
         failurePanel = findViewById(R.id.failurePanel)
         findViewById<View>(R.id.retryButton).setOnClickListener { load() }
-        requestedSession?.let {
-            LauncherLog.event("OPEN_DEEPLINK", "profile" to profile.id, "session" to it)
+        // The line's format is a smoke-script contract (K4), built and unit-tested in GatewayLinks.
+        GatewayLinks.deeplinkLogFields(profile.id, requestedSession, requestedAttentionId)?.let {
+            LauncherLog.event("OPEN_DEEPLINK", *it)
         }
         configureWebView()
         onBackPressedDispatcher.addCallback(
@@ -188,8 +202,9 @@ class GatewayActivity : AppCompatActivity() {
     }
 
     private fun loadPage() {
-        val url = GatewayLinks.pageFor(profile, requestedSession)
+        val url = GatewayLinks.pageFor(profile, requestedSession, requestedAttentionId)
         requestedSession = null
+        requestedAttentionId = null
         LauncherLog.event("WEB_LOAD", "url" to GatewayLinks.logSafe(url))
         webView.loadUrl(url)
     }

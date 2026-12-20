@@ -26,15 +26,19 @@ object GatewayLinks {
 
     /**
      * Remote and paired: `<pageUrl>#token=<deviceToken>`, plus `&session=<key>` when a notification
-     * should land in a conversation. Without a token (on-phone, or paired by the page itself): `<pageUrl>#session=<key>`.
+     * should land in a conversation, plus `&attention=<id>` when it should land on a "needs you"
+     * item (T6.1 K2). Without a token (on-phone, or paired by the page itself): `<pageUrl>#session=<key>`.
      */
-    fun pageFor(profile: GatewayProfile, sessionKey: String? = null): String {
+    fun pageFor(profile: GatewayProfile, sessionKey: String? = null, attentionId: String? = null): String {
         val fragments = mutableListOf<String>()
         if (profile.isPaired) {
             fragments += "token=${profile.deviceToken}"
         }
         if (sessionKey != null) {
             fragments += "session=${encode(sessionKey)}"
+        }
+        if (attentionId != null) {
+            fragments += "attention=${encode(attentionId)}"
         }
         return if (fragments.isEmpty()) profile.pageUrl else profile.pageUrl + "#" + fragments.joinToString("&")
     }
@@ -52,6 +56,25 @@ object GatewayLinks {
 
     /** The URL without its fragment — what goes into a log line. */
     fun logSafe(url: String): String = url.substringBefore('#')
+
+    /**
+     * The `OPEN_DEEPLINK …` log line's fields, in order (§2.6 #9: the smoke scripts grep the line,
+     * K4 keeps the existing format — `attention=` may only be appended at the end). Null when
+     * there is nothing to link about, in which case no line is logged.
+     */
+    fun deeplinkLogFields(profileId: String, sessionKey: String?, attentionId: String?): Array<Pair<String, Any?>>? {
+        if (sessionKey == null && attentionId == null) {
+            return null
+        }
+        val fields = mutableListOf<Pair<String, Any?>>("profile" to profileId)
+        if (sessionKey != null) {
+            fields += "session" to sessionKey
+        }
+        if (attentionId != null) {
+            fields += "attention" to attentionId
+        }
+        return fields.toTypedArray()
+    }
 
     /** A blank page on the gateway's own origin, so its localStorage is the Control UI's. */
     fun seedUrl(pageUrl: String): String = pageUrl + SEED_PATH_SUFFIX

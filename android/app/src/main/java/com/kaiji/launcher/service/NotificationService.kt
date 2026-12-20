@@ -30,6 +30,8 @@ import com.kaiji.launcher.ProfileStore
 import com.kaiji.launcher.R
 import com.kaiji.launcher.WebViewPlatform
 import com.kaiji.launcher.core.AssistantMessage
+import com.kaiji.launcher.core.AttentionEvents
+import com.kaiji.launcher.core.AttentionItemView
 import com.kaiji.launcher.core.CatchUp
 import com.kaiji.launcher.core.ChatEvents
 import com.kaiji.launcher.core.ClientMetadata
@@ -83,6 +85,12 @@ class NotificationService : Service() {
         const val EXTRA_PROFILE_ID = "profileId"
         const val EXTRA_LOCAL_URL = "localUrl"
         const val ACTION_STOP = "com.kaiji.launcher.action.STOP_NOTIFICATION_SERVICE"
+
+        /**
+         * T6.1 K1/K4: the reply-notification skip when the same run already produced a
+         * 完成/转交结果 attention notification (`NOTIFY_SKIP reason=attention`).
+         */
+        const val SKIP_REASON_ATTENTION = "attention"
         private const val SERVICE_NOTIFICATION_ID = 1
         private const val STATE_PREFS = "kaiji_notify"
         private const val LAST_PROFILE_KEY = "lastProfileId"
@@ -91,6 +99,7 @@ class NotificationService : Service() {
         private const val HEALTH_WAIT_MS = 5_000L
         private const val NOTIFICATION_TEXT_LIMIT = 300
         private const val NOTIFICATION_TEXT_LOG_LIMIT = 40
+        private const val ATTENTION_RUN_LIMIT = 64
 
         private val postedIds = ConcurrentHashMap<String, MutableSet<Int>>()
 
@@ -141,6 +150,16 @@ class NotificationService : Service() {
     private var awaitingHealth = false
     private var stopRetrying = false
     private var connecting = false
+
+    /** T6.1 K1: the connected gateway advertises `attention.list` in its hello. */
+    private var attentionCapable = false
+
+    /** Runs whose 完成/转交结果 already went out as an attention notification; reply notifications
+     * for these runIds are skipped (K1). Bounded, main-thread only. */
+    private val attentionRunIds = object : LinkedHashMap<String, Boolean>(ATTENTION_RUN_LIMIT, 0.75f, false) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean =
+            size > ATTENTION_RUN_LIMIT
+    }
     private val reconnectRunnable = Runnable { connect() }
     private val healthTimeoutRunnable = Runnable {
         // No `health` within 5 s: replay anyway, without a server clock.
@@ -370,6 +389,8 @@ class NotificationService : Service() {
                 mainHandler.post { if (isCurrent(source)) onHealth(payload) }
             } else if (event == "chat") {
                 mainHandler.post { if (isCurrent(source)) onLiveChat(payload) }
+            } else if (event == "attention.changed") {
+                mainHandler.post { if (isCurrent(source)) onAttentionChanged(payload) }
             }
         }
 
@@ -393,6 +414,9 @@ class NotificationService : Service() {
         when (result) {
             is GatewayFrames.ConnectResult.Ok -> {
                 reconnectAttempt = 0
+                // T6.1 K1 capability probe: an older gateway without `attention.list` in its hello
+                // keeps the baseline behavior (no attention notifications, no skips).
+                attentionCapable = AttentionEvents.gatewayNotifiesAttention(result.helloMethods)
                 LauncherLog.event(
                     "NATIVE_HELLO",
                     "deviceId" to (identity?.deviceId ?: "").take(12),
@@ -440,6 +464,82 @@ class NotificationService : Service() {
             persistStateAsync(current.profileId)
         } else {
             LauncherLog.event("NOTIFY_SKIP", "reason" to skipReason(decision))
+        }
+    }
+
+    /** T6.1 K1/K3: `attention.changed` → notify a new 必须处理/提醒 item or withdraw a settled one.
+     * Without the capability (older gateway) the events never arrive on the wire anyway. */
+    private fun onAttentionChanged(payload: JSONObject) {
+        val current = target ?: return
+        if (!attentionCapable) {
+            return
+        }
+        AttentionEvents.withdrawnItemId(payload)?.let { itemId ->
+            withdrawAttentionNotification(itemId)
+            return
+        }
+        val item = AttentionEvents.addedItem(payload) ?: return
+        rememberAttentionRun(item.runId)
+        if (!seen.add(AttentionEvents.seenKey(item.id))) {
+            return
+        }
+        val decision = NotifyPolicy.decideAttention(item, notifyContext(current, ""))
+        if (decision === NotifyDecision.NOTIFY) {
+            postAttentionNotification(current, item)
+            persistStateAsync(current.profileId)
+        } else {
+            LauncherLog.event("NOTIFY_SKIP", "reason" to skipReason(decision))
+        }
+    }
+
+    private fun rememberAttentionRun(runId: String?) {
+        if (runId != null) {
+            attentionRunIds[runId] = true
+        }
+    }
+
+    private fun runHasAttentionNotice(runId: String?): Boolean =
+        runId != null && attentionRunIds.containsKey(runId)
+
+    /** K3: the item was acknowledged / resolved / removed — its notification goes away. */
+    private fun withdrawAttentionNotification(itemId: String) {
+        val requestId = AttentionEvents.notificationId(itemId)
+        NotificationManagerCompat.from(this).cancel(requestId)
+        postedIds[target?.profileId]?.remove(requestId)
+        LauncherLog.event("NOTIFY_WITHDRAW", "attention" to itemId)
+    }
+
+    /** K1/K4: a new 必须处理/提醒 item; deep links straight to it (`attention=<id>` in the fragment). */
+    private fun postAttentionNotification(current: Target, item: AttentionItemView) {
+        LauncherLog.event("NOTIFY", "attention" to item.id, "kind" to item.kind)
+        val manager = NotificationManagerCompat.from(this)
+        if (!manager.areNotificationsEnabled()) {
+            LauncherLog.event("NOTIFY_SKIP", "reason" to "DISABLED")
+            return
+        }
+        val text = item.text.take(NOTIFICATION_TEXT_LIMIT)
+        val requestId = AttentionEvents.notificationId(item.id)
+        val open = PendingIntent.getActivity(
+            this,
+            requestId,
+            GatewayActivity.intent(this, current.profileId, null, attentionId = item.id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("KaijiBot · ${current.label}")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setGroup(current.profileId)
+            .build()
+        try {
+            manager.notify(requestId, notification)
+            postedIds.getOrPut(current.profileId) { ConcurrentHashMap.newKeySet() }.add(requestId)
+        } catch (e: SecurityException) {
+            Log.w(LauncherLog.TAG, "notification permission missing", e)
         }
     }
 
@@ -503,6 +603,12 @@ class NotificationService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun postMessageNotification(current: Target, message: AssistantMessage) {
+        // T6.1 K1: a run whose 完成/转交结果 already arrived as an attention notification does not
+        // notify a second time as a reply.
+        if (runHasAttentionNotice(message.runId)) {
+            LauncherLog.event("NOTIFY_SKIP", "reason" to SKIP_REASON_ATTENTION)
+            return
+        }
         LauncherLog.event(
             "NOTIFY",
             "session" to message.sessionKey,

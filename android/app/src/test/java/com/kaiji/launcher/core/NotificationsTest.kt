@@ -44,6 +44,14 @@ class NotificationsTest {
     }
 
     @Test
+    fun aChatEventCarriesItsRunIdForTheAttentionSkip() {
+        // T6.1 K1: the reply-notification skip needs the run off the event envelope; history
+        // entries have none.
+        assertEquals("inject-9e181886", requireNotNull(ChatEvents.fromChatEvent(event())).runId)
+        assertNull(requireNotNull(ChatEvents.fromHistoryMessage("agent:main:main", historyEntry("x"))).runId)
+    }
+
+    @Test
     fun anythingElseIsIgnored() {
         assertNull(ChatEvents.fromChatEvent(event(state = "delta")))
         assertNull(ChatEvents.fromChatEvent(event(role = "user")))

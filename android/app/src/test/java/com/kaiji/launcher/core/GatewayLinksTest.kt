@@ -32,6 +32,34 @@ class GatewayLinksTest {
     }
 
     @Test
+    fun anAttentionDeepLinkAppendsTheEncodedIdAfterTheSession() {
+        // T6.1 K2: `attention=<id>` rides in the fragment next to `session=`; the UI routes it to
+        // the inbox (deep-link.ts step 3).
+        assertEquals(
+            "https://box.ts.net/#token=dev-1&attention=att-9",
+            GatewayLinks.pageFor(remote, attentionId = "att-9"),
+        )
+        assertEquals(
+            "https://box.ts.net/#token=dev-1&session=agent%3Amain%3Amain&attention=att%3A9",
+            GatewayLinks.pageFor(remote, sessionKey = "agent:main:main", attentionId = "att:9"),
+        )
+        assertEquals("https://box.ts.net/#token=dev-1", GatewayLinks.pageFor(remote, attentionId = null))
+    }
+
+    @Test
+    fun theOpenDeeplinkLogLineKeepsItsSmokeContract() {
+        // §2.6 #9: `OPEN_DEEPLINK profile=… session=…` is what scripts/launcher-smoke.sh greps;
+        // K4 allows only a trailing ` attention=<id>`, and a plain opening logs no line.
+        fun line(profileId: String, sessionKey: String?, attentionId: String?): String? =
+            GatewayLinks.deeplinkLogFields(profileId, sessionKey, attentionId)
+                ?.joinToString(" ", prefix = "OPEN_DEEPLINK ") { (key, value) -> "$key=$value" }
+        assertEquals("OPEN_DEEPLINK profile=p1 session=agent:main:main", line("p1", "agent:main:main", null))
+        assertEquals("OPEN_DEEPLINK profile=p1 session=agent:main:main attention=att:9", line("p1", "agent:main:main", "att:9"))
+        assertEquals("OPEN_DEEPLINK profile=p1 attention=att-1", line("p1", null, "att-1"))
+        assertNull(line("p1", null, null))
+    }
+
+    @Test
     fun theOnPhoneGatewayOpensWithoutAToken() {
         val local = GatewayLinks.localProfile()
         assertEquals("local", local.id)
