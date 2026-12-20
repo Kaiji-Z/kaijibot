@@ -45,6 +45,15 @@ export function loadGatewayToken(gatewayUrl: string): string {
   }
 }
 
+/** Part of 「重置设备身份」(§5.10): forget this tab's token; the next connect pairs anew. */
+export function clearGatewayToken(gatewayUrl: string): void {
+  try {
+    getSafeSessionStorage()?.removeItem(tokenSessionKeyForGateway(gatewayUrl));
+  } catch {
+    // Best effort — a blocked storage still loses the token on the next page load.
+  }
+}
+
 export function saveGatewayToken(gatewayUrl: string, token: string): void {
   try {
     const storage = getSafeSessionStorage();

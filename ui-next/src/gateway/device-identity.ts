@@ -113,3 +113,8 @@ export async function signDevicePayload(privateKeyBase64Url: string, payload: st
   const sig = await signAsync(data, key);
   return base64UrlEncode(sig);
 }
+
+/** 「重置设备身份」(§5.10/§5.9.1): forget the key pair; the next connect pairs anew. */
+export function clearDeviceIdentity(): void {
+  getSafeLocalStorage()?.removeItem(STORAGE_KEY);
+}
