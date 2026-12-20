@@ -5,6 +5,8 @@ import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import type { ChatMessageRow } from "../../../rpc/chat.ts";
+import type { HandoffTarget } from "../composer/Composer.tsx";
+import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
 import { RunActivity } from "../run/RunActivity.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 
@@ -12,7 +14,8 @@ import { SpeakButton } from "./SpeakButton.tsx";
 // a live bubble, 「加载更早」 on top when more history exists, and follow-the-bottom scrolling
 // that never fights the user's scroll-up. §5.11's performance rule: the streamed reply's deltas
 // land in THIS component's local buffer (bus subscription) and flush once per animation frame —
-// they never pass through the global chat store.
+// they never pass through the global chat store. §7.4: each bubble has a handoff menu
+// (转交给… / 交给总管) that hands that message's text to another bot.
 
 export function Timeline({
   entries,
@@ -21,6 +24,9 @@ export function Timeline({
   loading,
   emptyText,
   topicDivided,
+  handoffTargets,
+  coordinatorId,
+  onHandoff,
   onLoadEarlier,
   retry,
   onRetry,
@@ -31,6 +37,11 @@ export function Timeline({
   loading: boolean;
   emptyText: string;
   topicDivided: boolean;
+  /** The OTHER bots, for the per-message handoff menu (§7.4). */
+  handoffTargets?: HandoffTarget[];
+  /** The 总管's agent id (coordination.get's orchestratorAgentId or the default bot). */
+  coordinatorId?: string | null;
+  onHandoff?: (toAgentId: string, message: string, quote: string) => void;
   onLoadEarlier: () => void;
   /** The user's last message verbatim, when a failed run's 重试 may re-send it. */
   retry?: { text: string } | null;
@@ -125,7 +136,22 @@ export function Timeline({
       {entries.length === 0 && !streamText ? <p className="timeline__empty">{emptyText}</p> : null}
       {entries.map((entry, index) =>
         entry.kind === "message" ? (
-          <MessageBubble key={entry.messageId ?? `${entry.at}-${index}`} entry={entry} />
+          // The brief lands in B's session as the user turn (spec §7.3 step 3), so the
+          // receiver card replaces the marker message regardless of its role.
+          isHandoffTimelineMessage(entry.text) ? (
+            <ReceiverHandoffCard
+              key={entry.messageId ?? `${entry.at}-${index}`}
+              text={entry.text}
+            />
+          ) : (
+            <MessageBubble
+              key={entry.messageId ?? `${entry.at}-${index}`}
+              entry={entry}
+              handoffTargets={handoffTargets ?? []}
+              coordinatorId={coordinatorId}
+              onHandoff={onHandoff ?? (() => {})}
+            />
+          )
         ) : (
           <RunActivity key={entry.runId} entry={entry} retry={retry} onRetry={onRetry} />
         ),
@@ -143,10 +169,24 @@ export function Timeline({
   );
 }
 
-function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }) {
+function MessageBubble({
+  entry,
+  handoffTargets,
+  coordinatorId,
+  onHandoff,
+}: {
+  entry: TimelineEntry & { kind: "message" };
+  handoffTargets: HandoffTarget[];
+  coordinatorId?: string | null;
+  onHandoff: (toAgentId: string, message: string, quote: string) => void;
+}) {
   const { t } = useI18n();
+  const [menuOpen, setMenuOpen] = useState(false);
   const failed = entry.failed;
   const text = failed ? t("timeline.failedNotice") : entry.text;
+  const coordinator = coordinatorId
+    ? handoffTargets.find((target) => target.id === coordinatorId)
+    : undefined;
   return (
     <div
       className={`bubble bubble--${entry.role}${failed ? " bubble--failed" : ""}`}
@@ -159,6 +199,53 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
       />
       {entry.role === "assistant" && !failed && entry.text ? (
         <SpeakButton text={entry.text} />
+      ) : null}
+      {entry.role === "assistant" && handoffTargets.length > 0 && entry.text ? (
+        <span className="bubble__actions">
+          <button
+            type="button"
+            className="bubble__menu-toggle"
+            aria-label={t("handoff.menuLabel")}
+            aria-expanded={menuOpen}
+            data-testid="bubble-handoff-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            ⋯
+          </button>
+          {menuOpen ? (
+            <span className="bubble__menu" role="menu" data-testid="bubble-handoff-menu">
+              {coordinator ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="handoff-menu-coordinator"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onHandoff(coordinator.id, t("handoff.forMessage"), entry.text.slice(0, 4000));
+                  }}
+                >
+                  {t("handoff.menuCoordinator")}
+                </button>
+              ) : null}
+              {handoffTargets
+                .filter((target) => target.id !== coordinatorId)
+                .map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`handoff-menu-${target.id}`}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onHandoff(target.id, t("handoff.forMessage"), entry.text.slice(0, 4000));
+                    }}
+                  >
+                    {t("handoff.menuHandoff", { name: target.name })}
+                  </button>
+                ))}
+            </span>
+          ) : null}
+        </span>
       ) : null}
     </div>
   );

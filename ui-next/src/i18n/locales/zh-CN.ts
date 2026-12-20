@@ -38,6 +38,28 @@ export const zh_CN: TranslationMap = {
     bot: "bot {id}",
     room: "房间 {id}",
   },
+  handoff: {
+    pickerLabel: "转交给其他 bot",
+    pickerDesc: "把这段对话转交过去",
+    pickerEmpty: "还没有别的 bot",
+    chipLabel: "转交给：{name}",
+    chipRemove: "取消转交",
+    sendTo: "转交给 {name}",
+    senderCard: "已转给 {name}",
+    fromCard: "来自 {name} 的转交",
+    otherBot: "另一个 bot",
+    menuLabel: "转交这条消息",
+    menuHandoff: "转交给 {name}",
+    menuCoordinator: "交给总管",
+    forMessage: "请处理下面引用的这条消息。",
+    status: {
+      queued: "排队中",
+      running: "进行中",
+      done: "已完成",
+      failed: "失败",
+      aborted: "已中止",
+    },
+  },
   card: {
     title: {
       approvalExec: "等你批准一条命令",

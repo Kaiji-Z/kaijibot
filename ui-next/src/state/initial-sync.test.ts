@@ -47,7 +47,11 @@ describe("runInitialSync", () => {
       "sessions.list": { sessions: [{ key: "agent:main:main", kind: "direct", updatedAt: 1 }] },
       "sessions.subscribe": { subscribed: true },
       "attention.list": { items: [] },
-      "coordination.get": { rooms: [], handoffs: [], coordinatorAgentId: "main" },
+      // The wire shape pinned by the live gateway (R18): coordination.get answers the
+      // full snapshot, with orchestratorAgentId (the client maps it to the coordinator).
+      "coordination.get": {
+        coordination: { version: 1, orchestratorAgentId: "main", rooms: [], handoffs: [] },
+      },
     });
     const result = await runInitialSync({
       request,

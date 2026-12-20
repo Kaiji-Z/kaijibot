@@ -38,6 +38,28 @@ export const fr: TranslationMap = {
     bot: "bot {id}",
     room: "Room {id}",
   },
+  handoff: {
+    pickerLabel: "Hand off to another bot",
+    pickerDesc: "Hand this conversation over",
+    pickerEmpty: "No other bot yet",
+    chipLabel: "Hand off to: {name}",
+    chipRemove: "Cancel the handoff",
+    sendTo: "Hand off to {name}",
+    senderCard: "Handed to {name}",
+    fromCard: "Handed over by {name}",
+    otherBot: "another bot",
+    menuLabel: "Hand off this message",
+    menuHandoff: "Hand off to {name}",
+    menuCoordinator: "Hand to the coordinator",
+    forMessage: "Please take care of the quoted message.",
+    status: {
+      queued: "queued",
+      running: "running",
+      done: "done",
+      failed: "failed",
+      aborted: "aborted",
+    },
+  },
   card: {
     title: {
       approvalExec: "A command is waiting for your approval",

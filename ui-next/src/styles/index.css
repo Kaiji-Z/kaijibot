@@ -1620,7 +1620,7 @@ header.app-topbar {
   align-items: flex-start;
 }
 
-.system-layout[data-layout='phone'] {
+.system-layout[data-layout="phone"] {
   flex-direction: column;
 }
 
@@ -1631,7 +1631,7 @@ header.app-topbar {
   min-width: 140px;
 }
 
-.system-layout[data-layout='phone'] .system-subnav {
+.system-layout[data-layout="phone"] .system-subnav {
   flex-direction: row;
   flex-wrap: wrap;
 }
@@ -1795,4 +1795,116 @@ header.app-topbar {
 
 .page-bot__question {
   margin: 0 0 8px;
+}
+
+/* Handoff (§7.4): the sender's record strip above the timeline, the receiver's card in the
+   timeline, the composer's armed @ chip, and the per-bubble menu. */
+
+.page-bot__handoffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.handoff-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.handoff-card__status {
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+
+.handoff-card--receiver {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 78%;
+  cursor: default;
+}
+
+.handoff-card__from {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+
+.composer__handoff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.composer__handoff-chip button {
+  border: none;
+  background: transparent;
+  color: var(--muted, var(--text-muted, inherit));
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bubble__actions {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+}
+
+.bubble__menu-toggle {
+  min-width: 28px;
+  min-height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, var(--text-muted, inherit));
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bubble__menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated, #fff);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
+}
+
+.bubble__menu button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bubble__menu button:hover {
+  background: var(--bg-hover);
 }

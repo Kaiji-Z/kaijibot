@@ -1,10 +1,11 @@
 import type { HandoffRecord, Room } from "../domain/types.ts";
 import { asObject, type GatewayFrame } from "../gateway/frames.ts";
 
-// The coordination view (rooms, handoffs, the coordinator; spec 7). The gateway methods
-// (`coordination.get` / `coordination.changed`) are built in T4; this store keeps the shapes of
-// spec 8.3 and merges by id, so the pages of T4 read a ready state. Like attention: the exact
-// payload of `coordination.changed` is pinned in T4.1 and only this pure function has to move.
+// The coordination view (rooms, handoffs, the coordinator; spec §7/§8.3). The wire shapes are
+// PINNED by the live gateway (R18): `coordination.get` answers `{coordination: {version,
+// orchestratorAgentId, rooms, handoffs}}` and `coordination.changed` carries
+// `{kind: "rooms"|"handoff"|"orchestrator", coordination: <full snapshot>}`. The store maps
+// the gateway's `orchestratorAgentId` to the UI's coordinatorAgentId (总管).
 
 export type CoordinationState = {
   rooms: Room[];
@@ -21,56 +22,60 @@ export const EMPTY_COORDINATION_STATE: CoordinationState = {
 };
 
 export type CoordinationGetPayload = {
-  rooms?: Room[];
-  handoffs?: HandoffRecord[];
-  coordinatorAgentId?: string | null;
+  coordination?: {
+    version?: unknown;
+    orchestratorAgentId?: unknown;
+    rooms?: unknown;
+    handoffs?: unknown;
+  };
 };
 
+export type CoordinationSnapshot = {
+  rooms: Room[];
+  handoffs: HandoffRecord[];
+  coordinatorAgentId: string | null;
+};
+
+function roomsOf(value: unknown): Room[] {
+  return Array.isArray(value) ? (value.filter(asObject) as Room[]) : [];
+}
+
+function handoffsOf(value: unknown): HandoffRecord[] {
+  return Array.isArray(value) ? (value.filter(asObject) as HandoffRecord[]) : [];
+}
+
+/** `coordination.get` / the `coordination.changed` snapshot → the store's view. */
 export function applyCoordinationSnapshot(
   state: CoordinationState,
   payload: CoordinationGetPayload,
 ): CoordinationState {
+  const data = asObject(payload.coordination);
+  if (!data) {
+    return { ...state, loaded: true };
+  }
   return {
-    rooms: Array.isArray(payload.rooms) ? payload.rooms : state.rooms,
-    handoffs: Array.isArray(payload.handoffs) ? payload.handoffs : state.handoffs,
-    coordinatorAgentId: payload.coordinatorAgentId ?? null,
+    rooms: roomsOf(data.rooms),
+    handoffs: handoffsOf(data.handoffs),
+    coordinatorAgentId:
+      typeof data.orchestratorAgentId === "string" ? data.orchestratorAgentId : null,
     loaded: true,
   };
 }
 
 export type CoordinationChangedPayload = {
-  reason?: "room" | "handoff" | "coordinator" | string;
-  room?: Room;
-  handoff?: HandoffRecord;
-  coordinatorAgentId?: string | null;
+  kind?: "rooms" | "handoff" | "orchestrator" | string;
+  coordination?: CoordinationGetPayload["coordination"];
 };
-
-function upsertById<T extends { id: string }>(list: T[], item: T): T[] {
-  const index = list.findIndex((existing) => existing.id === item.id);
-  if (index < 0) {
-    return [item, ...list];
-  }
-  const next = [...list];
-  next[index] = item;
-  return next;
-}
 
 export function applyCoordinationEvent(
   state: CoordinationState,
   payload: CoordinationChangedPayload,
 ): CoordinationState {
-  switch (payload.reason) {
-    case "room":
-      return payload.room ? { ...state, rooms: upsertById(state.rooms, payload.room) } : state;
-    case "handoff":
-      return payload.handoff
-        ? { ...state, handoffs: upsertById(state.handoffs, payload.handoff) }
-        : state;
-    case "coordinator":
-      return { ...state, coordinatorAgentId: payload.coordinatorAgentId ?? null };
-    default:
-      return state;
+  if (!payload.coordination) {
+    return state;
   }
+  // The event carries the full snapshot — replace wholesale.
+  return applyCoordinationSnapshot(state, { coordination: payload.coordination });
 }
 
 export function applyCoordinationFrame(

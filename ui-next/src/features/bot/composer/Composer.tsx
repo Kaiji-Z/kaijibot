@@ -30,13 +30,17 @@ export type SendOutcome =
   | { kind: "reset" }
   | { kind: "failed"; error: string };
 
+export type HandoffTarget = { id: string; name: string };
+
 export function Composer({
   sessionKey,
   botName,
   running,
   model,
   thinkingLevel,
+  handoffTargets,
   onSend,
+  onHandoff,
   onNewTopic,
 }: {
   sessionKey: string;
@@ -44,11 +48,17 @@ export function Composer({
   running: boolean;
   model?: string;
   thinkingLevel?: string;
+  /** The OTHER bots, for the @ mention picker (spec §7.4). Empty → the picker says so. */
+  handoffTargets?: HandoffTarget[];
   onSend: (text: string) => void;
+  /** Fires instead of chat.send while a @ chip is armed (spec §7.4: 转交给). */
+  onHandoff?: (toAgentId: string, message: string) => void;
   onNewTopic: () => void;
 }) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
+  const targets = handoffTargets ?? [];
+  const handleHandoff = onHandoff ?? (() => {});
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ComposerMode>("steer");
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +68,29 @@ export function Composer({
   const [think, setThink] = useState(thinkingLevel ?? "auto");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);
+  /** The @-picked bot (§7.4); send becomes 转交给 <B>. */
+  const [handoffTo, setHandoffTo] = useState<HandoffTarget | null>(null);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // The @ mention picker (§7.4): the trailing @token while typing chooses a bot.
+  const mentionQuery = useMemo(() => {
+    if (handoffTo) {
+      return null;
+    }
+    const match = /(?:^|\s)@([^@\s]*)$/.exec(text);
+    return match ? (match[1] ?? "") : null;
+  }, [text, handoffTo]);
+  const mentionMatches = useMemo(() => {
+    if (mentionQuery === null) {
+      return [];
+    }
+    const query = mentionQuery.toLowerCase();
+    return targets.filter(
+      (target) =>
+        target.id.toLowerCase().includes(query) || target.name.toLowerCase().includes(query),
+    );
+  }, [mentionQuery, handoffTargets]);
 
   const pickFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) {
@@ -169,6 +200,14 @@ export function Composer({
     setBusy(true);
     setError(null);
     try {
+      if (handoffTo) {
+        // The @ chip routes this as a handoff (§7.4) — not a chat.send.
+        handleHandoff(handoffTo.id, raw);
+        setHandoffTo(null);
+        setAttachments([]);
+        setText("");
+        return;
+      }
       if (raw.startsWith("/")) {
         const [name, ...restParts] = raw.slice(1).split(/\s+/);
         const command = searchChatCommands(name ?? "").find((entry) => entry.name === (name ?? ""));
@@ -226,8 +265,50 @@ export function Composer({
     setPanel(false);
   };
 
+  const pickMention = (target: HandoffTarget) => {
+    setHandoffTo(target);
+    // Strip the trailing @token that opened the picker.
+    setText((current) => current.replace(/(?:^|\s)@[^@\s]*$/, ""));
+  };
+
   return (
     <div className="composer" data-testid="composer">
+      {mentionQuery !== null ? (
+        <div className="composer__panel" role="listbox" aria-label={t("handoff.pickerLabel")}>
+          {mentionMatches.map((target) => (
+            <button
+              key={target.id}
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="composer__command"
+              data-testid={`mention-option-${target.id}`}
+              onClick={() => pickMention(target)}
+            >
+              <span className="composer__command-name">{target.name}</span>
+              <span className="composer__command-desc">{t("handoff.pickerDesc")}</span>
+            </button>
+          ))}
+          {mentionMatches.length === 0 ? (
+            <div className="composer__command" data-testid="mention-empty">
+              {t("handoff.pickerEmpty")}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {handoffTo ? (
+        <div className="composer__handoff-chip" data-testid="handoff-chip">
+          <span>{t("handoff.chipLabel", { name: handoffTo.name })}</span>
+          <button
+            type="button"
+            aria-label={t("handoff.chipRemove")}
+            data-testid="handoff-chip-remove"
+            onClick={() => setHandoffTo(null)}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
       {slashActive ? (
         <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
           {matches.map((command) => (
@@ -371,7 +452,11 @@ export function Composer({
           disabled={busy || !text.trim()}
           data-testid="composer-send"
         >
-          {running ? t(`action.${effectiveMode}`) : t("action.send")}
+          {handoffTo
+            ? t("handoff.sendTo", { name: handoffTo.name })
+            : running
+              ? t(`action.${effectiveMode}`)
+              : t("action.send")}
         </button>
       </form>
       {error ? (

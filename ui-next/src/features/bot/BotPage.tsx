@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRoute } from "../../app/router.ts";
+import { useRoute, appRouter } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stripGatewayEnvelope, textOfContent } from "../../domain/timeline.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
-import { QuestionCard } from "../inbox/question-card.tsx";
+import { sendHandoff } from "../../rpc/coordination.ts";
 import { subscribeSessionMessages } from "../../rpc/sessions.ts";
 import { applyChatHistory, timelineOf } from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
 import { Composer } from "./composer/Composer.tsx";
+import { SenderHandoffCard } from "./handoff-cards.tsx";
 import { InfoPanel } from "./info-panel/InfoPanel.tsx";
 import { CurrentStepBar } from "./run/CurrentStepBar.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
@@ -150,6 +152,34 @@ export function BotPage() {
     }).catch(() => {});
   };
 
+  // §7.4 handoff wiring: the OTHER bots are the @ targets; the sender card strip shows this
+  // bot's recent handoff records; 交给总管 falls back to the default bot.
+  const otherBots = bots.bots
+    .filter((entry) => entry.id !== botId)
+    .map((entry) => ({ id: entry.id, name: entry.name || entry.id }));
+  const coordination = stores.coordination((state) => state);
+  const defaultBotId = bots.bots.find((entry) => entry.isDefault)?.id ?? null;
+  const coordinatorId = coordination.coordinatorAgentId ?? defaultBotId;
+  const recentHandoffs = coordination.handoffs
+    .filter((entry) => entry.fromAgentId === botId)
+    .slice(0, 3);
+  const openHandoff = (record: import("../../domain/types.ts").HandoffRecord) => {
+    if (record.runId && record.toAgentId !== botId) {
+      appRouter.navigate("bot", { id: record.toAgentId });
+    }
+  };
+  const handoff = (toAgentId: string, message: string, quote?: string) => {
+    void sendHandoff(connection.request, {
+      toAgentId,
+      message,
+      fromAgentId: botId,
+      ...(quote !== undefined ? { quote } : {}),
+    }).catch((cause: unknown) => {
+      setErrorOverlay(String(cause).slice(0, 200));
+    });
+  };
+  const [errorOverlay, setErrorOverlay] = useState<string | null>(null);
+
   const onRetry = (message: string) => {
     void sendChat(connection.request, {
       sessionKey,
@@ -186,6 +216,18 @@ export function BotPage() {
           <QuestionCard item={openQuestion} />
         </div>
       ) : null}
+      {recentHandoffs.length > 0 ? (
+        <div className="page-bot__handoffs" data-testid="handoff-strip">
+          {recentHandoffs.map((entry) => (
+            <SenderHandoffCard key={entry.id} record={entry} onOpen={openHandoff} />
+          ))}
+        </div>
+      ) : null}
+      {errorOverlay ? (
+        <p className="composer__error" role="alert">
+          {errorOverlay}
+        </p>
+      ) : null}
       {params.session && params.session !== sessionMainKey(botId) ? (
         <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
       ) : null}
@@ -198,6 +240,9 @@ export function BotPage() {
             loading={chatState.loading}
             emptyText={t("bot.empty", { name: bot?.name ?? botId })}
             topicDivided={chatState.topicDivided}
+            handoffTargets={otherBots}
+            coordinatorId={coordinatorId}
+            onHandoff={handoff}
             onLoadEarlier={() => {}}
             retry={retry}
             onRetry={onRetry}
@@ -218,7 +263,9 @@ export function BotPage() {
         running={run.state === "working" || run.state === "waiting"}
         model={bot?.model?.primary}
         thinkingLevel="auto"
+        handoffTargets={otherBots}
         onSend={() => {}}
+        onHandoff={(toAgentId, message) => handoff(toAgentId, message)}
         onNewTopic={() =>
           chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
         }

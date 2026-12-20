@@ -109,21 +109,27 @@ export interface Room {
   name: string;
   memberAgentIds: AgentId[];
   defaultAgentId: AgentId;
+  /** One session per member (spec §8.3), keyed by agent id. */
   sessionKeys: Record<AgentId, string>;
-  createdAt: number;
-  updatedAt: number;
+  createdAtMs: number;
+  updatedAtMs: number;
 }
 
+/** Spec §8.3's handoff record, pinned by the live gateway (R18). */
 export interface HandoffRecord {
   id: string;
   fromAgentId?: AgentId;
   toAgentId: AgentId;
-  toSessionKey: string;
-  toRunId: string;
-  createdAt: number;
-  status: RunState;
-  endedAt?: number;
-  preview: string;
+  message: string;
+  quote?: string;
+  locale?: "en" | "zh-CN";
+  status: "queued" | "running" | "done" | "failed" | "aborted";
+  runId?: string;
+  /** `agent:<toAgentId>:main` — where the handed-off brief landed. */
+  sessionKey?: string;
+  createdAtMs: number;
+  startedAtMs?: number;
+  endedAtMs?: number;
 }
 
 /** One row of `sessions.list` / `sessions.changed` (live capture 2026-12-19; absent when idle). */
