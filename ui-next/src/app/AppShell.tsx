@@ -1,6 +1,7 @@
 import { Bell, Home, Radio, Settings, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { cn } from "../components/cn.ts";
+import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
@@ -90,8 +91,13 @@ export type AppShellProps = { children?: React.ReactNode };
 export function AppShell({ children }: AppShellProps) {
   const layout = useLayout();
   const { t } = useI18n();
-  const current = useRoute().route;
+  const route = useRoute();
+  const current = route.route;
   const compact = layout === "phone";
+  // One delegated listener serves the copy button of every code block, on every page.
+  useEffect(() => installCodeCopyHandler(document), []);
+  // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
+  const scrollLocked = current === "bot" || (current === "room" && route.params.id !== undefined);
   return (
     <div className="app-shell" data-layout={layout}>
       <a href="#main" className="skip-link">
@@ -113,7 +119,13 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </nav>
       )}
-      <main id="main" className="app-main" data-testid="app-main">
+      {/* A conversation page closes the page scroll: its timeline scrolls inside instead. */}
+      <main
+        id="main"
+        className="app-main"
+        data-testid="app-main"
+        data-scroll={scrollLocked ? "lock" : undefined}
+      >
         <header className="app-topbar">
           {compact ? <span className="app-topbar__brand">{t("shell.brand")}</span> : null}
           <ConnectionStatusBadge />

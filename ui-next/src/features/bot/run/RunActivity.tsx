@@ -1,3 +1,15 @@
+import {
+  Brain,
+  Check,
+  ChevronRight,
+  Circle,
+  FileText,
+  Globe,
+  Search,
+  Terminal,
+  X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { appRouter } from "../../../app/router.ts";
 import { formatDuration } from "../../../domain/bot-status.ts";
@@ -19,12 +31,12 @@ import { SpeakButton } from "../timeline/SpeakButton.tsx";
 
 type RunEntry = TimelineEntry & { kind: "activity" };
 
-const CATEGORY_ICONS: Record<string, string> = {
-  files: "📄",
-  commands: "⚙",
-  searches: "🔍",
-  web: "🌐",
-  other: "•",
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  files: FileText,
+  commands: Terminal,
+  searches: Search,
+  web: Globe,
+  other: Circle,
 };
 
 export function RunActivity({
@@ -154,11 +166,12 @@ export function RunActivity({
       <button
         type="button"
         className="activity-block__toggle"
+        aria-expanded={open}
         data-testid="activity-toggle"
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="activity-block__chevron" aria-hidden>
-          {open ? "▾" : "▸"}
+        <span className="activity-block__chevron" aria-hidden="true">
+          <ChevronRight />
         </span>
         <span className="activity-block__summary">
           {summary || t("activity.ran")}
@@ -193,10 +206,12 @@ export function RunActivity({
         <div className="run-thinking">
           <button
             type="button"
+            aria-expanded={thinkingOpen}
             data-testid="run-thinking-toggle"
             onClick={() => setThinkingOpen((value) => !value)}
           >
-            💭 {t("run.thinkingBlock")} · {formatDuration(thinkingMs, t)}
+            <Brain aria-hidden="true" />
+            {t("run.thinkingBlock")} · {formatDuration(thinkingMs, t)}
           </button>
           {thinkingOpen && live.thinkingText ? (
             <pre className="run-thinking__text">{live.thinkingText}</pre>
@@ -225,6 +240,7 @@ export function RunActivity({
               step.toolName === "sessions_spawn"
                 ? (/(?:^|[,\s])agent(?:Id)?[= ]([^\s,]+)/.exec(step.argsSummary ?? "")?.[1] ?? null)
                 : null;
+            const StepIcon = CATEGORY_ICONS[stepCategory(step)] ?? Circle;
             return (
               <div key={step.id} className={`run-step is-${step.status}`} data-testid="run-step">
                 <button
@@ -232,12 +248,19 @@ export function RunActivity({
                   className="run-step__row"
                   onClick={() => setOpenStep(openStep === step.id ? null : step.id)}
                 >
-                  <span className="run-step__icon" aria-hidden>
-                    {CATEGORY_ICONS[stepCategory(step)] ?? "•"}
+                  <span className="run-step__icon" aria-hidden="true">
+                    <StepIcon />
                   </span>
                   <span className="run-step__line">{line}</span>
                   <span className="run-step__meta">
-                    {step.isError ? "✗" : step.status === "done" ? "✓" : "●"} {duration}
+                    {step.isError ? (
+                      <X aria-hidden="true" />
+                    ) : step.status === "done" ? (
+                      <Check aria-hidden="true" />
+                    ) : (
+                      <span className="run-step__live" aria-hidden="true" />
+                    )}
+                    {duration}
                   </span>
                 </button>
                 {spawnRefused ? (
@@ -286,21 +309,24 @@ export function RunActivity({
           })}
           {run.children.map((childId) => (
             <div key={childId} className="run-child" data-testid="run-child">
-              ▸ {t("run.subagent")} · {childId}
+              <ChevronRight aria-hidden="true" />
+              {t("run.subagent")} · {childId}
             </div>
           ))}
         </div>
       ) : null}
 
       {entry.final ? (
-        <>
+        <div className="activity-block__final">
           <div
             className="bubble bubble--assistant"
             data-testid="activity-final"
             dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(entry.final) }}
           />
-          <SpeakButton text={entry.final} />
-        </>
+          <div className="bubble__footer">
+            <SpeakButton text={entry.final} />
+          </div>
+        </div>
       ) : null}
     </div>
   );

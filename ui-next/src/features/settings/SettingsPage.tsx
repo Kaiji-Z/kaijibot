@@ -282,6 +282,43 @@ export function SettingsPage() {
             groupLabel={t("settings.modeLabel")}
           />
         </div>
+        <div className="settings-row">
+          <span className="settings-row__label">{t("settings.textSize")}</span>
+          {/* A− / A+: the page's base size, in three steps. */}
+          <div className="stepper" role="group" aria-label={t("settings.textSize")}>
+            <button
+              type="button"
+              className="stepper__button"
+              aria-label={t("settings.textSizeSmaller")}
+              disabled={settings.textSize === "small"}
+              data-testid="settings-text-smaller"
+              onClick={() =>
+                browserSettingsStore
+                  .getState()
+                  .setTextSize(settings.textSize === "large" ? "medium" : "small")
+              }
+            >
+              A−
+            </button>
+            <span className="stepper__value" aria-live="polite" data-testid="settings-text-value">
+              {t(`settings.textSizeStep.${settings.textSize}`)}
+            </span>
+            <button
+              type="button"
+              className="stepper__button"
+              aria-label={t("settings.textSizeLarger")}
+              disabled={settings.textSize === "large"}
+              data-testid="settings-text-larger"
+              onClick={() =>
+                browserSettingsStore
+                  .getState()
+                  .setTextSize(settings.textSize === "small" ? "medium" : "large")
+              }
+            >
+              A+
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="settings-section" data-testid="settings-notifications">

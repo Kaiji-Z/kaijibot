@@ -1,3 +1,4 @@
+import { Bell, Bot as BotIcon, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { appRouter } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -68,6 +69,14 @@ export function deriveBotEntries(
 
 function clockTime(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/* The row's preview can be a whole reply. The card shows two lines of it, so the DOM keeps a
+   bounded head of the text — for the accessibility tree and for every re-render of the list. */
+const PREVIEW_MAX_CHARS = 160;
+
+function previewLine(text: string): string {
+  return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS)}…` : text;
 }
 
 export function HomePage() {
@@ -214,6 +223,9 @@ export function HomePage() {
         )
       ) : entries.length === 0 ? (
         <div className="page-home__empty">
+          <span className="page-home__empty-icon" aria-hidden>
+            <BotIcon size={26} />
+          </span>
           <p>{t("home.empty")}</p>
           <p className="page-home__empty-hint">{t("home.emptyHint")}</p>
         </div>
@@ -270,7 +282,8 @@ export function HomePage() {
               </button>
               <button
                 type="button"
-                className="btn btn--danger"
+                className="btn btn-push"
+                data-variant="danger"
                 disabled={stopping}
                 data-testid="confirm-stop"
                 onClick={() => void confirmStop()}
@@ -325,7 +338,7 @@ function BotCard({
         </span>
         <span className="bot-card__body">
           <span className="bot-card__name">
-            {bot.name}
+            <span className="bot-card__name-text">{bot.name}</span>
             {isCoordinator ? (
               <span className="bot-card__coordinator" data-testid="coordinator-mark">
                 {t("home.coordinatorMark")}
@@ -343,7 +356,7 @@ function BotCard({
           </span>
           <span className="bot-card__step" data-testid="step-line">
             {status.state === "idle" && status.lastPreview
-              ? status.lastPreview
+              ? previewLine(status.lastPreview)
               : stepLineText(status.stepText, t)}
           </span>
         </span>
@@ -379,12 +392,15 @@ export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
     <div className="home-strip home-strip--needs-you">
       <a className="home-strip__line" href={`${appRouter.location.dir}inbox`}>
         <span className="home-strip__icon" aria-hidden>
-          ▲
+          <Bell size={16} />
         </span>
         <span data-testid="home-needs-you-count">
           {t("home.needsYouStrip", { count: String(open.length) })}
         </span>
-        <span className="home-strip__action">{t("home.view")}</span>
+        <span className="home-strip__action">
+          {t("home.view")}
+          <ChevronRight size={14} aria-hidden />
+        </span>
       </a>
       {first ? <AttentionCard item={first} /> : null}
     </div>

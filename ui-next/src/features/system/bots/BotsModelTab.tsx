@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useI18n } from "../../../i18n/index.ts";
@@ -220,7 +221,8 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
             </select>
             <button
               type="button"
-              className="btn"
+              className="btn btn--icon"
+              aria-label={t("ops.remove")}
               data-testid={`bots-fallback-remove-${index}`}
               onClick={() => {
                 setDraft({
@@ -230,7 +232,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
                 setDirty(true);
               }}
             >
-              ×
+              <X size={15} aria-hidden />
             </button>
           </div>
         ))}

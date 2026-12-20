@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
@@ -281,7 +282,7 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
             aria-label={t("wizard.close")}
             onClick={onClose}
           >
-            ×
+            <X size={18} aria-hidden />
           </button>
         </header>
 

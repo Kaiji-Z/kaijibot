@@ -137,6 +137,63 @@ describe("Composer", () => {
     });
   });
 
+  it("Enter sends from a keyboard; Shift+Enter keeps the line; a phone keyboard keeps Enter as a break", async () => {
+    // jsdom has no matchMedia: answer like a mouse-and-keyboard pointer for the first half.
+    const fine = (query: string): MediaQueryList =>
+      ({ matches: query === "(pointer: fine)", media: query }) as MediaQueryList;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: fine,
+    });
+    try {
+      await boot(false);
+      const input = screen.getByTestId("composer-input");
+      fireEvent.change(input, { target: { value: "第一行" } });
+      fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+      await act(async () => {});
+      expect(lastFrame("chat.send")).toBeUndefined();
+      fireEvent.keyDown(input, { key: "Enter" });
+      await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());
+      expect(lastFrame("chat.send")!.params!.message).toBe("第一行");
+      // The icon-only send button still carries the mode's word as its name.
+      expect(screen.getByTestId("composer-send").getAttribute("aria-label")).toBe("发送");
+      expect(screen.getByTestId("composer-send").textContent).toBe("发送");
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: undefined,
+      });
+    }
+  });
+
+  it("on a phone keyboard Enter is a line break, and the button sends", async () => {
+    const coarse = (query: string): MediaQueryList =>
+      ({ matches: false, media: query }) as MediaQueryList;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: coarse,
+    });
+    try {
+      await boot(false);
+      const input = screen.getByTestId("composer-input");
+      fireEvent.change(input, { target: { value: "第一行" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      await act(async () => {});
+      expect(lastFrame("chat.send")).toBeUndefined();
+      await typeAndSubmit("第一行\n第二行");
+      expect(lastFrame("chat.send")!.params!.message).toBe("第一行\n第二行");
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: undefined,
+      });
+    }
+  });
+
   it("/new runs sessions.reset with reason new; the text box clears", async () => {
     await boot(false);
     await typeAndSubmit("/new");

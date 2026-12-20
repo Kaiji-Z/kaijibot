@@ -1,3 +1,4 @@
+import { CircleCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -71,6 +72,9 @@ export function InboxPage() {
       ) : null}
       {open.length === 0 && done.length === 0 ? (
         <p className="page-inbox__empty" data-testid="inbox-empty">
+          <span className="page-inbox__empty-icon" aria-hidden>
+            <CircleCheck size={26} />
+          </span>
           {t("inbox.empty")}
         </p>
       ) : (

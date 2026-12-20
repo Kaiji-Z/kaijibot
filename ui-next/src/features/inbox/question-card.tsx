@@ -85,7 +85,7 @@ export function QuestionCard({
         />
         <button
           type="button"
-          className="btn"
+          className="btn btn--primary"
           data-testid="question-send"
           disabled={busy || !freeText.trim()}
           onClick={() => freeText.trim() && send(freeText.trim())}

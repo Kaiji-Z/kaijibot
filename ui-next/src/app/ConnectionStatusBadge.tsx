@@ -12,10 +12,7 @@ export function ConnectionStatusBadge() {
   const canRetry = connection.status === "reconnecting" || connection.status === "auth-failed";
 
   return (
-    <header
-      className="flex items-center gap-3 border-b border-border px-4 py-2 text-sm"
-      data-connection-status={connection.status}
-    >
+    <header className="connection-status" data-connection-status={connection.status}>
       <span data-testid="connection-label">{label}</span>
       {connection.status === "connected" && connection.serverVersion ? (
         <span data-testid="connection-version" className="opacity-70">

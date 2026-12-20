@@ -1,3 +1,4 @@
+import { ArrowDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
@@ -10,12 +11,27 @@ import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.
 import { RunActivity } from "../run/RunActivity.tsx";
 import { SpeakButton } from "./SpeakButton.tsx";
 
-// The conversation timeline (spec 5.6): history rows as markdown bubbles, the streamed reply in
-// a live bubble, 「加载更早」 on top when more history exists, and follow-the-bottom scrolling
-// that never fights the user's scroll-up. §5.11's performance rule: the streamed reply's deltas
-// land in THIS component's local buffer (bus subscription) and flush once per animation frame —
-// they never pass through the global chat store. §7.4: each bubble has a handoff menu
+// The conversation timeline (spec 5.6): history rows as flat markdown replies, the streamed
+// reply in a live bubble with a caret, 「加载更早」 on top when more history exists, and a
+// scroll container of its own that follows the bottom and never fights the user's scroll-up (a
+// 回到底部 button appears once they leave it). §5.11's performance rule: the streamed reply's
+// deltas land in THIS component's local buffer (bus subscription) and flush once per animation
+// frame — they never pass through the global chat store. §7.4: each bubble has a handoff menu
 // (转交给… / 交给总管) that hands that message's text to another bot.
+
+/** How far from the bottom the user may be and still be followed. */
+const FOLLOW_GAP_PX = 80;
+
+/** The keys that scroll the conversation when focus is inside it. */
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
 
 export function Timeline({
   entries,
@@ -24,6 +40,7 @@ export function Timeline({
   loading,
   emptyText,
   topicDivided,
+  pending = false,
   handoffTargets,
   coordinatorId,
   onHandoff,
@@ -37,6 +54,8 @@ export function Timeline({
   loading: boolean;
   emptyText: string;
   topicDivided: boolean;
+  /** The bot is working on a reply that has no text yet: show that it is thinking. */
+  pending?: boolean;
   /** The OTHER bots, for the per-message handoff menu (§7.4). */
   handoffTargets?: HandoffTarget[];
   /** The 总管's agent id (coordination.get's orchestratorAgentId or the default bot). */
@@ -48,8 +67,10 @@ export function Timeline({
   onRetry?: (message: string) => void;
 }) {
   const { t } = useI18n();
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const followRef = useRef(true);
+  /** True while the user is away from the bottom; the jump button shows then. */
+  const [away, setAway] = useState(false);
 
   // The streamed reply, buffered locally (see the header comment).
   const [streamText, setStreamText] = useState("");
@@ -98,74 +119,170 @@ export function Timeline({
     };
   }, [sessionKey]);
 
-  // Follow the bottom while the user is near it; leave them alone once they scroll up.
-  useEffect(() => {
-    const container = bottomRef.current?.parentElement;
-    if (!container) {
+  // Follow the bottom unless the USER scrolled away. A scroll event alone is not the user: when
+  // a run starts, the step bar and the composer's mode row appear and shrink the viewport, which
+  // opens a gap without anyone touching the wheel. Only a wheel, a touch, the scrollbar or a
+  // scrolling key hands the position to the user; reaching the bottom takes it back.
+  const userHoldsScroll = useRef(false);
+
+  const measure = () => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
       return;
     }
-    const onScroll = () => {
-      const gap = container.scrollHeight - container.scrollTop - container.clientHeight;
-      followRef.current = gap < 80;
-    };
-    container.addEventListener("scroll", onScroll, { passive: true });
-    return () => container.removeEventListener("scroll", onScroll);
-  }, []);
+    const gap = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+    const nearBottom = gap < FOLLOW_GAP_PX;
+    if (nearBottom) {
+      userHoldsScroll.current = false;
+    }
+    followRef.current = nearBottom || !userHoldsScroll.current;
+    setAway(!followRef.current);
+  };
+
+  const handScrollToUser = () => {
+    userHoldsScroll.current = true;
+  };
+
+  // Another conversation starts at its latest turn, whatever the previous one's scroll was.
+  useEffect(() => {
+    userHoldsScroll.current = false;
+    followRef.current = true;
+    setAway(false);
+  }, [sessionKey]);
 
   useEffect(() => {
-    const container = bottomRef.current?.parentElement;
-    if (container && followRef.current) {
-      container.scrollTop = container.scrollHeight;
+    const viewport = viewportRef.current;
+    if (viewport && followRef.current) {
+      // Instant, never smooth: a smooth scroll per frame would lag behind the streaming text.
+      viewport.scrollTop = viewport.scrollHeight;
     }
-  }, [entries, streamText]);
+  }, [sessionKey, entries, streamText, pending]);
+
+  // The viewport itself changes size (the step bar, the mode row, the phone keyboard): a
+  // resize fires no scroll event, so stay pinned from here.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || typeof ResizeObserver !== "function") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (followRef.current) {
+        viewport.scrollTop = viewport.scrollHeight;
+      }
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+
+  const jumpToLatest = () => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      return;
+    }
+    userHoldsScroll.current = false;
+    followRef.current = true;
+    setAway(false);
+    viewport.scrollTop = viewport.scrollHeight;
+  };
 
   return (
-    <div className="timeline" data-testid="timeline">
-      {topicDivided ? (
-        <div className="timeline__divider" data-testid="topic-divider">
-          <span>{t("action.newTopic")}</span>
+    <>
+      <div
+        className="timeline-viewport"
+        ref={viewportRef}
+        onScroll={measure}
+        onWheel={handScrollToUser}
+        onTouchMove={handScrollToUser}
+        onPointerDown={(event) => {
+          // A press on the viewport itself is its scrollbar; the content is its descendants.
+          if (event.target === event.currentTarget) {
+            handScrollToUser();
+          }
+        }}
+        onKeyDown={(event) => {
+          if (SCROLL_KEYS.has(event.key)) {
+            handScrollToUser();
+          }
+        }}
+        data-testid="timeline-viewport"
+      >
+        <div className="timeline" data-testid="timeline">
+          {topicDivided ? (
+            <div className="timeline__divider" data-testid="topic-divider">
+              <span>{t("action.newTopic")}</span>
+            </div>
+          ) : null}
+          {hasMore ? (
+            <div className="timeline__earlier">
+              <button type="button" className="btn" disabled={loading} onClick={onLoadEarlier}>
+                {t("timeline.loadEarlier")}
+              </button>
+            </div>
+          ) : null}
+          {entries.length === 0 && !streamText && !pending ? (
+            <p className="timeline__empty">{emptyText}</p>
+          ) : null}
+          {entries.map((entry, index) =>
+            entry.kind === "message" ? (
+              // The brief lands in B's session as the user turn (spec §7.3 step 3), so the
+              // receiver card replaces the marker message regardless of its role.
+              isHandoffTimelineMessage(entry.text) ? (
+                <ReceiverHandoffCard
+                  key={entry.messageId ?? `${entry.at}-${index}`}
+                  text={entry.text}
+                />
+              ) : (
+                <MessageBubble
+                  key={entry.messageId ?? `${entry.at}-${index}`}
+                  entry={entry}
+                  handoffTargets={handoffTargets ?? []}
+                  coordinatorId={coordinatorId}
+                  onHandoff={onHandoff ?? (() => {})}
+                />
+              )
+            ) : (
+              <RunActivity key={entry.runId} entry={entry} retry={retry} onRetry={onRetry} />
+            ),
+          )}
+          {streamText ? (
+            <div
+              className="bubble bubble--assistant bubble--streaming"
+              data-testid="streaming-bubble"
+            >
+              <div
+                className="bubble__markdown"
+                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(streamText) }}
+              />
+            </div>
+          ) : null}
+          {pending && !streamText ? (
+            <div
+              className="timeline__typing"
+              role="status"
+              aria-label={t("timeline.thinking")}
+              data-testid="timeline-typing"
+            >
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+            </div>
+          ) : null}
+          <div className="timeline__bottom" aria-hidden="true" />
         </div>
+      </div>
+      {away ? (
+        <button
+          type="button"
+          className="timeline__jump"
+          aria-label={t("timeline.scrollToBottom")}
+          data-testid="scroll-to-bottom"
+          onClick={jumpToLatest}
+        >
+          <ArrowDown aria-hidden="true" />
+          <span className="timeline__jump-dot" aria-hidden="true" />
+        </button>
       ) : null}
-      {hasMore ? (
-        <div className="timeline__earlier">
-          <button type="button" className="btn" disabled={loading} onClick={onLoadEarlier}>
-            {t("timeline.loadEarlier")}
-          </button>
-        </div>
-      ) : null}
-      {entries.length === 0 && !streamText ? <p className="timeline__empty">{emptyText}</p> : null}
-      {entries.map((entry, index) =>
-        entry.kind === "message" ? (
-          // The brief lands in B's session as the user turn (spec §7.3 step 3), so the
-          // receiver card replaces the marker message regardless of its role.
-          isHandoffTimelineMessage(entry.text) ? (
-            <ReceiverHandoffCard
-              key={entry.messageId ?? `${entry.at}-${index}`}
-              text={entry.text}
-            />
-          ) : (
-            <MessageBubble
-              key={entry.messageId ?? `${entry.at}-${index}`}
-              entry={entry}
-              handoffTargets={handoffTargets ?? []}
-              coordinatorId={coordinatorId}
-              onHandoff={onHandoff ?? (() => {})}
-            />
-          )
-        ) : (
-          <RunActivity key={entry.runId} entry={entry} retry={retry} onRetry={onRetry} />
-        ),
-      )}
-      {streamText ? (
-        <div className="bubble bubble--assistant bubble--streaming" data-testid="streaming-bubble">
-          <div
-            className="bubble__markdown"
-            dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(streamText) }}
-          />
-        </div>
-      ) : null}
-      <div ref={bottomRef} aria-hidden className="timeline__bottom" />
-    </div>
+    </>
   );
 }
 
@@ -187,6 +304,9 @@ function MessageBubble({
   const coordinator = coordinatorId
     ? handoffTargets.find((target) => target.id === coordinatorId)
     : undefined;
+  // What a reply offers once it is on the page: read it aloud, hand it to another bot.
+  const canSpeak = entry.role === "assistant" && !failed && Boolean(entry.text);
+  const canHandoff = entry.role === "assistant" && handoffTargets.length > 0 && Boolean(entry.text);
   return (
     <div
       className={`bubble bubble--${entry.role}${failed ? " bubble--failed" : ""}`}
@@ -197,55 +317,61 @@ function MessageBubble({
         className="bubble__markdown"
         dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(text) }}
       />
-      {entry.role === "assistant" && !failed && entry.text ? (
-        <SpeakButton text={entry.text} />
-      ) : null}
-      {entry.role === "assistant" && handoffTargets.length > 0 && entry.text ? (
-        <span className="bubble__actions">
-          <button
-            type="button"
-            className="bubble__menu-toggle"
-            aria-label={t("handoff.menuLabel")}
-            aria-expanded={menuOpen}
-            data-testid="bubble-handoff-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            ⋯
-          </button>
-          {menuOpen ? (
-            <span className="bubble__menu" role="menu" data-testid="bubble-handoff-menu">
-              {coordinator ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="handoff-menu-coordinator"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onHandoff(coordinator.id, t("handoff.forMessage"), entry.text.slice(0, 4000));
-                  }}
-                >
-                  {t("handoff.menuCoordinator")}
-                </button>
+      {canSpeak || canHandoff ? (
+        <div className="bubble__footer">
+          {canSpeak ? <SpeakButton text={entry.text} /> : null}
+          {canHandoff ? (
+            <span className="bubble__actions">
+              <button
+                type="button"
+                className="bubble__menu-toggle touch-hit"
+                aria-label={t("handoff.menuLabel")}
+                aria-expanded={menuOpen}
+                data-testid="bubble-handoff-toggle"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </button>
+              {menuOpen ? (
+                <span className="bubble__menu" role="menu" data-testid="bubble-handoff-menu">
+                  {coordinator ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="handoff-menu-coordinator"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onHandoff(
+                          coordinator.id,
+                          t("handoff.forMessage"),
+                          entry.text.slice(0, 4000),
+                        );
+                      }}
+                    >
+                      {t("handoff.menuCoordinator")}
+                    </button>
+                  ) : null}
+                  {handoffTargets
+                    .filter((target) => target.id !== coordinatorId)
+                    .map((target) => (
+                      <button
+                        key={target.id}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`handoff-menu-${target.id}`}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onHandoff(target.id, t("handoff.forMessage"), entry.text.slice(0, 4000));
+                        }}
+                      >
+                        {t("handoff.menuHandoff", { name: target.name })}
+                      </button>
+                    ))}
+                </span>
               ) : null}
-              {handoffTargets
-                .filter((target) => target.id !== coordinatorId)
-                .map((target) => (
-                  <button
-                    key={target.id}
-                    type="button"
-                    role="menuitem"
-                    data-testid={`handoff-menu-${target.id}`}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onHandoff(target.id, t("handoff.forMessage"), entry.text.slice(0, 4000));
-                    }}
-                  >
-                    {t("handoff.menuHandoff", { name: target.name })}
-                  </button>
-                ))}
             </span>
           ) : null}
-        </span>
+        </div>
       ) : null}
     </div>
   );

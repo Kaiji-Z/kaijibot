@@ -22,6 +22,22 @@ const SETTINGS_KEY_PREFIX = "kaijibot.control.settings.v1:";
 /** Whatever a stored settings object holds; only `theme` and `themeMode` are read here. */
 export type PersistedSettings = Record<string, unknown>;
 
+/** The page's base text size. Every type tier is in rem, so it moves the whole app. */
+export type TextSize = "small" | "medium" | "large";
+
+const TEXT_SIZES: ReadonlySet<string> = new Set(["small", "medium", "large"]);
+
+export function parseTextSize(raw: unknown): TextSize {
+  return typeof raw === "string" && TEXT_SIZES.has(raw) ? (raw as TextSize) : "medium";
+}
+
+const TEXT_SIZE_PX: Record<TextSize, number> = { small: 16, medium: 17, large: 18 };
+
+/** Puts the text size on the page: the root's font size, which the rem scale follows. */
+export function applyTextSizeToDocument(root: HTMLElement, size: TextSize): void {
+  root.style.setProperty("--text-base", `${TEXT_SIZE_PX[size]}px`);
+}
+
 export type SettingsPatch = {
   theme?: ThemeName;
   themeMode?: ThemeMode;
@@ -29,6 +45,7 @@ export type SettingsPatch = {
   notifyEnabled?: boolean;
   notifyMustHandle?: boolean;
   notifyReminders?: boolean;
+  textSize?: TextSize;
 };
 
 type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
@@ -100,11 +117,13 @@ export type SettingsState = {
   notifyEnabled: boolean;
   notifyMustHandle: boolean;
   notifyReminders: boolean;
+  textSize: TextSize;
   setTheme: (theme: ThemeName) => void;
   setThemeMode: (mode: ThemeMode) => void;
   setNotifyEnabled: (value: boolean) => void;
   setNotifyMustHandle: (value: boolean) => void;
   setNotifyReminders: (value: boolean) => void;
+  setTextSize: (size: TextSize) => void;
 };
 
 export type SettingsStoreDeps = {
@@ -112,6 +131,8 @@ export type SettingsStoreDeps = {
   write: (patch: SettingsPatch) => void;
   /** Called with the starting theme once and after every change. */
   apply?: (theme: ThemeName, mode: ThemeMode) => void;
+  /** Called with the starting text size once and after every change. */
+  applyTextSize?: (size: TextSize) => void;
 };
 
 /** Booleans persist loosely (old app fields share the object); anything else is the default. */
@@ -129,6 +150,7 @@ export function createSettingsStore(
     notifyEnabled: parseBoolSetting(stored.notifyEnabled, true),
     notifyMustHandle: parseBoolSetting(stored.notifyMustHandle, true),
     notifyReminders: parseBoolSetting(stored.notifyReminders, true),
+    textSize: parseTextSize(stored.textSize),
     setTheme: (theme) => {
       set({ theme });
       sync();
@@ -149,6 +171,12 @@ export function createSettingsStore(
       set({ notifyReminders });
       sync();
     },
+    // Its own write: the text size is this app's field, not one the old app shares.
+    setTextSize: (textSize) => {
+      set({ textSize });
+      deps.write({ textSize });
+      deps.applyTextSize?.(textSize);
+    },
   }));
   const sync = () => {
     const state = store.getState();
@@ -161,8 +189,9 @@ export function createSettingsStore(
     });
     deps.apply?.(state.theme, state.themeMode);
   };
-  const { theme, themeMode } = store.getState();
+  const { theme, themeMode, textSize } = store.getState();
   deps.apply?.(theme, themeMode);
+  deps.applyTextSize?.(textSize);
   return store;
 }
 
@@ -176,6 +205,7 @@ const browserSettingsDeps: SettingsStoreDeps = {
   read: () => readPersistedSettings(getSafeLocalStorage(), settingsScope()),
   write: (patch) => writePersistedSettings(getSafeLocalStorage(), settingsScope(), patch),
   apply: (theme, themeMode) => applyThemeToDocument(document.documentElement, theme, themeMode),
+  applyTextSize: (size) => applyTextSizeToDocument(document.documentElement, size),
 };
 
 export const browserSettingsStore = createSettingsStore(browserSettingsDeps);

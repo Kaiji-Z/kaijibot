@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, appRouter } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -190,48 +191,51 @@ export function BotPage() {
 
   return (
     <section className="page page-bot" data-route="bot">
-      <header className="page-bot__header">
-        <span className="page-bot__name">{bot?.name ?? botId}</span>
-        <span className="page-bot__status">{t(`bot.state.${run.state}`)}</span>
-        <button
-          type="button"
-          className="page-bot__info-toggle"
-          aria-label={t("info.toggle")}
-          data-testid="info-toggle"
-          onClick={() => setInfoOpen((value) => !value)}
-        >
-          ⓘ
-        </button>
-      </header>
-      {barMode ? (
-        <CurrentStepBar
-          run={activeRun ?? { runId: "", sessionKey, state: "running", steps: [], children: [] }}
-          mode={barMode}
-          waitingKind={openQuestion ? "question" : undefined}
-          onStop={onStop}
-        />
-      ) : null}
-      {openQuestion ? (
-        <div className="page-bot__question">
-          <QuestionCard item={openQuestion} />
-        </div>
-      ) : null}
-      {recentHandoffs.length > 0 ? (
-        <div className="page-bot__handoffs" data-testid="handoff-strip">
-          {recentHandoffs.map((entry) => (
-            <SenderHandoffCard key={entry.id} record={entry} onOpen={openHandoff} />
-          ))}
-        </div>
-      ) : null}
-      {errorOverlay ? (
-        <p className="composer__error" role="alert">
-          {errorOverlay}
-        </p>
-      ) : null}
-      {params.session && params.session !== sessionMainKey(botId) ? (
-        <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
-      ) : null}
-      <div className="page-bot__main">
+      {/* The reading column (header, timeline, composer); the info panel is its second column. */}
+      <div className="page-bot__column">
+        <header className="page-bot__header">
+          <span className="page-bot__name">{bot?.name ?? botId}</span>
+          <span className="page-bot__status" data-state={run.state}>
+            {t(`bot.state.${run.state}`)}
+          </span>
+          <button
+            type="button"
+            className="page-bot__info-toggle touch-hit"
+            aria-label={t("info.toggle")}
+            data-testid="info-toggle"
+            onClick={() => setInfoOpen((value) => !value)}
+          >
+            <Info aria-hidden="true" />
+          </button>
+        </header>
+        {barMode ? (
+          <CurrentStepBar
+            run={activeRun ?? { runId: "", sessionKey, state: "running", steps: [], children: [] }}
+            mode={barMode}
+            waitingKind={openQuestion ? "question" : undefined}
+            onStop={onStop}
+          />
+        ) : null}
+        {openQuestion ? (
+          <div className="page-bot__question">
+            <QuestionCard item={openQuestion} />
+          </div>
+        ) : null}
+        {recentHandoffs.length > 0 ? (
+          <div className="page-bot__handoffs" data-testid="handoff-strip">
+            {recentHandoffs.map((entry) => (
+              <SenderHandoffCard key={entry.id} record={entry} onOpen={openHandoff} />
+            ))}
+          </div>
+        ) : null}
+        {errorOverlay ? (
+          <p className="composer__error" role="alert">
+            {errorOverlay}
+          </p>
+        ) : null}
+        {params.session && params.session !== sessionMainKey(botId) ? (
+          <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
+        ) : null}
         <div className="page-bot__timeline">
           <Timeline
             entries={entries}
@@ -240,6 +244,7 @@ export function BotPage() {
             loading={chatState.loading}
             emptyText={t("bot.empty", { name: bot?.name ?? botId })}
             topicDivided={chatState.topicDivided}
+            pending={run.state === "working"}
             handoffTargets={otherBots}
             coordinatorId={coordinatorId}
             onHandoff={handoff}
@@ -248,28 +253,28 @@ export function BotPage() {
             onRetry={onRetry}
           />
         </div>
-        <aside className={`page-bot__info${infoOpen ? " is-open" : ""}`} data-testid="info-aside">
-          <InfoPanel
-            botId={botId}
-            sessionKey={sessionKey}
-            bot={bot ? { id: bot.id, name: bot.name, model: bot.model?.primary } : undefined}
-            runs={runsFor(chatState.sessionKey, bots.runs)}
-          />
-        </aside>
+        <Composer
+          sessionKey={sessionKey}
+          botName={bot?.name ?? botId}
+          running={run.state === "working" || run.state === "waiting"}
+          model={bot?.model?.primary}
+          thinkingLevel="auto"
+          handoffTargets={otherBots}
+          onSend={() => {}}
+          onHandoff={(toAgentId, message) => handoff(toAgentId, message)}
+          onNewTopic={() =>
+            chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
+          }
+        />
       </div>
-      <Composer
-        sessionKey={sessionKey}
-        botName={bot?.name ?? botId}
-        running={run.state === "working" || run.state === "waiting"}
-        model={bot?.model?.primary}
-        thinkingLevel="auto"
-        handoffTargets={otherBots}
-        onSend={() => {}}
-        onHandoff={(toAgentId, message) => handoff(toAgentId, message)}
-        onNewTopic={() =>
-          chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
-        }
-      />
+      <aside className={`page-bot__info${infoOpen ? " is-open" : ""}`} data-testid="info-aside">
+        <InfoPanel
+          botId={botId}
+          sessionKey={sessionKey}
+          bot={bot ? { id: bot.id, name: bot.name, model: bot.model?.primary } : undefined}
+          runs={runsFor(chatState.sessionKey, bots.runs)}
+        />
+      </aside>
     </section>
   );
 }

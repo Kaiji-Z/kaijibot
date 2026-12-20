@@ -2,7 +2,10 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "./cn.ts";
 
 // The one button of the app (spec 5.3: radii and colors from the theme variables). An icon-only
-// button has to name itself with `aria-label`.
+// button has to name itself with `aria-label`. Only the primary action gets the push-down depth
+// of the design foundation (`btn-push` in styles/design.css); the flat variants take their look
+// from `button[data-variant]` there (secondary = the quiet button, ghost = a text button,
+// danger = the quiet button in red), so only the filled variants name Tailwind colors here.
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md";
@@ -17,8 +20,8 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-foreground hover:bg-accent-hover",
-  secondary: "border border-border bg-elevated text-text hover:bg-hover",
-  ghost: "text-text hover:bg-hover",
+  secondary: "",
+  ghost: "",
   danger: "bg-danger text-danger-foreground",
 };
 
@@ -32,6 +35,8 @@ const ICON_WIDTHS: Record<ButtonSize, string> = {
   sm: "w-7 px-0",
 };
 
+const PUSH_VARIANTS: ReadonlySet<ButtonVariant> = new Set(["primary"]);
+
 export function Button({
   variant = "secondary",
   size = "md",
@@ -44,6 +49,8 @@ export function Button({
   return (
     <button
       type={type}
+      data-variant={variant}
+      data-size={size}
       className={cn(
         "inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -51,6 +58,7 @@ export function Button({
         VARIANTS[variant],
         SIZES[size],
         icon && ICON_WIDTHS[size],
+        PUSH_VARIANTS.has(variant) && "btn-push",
         className,
       )}
       {...rest}

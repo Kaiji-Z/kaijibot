@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
@@ -176,10 +177,11 @@ function SchemaNodeView({
             <Button
               size="sm"
               variant="danger"
+              aria-label={t("ops.remove")}
               data-testid={`cfg-remove-${keyPath}-${index}`}
               onClick={() => onRemove([...path, index])}
             >
-              ×
+              <X size={14} aria-hidden />
             </Button>
           </div>
         ))}
@@ -341,8 +343,13 @@ function DynamicMapEditor({
             onPatch={onPatch}
             onRemove={onRemove}
           />
-          <Button size="sm" variant="danger" onClick={() => onRemove([...path, key])}>
-            ×
+          <Button
+            size="sm"
+            variant="danger"
+            aria-label={t("ops.remove")}
+            onClick={() => onRemove([...path, key])}
+          >
+            <X size={14} aria-hidden />
           </Button>
         </div>
       ))}

@@ -163,6 +163,38 @@ describe("createSettingsStore", () => {
     browserSettingsStore.getState().setTheme("ink-jade");
     browserSettingsStore.getState().setThemeMode("system");
   });
+
+  it("the text size is written on its own and applied once at start and on every change", () => {
+    const written: unknown[] = [];
+    const applied: string[] = [];
+    const store = createSettingsStore({
+      read: () => ({ textSize: "large", theme: "ink-jade" }),
+      write: (patch) => written.push(patch),
+      applyTextSize: (size) => applied.push(size),
+    });
+    expect(store.getState().textSize).toBe("large");
+    expect(applied).toEqual(["large"]);
+    store.getState().setTextSize("small");
+    expect(store.getState().textSize).toBe("small");
+    // Its own write: the patch the old app shares stays untouched.
+    expect(written).toEqual([{ textSize: "small" }]);
+    expect(applied).toEqual(["large", "small"]);
+    // Anything else is the default.
+    expect(
+      createSettingsStore({ read: () => ({ textSize: "huge" }), write: () => {} }).getState()
+        .textSize,
+    ).toBe("medium");
+  });
+
+  it("the browser store puts the text size on <html> as the root font size", () => {
+    browserSettingsStore.getState().setTextSize("large");
+    expect(root.style.getPropertyValue("--text-base")).toBe("18px");
+    browserSettingsStore.getState().setTextSize("medium");
+    expect(root.style.getPropertyValue("--text-base")).toBe("17px");
+    expect(JSON.parse(local.storage.getItem(SETTINGS_KEY) ?? "{}")).toMatchObject({
+      textSize: "medium",
+    });
+  });
 });
 
 describe("applyThemeToDocument", () => {

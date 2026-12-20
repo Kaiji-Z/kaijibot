@@ -1,0 +1,634 @@
+/* ── Design foundation ─────────────────────────────────────────────────────────────────
+   The colors are the Control UI themes' own variables (styles/themes.css, the old UI's blocks
+   verbatim). This layer adds what a theme block does not carry: the surface and ink tiers, the
+   six-tier type scale, motion, elevation, the push-down primary button, and the prose rules for
+   what a bot says. The page rules in index.css specialize on top of it. */
+
+:root {
+  /* Surfaces: one perceptible step between tiers. Depth replaces most 1 px borders. */
+  --surface-0: var(--bg);
+  --surface-1: var(--panel);
+  --surface-2: var(--bg-elevated);
+  --surface-3: var(--bg-hover);
+
+  /* Ink. */
+  --ink: var(--text);
+  --ink-strong: var(--text-strong);
+  --ink-muted: var(--muted-strong);
+  --ink-faint: var(--muted);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+
+  /* The accent as text, and the ink on an accent fill. Every light theme variant puts near-white
+     ink on a pale accent (about 2:1), so in light mode the accent used as text drops in lightness
+     and a dark ink sits on the fill. The palette itself is untouched. */
+  --accent-text: var(--accent);
+  --on-accent: var(--accent-foreground);
+  --accent-edge: color-mix(in oklab, var(--accent) 66%, #000);
+  --danger-edge: color-mix(in oklab, var(--danger) 66%, #000);
+
+  /* The semantic colors as text on their own tint: a state pill, an outcome, a card's edge. */
+  --ok-text: var(--ok);
+  --warn-text: var(--warn);
+  --danger-text: var(--danger);
+  --info-text: var(--info);
+  --note-text: var(--accent-2);
+
+  /* The ink tint of a quiet control: a chip, a user bubble, a hover. */
+  --ink-wash: color-mix(in oklab, var(--ink) 7%, transparent);
+
+  /* Motion: state changes only. */
+  --motion-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+
+  /* Elevation. Never a strong border and a big shadow together. */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
+  --shadow-elevated: 0 4px 16px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.2), 0 2px 8px rgb(0 0 0 / 0.1);
+
+  /* Type scale: six tiers in rem, so the page's base size moves the whole app. */
+  --text-caption: 0.75rem;
+  --text-label: 0.825rem;
+  --text-body: 0.875rem;
+  --text-lead: 1rem;
+  --text-title: 1.125rem;
+  --text-hero: 1.5rem;
+
+  /* Shell measures and the chat's reading column. */
+  --tabbar-height: 60px;
+  --reading-width: 760px;
+
+  /* The primary button's edge; 0 flattens every push-down button at once. */
+  --btn-edge-size: 3px;
+}
+
+:root[data-theme-mode="light"] {
+  --accent-text: color-mix(in oklab, var(--accent) 52%, var(--text-strong) 48%);
+  --on-accent: var(--text-strong);
+  --ok-text: color-mix(in oklab, var(--ok) 76%, var(--text-strong) 24%);
+  --danger-text: color-mix(in oklab, var(--danger) 82%, var(--text-strong) 18%);
+  --warn-text: color-mix(in oklab, var(--warn) 66%, var(--text-strong) 34%);
+  --note-text: color-mix(in oklab, var(--accent-2) 52%, var(--text-strong) 48%);
+}
+
+/* ── Scrollbars: thin, themed, never a second horizontal bar ────────────────────────── */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────────────────── */
+
+/* The quiet button: a tint of ink, for everything that is not the one primary action. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font: 500 var(--text-label)/1.2 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    transform var(--dur-fast) var(--motion-quart);
+}
+
+.btn:hover {
+  background: color-mix(in oklab, var(--ink) 13%, transparent);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn--danger {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+}
+
+.btn--danger:hover {
+  background: color-mix(in oklab, var(--danger) 24%, transparent);
+}
+
+/* `Button`'s flat variants: secondary is the quiet button, ghost is a text button that tints
+   when pointed at, danger is the quiet button in red (a row's remove or disable, a confirm's
+   yes). A destructive primary action adds `btn-push` by hand and keeps the depth of
+   `.btn-push[data-variant="danger"]` above. In a grid card a `Button` keeps the width of its
+   label; it is never a full-width bar. */
+button[data-variant] {
+  justify-self: start;
+}
+
+button[data-variant="secondary"] {
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font-weight: 500;
+}
+
+button[data-variant="secondary"]:hover {
+  background: color-mix(in oklab, var(--ink) 13%, transparent);
+}
+
+button[data-variant="ghost"] {
+  border-radius: 10px;
+  color: var(--ink);
+}
+
+button[data-variant="ghost"]:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+button[data-variant="danger"]:not(.btn-push) {
+  border: 0;
+  border-radius: 10px;
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+button[data-variant="danger"]:not(.btn-push):hover {
+  background: color-mix(in oklab, var(--danger) 24%, transparent);
+}
+
+/* A button that is only an icon: a square the height of the quiet button. */
+.btn--icon {
+  width: 36px;
+  padding: 0;
+}
+
+/* The primary action: the only button with depth. It reads as raised and goes down when
+   pressed. `Button` carries `btn-push` with `data-variant`; the hand-written form is
+   `btn btn--primary`. */
+.btn--primary,
+.btn-push {
+  --push-edge: var(--accent-edge);
+  min-height: 36px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 var(--text-label)/1.2 var(--font-body);
+  box-shadow: 0 var(--btn-edge-size) 0 0 var(--push-edge);
+  transform: translateY(0);
+  transition:
+    transform var(--dur-fast) var(--motion-spring),
+    box-shadow var(--dur-fast) var(--motion-spring),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+/* `Button` keeps the padding of its Tailwind size; only the hand-written form sets its own. */
+.btn--primary {
+  padding: 6px 16px;
+}
+
+.btn--primary:hover,
+.btn-push:hover {
+  background: var(--accent-hover);
+}
+
+.btn--primary:active:not(:disabled),
+.btn-push:active:not(:disabled) {
+  transform: translateY(calc(var(--btn-edge-size) - 1px));
+  box-shadow: 0 1px 0 0 var(--push-edge);
+}
+
+.btn--primary:disabled,
+.btn-push:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+.btn-push[data-variant="danger"] {
+  --push-edge: var(--danger-edge);
+  background: var(--danger);
+  color: var(--destructive-foreground, #fafafa);
+}
+
+.btn-push[data-variant="danger"]:hover {
+  background: color-mix(in oklab, var(--danger) 86%, #fff);
+}
+
+.btn-push[data-size="sm"] {
+  min-height: 0;
+  padding: 2px 10px;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 0 var(--push-edge);
+}
+
+.btn-push[data-size="sm"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-push[data-size="sm"]:disabled {
+  box-shadow: none;
+}
+
+/* ── Touch ───────────────────────────────────────────────────────────────────────────── */
+
+/* A compact control keeps its looks and gains a 44 px hit area on coarse pointers only. */
+.touch-hit {
+  position: relative;
+}
+
+@media (pointer: coarse) {
+  .touch-hit::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+}
+
+/* ── Stepper (A− / A+): a bounded value the user steps through ──────────────────────── */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+}
+
+.stepper__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-strong);
+  font: 700 var(--text-label)/1 var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    opacity var(--dur-fast) var(--motion-quart);
+}
+
+.stepper__button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.stepper__button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stepper__value {
+  min-width: 3.5em;
+  padding: 0 6px;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* ── Prose: what a bot says ──────────────────────────────────────────────────────────── */
+
+.bubble__markdown {
+  font-size: var(--text-body);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.bubble__markdown > :first-child {
+  margin-top: 0;
+}
+
+.bubble__markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.bubble__markdown p {
+  margin: 0.65em 0;
+}
+
+.bubble__markdown h1,
+.bubble__markdown h2,
+.bubble__markdown h3,
+.bubble__markdown h4 {
+  margin: 1.5em 0 0.6em;
+  color: var(--ink-strong);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.bubble__markdown h1 {
+  font-size: var(--text-title);
+}
+
+.bubble__markdown h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-lead);
+}
+
+.bubble__markdown h3 {
+  font-size: var(--text-body);
+}
+
+.bubble__markdown h4 {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.bubble__markdown ul,
+.bubble__markdown ol {
+  margin: 0.65em 0;
+  padding-left: 1.6em;
+}
+
+.bubble__markdown li {
+  margin: 0.3em 0;
+}
+
+.bubble__markdown li::marker {
+  color: var(--accent-text);
+}
+
+.bubble__markdown li > p {
+  margin: 0.2em 0;
+}
+
+.bubble__markdown a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.bubble__markdown a:hover {
+  text-decoration-color: currentColor;
+}
+
+.bubble__markdown strong {
+  color: var(--ink-strong);
+  font-weight: 650;
+}
+
+.bubble__markdown blockquote {
+  margin: 0.9em 0;
+  padding: 0.5em 1em;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--accent-subtle);
+  color: var(--ink-muted);
+}
+
+.bubble__markdown hr {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.bubble__markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.8em 0;
+  border-radius: 12px;
+}
+
+/* Inline code: a small capsule in the accent tint. */
+.bubble__markdown code:not(pre code) {
+  padding: 0.15em 0.4em;
+  border-radius: 0.3em;
+  background: color-mix(in oklab, var(--accent) 13%, transparent);
+  color: var(--accent-text);
+  font-size: 0.86em;
+  font-weight: 500;
+}
+
+.bubble__markdown table {
+  display: block;
+  max-width: 100%;
+  margin: 0.9em 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+.bubble__markdown th,
+.bubble__markdown td {
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.bubble__markdown th {
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+
+.bubble__markdown tbody tr:nth-child(even) {
+  background: color-mix(in oklab, var(--surface-2) 55%, transparent);
+}
+
+/* Code blocks. The renderer (gateway/markdown.ts) already writes the chrome — a bar with the
+   language and a copy button — and folds long JSON into <details>. */
+.bubble__markdown pre,
+.code-block {
+  margin: 0.9em 0;
+  padding: 0.9em 1em;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-0);
+  overflow-x: auto;
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+
+.code-block-wrapper {
+  margin: 0.9em 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-0);
+  overflow: hidden;
+}
+
+.code-block-wrapper pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.code-block-lang {
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Icon-only: the renderer's "Copy" / "Copied!" words stay in the DOM for assistive tech. */
+.code-block-copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.code-block-copy:hover {
+  background: var(--surface-3);
+  color: var(--ink-strong);
+}
+
+.code-block-copy > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.code-block-copy::before,
+.code-block-copy::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+}
+
+.code-block-copy::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.code-block-copy::after {
+  display: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* `copied` is the state class the old UI's handler sets (ui/src/ui/...), kept so both apps
+   read the same contract. */
+.code-block-copy.copied {
+  color: var(--ok);
+}
+
+.code-block-copy.copied::before {
+  display: none;
+}
+
+.code-block-copy.copied::after {
+  display: block;
+}
+
+details.json-collapse {
+  margin: 0.9em 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-0);
+  overflow: hidden;
+}
+
+details.json-collapse > summary {
+  padding: 7px 14px;
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: var(--text-caption);
+  list-style: none;
+  cursor: pointer;
+}
+
+details.json-collapse > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.json-collapse > summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--ink-faint);
+  transition: transform var(--dur-fast) var(--motion-quart);
+}
+
+details.json-collapse[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+details.json-collapse .code-block-wrapper {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.markdown-plain-text-fallback {
+  margin: 0.9em 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.markdown-inline-image {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  height: auto;
+  margin: 0.8em 0;
+  border-radius: 12px;
+}

@@ -1,7 +1,18 @@
+import {
+  ArrowRightLeft,
+  Bell,
+  Blocks,
+  CircleCheck,
+  CircleQuestionMark,
+  CircleX,
+  Link2,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { formatRelative } from "../../domain/bot-status.ts";
-import type { AttentionItem } from "../../domain/types.ts";
+import type { AttentionItem, AttentionKind } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/attention.ts";
 import {
@@ -14,17 +25,18 @@ import {
 } from "./attention-actions.ts";
 import { QuestionCard } from "./question-card.tsx";
 
-// One “needs you” entry (spec §5.5): type icon, bot name, title, monospace detail, relative
-// time, per-kind actions. Failure keeps the card in place and shows the error inline.
+// One “needs you” entry (spec §5.5): type icon, bot name, title, detail, relative time,
+// per-kind actions. Failure keeps the card in place and shows the error inline.
 
-const KIND_ICONS: Record<string, string> = {
-  "approval.exec": "⚠",
-  "approval.plugin": "⚠",
-  pairing: "协定",
-  question: "？",
-  "run.error": "!",
-  "run.done": "✓",
-  "handoff.done": "→",
+/** The kind's icon: what is being asked of the user, drawn in the kind's color by the CSS. */
+const KIND_ICONS: Record<AttentionKind, LucideIcon> = {
+  "approval.exec": SquareTerminal,
+  "approval.plugin": Blocks,
+  pairing: Link2,
+  question: CircleQuestionMark,
+  "run.error": CircleX,
+  "run.done": CircleCheck,
+  "handoff.done": ArrowRightLeft,
 };
 
 const ACTION_LABEL_KEYS: Record<AttentionActionId, string> = {
@@ -80,6 +92,9 @@ export function AttentionCard({ item, request, onNavigate }: AttentionCardProps)
     }
   };
 
+  // A kind this build does not know still gets a card; the bell stands in for its icon.
+  const KindIcon = KIND_ICONS[item.kind] ?? Bell;
+
   return (
     <div
       className={`attention-card attention-card--${item.status}`}
@@ -88,7 +103,7 @@ export function AttentionCard({ item, request, onNavigate }: AttentionCardProps)
     >
       <div className="attention-card__head">
         <span className="attention-card__icon" aria-hidden>
-          {KIND_ICONS[item.kind] ?? "•"}
+          <KindIcon size={17} />
         </span>
         <span className="attention-card__title">
           {t(titleKeyOf(item))}

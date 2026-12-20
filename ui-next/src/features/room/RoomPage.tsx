@@ -1,3 +1,4 @@
+import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -89,7 +90,7 @@ export function RoomPage({ roomId }: { roomId: string }) {
             aria-label={t("room.back")}
             onClick={() => navigate("room")}
           >
-            ‹
+            <ChevronLeft size={22} aria-hidden />
           </button>
           <span className="room-header__name">{roomId}</span>
         </header>
@@ -108,7 +109,7 @@ export function RoomPage({ roomId }: { roomId: string }) {
           data-testid="room-back"
           onClick={() => navigate("room")}
         >
-          ‹
+          <ChevronLeft size={22} aria-hidden />
         </button>
         <span className="room-header__name">{room.name}</span>
         <span className="room-header__avatars" aria-hidden>
@@ -130,7 +131,7 @@ export function RoomPage({ roomId }: { roomId: string }) {
             data-testid="room-menu"
             onClick={() => setMenuOpen((open) => !open)}
           >
-            ⋯
+            <MoreHorizontal size={20} aria-hidden />
           </button>
           {menuOpen ? (
             <span className="bubble__menu room-header__menu-list" role="menu">
@@ -352,7 +353,7 @@ function RoomComposer({
                 aria-label={t("room.chipRemove", { name: nameOf(id) })}
                 onClick={() => setChips((current) => current.filter((entry) => entry !== id))}
               >
-                ×
+                <X aria-hidden />
               </button>
             </span>
           ))}

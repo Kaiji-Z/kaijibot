@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
+import { ArrowUp, Mic, Paperclip, Slash, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMemo } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import {
@@ -21,6 +22,9 @@ import { VoiceRecorder } from "./recorder.ts";
 // by default with 排队 one chip away), the `/` command panel (local commands handled here,
 // pass-through sent verbatim), and the model / thinking chips behind sessions.patch. A failed
 // send puts the text back in the box with an inline error — nothing is lost.
+//
+// Shape: a card that holds the text and the send button, with a small toolbar on its bottom
+// edge. The pickers (a bot after @, the slash commands) open as popovers above the card.
 
 export type ComposerMode = "send" | "steer" | "queue";
 
@@ -31,6 +35,11 @@ export type SendOutcome =
   | { kind: "failed"; error: string };
 
 export type HandoffTarget = { id: string; name: string };
+
+/** Enter sends on a keyboard; a phone keyboard keeps Enter as a line break (the button sends). */
+function enterSends(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+}
 
 export function Composer({
   sessionKey,
@@ -72,6 +81,17 @@ export function Composer({
   const [handoffTo, setHandoffTo] = useState<HandoffTarget | null>(null);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // The field starts two lines tall and grows with its text, up to the cap the CSS sets.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }, [text]);
 
   // The @ mention picker (§7.4): the trailing @token while typing chooses a bot.
   const mentionQuery = useMemo(() => {
@@ -271,90 +291,208 @@ export function Composer({
     setText((current) => current.replace(/(?:^|\s)@[^@\s]*$/, ""));
   };
 
+  const sendLabel = handoffTo
+    ? t("handoff.sendTo", { name: handoffTo.name })
+    : running
+      ? t(`action.${effectiveMode}`)
+      : t("action.send");
+
   return (
     <div className="composer" data-testid="composer">
-      {mentionQuery !== null ? (
-        <div className="composer__panel" role="listbox" aria-label={t("handoff.pickerLabel")}>
-          {mentionMatches.map((target) => (
-            <button
-              key={target.id}
-              type="button"
-              role="option"
-              aria-selected={false}
-              className="composer__command"
-              data-testid={`mention-option-${target.id}`}
-              onClick={() => pickMention(target)}
-            >
-              <span className="composer__command-name">{target.name}</span>
-              <span className="composer__command-desc">{t("handoff.pickerDesc")}</span>
-            </button>
-          ))}
-          {mentionMatches.length === 0 ? (
-            <div className="composer__command" data-testid="mention-empty">
-              {t("handoff.pickerEmpty")}
+      <div className="composer__stack">
+        <div className="composer__deck">
+          {mentionQuery !== null ? (
+            <div className="composer__panel" role="listbox" aria-label={t("handoff.pickerLabel")}>
+              {mentionMatches.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="composer__command"
+                  data-testid={`mention-option-${target.id}`}
+                  onClick={() => pickMention(target)}
+                >
+                  <span className="composer__command-name">{target.name}</span>
+                  <span className="composer__command-desc">{t("handoff.pickerDesc")}</span>
+                </button>
+              ))}
+              {mentionMatches.length === 0 ? (
+                <div className="composer__command" data-testid="mention-empty">
+                  {t("handoff.pickerEmpty")}
+                </div>
+              ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
-      {handoffTo ? (
-        <div className="composer__handoff-chip" data-testid="handoff-chip">
-          <span>{t("handoff.chipLabel", { name: handoffTo.name })}</span>
-          <button
-            type="button"
-            aria-label={t("handoff.chipRemove")}
-            data-testid="handoff-chip-remove"
-            onClick={() => setHandoffTo(null)}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
-      {slashActive ? (
-        <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
-          {matches.map((command) => (
-            <button
-              key={command.name}
-              type="button"
-              role="option"
-              aria-selected={false}
-              className="composer__command"
-              onClick={() => pickCommand(command)}
-            >
-              <span className="composer__command-name">/{command.name}</span>
-              <span className="composer__command-desc">{command.desc}</span>
-            </button>
-          ))}
-          {matches.length === 0 ? (
-            <div className="composer__command">{t("composer.noMatch")}</div>
+          {slashActive ? (
+            <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
+              {matches.map((command) => (
+                <button
+                  key={command.name}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="composer__command"
+                  onClick={() => pickCommand(command)}
+                >
+                  <span className="composer__command-name">/{command.name}</span>
+                  <span className="composer__command-desc">{command.desc}</span>
+                </button>
+              ))}
+              {matches.length === 0 ? (
+                <div className="composer__command">{t("composer.noMatch")}</div>
+              ) : null}
+            </div>
           ) : null}
+
+          <div className="composer__card">
+            {handoffTo ? (
+              <div className="composer__handoff-chip" data-testid="handoff-chip">
+                <span>{t("handoff.chipLabel", { name: handoffTo.name })}</span>
+                <button
+                  type="button"
+                  aria-label={t("handoff.chipRemove")}
+                  data-testid="handoff-chip-remove"
+                  onClick={() => setHandoffTo(null)}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+            {running ? (
+              <div className="composer__modes" role="group" aria-label={t("composer.modeLabel")}>
+                {(["steer", "queue"] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`filter-chip${mode === key ? " is-active" : ""}`}
+                    aria-pressed={mode === key}
+                    onClick={() => setMode(key)}
+                  >
+                    {t(`action.${key}`)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {attachments.length > 0 ? (
+              <div className="composer__attachments" data-testid="composer-attachments">
+                {attachments.map((attachment) => (
+                  <span key={attachment.id} className="composer__attachment">
+                    <img src={attachment.dataUrl} alt={attachment.name} />
+                    <button
+                      type="button"
+                      aria-label={`remove ${attachment.name}`}
+                      onClick={() =>
+                        setAttachments((current) =>
+                          current.filter((entry) => entry.id !== attachment.id),
+                        )
+                      }
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <form className="composer__input-row" onSubmit={(event) => void submit(event)}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(event) => {
+                  void pickFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                className="composer__tool composer__tool--attach touch-hit"
+                aria-label={t("composer.attach")}
+                data-testid="composer-attach"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Paperclip aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`composer__tool composer__tool--mic touch-hit${recording ? " is-recording" : ""}`}
+                aria-label={t("composer.mic")}
+                data-testid="composer-mic"
+                onClick={toggleMic}
+              >
+                <Mic aria-hidden="true" />
+              </button>
+              <textarea
+                ref={inputRef}
+                className="composer__input"
+                value={text}
+                rows={2}
+                placeholder={t("composer.placeholder", { name: botName })}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  if (event.target.value.startsWith("/")) {
+                    setPanel(true);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  // Shift+Enter breaks the line, and the Enter that confirms an IME candidate
+                  // is not a send.
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                    return;
+                  }
+                  if (!enterSends()) {
+                    return;
+                  }
+                  event.preventDefault();
+                  void submit();
+                }}
+                data-testid="composer-input"
+              />
+              {/* Icon-only: the mode's word stays in the DOM as the button's name. */}
+              <button
+                type="submit"
+                className="composer__send"
+                aria-label={sendLabel}
+                disabled={busy || !text.trim()}
+                data-testid="composer-send"
+              >
+                <ArrowUp aria-hidden="true" />
+                <span className="sr-only">{sendLabel}</span>
+              </button>
+              {/* The rest of the toolbar (see the grid in index.css): the session's thinking
+                  level, its model and the slash commands, on the card's bottom edge. */}
+              <button
+                type="button"
+                className={`composer__chip composer__chip--think touch-hit${thinkOpen ? " is-open" : ""}`}
+                aria-expanded={thinkOpen}
+                data-testid="composer-think"
+                onClick={() => setThinkOpen((open) => !open)}
+              >
+                {t("composer.thinkChip")}: {think}
+              </button>
+              <span className="composer__chip composer__chip--static">
+                {t("composer.modelChip")}: {model ?? t("composer.modelDefault")}
+              </span>
+              <button
+                type="button"
+                className="composer__chip composer__chip--slash touch-hit"
+                aria-label={t("composer.commands")}
+                aria-expanded={panel}
+                data-testid="composer-slash"
+                onClick={() => setPanel((open) => !open)}
+              >
+                <Slash aria-hidden="true" />
+              </button>
+            </form>
+            {error ? (
+              <p className="composer__error" role="alert" data-testid="composer-error">
+                {t("composer.sendFailed", { error })}
+              </p>
+            ) : null}
+          </div>
         </div>
-      ) : null}
-      {running ? (
-        <div className="composer__modes" role="group" aria-label={t("composer.modeLabel")}>
-          {(["steer", "queue"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`filter-chip${mode === key ? " is-active" : ""}`}
-              aria-pressed={mode === key}
-              onClick={() => setMode(key)}
-            >
-              {t(`action.${key}`)}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <div className="composer__row">
-        <button
-          type="button"
-          className="composer__chip"
-          onClick={() => setThinkOpen((open) => !open)}
-        >
-          {t("composer.thinkChip")}: {think}
-        </button>
-        <span className="composer__chip composer__chip--static">
-          {t("composer.modelChip")}: {model ?? t("composer.modelDefault")}
-        </span>
         {thinkOpen ? (
           <div className="composer__think" role="group" aria-label={t("composer.thinkChip")}>
             {THINK_LEVELS.map((level) => (
@@ -376,94 +514,7 @@ export function Composer({
             ))}
           </div>
         ) : null}
-        <button
-          type="button"
-          className="filter-chip"
-          onClick={() => setPanel((open) => !open)}
-          aria-expanded={panel}
-        >
-          /
-        </button>
       </div>
-      {attachments.length > 0 ? (
-        <div className="composer__attachments" data-testid="composer-attachments">
-          {attachments.map((attachment) => (
-            <span key={attachment.id} className="composer__attachment">
-              <img src={attachment.dataUrl} alt={attachment.name} />
-              <button
-                type="button"
-                aria-label={`remove ${attachment.name}`}
-                onClick={() =>
-                  setAttachments((current) => current.filter((entry) => entry.id !== attachment.id))
-                }
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <form className="composer__input-row" onSubmit={(event) => void submit(event)}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(event) => {
-            void pickFiles(event.target.files);
-            event.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          className="composer__tool"
-          aria-label={t("composer.attach")}
-          data-testid="composer-attach"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          📎
-        </button>
-        <button
-          type="button"
-          className={`composer__tool${recording ? " is-recording" : ""}`}
-          aria-label={t("composer.mic")}
-          data-testid="composer-mic"
-          onClick={toggleMic}
-        >
-          🎙
-        </button>
-        <textarea
-          className="composer__input"
-          value={text}
-          rows={1}
-          placeholder={t("composer.placeholder", { name: botName })}
-          onChange={(event) => {
-            setText(event.target.value);
-            if (event.target.value.startsWith("/")) {
-              setPanel(true);
-            }
-          }}
-          data-testid="composer-input"
-        />
-        <button
-          type="submit"
-          className="btn btn--primary"
-          disabled={busy || !text.trim()}
-          data-testid="composer-send"
-        >
-          {handoffTo
-            ? t("handoff.sendTo", { name: handoffTo.name })
-            : running
-              ? t(`action.${effectiveMode}`)
-              : t("action.send")}
-        </button>
-      </form>
-      {error ? (
-        <p className="composer__error" role="alert" data-testid="composer-error">
-          {t("composer.sendFailed", { error })}
-        </p>
-      ) : null}
     </div>
   );
 }

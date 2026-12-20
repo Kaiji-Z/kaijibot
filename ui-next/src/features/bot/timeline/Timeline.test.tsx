@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
 import { buildTimeline, stripGatewayEnvelope } from "../../../domain/timeline.ts";
@@ -178,5 +178,57 @@ describe("Timeline", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Load earlier" })).toBeNull();
+  });
+
+  it("a pending reply shows that it is thinking and yields to the first text or to the empty text", () => {
+    const view = render(
+      <Timeline
+        entries={[]}
+        sessionKey="agent:main:main"
+        {...base}
+        emptyText="nothing yet"
+        pending
+      />,
+    );
+    expect(screen.getByTestId("timeline-typing").getAttribute("aria-label")).toBe("Thinking");
+    expect(screen.queryByText("nothing yet")).toBeNull();
+    view.rerender(
+      <Timeline
+        entries={[]}
+        sessionKey="agent:main:main"
+        {...base}
+        emptyText="nothing yet"
+        pending={false}
+      />,
+    );
+    expect(screen.queryByTestId("timeline-typing")).toBeNull();
+    expect(screen.getByText("nothing yet")).toBeDefined();
+  });
+
+  it("leaving the bottom offers a way back; the jump returns to the latest turn", () => {
+    render(
+      <Timeline
+        entries={[entry("assistant", "a long reply")]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    const viewport = screen.getByTestId("timeline-viewport");
+    expect(screen.queryByTestId("scroll-to-bottom")).toBeNull();
+    // jsdom lays nothing out: give the viewport a scroll offset by hand.
+    Object.defineProperty(viewport, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(viewport, "clientHeight", { value: 800, configurable: true });
+    // A gap nobody caused (the step bar shrinking the viewport) is not a scroll-away.
+    viewport.scrollTop = 100;
+    fireEvent.scroll(viewport);
+    expect(screen.queryByTestId("scroll-to-bottom")).toBeNull();
+    // The user's wheel is.
+    fireEvent.wheel(viewport);
+    fireEvent.scroll(viewport);
+    const jump = screen.getByTestId("scroll-to-bottom");
+    expect(jump.getAttribute("aria-label")).toBe("Back to the latest");
+    fireEvent.click(jump);
+    expect(viewport.scrollTop).toBe(2000);
+    expect(screen.queryByTestId("scroll-to-bottom")).toBeNull();
   });
 });

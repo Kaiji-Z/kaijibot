@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
@@ -212,7 +213,7 @@ export function VoiceSection() {
                 data-testid={`voice-wake-remove-${trigger}`}
                 onClick={() => removeTrigger(trigger)}
               >
-                ×
+                <X size={12} aria-hidden />
               </button>
             </span>
           ))}

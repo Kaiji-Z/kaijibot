@@ -165,20 +165,22 @@ export function ActivityPage() {
       {view === "wall" ? (
         <>
           <div className="activity-filters">
-            <select
-              className="activity-filter-bot"
-              data-testid="activity-filter-bot"
-              value={botFilter}
-              onChange={(event) => setBotFilter(event.target.value)}
-              aria-label={t("activity.filterBot")}
-            >
-              <option value="*">{t("activity.filterAllBots")}</option>
-              {bots.map((bot) => (
-                <option key={bot.id} value={bot.id}>
-                  {bot.name}
-                </option>
-              ))}
-            </select>
+            <span className="select-wrap">
+              <select
+                className="activity-filter-bot"
+                data-testid="activity-filter-bot"
+                value={botFilter}
+                onChange={(event) => setBotFilter(event.target.value)}
+                aria-label={t("activity.filterBot")}
+              >
+                <option value="*">{t("activity.filterAllBots")}</option>
+                {bots.map((bot) => (
+                  <option key={bot.id} value={bot.id}>
+                    {bot.name}
+                  </option>
+                ))}
+              </select>
+            </span>
             <div className="activity-filter-cats" role="group">
               <button
                 type="button"

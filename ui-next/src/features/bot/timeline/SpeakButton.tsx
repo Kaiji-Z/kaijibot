@@ -1,3 +1,4 @@
+import { Square, Volume2 } from "lucide-react";
 import { useState } from "react";
 import { useI18n } from "../../../i18n/index.ts";
 import {
@@ -13,7 +14,7 @@ export function SpeakButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className={`bubble__speak${speaking ? " is-speaking" : ""}`}
+      className={`bubble__speak touch-hit${speaking ? " is-speaking" : ""}`}
       aria-label={speaking ? t("timeline.stopSpeaking") : t("timeline.readAloud")}
       data-testid="speak-button"
       onClick={() => {
@@ -29,7 +30,11 @@ export function SpeakButton({ text }: { text: string }) {
         });
       }}
     >
-      🔊
+      {speaking ? (
+        <Square aria-hidden="true" fill="currentColor" />
+      ) : (
+        <Volume2 aria-hidden="true" />
+      )}
     </button>
   );
 }
