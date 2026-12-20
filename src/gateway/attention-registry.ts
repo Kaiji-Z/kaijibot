@@ -66,6 +66,7 @@ export function createAttentionRegistry(deps?: {
   ack: (id: string) => { ok: true; item: AttentionItem } | { ok: false; error: string };
   ackAllNotices: () => number;
   onRunEnded: (cb: (run: RunEndedInfo) => void) => () => void;
+  onRunStarted: (cb: (run: { runId: string; sessionKey?: string }) => void) => () => void;
   upsertHandoffDone: (record: {
     id: string;
     fromAgentId?: string;
@@ -101,6 +102,7 @@ export function createAttentionRegistry(deps?: {
   /** Failed run → session key, so a session going back to running resolves its error. */
   const errorRunSessions = new Map<string, string>();
   const runEndedCbs = new Set<(run: RunEndedInfo) => void>();
+  const runStartedCbs = new Set<(run: { runId: string; sessionKey?: string }) => void>();
   const changeCbs = new Set<(item: AttentionItem, reason: AttentionChangeReason) => void>();
 
   const pruneTimer =
@@ -265,6 +267,13 @@ export function createAttentionRegistry(deps?: {
       track.startedAt =
         typeof data.startedAt === "number" ? data.startedAt : (track.startedAt ?? ts);
       runs.set(p.runId, track);
+      for (const cb of runStartedCbs) {
+        try {
+          cb({ runId: p.runId, ...(sessionKey !== undefined ? { sessionKey } : {}) });
+        } catch {
+          /* listener errors never break the registry */
+        }
+      }
       return;
     }
     if (phase === "error") {
@@ -641,6 +650,10 @@ export function createAttentionRegistry(deps?: {
       runEndedCbs.add(cb);
       return () => runEndedCbs.delete(cb);
     },
+    onRunStarted(cb) {
+      runStartedCbs.add(cb);
+      return () => runStartedCbs.delete(cb);
+    },
     upsertHandoffDone(record) {
       upsert(
         `handoff.done:${record.id}`,
@@ -733,6 +746,7 @@ export function createAttentionRegistry(deps?: {
         clearInterval(pruneTimer);
       }
       runEndedCbs.clear();
+  runStartedCbs.clear();
       changeCbs.clear();
     },
   };

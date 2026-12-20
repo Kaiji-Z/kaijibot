@@ -35,6 +35,7 @@ describe.skipIf(process.env.CI)("method scope resolution", () => {
     ["rooms.patch", ["operator.write"]],
     ["rooms.delete", ["operator.write"]],
     ["rooms.send", ["operator.write"]],
+    ["bots.handoff", ["operator.write"]],
     ["sessions.resolve", ["operator.read"]],
     ["config.schema.lookup", ["operator.read"]],
     ["sessions.create", ["operator.write"]],

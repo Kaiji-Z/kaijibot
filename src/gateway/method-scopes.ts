@@ -149,6 +149,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "rooms.patch",
     "rooms.delete",
     "rooms.send",
+    "bots.handoff",
     "chat.send",
     "chat.abort",
     "sessions.create",

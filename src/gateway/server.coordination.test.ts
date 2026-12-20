@@ -223,4 +223,76 @@ describe("gateway coordination over ws", () => {
       ).toBe(true);
     },
   );
+
+  test(
+    "bots.handoff → running record → origin note in A's history → handoff.done after the run",
+    { timeout: 60_000 },
+    async () => {
+      const observer = await openTrackedClient({
+        scopes: ["operator.read", "operator.write", "operator.admin"],
+      });
+      const frames = collectFrames(observer.ws);
+
+      // A handing to itself is refused.
+      const self = await rpcReq(observer.ws, "bots.handoff", {
+        fromAgentId: "main",
+        toAgentId: "main",
+        message: "x",
+      });
+      expect(self.ok).toBe(false);
+
+      // The bots' main sessions must exist: sessions.send refuses unknown sessions and the
+      // origin note appends to A's transcript (both are real sessions in production).
+      for (const agentId of ["main", "writer"]) {
+        const ensured = await rpcReq(observer.ws, "sessions.create", {
+          agentId,
+          key: "main",
+        });
+        expect(ensured.ok, JSON.stringify(ensured.error ?? ensured)).toBe(true);
+      }
+
+      const handoff = await rpcReq<{ handoff?: { id: string; status: string; runId?: string } }>(
+        observer.ws,
+        "bots.handoff",
+        {
+          fromAgentId: "main",
+          toAgentId: "writer",
+          message: "只回复：收到",
+        },
+      );
+      expect(handoff.ok, JSON.stringify(handoff.error ?? handoff)).toBe(true);
+      const record = handoff.payload?.handoff;
+      // The harness chat.send acks with a runId even without a model key → running.
+      expect(record?.status).toBe("running");
+      expect(record?.runId).toBeTypeOf("string");
+
+      // coordination.changed (kind handoff) reaches subscribers.
+      await waitForEvent<CoordinationChanged>(
+        frames,
+        "coordination.changed",
+        (payload) => payload.kind === "handoff",
+      );
+
+      // A (idle in the harness) gets the origin note in its own transcript. The label is
+      // rendered into the stored text ("[handoff]\n\n已转交给「writer」：…") rather than
+      // exposed as a row field.
+      const history = await rpcReq<{
+        messages?: Array<{ role?: string; content?: Array<{ text?: string }>; label?: string }>;
+      }>(observer.ws, "chat.history", { sessionKey: "agent:main:main", limit: 30 });
+      expect(history.ok, JSON.stringify(history.error ?? history)).toBe(true);
+      const rows = history.payload?.messages ?? [];
+      const note = rows.find((entry) =>
+        (entry.content ?? []).some((block) => String(block.text ?? "").includes("已转交给「writer」")),
+      );
+      expect(note, JSON.stringify(rows.slice(0, 3)).slice(0, 200)).toBeDefined();
+
+      // The run settles quickly in the no-key harness (injected failure → failed run) and
+      // the registry surfaces handoff.done with the matching outcome.
+      await waitForEvent<{ item: { kind: string; detail: { outcome?: string; handoffId?: string } } }>(
+        frames,
+        "attention.changed",
+        (payload) => payload.item.kind === "handoff.done",
+      );
+    },
+  );
 });

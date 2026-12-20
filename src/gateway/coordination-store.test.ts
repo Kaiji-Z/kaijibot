@@ -208,4 +208,85 @@ describe("coordination store", () => {
     expect(error.code).toBe("ROOM_TOO_SMALL");
     expect(error.message).toContain("ROOM_TOO_SMALL");
   });
+
+  it("handoff sends the brief to the target main session and records running", async () => {
+    const { store, calls } = makeDeps();
+    const record = await store.handoff({
+      fromAgentId: "main",
+      toAgentId: "writer",
+      message: "只回复：收到",
+    });
+    expect(record.status).toBe("running");
+    expect(record.runId).toBe(`run-${calls.send.length}`);
+    expect(record.sessionKey).toBe("agent:writer:main");
+    expect(calls.send).toHaveLength(1);
+    expect(calls.send[0][0]).toBe("agent:writer:main");
+    expect(calls.send[0][1]).toContain("【转交】来自 bot「main」的对话");
+    expect(calls.send[0][1].endsWith("只回复：收到")).toBe(true);
+    const data = await store.get();
+    expect(data.handoffs).toHaveLength(1);
+    expect(data.handoffs[0].id).toBe(record.id);
+    store.dispose();
+  });
+
+  it("handoff without a runId queues, and noteRunStarted attaches it", async () => {
+    const { store, calls } = makeDeps();
+    // Make the writer send fail to ack (no runId → queued).
+    const filePath = await tempFile();
+    const store2 = createCoordinationStore({
+      filePath,
+      listAgentIds: () => ["main", "writer", "third"],
+      createRoomSession: async () => "",
+      sendMessage: async (sessionKey) => {
+        calls.send.push([sessionKey, ""]);
+        return { status: "queued" };
+      },
+      logWarn: () => {},
+    });
+    const record = await store2.handoff({ toAgentId: "writer", message: "排队吧" });
+    expect(record.status).toBe("queued");
+    expect(record.runId).toBeUndefined();
+
+    const attached = await store2.noteRunStarted("run-9", "agent:writer:main");
+    expect(attached?.status).toBe("running");
+    expect(attached?.runId).toBe("run-9");
+    // A start on another session attaches nothing.
+    expect(await store2.noteRunStarted("run-10", "agent:main:main")).toBeNull();
+
+    const settled = await store2.noteRunEnded("run-9", "done", Date.now());
+    expect(settled?.status).toBe("done");
+    expect(await store2.noteRunEnded("run-9", "failed", Date.now())).toBeNull();
+    store.dispose();
+    store2.dispose();
+  });
+
+  it("rejects self-handoff and unknown ids", async () => {
+    const { store } = makeDeps();
+    await expect(store.handoff({ fromAgentId: "main", toAgentId: "main", message: "x" })).rejects.toThrow(
+      /INVALID_AGENTS/,
+    );
+    await expect(store.handoff({ toAgentId: "ghost", message: "x" })).rejects.toThrow(
+      /INVALID_AGENTS/,
+    );
+    store.dispose();
+  });
+
+  it("the oldest queued handoff older than 24h flips to aborted on read", async () => {
+    let clock = 1_000_000_000_000;
+    const filePath = await tempFile();
+    const store = createCoordinationStore({
+      filePath,
+      now: () => clock,
+      listAgentIds: () => ["main", "writer"],
+      createRoomSession: async () => "",
+      sendMessage: async () => ({ status: "queued" }),
+      logWarn: () => {},
+    });
+    await store.handoff({ toAgentId: "writer", message: "会很旧" });
+    clock += 25 * 60 * 60 * 1000;
+    const data = await store.get();
+    expect(data.handoffs[0].status).toBe("aborted");
+    expect(data.handoffs[0].endedAtMs).toBeDefined();
+    store.dispose();
+  });
 });

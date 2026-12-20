@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createAsyncLock, readJsonFile, writeJsonAtomic } from "../infra/json-files.js";
 import {
+  formatHandoffBrief,
   formatRoomBrief,
   roomSessionLabel,
   type CoordinationLocale,
@@ -13,6 +14,9 @@ import type {
   Room,
   RoomSendResult,
 } from "./protocol/schema/coordination.js";
+
+const QUEUED_HANDOFF_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_HANDOFF_RECORDS = 100;
 
 // Coordination store (spec §8.3): a small persisted JSON file next to the other state-dir
 // stores (pairing, session index), guarded by a per-instance async lock. Rooms give each
@@ -134,10 +138,14 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
   }
 
   async function load(): Promise<CoordinationData> {
-    if (cached) {
-      return cached;
+    if (!cached) {
+      cached = asData(await readJsonFile(deps.filePath), logWarn);
     }
-    cached = asData(await readJsonFile(deps.filePath), logWarn);
+    // The queued-24h sweep runs on every access, not just a cold cache (spec §8.4).
+    if (sweepQueued(cached)) {
+      await persist(cached);
+      emit("handoff");
+    }
     return cached;
   }
 
@@ -162,6 +170,20 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
       throw new CoordinationStoreError("ROOM_NOT_FOUND", `unknown room: ${roomId}`);
     }
     return room;
+  }
+
+  /** Flips queued handoffs older than 24h to aborted (spec §8.4). Mutates and reports. */
+  function sweepQueued(data: CoordinationData): boolean {
+    const deadline = now() - QUEUED_HANDOFF_TTL_MS;
+    let changed = false;
+    data.handoffs = data.handoffs.map((record) => {
+      if (record.status === "queued" && record.createdAtMs < deadline) {
+        changed = true;
+        return { ...record, status: "aborted" as const, endedAtMs: now() };
+      }
+      return record;
+    });
+    return changed;
   }
 
   return {
@@ -409,6 +431,117 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
           }
         }
         return results;
+      });
+    },
+
+    /** Hands a conversation to another bot (spec §8.4): sends the §8.5 brief to
+     * `agent:<toAgentId>:main`; a runId means the run started (running), otherwise queued. */
+    async handoff(input: {
+      fromAgentId?: string;
+      toAgentId: string;
+      message: string;
+      quote?: string;
+      locale?: CoordinationLocale;
+      /** 交给总管：prepend the coordinator dispatch line. */
+      coordinator?: boolean;
+    }): Promise<HandoffRecord> {
+      return withLock(async () => {
+        const data = await load();
+        const known = [input.toAgentId, ...(input.fromAgentId ? [input.fromAgentId] : [])];
+        assertKnownAgents(known);
+        if (input.fromAgentId && input.fromAgentId === input.toAgentId) {
+          throw new CoordinationStoreError("INVALID_AGENTS", "cannot hand off to the same bot");
+        }
+        if (!input.message.trim()) {
+          throw new CoordinationStoreError("INVALID_NAME", "handoff message must not be empty");
+        }
+        const brief = formatHandoffBrief({
+          fromName: agentName(input.fromAgentId ?? "gateway"),
+          ...(input.quote !== undefined ? { quote: input.quote } : {}),
+          message: input.message,
+          ...(input.coordinator ? { coordinator: true } : {}),
+          locale: input.locale,
+        });
+        const targetKey = `agent:${input.toAgentId}:main`;
+        const sent = await deps.sendMessage(targetKey, brief);
+        const ts = now();
+        const record: HandoffRecord = {
+          id: `handoff:${randomUUID()}`,
+          ...(input.fromAgentId ? { fromAgentId: input.fromAgentId } : {}),
+          toAgentId: input.toAgentId,
+          message: input.message,
+          ...(input.quote !== undefined ? { quote: input.quote } : {}),
+          ...(input.locale !== undefined ? { locale: input.locale } : {}),
+          status: sent.runId ? "running" : "queued",
+          ...(sent.runId ? { runId: sent.runId, startedAtMs: ts } : {}),
+          sessionKey: targetKey,
+          createdAtMs: ts,
+        };
+        const next: CoordinationData = {
+          ...data,
+          handoffs: [record, ...data.handoffs].slice(0, MAX_HANDOFF_RECORDS),
+        };
+        await persist(next);
+        emit("handoff");
+        return record;
+      });
+    },
+
+    /** Run started (spec §8.4): attaches a queued handoff waiting on this session. */
+    async noteRunStarted(runId: string, sessionKey: string): Promise<HandoffRecord | null> {
+      return withLock(async () => {
+        const data = await load();
+        sweepQueued(data);
+        const record = data.handoffs.find(
+          (entry) => entry.status === "queued" && entry.sessionKey === sessionKey,
+        );
+        if (!record) {
+          if (sweepQueued(data)) {
+            await persist(data);
+          }
+          return null;
+        }
+        const updated: HandoffRecord = {
+          ...record,
+          status: "running",
+          runId,
+          startedAtMs: now(),
+        };
+        const next: CoordinationData = {
+          ...data,
+          handoffs: data.handoffs.map((entry) => (entry.id === record.id ? updated : entry)),
+        };
+        await persist(next);
+        emit("handoff");
+        return updated;
+      });
+    },
+
+    /** Run ended (spec §8.4): settles the handoff; the caller surfaces handoff.done. */
+    async noteRunEnded(
+      runId: string,
+      outcome: "done" | "failed" | "aborted",
+      endedAt: number,
+    ): Promise<HandoffRecord | null> {
+      return withLock(async () => {
+        const data = await load();
+        const record = data.handoffs.find((entry) => entry.runId === runId);
+        if (
+          !record ||
+          record.status === "done" ||
+          record.status === "failed" ||
+          record.status === "aborted"
+        ) {
+          return null;
+        }
+        const updated: HandoffRecord = { ...record, status: outcome, endedAtMs: endedAt };
+        const next: CoordinationData = {
+          ...data,
+          handoffs: data.handoffs.map((entry) => (entry.id === record.id ? updated : entry)),
+        };
+        await persist(next);
+        emit("handoff");
+        return updated;
       });
     },
 

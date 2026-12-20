@@ -68,6 +68,8 @@ import {
   RoomsDeleteParamsSchema,
   type RoomsSendParams,
   RoomsSendParamsSchema,
+  type BotsHandoffParams,
+  BotsHandoffParamsSchema,
   type AuthStoreApiKeyParams,
   AuthStoreApiKeyParamsSchema,
   type AuthStoreApiKeyResult,
@@ -369,6 +371,8 @@ export const validateRoomsDeleteParams =
   compileTypeBoxValidator<RoomsDeleteParams>(RoomsDeleteParamsSchema);
 export const validateRoomsSendParams =
   compileTypeBoxValidator<RoomsSendParams>(RoomsSendParamsSchema);
+export const validateBotsHandoffParams =
+  compileTypeBoxValidator<BotsHandoffParams>(BotsHandoffParamsSchema);
 export const validateQuestionCancelParams = compileTypeBoxValidator<QuestionCancelParams>(
   QuestionCancelParamsSchema,
 );

@@ -120,6 +120,7 @@ import { startGatewayDiscovery } from "./server-discovery-runtime.js";
 import { applyGatewayLaneConcurrency } from "./server-lanes.js";
 import { startGatewayMaintenanceTimers } from "./server-maintenance.js";
 import { createCoordinationStore } from "./coordination-store.js";
+import { attachCoordinationEvents } from "./coordination-events.js";
 import { GATEWAY_EVENTS, listGatewayMethods } from "./server-methods-list.js";
 import { coreGatewayHandlers } from "./server-methods.js";
 import { createAuthHandlers } from "./server-methods/auth.js";
@@ -2503,6 +2504,7 @@ export async function startGatewayServer(
       broadcast("attention.changed", { item, reason }, { dropIfSlow: true });
     });
     // Coordination changes go out as coordination.changed with the full snapshot (<=50 rooms).
+    attachCoordinationEvents({ registry: attentionRegistry, store: coordinationStore });
     coordinationStore.onChange((kind) => {
       void coordinationStore
         .get()

@@ -1310,6 +1310,63 @@ function broadcastChatError(params: {
   params.context.agentRunSeq.delete(params.runId);
 }
 
+/** Appends an assistant note to a session transcript and broadcasts it as a final chat
+ * frame — the chat.inject body, shared with the handoff origin note (spec §8.4 step 5).
+ * Behavior must stay byte-identical for chat.inject (its directive-tag tests pin it). */
+export async function appendAndBroadcastAssistantNote(params: {
+  sessionKey: string;
+  message: string;
+  label?: string;
+  context: GatewayRequestContext;
+}): Promise<
+  {
+    ok: true;
+    messageId: string;
+  } | {
+    ok: false;
+    code: typeof ErrorCodes.INVALID_REQUEST | typeof ErrorCodes.UNAVAILABLE;
+    error: string;
+  }
+> {
+  // Load session to find transcript file
+  const { cfg, storePath, entry, canonicalKey: sessionKey } = loadSessionEntry(params.sessionKey);
+  const sessionId = entry?.sessionId;
+  if (!sessionId || !storePath) {
+    return { ok: false, code: ErrorCodes.INVALID_REQUEST, error: "session not found" };
+  }
+
+  const appended = appendAssistantTranscriptMessage({
+    message: params.message,
+    ...(params.label !== undefined ? { label: params.label } : {}),
+    sessionId,
+    storePath,
+    sessionFile: entry?.sessionFile,
+    agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
+    createIfMissing: true,
+  });
+  if (!appended.ok || !appended.messageId || !appended.message) {
+    return {
+      ok: false,
+      code: ErrorCodes.UNAVAILABLE,
+      error: `failed to write transcript: ${appended.error ?? "unknown error"}`,
+    };
+  }
+
+  // Broadcast to webchat for immediate UI update
+  const chatPayload = {
+    runId: `inject-${appended.messageId}`,
+    sessionKey,
+    seq: 0,
+    state: "final" as const,
+    message: stripInlineDirectiveTagsFromMessageForDisplay(
+      stripEnvelopeFromMessage(appended.message) as Record<string, unknown>,
+    ),
+  };
+  params.context.broadcast("chat", chatPayload);
+  params.context.nodeSendToSession(sessionKey, "chat", chatPayload);
+  return { ok: true, messageId: appended.messageId };
+}
+
 export const chatHandlers: GatewayRequestHandlers = {
   "chat.history": async ({ params, respond, context }) => {
     if (!validateChatHistoryParams(params)) {
@@ -2082,50 +2139,16 @@ export const chatHandlers: GatewayRequestHandlers = {
       message: string;
       label?: string;
     };
-
-    // Load session to find transcript file
-    const rawSessionKey = p.sessionKey;
-    const { cfg, storePath, entry, canonicalKey: sessionKey } = loadSessionEntry(rawSessionKey);
-    const sessionId = entry?.sessionId;
-    if (!sessionId || !storePath) {
-      respond(false, undefined, errorShape(ErrorCodes.INVALID_REQUEST, "session not found"));
-      return;
-    }
-
-    const appended = appendAssistantTranscriptMessage({
+    const result = await appendAndBroadcastAssistantNote({
+      sessionKey: p.sessionKey,
       message: p.message,
-      label: p.label,
-      sessionId,
-      storePath,
-      sessionFile: entry?.sessionFile,
-      agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
-      createIfMissing: true,
+      ...(p.label !== undefined ? { label: p.label } : {}),
+      context,
     });
-    if (!appended.ok || !appended.messageId || !appended.message) {
-      respond(
-        false,
-        undefined,
-        errorShape(
-          ErrorCodes.UNAVAILABLE,
-          `failed to write transcript: ${appended.error ?? "unknown error"}`,
-        ),
-      );
+    if (!result.ok) {
+      respond(false, undefined, errorShape(result.code, result.error));
       return;
     }
-
-    // Broadcast to webchat for immediate UI update
-    const chatPayload = {
-      runId: `inject-${appended.messageId}`,
-      sessionKey,
-      seq: 0,
-      state: "final" as const,
-      message: stripInlineDirectiveTagsFromMessageForDisplay(
-        stripEnvelopeFromMessage(appended.message) as Record<string, unknown>,
-      ),
-    };
-    context.broadcast("chat", chatPayload);
-    context.nodeSendToSession(sessionKey, "chat", chatPayload);
-
-    respond(true, { ok: true, messageId: appended.messageId });
+    respond(true, { ok: true, messageId: result.messageId });
   },
 };

@@ -142,6 +142,7 @@ const BASE_METHODS = [
   "rooms.patch",
   "rooms.delete",
   "rooms.send",
+  "bots.handoff",
   "question.ask",
   "question.wait",
   "question.answer",
