@@ -1,5 +1,7 @@
 import { asObject } from "../gateway/frames.ts";
+import type { AgentEventPayload } from "../gateway/frames.ts";
 import type { ChatMessageRow } from "../rpc/chat.ts";
+import { botIdOfSessionKey } from "./run-steps.ts";
 import type { FinalMessage, RunView } from "./types.ts";
 
 // The bot page's timeline model (spec 5.6 / 5.11): history messages and the live chat events
@@ -193,4 +195,199 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     nextRun = runIterator.next();
   }
   return entries;
+}
+
+// ── The room timeline (spec §5.7 / §7.5): one merged view over every member's room session ──
+
+/**
+ * The fixed header the gateway puts on a room message (§8.5, mirrors formatRoomBrief): the
+ * 【房间：/[Room: line, the 其他成员 routing line, then a blank — the routing lines differ per
+ * recipient, so stripping both is what lets the §7.5 dedup recognize one broadcast.
+ */
+const ROOM_BRIEF_HEADER_PREFIXES = [
+  "【房间：",
+  "[Room:",
+  "其他成员在这个房间里的对话：",
+  "这个房间里没有其他成员的对话。",
+  "Other members' conversations in this room:",
+  "There are no other members' conversations in this room.",
+] as const;
+
+export function isRoomBriefText(text: string): boolean {
+  const firstLine = text.split("\n", 1)[0] ?? "";
+  const trimmed = firstLine.trimStart();
+  return (
+    trimmed.startsWith(ROOM_BRIEF_HEADER_PREFIXES[0]!) ||
+    trimmed.startsWith(ROOM_BRIEF_HEADER_PREFIXES[1]!)
+  );
+}
+
+/** The user's own words: everything after the brief's header lines (and the blank that follows). */
+export function stripRoomBrief(text: string): string {
+  if (!isRoomBriefText(text)) {
+    return text;
+  }
+  const lines = text.split("\n");
+  let index = 0;
+  while (index < lines.length) {
+    const line = (lines[index] ?? "").trimStart();
+    if (ROOM_BRIEF_HEADER_PREFIXES.some((prefix) => line.startsWith(prefix))) {
+      index += 1;
+      continue;
+    }
+    if (line === "") {
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  return lines.slice(index).join("\n").trim();
+}
+
+/** One member's room-session history, ready to merge (spec §7.5: one chat.history per member). */
+export interface RoomSource {
+  botId: string;
+  sessionKey: string;
+  rows: ChatMessageRow[];
+}
+
+/** A merged room message; `botId` names the member whose session carries it. */
+export interface RoomMessageEntry {
+  kind: "message";
+  role: "user" | "assistant";
+  text: string;
+  at: number;
+  messageId: string | null;
+  failed: boolean;
+  botId: string | null;
+  /** §7.5: one user broadcast shown once, annotated with every bot it went to. */
+  sentTo: string[];
+}
+
+/** bot → bot relay (sessions_send), recognized from the sender's agent events (§7.5). */
+export interface RoomRelayEntry {
+  kind: "relay";
+  fromBotId: string;
+  toBotId: string;
+  at: number;
+}
+
+export type RoomTimelineEntry =
+  | RoomMessageEntry
+  | RoomRelayEntry
+  | { kind: "activity"; runId: string; run: RunView; final: string | null };
+
+/**
+ * §7.5's dedup: the user's one message lands in EVERY receiving bot's session — role user,
+ * identical text after the brief strip, within 2 s, from different sessions → shown once with
+ * `sentTo` naming each bot. Assistant messages never dedupe.
+ */
+export function dedupeRoomBroadcasts(entries: RoomMessageEntry[]): RoomMessageEntry[] {
+  const kept: RoomMessageEntry[] = [];
+  for (const entry of entries) {
+    const previous = kept.at(-1);
+    if (
+      entry.role === "user" &&
+      previous &&
+      previous.role === "user" &&
+      previous.text === entry.text &&
+      previous.botId !== entry.botId &&
+      Math.abs(previous.at - entry.at) <= 2000
+    ) {
+      if (!previous.sentTo.includes(entry.botId ?? "")) {
+        previous.sentTo = [...previous.sentTo, entry.botId ?? ""].filter((id) => id);
+      }
+      continue;
+    }
+    kept.push({ ...entry, sentTo: entry.role === "user" ? [entry.botId ?? ""] : [] });
+  }
+  return kept;
+}
+
+/** All member histories → one message list, oldest first, broadcasts deduped (§7.5). */
+export function mergeRoomHistories(sources: RoomSource[]): RoomMessageEntry[] {
+  const entries: RoomMessageEntry[] = [];
+  for (const source of sources) {
+    for (const row of collapseAssistantRows(source.rows)) {
+      const role = row.role === "user" ? "user" : "assistant";
+      const rawText = textOfContent(row.content);
+      entries.push({
+        kind: "message",
+        role,
+        // The brief line is the gateway's routing note, not the user's words (§8.5).
+        text:
+          role === "user"
+            ? stripGatewayEnvelope(stripRoomBrief(rawText))
+            : stripGatewayEnvelope(rawText),
+        at: row.timestamp ?? 0,
+        messageId: row.messageId ?? null,
+        failed: role === "assistant" && isInjectedFailureRow(row),
+        botId: source.botId,
+        sentTo: [],
+      });
+    }
+  }
+  const byTime = entries.toSorted((a, b) => a.at - b.at);
+  return dedupeRoomBroadcasts(byTime);
+}
+
+/**
+ * The tool-start recognition (§7.5): a bot relaying into another bot's session through its
+ * `sessions_send` tool becomes one 「A → B」 row. Non-relay events return null.
+ */
+export function relayFromAgentEvent(payload: AgentEventPayload): RoomRelayEntry | null {
+  if (payload.stream !== "tool") {
+    return null;
+  }
+  const data = payload.data ?? {};
+  if (data.phase !== "start" || data.name !== "sessions_send") {
+    return null;
+  }
+  const args = asObject(data.args) ?? {};
+  const target =
+    typeof args.target === "string"
+      ? args.target
+      : typeof args.sessionKey === "string"
+        ? args.sessionKey
+        : "";
+  const toBotId = botIdOfSessionKey(target);
+  const fromBotId = botIdOfSessionKey(payload.sessionKey ?? "");
+  if (!toBotId || !fromBotId) {
+    return null;
+  }
+  return { kind: "relay", fromBotId, toBotId, at: payload.ts ?? 0 };
+}
+
+/**
+ * The merged room view (§5.7): messages, one activity block per run of the room sessions and
+ * the relay rows, all in time order (a run or relay at the same time renders before the
+ * message it precedes).
+ */
+export function roomTimelineOf(input: {
+  messages: RoomMessageEntry[];
+  runs: RunView[];
+  finals: Record<string, { text: string }>;
+  relays: RoomRelayEntry[];
+}): RoomTimelineEntry[] {
+  type Timed = { at: number; priority: number; entry: RoomTimelineEntry };
+  const timed: Timed[] = [];
+  for (const message of input.messages) {
+    timed.push({ at: message.at, priority: 2, entry: message });
+  }
+  for (const run of input.runs) {
+    timed.push({
+      at: run.startedAt ?? 0,
+      priority: 0,
+      entry: {
+        kind: "activity",
+        runId: run.runId,
+        run,
+        final: input.finals[run.sessionKey]?.text ?? null,
+      },
+    });
+  }
+  for (const relay of input.relays) {
+    timed.push({ at: relay.at, priority: 1, entry: relay });
+  }
+  return timed.toSorted((a, b) => a.at - b.at || a.priority - b.priority).map((item) => item.entry);
 }
