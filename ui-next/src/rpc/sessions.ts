@@ -41,14 +41,19 @@ export async function subscribeSessionChanges(request: GatewayRequest): Promise<
   return payload.subscribed === true;
 }
 
-/** `sessions.messages.subscribe` — `session.message` mirrors for sessions (the chat page, T2). */
+/** `sessions.messages.subscribe` — `session.message` mirrors for sessions (the chat page, T2).
+ * The gateway schema takes ONE `key` per call, so an array subscribes each session in turn
+ * (found live in T5.8: `{sessionKeys}` was rejected INVALID_REQUEST on every bot page). */
 export async function subscribeSessionMessages(
   request: GatewayRequest,
   params: { sessionKeys: string[] },
 ): Promise<boolean> {
-  const payload =
-    (await request<{ subscribed?: boolean }>("sessions.messages.subscribe", params)) ?? {};
-  return payload.subscribed === true;
+  const payloads = await Promise.all(
+    params.sessionKeys.map((key) =>
+      request<{ subscribed?: boolean }>("sessions.messages.subscribe", { key }).catch(() => null),
+    ),
+  );
+  return payloads.every((payload) => payload?.subscribed === true);
 }
 
 /** `sessions.steer {key, message}` — injects into the running turn (interrupts if active). */
