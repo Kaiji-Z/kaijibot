@@ -85,7 +85,13 @@ export function OverviewSection() {
               </li>
             ))}
           </ul>
-          <button type="button" className="btn" data-testid="overview-refresh" disabled={loading} onClick={load}>
+          <button
+            type="button"
+            className="btn"
+            data-testid="overview-refresh"
+            disabled={loading}
+            onClick={load}
+          >
             {t("system.refresh")}
           </button>
         </>

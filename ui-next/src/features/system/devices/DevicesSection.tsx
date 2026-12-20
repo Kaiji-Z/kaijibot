@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
-import { loadGatewayToken, clearGatewayToken } from "../../../gateway/token-store.ts";
-import { clearDeviceIdentity, loadOrCreateDeviceIdentity } from "../../../gateway/device-identity.ts";
-import { useI18n } from "../../../i18n/index.ts";
+import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
+import { Sheet } from "../../../components/Sheet.tsx";
 import type { AttentionItem } from "../../../domain/types.ts";
+import {
+  clearDeviceIdentity,
+  loadOrCreateDeviceIdentity,
+} from "../../../gateway/device-identity.ts";
+import { loadGatewayToken, clearGatewayToken } from "../../../gateway/token-store.ts";
+import { useI18n } from "../../../i18n/index.ts";
 import {
   approveDevicePair,
   approveNodePair,
@@ -12,10 +17,8 @@ import {
   removeDevicePair,
   type PairedDeviceView,
 } from "../../../rpc/devices.ts";
-import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
-import { Sheet } from "../../../components/Sheet.tsx";
 
 // 系统 › 设备 (§5.9.1): pending pairing requests (the same items as “needs you”), the paired
 // device list with an unpair action (confirm), this device's id with a copy button and the
@@ -50,9 +53,10 @@ export function DevicesSection() {
   const [paired, setPaired] = useState<PairedDeviceView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState<{ kind: "unpair" | "reset"; deviceId?: string } | null>(
-    null,
-  );
+  const [confirming, setConfirming] = useState<{
+    kind: "unpair" | "reset";
+    deviceId?: string;
+  } | null>(null);
   const localDeviceId = useLocalIdentity();
 
   const loadPaired = () => {
@@ -181,7 +185,9 @@ export function DevicesSection() {
                 <br />
                 <span className="system-muted">
                   {typeof device.approvedAtMs === "number"
-                    ? t("system.devices.pairedAt", { time: new Date(device.approvedAtMs).toLocaleString() })
+                    ? t("system.devices.pairedAt", {
+                        time: new Date(device.approvedAtMs).toLocaleString(),
+                      })
                     : ""}
                 </span>
               </span>
@@ -247,14 +253,26 @@ export function DevicesSection() {
           }
         }}
         title={
-          confirming?.kind === "unpair" ? t("system.devices.unpairConfirm") : t("system.devices.resetConfirm")
+          confirming?.kind === "unpair"
+            ? t("system.devices.unpairConfirm")
+            : t("system.devices.resetConfirm")
         }
       >
         <div className="system-row-actions">
-          <button type="button" className="btn" data-testid="devices-confirm-cancel" onClick={() => setConfirming(null)}>
+          <button
+            type="button"
+            className="btn"
+            data-testid="devices-confirm-cancel"
+            onClick={() => setConfirming(null)}
+          >
             {t("action.cancel")}
           </button>
-          <button type="button" className="btn btn--danger" data-testid="devices-confirm-ok" onClick={confirm}>
+          <button
+            type="button"
+            className="btn btn--danger"
+            data-testid="devices-confirm-ok"
+            onClick={confirm}
+          >
             {t("action.confirm")}
           </button>
         </div>

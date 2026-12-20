@@ -1,7 +1,10 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureGatewayConnection, getGatewayConnection } from "../../../app/gateway-connection.ts";
+import {
+  configureGatewayConnection,
+  getGatewayConnection,
+} from "../../../app/gateway-connection.ts";
 import { i18n } from "../../../i18n/index.ts";
 import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { StoresProvider } from "../../../state/stores-context.tsx";
@@ -59,7 +62,12 @@ beforeEach(async () => {
 function wireResponder(paired: Array<Record<string, unknown>> = []) {
   const socket = sockets.last();
   socket.onSend = (raw: string) => {
-    const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string; params?: unknown };
+    const frame = JSON.parse(raw) as {
+      type?: string;
+      id?: string;
+      method?: string;
+      params?: unknown;
+    };
     if (frame.type === "req" && frame.method === "connect") {
       socket.receive({
         type: "res",
@@ -112,7 +120,9 @@ afterEach(() => {
 
 describe("DevicesSection", () => {
   it("renders the paired list from device.pair.list", async () => {
-    await boot([{ deviceId: "dev-1", displayName: "phone-a", platform: "android", approvedAtMs: 1 } ]);
+    await boot([
+      { deviceId: "dev-1", displayName: "phone-a", platform: "android", approvedAtMs: 1 },
+    ]);
     await waitFor(() => {
       expect(screen.getByTestId("devices-paired")).toBeDefined();
     });

@@ -38,7 +38,13 @@ export function LogsSection() {
         </p>
       ) : null}
       <div className="system-row-actions">
-        <button type="button" className="btn" data-testid="logs-refresh" disabled={loading} onClick={load}>
+        <button
+          type="button"
+          className="btn"
+          data-testid="logs-refresh"
+          disabled={loading}
+          onClick={load}
+        >
           {t("system.refresh")}
         </button>
         <span className="system-muted" data-testid="logs-count">

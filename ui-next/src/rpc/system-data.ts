@@ -1,0 +1,415 @@
+import type { GatewayRequest } from "./agents.ts";
+import { patchConfig, fetchConfigSnapshot } from "./config.ts";
+
+// The 系统 › 机器人 / 模型 / 用量 / 任务 / 技能 data layer (T5.2). One module so the five
+// sections share the exact RPC shapes the old UI used (verified against the old controllers on
+// 2026-12-20): agents.list, agent.identity.get, agents.files.*, tools.catalog {includePlugins},
+// tools.effective {agentId, sessionKey}, models.list {fullCatalog}, auth.listProviderStatus,
+// usage.cost {days}, sessions.usage {limit}, usage.status, tasks.list {includeFinished},
+// tasks.get {taskId, userId}, skills.status/search/install/update, agents.create/update/delete.
+// Config writes go through the read-modify-write patch helper (the config's agents.list is an
+// ARRAY — a small merge patch would replace sibling entries, so the whole resolved config is
+// written back under the baseHash guard, like the old form save did).
+
+export type AgentEntry = {
+  id: string;
+  name?: string;
+  model?: unknown;
+  workspace?: string;
+};
+
+export type AgentsListResult = {
+  agents: AgentEntry[];
+  defaultId?: string | null;
+};
+
+export type AgentIdentity = {
+  name?: string;
+  emoji?: string;
+  avatar?: string;
+} | null;
+
+export type AgentFileEntry = { name: string; path: string; missing?: boolean };
+
+export type AgentFilesList = {
+  agentId: string;
+  workspace: string;
+  files: AgentFileEntry[];
+};
+
+export type ToolCatalogTool = {
+  id: string;
+  label: string;
+  description: string;
+  source?: string;
+  pluginId?: string;
+  optional?: boolean;
+  defaultProfiles?: string[];
+};
+
+export type ToolCatalogGroup = {
+  id: string;
+  label: string;
+  source?: string;
+  pluginId?: string;
+  tools: ToolCatalogTool[];
+};
+
+export type ToolCatalog = {
+  profiles?: Array<{ id: string; label: string }>;
+  groups?: ToolCatalogGroup[];
+};
+
+export type EffectiveTools = {
+  groups?: Array<{
+    label: string;
+    tools: Array<{ label: string; description: string; source?: string; pluginId?: string }>;
+  }>;
+};
+
+export type ModelCatalogEntry = {
+  provider?: string;
+  id: string;
+  name?: string;
+  contextWindow?: number;
+  reasoning?: boolean;
+};
+
+export const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
+
+// ── Agents ──────────────────────────────────────────────────────────────────
+
+export async function fetchAgentsList(request: GatewayRequest): Promise<AgentsListResult> {
+  const res = asRecord(await request("agents.list", {}));
+  const list = Array.isArray(res?.agents) ? (res.agents as AgentEntry[]) : [];
+  return { agents: list, defaultId: (res?.defaultId as string | null | undefined) ?? null };
+}
+
+export async function fetchAgentIdentity(
+  request: GatewayRequest,
+  agentId: string,
+): Promise<AgentIdentity> {
+  const res = asRecord(await request("agent.identity.get", { agentId }));
+  if (!res) {
+    return null;
+  }
+  return {
+    name: typeof res.name === "string" ? res.name : undefined,
+    emoji: typeof res.emoji === "string" ? res.emoji : undefined,
+    avatar: typeof res.avatar === "string" ? res.avatar : undefined,
+  };
+}
+
+export async function fetchAgentFilesList(
+  request: GatewayRequest,
+  agentId: string,
+): Promise<AgentFilesList | null> {
+  const res = asRecord(await request("agents.files.list", { agentId }));
+  if (!res) {
+    return null;
+  }
+  return {
+    agentId: String(res.agentId ?? agentId),
+    workspace: typeof res.workspace === "string" ? res.workspace : "",
+    files: Array.isArray(res.files) ? (res.files as AgentFileEntry[]) : [],
+  };
+}
+
+export async function fetchAgentFile(
+  request: GatewayRequest,
+  agentId: string,
+  name: string,
+): Promise<string | null> {
+  const res = asRecord(await request("agents.files.get", { agentId, name }));
+  const file = asRecord(res?.file);
+  return typeof file?.content === "string" ? file.content : null;
+}
+
+export async function saveAgentFile(
+  request: GatewayRequest,
+  agentId: string,
+  name: string,
+  content: string,
+): Promise<void> {
+  await request("agents.files.set", { agentId, name, content });
+}
+
+export function createAgent(
+  request: GatewayRequest,
+  params: { name: string; workspace?: string; emoji?: string; avatar?: string },
+): Promise<unknown> {
+  return request("agents.create", params);
+}
+
+export function updateAgent(
+  request: GatewayRequest,
+  params: { agentId: string; name?: string; workspace?: string; model?: string; avatar?: string },
+): Promise<unknown> {
+  return request("agents.update", params);
+}
+
+export function deleteAgent(
+  request: GatewayRequest,
+  agentId: string,
+  deleteFiles: boolean,
+): Promise<unknown> {
+  return request("agents.delete", { agentId, deleteFiles });
+}
+
+// ── Tools ───────────────────────────────────────────────────────────────────
+
+export async function fetchToolsCatalog(
+  request: GatewayRequest,
+  agentId: string,
+): Promise<ToolCatalog> {
+  const res = asRecord(await request("tools.catalog", { agentId, includePlugins: true }));
+  if (!res) {
+    return {};
+  }
+  return {
+    profiles: Array.isArray(res.profiles)
+      ? (res.profiles as Array<{ id: string; label: string }>)
+      : undefined,
+    groups: Array.isArray(res.groups) ? (res.groups as ToolCatalogGroup[]) : undefined,
+  };
+}
+
+export async function fetchToolsEffective(
+  request: GatewayRequest,
+  agentId: string,
+  sessionKey: string,
+): Promise<EffectiveTools | null> {
+  const res = asRecord(await request("tools.effective", { agentId, sessionKey }));
+  return res ? (res as EffectiveTools) : null;
+}
+
+// ── Models ──────────────────────────────────────────────────────────────────
+
+export async function fetchModelsCatalog(
+  request: GatewayRequest,
+  fullCatalog = false,
+): Promise<ModelCatalogEntry[]> {
+  const res = asRecord(await request("models.list", { fullCatalog }));
+  return Array.isArray(res?.models) ? (res.models as ModelCatalogEntry[]) : [];
+}
+
+export async function fetchConfiguredProviders(request: GatewayRequest): Promise<string[]> {
+  const res = asRecord(await request("auth.listProviderStatus", {}));
+  return Array.isArray(res?.providers) ? (res.providers as string[]) : [];
+}
+
+// ── Usage ───────────────────────────────────────────────────────────────────
+
+export type UsageDashboard = {
+  cost: {
+    days?: number;
+    updatedAt?: number;
+    daily?: Array<{ date: string; totalCost: number; totalTokens: number }>;
+    totals?: { totalCost?: number; totalTokens?: number };
+  } | null;
+  sessions: {
+    aggregates?: {
+      messages?: { total?: number; user?: number; assistant?: number };
+      tools?: { totalCalls?: number; uniqueTools?: number };
+      byModel?: Array<{
+        model?: string;
+        provider?: string;
+        count?: number;
+        totals?: { totalTokens?: number; totalCost?: number };
+      }>;
+    };
+  } | null;
+  providerStatus: {
+    providers?: Array<{
+      provider: string;
+      displayName?: string;
+      windows?: Array<{ label: string; usedPercent: number }>;
+    }>;
+  } | null;
+  failed: number;
+};
+
+export async function fetchUsageDashboard(request: GatewayRequest): Promise<UsageDashboard> {
+  const [cost, sessions, status] = await Promise.all([
+    request("usage.cost", { days: 30 }).catch(() => null),
+    request("sessions.usage", { limit: 50 }).catch(() => null),
+    request("usage.status", {}).catch(() => null),
+  ]);
+  const failed = [cost, sessions, status].filter((entry) => entry === null).length;
+  return {
+    cost: asRecord(cost) as UsageDashboard["cost"],
+    sessions: asRecord(sessions) as UsageDashboard["sessions"],
+    providerStatus: asRecord(status) as UsageDashboard["providerStatus"],
+    failed,
+  };
+}
+
+// ── Tasks ───────────────────────────────────────────────────────────────────
+
+export type TaskSnapshot = {
+  id: string;
+  agentId: string;
+  userId: string;
+  goal: string;
+  status: string;
+  usedSteps: number;
+  maxSteps: number;
+  updatedAt: number;
+  parentTaskId?: string;
+};
+
+export type TaskDetail = TaskSnapshot & {
+  budget?: { usedSteps?: number; maxSteps?: number };
+  origin?: string;
+  steps?: Array<{
+    index: number;
+    startedAt: number;
+    summary: string;
+    status: string;
+    error?: string;
+  }>;
+  result?: string;
+  subtaskResults?: Array<{
+    taskId: string;
+    agentId: string;
+    goal: string;
+    status: string;
+    result?: string;
+  }>;
+};
+
+export async function fetchTasksList(
+  request: GatewayRequest,
+  includeFinished: boolean,
+): Promise<TaskSnapshot[]> {
+  const res = asRecord(await request("tasks.list", { includeFinished }));
+  return Array.isArray(res?.tasks) ? (res.tasks as TaskSnapshot[]) : [];
+}
+
+export async function fetchTaskDetail(
+  request: GatewayRequest,
+  taskId: string,
+  userId: string,
+): Promise<TaskDetail | null> {
+  const res = asRecord(await request("tasks.get", { taskId, userId }));
+  return res?.task ? (res.task as TaskDetail) : null;
+}
+
+// ── Skills ──────────────────────────────────────────────────────────────────
+
+export type SkillEntry = {
+  name: string;
+  description?: string;
+  emoji?: string;
+  source?: string;
+  eligible?: boolean;
+  missing?: string[];
+  reasons?: string[];
+  bundled?: boolean;
+};
+
+export type ClawHubSkillResult = {
+  slug: string;
+  displayName?: string;
+  summary?: string;
+  version?: string;
+  score?: number;
+};
+
+export async function fetchSkillsStatus(request: GatewayRequest): Promise<SkillEntry[]> {
+  const res = asRecord(await request("skills.status", {}));
+  return Array.isArray(res?.skills) ? (res.skills as SkillEntry[]) : [];
+}
+
+export async function searchSkills(
+  request: GatewayRequest,
+  query: string,
+): Promise<ClawHubSkillResult[]> {
+  const res = asRecord(await request("skills.search", { query, limit: 20 }));
+  return Array.isArray(res?.results) ? (res.results as ClawHubSkillResult[]) : [];
+}
+
+export function installSkill(request: GatewayRequest, slug: string): Promise<unknown> {
+  return request("skills.install", { source: "clawhub", slug });
+}
+
+export function updateSkill(request: GatewayRequest, slug: string): Promise<unknown> {
+  return request("skills.update", { source: "clawhub", slug });
+}
+
+// ── Config entry writes (read-modify-write under the baseHash guard) ────────
+
+export type ConfigAgentEntry = {
+  id: string;
+  name?: string;
+  workspace?: string;
+  model?: string | { primary?: string | null; fallbacks?: string[] };
+  skills?: string[];
+  tools?: { profile?: string; allow?: string[]; alsoAllow?: string[]; deny?: string[] };
+};
+
+type MutableConfig = {
+  agents?: { defaultId?: string; list?: ConfigAgentEntry[] } & Record<string, unknown>;
+} & Record<string, unknown>;
+
+export type AgentConfigContext = {
+  entry: ConfigAgentEntry | null;
+  defaults: Record<string, unknown> | null;
+  globalTools: Record<string, unknown> | null;
+  /** The full resolved config + hash, for the read-modify-write patch. */
+  snapshot: { raw: MutableConfig; hash: string } | null;
+};
+
+export async function fetchAgentConfigContext(
+  request: GatewayRequest,
+  agentId: string,
+): Promise<AgentConfigContext> {
+  const snapshot = await fetchConfigSnapshot(request);
+  if (!snapshot.resolved) {
+    return { entry: null, defaults: null, globalTools: null, snapshot: null };
+  }
+  const raw = snapshot.resolved as MutableConfig;
+  const list = Array.isArray(raw.agents?.list) ? raw.agents!.list! : [];
+  const entry = list.find((candidate) => candidate?.id === agentId) ?? null;
+  return {
+    entry,
+    defaults: asRecord(raw.agents?.defaults) as Record<string, unknown> | null,
+    globalTools: asRecord(raw.tools),
+    snapshot: { raw, hash: snapshot.hash ?? "" },
+  };
+}
+
+/** Reads the config, mutates one agent's entry, and writes the whole config back. */
+export async function patchAgentEntry(
+  request: GatewayRequest,
+  agentId: string,
+  mutate: (entry: ConfigAgentEntry) => void,
+): Promise<void> {
+  const context = await fetchAgentConfigContext(request, agentId);
+  if (!context.snapshot) {
+    throw new Error("config unavailable");
+  }
+  const raw = structuredClone(context.snapshot.raw) as MutableConfig;
+  if (!Array.isArray(raw.agents?.list)) {
+    raw.agents = { ...raw.agents, list: [] };
+  }
+  let entry = raw.agents!.list!.find((candidate) => candidate?.id === agentId);
+  if (!entry) {
+    entry = { id: agentId };
+    raw.agents!.list!.push(entry);
+  }
+  mutate(entry);
+  await patchConfig(request, { raw, baseHash: context.snapshot.hash });
+}
+
+/** Sets the default agent (config agents.defaultId), same read-modify-write guard. */
+export async function setDefaultAgent(request: GatewayRequest, agentId: string): Promise<void> {
+  const snapshot = await fetchConfigSnapshot(request);
+  if (!snapshot.resolved) {
+    throw new Error("config unavailable");
+  }
+  const raw = structuredClone(snapshot.resolved) as MutableConfig;
+  raw.agents = { ...raw.agents, defaultId: agentId };
+  await patchConfig(request, { raw, baseHash: snapshot.hash ?? "" });
+}

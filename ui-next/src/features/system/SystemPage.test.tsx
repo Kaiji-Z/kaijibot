@@ -7,7 +7,10 @@ import { i18n } from "../../i18n/index.ts";
 import { useConnectionStore } from "../../state/connectionStore.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores, type AppStores } from "../../state/stores.ts";
-import { installFakeLayoutMedia, type InstalledFakeLayoutMedia } from "../../test-fixtures/fake-match-media.ts";
+import {
+  installFakeLayoutMedia,
+  type InstalledFakeLayoutMedia,
+} from "../../test-fixtures/fake-match-media.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -60,7 +63,12 @@ async function boot() {
   if (sockets.count() > 0) {
     const socket = sockets.last();
     socket.onSend = (raw: string) => {
-      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string; params?: unknown };
+      const frame = JSON.parse(raw) as {
+        type?: string;
+        id?: string;
+        method?: string;
+        params?: unknown;
+      };
       if (frame.type === "req" && frame.method === "connect") {
         socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: HELLO });
         return;
@@ -72,7 +80,15 @@ async function boot() {
           ok: true,
           payload:
             frame.method === "health"
-              ? { ok: true, ts: 1, channels: {}, channelOrder: [], channelLabels: {}, agents: [], sessions: { count: 0, recent: [] } }
+              ? {
+                  ok: true,
+                  ts: 1,
+                  channels: {},
+                  channelOrder: [],
+                  channelLabels: {},
+                  agents: [],
+                  sessions: { count: 0, recent: [] },
+                }
               : frame.method === "device.pair.list"
                 ? { pending: [], paired: [] }
                 : { cursor: 0, lines: [] },

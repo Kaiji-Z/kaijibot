@@ -3,15 +3,20 @@ import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
+import { BotsSection } from "./bots/BotsSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
+import { ModelsSection } from "./models/ModelsSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
+import { SkillsSection } from "./skills/SkillsSection.tsx";
+import { TasksSection } from "./tasks/TasksSection.tsx";
+import { UsageSection } from "./usage/UsageSection.tsx";
 
 // The system page (spec §5.9): sub-sections under `/system?section=<id>`. Landed so far:
-// overview, devices, logs (T3.4) and coordination (T4.5); the other sections of §5.9 stay on
-// the placeholder until their cards land. Phone: the section list first, then the section;
-// desktop: a left sub-nav beside the content.
+// overview, devices, logs (T3.4), coordination (T4.5) and bots / models / usage / tasks /
+// skills (T5.2); the other sections of §5.9 stay on the placeholder until their cards land.
+// Phone: the section list first, then the section; desktop: a left sub-nav beside the content.
 
 type SystemSection = {
   id: string;
@@ -20,6 +25,11 @@ type SystemSection = {
 
 const SECTIONS: readonly SystemSection[] = [
   { id: "overview", labelKey: "system.section.overview" },
+  { id: "bots", labelKey: "system.section.bots" },
+  { id: "models", labelKey: "system.section.models" },
+  { id: "usage", labelKey: "system.section.usage" },
+  { id: "tasks", labelKey: "system.section.tasks" },
+  { id: "skills", labelKey: "system.section.skills" },
   { id: "devices", labelKey: "system.section.devices" },
   { id: "coordination", labelKey: "system.section.coordination" },
   { id: "logs", labelKey: "system.section.logs" },
@@ -28,6 +38,21 @@ const SECTIONS: readonly SystemSection[] = [
 function SectionBody({ section }: { section: string | null }) {
   if (section === "overview") {
     return <OverviewSection />;
+  }
+  if (section === "bots") {
+    return <BotsSection />;
+  }
+  if (section === "models") {
+    return <ModelsSection />;
+  }
+  if (section === "usage") {
+    return <UsageSection />;
+  }
+  if (section === "tasks") {
+    return <TasksSection />;
+  }
+  if (section === "skills") {
+    return <SkillsSection />;
   }
   if (section === "devices") {
     return <DevicesSection />;

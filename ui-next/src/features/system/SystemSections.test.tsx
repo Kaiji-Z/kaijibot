@@ -41,7 +41,12 @@ beforeEach(async () => {
 function wireResponder(options: { health?: Record<string, unknown>; lines?: string[] } = {}) {
   const socket = sockets.last();
   socket.onSend = (raw: string) => {
-    const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string; params?: unknown };
+    const frame = JSON.parse(raw) as {
+      type?: string;
+      id?: string;
+      method?: string;
+      params?: unknown;
+    };
     if (frame.type === "req" && frame.method === "connect") {
       socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: HELLO });
       return;
@@ -64,7 +69,13 @@ function wireResponder(options: { health?: Record<string, unknown>; lines?: stri
             heartbeatSeconds: 30,
             defaultAgentId: "main",
             agents: [
-              { agentId: "main", name: "Main", isDefault: true, heartbeat: {}, sessions: { count: 3 } },
+              {
+                agentId: "main",
+                name: "Main",
+                isDefault: true,
+                heartbeat: {},
+                sessions: { count: 3 },
+              },
             ],
             sessions: { path: "/s", count: 7, recent: [] },
           } as Record<string, unknown>),

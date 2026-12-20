@@ -1,11 +1,11 @@
 {
   "fallbackKeys": [],
-  "generatedAt": "2026-12-20T11:14:22.670Z",
+  "generatedAt": "2026-12-20T11:39:03.738Z",
   "locale": "zh-CN",
   "model": "",
   "provider": "",
-  "sourceHash": "d205fd0fec791eef44f38703a35b99d8c1b1588af056ec4a39c4193ed27869ba",
-  "totalKeys": 344,
-  "translatedKeys": 344,
+  "sourceHash": "f3738261fa324f165703261f1c62fd39675bb6f1dfba536912baa3b10e44704c",
+  "totalKeys": 475,
+  "translatedKeys": 475,
   "workflow": 1
 }
