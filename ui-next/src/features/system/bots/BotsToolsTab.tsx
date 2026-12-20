@@ -82,7 +82,6 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
       return;
     }
     reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId, connected, request]);
 
   const groups = catalog.groups ?? [];

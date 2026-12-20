@@ -117,7 +117,6 @@ export function CronSection() {
         setChannels([...found]);
       })
       .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const refreshAll = () => {

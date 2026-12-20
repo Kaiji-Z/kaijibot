@@ -1,8 +1,8 @@
 import { Type } from "typebox";
 import type { AgentToolResult } from "../../agent-engine/types.js";
 import { textResult } from "./common.js";
-import { callGatewayTool } from "./gateway.js";
 import type { AnyAgentTool } from "./common.js";
+import { callGatewayTool } from "./gateway.js";
 
 // The `ask_user` tool (spec §8.8): the run stops until the user answers or the question times
 // out. The line is the exec approval's — `callGatewayTool` to the gateway — but the abort
@@ -58,9 +58,7 @@ export function createAskUserTool(deps?: { sessionKey?: string; agentId?: string
         {
           question: params.question,
           ...(params.options ? { options: params.options } : {}),
-          ...(params.timeoutMinutes !== undefined
-            ? { timeoutMinutes: params.timeoutMinutes }
-            : {}),
+          ...(params.timeoutMinutes !== undefined ? { timeoutMinutes: params.timeoutMinutes } : {}),
           ...(deps?.sessionKey ? { sessionKey: deps.sessionKey } : {}),
           ...(deps?.agentId ? { agentId: deps.agentId } : {}),
         },

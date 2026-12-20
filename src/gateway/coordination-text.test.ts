@@ -79,7 +79,9 @@ describe("coordination text", () => {
     expect(coordinator.split("\n")[1]).toContain("【转交】");
 
     const en = formatHandoffBrief({ fromName: "A", message: "dispatch", locale: "en" });
-    expect(en.split("\n")[0]).toBe('[Handoff] Conversation handed over by bot "A" (the user handed this over to you there).');
+    expect(en.split("\n")[0]).toBe(
+      '[Handoff] Conversation handed over by bot "A" (the user handed this over to you there).',
+    );
   });
 
   it("truncates the origin note preview to 80 characters", () => {
@@ -93,7 +95,7 @@ describe("coordination text", () => {
 
   it("recognizes both handoff markers and nothing else", () => {
     expect(isHandoffBrief("【转交】来自 bot「A」的对话")).toBe(true);
-    expect(isHandoffBrief("[Handoff] Conversation handed over by bot \"A\"")).toBe(true);
+    expect(isHandoffBrief('[Handoff] Conversation handed over by bot "A"')).toBe(true);
     expect(isHandoffBrief("  [Handoff] indented")).toBe(true);
     expect(isHandoffBrief("普通消息")).toBe(false);
     expect(isHandoffBrief("【房间：x】成员")).toBe(false);

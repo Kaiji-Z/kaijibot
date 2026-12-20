@@ -61,7 +61,6 @@ export function DialoguesSection() {
       return;
     }
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const open = async (agentId: string, filename: string) => {

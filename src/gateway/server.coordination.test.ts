@@ -190,7 +190,10 @@ describe("gateway coordination over ws", () => {
         toAgentIds: ["main", "writer"],
       });
       expect(send.ok, JSON.stringify(send.error ?? send)).toBe(true);
-      expect((send.payload?.results ?? []).map((entry) => entry.agentId)).toEqual(["main", "writer"]);
+      expect((send.payload?.results ?? []).map((entry) => entry.agentId)).toEqual([
+        "main",
+        "writer",
+      ]);
       for (const entry of send.payload?.results ?? []) {
         expect(entry.sessionKey).toBe(room?.sessionKeys[entry.agentId]);
         expect(entry.status).toBe("started");
@@ -219,7 +222,9 @@ describe("gateway coordination over ws", () => {
         { agentId: "writer", limit: 50 },
       );
       expect(
-        (stillThere.payload?.sessions ?? []).some((entry) => entry.key === room?.sessionKeys.writer),
+        (stillThere.payload?.sessions ?? []).some(
+          (entry) => entry.key === room?.sessionKeys.writer,
+        ),
       ).toBe(true);
     },
   );
@@ -282,17 +287,17 @@ describe("gateway coordination over ws", () => {
       expect(history.ok, JSON.stringify(history.error ?? history)).toBe(true);
       const rows = history.payload?.messages ?? [];
       const note = rows.find((entry) =>
-        (entry.content ?? []).some((block) => String(block.text ?? "").includes("已转交给「writer」")),
+        (entry.content ?? []).some((block) =>
+          String(block.text ?? "").includes("已转交给「writer」"),
+        ),
       );
       expect(note, JSON.stringify(rows.slice(0, 3)).slice(0, 200)).toBeDefined();
 
       // The run settles quickly in the no-key harness (injected failure → failed run) and
       // the registry surfaces handoff.done with the matching outcome.
-      await waitForEvent<{ item: { kind: string; detail: { outcome?: string; handoffId?: string } } }>(
-        frames,
-        "attention.changed",
-        (payload) => payload.item.kind === "handoff.done",
-      );
+      await waitForEvent<{
+        item: { kind: string; detail: { outcome?: string; handoffId?: string } };
+      }>(frames, "attention.changed", (payload) => payload.item.kind === "handoff.done");
     },
   );
 });

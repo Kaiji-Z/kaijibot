@@ -63,7 +63,6 @@ export function TasksSection() {
       return;
     }
     load(includeFinished);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const open = (task: TaskSnapshot) => {

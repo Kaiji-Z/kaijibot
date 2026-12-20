@@ -60,7 +60,6 @@ export function BotsFilesTab({ agentId }: { agentId: string }) {
     setList(null);
     setActive(null);
     loadList(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId, connected, request]);
 
   const dirty = draft !== base;

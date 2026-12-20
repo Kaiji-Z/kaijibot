@@ -128,12 +128,12 @@ describe("coordination store", () => {
     expect(shifted.defaultAgentId).toBe("writer");
 
     // Removing another member would leave one → refused as too small.
-    await expect(
-      store.patchRoom({ roomId: room.id, removeAgentIds: ["third"] }),
-    ).rejects.toThrow(/ROOM_TOO_SMALL/);
-    await expect(
-      store.patchRoom({ roomId: room.id, addAgentIds: ["writer"] }),
-    ).rejects.toThrow(/INVALID_MEMBERS/);
+    await expect(store.patchRoom({ roomId: room.id, removeAgentIds: ["third"] })).rejects.toThrow(
+      /ROOM_TOO_SMALL/,
+    );
+    await expect(store.patchRoom({ roomId: room.id, addAgentIds: ["writer"] })).rejects.toThrow(
+      /INVALID_MEMBERS/,
+    );
     await expect(store.patchRoom({ roomId: "room:none", name: "x" })).rejects.toThrow(
       /ROOM_NOT_FOUND/,
     );
@@ -262,9 +262,9 @@ describe("coordination store", () => {
 
   it("rejects self-handoff and unknown ids", async () => {
     const { store } = makeDeps();
-    await expect(store.handoff({ fromAgentId: "main", toAgentId: "main", message: "x" })).rejects.toThrow(
-      /INVALID_AGENTS/,
-    );
+    await expect(
+      store.handoff({ fromAgentId: "main", toAgentId: "main", message: "x" }),
+    ).rejects.toThrow(/INVALID_AGENTS/);
     await expect(store.handoff({ toAgentId: "ghost", message: "x" })).rejects.toThrow(
       /INVALID_AGENTS/,
     );

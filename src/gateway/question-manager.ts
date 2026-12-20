@@ -96,12 +96,9 @@ export function createQuestionManager(deps: {
         expiresAtMs: createdAtMs + timeoutMinutes * 60_000,
       };
       questions.set(record.id, record);
-      const timer = setTimeout(
-        () => {
-          settle(record.id, { status: "timeout" });
-        },
-        timeoutMinutes * 60_000,
-      );
+      const timer = setTimeout(() => {
+        settle(record.id, { status: "timeout" });
+      }, timeoutMinutes * 60_000);
       // A sweep must never keep the process alive on its own.
       timer.unref?.();
       timers.set(record.id, timer);

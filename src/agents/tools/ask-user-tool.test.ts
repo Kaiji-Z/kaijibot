@@ -13,7 +13,9 @@ vi.mock("./gateway.js", () => ({
 
 function askCall(params: Record<string, unknown>) {
   return callMock.mock.calls.find(
-    (call) => call[0] === "question.ask" && JSON.stringify(call[2]).includes(JSON.stringify(params.question)),
+    (call) =>
+      call[0] === "question.ask" &&
+      JSON.stringify(call[2]).includes(JSON.stringify(params.question)),
   );
 }
 
@@ -68,7 +70,12 @@ describe("ask_user tool", () => {
       return Promise.resolve({ ok: true });
     });
     const tool = createAskUserTool();
-    const result = await tool.execute("t1", { question: "Hello?", timeoutMinutes: 1 }, undefined, () => {});
+    const result = await tool.execute(
+      "t1",
+      { question: "Hello?", timeoutMinutes: 1 },
+      undefined,
+      () => {},
+    );
     expect(JSON.stringify(result.content)).toContain("The user did not answer within 1 minutes");
   });
 

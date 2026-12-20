@@ -5,7 +5,6 @@ import {
   resolveAgentWorkspaceDir,
   resolveDefaultAgentId,
 } from "../agents/agent-scope.js";
-import { resolveStateDir } from "../config/paths.js";
 import { getActiveEmbeddedRunCount } from "../agents/pi-embedded-runner/runs.js";
 import { registerSkillsChangeListener } from "../agents/skills/refresh.js";
 import { initSubagentRegistry } from "../agents/subagent-registry.js";
@@ -29,6 +28,7 @@ import {
   writeConfigFile,
 } from "../config/config.js";
 import { formatConfigIssueLines } from "../config/issue-format.js";
+import { resolveStateDir } from "../config/paths.js";
 import { applyPluginAutoEnable } from "../config/plugin-auto-enable.js";
 import { resolveMainSessionKey } from "../config/sessions.js";
 import { clearAgentRunContext, onAgentEvent } from "../infra/agent-events.js";
@@ -98,6 +98,8 @@ import { startChannelHealthMonitor } from "./channel-health-monitor.js";
 import { mergeSchedulerFeedbackProfile } from "./cognitive-persona-merge.js";
 import { resolveGatewayReloadSettings, startGatewayConfigReloader } from "./config-reload.js";
 import type { ControlUiRootState } from "./control-ui.js";
+import { attachCoordinationEvents } from "./coordination-events.js";
+import { createCoordinationStore } from "./coordination-store.js";
 import {
   GATEWAY_EVENT_UPDATE_AVAILABLE,
   type GatewayUpdateAvailableEventPayload,
@@ -119,8 +121,6 @@ import { buildGatewayCronService } from "./server-cron.js";
 import { startGatewayDiscovery } from "./server-discovery-runtime.js";
 import { applyGatewayLaneConcurrency } from "./server-lanes.js";
 import { startGatewayMaintenanceTimers } from "./server-maintenance.js";
-import { createCoordinationStore } from "./coordination-store.js";
-import { attachCoordinationEvents } from "./coordination-events.js";
 import { GATEWAY_EVENTS, listGatewayMethods } from "./server-methods-list.js";
 import { coreGatewayHandlers } from "./server-methods.js";
 import { createAuthHandlers } from "./server-methods/auth.js";
@@ -906,106 +906,37 @@ export async function startGatewayServer(
     getReadiness,
   });
 
-    // The coordination store (spec §8.3): rooms + orchestrator persistence under the state
-    // dir, next to the pairing/session stores. Its session-side dependencies ride the real
-    // sessions.create/send/delete handlers; the request context they need is captured once
-    // the gateway context exists (coordinationContextRef below).
-    const coordinationContextRef: {
-      current: import("./server-methods/types.js").GatewayRequestContext | null;
-    } = { current: null };
-    const coordinationStore = createCoordinationStore({
-      filePath: path.join(resolveStateDir(), "coordination.json"),
-      listAgentIds: () => listAgentIds(loadConfig()),
-      agentName: (agentId) => listAgentEntries(loadConfig()).find((entry) => entry.id === agentId)?.name ?? agentId,
-      logWarn: (message) => log.warn("[coordination] " + message),
-      createRoomSession: async (agentId, label) => {
-        const context = coordinationContextRef.current;
-        if (!context) {
-          throw new Error("gateway context not ready");
-        }
-        // sessions.create enforces per-agent label uniqueness; a same-named second room
-        // retries once with a suffix so the first room keeps the plain room label.
-        const attempt = async (labelToUse: string): Promise<string> => {
-          let payload: unknown;
-          let failed: unknown;
-          await coreGatewayHandlers["sessions.create"]({
-            req: {
-              type: "req",
-              id: "coordination-room-session",
-              method: "sessions.create",
-              params: {},
-            },
-            params: { agentId, label: labelToUse },
-            respond: (ok, result, error) => {
-              if (ok) {
-                payload = result;
-              } else {
-                failed = error;
-              }
-            },
-            context,
-            client: null,
-            isWebchatConnect: () => false,
-          });
-          const key = (payload as { key?: unknown } | undefined)?.key;
-          if (typeof key !== "string" || !key) {
-            throw new Error(
-              "failed to create room session: " + JSON.stringify(failed ?? payload).slice(0, 200),
-            );
-          }
-          return key;
-        };
-        try {
-          return await attempt(label);
-        } catch (error) {
-          if (String(error).includes("label already in use")) {
-            return await attempt(`${label} · ${Math.random().toString(36).slice(2, 6)}`);
-          }
-          throw error;
-        }
-      },
-      deleteSession: async (sessionKey) => {
-        const context = coordinationContextRef.current;
-        if (!context) {
-          throw new Error("gateway context not ready");
-        }
-        let failed: unknown;
-        await coreGatewayHandlers["sessions.delete"]({
-          req: {
-            type: "req",
-            id: "coordination-room-delete",
-            method: "sessions.delete",
-            params: {},
-          },
-          params: { key: sessionKey, deleteTranscript: true },
-          respond: (ok, _payload, error) => {
-            if (!ok) {
-              failed = error;
-            }
-          },
-          context,
-          client: null,
-          isWebchatConnect: () => false,
-        });
-        if (failed) {
-          throw new Error("failed to delete room session: " + JSON.stringify(failed).slice(0, 200));
-        }
-      },
-      sendMessage: async (sessionKey, message) => {
-        const context = coordinationContextRef.current;
-        if (!context) {
-          throw new Error("gateway context not ready");
-        }
+  // The coordination store (spec §8.3): rooms + orchestrator persistence under the state
+  // dir, next to the pairing/session stores. Its session-side dependencies ride the real
+  // sessions.create/send/delete handlers; the request context they need is captured once
+  // the gateway context exists (coordinationContextRef below).
+  const coordinationContextRef: {
+    current: import("./server-methods/types.js").GatewayRequestContext | null;
+  } = { current: null };
+  const coordinationStore = createCoordinationStore({
+    filePath: path.join(resolveStateDir(), "coordination.json"),
+    listAgentIds: () => listAgentIds(loadConfig()),
+    agentName: (agentId) =>
+      listAgentEntries(loadConfig()).find((entry) => entry.id === agentId)?.name ?? agentId,
+    logWarn: (message) => log.warn("[coordination] " + message),
+    createRoomSession: async (agentId, label) => {
+      const context = coordinationContextRef.current;
+      if (!context) {
+        throw new Error("gateway context not ready");
+      }
+      // sessions.create enforces per-agent label uniqueness; a same-named second room
+      // retries once with a suffix so the first room keeps the plain room label.
+      const attempt = async (labelToUse: string): Promise<string> => {
         let payload: unknown;
         let failed: unknown;
-        await coreGatewayHandlers["sessions.send"]({
+        await coreGatewayHandlers["sessions.create"]({
           req: {
             type: "req",
-            id: "coordination-room-send",
-            method: "sessions.send",
+            id: "coordination-room-session",
+            method: "sessions.create",
             params: {},
           },
-          params: { key: sessionKey, message, idempotencyKey: "coord-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) },
+          params: { agentId, label: labelToUse },
           respond: (ok, result, error) => {
             if (ok) {
               payload = result;
@@ -1017,16 +948,90 @@ export async function startGatewayServer(
           client: null,
           isWebchatConnect: () => false,
         });
-        if (failed) {
-          return { status: "failed" };
+        const key = (payload as { key?: unknown } | undefined)?.key;
+        if (typeof key !== "string" || !key) {
+          throw new Error(
+            "failed to create room session: " + JSON.stringify(failed ?? payload).slice(0, 200),
+          );
         }
-        const sent = (payload ?? {}) as { runId?: unknown; status?: unknown };
-        return {
-          ...(typeof sent.runId === "string" && sent.runId ? { runId: sent.runId } : {}),
-          status: typeof sent.status === "string" && sent.status ? sent.status : "started",
-        };
-      },
-    });
+        return key;
+      };
+      try {
+        return await attempt(label);
+      } catch (error) {
+        if (String(error).includes("label already in use")) {
+          return await attempt(`${label} · ${Math.random().toString(36).slice(2, 6)}`);
+        }
+        throw error;
+      }
+    },
+    deleteSession: async (sessionKey) => {
+      const context = coordinationContextRef.current;
+      if (!context) {
+        throw new Error("gateway context not ready");
+      }
+      let failed: unknown;
+      await coreGatewayHandlers["sessions.delete"]({
+        req: {
+          type: "req",
+          id: "coordination-room-delete",
+          method: "sessions.delete",
+          params: {},
+        },
+        params: { key: sessionKey, deleteTranscript: true },
+        respond: (ok, _payload, error) => {
+          if (!ok) {
+            failed = error;
+          }
+        },
+        context,
+        client: null,
+        isWebchatConnect: () => false,
+      });
+      if (failed) {
+        throw new Error("failed to delete room session: " + JSON.stringify(failed).slice(0, 200));
+      }
+    },
+    sendMessage: async (sessionKey, message) => {
+      const context = coordinationContextRef.current;
+      if (!context) {
+        throw new Error("gateway context not ready");
+      }
+      let payload: unknown;
+      let failed: unknown;
+      await coreGatewayHandlers["sessions.send"]({
+        req: {
+          type: "req",
+          id: "coordination-room-send",
+          method: "sessions.send",
+          params: {},
+        },
+        params: {
+          key: sessionKey,
+          message,
+          idempotencyKey: "coord-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        },
+        respond: (ok, result, error) => {
+          if (ok) {
+            payload = result;
+          } else {
+            failed = error;
+          }
+        },
+        context,
+        client: null,
+        isWebchatConnect: () => false,
+      });
+      if (failed) {
+        return { status: "failed" };
+      }
+      const sent = (payload ?? {}) as { runId?: unknown; status?: unknown };
+      return {
+        ...(typeof sent.runId === "string" && sent.runId ? { runId: sent.runId } : {}),
+        status: typeof sent.status === "string" && sent.status ? sent.status : "started",
+      };
+    },
+  });
 
   const disconnectStaleSharedGatewayAuthClients = (expectedGeneration: string | undefined) => {
     for (const gatewayClient of clients) {

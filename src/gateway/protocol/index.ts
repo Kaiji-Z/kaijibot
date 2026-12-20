@@ -376,9 +376,8 @@ export const validateBotsHandoffParams =
 export const validateQuestionCancelParams = compileTypeBoxValidator<QuestionCancelParams>(
   QuestionCancelParamsSchema,
 );
-export const validateQuestionWaitParams = compileTypeBoxValidator<QuestionWaitParams>(
-  QuestionWaitParamsSchema,
-);
+export const validateQuestionWaitParams =
+  compileTypeBoxValidator<QuestionWaitParams>(QuestionWaitParamsSchema);
 
 export const validateWakeParams = compileTypeBoxValidator<WakeParams>(WakeParamsSchema);
 export const validateAgentsListParams =

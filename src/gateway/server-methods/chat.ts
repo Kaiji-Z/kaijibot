@@ -1319,14 +1319,15 @@ export async function appendAndBroadcastAssistantNote(params: {
   label?: string;
   context: GatewayRequestContext;
 }): Promise<
-  {
-    ok: true;
-    messageId: string;
-  } | {
-    ok: false;
-    code: typeof ErrorCodes.INVALID_REQUEST | typeof ErrorCodes.UNAVAILABLE;
-    error: string;
-  }
+  | {
+      ok: true;
+      messageId: string;
+    }
+  | {
+      ok: false;
+      code: typeof ErrorCodes.INVALID_REQUEST | typeof ErrorCodes.UNAVAILABLE;
+      error: string;
+    }
 > {
   // Load session to find transcript file
   const { cfg, storePath, entry, canonicalKey: sessionKey } = loadSessionEntry(params.sessionKey);

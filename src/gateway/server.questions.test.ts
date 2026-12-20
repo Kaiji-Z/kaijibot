@@ -167,7 +167,10 @@ describe("gateway questions over ws", () => {
         scopes: ["operator.approvals", "operator.read", "operator.write"],
       });
 
-      const missing = await rpcReq(asker.ws, "question.wait", { id: "question:missing", timeoutMs: 500 });
+      const missing = await rpcReq(asker.ws, "question.wait", {
+        id: "question:missing",
+        timeoutMs: 500,
+      });
       expect(missing.ok).toBe(false);
 
       const ask = await rpcReq<{ id?: string }>(asker.ws, "question.ask", {

@@ -39,13 +39,17 @@ export type RoomBriefInput = {
 /** The message body sent to a room member on behalf of the user (§7.5 / §8.5). */
 export function formatRoomBrief(input: RoomBriefInput): string {
   const locale = input.locale ?? "zh-CN";
-  const memberNames = input.members.map((member) => member.name).join(locale === "en" ? ", " : "、");
-  const targetNames = input.targets.map((member) => member.name).join(locale === "en" ? ", " : "、");
+  const memberNames = input.members
+    .map((member) => member.name)
+    .join(locale === "en" ? ", " : "、");
+  const targetNames = input.targets
+    .map((member) => member.name)
+    .join(locale === "en" ? ", " : "、");
   const others =
     input.others.length > 0
-      ? input.others.map((entry) => `${entry.name}=${entry.sessionKey}`).join(
-          locale === "en" ? "; " : "；",
-        )
+      ? input.others
+          .map((entry) => `${entry.name}=${entry.sessionKey}`)
+          .join(locale === "en" ? "; " : "；")
       : "";
   if (locale === "en") {
     const first = `[Room: ${input.roomName}] Members: ${memberNames}. This message was sent by the user in the room, to: ${targetNames}.`;
@@ -73,9 +77,14 @@ export function formatHandoffBrief(input: {
   const lines: string[] = [];
   if (locale === "en") {
     if (input.coordinator) {
-      lines.push("Please dispatch this task.", `[Handoff] Conversation handed over by bot "${input.fromName}" (the user handed this over to you there).`);
+      lines.push(
+        "Please dispatch this task.",
+        `[Handoff] Conversation handed over by bot "${input.fromName}" (the user handed this over to you there).`,
+      );
     } else {
-      lines.push(`[Handoff] Conversation handed over by bot "${input.fromName}" (the user handed this over to you there).`);
+      lines.push(
+        `[Handoff] Conversation handed over by bot "${input.fromName}" (the user handed this over to you there).`,
+      );
     }
     if (input.quote) {
       lines.push(`Quoted: ${input.quote}`);

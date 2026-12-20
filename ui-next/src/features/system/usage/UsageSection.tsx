@@ -52,7 +52,6 @@ export function UsageSection() {
       return;
     }
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const totals = data?.cost?.totals ?? {};

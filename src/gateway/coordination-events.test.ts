@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAttentionRegistry } from "./attention-registry.js";
-import { createCoordinationStore } from "./coordination-store.js";
 import { attachCoordinationEvents } from "./coordination-events.js";
+import { createCoordinationStore } from "./coordination-store.js";
 
 // Spec §8.4 glue: a run start attaches a queued handoff to that run; a run end settles it
 // and surfaces the handoff.done attention item with the matching outcome.

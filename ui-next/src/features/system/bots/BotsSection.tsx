@@ -103,7 +103,6 @@ export function BotsSection() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   useEffect(() => {
@@ -111,7 +110,6 @@ export function BotsSection() {
       return;
     }
     reloadContext(selected);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, connected, request]);
 
   const run = async (action: () => Promise<void>) => {
@@ -144,7 +142,7 @@ export function BotsSection() {
           className="btn"
           data-testid="bots-refresh"
           disabled={!connected || busy}
-          onClick={() => void run(async () => void (await reloadAgents(selected)))}
+          onClick={() => void run(async () => await reloadAgents(selected))}
         >
           {t("action.refresh")}
         </button>
@@ -312,7 +310,7 @@ export function BotsSection() {
           {tab === "model" ? (
             <BotsModelTab
               agentId={selectedAgent.id}
-              onSaved={() => void run(async () => void (await reloadAgents(selected)))}
+              onSaved={() => void run(async () => await reloadAgents(selected))}
             />
           ) : null}
           {tab === "files" ? <BotsFilesTab agentId={selectedAgent.id} /> : null}

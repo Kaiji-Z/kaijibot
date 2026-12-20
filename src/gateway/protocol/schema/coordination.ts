@@ -108,10 +108,7 @@ export type RoomSendResult = {
 
 // ----- coordination.get / coordination.setOrchestrator -----
 
-export const CoordinationGetParamsSchema = Type.Object(
-  {},
-  { additionalProperties: false },
-);
+export const CoordinationGetParamsSchema = Type.Object({}, { additionalProperties: false });
 
 export type CoordinationGetParams = Record<string, never>;
 

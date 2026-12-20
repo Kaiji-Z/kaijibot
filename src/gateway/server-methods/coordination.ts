@@ -1,3 +1,6 @@
+import { listAgentEntries } from "../../agents/agent-scope.js";
+import { isEmbeddedPiRunActive } from "../../agents/pi-embedded-runner/runs.js";
+import { loadConfig } from "../../config/config.js";
 import { isCoordinationStoreError } from "../coordination-store.js";
 import { formatHandoffOriginNote } from "../coordination-text.js";
 import {
@@ -11,9 +14,6 @@ import {
   validateRoomsPatchParams,
   validateRoomsSendParams,
 } from "../protocol/index.js";
-import { isEmbeddedPiRunActive } from "../../agents/pi-embedded-runner/runs.js";
-import { listAgentEntries } from "../../agents/agent-scope.js";
-import { loadConfig } from "../../config/config.js";
 import { loadSessionEntry } from "../session-utils.js";
 import { appendAndBroadcastAssistantNote } from "./chat.js";
 import type { GatewayRequestHandlers, GatewayRequestContext, RespondFn } from "./types.js";

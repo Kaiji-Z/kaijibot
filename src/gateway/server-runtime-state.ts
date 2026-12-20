@@ -14,13 +14,13 @@ import {
 } from "../plugins/runtime.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { createAttentionRegistry } from "./attention-registry.js";
-import { createQuestionManager, type QuestionManager } from "./question-manager.js";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
 import type { ResolvedGatewayAuth } from "./auth.js";
 import type { ChatAbortControllerEntry } from "./chat-abort.js";
 import type { ControlUiRootState } from "./control-ui.js";
 import type { HooksConfigResolved } from "./hooks.js";
 import { isLoopbackHost, resolveGatewayListenHosts } from "./net.js";
+import { createQuestionManager, type QuestionManager } from "./question-manager.js";
 import {
   createGatewayBroadcaster,
   type GatewayBroadcastFn,

@@ -66,10 +66,7 @@ export type CoordinationSessionDeps = {
   /** Best-effort delete of a room session (解散 with deleteSessions). */
   deleteSession?: (sessionKey: string) => Promise<void>;
   /** Sends one message into a session through the sessions.send path. */
-  sendMessage: (
-    sessionKey: string,
-    message: string,
-  ) => Promise<{ runId?: string; status: string }>;
+  sendMessage: (sessionKey: string, message: string) => Promise<{ runId?: string; status: string }>;
 };
 
 export type CoordinationStoreDeps = CoordinationSessionDeps & {
@@ -98,7 +95,8 @@ function asData(value: unknown, logWarn?: (message: string) => void): Coordinati
     const raw = value as Partial<CoordinationData>;
     return {
       version: 1,
-      orchestratorAgentId: typeof raw.orchestratorAgentId === "string" ? raw.orchestratorAgentId : null,
+      orchestratorAgentId:
+        typeof raw.orchestratorAgentId === "string" ? raw.orchestratorAgentId : null,
       rooms: raw.rooms as Room[],
       handoffs: Array.isArray(raw.handoffs) ? (raw.handoffs as HandoffRecord[]) : [],
     };

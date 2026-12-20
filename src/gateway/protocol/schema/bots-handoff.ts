@@ -1,10 +1,10 @@
 import { Type } from "typebox";
-import { NonEmptyString } from "./primitives.js";
 import {
   CoordinationLocaleSchema,
   HandoffRecordSchema,
   type HandoffRecord,
 } from "./coordination.js";
+import { NonEmptyString } from "./primitives.js";
 
 // bots.handoff (spec §8.4): hand a conversation from one bot to another.
 

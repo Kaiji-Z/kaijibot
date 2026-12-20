@@ -13,8 +13,8 @@ import {
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
 import type { SpawnedToolContext } from "./spawned-context.js";
 import type { ToolFsPolicy } from "./tool-fs-policy.js";
-import { createAskUserTool } from "./tools/ask-user-tool.js";
 import { createAgentsListTool } from "./tools/agents-list-tool.js";
+import { createAskUserTool } from "./tools/ask-user-tool.js";
 import { createCanvasTool } from "./tools/canvas-tool.js";
 import { createCognitiveFeedbackTool } from "./tools/cognitive-feedback-tool.js";
 import type { AnyAgentTool } from "./tools/common.js";
@@ -302,10 +302,10 @@ export function createKaijiBotTools(
     }),
     createSessionTranscriptTool(),
     createDialogueListTool({ config: resolvedConfig }),
-      createAskUserTool({
-        sessionKey: options?.agentSessionKey,
-        agentId: sessionAgentId,
-      }),
+    createAskUserTool({
+      sessionKey: options?.agentSessionKey,
+      agentId: sessionAgentId,
+    }),
     ...collectPresentKaijiBotTools([
       createCognitiveFeedbackTool({
         config: resolvedConfig,

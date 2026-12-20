@@ -746,7 +746,7 @@ export function createAttentionRegistry(deps?: {
         clearInterval(pruneTimer);
       }
       runEndedCbs.clear();
-  runStartedCbs.clear();
+      runStartedCbs.clear();
       changeCbs.clear();
     },
   };

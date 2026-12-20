@@ -128,7 +128,6 @@ export function CognitiveSection() {
       })
       .catch((cause: unknown) => setDisabledError(shortError(cause)))
       .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const currentUser = agents
@@ -181,7 +180,6 @@ export function CognitiveSection() {
         .catch((cause: unknown) => setActionError(shortError(cause)))
         .finally(() => setLoading(false));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, disabledError, tab, agentId, userId, corrAgentId]);
 
   useEffect(() => {
@@ -193,7 +191,6 @@ export function CognitiveSection() {
       .then(setCorrections)
       .catch((cause: unknown) => setActionError(shortError(cause)))
       .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, disabledError, tab, corrAgentId, corrUserId]);
 
   const sendFeedback = async (id: string, feedback: string) => {
