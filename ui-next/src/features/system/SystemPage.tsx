@@ -6,8 +6,10 @@ import { useI18n } from "../../i18n/index.ts";
 import { BotsSection } from "./bots/BotsSection.tsx";
 import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
+import { CronSection } from "./cron/CronSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
 import { DialoguesSection } from "./dialogues/DialoguesSection.tsx";
+import { HistorySection } from "./history/HistorySection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
 import { ModelsSection } from "./models/ModelsSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
@@ -33,6 +35,8 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "tasks", labelKey: "system.section.tasks" },
   { id: "skills", labelKey: "system.section.skills" },
   { id: "cognitive", labelKey: "system.section.cognitive" },
+  { id: "cron", labelKey: "system.section.cron" },
+  { id: "history", labelKey: "system.section.history" },
   { id: "dialogues", labelKey: "system.section.dialogues" },
   { id: "devices", labelKey: "system.section.devices" },
   { id: "coordination", labelKey: "system.section.coordination" },
@@ -60,6 +64,12 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "cognitive") {
     return <CognitiveSection />;
+  }
+  if (section === "cron") {
+    return <CronSection />;
+  }
+  if (section === "history") {
+    return <HistorySection />;
   }
   if (section === "dialogues") {
     return <DialoguesSection />;

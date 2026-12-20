@@ -542,3 +542,226 @@ export async function fetchDialogueContent(
   const res = asRecord(await request("dialogues.get", { agentId, filename }));
   return typeof res?.content === "string" ? res.content : null;
 }
+
+// ── Cron (T5.4) — shapes from src/cron/{types,types-shared,service/ops}.ts and the
+// server-methods/cron.ts handlers (verified 2026-12-20). ────────────────────────────────
+
+export type CronJobState = {
+  nextRunAtMs?: number;
+  lastRunAtMs?: number;
+  lastRunStatus?: string;
+  lastStatus?: string;
+  lastError?: string;
+};
+
+export type CronJob = {
+  id: string;
+  agentId?: string | null;
+  sessionKey?: string;
+  name: string;
+  description?: string;
+  enabled: boolean;
+  deleteAfterRun?: boolean;
+  schedule: Record<string, unknown>;
+  sessionTarget: string;
+  wakeMode: string;
+  payload: Record<string, unknown>;
+  delivery?: Record<string, unknown> | null;
+  state?: CronJobState;
+};
+
+export type CronListPage = {
+  jobs: CronJob[];
+  total: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+};
+
+export type CronStatusResult = { enabled: boolean; jobs: number; nextWakeAtMs?: number | null };
+
+export async function fetchCronStatus(request: GatewayRequest): Promise<CronStatusResult> {
+  const res = asRecord(await request("cron.status", {}));
+  return {
+    enabled: res?.enabled === true,
+    jobs: typeof res?.jobs === "number" ? res.jobs : 0,
+    nextWakeAtMs: typeof res?.nextWakeAtMs === "number" ? res.nextWakeAtMs : null,
+  };
+}
+
+export async function fetchCronJobs(
+  request: GatewayRequest,
+  params: {
+    query?: string;
+    enabled?: "all" | "enabled" | "disabled";
+    limit?: number;
+    offset?: number;
+  } = {},
+): Promise<CronListPage> {
+  const res = asRecord(
+    await request("cron.list", {
+      includeDisabled: true,
+      query: params.query || undefined,
+      enabled: params.enabled && params.enabled !== "all" ? params.enabled : undefined,
+      limit: params.limit,
+      offset: params.offset,
+    }),
+  );
+  const jobs = Array.isArray(res?.jobs) ? (res.jobs as CronJob[]) : [];
+  return {
+    jobs,
+    total: typeof res?.total === "number" ? res.total : jobs.length,
+    hasMore: res?.hasMore === true,
+    nextOffset: typeof res?.nextOffset === "number" ? res.nextOffset : null,
+  };
+}
+
+export function addCronJob(
+  request: GatewayRequest,
+  job: Record<string, unknown>,
+): Promise<unknown> {
+  return request("cron.add", job);
+}
+
+export function updateCronJob(
+  request: GatewayRequest,
+  id: string,
+  patch: Record<string, unknown>,
+): Promise<unknown> {
+  return request("cron.update", { id, patch });
+}
+
+export function removeCronJob(request: GatewayRequest, id: string): Promise<unknown> {
+  return request("cron.remove", { id });
+}
+
+export function runCronJob(request: GatewayRequest, id: string): Promise<unknown> {
+  return request("cron.run", { id, mode: "force" });
+}
+
+export type CronRunEntry = {
+  ts?: number;
+  jobId?: string;
+  status?: string;
+  durationMs?: number;
+  error?: string;
+  summary?: string;
+  sessionKey?: string;
+};
+
+export async function fetchCronRuns(
+  request: GatewayRequest,
+  jobId: string,
+  limit = 20,
+): Promise<CronRunEntry[]> {
+  const res = asRecord(await request("cron.runs", { scope: "job", id: jobId, limit }));
+  return Array.isArray(res?.entries) ? (res.entries as CronRunEntry[]) : [];
+}
+
+// ── History (T5.4) — sessions.list/get/delete plus the compaction checkpoints (the three
+// compaction verbs are NEW in the new UI; the old history page never had them). ──────────
+
+export type SessionRow = {
+  key: string;
+  label?: string;
+  displayName?: string;
+  kind?: string;
+  updatedAt?: number | null;
+  totalTokens?: number;
+};
+
+export async function fetchSessions(request: GatewayRequest): Promise<SessionRow[]> {
+  const res = asRecord(await request("sessions.list", {}));
+  const sessions = Array.isArray(res?.sessions) ? res.sessions : [];
+  return sessions.map((raw) => {
+    const record = asRecord(raw) ?? {};
+    return {
+      key: String(record.key ?? ""),
+      label: typeof record.label === "string" ? record.label : undefined,
+      displayName: typeof record.displayName === "string" ? record.displayName : undefined,
+      kind: typeof record.kind === "string" ? record.kind : undefined,
+      updatedAt:
+        typeof record.updatedAt === "number"
+          ? record.updatedAt
+          : record.updatedAt === null
+            ? null
+            : undefined,
+      totalTokens: typeof record.totalTokens === "number" ? record.totalTokens : undefined,
+    };
+  });
+}
+
+export type TranscriptMessage = { role?: string; content?: unknown; timestamp?: number };
+
+export async function fetchSessionMessages(
+  request: GatewayRequest,
+  key: string,
+): Promise<TranscriptMessage[]> {
+  const res = asRecord(await request("sessions.get", { key, limit: 200 }));
+  const messages = Array.isArray(res?.messages) ? res.messages : [];
+  return messages.map((raw) => {
+    const record = asRecord(raw) ?? {};
+    return {
+      role: typeof record.role === "string" ? record.role : undefined,
+      content: record.content,
+      timestamp: typeof record.timestamp === "number" ? record.timestamp : undefined,
+    };
+  });
+}
+
+export function deleteSession(request: GatewayRequest, key: string): Promise<unknown> {
+  return request("sessions.delete", { key, deleteTranscript: true });
+}
+
+export type CompactionCheckpoint = {
+  checkpointId: string;
+  createdAt?: number;
+  reason?: string;
+  tokensBefore?: number;
+  tokensAfter?: number;
+  summary?: string;
+};
+
+export async function fetchCompactionCheckpoints(
+  request: GatewayRequest,
+  key: string,
+): Promise<CompactionCheckpoint[]> {
+  const res = asRecord(await request("sessions.compaction.list", { key }));
+  const checkpoints = Array.isArray(res?.checkpoints) ? res.checkpoints : [];
+  return checkpoints.map((raw) => {
+    const record = asRecord(raw) ?? {};
+    return {
+      checkpointId: String(record.checkpointId ?? ""),
+      createdAt: typeof record.createdAt === "number" ? record.createdAt : undefined,
+      reason: typeof record.reason === "string" ? record.reason : undefined,
+      tokensBefore: typeof record.tokensBefore === "number" ? record.tokensBefore : undefined,
+      tokensAfter: typeof record.tokensAfter === "number" ? record.tokensAfter : undefined,
+      summary: typeof record.summary === "string" ? record.summary : undefined,
+    };
+  });
+}
+
+export type CompactionResult = { sourceKey?: string; key?: string };
+
+export async function branchCompactionCheckpoint(
+  request: GatewayRequest,
+  key: string,
+  checkpointId: string,
+): Promise<CompactionResult> {
+  const res = asRecord(await request("sessions.compaction.branch", { key, checkpointId }));
+  return {
+    sourceKey: typeof res?.sourceKey === "string" ? res.sourceKey : undefined,
+    key: typeof res?.key === "string" ? res.key : undefined,
+  };
+}
+
+export async function restoreCompactionCheckpoint(
+  request: GatewayRequest,
+  key: string,
+  checkpointId: string,
+): Promise<CompactionResult> {
+  const res = asRecord(await request("sessions.compaction.restore", { key, checkpointId }));
+  return {
+    sourceKey: typeof res?.sourceKey === "string" ? res.sourceKey : undefined,
+    key: typeof res?.key === "string" ? res.key : undefined,
+  };
+}
