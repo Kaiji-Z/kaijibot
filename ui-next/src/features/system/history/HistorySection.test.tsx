@@ -48,16 +48,23 @@ const responders = (): Record<string, Responder> => ({
       },
     ],
   }),
+  "sessions.compact": (params) => {
+    compacted.push(String(params?.key));
+    return { compacted: true, result: { tokensBefore: 90_000, tokensAfter: 8_000 } };
+  },
   "sessions.compaction.branch": (params) => {
     branched.push({ ...(params as Record<string, unknown>) });
     return { ok: true, sourceKey: params?.key, key: "agent:main:dashboard:branched" };
   },
 });
 
+let compacted: string[];
+
 let rig: SystemRig;
 
 beforeEach(async () => {
   await i18n.setLocale("en");
+  compacted = [];
   deleted = [];
   branched = [];
   sessions = baseSessions();
@@ -152,5 +159,21 @@ describe("HistorySection", () => {
       checkpointId: "cp-1",
     });
     expect(branched.length).toBe(1);
+  });
+
+  it("compacts the selected session through sessions.compact", async () => {
+    rig = await SystemRig.start(responders());
+    render(<HistorySection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("history-row-agent:main:main")).toBeDefined();
+    });
+    fireEvent.click(screen.getByTestId("history-row-agent:main:main"));
+    await rig.settle();
+    fireEvent.click(screen.getByTestId("history-compact"));
+    await waitAnswered(() => {
+      expect(screen.getByTestId("system-history").textContent).toContain("Context compacted");
+    });
+    expect(compacted).toEqual(["agent:main:main"]);
   });
 });

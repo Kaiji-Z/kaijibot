@@ -20,6 +20,7 @@ import {
   EMPTY_COORDINATION_STATE,
   type CoordinationState,
 } from "./coordinationStore.ts";
+import { applyPresenceFrame, EMPTY_PRESENCE_STATE, type PresenceState } from "./presenceStore.ts";
 
 // The app-wide stores and the one place every gateway event flows through (spec 9.5: one
 // connection, one bus, the stores in a fixed order). main.tsx hands `dispatch` to the
@@ -32,6 +33,8 @@ export type AppStores = {
   chat: UseBoundStore<StoreApi<ChatState>>;
   attention: UseBoundStore<StoreApi<AttentionState>>;
   coordination: UseBoundStore<StoreApi<CoordinationState>>;
+  /** The latest gateway presence snapshot (the 概览 presence count). */
+  presence: UseBoundStore<StoreApi<PresenceState>>;
   activity: ActivityBuffer;
   /** Pushes one frame through the stores and onto the bus. */
   dispatch: (frame: GatewayFrame) => void;
@@ -44,6 +47,7 @@ export function createAppStores(): AppStores {
   const chat = create<ChatState>()(() => EMPTY_CHAT_STATE);
   const attention = create<AttentionState>()(() => EMPTY_ATTENTION_STATE);
   const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
+  const presence = create<PresenceState>()(() => EMPTY_PRESENCE_STATE);
   const activity = createActivityBuffer();
   const gapHandlers = new Set<() => void>();
   const dispatch = (frame: GatewayFrame) => {
@@ -54,6 +58,7 @@ export function createAppStores(): AppStores {
     chat.setState((state) => applySessionMessage(state, frame.payload as never));
     attention.setState((state) => applyAttentionFrame(state, frame));
     coordination.setState((state) => applyCoordinationFrame(state, frame));
+    presence.setState((state) => applyPresenceFrame(state, frame));
     activity.push(frame);
   };
   gatewayEventBus.on(CONNECTION_GAP_EVENT, () => {
@@ -66,6 +71,7 @@ export function createAppStores(): AppStores {
     chat,
     attention,
     coordination,
+    presence,
     activity,
     dispatch,
     onGap: (handler) => {
@@ -77,4 +83,4 @@ export function createAppStores(): AppStores {
   };
 }
 
-export type { AttentionState, CoordinationState, ChatState };
+export type { AttentionState, CoordinationState, ChatState, PresenceState };

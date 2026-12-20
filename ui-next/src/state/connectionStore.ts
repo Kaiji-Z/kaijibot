@@ -13,6 +13,8 @@ export type ConnectionState = {
   status: ConnectionStatus;
   gatewayUrl: string;
   serverVersion: string | null;
+  /** The negotiated ws protocol version from hello-ok (§5.10 关于). */
+  protocol: number | null;
   /** `hello.features.methods`: the methods this gateway serves. */
   methods: readonly string[];
   /** `hello.features.events`. */
@@ -50,6 +52,7 @@ const INITIAL_STATE: ConnectionState = {
   status: "idle",
   gatewayUrl: "",
   serverVersion: null,
+  protocol: null,
   methods: [],
   events: [],
   capabilities: { attention: false, coordination: false, handoff: false },
@@ -75,6 +78,7 @@ export function createConnectionStore(): UseBoundStore<StoreApi<ConnectionStore>
       set({
         status: "connected",
         serverVersion: typeof hello.server?.version === "string" ? hello.server.version : null,
+        protocol: typeof hello.protocol === "number" ? hello.protocol : null,
         methods: [...(hello.features?.methods ?? [])],
         events: [...(hello.features?.events ?? [])],
         capabilities: detectCapabilities(hello.features?.methods),

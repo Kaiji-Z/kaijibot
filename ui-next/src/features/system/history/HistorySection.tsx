@@ -4,6 +4,7 @@ import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
 import {
   branchCompactionCheckpoint,
+  compactSession,
   deleteSession,
   fetchCompactionCheckpoints,
   fetchSessionMessages,
@@ -55,6 +56,7 @@ export function HistorySection() {
     null,
   );
   const [result, setResult] = useState<string | null>(null);
+  const [compacting, setCompacting] = useState(false);
 
   const shortError = (cause: unknown) =>
     String(cause)
@@ -79,7 +81,6 @@ export function HistorySection() {
       return;
     }
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, request]);
 
   const openSession = (key: string) => {
@@ -156,6 +157,31 @@ export function HistorySection() {
       .catch((cause: unknown) => setError(shortError(cause)));
   };
 
+  const compactNow = () => {
+    if (!selected) {
+      return;
+    }
+    setCompacting(true);
+    setError(null);
+    compactSession(request, selected)
+      .then((res) => {
+        if (res.compacted) {
+          setResult(
+            typeof res.tokensBefore === "number" && typeof res.tokensAfter === "number"
+              ? t("history.compactTokens", {
+                  before: String(res.tokensBefore),
+                  after: String(res.tokensAfter),
+                })
+              : t("history.compactDone2"),
+          );
+        } else {
+          setResult(t("history.compactSkipped", { reason: res.reason ?? "" }));
+        }
+      })
+      .catch((cause: unknown) => setError(shortError(cause)))
+      .finally(() => setCompacting(false));
+  };
+
   const selectedRow = sessions.find((row) => row.key === selected) ?? null;
 
   return (
@@ -217,6 +243,14 @@ export function HistorySection() {
                     onClick={() => setConfirming({ kind: "delete" })}
                   >
                     {t("history.delete")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    data-testid="history-compact"
+                    onClick={compactNow}
+                    disabled={compacting}
+                  >
+                    {compacting ? t("system.loading") : t("history.compactNow")}
                   </Button>
                   <Button
                     size="sm"

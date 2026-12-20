@@ -53,3 +53,79 @@ export function coordinationSwitchesOf(snapshot: ConfigSnapshot): {
     crossBotSend: agentToAgent.enabled === true,
   };
 }
+
+// ── Config FORM (T5.5) — the same RPCs the old settings tab used (config.get full payload,
+// config.schema, config.set, config.apply, update.run). ────────────────────────────────────
+
+export type ConfigIssue = { path: string; message: string };
+
+export type ConfigFormSnapshot = {
+  path?: string | null;
+  exists: boolean;
+  /** Raw on-disk file text (JSON5), when the gateway returns it. */
+  raw: string | null;
+  hash?: string;
+  /** The parsed config object the form edits. */
+  config: Record<string, unknown>;
+  valid: boolean | null;
+  issues: ConfigIssue[];
+};
+
+export async function fetchConfigFormSnapshot(
+  request: GatewayRequest,
+): Promise<ConfigFormSnapshot> {
+  const payload = asRecord(await request("config.get", {}));
+  return {
+    path: typeof payload.path === "string" ? payload.path : null,
+    exists: payload.exists === true,
+    raw: typeof payload.raw === "string" ? payload.raw : null,
+    hash: typeof payload.hash === "string" ? payload.hash : undefined,
+    config: asRecord(payload.config ?? payload.parsed),
+    valid: typeof payload.valid === "boolean" ? payload.valid : null,
+    issues: Array.isArray(payload.issues)
+      ? payload.issues
+          .map((issue) => asRecord(issue))
+          .filter((issue) => typeof issue.path === "string" && typeof issue.message === "string")
+          .map((issue) => ({ path: issue.path as string, message: issue.message as string }))
+      : [],
+  };
+}
+
+export type ConfigSchemaResponse = {
+  schema: unknown;
+  uiHints: Record<string, unknown>;
+  version?: string;
+};
+
+export async function fetchConfigSchema(request: GatewayRequest): Promise<ConfigSchemaResponse> {
+  const payload = asRecord(await request("config.schema", {}));
+  return {
+    schema: payload.schema ?? null,
+    uiHints: asRecord(payload.uiHints),
+    version: typeof payload.version === "string" ? payload.version : undefined,
+  };
+}
+
+/** config.set — write the raw config text (JSON5) under the baseHash guard. */
+export function setConfigRaw(
+  request: GatewayRequest,
+  params: { raw: string; baseHash: string },
+): Promise<unknown> {
+  return request("config.set", params);
+}
+
+/** config.apply — write AND deliver the config to a session (restart sentinel flow). */
+export function applyConfigRaw(
+  request: GatewayRequest,
+  params: { raw: string; baseHash: string; sessionKey?: string },
+): Promise<unknown> {
+  return request("config.apply", params);
+}
+
+/** update.run — the gateway's own update flow (build + install + restart handoff). */
+export function runGatewayUpdate(
+  request: GatewayRequest,
+  params: { sessionKey?: string } = {},
+): Promise<unknown> {
+  return request("update.run", params);
+}

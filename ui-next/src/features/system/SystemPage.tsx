@@ -5,6 +5,7 @@ import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { BotsSection } from "./bots/BotsSection.tsx";
 import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
+import { ConfigSection } from "./config/ConfigSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { CronSection } from "./cron/CronSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
@@ -15,6 +16,7 @@ import { ModelsSection } from "./models/ModelsSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
 import { SkillsSection } from "./skills/SkillsSection.tsx";
 import { TasksSection } from "./tasks/TasksSection.tsx";
+import { UpdateSection } from "./update/UpdateSection.tsx";
 import { UsageSection } from "./usage/UsageSection.tsx";
 
 // The system page (spec §5.9): sub-sections under `/system?section=<id>`. Landed so far:
@@ -38,6 +40,8 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "cron", labelKey: "system.section.cron" },
   { id: "history", labelKey: "system.section.history" },
   { id: "dialogues", labelKey: "system.section.dialogues" },
+  { id: "config", labelKey: "system.section.config" },
+  { id: "update", labelKey: "system.section.update" },
   { id: "devices", labelKey: "system.section.devices" },
   { id: "coordination", labelKey: "system.section.coordination" },
   { id: "logs", labelKey: "system.section.logs" },
@@ -73,6 +77,12 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "dialogues") {
     return <DialoguesSection />;
+  }
+  if (section === "config") {
+    return <ConfigSection />;
+  }
+  if (section === "update") {
+    return <UpdateSection />;
   }
   if (section === "devices") {
     return <DevicesSection />;

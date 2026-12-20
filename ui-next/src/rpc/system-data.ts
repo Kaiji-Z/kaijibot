@@ -765,3 +765,66 @@ export async function restoreCompactionCheckpoint(
     key: typeof res?.key === "string" ? res.key : undefined,
   };
 }
+
+// ── Subsystem status (T5.5, the old settings status page's two health probes) ───────────────
+
+export type CognitiveStatus = {
+  enabled: boolean;
+  users: number;
+  domains: number;
+  avgTrust: number | null;
+  insights: number;
+  corrections: number;
+};
+
+export async function fetchCognitiveStatus(request: GatewayRequest): Promise<CognitiveStatus> {
+  const res = asRecord(await request("cognitive.status", {}));
+  return {
+    enabled: res?.enabled === true,
+    users: typeof res?.users === "number" ? res.users : 0,
+    domains: typeof res?.domains === "number" ? res.domains : 0,
+    avgTrust: typeof res?.avgTrust === "number" ? res.avgTrust : null,
+    insights: typeof res?.insights === "number" ? res.insights : 0,
+    corrections: typeof res?.corrections === "number" ? res.corrections : 0,
+  };
+}
+
+export type MemoryDoctorStatus = {
+  provider?: string;
+  embeddingOk: boolean;
+  embeddingError?: string;
+};
+
+export async function fetchMemoryDoctorStatus(
+  request: GatewayRequest,
+): Promise<MemoryDoctorStatus> {
+  const res = asRecord(await request("doctor.memory.status", {}));
+  const embedding = asRecord(res?.embedding);
+  return {
+    provider: typeof res?.provider === "string" ? res.provider : undefined,
+    embeddingOk: embedding?.ok === true,
+    embeddingError: typeof embedding?.error === "string" ? embedding.error : undefined,
+  };
+}
+
+export type SessionCompactResult = {
+  compacted: boolean;
+  reason?: string;
+  tokensBefore?: number;
+  tokensAfter?: number;
+};
+
+/** sessions.compact — the /compact command's RPC: fold the session's context now. */
+export async function compactSession(
+  request: GatewayRequest,
+  key: string,
+): Promise<SessionCompactResult> {
+  const res = asRecord(await request("sessions.compact", { key }));
+  const inner = asRecord(res?.result);
+  return {
+    compacted: res?.compacted === true,
+    reason: typeof res?.reason === "string" ? res.reason : undefined,
+    tokensBefore: typeof inner?.tokensBefore === "number" ? inner.tokensBefore : undefined,
+    tokensAfter: typeof inner?.tokensAfter === "number" ? inner.tokensAfter : undefined,
+  };
+}

@@ -82,6 +82,33 @@ function wireResponder(options: { health?: Record<string, unknown>; lines?: stri
       });
       return;
     }
+    if (frame.type === "req" && frame.method === "cognitive.status") {
+      calls.push({ method: frame.method ?? "", params: frame.params });
+      socket.receive({
+        type: "res",
+        id: frame.id ?? "",
+        ok: true,
+        payload: {
+          enabled: true,
+          users: 2,
+          domains: 3,
+          avgTrust: 0.8,
+          insights: 4,
+          corrections: 1,
+        },
+      });
+      return;
+    }
+    if (frame.type === "req" && frame.method === "doctor.memory.status") {
+      calls.push({ method: frame.method ?? "", params: frame.params });
+      socket.receive({
+        type: "res",
+        id: frame.id ?? "",
+        ok: true,
+        payload: { agentId: "main", provider: "local", embedding: { ok: true } },
+      });
+      return;
+    }
     if (frame.type === "req" && frame.method === "logs.tail") {
       calls.push({ method: frame.method ?? "", params: frame.params });
       socket.receive({
@@ -127,6 +154,27 @@ describe("OverviewSection", () => {
     expect(screen.getByTestId("overview-sessions").textContent).toBe("7");
     expect(screen.getByTestId("overview-agents").textContent).toContain("Main");
     expect(calls.some((entry) => entry.method === "health")).toBe(true);
+  });
+
+  it("renders the subsystem strip and the live presence count", async () => {
+    await boot(<OverviewSection />);
+    await waitFor(() => {
+      expect(screen.getByTestId("overview-subsystems")).toBeDefined();
+    });
+    expect(screen.getByTestId("overview-cognitive").textContent).toContain("2 users");
+    expect(screen.getByTestId("overview-memory").textContent).toContain("local");
+    expect(screen.getByTestId("overview-presence").textContent).toContain("—");
+    await act(async () => {
+      stores.dispatch({
+        type: "event",
+        event: "presence",
+        seq: 1,
+        payload: { presence: [{ deviceFamily: "operator" }, { deviceFamily: "launcher" }] },
+      } as never);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("overview-presence").textContent).toContain("2 online");
+    });
   });
 
   it("the refresh button calls health again", async () => {

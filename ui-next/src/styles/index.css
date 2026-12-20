@@ -4145,3 +4145,270 @@ header.app-topbar {
     max-height: 260px;
   }
 }
+
+/* ===== T5.5: config form, update section, settings additions ===== */
+.config-section {
+  display: grid;
+  gap: 12px;
+}
+.cfg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cfg-search {
+  flex: 1 1 220px;
+  min-width: 160px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 13px;
+}
+.cfg-advanced {
+  font-size: 12px;
+}
+.cfg-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cfg-quick__item {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  max-width: 280px;
+  text-align: left;
+  cursor: pointer;
+}
+.cfg-quick__item--on {
+  border-color: var(--accent);
+}
+.cfg-quick__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cfg-quick__desc {
+  font-size: 11px;
+  color: var(--muted);
+}
+.cfg-quick-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.cfg-analyze {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.cfg-analyze__title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cfg-analyze__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  font-family: var(--mono, ui-monospace, monospace);
+  word-break: break-all;
+}
+.cfg-issues {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger, #c0392b) 12%, transparent);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cfg-tree {
+  display: grid;
+  gap: 10px;
+}
+.cfg-object {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.cfg-object > legend,
+.cfg-object legend {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.cfg-array-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cfg-map {
+  display: grid;
+  gap: 6px;
+}
+.cfg-map__add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cfg-field {
+  display: grid;
+  gap: 4px;
+}
+.cfg-field__label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.cfg-field--check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cfg-help {
+  font-size: 11px;
+  color: var(--muted);
+}
+.cfg-json {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  word-break: break-all;
+}
+.cfg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: var(--bg, inherit);
+}
+.cfg-dirty {
+  font-size: 12px;
+  color: var(--accent);
+}
+.cfg-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger, #c0392b) 12%, transparent);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cfg-loading {
+  font-size: 13px;
+  color: var(--muted);
+}
+.cfg-reload {
+  font-size: 12px;
+}
+.cfg-reveal {
+  font-size: 12px;
+}
+.cfg-apply,
+.cfg-save,
+.cfg-update {
+  font-size: 13px;
+}
+
+/* update section */
+.update-section {
+  display: grid;
+  gap: 12px;
+}
+.update-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 560px;
+}
+.update-card__version {
+  margin: 0;
+  font-size: 14px;
+}
+.update-card__path {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono, ui-monospace, monospace);
+  word-break: break-all;
+}
+.update-card__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.update-card__error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger, #c0392b) 12%, transparent);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.update-card__result {
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+/* settings additions */
+.settings-row__value--mono {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+  word-break: break-all;
+}
+.settings-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.settings-confirm p {
+  margin: 0;
+  font-size: 13px;
+}
+.settings-docs-link {
+  font-size: 13px;
+  color: var(--accent);
+}
+.page-settings__head {
+  margin-bottom: 6px;
+}
+@media (max-width: 899px) {
+  .cfg-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* The 220px flex-basis is horizontal on desktop; in the phone column it would set height. */
+  .cfg-search {
+    flex: 0 0 auto;
+  }
+  .update-card {
+    max-width: none;
+  }
+}

@@ -1,11 +1,16 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   themeDisplayName,
   VALID_THEME_NAMES,
   type ThemeMode,
   type ThemeName,
 } from "../../app/theme.ts";
+import { clearDeviceIdentity, loadOrCreateDeviceIdentity } from "../../gateway/device-identity.ts";
+import { clearGatewayToken } from "../../gateway/token-store.ts";
 import { useI18n } from "../../i18n/index.ts";
+import { SUPPORTED_LOCALES } from "../../i18n/lib/registry.ts";
+import type { Locale } from "../../i18n/lib/types.ts";
+import { useConnectionStore } from "../../state/connectionStore.ts";
 import { browserSettingsStore, type SettingsState } from "../../state/settingsStore.ts";
 import {
   notificationPermissionNow,
@@ -28,6 +33,135 @@ function useSettingsState(): SettingsState {
     browserSettingsStore.subscribe,
     () => browserSettingsStore.getState(),
     () => browserSettingsStore.getState(),
+  );
+}
+
+/** Locale code → the `languages.<key>` i18n label (zh-CN → zhCN). */
+function languageKey(locale: string): string {
+  return `languages.${locale.replace(/-/g, "")}`;
+}
+
+/** 连接 (§5.10): gateway URL, live status, device id + copy, and the identity reset. */
+function ConnectionSection() {
+  const { t } = useI18n();
+  const gatewayUrl = useConnectionStore((state) => state.gatewayUrl);
+  const status = useConnectionStore((state) => state.status);
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    loadOrCreateDeviceIdentity().then((identity) => {
+      if (alive) {
+        setDeviceId(identity.deviceId);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const copy = () => {
+    if (!deviceId) {
+      return;
+    }
+    void navigator.clipboard.writeText(deviceId).then(
+      () => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      },
+      () => undefined,
+    );
+  };
+
+  const reset = () => {
+    clearDeviceIdentity();
+    clearGatewayToken(useConnectionStore.getState().gatewayUrl);
+    setConfirming(false);
+    // The next connect pairs from scratch; the page keeps working until then.
+  };
+
+  return (
+    <div className="settings-section" data-testid="settings-connection">
+      <h2 className="settings-section__title">{t("settings.connection")}</h2>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.gatewayUrl")}</span>
+        <span className="settings-row__value">{gatewayUrl || "—"}</span>
+      </div>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.status")}</span>
+        <span className="settings-row__value" data-testid="settings-conn-status">
+          {t(`settings.connStatus.${status}`)}
+        </span>
+      </div>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.deviceId")}</span>
+        <span className="settings-row__value settings-row__value--mono">{deviceId ?? "…"}</span>
+        <button type="button" className="btn" onClick={copy}>
+          {copied ? t("settings.copied") : t("system.copy")}
+        </button>
+      </div>
+      {confirming ? (
+        <div className="settings-confirm" data-testid="settings-reset-confirm">
+          <p>{t("settings.resetConfirm")}</p>
+          <button
+            type="button"
+            className="btn btn--danger"
+            data-testid="settings-reset-yes"
+            onClick={reset}
+          >
+            {t("settings.resetYes")}
+          </button>
+          <button type="button" className="btn" onClick={() => setConfirming(false)}>
+            {t("settings.resetNo")}
+          </button>
+        </div>
+      ) : (
+        <div className="settings-row">
+          <span className="settings-row__label">{t("settings.resetIdentity")}</span>
+          <button
+            type="button"
+            className="btn btn--danger"
+            data-testid="settings-reset-identity"
+            onClick={() => setConfirming(true)}
+          >
+            {t("settings.resetIdentity")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 关于 (§5.10): the server + protocol versions from the hello frame and the docs link. */
+function AboutSection() {
+  const { t } = useI18n();
+  const serverVersion = useConnectionStore((state) => state.serverVersion);
+  const protocol = useConnectionStore((state) => state.protocol);
+  return (
+    <div className="settings-section" data-testid="settings-about">
+      <h2 className="settings-section__title">{t("settings.about")}</h2>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.serverVersion")}</span>
+        <span className="settings-row__value">{serverVersion ?? "—"}</span>
+      </div>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.protocolVersion")}</span>
+        <span className="settings-row__value">{protocol ? `v${protocol}` : "—"}</span>
+      </div>
+      <div className="settings-row">
+        <span className="settings-row__label">{t("settings.docs")}</span>
+        <a
+          className="settings-docs-link"
+          href="https://github.com/Kaiji-Z/kaijibot"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("settings.docsLink")}
+        </a>
+      </div>
+    </div>
   );
 }
 
@@ -90,7 +224,7 @@ function Choice<T extends string>({
 }
 
 export function SettingsPage() {
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const settings = useSettingsState();
   const [permission, setPermission] = useState(() => notificationPermissionNow());
   const launcher = inLauncher();
@@ -104,6 +238,27 @@ export function SettingsPage() {
       <header className="page-settings__head">
         <h1 className="page-settings__title">{t("settings.title")}</h1>
       </header>
+
+      <div className="settings-section" data-testid="settings-language">
+        <h2 className="settings-section__title">{t("settings.language")}</h2>
+        <div className="settings-choices" role="radiogroup" aria-label={t("settings.language")}>
+          {SUPPORTED_LOCALES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={option === locale}
+              className={
+                option === locale ? "settings-choice settings-choice--on" : "settings-choice"
+              }
+              data-testid={`settings-lang-${option}`}
+              onClick={() => void setLocale(option as Locale)}
+            >
+              {t(languageKey(option))}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="settings-section" data-testid="settings-appearance">
         <h2 className="settings-section__title">{t("settings.appearance")}</h2>
@@ -185,6 +340,9 @@ export function SettingsPage() {
       </div>
 
       <CoordinatorSection />
+
+      <ConnectionSection />
+      <AboutSection />
     </section>
   );
 }
