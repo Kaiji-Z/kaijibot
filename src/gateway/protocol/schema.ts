@@ -21,3 +21,4 @@ export * from "./schema/types.js";
 export * from "./schema/plugin-approvals.js";
 export * from "./schema/wizard.js";
 export * from "./schema/question.js";
+export * from "./schema/coordination.js";

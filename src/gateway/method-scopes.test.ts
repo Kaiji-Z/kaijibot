@@ -29,6 +29,12 @@ describe.skipIf(process.env.CI)("method scope resolution", () => {
   it.each([
     ["attention.list", ["operator.read"]],
     ["attention.ack", ["operator.write"]],
+    ["coordination.get", ["operator.read"]],
+    ["coordination.setOrchestrator", ["operator.write"]],
+    ["rooms.create", ["operator.write"]],
+    ["rooms.patch", ["operator.write"]],
+    ["rooms.delete", ["operator.write"]],
+    ["rooms.send", ["operator.write"]],
     ["sessions.resolve", ["operator.read"]],
     ["config.schema.lookup", ["operator.read"]],
     ["sessions.create", ["operator.write"]],

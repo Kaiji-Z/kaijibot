@@ -56,6 +56,18 @@ import {
   QuestionCancelParamsSchema,
   type QuestionWaitParams,
   QuestionWaitParamsSchema,
+  type CoordinationGetParams,
+  CoordinationGetParamsSchema,
+  type CoordinationSetOrchestratorParams,
+  CoordinationSetOrchestratorParamsSchema,
+  type RoomsCreateParams,
+  RoomsCreateParamsSchema,
+  type RoomsPatchParams,
+  RoomsPatchParamsSchema,
+  type RoomsDeleteParams,
+  RoomsDeleteParamsSchema,
+  type RoomsSendParams,
+  RoomsSendParamsSchema,
   type AuthStoreApiKeyParams,
   AuthStoreApiKeyParamsSchema,
   type AuthStoreApiKeyResult,
@@ -341,6 +353,22 @@ export const validateQuestionAskParams =
 export const validateQuestionAnswerParams = compileTypeBoxValidator<QuestionAnswerParams>(
   QuestionAnswerParamsSchema,
 );
+
+export const validateCoordinationGetParams = compileTypeBoxValidator<CoordinationGetParams>(
+  CoordinationGetParamsSchema,
+);
+export const validateCoordinationSetOrchestratorParams =
+  compileTypeBoxValidator<CoordinationSetOrchestratorParams>(
+    CoordinationSetOrchestratorParamsSchema,
+  );
+export const validateRoomsCreateParams =
+  compileTypeBoxValidator<RoomsCreateParams>(RoomsCreateParamsSchema);
+export const validateRoomsPatchParams =
+  compileTypeBoxValidator<RoomsPatchParams>(RoomsPatchParamsSchema);
+export const validateRoomsDeleteParams =
+  compileTypeBoxValidator<RoomsDeleteParams>(RoomsDeleteParamsSchema);
+export const validateRoomsSendParams =
+  compileTypeBoxValidator<RoomsSendParams>(RoomsSendParamsSchema);
 export const validateQuestionCancelParams = compileTypeBoxValidator<QuestionCancelParams>(
   QuestionCancelParamsSchema,
 );

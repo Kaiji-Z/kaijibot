@@ -1,0 +1,425 @@
+import { randomUUID } from "node:crypto";
+import { createAsyncLock, readJsonFile, writeJsonAtomic } from "../infra/json-files.js";
+import {
+  formatRoomBrief,
+  roomSessionLabel,
+  type CoordinationLocale,
+  type RoomBriefMember,
+} from "./coordination-text.js";
+import type {
+  CoordinationData,
+  CoordinationChangeKind,
+  HandoffRecord,
+  Room,
+  RoomSendResult,
+} from "./protocol/schema/coordination.js";
+
+// Coordination store (spec §8.3): a small persisted JSON file next to the other state-dir
+// stores (pairing, session index), guarded by a per-instance async lock. Rooms give each
+// member bot its own session (created through the sessions.create path); sends compose the
+// §8.5 room brief per recipient. Handoff records arrive with the bots.handoff card (§8.4).
+
+export const MAX_ROOMS = 50;
+export const MAX_MEMBERS_PER_ROOM = 12;
+export const MIN_MEMBERS_PER_ROOM = 2;
+
+export type CoordinationErrorCode =
+  | "ROOM_NOT_FOUND"
+  | "ROOM_TOO_SMALL"
+  | "ROOM_TOO_LARGE"
+  | "ROOM_LIMIT"
+  | "INVALID_NAME"
+  | "INVALID_AGENTS"
+  | "INVALID_MEMBERS";
+
+const ERROR_CODES: ReadonlySet<CoordinationErrorCode> = new Set<CoordinationErrorCode>([
+  "ROOM_NOT_FOUND",
+  "ROOM_TOO_SMALL",
+  "ROOM_TOO_LARGE",
+  "ROOM_LIMIT",
+  "INVALID_NAME",
+  "INVALID_AGENTS",
+  "INVALID_MEMBERS",
+]);
+
+export class CoordinationStoreError extends Error {
+  readonly code: CoordinationErrorCode;
+
+  constructor(code: CoordinationErrorCode, message: string) {
+    super(`${code}: ${message}`);
+    this.name = "CoordinationStoreError";
+    this.code = code;
+  }
+}
+
+export function isCoordinationStoreError(error: unknown): error is CoordinationStoreError {
+  return error instanceof CoordinationStoreError && ERROR_CODES.has(error.code);
+}
+
+export type CoordinationSessionDeps = {
+  /** Creates the member's room session and returns its session key. */
+  createRoomSession: (agentId: string, label: string) => Promise<string>;
+  /** Best-effort delete of a room session (解散 with deleteSessions). */
+  deleteSession?: (sessionKey: string) => Promise<void>;
+  /** Sends one message into a session through the sessions.send path. */
+  sendMessage: (
+    sessionKey: string,
+    message: string,
+  ) => Promise<{ runId?: string; status: string }>;
+};
+
+export type CoordinationStoreDeps = CoordinationSessionDeps & {
+  filePath: string;
+  now?: () => number;
+  /** The configured bots; room members must be in this list. */
+  listAgentIds: () => string[];
+  /** Display names for briefs; defaults to the raw id. */
+  agentName?: (agentId: string) => string;
+  logWarn?: (message: string) => void;
+};
+
+export type CoordinationStore = ReturnType<typeof createCoordinationStore>;
+
+function emptyData(): CoordinationData {
+  return { version: 1, orchestratorAgentId: null, rooms: [], handoffs: [] };
+}
+
+function asData(value: unknown, logWarn?: (message: string) => void): CoordinationData {
+  if (
+    value &&
+    typeof value === "object" &&
+    (value as { version?: unknown }).version === 1 &&
+    Array.isArray((value as { rooms?: unknown }).rooms)
+  ) {
+    const raw = value as Partial<CoordinationData>;
+    return {
+      version: 1,
+      orchestratorAgentId: typeof raw.orchestratorAgentId === "string" ? raw.orchestratorAgentId : null,
+      rooms: raw.rooms as Room[],
+      handoffs: Array.isArray(raw.handoffs) ? (raw.handoffs as HandoffRecord[]) : [],
+    };
+  }
+  logWarn?.("coordination store file is unreadable; starting from an empty store");
+  return emptyData();
+}
+
+function sanitizeRoomName(input: string): string {
+  const name = input.trim();
+  if (name.length < 1 || name.length > 60) {
+    throw new CoordinationStoreError("INVALID_NAME", "room name must be 1-60 characters");
+  }
+  return name;
+}
+
+export function createCoordinationStore(deps: CoordinationStoreDeps) {
+  const now = deps.now ?? Date.now;
+  const withLock = createAsyncLock();
+  const changeCbs = new Set<(kind: CoordinationChangeKind) => void>();
+  const agentName = deps.agentName ?? ((agentId: string) => agentId);
+  const logWarn = deps.logWarn;
+
+  let cached: CoordinationData | null = null;
+
+  const memberName = (agentId: string): RoomBriefMember => ({ agentId, name: agentName(agentId) });
+
+  function assertKnownAgents(agentIds: string[]): void {
+    const known = new Set(deps.listAgentIds());
+    const unknown = agentIds.filter((agentId) => !known.has(agentId));
+    if (unknown.length > 0) {
+      throw new CoordinationStoreError(
+        "INVALID_AGENTS",
+        `unknown agent id(s): ${unknown.join(", ")}`,
+      );
+    }
+  }
+
+  async function load(): Promise<CoordinationData> {
+    if (cached) {
+      return cached;
+    }
+    cached = asData(await readJsonFile(deps.filePath), logWarn);
+    return cached;
+  }
+
+  async function persist(data: CoordinationData): Promise<void> {
+    await writeJsonAtomic(deps.filePath, data, { ensureDirMode: 0o700 });
+    cached = data;
+  }
+
+  function emit(kind: CoordinationChangeKind): void {
+    for (const cb of changeCbs) {
+      try {
+        cb(kind);
+      } catch {
+        /* listener errors never break the store */
+      }
+    }
+  }
+
+  function roomById(data: CoordinationData, roomId: string): Room {
+    const room = data.rooms.find((entry) => entry.id === roomId);
+    if (!room) {
+      throw new CoordinationStoreError("ROOM_NOT_FOUND", `unknown room: ${roomId}`);
+    }
+    return room;
+  }
+
+  return {
+    get(): Promise<CoordinationData> {
+      return withLock(() => load());
+    },
+
+    async setOrchestrator(agentId: string | null): Promise<CoordinationData> {
+      return withLock(async () => {
+        const data = await load();
+        if (agentId !== null) {
+          assertKnownAgents([agentId]);
+        }
+        const next: CoordinationData = { ...data, orchestratorAgentId: agentId };
+        await persist(next);
+        emit("orchestrator");
+        return next;
+      });
+    },
+
+    async createRoom(input: {
+      name: string;
+      memberAgentIds: string[];
+      defaultAgentId?: string;
+      locale?: CoordinationLocale;
+    }): Promise<Room> {
+      return withLock(async () => {
+        const data = await load();
+        if (data.rooms.length >= MAX_ROOMS) {
+          throw new CoordinationStoreError("ROOM_LIMIT", `at most ${MAX_ROOMS} rooms`);
+        }
+        const name = sanitizeRoomName(input.name);
+        const members = [...new Set(input.memberAgentIds)];
+        if (
+          members.length < MIN_MEMBERS_PER_ROOM ||
+          members.length > MAX_MEMBERS_PER_ROOM ||
+          members.some((agentId) => !agentId)
+        ) {
+          throw new CoordinationStoreError(
+            "INVALID_MEMBERS",
+            `a room needs ${MIN_MEMBERS_PER_ROOM}-${MAX_MEMBERS_PER_ROOM} distinct members`,
+          );
+        }
+        assertKnownAgents(members);
+        const defaultAgentId =
+          input.defaultAgentId !== undefined ? input.defaultAgentId : members[0];
+        if (!members.includes(defaultAgentId)) {
+          throw new CoordinationStoreError(
+            "INVALID_MEMBERS",
+            "the default bot must be a room member",
+          );
+        }
+        const locale = input.locale;
+        const ts = now();
+        const room: Room = {
+          id: `room:${randomUUID()}`,
+          name,
+          memberAgentIds: members,
+          defaultAgentId,
+          sessionKeys: {},
+          createdAtMs: ts,
+          updatedAtMs: ts,
+        };
+        for (const agentId of members) {
+          room.sessionKeys[agentId] = await deps.createRoomSession(
+            agentId,
+            roomSessionLabel(name, locale),
+          );
+        }
+        const next: CoordinationData = { ...data, rooms: [...data.rooms, room] };
+        await persist(next);
+        emit("rooms");
+        return room;
+      });
+    },
+
+    async patchRoom(input: {
+      roomId: string;
+      name?: string;
+      defaultAgentId?: string;
+      addAgentIds?: string[];
+      removeAgentIds?: string[];
+      locale?: CoordinationLocale;
+    }): Promise<Room> {
+      return withLock(async () => {
+        const data = await load();
+        const room = roomById(data, input.roomId);
+        const nextMembers = [...room.memberAgentIds];
+        const nextSessionKeys = { ...room.sessionKeys };
+        const adds = [...new Set(input.addAgentIds ?? [])];
+        const removes = [...new Set(input.removeAgentIds ?? [])];
+
+        const unknownRemoves = removes.filter((agentId) => !nextMembers.includes(agentId));
+        if (unknownRemoves.length > 0) {
+          throw new CoordinationStoreError(
+            "INVALID_MEMBERS",
+            `not a member: ${unknownRemoves.join(", ")}`,
+          );
+        }
+        const duplicateRemoves = removes.filter((agentId) => adds.includes(agentId));
+        if (duplicateRemoves.length > 0) {
+          throw new CoordinationStoreError(
+            "INVALID_MEMBERS",
+            `cannot add and remove the same bot: ${duplicateRemoves.join(", ")}`,
+          );
+        }
+        for (const agentId of adds) {
+          if (nextMembers.includes(agentId)) {
+            throw new CoordinationStoreError("INVALID_MEMBERS", `already a member: ${agentId}`);
+          }
+        }
+        const merged = [...nextMembers, ...adds];
+        assertKnownAgents(merged);
+        const kept = merged.filter((agentId) => !removes.includes(agentId));
+        if (kept.length < MIN_MEMBERS_PER_ROOM) {
+          throw new CoordinationStoreError(
+            "ROOM_TOO_SMALL",
+            `a room keeps at least ${MIN_MEMBERS_PER_ROOM} members`,
+          );
+        }
+        if (kept.length > MAX_MEMBERS_PER_ROOM) {
+          throw new CoordinationStoreError(
+            "ROOM_TOO_LARGE",
+            `a room keeps at most ${MAX_MEMBERS_PER_ROOM} members`,
+          );
+        }
+        for (const agentId of adds) {
+          if (removes.includes(agentId)) {
+            continue;
+          }
+          nextSessionKeys[agentId] = await deps.createRoomSession(
+            agentId,
+            roomSessionLabel(input.name?.trim() || room.name, input.locale),
+          );
+        }
+        for (const agentId of removes) {
+          delete nextSessionKeys[agentId];
+        }
+
+        let defaultAgentId = input.defaultAgentId ?? room.defaultAgentId;
+        if (!kept.includes(defaultAgentId)) {
+          if (input.defaultAgentId !== undefined) {
+            throw new CoordinationStoreError(
+              "INVALID_MEMBERS",
+              "the default bot must be a room member",
+            );
+          }
+          defaultAgentId = kept[0];
+        }
+        const name = input.name !== undefined ? sanitizeRoomName(input.name) : room.name;
+        const nextRoom: Room = {
+          ...room,
+          name,
+          memberAgentIds: kept,
+          defaultAgentId,
+          sessionKeys: nextSessionKeys,
+          updatedAtMs: now(),
+        };
+        const next: CoordinationData = {
+          ...data,
+          rooms: data.rooms.map((entry) => (entry.id === room.id ? nextRoom : entry)),
+        };
+        await persist(next);
+        emit("rooms");
+        return nextRoom;
+      });
+    },
+
+    async deleteRoom(roomId: string, deleteSessions: boolean): Promise<void> {
+      return withLock(async () => {
+        const data = await load();
+        const room = roomById(data, roomId);
+        if (deleteSessions && deps.deleteSession) {
+          for (const sessionKey of Object.values(room.sessionKeys)) {
+            try {
+              await deps.deleteSession(sessionKey);
+            } catch {
+              /* best effort: the record still goes away */
+            }
+          }
+        }
+        const next: CoordinationData = {
+          ...data,
+          rooms: data.rooms.filter((entry) => entry.id !== roomId),
+        };
+        await persist(next);
+        emit("rooms");
+      });
+    },
+
+    async sendToRoom(
+      roomId: string,
+      message: string,
+      toAgentIds?: string[],
+    ): Promise<RoomSendResult[]> {
+      return withLock(async () => {
+        const data = await load();
+        const room = roomById(data, roomId);
+        const requested = [...new Set(toAgentIds ?? [])];
+        assertKnownAgents(requested);
+        const outside = requested.filter((agentId) => !room.memberAgentIds.includes(agentId));
+        if (outside.length > 0) {
+          throw new CoordinationStoreError(
+            "INVALID_MEMBERS",
+            `not a member: ${outside.join(", ")}`,
+          );
+        }
+        const targets = requested.length > 0 ? requested : [room.defaultAgentId];
+        const results: RoomSendResult[] = [];
+        for (const agentId of targets) {
+          const sessionKey = room.sessionKeys[agentId];
+          if (!sessionKey) {
+            results.push({ agentId, sessionKey: "", status: "no_session" });
+            continue;
+          }
+          const others = room.memberAgentIds
+            .filter((memberId) => memberId !== agentId)
+            .map((memberId) => ({
+              name: agentName(memberId),
+              sessionKey: room.sessionKeys[memberId] ?? "",
+            }))
+            .filter((entry) => entry.sessionKey);
+          const brief = formatRoomBrief({
+            roomName: room.name,
+            members: room.memberAgentIds.map(memberName),
+            targets: targets.map(memberName),
+            others,
+            message,
+            locale: "zh-CN",
+          });
+          try {
+            const sent = await deps.sendMessage(sessionKey, brief);
+            results.push({
+              agentId,
+              sessionKey,
+              ...(sent.runId ? { runId: sent.runId } : {}),
+              status: sent.status,
+            });
+          } catch (error) {
+            results.push({
+              agentId,
+              sessionKey,
+              status: `failed: ${String(error).slice(0, 160)}`,
+            });
+          }
+        }
+        return results;
+      });
+    },
+
+    onChange(cb: (kind: CoordinationChangeKind) => void): () => void {
+      changeCbs.add(cb);
+      return () => changeCbs.delete(cb);
+    },
+
+    dispose(): void {
+      changeCbs.clear();
+      cached = null;
+    },
+  };
+}

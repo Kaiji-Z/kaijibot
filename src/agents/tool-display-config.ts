@@ -598,6 +598,11 @@ export const TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
       title: "Patch Skill",
       detailKeys: ["name", "instructions"],
     },
+    ask_user: {
+      emoji: "❓",
+      title: "Ask User",
+      detailKeys: ["question", "options", "timeoutMinutes"],
+    },
     record_correction: {
       emoji: "📝",
       title: "Record Correction",

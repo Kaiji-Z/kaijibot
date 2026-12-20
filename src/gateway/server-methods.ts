@@ -8,6 +8,7 @@ import { agentHandlers } from "./server-methods/agent.js";
 import { agentsHandlers } from "./server-methods/agents.js";
 import { attentionHandlers } from "./server-methods/attention.js";
 import { questionHandlers } from "./server-methods/questions.js";
+import { coordinationHandlers } from "./server-methods/coordination.js";
 import { channelsHandlers } from "./server-methods/channels.js";
 import { chatHandlers } from "./server-methods/chat.js";
 import { cognitiveHandlers } from "./server-methods/cognitive.js";
@@ -77,6 +78,7 @@ export const coreGatewayHandlers: GatewayRequestHandlers = {
   ...cognitiveTaskHandlers,
   ...attentionHandlers,
   ...questionHandlers,
+  ...coordinationHandlers,
   ...connectHandlers,
   ...logsHandlers,
   ...voicewakeHandlers,
