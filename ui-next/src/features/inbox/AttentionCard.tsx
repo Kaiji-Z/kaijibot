@@ -12,6 +12,7 @@ import {
   titleKeyOf,
   type AttentionActionId,
 } from "./attention-actions.ts";
+import { QuestionCard } from "./question-card.tsx";
 
 // One “needs you” entry (spec §5.5): type icon, bot name, title, monospace detail, relative
 // time, per-kind actions. Failure keeps the card in place and shows the error inline.
@@ -105,7 +106,11 @@ export function AttentionCard({ item, request, onNavigate }: AttentionCardProps)
           {error}
         </p>
       ) : null}
-      {actionsForItem(item).length > 0 ? (
+      {item.kind === "question" && item.status === "open" ? (
+        // §8.8: the question answers in place — options plus a free input, no generic actions.
+        <QuestionCard item={item} />
+      ) : null}
+      {item.kind !== "question" && actionsForItem(item).length > 0 ? (
         <div className="attention-card__actions">
           {actionsForItem(item).map((action) => (
             <button

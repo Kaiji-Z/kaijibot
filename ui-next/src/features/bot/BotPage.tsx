@@ -6,6 +6,7 @@ import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stripGatewayEnvelope, textOfContent } from "../../domain/timeline.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
+import { QuestionCard } from "../inbox/question-card.tsx";
 import { subscribeSessionMessages } from "../../rpc/sessions.ts";
 import { applyChatHistory, timelineOf } from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
@@ -81,14 +82,24 @@ export function BotPage() {
     };
   }, [sessionKey, stores, chatStore, connected]);
 
+  // Attention items are selected at the top level (a hook) and consumed by the selectors below.
+  const attentionItems = stores.attention((state) => state.items);
   const run = useMemo(() => {
     const rows = Object.values(bots.rows).filter((entry) => botIdOfSessionKey(entry.key) === botId);
     const runs = Object.values(bots.runs).filter((entry) => entry.botId === botId);
+    const attention = attentionItems.filter((item) => item.agentId === botId);
     return deriveBotStatus(
-      { bot: bot ?? { id: botId, name: botId }, rows, runs, attention: [] },
+      { bot: bot ?? { id: botId, name: botId }, rows, runs, attention },
       Date.now(),
     );
-  }, [bots.rows, bots.runs, botId, bot]);
+  }, [bots.rows, bots.runs, botId, bot, attentionItems]);
+
+  // The bot's own open question (§8.8): the same card as the inbox, answered in place.
+  const openQuestion = stores.attention((state) =>
+    state.items.find(
+      (item) => item.kind === "question" && item.status === "open" && item.agentId === botId,
+    ),
+  );
 
   // Read-aloud speaks via gateway tts.convert; the module holds the client like the old UI's
   // app bootstrap does (ui/src/ui/app-gateway.ts:294).
@@ -166,8 +177,14 @@ export function BotPage() {
         <CurrentStepBar
           run={activeRun ?? { runId: "", sessionKey, state: "running", steps: [], children: [] }}
           mode={barMode}
+          waitingKind={openQuestion ? "question" : undefined}
           onStop={onStop}
         />
+      ) : null}
+      {openQuestion ? (
+        <div className="page-bot__question">
+          <QuestionCard item={openQuestion} />
+        </div>
       ) : null}
       {params.session && params.session !== sessionMainKey(botId) ? (
         <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>

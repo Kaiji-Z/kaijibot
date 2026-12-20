@@ -1,0 +1,103 @@
+import { useState } from "react";
+import type { AttentionItem } from "../../domain/types.ts";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { useI18n } from "../../i18n/index.ts";
+import type { GatewayRequest } from "../../rpc/attention.ts";
+import { answerQuestion } from "../../rpc/questions.ts";
+
+// The question card of `ask_user` (spec §8.8): the question text, one button per option, and a
+// free-input row for everything the options don't cover. Answering calls `question.answer`
+// with the item's id; the resolved `attention.changed` moves the card out of the open group.
+
+export function QuestionCard({
+  item,
+  request,
+}: {
+  item: AttentionItem;
+  /** Overrides the connected singleton (tests). */
+  request?: GatewayRequest;
+}) {
+  const { t } = useI18n();
+  const connection = useGatewayConnection();
+  const question =
+    typeof item.detail.question === "string" && item.detail.question
+      ? item.detail.question
+      : t("card.title.question");
+  const options = Array.isArray(item.detail.options)
+    ? item.detail.options.filter((option): option is string => typeof option === "string")
+    : [];
+  const [freeText, setFreeText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = (answer: string) => {
+    if (busy) {
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const effectiveRequest: GatewayRequest =
+      request ?? ((method, params) => connection.request(method, params));
+    answerQuestion(effectiveRequest, item.id, answer)
+      .catch((err: unknown) => {
+        setError(String(err).slice(0, 200));
+        setBusy(false);
+      })
+      .finally(() => {
+        // On success the resolved attention.changed moves the card; keep the gate until then.
+        setTimeout(() => setBusy(false), 800);
+      });
+  };
+
+  return (
+    <div className="question-card" data-testid="question-card">
+      <p className="question-card__question">{question}</p>
+      {options.length > 0 ? (
+        <div className="question-card__options" data-testid="question-options">
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="btn"
+              disabled={busy}
+              data-testid={`question-option-${option}`}
+              onClick={() => send(option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="question-card__free">
+        <input
+          type="text"
+          className="question-card__input"
+          data-testid="question-input"
+          value={freeText}
+          placeholder={t("question.freeInput")}
+          disabled={busy}
+          onChange={(event) => setFreeText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && freeText.trim()) {
+              send(freeText.trim());
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="btn"
+          data-testid="question-send"
+          disabled={busy || !freeText.trim()}
+          onClick={() => freeText.trim() && send(freeText.trim())}
+        >
+          {t("action.send")}
+        </button>
+      </div>
+      {error ? (
+        <p className="question-card__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

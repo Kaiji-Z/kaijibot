@@ -71,7 +71,18 @@ export function createAttentionRegistry(deps?: {
     fromAgentId?: string;
     toAgentId: string;
     outcome: "done" | "failed" | "aborted";
+    runId?: string;
   }) => void;
+  /** The ask_user question (spec §8.8): one registry item per open question, keyed by the
+   * record id (already question-prefixed), so attention.list sees it like every kind. */
+  upsertQuestion: (record: {
+    id: string;
+    question: string;
+    options?: string[];
+    agentId?: string;
+    createdAtMs?: number;
+  }) => AttentionItem;
+  resolveQuestion: (id: string) => AttentionItem | undefined;
   /** Late-binding liveness source (the approval managers exist after the broadcaster). */
   setLivenessChecker: (check: PruneCheck | null) => void;
   /** Re-checks approval/pairing items against the injected source; async allowed. */
@@ -197,6 +208,7 @@ export function createAttentionRegistry(deps?: {
           kind: "run.done",
           durationMs: endedAt - startedAt,
           ...(extra?.preview ? { preview: extra.preview } : {}),
+          runId,
         },
         { agentId, createdAtMs: endedAt },
       );
@@ -639,9 +651,37 @@ export function createAttentionRegistry(deps?: {
           ...(record.fromAgentId ? { fromAgentId: record.fromAgentId } : {}),
           toAgentId: record.toAgentId,
           outcome: record.outcome,
+          ...(record.runId ? { runId: record.runId } : {}),
         },
         { agentId: record.toAgentId },
       );
+    },
+    /** The ask_user question (spec §8.8): one registry item per open question, keyed by the
+     * record id (already question-prefixed), so attention.list sees it like every kind. */
+    upsertQuestion(record: {
+      id: string;
+      question: string;
+      options?: string[];
+      agentId?: string;
+      createdAtMs?: number;
+    }): AttentionItem {
+      return upsert(
+        record.id,
+        "question",
+        {
+          kind: "question",
+          questionId: record.id,
+          question: record.question,
+          options: record.options ?? [],
+        },
+        {
+          agentId: record.agentId,
+          ...(typeof record.createdAtMs === "number" ? { createdAtMs: record.createdAtMs } : {}),
+        },
+      );
+    },
+    resolveQuestion(id: string): AttentionItem | undefined {
+      return markResolved(id);
     },
     setLivenessChecker(check) {
       liveness = check;

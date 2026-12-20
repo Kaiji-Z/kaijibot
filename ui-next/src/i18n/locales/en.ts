@@ -73,6 +73,9 @@ export const en: TranslationMap = {
   notify: {
     openInbox: "Open “Needs you” to handle it.",
   },
+  question: {
+    freeInput: "Or type your own answer…",
+  },
   system: {
     title: "System",
     section: {
@@ -230,6 +233,7 @@ export const en: TranslationMap = {
   run: {
     stopped: "Stopped",
     waitingApproval: "Waiting for you",
+    waitingAnswer: "Waiting for your answer",
     thinkingBlock: "Thinking",
     retry: "Retry",
     copyError: "Copy error",

@@ -70,6 +70,9 @@ export const zh_CN: TranslationMap = {
   notify: {
     openInbox: "打开「需要你」处理。",
   },
+  question: {
+    freeInput: "或者自己输入回答…",
+  },
   system: {
     title: "系统",
     section: {
@@ -226,6 +229,7 @@ export const zh_CN: TranslationMap = {
   run: {
     stopped: "已停止",
     waitingApproval: "等你批准",
+    waitingAnswer: "等你回答",
     thinkingBlock: "思考过程",
     retry: "重试",
     copyError: "复制错误",

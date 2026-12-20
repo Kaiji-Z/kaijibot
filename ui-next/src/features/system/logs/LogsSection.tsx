@@ -28,7 +28,6 @@ export function LogsSection() {
     if (connection.status === "connected") {
       load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads live state only
   }, [connection.status]);
 
   return (

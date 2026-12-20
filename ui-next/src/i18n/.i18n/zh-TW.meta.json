@@ -122,6 +122,7 @@
     "notify.openInbox",
     "page.bot",
     "page.room",
+    "question.freeInput",
     "run.copied",
     "run.copyError",
     "run.errorHeader",
@@ -135,6 +136,7 @@
     "run.stopped",
     "run.subagent",
     "run.thinkingBlock",
+    "run.waitingAnswer",
     "run.waitingApproval",
     "settings.appearance",
     "settings.mode.dark",
@@ -225,12 +227,12 @@
     "timeline.readAloud",
     "timeline.stopSpeaking"
   ],
-  "generatedAt": "2026-12-20T05:37:08.024Z",
+  "generatedAt": "2026-12-20T06:26:23.041Z",
   "locale": "zh-TW",
   "model": "",
   "provider": "",
-  "sourceHash": "c76a18e74b89cfbb53c0863ee49fcd22740c007729743c48d711076d22148f70",
-  "totalKeys": 224,
+  "sourceHash": "497b88b62b65ca8a9bf8f66789e76960a3341478aac9d69c31ab9caa0b0a6989",
+  "totalKeys": 226,
   "translatedKeys": 0,
   "workflow": 1
 }

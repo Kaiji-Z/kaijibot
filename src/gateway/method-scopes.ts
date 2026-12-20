@@ -50,6 +50,9 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "plugin.approval.request",
     "plugin.approval.waitDecision",
     "plugin.approval.resolve",
+    "question.ask",
+    "question.wait",
+    "question.cancel",
   ],
   [PAIRING_SCOPE]: [
     "node.pair.request",
@@ -139,6 +142,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "voicewake.set",
     "node.invoke",
     "attention.ack",
+    "question.answer",
     "chat.send",
     "chat.abort",
     "sessions.create",

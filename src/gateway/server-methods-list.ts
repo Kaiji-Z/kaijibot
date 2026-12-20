@@ -136,6 +136,10 @@ const BASE_METHODS = [
   "agent.wait",
   "attention.list",
   "attention.ack",
+  "question.ask",
+  "question.wait",
+  "question.answer",
+  "question.cancel",
   // WebChat WebSocket-native chat methods
   "chat.history",
   "chat.abort",

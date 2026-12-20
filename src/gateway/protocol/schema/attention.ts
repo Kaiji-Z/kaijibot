@@ -86,6 +86,9 @@ const AttentionRunDoneDetailSchema = Type.Object(
     kind: Type.Literal("run.done"),
     durationMs: Type.Integer({ minimum: 0 }),
     preview: Type.Optional(Type.String()),
+    // The client uses it to keep the §4.5 promise: a run's final reply stays silent when the
+    // “done” item already notified.
+    runId: Type.Optional(NonEmptyString),
   },
   { additionalProperties: false },
 );
@@ -97,6 +100,7 @@ const AttentionHandoffDoneDetailSchema = Type.Object(
     fromAgentId: Type.Optional(Type.String()),
     toAgentId: NonEmptyString,
     outcome: Type.String({ enum: ["done", "failed", "aborted"] }),
+    runId: Type.Optional(NonEmptyString),
   },
   { additionalProperties: false },
 );
@@ -134,6 +138,7 @@ export type AttentionDetail = {
   fromAgentId?: string;
   toAgentId?: string;
   outcome?: "done" | "failed" | "aborted";
+  runId?: string;
 };
 
 export const AttentionItemSchema = Type.Object(

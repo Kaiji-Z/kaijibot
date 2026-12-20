@@ -48,6 +48,14 @@ import {
   AttentionAckParamsSchema,
   type AttentionListParams,
   AttentionListParamsSchema,
+  type QuestionAskParams,
+  QuestionAskParamsSchema,
+  type QuestionAnswerParams,
+  QuestionAnswerParamsSchema,
+  type QuestionCancelParams,
+  QuestionCancelParamsSchema,
+  type QuestionWaitParams,
+  QuestionWaitParamsSchema,
   type AuthStoreApiKeyParams,
   AuthStoreApiKeyParamsSchema,
   type AuthStoreApiKeyResult,
@@ -328,6 +336,17 @@ export const validateAttentionListParams =
   compileTypeBoxValidator<AttentionListParams>(AttentionListParamsSchema);
 export const validateAttentionAckParams =
   compileTypeBoxValidator<AttentionAckParams>(AttentionAckParamsSchema);
+export const validateQuestionAskParams =
+  compileTypeBoxValidator<QuestionAskParams>(QuestionAskParamsSchema);
+export const validateQuestionAnswerParams = compileTypeBoxValidator<QuestionAnswerParams>(
+  QuestionAnswerParamsSchema,
+);
+export const validateQuestionCancelParams = compileTypeBoxValidator<QuestionCancelParams>(
+  QuestionCancelParamsSchema,
+);
+export const validateQuestionWaitParams = compileTypeBoxValidator<QuestionWaitParams>(
+  QuestionWaitParamsSchema,
+);
 
 export const validateWakeParams = compileTypeBoxValidator<WakeParams>(WakeParamsSchema);
 export const validateAgentsListParams =

@@ -6,7 +6,8 @@ import { i18n } from "../../../i18n/index.ts";
 import { CurrentStepBar } from "./CurrentStepBar.tsx";
 
 // §5.11's current-step bar: running shows the live step line, elapsed time and a two-tap stop;
-// the waiting state says 等你批准 (its 查看 lands with stage 3's attention registry).
+// the waiting state (等你批准 / 等你回答) keeps the same two-tap stop — a waiting run is still
+// stoppable (§8.8's stop-while-asking loop).
 
 const run = (over: Partial<RunView> = {}): RunView => ({
   runId: "r1",
@@ -52,11 +53,15 @@ describe("CurrentStepBar", () => {
     expect(screen.getByTestId("bar-stop")).toBeDefined();
   });
 
-  it("waiting: the 等你批准 wording instead of a stop", () => {
-    render(<CurrentStepBar run={run()} mode="waiting" />);
+  it("waiting: the 等你批准 wording with the two-tap stop still available", () => {
+    const onStop = vi.fn();
+    render(<CurrentStepBar run={run()} mode="waiting" onStop={onStop} />);
     const bar = screen.getByTestId("current-step-bar");
     expect(bar.getAttribute("data-mode")).toBe("waiting");
     expect(bar.textContent).toContain("Waiting for you");
-    expect(screen.queryByTestId("bar-stop")).toBeNull();
+    fireEvent.click(screen.getByTestId("bar-stop"));
+    expect(onStop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("bar-stop-confirm"));
+    expect(onStop).toHaveBeenCalledTimes(1);
   });
 });

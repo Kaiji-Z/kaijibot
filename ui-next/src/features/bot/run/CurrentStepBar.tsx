@@ -5,16 +5,19 @@ import type { RunView } from "../../../domain/types.ts";
 import { useI18n } from "../../../i18n/index.ts";
 
 // §5.11's current-step bar: while the bot runs it sits under the page header with a spinner,
-// the live step line, the elapsed time and a two-tap stop; the waiting state says 等你批准
-// (its 查看 action and the real waiting data arrive with stage 3's attention registry).
+// the live step line, the elapsed time and a two-tap stop. The waiting state (等你批准 / 等你回答)
+// keeps the same two-tap stop — a waiting run is still a live run and must be stoppable.
 
 export function CurrentStepBar({
   run,
   mode,
+  waitingKind,
   onStop,
 }: {
   run: RunView;
   mode: "working" | "waiting";
+  /** What the bot waits for (§8.8): a question says 等你回答, everything else 等你批准. */
+  waitingKind?: string;
   onStop?: () => void;
 }) {
   const { t } = useI18n();
@@ -29,6 +32,32 @@ export function CurrentStepBar({
     return () => clearInterval(timer);
   }, [mode]);
 
+  const stopControls = armed ? (
+    <span className="current-step-bar__confirm">
+      <span>{t("run.stopAsk")}</span>
+      <button
+        type="button"
+        className="btn btn--danger"
+        data-testid="bar-stop-confirm"
+        onClick={onStop}
+      >
+        {t("action.stop")}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        data-testid="bar-stop-cancel"
+        onClick={() => setArmed(false)}
+      >
+        {t("action.cancel")}
+      </button>
+    </span>
+  ) : (
+    <button type="button" className="btn" data-testid="bar-stop" onClick={() => setArmed(true)}>
+      {t("action.stop")}
+    </button>
+  );
+
   if (mode === "waiting") {
     return (
       <div
@@ -36,7 +65,10 @@ export function CurrentStepBar({
         data-testid="current-step-bar"
         data-mode="waiting"
       >
-        <span className="current-step-bar__line">{t("run.waitingApproval")}</span>
+        <span className="current-step-bar__line">
+          {waitingKind === "question" ? t("run.waitingAnswer") : t("run.waitingApproval")}
+        </span>
+        {stopControls}
       </div>
     );
   }
@@ -50,31 +82,7 @@ export function CurrentStepBar({
       <span className="current-step-bar__spinner" aria-hidden />
       <span className="current-step-bar__line">{line}</span>
       <span className="current-step-bar__elapsed">{elapsed}</span>
-      {armed ? (
-        <span className="current-step-bar__confirm">
-          <span>{t("run.stopAsk")}</span>
-          <button
-            type="button"
-            className="btn btn--danger"
-            data-testid="bar-stop-confirm"
-            onClick={onStop}
-          >
-            {t("action.stop")}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            data-testid="bar-stop-cancel"
-            onClick={() => setArmed(false)}
-          >
-            {t("action.cancel")}
-          </button>
-        </span>
-      ) : (
-        <button type="button" className="btn" data-testid="bar-stop" onClick={() => setArmed(true)}>
-          {t("action.stop")}
-        </button>
-      )}
+      {stopControls}
     </div>
   );
 }

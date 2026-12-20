@@ -14,6 +14,7 @@ import {
 } from "../plugins/runtime.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { createAttentionRegistry } from "./attention-registry.js";
+import { createQuestionManager, type QuestionManager } from "./question-manager.js";
 import type { AuthRateLimiter } from "./auth-rate-limit.js";
 import type { ResolvedGatewayAuth } from "./auth.js";
 import type { ChatAbortControllerEntry } from "./chat-abort.js";
@@ -91,6 +92,7 @@ export async function createGatewayRuntimeState(params: {
   preauthConnectionBudget: PreauthConnectionBudget;
   clients: Set<GatewayWsClient>;
   attentionRegistry: ReturnType<typeof createAttentionRegistry>;
+  questionManager: QuestionManager;
   broadcast: GatewayBroadcastFn;
   broadcastToConnIds: GatewayBroadcastToConnIdsFn;
   agentRunSeq: Map<string, number>;
@@ -152,6 +154,9 @@ export async function createGatewayRuntimeState(params: {
       attentionRegistry.observe(event, payload);
       rawBroadcastToConnIds(event, payload, connIds, opts);
     };
+    // The question side of ask_user (spec §8.8): it writes through the registry, whose onChange
+    // feeds attention.changed — the registry is the single broadcast source.
+    const questionManager = createQuestionManager({ registry: attentionRegistry });
 
     const handleHooksRequest = createGatewayHooksRequestHandler({
       deps: params.deps,
@@ -277,6 +282,7 @@ export async function createGatewayRuntimeState(params: {
       preauthConnectionBudget,
       clients,
       attentionRegistry,
+      questionManager,
       broadcast,
       broadcastToConnIds,
       agentRunSeq,

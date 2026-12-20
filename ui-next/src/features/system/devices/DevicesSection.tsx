@@ -65,7 +65,6 @@ export function DevicesSection() {
     if (connection.status === "connected") {
       loadPaired();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads live state only
   }, [connection.status]);
 
   const act = (fn: () => Promise<void>) => {

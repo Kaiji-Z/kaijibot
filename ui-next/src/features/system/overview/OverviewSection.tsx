@@ -32,7 +32,6 @@ export function OverviewSection() {
     if (connection.status === "connected") {
       load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the load reads live state only
   }, [connection.status]);
 
   const version = connection.serverVersion;

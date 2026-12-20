@@ -70,6 +70,9 @@ export const ja_JP: TranslationMap = {
   notify: {
     openInbox: "Open “Needs you” to handle it.",
   },
+  question: {
+    freeInput: "Or type your own answer…",
+  },
   system: {
     title: "System",
     section: {
@@ -227,6 +230,7 @@ export const ja_JP: TranslationMap = {
   run: {
     stopped: "Stopped",
     waitingApproval: "Waiting for you",
+    waitingAnswer: "Waiting for your answer",
     thinkingBlock: "Thinking",
     retry: "Retry",
     copyError: "Copy error",
