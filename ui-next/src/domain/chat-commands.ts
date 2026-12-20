@@ -51,6 +51,17 @@ export const CHAT_COMMANDS: ChatCommand[] = [
     category: "options",
     local: true,
   },
+  { name: "allowlist", desc: "命令白名单管理", category: "management" },
+  { name: "acp", desc: "ACP 桥接状态", category: "tools" },
+  { name: "compact", desc: "立即压缩上下文", category: "session" },
+  { name: "verbose", desc: "详细输出开关", category: "options" },
+  { name: "fast", desc: "快速档（低延迟模型）", category: "options" },
+  { name: "reasoning", desc: "推理档位", category: "options" },
+  { name: "elevated", desc: "提权执行", category: "management" },
+  { name: "exec", desc: "执行命令（走审批策略）", category: "tools" },
+  { name: "models", desc: "列出可选模型", category: "options" },
+  { name: "queue", desc: "查看排队消息", category: "session" },
+  { name: "bash", desc: "在工作区跑一条命令", category: "tools" },
 ];
 
 export const THINK_LEVELS = ["auto", "low", "medium", "high", "max"] as const;

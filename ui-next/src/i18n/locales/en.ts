@@ -158,6 +158,7 @@ export const en: TranslationMap = {
       heartbeat: "Heartbeat",
       nodes: "Nodes",
       secrets: "Secrets",
+      console: "Console",
       logs: "Logs",
     },
     coordinationIntro:
@@ -970,6 +971,22 @@ export const en: TranslationMap = {
     reload: "Reload",
     reloadConfirm: "Reload every secret source now?",
     reloadNote: "Re-reads env and config sources without a gateway restart.",
+  },
+
+  console: {
+    search: "Search methods…",
+    count: "{count} methods",
+    noMatch: "No method matches.",
+    pickOne: "Pick a method on the left to inspect and call it.",
+    dangerTag: "dangerous",
+    noNote: "No note for this method yet.",
+    docs: "Protocol docs",
+    paramsPlaceholder: "{ } — JSON params; parse errors show inline",
+    emptyParams: "Empty params",
+    confirmDanger: "Call {method}? It has real effects.",
+    call: "Call",
+    badJson: "Params are not valid JSON: {error}",
+    history: "Recent calls (method + params + time, local only)",
   },
 
   composer: {

@@ -21,7 +21,10 @@ export class SystemRig {
     this.responders = responders;
   }
 
-  static async start(responders: Record<string, Responder>): Promise<SystemRig> {
+  static async start(
+    responders: Record<string, Responder>,
+    options?: { methods?: string[] },
+  ): Promise<SystemRig> {
     installFakeStorage("localStorage");
     const sockets = installFakeWebSocket();
     configureGatewayConnection("ws://127.0.0.1:5174/ws");
@@ -42,7 +45,7 @@ export class SystemRig {
         type: "hello-ok",
         protocol: 3,
         server: { version: "t" },
-        features: { methods: [], events: [] },
+        features: { methods: options?.methods ?? [], events: [] },
       },
     });
     await act(async () => {});

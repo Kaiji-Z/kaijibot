@@ -7,6 +7,7 @@ import { BotsSection } from "./bots/BotsSection.tsx";
 import { ChannelsSection } from "./channels/ChannelsSection.tsx";
 import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
 import { ConfigSection } from "./config/ConfigSection.tsx";
+import { ConsoleSection } from "./console/ConsoleSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { CronSection } from "./cron/CronSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
@@ -59,6 +60,7 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "heartbeat", labelKey: "system.section.heartbeat" },
   { id: "nodes", labelKey: "system.section.nodes" },
   { id: "secrets", labelKey: "system.section.secrets" },
+  { id: "console", labelKey: "system.section.console" },
 ];
 
 function SectionBody({ section }: { section: string | null }) {
@@ -127,6 +129,9 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "secrets") {
     return <SecretsSection />;
+  }
+  if (section === "console") {
+    return <ConsoleSection />;
   }
   return <PagePlaceholder />;
 }
