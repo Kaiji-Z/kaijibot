@@ -9,6 +9,7 @@ import { bootstrapApp } from "./app/bootstrap.ts";
 import { getGatewayConnection } from "./app/gateway-connection.ts";
 import { appRouter } from "./app/router.ts";
 import { detectCapabilities } from "./gateway/capabilities.ts";
+import { browserNotifierDeps } from "./features/notifications/install.ts";
 import { useConnectionStore } from "./state/connectionStore.ts";
 import { createOnHello, runInitialSync } from "./state/initial-sync.ts";
 import { StoresProvider } from "./state/stores-context.tsx";
@@ -22,6 +23,9 @@ if (!rootElement) {
 // One connection, one event flow (spec 9.5): every frame goes through the stores; a hello runs
 // the pull of spec 9.7 and then the `session=` deep-link redirect (state/initial-sync.ts).
 const stores = createAppStores();
+// The system notifications of spec §4.5 (T3.3): the two channels ride the same frames. Only
+// installed here — the decision logic itself is features/notifications/notifier.ts.
+browserNotifierDeps().install();
 const onHello = createOnHello({
   stores,
   navigate: (route, params, options) => {

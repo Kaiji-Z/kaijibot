@@ -133,8 +133,20 @@ describe("createSettingsStore", () => {
       ["rice-paper", "light"],
     ]);
     expect(written).toEqual([
-      { theme: "rice-paper", themeMode: "system" },
-      { theme: "rice-paper", themeMode: "light" },
+      {
+        theme: "rice-paper",
+        themeMode: "system",
+        notifyEnabled: true,
+        notifyMustHandle: true,
+        notifyReminders: true,
+      },
+      {
+        theme: "rice-paper",
+        themeMode: "light",
+        notifyEnabled: true,
+        notifyMustHandle: true,
+        notifyReminders: true,
+      },
     ]);
   });
 

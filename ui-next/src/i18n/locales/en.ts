@@ -70,6 +70,33 @@ export const en: TranslationMap = {
     showDone: "Handled ({count})",
     badgeAria: "{count} items need you",
   },
+  notify: {
+    openInbox: "Open “Needs you” to handle it.",
+  },
+  settings: {
+    title: "Settings",
+    appearance: "Appearance",
+    theme: "Theme",
+    modeLabel: "Color mode",
+    mode: {
+      system: "System",
+      light: "Light",
+      dark: "Dark",
+    },
+    notifications: "Notifications",
+    notifyMaster: "Notify me",
+    notifyMust: "Items that need a decision",
+    notifyReminders: "Reminders (failures, long runs)",
+    notifyPermission: "Browser permission",
+    permission: {
+      granted: "Allowed",
+      denied: "Blocked in the browser",
+      default: "Not asked yet",
+      unsupported: "Not available here",
+    },
+    requestPermission: "Allow notifications",
+    notifyLauncherNote: "Notifications are controlled by the system settings.",
+  },
   action: {
     retry: "Retry",
     close: "Close",

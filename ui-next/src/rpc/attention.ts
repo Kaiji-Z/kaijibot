@@ -51,6 +51,8 @@ export function mapAttentionItem(raw: unknown): AttentionItem | null {
     kind: kind as AttentionKind,
     status,
     ...(typeof item.agentId === "string" ? { agentId: item.agentId } : {}),
+    ...(typeof item.sessionKey === "string" ? { sessionKey: item.sessionKey } : {}),
+    ...(typeof item.runId === "string" ? { runId: item.runId } : {}),
     createdAt: createdAtMs,
     updatedAt: updatedAtMs,
     detail: asObject(item.detail) ?? {},

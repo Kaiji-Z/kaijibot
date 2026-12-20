@@ -1,11 +1,12 @@
 import { BotPage } from "../features/bot/BotPage.tsx";
 import { HomePage } from "../features/home/HomePage.tsx";
 import { InboxPage } from "../features/inbox/InboxPage.tsx";
+import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { PagePlaceholder } from "./PagePlaceholder.tsx";
 import { useRoute } from "./router.ts";
 
 // The route → page switch (spec 5.1, one level). Pages the later cards build stay on the
-// placeholder until their card lands: room (T4), activity (T5), system (T5), settings (T5).
+// placeholder until their card lands: room (T4), activity (T5), system (T5).
 export function AppPages() {
   const { route } = useRoute();
   if (route === "") {
@@ -16,6 +17,9 @@ export function AppPages() {
   }
   if (route === "inbox") {
     return <InboxPage />;
+  }
+  if (route === "settings") {
+    return <SettingsPage />;
   }
   return <PagePlaceholder />;
 }

@@ -67,6 +67,33 @@ export const zh_CN: TranslationMap = {
     showDone: "已处理（{count}）",
     badgeAria: "{count} 条需要你处理",
   },
+  notify: {
+    openInbox: "打开「需要你」处理。",
+  },
+  settings: {
+    title: "设置",
+    appearance: "外观",
+    theme: "主题",
+    modeLabel: "配色模式",
+    mode: {
+      system: "跟随系统",
+      light: "浅色",
+      dark: "深色",
+    },
+    notifications: "通知",
+    notifyMaster: "通知我",
+    notifyMust: "需要你决定的事",
+    notifyReminders: "提醒（失败、长时间任务）",
+    notifyPermission: "浏览器权限",
+    permission: {
+      granted: "已允许",
+      denied: "浏览器已拦截",
+      default: "还没有询问",
+      unsupported: "这里不支持通知",
+    },
+    requestPermission: "允许通知",
+    notifyLauncherNote: "通知由系统设置控制。",
+  },
   action: {
     retry: "重试",
     close: "关闭",

@@ -22,7 +22,14 @@ const SETTINGS_KEY_PREFIX = "kaijibot.control.settings.v1:";
 /** Whatever a stored settings object holds; only `theme` and `themeMode` are read here. */
 export type PersistedSettings = Record<string, unknown>;
 
-export type SettingsPatch = { theme?: ThemeName; themeMode?: ThemeMode };
+export type SettingsPatch = {
+  theme?: ThemeName;
+  themeMode?: ThemeMode;
+  /** The notification switches of spec §5.10 (master, must-handle, reminders). */
+  notifyEnabled?: boolean;
+  notifyMustHandle?: boolean;
+  notifyReminders?: boolean;
+};
 
 type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -90,8 +97,14 @@ export function applyThemeToDocument(root: HTMLElement, theme: ThemeName, mode: 
 export type SettingsState = {
   theme: ThemeName;
   themeMode: ThemeMode;
+  notifyEnabled: boolean;
+  notifyMustHandle: boolean;
+  notifyReminders: boolean;
   setTheme: (theme: ThemeName) => void;
   setThemeMode: (mode: ThemeMode) => void;
+  setNotifyEnabled: (value: boolean) => void;
+  setNotifyMustHandle: (value: boolean) => void;
+  setNotifyReminders: (value: boolean) => void;
 };
 
 export type SettingsStoreDeps = {
@@ -101,6 +114,11 @@ export type SettingsStoreDeps = {
   apply?: (theme: ThemeName, mode: ThemeMode) => void;
 };
 
+/** Booleans persist loosely (old app fields share the object); anything else is the default. */
+function parseBoolSetting(raw: unknown, fallback: boolean): boolean {
+  return typeof raw === "boolean" ? raw : fallback;
+}
+
 export function createSettingsStore(
   deps: SettingsStoreDeps,
 ): UseBoundStore<StoreApi<SettingsState>> {
@@ -108,6 +126,9 @@ export function createSettingsStore(
   const store = create<SettingsState>()((set) => ({
     theme: parseThemeSelection(stored.theme as string | null | undefined),
     themeMode: parseThemeMode(stored.themeMode),
+    notifyEnabled: parseBoolSetting(stored.notifyEnabled, true),
+    notifyMustHandle: parseBoolSetting(stored.notifyMustHandle, true),
+    notifyReminders: parseBoolSetting(stored.notifyReminders, true),
     setTheme: (theme) => {
       set({ theme });
       sync();
@@ -116,11 +137,29 @@ export function createSettingsStore(
       set({ themeMode });
       sync();
     },
+    setNotifyEnabled: (notifyEnabled) => {
+      set({ notifyEnabled });
+      sync();
+    },
+    setNotifyMustHandle: (notifyMustHandle) => {
+      set({ notifyMustHandle });
+      sync();
+    },
+    setNotifyReminders: (notifyReminders) => {
+      set({ notifyReminders });
+      sync();
+    },
   }));
   const sync = () => {
-    const { theme, themeMode } = store.getState();
-    deps.write({ theme, themeMode });
-    deps.apply?.(theme, themeMode);
+    const state = store.getState();
+    deps.write({
+      theme: state.theme,
+      themeMode: state.themeMode,
+      notifyEnabled: state.notifyEnabled,
+      notifyMustHandle: state.notifyMustHandle,
+      notifyReminders: state.notifyReminders,
+    });
+    deps.apply?.(state.theme, state.themeMode);
   };
   const { theme, themeMode } = store.getState();
   deps.apply?.(theme, themeMode);
