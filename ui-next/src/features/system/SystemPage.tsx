@@ -4,20 +4,27 @@ import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { BotsSection } from "./bots/BotsSection.tsx";
+import { ChannelsSection } from "./channels/ChannelsSection.tsx";
 import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
 import { ConfigSection } from "./config/ConfigSection.tsx";
 import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { CronSection } from "./cron/CronSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
 import { DialoguesSection } from "./dialogues/DialoguesSection.tsx";
+import { HeartbeatSection } from "./heartbeat/HeartbeatSection.tsx";
 import { HistorySection } from "./history/HistorySection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
 import { ModelsSection } from "./models/ModelsSection.tsx";
+import { NodesSection } from "./nodes/NodesSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
+import { PluginsSection } from "./plugins/PluginsSection.tsx";
+import { SecretsSection } from "./secrets/SecretsSection.tsx";
+import { SecuritySection } from "./security/SecuritySection.tsx";
 import { SkillsSection } from "./skills/SkillsSection.tsx";
 import { TasksSection } from "./tasks/TasksSection.tsx";
 import { UpdateSection } from "./update/UpdateSection.tsx";
 import { UsageSection } from "./usage/UsageSection.tsx";
+import { VoiceSection } from "./voice/VoiceSection.tsx";
 
 // The system page (spec §5.9): sub-sections under `/system?section=<id>`. Landed so far:
 // overview, devices, logs (T3.4), coordination (T4.5) and bots / models / usage / tasks /
@@ -45,6 +52,13 @@ const SECTIONS: readonly SystemSection[] = [
   { id: "devices", labelKey: "system.section.devices" },
   { id: "coordination", labelKey: "system.section.coordination" },
   { id: "logs", labelKey: "system.section.logs" },
+  { id: "channels", labelKey: "system.section.channels" },
+  { id: "voice", labelKey: "system.section.voice" },
+  { id: "security", labelKey: "system.section.security" },
+  { id: "plugins", labelKey: "system.section.plugins" },
+  { id: "heartbeat", labelKey: "system.section.heartbeat" },
+  { id: "nodes", labelKey: "system.section.nodes" },
+  { id: "secrets", labelKey: "system.section.secrets" },
 ];
 
 function SectionBody({ section }: { section: string | null }) {
@@ -92,6 +106,27 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "logs") {
     return <LogsSection />;
+  }
+  if (section === "channels") {
+    return <ChannelsSection />;
+  }
+  if (section === "voice") {
+    return <VoiceSection />;
+  }
+  if (section === "security") {
+    return <SecuritySection />;
+  }
+  if (section === "plugins") {
+    return <PluginsSection />;
+  }
+  if (section === "heartbeat") {
+    return <HeartbeatSection />;
+  }
+  if (section === "nodes") {
+    return <NodesSection />;
+  }
+  if (section === "secrets") {
+    return <SecretsSection />;
   }
   return <PagePlaceholder />;
 }

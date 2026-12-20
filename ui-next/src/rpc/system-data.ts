@@ -828,3 +828,358 @@ export async function compactSession(
     tokensAfter: typeof inner?.tokensAfter === "number" ? inner.tokensAfter : undefined,
   };
 }
+
+// ── Operations surface (T5.6): channels / voice / security / heartbeat / nodes / secrets ───
+
+export type ChannelAccountSnapshot = {
+  accountId?: string;
+  enabled?: boolean;
+  configured?: boolean;
+  running?: boolean;
+  lastInboundAt?: number | null;
+  lastOutboundAt?: number | null;
+  lastProbeAt?: number | null;
+  detail?: string;
+  [key: string]: unknown;
+};
+
+export type ChannelsStatus = {
+  ts: number;
+  channelOrder: string[];
+  channelLabels: Record<string, string>;
+  channels: Record<string, { configured?: boolean }>;
+  channelAccounts: Record<
+    string,
+    { accounts: ChannelAccountSnapshot[]; defaultAccountId?: string }
+  >;
+};
+
+export async function fetchChannelsStatus(
+  request: GatewayRequest,
+  probe: boolean,
+): Promise<ChannelsStatus> {
+  const res = asRecord(await request("channels.status", probe ? { probe: true } : {})) ?? {};
+  const rawChannels = asRecord(res.channels);
+  const rawAccounts = asRecord(res.channelAccounts);
+  const rawLabels = asRecord(res.channelLabels);
+  const order = Array.isArray(res.channelOrder)
+    ? res.channelOrder.filter((x): x is string => typeof x === "string")
+    : [];
+  const channels: Record<string, { configured?: boolean }> = {};
+  const accountsMap: ChannelsStatus["channelAccounts"] = {};
+  const labels: Record<string, string> = {};
+  for (const id of order) {
+    const summary = asRecord(rawChannels?.[id]);
+    channels[id] = { configured: summary?.configured === true };
+    const inner = asRecord(rawAccounts?.[id]);
+    const list = Array.isArray(inner?.accounts) ? inner.accounts : [];
+    accountsMap[id] = {
+      accounts: list.map((entry) => (asRecord(entry) ?? {}) as ChannelAccountSnapshot),
+      defaultAccountId:
+        typeof inner?.defaultAccountId === "string" ? inner.defaultAccountId : undefined,
+    };
+    const label = rawLabels?.[id];
+    if (typeof label === "string") {
+      labels[id] = label;
+    }
+  }
+  return {
+    ts: typeof res.ts === "number" ? res.ts : Date.now(),
+    channelOrder: order,
+    channelLabels: labels,
+    channels,
+    channelAccounts: accountsMap,
+  };
+}
+
+export async function logoutChannel(
+  request: GatewayRequest,
+  channel: string,
+): Promise<{ ok: boolean; detail?: string }> {
+  const res = asRecord(await request("channels.logout", { channel })) ?? {};
+  return {
+    ok: res?.ok !== false,
+    detail: typeof res?.detail === "string" ? res.detail : undefined,
+  };
+}
+
+export type TtsStatus = {
+  enabled: boolean;
+  auto: boolean;
+  provider: string;
+  prefsPath?: string;
+  providerStates: Array<{ id: string; label: string; configured: boolean }>;
+};
+
+export async function fetchTtsStatus(request: GatewayRequest): Promise<TtsStatus> {
+  const res = asRecord(await request("tts.status", {})) ?? {};
+  const states = Array.isArray(res.providerStates) ? res.providerStates : [];
+  return {
+    enabled: res.enabled === true,
+    auto: res.auto === true,
+    provider: typeof res.provider === "string" ? res.provider : "",
+    prefsPath: typeof res.prefsPath === "string" ? res.prefsPath : undefined,
+    providerStates: states
+      .map((entry) => asRecord(entry))
+      .filter((entry): entry is Record<string, unknown> => entry !== null)
+      .map((entry) => ({
+        id: typeof entry.id === "string" ? entry.id : "",
+        label: typeof entry.label === "string" ? entry.label : "",
+        configured: entry.configured === true,
+      }))
+      .filter((entry) => entry.id !== ""),
+  };
+}
+
+export type TtsProviderEntry = {
+  id: string;
+  name: string;
+  configured: boolean;
+  models: string[];
+  voices: string[];
+};
+
+export async function fetchTtsProviders(
+  request: GatewayRequest,
+): Promise<{ active: string; providers: TtsProviderEntry[] }> {
+  const res = asRecord(await request("tts.providers", {})) ?? {};
+  const list = Array.isArray(res.providers) ? res.providers : [];
+  return {
+    active: typeof res.active === "string" ? res.active : "",
+    providers: list
+      .map((entry) => asRecord(entry))
+      .filter((entry): entry is Record<string, unknown> => entry !== null)
+      .map((entry) => ({
+        id: typeof entry.id === "string" ? entry.id : "",
+        name: typeof entry.name === "string" ? entry.name : String(entry.id ?? ""),
+        configured: entry.configured === true,
+        models: Array.isArray(entry.models)
+          ? entry.models.filter((m): m is string => typeof m === "string")
+          : [],
+        voices: Array.isArray(entry.voices)
+          ? entry.voices.filter((v): v is string => typeof v === "string")
+          : [],
+      }))
+      .filter((entry) => entry.id !== ""),
+  };
+}
+
+export async function setTtsEnabled(request: GatewayRequest, enabled: boolean): Promise<void> {
+  await request(enabled ? "tts.enable" : "tts.disable", {});
+}
+
+export async function setTtsProvider(request: GatewayRequest, provider: string): Promise<void> {
+  await request("tts.setProvider", { provider });
+}
+
+export async function fetchVoiceWake(request: GatewayRequest): Promise<string[]> {
+  const res = asRecord(await request("voicewake.get", {})) ?? {};
+  const triggers = Array.isArray(res.triggers) ? res.triggers : [];
+  return triggers.filter((t): t is string => typeof t === "string");
+}
+
+export async function setVoiceWake(request: GatewayRequest, triggers: string[]): Promise<string[]> {
+  const res = asRecord(await request("voicewake.set", { triggers })) ?? {};
+  const next = Array.isArray(res.triggers) ? res.triggers : triggers;
+  return next.filter((t): t is string => typeof t === "string");
+}
+
+export type ExecApprovalsSnapshot = {
+  path?: string;
+  exists: boolean;
+  hash?: string;
+  file: {
+    defaults?: {
+      security?: string;
+      ask?: string;
+      askFallback?: string;
+      autoAllowSkills?: boolean;
+    };
+    agents?: Record<string, unknown>;
+  };
+};
+
+function execDefaultsOf(file: Record<string, unknown>): ExecApprovalsSnapshot["file"]["defaults"] {
+  const defaults = asRecord(file.defaults) ?? {};
+  return {
+    security: typeof defaults?.security === "string" ? defaults.security : undefined,
+    ask: typeof defaults?.ask === "string" ? defaults.ask : undefined,
+    askFallback: typeof defaults?.askFallback === "string" ? defaults.askFallback : undefined,
+    autoAllowSkills: defaults?.autoAllowSkills === true,
+  };
+}
+
+function execSnapshotOf(res: Record<string, unknown>): ExecApprovalsSnapshot {
+  const file = asRecord(res.file) ?? {};
+  return {
+    path: typeof res.path === "string" ? res.path : undefined,
+    exists: res.exists === true,
+    hash: typeof res.hash === "string" ? res.hash : undefined,
+    file: {
+      defaults: execDefaultsOf(file),
+      agents: asRecord(file.agents) ?? undefined,
+    },
+  };
+}
+
+export async function fetchExecApprovals(request: GatewayRequest): Promise<ExecApprovalsSnapshot> {
+  return execSnapshotOf(asRecord(await request("exec.approvals.get", {})) ?? {});
+}
+
+export async function setExecApprovals(
+  request: GatewayRequest,
+  file: ExecApprovalsSnapshot["file"],
+  baseHash?: string,
+): Promise<ExecApprovalsSnapshot> {
+  return execSnapshotOf(asRecord(await request("exec.approvals.set", { file, baseHash })) ?? {});
+}
+
+export type HeartbeatEventView = {
+  ts: number | null;
+  status?: string;
+  reason?: string;
+  durationMs?: number;
+};
+
+export async function fetchLastHeartbeat(request: GatewayRequest): Promise<HeartbeatEventView> {
+  const res = asRecord(await request("last-heartbeat", {})) ?? {};
+  return {
+    ts: typeof res.ts === "number" ? res.ts : null,
+    status: typeof res.status === "string" ? res.status : undefined,
+    reason: typeof res.reason === "string" ? res.reason : undefined,
+    durationMs: typeof res.durationMs === "number" ? res.durationMs : undefined,
+  };
+}
+
+export async function setHeartbeats(request: GatewayRequest, enabled: boolean): Promise<void> {
+  await request("set-heartbeats", { enabled });
+}
+
+export async function sendWake(
+  request: GatewayRequest,
+  params: { mode: "now" | "next-heartbeat"; text: string },
+): Promise<void> {
+  await request("wake", params);
+}
+
+export type NodePairPending = {
+  requestId: string;
+  nodeId: string;
+  displayName?: string;
+  platform?: string;
+  ts?: number;
+  requiredApproveScopes?: string[];
+};
+
+export type NodeEntry = {
+  nodeId: string;
+  displayName?: string;
+  platform?: string;
+  version?: string;
+  connected?: boolean;
+  paired?: boolean;
+  caps?: string[];
+  remoteIp?: string;
+  clientMode?: string;
+};
+
+export async function fetchNodes(
+  request: GatewayRequest,
+): Promise<{ nodes: NodeEntry[]; pending: NodePairPending[] }> {
+  const res = asRecord(await request("node.list", {})) ?? {};
+  const rawNodes = Array.isArray(res.nodes) ? res.nodes : [];
+  const nodes = rawNodes
+    .map((entry) => asRecord(entry))
+    .filter((entry): entry is Record<string, unknown> => entry !== null)
+    .map((entry) => {
+      const effective = asRecord(entry.effective) ?? {};
+      const live = asRecord(entry.live);
+      return {
+        nodeId: typeof entry.nodeId === "string" ? entry.nodeId : "",
+        displayName: typeof effective.displayName === "string" ? effective.displayName : undefined,
+        platform: typeof effective.platform === "string" ? effective.platform : undefined,
+        version: typeof effective.version === "string" ? effective.version : undefined,
+        connected: live !== null || effective.connected === true,
+        paired: entry.nodePairing !== undefined || effective.paired === true,
+        caps: Array.isArray(effective.caps)
+          ? effective.caps.filter((c): c is string => typeof c === "string")
+          : [],
+        remoteIp: typeof effective.remoteIp === "string" ? effective.remoteIp : undefined,
+        clientMode: typeof effective.clientMode === "string" ? effective.clientMode : undefined,
+      };
+    })
+    .filter((entry) => entry.nodeId !== "");
+  const pair = asRecord(await request("node.pair.list", {})) ?? {};
+  const rawPending = Array.isArray(pair.pending) ? pair.pending : [];
+  const pending = rawPending
+    .map((entry) => asRecord(entry))
+    .filter((entry): entry is Record<string, unknown> => entry !== null)
+    .map((entry) => ({
+      requestId: typeof entry.requestId === "string" ? entry.requestId : "",
+      nodeId: typeof entry.nodeId === "string" ? entry.nodeId : "",
+      displayName: typeof entry.displayName === "string" ? entry.displayName : undefined,
+      platform: typeof entry.platform === "string" ? entry.platform : undefined,
+      ts: typeof entry.ts === "number" ? entry.ts : undefined,
+      requiredApproveScopes: Array.isArray(entry.requiredApproveScopes)
+        ? entry.requiredApproveScopes.filter((s): s is string => typeof s === "string")
+        : [],
+    }))
+    .filter((entry) => entry.requestId !== "");
+  return { nodes, pending };
+}
+
+export async function describeNode(
+  request: GatewayRequest,
+  nodeId: string,
+): Promise<Record<string, unknown>> {
+  return asRecord(await request("node.describe", { nodeId })) ?? {};
+}
+
+export async function renameNode(
+  request: GatewayRequest,
+  nodeId: string,
+  displayName: string,
+): Promise<void> {
+  await request("node.rename", { nodeId, displayName });
+}
+
+export async function decideNodePair(
+  request: GatewayRequest,
+  requestId: string,
+  approve: boolean,
+): Promise<void> {
+  await request(approve ? "node.pair.approve" : "node.pair.reject", { requestId });
+}
+
+export type SecretsResolveView = {
+  setPaths: string[];
+  diagnostics: string[];
+  inactiveRefPaths: string[];
+};
+
+/** secrets.resolve — the UI renders only paths/diagnostics; assignment VALUES are never read. */
+export async function resolveSecrets(
+  request: GatewayRequest,
+  commandName: string,
+  targetIds: string[],
+): Promise<SecretsResolveView> {
+  const res = asRecord(await request("secrets.resolve", { commandName, targetIds })) ?? {};
+  const assignments = Array.isArray(res.assignments) ? res.assignments : [];
+  const setPaths = assignments
+    .map((entry) => asRecord(entry))
+    .filter((entry): entry is Record<string, unknown> => entry !== null)
+    .map((entry) => (typeof entry.path === "string" ? entry.path : ""))
+    .filter(Boolean);
+  const diagnostics = Array.isArray(res.diagnostics)
+    ? res.diagnostics.filter((d): d is string => typeof d === "string")
+    : [];
+  const inactiveRefPaths = Array.isArray(res.inactiveRefPaths)
+    ? res.inactiveRefPaths.filter((d): d is string => typeof d === "string")
+    : [];
+  return { setPaths, diagnostics, inactiveRefPaths };
+}
+
+export async function reloadSecrets(request: GatewayRequest): Promise<number> {
+  const res = asRecord(await request("secrets.reload", {})) ?? {};
+  return typeof res.warningCount === "number" ? res.warningCount : 0;
+}
