@@ -1,9 +1,10 @@
 import type { GatewayFrame } from "../gateway/frames.ts";
 
-// The rolling event wall (spec 9.5): what the 动态 page shows. Not React state — a plain array
+// The rolling event wall (spec 5.8): what the 动态 page shows. Not React state — a plain array
 // with a version number that views subscribe to. Only the interesting edges land here (spec
 // T1.3): lifecycle boundaries, tool boundaries, chat finals / errors / aborts, session row
-// status changes, approval events. Cap 2000, newest last.
+// status changes, approval events. Cap 2000 rows AND 24 hours (§5.8), oldest dropped first.
+// Newest last.
 
 export type ActivityEntry = {
   receivedAt: number;
@@ -16,6 +17,9 @@ const ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
   "plugin.approval.requested",
   "plugin.approval.resolved",
 ]);
+
+/** One day — the buffer's second cap (§5.8: 上限 2000 行、24 小时). */
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** The edges the wall keeps from the high-volume streams; everything else is dropped whole. */
 export function activityWants(frame: GatewayFrame): boolean {
@@ -43,7 +47,9 @@ export function activityWants(frame: GatewayFrame): boolean {
   }
   if (stream === "tool") {
     const phase = payload.data && asRecord(payload.data)?.phase;
-    return phase === "start" || phase === "end";
+    // The wire ends a tool call with phase "result" (recorded fixture 2026-12-20); "end" is
+    // kept as a defensive alias.
+    return phase === "start" || phase === "result" || phase === "end";
   }
   return false;
 }
@@ -58,23 +64,34 @@ export type ActivityBuffer = {
   /** Oldest first. */
   items: () => readonly ActivityEntry[];
   version: () => number;
+  /** The 「从 hh:mm 连接起」 anchor — updated on every hello (reconnects included). */
+  markConnected: (at?: number) => void;
+  connectAt: () => number;
   subscribe: (listener: () => void) => () => void;
 };
 
 export function createActivityBuffer(limit = 2000): ActivityBuffer {
   let items: ActivityEntry[] = [];
   let currentVersion = 0;
+  let connectAtMs = Date.now();
   const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of Array.from(listeners)) {
+      listener();
+    }
+  };
   return {
     push(frame, receivedAt = Date.now()) {
       if (!activityWants(frame)) {
         return false;
       }
-      items = [...items, { receivedAt, frame }].slice(-limit);
+      // Both caps apply (§5.8): the 2000-row limit and the 24-hour window, whichever bites first.
+      const cutoff = receivedAt - MAX_AGE_MS;
+      items = [...items, { receivedAt, frame }]
+        .filter((entry) => entry.receivedAt >= cutoff)
+        .slice(-limit);
       currentVersion += 1;
-      for (const listener of Array.from(listeners)) {
-        listener();
-      }
+      notify();
       return true;
     },
     items() {
@@ -82,6 +99,14 @@ export function createActivityBuffer(limit = 2000): ActivityBuffer {
     },
     version() {
       return currentVersion;
+    },
+    markConnected(at = Date.now()) {
+      connectAtMs = at;
+      currentVersion += 1;
+      notify();
+    },
+    connectAt() {
+      return connectAtMs;
     },
     subscribe(listener) {
       listeners.add(listener);

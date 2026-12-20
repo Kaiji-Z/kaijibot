@@ -2288,3 +2288,293 @@ header.app-topbar {
   font-size: 12px;
   color: var(--muted, var(--text-muted, inherit));
 }
+
+/* ── 动态 /activity (§5.8, T5.1) ─────────────────────────────────────────────── */
+.activity-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.activity-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  flex-wrap: wrap;
+}
+.activity-since {
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+.activity-tabs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.activity-tabs button {
+  border: 1px solid transparent;
+  background: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font: inherit;
+  color: var(--muted, var(--text-muted, inherit));
+  cursor: pointer;
+}
+.activity-tabs button[aria-selected="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+.activity-pause {
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  background: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+.activity-pause[aria-pressed="true"] {
+  background: var(--warn-subtle);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.activity-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+}
+.activity-filter-bot {
+  font: inherit;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  background: none;
+  color: inherit;
+}
+.activity-filter-cats {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.activity-filter-cats button {
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  background: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+  cursor: pointer;
+}
+.activity-filter-cats button.is-active {
+  background: var(--accent-subtle);
+  color: var(--accent);
+  border-color: transparent;
+}
+.activity-wall {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 14px 14px;
+}
+.activity-empty {
+  color: var(--muted, var(--text-muted, inherit));
+  font-size: 13px;
+  padding: 16px 4px;
+}
+.activity-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.18));
+  font-size: 13px;
+}
+.activity-row__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, var(--text-muted, inherit));
+  flex: none;
+}
+.activity-row__bot {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex: none;
+  align-self: center;
+}
+.activity-row__verb {
+  flex: none;
+  font-weight: 600;
+}
+.activity-row__object {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-row__duration {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, var(--text-muted, inherit));
+}
+.activity-row__outcome {
+  flex: none;
+  font-size: 12px;
+}
+.activity-row__outcome.is-running {
+  color: var(--accent);
+}
+.activity-row__outcome.is-done {
+  color: var(--ok);
+}
+.activity-row__outcome.is-failed {
+  color: var(--danger);
+}
+.activity-row__outcome.is-stopped {
+  color: var(--warn);
+}
+.activity-timeline {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+}
+.activity-axis {
+  position: relative;
+  height: 20px;
+  margin-left: 92px;
+  font-size: 11px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+.activity-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+}
+.activity-lane {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.activity-lane__name {
+  width: 82px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-lane__avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex: none;
+}
+.activity-lane__track {
+  position: relative;
+  flex: 1;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.1);
+}
+.activity-bar {
+  position: absolute;
+  top: 3px;
+  height: 20px;
+  min-width: 4px;
+  border: none;
+  border-radius: 5px;
+  background: var(--ok);
+  opacity: 0.85;
+  padding: 0;
+  cursor: pointer;
+}
+.activity-bar.is-running {
+  background: var(--accent);
+  animation: activity-pulse 1.6s ease-in-out infinite;
+}
+.activity-bar.is-failed {
+  background: var(--danger);
+}
+.activity-bar.is-aborted {
+  background: var(--warn);
+}
+.activity-bar__sub {
+  position: absolute;
+  top: 6px;
+  height: 8px;
+  min-width: 3px;
+  border-radius: 3px;
+  background: inherit;
+  display: block;
+}
+.activity-bar__sub.is-running {
+  background: var(--accent);
+}
+@keyframes activity-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 599px) {
+  .activity-axis {
+    margin-left: 0;
+  }
+  .activity-lane {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .activity-lane__name {
+    width: auto;
+  }
+  .activity-row__object {
+    white-space: normal;
+  }
+}
+.activity-windows {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+.activity-windows button {
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  background: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+  cursor: pointer;
+}
+.activity-windows button.is-active {
+  background: var(--accent-subtle);
+  color: var(--accent);
+  border-color: transparent;
+}

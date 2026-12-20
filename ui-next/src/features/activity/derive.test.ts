@@ -1,0 +1,252 @@
+import { describe, expect, it } from "vitest";
+import type { GatewayFrame } from "../../gateway/frames.ts";
+import type { ActivityEntry } from "../../state/activityBuffer.ts";
+import { laneRunsOf, nestLanes, wallRowsOf } from "./derive.ts";
+
+// T5.1: the two folds of the rolling buffer, exercised as pure functions — the wall's rows
+// (verb / object / duration / outcome per edge) and the timeline's runs (state colors, the
+// subagent nesting inside the containing parent).
+
+const T = 1_700_000_000_000;
+
+const entry = (event: string, payload: Record<string, unknown>, receivedAt = T): ActivityEntry => ({
+  receivedAt,
+  frame: { type: "event", event, payload } as GatewayFrame,
+});
+
+describe("wallRowsOf", () => {
+  it("one row per edge: tool calls get verb, object, duration and outcome", () => {
+    const rows = wallRowsOf([
+      entry("agent", {
+        runId: "r1",
+        stream: "lifecycle",
+        sessionKey: "agent:main:main",
+        ts: T,
+        data: { phase: "start", startedAt: T },
+      }),
+      entry("agent", {
+        runId: "r1",
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T + 100,
+        data: { phase: "start", name: "exec", toolCallId: "c1", args: { command: "echo hi" } },
+      }),
+      entry("agent", {
+        runId: "r1",
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T + 2100,
+        data: { phase: "result", name: "exec", toolCallId: "c1", isError: false },
+      }),
+      entry("chat", {
+        runId: "r1",
+        sessionKey: "agent:main:main",
+        state: "final",
+        ts: T + 3000,
+        message: { role: "assistant", content: [{ type: "text", text: "输出是 hi\n第二行" }] },
+      }),
+    ]);
+    expect(rows).toHaveLength(2); // a lifecycle start opens a run; it is not a wall row
+    expect(rows[0]).toMatchObject({
+      category: "tool",
+      botId: "main",
+      outcome: "done",
+      durationMs: 2000,
+    });
+    expect(rows[0]?.object).toBe("echo hi");
+    expect(rows[1]).toMatchObject({
+      category: "message",
+      verbKey: "activity.verbReply",
+      outcome: "done",
+    });
+    expect(rows[1]?.object).toContain("hi");
+    expect(rows[1]?.object).not.toContain("第二行");
+  });
+
+  it("spawn/send calls count as subtasks; a failing tool ends failed", () => {
+    const rows = wallRowsOf([
+      entry("agent", {
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T,
+        data: {
+          phase: "start",
+          name: "sessions_spawn",
+          toolCallId: "s1",
+          args: { agentId: "writer", task: "查日志" },
+        },
+      }),
+      entry("agent", {
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T + 500,
+        data: { phase: "result", toolCallId: "s1", isError: true },
+      }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      category: "subtask",
+      verbKey: "activity.verbSpawn",
+      outcome: "failed",
+      durationMs: 500,
+    });
+  });
+
+  it("a lifecycle error/abort becomes an error row; approvals become approval rows", () => {
+    const rows = wallRowsOf([
+      entry("agent", {
+        runId: "r1",
+        stream: "lifecycle",
+        sessionKey: "agent:writer:main",
+        ts: T,
+        data: { phase: "start" },
+      }),
+      entry("agent", {
+        runId: "r1",
+        stream: "lifecycle",
+        sessionKey: "agent:writer:main",
+        ts: T + 10,
+        data: { phase: "error", errorMessage: "boom happened" },
+      }),
+      entry("exec.approval.requested", { id: "a1", request: { command: "rm -rf /tmp/x" } }, T + 20),
+      entry("exec.approval.resolved", { id: "a1" }, T + 30),
+      entry("chat", {
+        runId: "r2",
+        sessionKey: "agent:main:main",
+        state: "aborted",
+        ts: T + 40,
+        message: { content: "停" },
+      }),
+    ]);
+    expect(rows.map((row) => row.category)).toEqual(["error", "approval", "approval", "error"]);
+    expect(rows[0]).toMatchObject({ botId: "writer", outcome: "failed" });
+    expect(rows[0]?.object).toContain("boom");
+    expect(rows[1]).toMatchObject({ verbKey: "activity.verbApprovalWait", outcome: "running" });
+    expect(rows[1]?.object).toContain("rm -rf");
+    expect(rows[2]).toMatchObject({ verbKey: "activity.verbApprovalDone", outcome: "done" });
+    expect(rows[3]).toMatchObject({ verbKey: "activity.verbStopped", outcome: "stopped" });
+  });
+});
+
+describe("laneRunsOf", () => {
+  it("folds lifecycle edges into runs; chat endings close them as a fallback", () => {
+    const runs = laneRunsOf(
+      [
+        entry("agent", {
+          runId: "r1",
+          stream: "lifecycle",
+          sessionKey: "agent:main:main",
+          ts: T,
+          data: { phase: "start", startedAt: T },
+        }),
+        entry("agent", {
+          runId: "r1",
+          stream: "lifecycle",
+          sessionKey: "agent:main:main",
+          ts: T + 4000,
+          data: { phase: "end", endedAt: T + 4000 },
+        }),
+        entry("agent", {
+          runId: "r2",
+          stream: "lifecycle",
+          sessionKey: "agent:writer:main",
+          ts: T + 1000,
+          data: { phase: "start" },
+        }),
+        entry("chat", {
+          runId: "r2",
+          sessionKey: "agent:writer:main",
+          state: "aborted",
+          ts: T + 2000,
+        }),
+      ],
+      T + 10_000,
+    );
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toMatchObject({
+      runId: "r1",
+      botId: "main",
+      state: "done",
+      startMs: T,
+      endMs: T + 4000,
+    });
+    expect(runs[1]).toMatchObject({
+      runId: "r2",
+      botId: "writer",
+      state: "aborted",
+      endMs: T + 2000,
+    });
+  });
+
+  it("a still-open run uses the caller's now; subagent sessions nest into the containing parent", () => {
+    const runs = laneRunsOf(
+      [
+        entry("agent", {
+          runId: "p1",
+          stream: "lifecycle",
+          sessionKey: "agent:main:main",
+          ts: T,
+          data: { phase: "start", startedAt: T },
+        }),
+        entry("agent", {
+          runId: "c1",
+          stream: "lifecycle",
+          sessionKey: "agent:main:subagent:abc",
+          ts: T + 1000,
+          data: { phase: "start", startedAt: T + 1000 },
+        }),
+        entry("agent", {
+          runId: "c1",
+          stream: "lifecycle",
+          sessionKey: "agent:main:subagent:abc",
+          ts: T + 3000,
+          data: { phase: "end", endedAt: T + 3000 },
+        }),
+      ],
+      T + 9000,
+    );
+    expect(runs).toHaveLength(2);
+    expect(runs.find((run) => run.runId === "p1")).toMatchObject({
+      state: "running",
+      endMs: T + 9000,
+      subtask: false,
+    });
+    expect(runs.find((run) => run.runId === "c1")).toMatchObject({
+      subtask: true,
+      parentId: "p1",
+      state: "done",
+    });
+  });
+
+  it("nestLanes picks the tightest containing parent and leaves stray subtasks un-nested", () => {
+    const base = (over: Partial<Parameters<typeof nestLanes>[0][number]>) => ({
+      runId: "",
+      botId: "main",
+      sessionKey: "agent:main:main",
+      startMs: 0,
+      endMs: 0,
+      state: "done" as const,
+      subtask: false,
+      ...over,
+    });
+    const grandparent = base({ runId: "gp", startMs: 0, endMs: 10_000 });
+    const parent = base({ runId: "p", startMs: 1000, endMs: 6000 });
+    const child = base({
+      runId: "c",
+      sessionKey: "agent:main:subagent:abc",
+      subtask: true,
+      startMs: 2000,
+      endMs: 3000,
+    });
+    const stray = base({
+      runId: "s",
+      sessionKey: "agent:main:subagent:zzz",
+      subtask: true,
+      startMs: 20_000,
+      endMs: 21_000,
+    });
+    const nested = nestLanes([grandparent, parent, child, stray]);
+    expect(nested.find((run) => run.runId === "c")?.parentId).toBe("p");
+    expect(nested.find((run) => run.runId === "s")?.parentId).toBeUndefined();
+  });
+});

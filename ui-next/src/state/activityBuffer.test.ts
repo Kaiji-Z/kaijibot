@@ -20,8 +20,13 @@ describe("activityWants", () => {
       true,
     );
     expect(activityWants(frame("agent", { stream: "tool", data: { phase: "start" } }))).toBe(true);
+    // The wire ends a tool call with phase "result" (recorded fixture 2026-12-20) — T5.1 fix.
+    expect(activityWants(frame("agent", { stream: "tool", data: { phase: "result" } }))).toBe(true);
     expect(activityWants(frame("agent", { stream: "tool", data: { phase: "end" } }))).toBe(true);
     expect(activityWants(frame("agent", { stream: "tool", data: { phase: "delta" } }))).toBe(false);
+    expect(activityWants(frame("agent", { stream: "tool", data: { phase: "update" } }))).toBe(
+      false,
+    );
     expect(activityWants(frame("chat", { state: "final" }))).toBe(true);
     expect(activityWants(frame("chat", { state: "error" }))).toBe(true);
     expect(activityWants(frame("chat", { state: "aborted" }))).toBe(true);
@@ -57,5 +62,43 @@ describe("createActivityBuffer", () => {
     expect(notified).toBe(5);
     const items = buffer.items();
     expect((items[items.length - 1]?.frame.payload as { n: number }).n).toBe(4);
+  });
+
+  it("caps at 2000 rows and drops rows older than 24 hours (§5.8)", () => {
+    const buffer = createActivityBuffer();
+    const now = Date.now();
+    const start = buffer.push(
+      frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: "old" }),
+      now - 25 * 60 * 60 * 1000,
+    );
+    expect(start).toBe(true);
+    for (let index = 0; index < 2000; index += 1) {
+      buffer.push(
+        frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: index }),
+        now - 1000,
+      );
+    }
+    expect(buffer.items()).toHaveLength(2000);
+    // The 25-hour-old entry is gone even though the row cap was not hit by it alone.
+    expect((buffer.items()[0]?.frame.payload as { n: number }).n).toBe(0);
+    // A fresh row pushes the oldest of the 2000 out (row cap bites).
+    buffer.push(frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: "new" }), now);
+    const items = buffer.items();
+    expect(items).toHaveLength(2000);
+    expect((items[items.length - 1]?.frame.payload as { n: number }).n).toBe("new");
+    expect((items[0]?.frame.payload as { n: number }).n).toBe(1);
+  });
+
+  it("anchors 「从 hh:mm 连接起」 on markConnected and notifies subscribers", () => {
+    const createdAt = Date.now() - 5000;
+    const buffer = createActivityBuffer();
+    let notified = 0;
+    buffer.subscribe(() => {
+      notified += 1;
+    });
+    expect(buffer.connectAt()).toBeGreaterThanOrEqual(createdAt);
+    buffer.markConnected(1_700_000_000_000);
+    expect(buffer.connectAt()).toBe(1_700_000_000_000);
+    expect(notified).toBe(1);
   });
 });

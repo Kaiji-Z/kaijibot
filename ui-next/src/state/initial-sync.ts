@@ -100,7 +100,7 @@ export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult>
 export type OnHello = (hello: GatewayHelloOk) => Promise<void>;
 
 export type OnHelloDeps = {
-  stores: Pick<AppStores, "bots" | "attention" | "coordination">;
+  stores: Pick<AppStores, "bots" | "attention" | "coordination" | "activity">;
   navigate: (
     route: "bot",
     params: { session: string; id?: string },
@@ -118,6 +118,9 @@ export type OnHelloDeps = {
  */
 export function createOnHello(deps: OnHelloDeps): OnHello {
   return async (hello) => {
+    // The activity buffer's 「从 hh:mm 连接起」 anchor moves to each hello (reconnects included);
+    // events collected before it stay in the buffer.
+    deps.stores.activity.markConnected();
     const methods = hello.features?.methods ?? [];
     const request: GatewayRequest =
       deps.request ??

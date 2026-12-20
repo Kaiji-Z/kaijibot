@@ -7,7 +7,6 @@ import { useRoute } from "./router.ts";
 const PAGE_TITLE_KEYS: Partial<Record<string, string>> = {
   "": "nav.home",
   inbox: "nav.inbox",
-  activity: "nav.activity",
   system: "nav.system",
   settings: "nav.settings",
 };
