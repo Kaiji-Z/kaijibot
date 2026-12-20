@@ -201,6 +201,9 @@ export function HomePage() {
                 key={entry.bot.id}
                 entry={entry}
                 connected={connected}
+                isCoordinator={
+                  entry.bot.id === (coordination.coordinatorAgentId ?? bots.defaultBotId)
+                }
                 onStop={() => setPendingStop(entry)}
               />
             ))}
@@ -252,10 +255,13 @@ export function HomePage() {
 function BotCard({
   entry,
   connected,
+  isCoordinator,
   onStop,
 }: {
   entry: BotEntry;
   connected: boolean;
+  /** The resolved 总管 (coordination pointer, else the default bot) — spec §7.6. */
+  isCoordinator?: boolean;
   onStop: () => void;
 }) {
   const { t } = useI18n();
@@ -281,6 +287,11 @@ function BotCard({
         <span className="bot-card__body">
           <span className="bot-card__name">
             {bot.name}
+            {isCoordinator ? (
+              <span className="bot-card__coordinator" data-testid="coordinator-mark">
+                {t("home.coordinatorMark")}
+              </span>
+            ) : null}
             {bot.isDefault ? (
               <span className="bot-card__default">{t("home.defaultMark")}</span>
             ) : null}

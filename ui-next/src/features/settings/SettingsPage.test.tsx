@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { i18n } from "../../i18n/index.ts";
 import { browserSettingsStore } from "../../state/settingsStore.ts";
+import { StoresProvider } from "../../state/stores-context.tsx";
+import { createAppStores } from "../../state/stores.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
 
@@ -48,7 +50,11 @@ afterEach(() => {
 
 describe("SettingsPage", () => {
   it("renders the appearance and notification sections with the stored values", () => {
-    render(<SettingsPage />);
+    render(
+      <StoresProvider value={createAppStores()}>
+        <SettingsPage />
+      </StoresProvider>,
+    );
     expect(screen.getByTestId("settings-appearance")).toBeDefined();
     expect(screen.getByTestId("settings-notifications")).toBeDefined();
     const master = screen.getByTestId("settings-notify-master") as HTMLButtonElement;
@@ -59,7 +65,11 @@ describe("SettingsPage", () => {
   });
 
   it("the master switch gates the level switches and persists", () => {
-    render(<SettingsPage />);
+    render(
+      <StoresProvider value={createAppStores()}>
+        <SettingsPage />
+      </StoresProvider>,
+    );
     fireEvent.click(screen.getByTestId("settings-notify-master"));
     const master = screen.getByTestId("settings-notify-master") as HTMLButtonElement;
     expect(master.getAttribute("aria-checked")).toBe("false");
@@ -73,7 +83,11 @@ describe("SettingsPage", () => {
   });
 
   it("a theme pick applies to the document at once", () => {
-    render(<SettingsPage />);
+    render(
+      <StoresProvider value={createAppStores()}>
+        <SettingsPage />
+      </StoresProvider>,
+    );
     const paper = screen
       .getAllByRole("radio")
       .find((radio) => radio.textContent === "宣纸 · Rice Paper");
@@ -85,7 +99,11 @@ describe("SettingsPage", () => {
 
   it("the permission row asks and reflects the answer", async () => {
     vi.stubGlobal("Notification", FakeNotification);
-    render(<SettingsPage />);
+    render(
+      <StoresProvider value={createAppStores()}>
+        <SettingsPage />
+      </StoresProvider>,
+    );
     expect(screen.getByTestId("settings-notify-permission").textContent).toBe("Not asked yet");
     fireEvent.click(screen.getByTestId("settings-notify-request"));
     await waitFor(() => {
@@ -97,7 +115,11 @@ describe("SettingsPage", () => {
   });
 
   it("the level switches persist individually", () => {
-    render(<SettingsPage />);
+    render(
+      <StoresProvider value={createAppStores()}>
+        <SettingsPage />
+      </StoresProvider>,
+    );
     fireEvent.click(screen.getByTestId("settings-notify-reminders"));
     expect(browserSettingsStore.getState().notifyReminders).toBe(false);
     fireEvent.click(screen.getByTestId("settings-notify-must"));

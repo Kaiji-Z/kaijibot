@@ -2174,3 +2174,117 @@ header.app-topbar {
 .room-coordination-card p {
   margin: 0;
 }
+
+/* Coordination (§7.4/§7.6/§7.7): the system switches, the settings coordinator picker, the
+   info rail's coordination rows and the spawn-refusal hint card. */
+
+.coordination-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.coordination-section__intro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+
+.coordination-section__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.coordination-section__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coordination-section__label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.coordination-section__desc {
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+
+.coordination-section__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}
+
+.coordination-section__notes p {
+  margin: 0;
+}
+
+.coordination-section__confirm-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+.settings-coordinator__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.settings-coordinator__default {
+  color: var(--muted, var(--text-muted, inherit));
+  font-size: 12px;
+}
+
+.spawn-refused-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 4px 28px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.info-lane {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  max-width: 160px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-hover, transparent);
+  overflow: hidden;
+}
+
+.info-lane__bar {
+  display: inline-block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.7;
+}
+
+.info-lane__bar[data-state="failed"] {
+  background: var(--danger);
+}
+
+.run-child--bot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted, var(--text-muted, inherit));
+}

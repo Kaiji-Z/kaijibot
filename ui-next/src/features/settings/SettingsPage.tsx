@@ -1,8 +1,17 @@
 import { useState, useSyncExternalStore } from "react";
-import { themeDisplayName, VALID_THEME_NAMES, type ThemeMode, type ThemeName } from "../../app/theme.ts";
+import {
+  themeDisplayName,
+  VALID_THEME_NAMES,
+  type ThemeMode,
+  type ThemeName,
+} from "../../app/theme.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { browserSettingsStore, type SettingsState } from "../../state/settingsStore.ts";
-import { notificationPermissionNow, requestNotificationPermission } from "../notifications/install.ts";
+import {
+  notificationPermissionNow,
+  requestNotificationPermission,
+} from "../notifications/install.ts";
+import { CoordinatorSection } from "./coordinator.tsx";
 
 // The settings page (spec §5.10). This card lands the first two sections — appearance (theme
 // three-choice + light/dark/system, effective at once) and notifications (master switch, the
@@ -162,13 +171,20 @@ export function SettingsPage() {
               {t(`settings.permission.${permission}`)}
             </span>
             {permission === "default" ? (
-              <button type="button" className="btn" data-testid="settings-notify-request" onClick={request}>
+              <button
+                type="button"
+                className="btn"
+                data-testid="settings-notify-request"
+                onClick={request}
+              >
                 {t("settings.requestPermission")}
               </button>
             ) : null}
           </div>
         )}
       </div>
+
+      <CoordinatorSection />
     </section>
   );
 }

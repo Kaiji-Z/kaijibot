@@ -85,3 +85,8 @@ export async function sendRoomMessage(
   const payload = (await request("rooms.send", params)) as { results?: RoomSendResult[] };
   return Array.isArray(payload.results) ? payload.results : [];
 }
+
+/** `coordination.setOrchestrator` — `null` clears the pointer (the default bot resumes). */
+export function setOrchestrator(request: GatewayRequest, agentId: string | null): Promise<unknown> {
+  return request("coordination.setOrchestrator", { agentId });
+}

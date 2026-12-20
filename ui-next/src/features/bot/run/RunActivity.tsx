@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { appRouter } from "../../../app/router.ts";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { formatStepSummary, stepCategory, summarizeRun } from "../../../domain/run-steps.ts";
 import { stepLineText, stepTextForStep } from "../../../domain/step-text.ts";
@@ -7,6 +8,7 @@ import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
+import { useStores } from "../../../state/stores-context.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
 
 // §5.11's activity block: a one-line summary that counts the folded steps by kind, expanding
@@ -37,6 +39,9 @@ export function RunActivity({
 }) {
   const { t } = useI18n();
   const run = entry.run;
+  // The spawn step's child row names the target bot (§7.4) — the store has its display name.
+  const botsList = useStores().bots((state) => state.bots);
+  const botNameOf = (id: string) => botsList.find((bot) => bot.id === id)?.name || id;
   const [open, setOpen] = useState(false);
   const [openStep, setOpenStep] = useState<string | null>(null);
   const [thinkingOpen, setThinkingOpen] = useState(false);
@@ -210,6 +215,17 @@ export function RunActivity({
               ? step.id.slice(step.id.indexOf(":") + 1)
               : step.id;
             const output = live.outputs[callId] ?? "";
+            // §7.4: a policy-refused cross-bot spawn gets its own hint card under the step.
+            const spawnRefused =
+              step.toolName === "sessions_spawn" &&
+              output.includes("not allowed for sessions_spawn");
+            // §7.4: a cross-bot spawn names its target — the child row carries that bot's avatar.
+            // The argsSummary writes the key as agentId= (live capture 2026-12-20).
+            const spawnTarget =
+              step.toolName === "sessions_spawn"
+                ? (/(?:^|[,\s])agent(?:Id)?[= ]([^\s,]+)/.exec(step.argsSummary ?? "")?.[1] ??
+                  null)
+                : null;
             return (
               <div key={step.id} className={`run-step is-${step.status}`} data-testid="run-step">
                 <button
@@ -225,6 +241,31 @@ export function RunActivity({
                     {step.isError ? "✗" : step.status === "done" ? "✓" : "●"} {duration}
                   </span>
                 </button>
+                {spawnRefused ? (
+                  <div className="spawn-refused-card" data-testid="spawn-refused-card">
+                    <span>{t("run.spawnRefused", { bot: run.botId ?? "" })}</span>
+                    <a
+                      href="system?section=coordination"
+                      data-testid="spawn-refused-open"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        appRouter.navigate("system", { section: "coordination" });
+                      }}
+                    >
+                      {t("system.coordinationOpen")} →
+                    </a>
+                  </div>
+                ) : null}
+                {spawnTarget ? (
+                  <div className="run-child run-child--bot" data-testid="run-child-bot">
+                    <span aria-hidden className="room-card__avatar">
+                      {(botNameOf(spawnTarget) || spawnTarget).slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>
+                      {botNameOf(spawnTarget) || spawnTarget} · {t("run.subagent")}
+                    </span>
+                  </div>
+                ) : null}
                 {openStep === step.id ? (
                   <div className="run-step__detail" data-testid="run-step-detail">
                     {step.argsSummary ? (

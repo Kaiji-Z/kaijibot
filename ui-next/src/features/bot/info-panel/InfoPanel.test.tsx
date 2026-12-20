@@ -8,6 +8,9 @@ import {
 import { appRouter } from "../../../app/router.ts";
 import type { RunView } from "../../../domain/types.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { EMPTY_COORDINATION_STATE } from "../../../state/coordinationStore.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { installFakeStorage } from "../../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -16,9 +19,10 @@ import {
 import { InfoPanel } from "./InfoPanel.tsx";
 
 // T2.7 acceptance: four tabs; 概况 shows the model, the config-read channel binding and the
-// last runs; 协调 is the stage-4 placeholder; 其他对话 lists the bot's non-main sessions and
-// navigates with session= on click; 用量 renders the live sessions.usage shape. The requests go
-// through the fake-socket handshake, like the page itself does (R10b: no requests before hello).
+// last runs; 协调 lists the bot's handoffs, rooms and subtask lanes (T4.5); 其他对话 lists the
+// bot's non-main sessions and navigates with session= on click; 用量 renders the live
+// sessions.usage shape. The requests go through the fake-socket handshake, like the page
+// itself does (R10b: no requests before hello).
 
 let sockets: InstalledFakeWebSocket;
 
@@ -150,10 +154,70 @@ describe("InfoPanel", () => {
     expect(sentMethods()).toContain("config.get");
   });
 
-  it("协调 is the stage-4 placeholder", () => {
-    render(<InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />);
+  it("协调 lists this bot's handoffs, rooms and subtask lanes (T4.5)", () => {
+    const stores = createAppStores();
+    stores.coordination.setState(() => ({
+      ...EMPTY_COORDINATION_STATE,
+      loaded: true,
+      coordinatorAgentId: null,
+      rooms: [
+        {
+          id: "r1",
+          name: "发布小组",
+          memberAgentIds: ["main", "writer"],
+          defaultAgentId: "main",
+          sessionKeys: { main: "agent:main:room-r1", writer: "agent:writer:room-r1" },
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        },
+      ],
+      handoffs: [
+        {
+          id: "h1",
+          fromAgentId: "main",
+          toAgentId: "writer",
+          message: "任务",
+          status: "done",
+          createdAtMs: 1,
+        },
+        {
+          id: "h2",
+          toAgentId: "main",
+          message: "回来",
+          status: "queued",
+          createdAtMs: 2,
+        },
+      ],
+    }));
+    stores.bots.getState().agentList({
+      bots: [{ id: "main", name: "main" }, { id: "writer", name: "writer" }],
+      defaultId: "main",
+    });
+    stores.bots.setState((state) => ({
+      ...state,
+      runs: {
+        r9: run({
+          runId: "r9",
+          botId: "main",
+          sessionKey: "agent:main:subagent:abc",
+          state: "running",
+          endedAt: undefined,
+        }),
+      },
+    }));
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />
+      </StoresProvider>,
+    );
     fireEvent.click(screen.getByRole("tab", { name: "Coordination" }));
-    expect(screen.getByTestId("info-coordination").textContent).toContain("stage 4");
+    const tab = screen.getByTestId("info-coordination");
+    // The sent handoff (named), the received one, the room and the spawned-subtask lane.
+    expect(tab.textContent).toContain("writer");
+    expect(screen.getByTestId("info-coord-sent")).toBeDefined();
+    expect(screen.getByTestId("info-coord-received")).toBeDefined();
+    expect(screen.getByTestId("info-coord-room").textContent).toContain("发布小组");
+    expect(screen.getByTestId("info-coord-lane")).toBeDefined();
   });
 
   it("其他对话 lists the non-main sessions and navigates with session= on click", async () => {

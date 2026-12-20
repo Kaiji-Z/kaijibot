@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { useI18n } from "../../i18n/index.ts";
-import { useLayout } from "../../app/useLayout.ts";
 import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
+import { useLayout } from "../../app/useLayout.ts";
+import { useI18n } from "../../i18n/index.ts";
+import { CoordinationSection } from "./coordination/CoordinationSection.tsx";
 import { DevicesSection } from "./devices/DevicesSection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
 
-// The system page (spec §5.9): sub-sections under `/system?section=<id>`. This card lands the
-// first three — overview, devices, logs; the other sections of §5.9 stay on the placeholder
-// until their cards land. Phone: the section list first, then the section; desktop: a left
-// sub-nav beside the content.
+// The system page (spec §5.9): sub-sections under `/system?section=<id>`. Landed so far:
+// overview, devices, logs (T3.4) and coordination (T4.5); the other sections of §5.9 stay on
+// the placeholder until their cards land. Phone: the section list first, then the section;
+// desktop: a left sub-nav beside the content.
 
 type SystemSection = {
   id: string;
@@ -20,6 +21,7 @@ type SystemSection = {
 const SECTIONS: readonly SystemSection[] = [
   { id: "overview", labelKey: "system.section.overview" },
   { id: "devices", labelKey: "system.section.devices" },
+  { id: "coordination", labelKey: "system.section.coordination" },
   { id: "logs", labelKey: "system.section.logs" },
 ];
 
@@ -29,6 +31,9 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "devices") {
     return <DevicesSection />;
+  }
+  if (section === "coordination") {
+    return <CoordinationSection />;
   }
   if (section === "logs") {
     return <LogsSection />;
@@ -101,7 +106,12 @@ export function SystemPage() {
         </nav>
         <div className="system-content">
           {compact && current ? (
-            <button type="button" className="btn system-back" data-testid="system-back" onClick={closeSection}>
+            <button
+              type="button"
+              className="btn system-back"
+              data-testid="system-back"
+              onClick={closeSection}
+            >
               {t("system.back")}
             </button>
           ) : null}

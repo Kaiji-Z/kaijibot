@@ -136,8 +136,31 @@ export const tr: TranslationMap = {
     section: {
       overview: "Overview",
       devices: "Devices",
+      coordination: "Coordination",
       logs: "Logs",
     },
+    coordinationIntro:
+      "Both switches are config keys and default OFF — turning them on lets bots hand work to each other.",
+    coordSpawnLabel: "Let bots spawn subtasks for other bots",
+    coordSpawnDesc: "On: any bot can sessions_spawn into any other bot.",
+    coordSendLabel: "Let bots message other bots",
+    coordSendDesc: "On: cross-bot sessions_send works.",
+    coordOn: "On",
+    coordOff: "Off",
+    coordSpawnConfirmOn:
+      'Turn ON cross-bot subtasks? This writes agents.defaults.subagents.allowAgents = ["*"].',
+    coordSpawnConfirmOff:
+      "Turn OFF cross-bot subtasks? This writes agents.defaults.subagents.allowAgents = [].",
+    coordSendConfirmOn:
+      'Turn ON cross-bot messaging? This writes tools.agentToAgent.enabled = true with allow = ["*"].',
+    coordSendConfirmOff:
+      "Turn OFF cross-bot messaging? This writes tools.agentToAgent.enabled = false.",
+    coordConfirmNote: "The gateway hot-reloads the config; the page re-reads it to confirm.",
+    coordinationLoadFailed: "The config could not be read: {error}",
+    coordWriteFailed: "The write failed: {error}",
+    coordNoteSendCap:
+      "Cross-bot messaging has an anti-spam cap (session.agentToAgent.maxPingPongTurns).",
+    coordNoteSpawnCap: "Each session runs at most 5 concurrent subtasks.",
     moreComing: "More sections arrive with the later cards.",
     back: "All sections",
     loading: "Loading…",
@@ -197,6 +220,12 @@ export const tr: TranslationMap = {
     },
     requestPermission: "Allow notifications",
     notifyLauncherNote: "Notifications are controlled by the system settings.",
+    coordinator: "Coordinator",
+    coordinatorDesc:
+      "The coordinator receives handoffs sent with 交给总管; the default bot fills the role when none is set.",
+    coordinatorDefaultBot: "(default bot)",
+    coordinatorClear: "Back to the default bot",
+    coordinatorFailed: "The change failed: {error}",
   },
   action: {
     retry: "Retry",
@@ -275,6 +304,7 @@ export const tr: TranslationMap = {
     stopConfirmTitle: "Stop what {name} is doing?",
     stopFailed: "Stop failed: {error}",
     defaultMark: "default",
+    coordinatorMark: "coordinator",
     needsYouStrip: "{count} thing(s) need you",
     view: "View",
     rooms: "Rooms",
@@ -296,6 +326,8 @@ export const tr: TranslationMap = {
     errorHeader: "Failed: {error}",
     noOutput: "(no output recorded)",
     subagent: "Subtask",
+    spawnRefused:
+      "{bot} is not allowed to spawn subtasks for other bots. The switch lives under System › Coordination.",
     stopAsk: "Stop this run?",
     state: {
       running: "Running",
@@ -318,7 +350,12 @@ export const tr: TranslationMap = {
     subagentCount: "Subtasks",
     recentRuns: "Last 5 runs",
     noRuns: "No runs yet.",
-    coordinationPlaceholder: "The coordination view lands with stage 4.",
+    coordinationEmpty: "No handoffs, rooms or subtasks yet.",
+    coordHandoffs: "Handoffs",
+    coordSentTo: "Sent to",
+    coordReceivedFrom: "Received from",
+    coordRooms: "Rooms",
+    coordLanes: "Subtask lanes",
     noThreads: "No other threads.",
     usage7d: "Last 7 days",
     totalTokens: "Tokens",
