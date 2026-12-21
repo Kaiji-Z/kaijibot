@@ -522,7 +522,13 @@ class NotificationService : Service() {
         val open = PendingIntent.getActivity(
             this,
             requestId,
-            GatewayActivity.intent(this, current.profileId, null, attentionId = item.id),
+            GatewayActivity.intent(
+                this,
+                current.profileId,
+                null,
+                localPageUrl = GatewayLinks.notificationLocalPageUrl(current.profileId, current.pageUrl),
+                attentionId = item.id,
+            ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_MESSAGES)
@@ -624,7 +630,12 @@ class NotificationService : Service() {
         val open = PendingIntent.getActivity(
             this,
             requestId,
-            GatewayActivity.intent(this, current.profileId, message.sessionKey),
+            GatewayActivity.intent(
+                this,
+                current.profileId,
+                message.sessionKey,
+                localPageUrl = GatewayLinks.notificationLocalPageUrl(current.profileId, current.pageUrl),
+            ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_MESSAGES)

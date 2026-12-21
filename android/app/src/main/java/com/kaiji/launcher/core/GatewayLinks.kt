@@ -76,6 +76,13 @@ object GatewayLinks {
         return fields.toTypedArray()
     }
 
+    /** The page override a notification deep link must carry for the on-phone gateway: the
+     * service knows the real local page (a debug or smoke run serves it off the default
+     * port), and the default 127.0.0.1:18789 is only a guess. Remote profiles carry their
+     * own page URL and need no extra. */
+    fun notificationLocalPageUrl(profileId: String, pageUrl: String?): String? =
+        if (profileId == LOCAL_PROFILE_ID) pageUrl else null
+
     /** A blank page on the gateway's own origin, so its localStorage is the Control UI's. */
     fun seedUrl(pageUrl: String): String = pageUrl + SEED_PATH_SUFFIX
 

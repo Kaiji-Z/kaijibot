@@ -60,6 +60,18 @@ class GatewayLinksTest {
     }
 
     @Test
+    fun aNotificationDeepLinkForTheOnPhoneGatewayCarriesThePageOverride() {
+        // The service follows the actual on-phone page (a smoke run serves it off 18799);
+        // the deep link must not fall back to the default port (round-4 P11 defect).
+        assertEquals(
+            "http://127.0.0.1:18799/",
+            GatewayLinks.notificationLocalPageUrl("local", "http://127.0.0.1:18799/"),
+        )
+        assertNull(GatewayLinks.notificationLocalPageUrl("local", null))
+        assertNull(GatewayLinks.notificationLocalPageUrl("p1", "https://box.ts.net/"))
+    }
+
+    @Test
     fun theOnPhoneGatewayOpensWithoutAToken() {
         val local = GatewayLinks.localProfile()
         assertEquals("local", local.id)
