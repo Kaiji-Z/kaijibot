@@ -138,21 +138,52 @@ export function CognitiveSection() {
     if (!connected || disabledError) {
       return;
     }
+    // Stale-response guard: switching user (slow persona.detail) then another user must not
+    // let the slower response overwrite the newer one's state (review finding).
+    let cancelled = false;
     if (tab === "persona" && agentId && userId) {
       setLoading(true);
       fetchPersonaDetail(request, agentId, userId)
-        .then(setDetail)
-        .catch((cause: unknown) => setActionError(shortError(cause)))
-        .finally(() => setLoading(false));
-      return;
+        .then((next) => {
+          if (!cancelled) {
+            setDetail(next);
+          }
+        })
+        .catch((cause: unknown) => {
+          if (!cancelled) {
+            setActionError(shortError(cause));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
     if (tab === "insights" && agentId && userId) {
       setLoading(true);
       fetchInsights(request, agentId, userId)
-        .then(setInsights)
-        .catch((cause: unknown) => setActionError(shortError(cause)))
-        .finally(() => setLoading(false));
-      return;
+        .then((next) => {
+          if (!cancelled) {
+            setInsights(next);
+          }
+        })
+        .catch((cause: unknown) => {
+          if (!cancelled) {
+            setActionError(shortError(cause));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
     if (tab === "evolution" && agentId && userId) {
       setLoading(true);
@@ -161,12 +192,24 @@ export function CognitiveSection() {
         fetchEvolutionAudit(request).catch(() => []),
       ])
         .then(([nextRecords, nextAudit]) => {
-          setRecords(nextRecords);
-          setAudit(nextAudit);
+          if (!cancelled) {
+            setRecords(nextRecords);
+            setAudit(nextAudit);
+          }
         })
-        .catch((cause: unknown) => setActionError(shortError(cause)))
-        .finally(() => setLoading(false));
-      return;
+        .catch((cause: unknown) => {
+          if (!cancelled) {
+            setActionError(shortError(cause));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
     if (tab === "corrections" && corrAgentId) {
       setLoading(true);
@@ -174,23 +217,52 @@ export function CognitiveSection() {
       setCorrections([]);
       fetchCorrectionUsers(request, corrAgentId)
         .then((userIds) => {
-          setCorrUsers(userIds);
-          setCorrUserId(userIds[0] ?? "");
+          if (!cancelled) {
+            setCorrUsers(userIds);
+            setCorrUserId(userIds[0] ?? "");
+          }
         })
-        .catch((cause: unknown) => setActionError(shortError(cause)))
-        .finally(() => setLoading(false));
+        .catch((cause: unknown) => {
+          if (!cancelled) {
+            setActionError(shortError(cause));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [connected, disabledError, tab, agentId, userId, corrAgentId]);
 
   useEffect(() => {
     if (!connected || disabledError || tab !== "corrections" || !corrAgentId || !corrUserId) {
       return;
     }
+    let cancelled = false;
     setLoading(true);
     fetchCorrections(request, corrAgentId, corrUserId)
-      .then(setCorrections)
-      .catch((cause: unknown) => setActionError(shortError(cause)))
-      .finally(() => setLoading(false));
+      .then((next) => {
+        if (!cancelled) {
+          setCorrections(next);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setActionError(shortError(cause));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [connected, disabledError, tab, corrAgentId, corrUserId]);
 
   const sendFeedback = async (id: string, feedback: string) => {
@@ -283,10 +355,12 @@ export function CognitiveSection() {
                 void Promise.all([
                   fetchEvolutionRecords(request, agentId, userId),
                   fetchEvolutionAudit(request).catch(() => []),
-                ]).then(([nextRecords, nextAudit]) => {
-                  setRecords(nextRecords);
-                  setAudit(nextAudit);
-                });
+                ])
+                  .then(([nextRecords, nextAudit]) => {
+                    setRecords(nextRecords);
+                    setAudit(nextAudit);
+                  })
+                  .catch((cause: unknown) => setActionError(shortError(cause)));
               }
             }}
           >

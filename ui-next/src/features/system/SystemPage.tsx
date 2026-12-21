@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
@@ -171,17 +171,17 @@ export function SystemPage() {
   const { t } = useI18n();
   const layout = useLayout();
   const route = useRoute();
-  const [section, setSection] = useState<string | null>(() => route.params.section ?? null);
+  // The URL is the single source of truth for the open section: a duplicated useState went
+  // stale on back/forward and on a ?section= deep link opened mid-session (review finding).
+  const section = route.params.section ?? null;
   const compact = layout === "phone";
   const current = SECTIONS.find((entry) => entry.id === section) ?? null;
 
   const openSection = (id: string) => {
-    setSection(id);
     appRouter.navigate("system", { section: id });
   };
 
   const closeSection = () => {
-    setSection(null);
     appRouter.navigate("system", {});
   };
 

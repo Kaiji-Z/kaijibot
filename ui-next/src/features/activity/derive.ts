@@ -127,7 +127,15 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
   for (const { receivedAt, frame } of entries) {
     const payload = payloadOf(frame);
     const at = frameTs(payload, receivedAt);
-    const sessionKey = typeof payload.sessionKey === "string" ? payload.sessionKey : "";
+    // The approval frames carry the session on the payload's `request` (the envelope has none)
+    // — without the fallback every approval row showed bot "?" (review finding).
+    const requestRecord = payload.request as Record<string, unknown> | undefined;
+    const sessionKey =
+      typeof payload.sessionKey === "string" && payload.sessionKey
+        ? payload.sessionKey
+        : typeof requestRecord?.sessionKey === "string"
+          ? requestRecord.sessionKey
+          : "";
     const botId = sessionKey ? botIdOfSessionKey(sessionKey) : null;
     if (frame.event === "agent") {
       const data = (payload.data ?? {}) as Record<string, unknown>;

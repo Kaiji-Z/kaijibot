@@ -37,9 +37,16 @@ function uiNextSources(dir: string, skip: RegExp): string[] {
 describe("method-coverage (§9.13)", () => {
   const methods = baseMethods();
 
+  it("the parsed method list is not vacuously small", () => {
+    // A refactor of server-methods-list.ts that defeated the regex would otherwise make every
+    // check below pass against an empty list (review finding). 148 at the time of writing.
+    expect(methods.length).toBeGreaterThanOrEqual(120);
+  });
+
   it("every BASE_METHODS name has a note entry", () => {
     const missing = methods.filter((name) => !(name in METHOD_NOTES));
     expect(missing).toEqual([]);
+    expect(Object.keys(METHOD_NOTES).length).toBeGreaterThanOrEqual(methods.length);
   });
 
   it("every name is referenced by a dedicated screen or in CONSOLE_ONLY with a reason", () => {

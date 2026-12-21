@@ -6,7 +6,7 @@ import {
   clearDeviceIdentity,
   loadOrCreateDeviceIdentity,
 } from "../../../gateway/device-identity.ts";
-import { loadGatewayToken, clearGatewayToken } from "../../../gateway/token-store.ts";
+import { clearGatewayToken } from "../../../gateway/token-store.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import {
   approveDevicePair,
@@ -65,11 +65,14 @@ export function DevicesSection() {
       .catch((err: unknown) => setError(String(err).slice(0, 200)));
   };
 
+  // A pairing decision arrives as an attention item; when the pending set changes (approve,
+  // reject, or a new request), the paired list refreshes with it.
+  const pendingKey = pending.map((item) => item.id).join("|");
   useEffect(() => {
     if (connection.status === "connected") {
       loadPaired();
     }
-  }, [connection.status]);
+  }, [connection.status, pendingKey]);
 
   const act = (fn: () => Promise<void>) => {
     setError(null);
@@ -112,10 +115,12 @@ export function DevicesSection() {
     setConfirming(null);
   };
 
-  const pairingLink = () => {
-    const url = new URL(useConnectionStore.getState().gatewayUrl || window.location.origin);
-    const token = loadGatewayToken(useConnectionStore.getState().gatewayUrl);
-    return `${url.origin}#token=${encodeURIComponent(token)}`;
+  // 配对新设备 (spec 5.9.1): the copy button carries the CLI pairing command, not a URL — the
+  // gateway URL is ws://, and a hand-built ws:// link never opened anything (review finding);
+  // `kaijibot qr` prints the QR plus the setup code the new device types in.
+  const pairingCommand = () => {
+    const remote = useConnectionStore.getState().gatewayUrl;
+    return remote ? `kaijibot qr --remote` : `kaijibot qr`;
   };
 
   const copy = (text: string) => {
@@ -239,7 +244,7 @@ export function DevicesSection() {
           type="button"
           className="btn"
           data-testid="devices-copy-pair-link"
-          onClick={() => copy(pairingLink())}
+          onClick={() => copy(pairingCommand())}
         >
           {t("system.devices.copyPairLink")}
         </button>

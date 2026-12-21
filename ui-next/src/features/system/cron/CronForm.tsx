@@ -31,7 +31,9 @@ export type CronFormState = {
   scheduleExact: boolean;
   staggerAmount: string;
   staggerUnit: "seconds" | "minutes";
-  sessionTarget: "main" | "isolated";
+  /** `session:<key>` targets round-trip too (the gateway's union allows them); a `session:`
+   *  string means the select shows the raw value and submits it unchanged. */
+  sessionTarget: string;
   wakeMode: "now" | "next-heartbeat";
   payloadKind: "systemEvent" | "agentTurn";
   payloadText: string;
@@ -65,7 +67,10 @@ export const emptyCronForm: CronFormState = {
   scheduleExact: false,
   staggerAmount: "",
   staggerUnit: "seconds",
-  sessionTarget: "main",
+  // The gateway's own default for agentTurn jobs is ISOLATED ("NOT current/main, to avoid
+  // token accumulation", cron/normalize.ts) — defaulting the form to main silently filed
+  // every new job into the main session (review finding).
+  sessionTarget: "isolated",
   wakeMode: "now",
   payloadKind: "agentTurn",
   payloadText: "",
@@ -91,6 +96,18 @@ const UNIT_MS: Record<CronFormState["everyUnit"], number> = {
   hours: 3_600_000,
 };
 
+/** UTC ISO → the local `datetime-local` string, so the input shows the wall-clock time the
+ *  job will actually run at (the old slice(0,16) showed UTC, and submitting re-parsed that as
+ *  local — every edit shifted the run time by the UTC offset, review finding). */
+function utcToLocalInput(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso.slice(0, 16);
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /** Derives the form state from an existing job (edit / clone). */
 export function formFromJob(job: CronJob): CronFormState {
   const form: CronFormState = { ...emptyCronForm };
@@ -98,14 +115,21 @@ export function formFromJob(job: CronJob): CronFormState {
   form.description = job.description ?? "";
   form.agentId = typeof job.agentId === "string" ? job.agentId : "";
   form.enabled = job.enabled;
-  form.sessionTarget = job.sessionTarget === "isolated" ? "isolated" : "main";
+  // `session:<key>` targets survive the round trip; only unknown values fall back to main.
+  form.sessionTarget =
+    typeof job.sessionTarget === "string" &&
+    (job.sessionTarget === "isolated" ||
+      job.sessionTarget === "main" ||
+      job.sessionTarget.startsWith("session:"))
+      ? job.sessionTarget
+      : "main";
   form.wakeMode = job.wakeMode === "next-heartbeat" ? "next-heartbeat" : "now";
   form.deleteAfterRun = job.deleteAfterRun === true;
   form.sessionKey = typeof job.sessionKey === "string" ? job.sessionKey : "";
   const schedule = job.schedule ?? {};
   if (schedule.kind === "at" && typeof schedule.at === "string") {
     form.scheduleKind = "at";
-    form.at = schedule.at.slice(0, 16);
+    form.at = utcToLocalInput(schedule.at);
   } else if (schedule.kind === "cron" && typeof schedule.expr === "string") {
     form.scheduleKind = "cron";
     form.cronExpr = schedule.expr;
@@ -484,6 +508,11 @@ export function CronForm({
               >
                 <option value="main">{t("cron.form.main")}</option>
                 <option value="isolated">{t("cron.form.isolated")}</option>
+                {/* A `session:<key>` target survives the edit round trip (the gateway's union
+                    allows it); rendered so the select cannot silently show the wrong value. */}
+                {form.sessionTarget.startsWith("session:") ? (
+                  <option value={form.sessionTarget}>{form.sessionTarget}</option>
+                ) : null}
               </select>
             </label>
             <label className="cron-field">

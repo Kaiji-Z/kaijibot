@@ -14,6 +14,38 @@ import { useI18n } from "../../../i18n/index.ts";
 type CallRecord = { method: string; params: string; at: number };
 
 const MAX_HISTORY = 20;
+/** The rendered result is capped — a huge payload froze the tab, not just the DOM. */
+const MAX_RESULT_CHARS = 20_000;
+
+/** `secrets.resolve` answers with the RESOLVED secret values; the console must not paint them
+ *  on screen (review finding). Every assignment's `value` is masked before render. */
+function redactConsoleResult(method: string, res: unknown): unknown {
+  if (method !== "secrets.resolve" || !res || typeof res !== "object") {
+    return res;
+  }
+  const record = res as Record<string, unknown>;
+  if (!Array.isArray(record.assignments)) {
+    return res;
+  }
+  return {
+    ...record,
+    assignments: record.assignments.map((entry) => {
+      if (!entry || typeof entry !== "object") {
+        return entry;
+      }
+      const assignment = entry as Record<string, unknown>;
+      return assignment.value === undefined ? assignment : { ...assignment, value: "＊＊＊＊＊＊" };
+    }),
+  };
+}
+
+function resultTextOf(method: string, res: unknown): string {
+  const text = JSON.stringify(redactConsoleResult(method, res), null, 2);
+  if (text.length <= MAX_RESULT_CHARS) {
+    return text;
+  }
+  return `${text.slice(0, MAX_RESULT_CHARS)}\n…（已截断，共 ${text.length} 字符）`;
+}
 
 function groupKey(method: string): string {
   const dot = method.indexOf(".");
@@ -83,7 +115,7 @@ export function ConsoleSection() {
     setError(null);
     request(selected, parsed)
       .then((res) => {
-        setResult(JSON.stringify(res, null, 2));
+        setResult(resultTextOf(selected, res));
         setHistory((prev) =>
           [{ method: selected, params: params.trim(), at: Date.now() }, ...prev].slice(
             0,

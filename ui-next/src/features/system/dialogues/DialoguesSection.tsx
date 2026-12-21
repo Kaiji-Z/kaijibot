@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import {
@@ -36,6 +36,8 @@ export function DialoguesSection() {
   const [content, setContent] = useState<string | null>(null);
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
+  /** Only the newest open() may write content (stale-response guard). */
+  const contentTokenRef = useRef(0);
 
   const load = () => {
     setLoading(true);
@@ -74,21 +76,32 @@ export function DialoguesSection() {
     setContent(null);
     setContentError(null);
     setContentLoading(true);
+    // Opening file A (slow, large) then file B must not leave A's text under B's header —
+    // only the newest request may land (review finding).
+    const token = ++contentTokenRef.current;
     try {
       const next = await fetchDialogueContent(request, agentId, filename);
+      if (contentTokenRef.current !== token) {
+        return;
+      }
       if (next === null) {
         setContentError(t("dialogues.emptyContent"));
       } else {
         setContent(next);
       }
     } catch (cause) {
+      if (contentTokenRef.current !== token) {
+        return;
+      }
       setContentError(
         String(cause)
           .replace(/^Error:\s*/, "")
           .slice(0, 220),
       );
     } finally {
-      setContentLoading(false);
+      if (contentTokenRef.current === token) {
+        setContentLoading(false);
+      }
     }
   };
 

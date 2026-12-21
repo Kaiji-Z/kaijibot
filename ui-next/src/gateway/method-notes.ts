@@ -461,6 +461,8 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "question.answer": {
     en: "Answers a bot's question (the question card's options).",
     zh: "回答 bot 的提问（提问卡的选项）。",
+    // On the spec's danger list (§9.13): answering settles a run the bot parked on it.
+    danger: true,
     exampleParams: '{"id":"…","answer":"…"}',
   },
   "question.cancel": {

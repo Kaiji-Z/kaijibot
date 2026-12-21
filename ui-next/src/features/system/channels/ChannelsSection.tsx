@@ -76,10 +76,13 @@ export function ChannelsSection() {
     setError(null);
     logoutChannel(request, channelId)
       .then((res) => {
-        setResult(t("channels.logoutDone", { channel: channelId }));
+        // `res.ok === false` is a refusal: the logout did NOT happen, so no success line and
+        // no reload next to the error (the old path printed both; review finding).
         if (!res.ok) {
           setError(res.detail ?? t("channels.logoutFailed"));
+          return;
         }
+        setResult(t("channels.logoutDone", { channel: channelId }));
         load(probe);
       })
       .catch((cause: unknown) => setError(shortError(cause)));

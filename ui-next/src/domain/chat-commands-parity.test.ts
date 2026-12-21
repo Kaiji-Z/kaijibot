@@ -34,6 +34,12 @@ function registryKeys(): string[] {
 }
 
 describe("chat-commands-parity (§9.13)", () => {
+  it("the parsed registry is not vacuously small", () => {
+    // 43 defineChatCommand blocks at the time of writing; a formatting change that defeated
+    // the parse must fail loudly instead of passing an empty parity (review finding).
+    expect(registryKeys().length).toBeGreaterThanOrEqual(30);
+  });
+
   it("the UI table's keys equal buildBuiltinChatCommands()'s keys", () => {
     const expected = registryKeys().toSorted();
     const actual = CHAT_COMMANDS.map((command) => command.name).toSorted();

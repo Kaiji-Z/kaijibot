@@ -342,11 +342,18 @@ export function updateSkill(request: GatewayRequest, slug: string): Promise<unkn
 
 export type ConfigAgentEntry = {
   id: string;
-  name?: string;
-  workspace?: string;
-  model?: string | { primary?: string | null; fallbacks?: string[] };
-  skills?: string[];
-  tools?: { profile?: string; allow?: string[]; alsoAllow?: string[]; deny?: string[] };
+  /** `null` is the merge patch's delete: JSON.stringify drops undefined, so clearing a saved
+   *  value must go out as an explicit null (a merely absent key never removes anything). */
+  name?: string | null;
+  workspace?: string | null;
+  model?: string | { primary?: string | null; fallbacks?: string[] } | null;
+  skills?: string[] | null;
+  tools?: {
+    profile?: string | null;
+    allow?: string[] | null;
+    alsoAllow?: string[] | null;
+    deny?: string[] | null;
+  } | null;
 };
 
 type MutableConfig = {
@@ -414,8 +421,9 @@ export async function setDefaultAgent(request: GatewayRequest, agentId: string):
   await patchConfig(request, { raw, baseHash: snapshot.hash ?? "" });
 }
 
-// ── Cognitive (T5.3) — every method answers UNAVAILABLE when cognitive.enabled is false;
-// the section renders the shared disabled card with the raw error message. ───────────────
+// ── Cognitive (T5.3) — the handlers return UNAVAILABLE only when a store call fails, not when
+// cognitive.enabled is false (verified against src/gateway/server-methods/cognitive.ts in
+// review): with the layer disabled and populated stores, real data still renders. ──────────
 
 export type PersonaUser = {
   userId: string;
@@ -989,6 +997,9 @@ export type ExecApprovalsSnapshot = {
   exists: boolean;
   hash?: string;
   file: {
+    /** The file schema requires `version: 1` (ExecApprovalsFileSchema) — a save without it
+     *  was rejected INVALID_REQUEST every time (review finding). */
+    version?: 1;
     defaults?: {
       security?: string;
       ask?: string;
@@ -1031,7 +1042,11 @@ export async function setExecApprovals(
   file: ExecApprovalsSnapshot["file"],
   baseHash?: string,
 ): Promise<ExecApprovalsSnapshot> {
-  return execSnapshotOf(asRecord(await request("exec.approvals.set", { file, baseHash })) ?? {});
+  // version is required by the wire schema (see ExecApprovalsSnapshot.file).
+  return execSnapshotOf(
+    asRecord(await request("exec.approvals.set", { file: { ...file, version: 1 }, baseHash })) ??
+      {},
+  );
 }
 
 export type HeartbeatEventView = {

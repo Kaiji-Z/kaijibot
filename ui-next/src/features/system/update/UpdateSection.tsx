@@ -17,6 +17,7 @@ export function UpdateSection() {
   const [version, setVersion] = useState<string | null>(null);
   const [configPath, setConfigPath] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
@@ -72,14 +73,34 @@ export function UpdateSection() {
           </p>
         ) : null}
         {result ? <p className="update-card__result">{result}</p> : null}
-        <Button
-          variant="primary"
-          data-testid="update-run"
-          onClick={run}
-          disabled={running || !connected}
-        >
-          {running ? t("update.running") : t("update.run")}
-        </Button>
+        {confirming ? (
+          // One tap must not restart the whole gateway (review finding): two taps, the second
+          // confirms — the same pattern as the security save and the step-bar stop.
+          <span className="ops-confirm" data-testid="update-confirm">
+            {t("update.confirm")}
+            <Button
+              size="sm"
+              variant="danger"
+              data-testid="update-run"
+              onClick={run}
+              disabled={running}
+            >
+              {t("ops.confirmYes")}
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(false)}>
+              {t("ops.confirmNo")}
+            </Button>
+          </span>
+        ) : (
+          <Button
+            variant="primary"
+            data-testid="update-run"
+            onClick={() => setConfirming(true)}
+            disabled={running || !connected}
+          >
+            {running ? t("update.running") : t("update.run")}
+          </Button>
+        )}
       </div>
     </div>
   );

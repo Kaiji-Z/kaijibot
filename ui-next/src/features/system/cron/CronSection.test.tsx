@@ -214,7 +214,9 @@ describe("CronSection", () => {
       name: "nightly",
       enabled: true,
       schedule: { kind: "cron", expr: "0 22 * * *" },
-      sessionTarget: "main",
+      // The form now defaults to the gateway's own agentTurn default (isolated — cron/
+      // normalize.ts: "NOT current, to avoid token accumulation"); it used to send main.
+      sessionTarget: "isolated",
       wakeMode: "now",
       payload: { kind: "agentTurn", message: "write the daily digest", model: "zai/glm-5.1" },
       delivery: { mode: "none" },

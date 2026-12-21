@@ -390,6 +390,7 @@ export function ConfigSection() {
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [updateConfirm, setUpdateConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [showQuick, setShowQuick] = useState(true);
@@ -684,9 +685,34 @@ export function ConfigSection() {
             ? ` · ${t("config.form.sensitiveCount", { count: String(sensitiveCount) })}`
             : ""}
         </span>
-        <Button size="sm" data-testid="cfg-update" onClick={runUpdate} disabled={updating}>
-          {updating ? t("config.form.updating") : t("config.form.checkUpdate")}
-        </Button>
+        {updateConfirm ? (
+          // One tap must not restart the gateway (the button here is easy to hit while
+          // editing): two taps, the second confirms — same as the update section.
+          <span className="ops-confirm" data-testid="cfg-update-confirm">
+            {t("config.form.updateConfirm")}
+            <Button
+              size="sm"
+              variant="danger"
+              data-testid="cfg-update"
+              onClick={runUpdate}
+              disabled={updating}
+            >
+              {t("ops.confirmYes")}
+            </Button>
+            <Button size="sm" onClick={() => setUpdateConfirm(false)}>
+              {t("ops.confirmNo")}
+            </Button>
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            data-testid="cfg-update"
+            onClick={() => setUpdateConfirm(true)}
+            disabled={updating}
+          >
+            {updating ? t("config.form.updating") : t("config.form.checkUpdate")}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="primary"

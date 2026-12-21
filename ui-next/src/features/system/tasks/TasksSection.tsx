@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
+import { formatDuration } from "../../../domain/bot-status.ts";
+import type { StepTranslator } from "../../../domain/run-steps.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import {
   fetchTaskDetail,
@@ -23,18 +25,9 @@ const STATUS_KEYS: Record<string, string> = {
   cancelled: "tasks.statusCancelled",
 };
 
-function formatRelative(ts: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - ts) / 1000));
-  if (seconds < 60) {
-    return "just now";
-  }
-  if (seconds < 3600) {
-    return `${Math.floor(seconds / 60)}m`;
-  }
-  if (seconds < 86_400) {
-    return `${Math.floor(seconds / 3600)}h`;
-  }
-  return `${Math.floor(seconds / 86_400)}d`;
+/** 「3 分钟前」-style relative time, through the translator (the old literals were English-only). */
+function formatRelative(ts: number, now: number, t: StepTranslator): string {
+  return t("bot.lastActive", { duration: formatDuration(Math.max(0, now - ts), t) });
 }
 
 export function TasksSection() {
@@ -131,7 +124,9 @@ export function TasksSection() {
               {task.parentTaskId ? (
                 <span className="tasks-pill is-sub">{t("tasks.subtaskBadge")}</span>
               ) : null}
-              <span className="tasks-card__time">{formatRelative(task.updatedAt, Date.now())}</span>
+              <span className="tasks-card__time">
+                {formatRelative(task.updatedAt, Date.now(), t)}
+              </span>
             </span>
             <span className="tasks-card__goal">{task.goal}</span>
             <span className="tasks-card__meta">
@@ -194,7 +189,7 @@ export function TasksSection() {
                         ? t("tasks.stepError")
                         : step.status}
                     <span className="tasks-card__time">
-                      {formatRelative(step.startedAt, Date.now())}
+                      {formatRelative(step.startedAt, Date.now(), t)}
                     </span>
                   </span>
                   <span className="tasks-step__summary">

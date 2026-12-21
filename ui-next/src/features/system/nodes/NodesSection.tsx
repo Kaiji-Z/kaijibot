@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -33,6 +33,8 @@ export function NodesSection() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  /** Only the newest list response may land (a slow refresh must not overwrite a newer one). */
+  const loadTokenRef = useRef(0);
 
   const shortError = (cause: unknown) =>
     String(cause)
@@ -42,13 +44,25 @@ export function NodesSection() {
   const load = () => {
     setLoading(true);
     setError(null);
+    const token = ++loadTokenRef.current;
     fetchNodes(request)
       .then(({ nodes: nextNodes, pending: nextPending }) => {
+        if (loadTokenRef.current !== token) {
+          return;
+        }
         setNodes(nextNodes);
         setPending(nextPending);
       })
-      .catch((cause: unknown) => setError(shortError(cause)))
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        if (loadTokenRef.current === token) {
+          setError(shortError(cause));
+        }
+      })
+      .finally(() => {
+        if (loadTokenRef.current === token) {
+          setLoading(false);
+        }
+      });
   };
 
   useEffect(() => {

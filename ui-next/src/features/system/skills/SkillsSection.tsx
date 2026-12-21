@@ -66,7 +66,9 @@ export function SkillsSection() {
     setResults([]);
     try {
       setResults(await searchSkills(request, query.trim()));
-    } catch {
+    } catch (cause) {
+      // A failed search must not masquerade as "no results" (review finding).
+      setError(String(cause).slice(0, 200));
       setResults([]);
     }
   };
