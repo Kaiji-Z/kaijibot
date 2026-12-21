@@ -88,6 +88,7 @@ export const tr: TranslationMap = {
     sentTo: "Sent to {names}",
     relayLine: "{from} → {to}",
     remove: "Remove",
+    removeConfirm: "Remove {name} from the room?",
     setDefault: "Make default",
     isDefault: "default",
     coordinationCard:
@@ -122,6 +123,7 @@ export const tr: TranslationMap = {
     title: "Needs you",
     ackAll: "Mark notices read",
     empty: "Nothing needs you right now.",
+    loading: "Loading…",
     showDone: "Handled ({count})",
     badgeAria: "{count} items need you",
   },
@@ -176,6 +178,7 @@ export const tr: TranslationMap = {
     coordSendConfirmOff:
       "Turn OFF cross-bot messaging? This writes tools.agentToAgent.enabled = false.",
     coordConfirmNote: "The gateway hot-reloads the config; the page re-reads it to confirm.",
+    coordListReplaced: "This change replaces the configured list ({list}) in full.",
     coordinationLoadFailed: "The config could not be read: {error}",
     coordWriteFailed: "The write failed: {error}",
     coordNoteSendCap:
@@ -510,6 +513,7 @@ export const tr: TranslationMap = {
     deleteDefaultBlocked: "The default bot cannot be deleted",
     formName: "Name",
     formWorkspace: "Workspace",
+    formWorkspaceRequired: "Required — the folder this bot works in.",
     formEmoji: "Avatar emoji",
     modelInherit: "Inherit default ({model})",
     modelNone: "Not set",
@@ -806,6 +810,7 @@ export const tr: TranslationMap = {
       apply: "Save + apply",
       checkUpdate: "Check update",
       updating: "Running…",
+      updateConfirm: "Run the update now? The gateway restarts itself.",
     },
     quick: {
       cognitive: "Cognitive layer",
@@ -840,6 +845,7 @@ export const tr: TranslationMap = {
     note: "The gateway builds, installs and restarts itself; this page reconnects afterwards.",
     run: "Check for updates & install",
     running: "Running…",
+    confirm: "Run the update now? The gateway restarts itself.",
     started: "Update started — the gateway will restart.",
     failed: "Update failed.",
   },
@@ -1019,6 +1025,8 @@ export const tr: TranslationMap = {
     modelDefault: "default",
     attach: "Attach an image",
     mic: "Voice input",
+    attachmentsSendOnly:
+      "Attachments go only with a new message. Send this text without them, or wait for the run to end.",
   },
   shell: {
     brand: "KaijiBot",
