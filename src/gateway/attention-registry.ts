@@ -43,7 +43,7 @@ type SessionTrack = {
   runId?: string;
   running: boolean;
   startedAt?: number;
-  updatedAt?: number;
+  updatedAt: number;
 };
 
 type PruneCheck = (kind: AttentionKind, id: string) => boolean | Promise<boolean>;
@@ -97,8 +97,9 @@ export function createAttentionRegistry(deps?: {
   const items = new Map<string, AttentionItem>();
   const runs = new Map<string, RunTrack>();
   const sessions = new Map<string, SessionTrack>();
-  /** Run ids already finalized — lifecycle `end` and chat `final` both arrive for one run. */
-  const endedRuns = new Set<string>();
+  /** Run ids already finalized, with the time — lifecycle `end` and chat `final` both arrive
+   * for one run. The retention sweep forgets them. */
+  const endedRuns = new Map<string, number>();
   /** Failed run → session key, so a session going back to running resolves its error. */
   const errorRunSessions = new Map<string, string>();
   const runEndedCbs = new Set<(run: RunEndedInfo) => void>();
@@ -178,7 +179,7 @@ export function createAttentionRegistry(deps?: {
     if (endedRuns.has(runId)) {
       return;
     }
-    endedRuns.add(runId);
+    endedRuns.set(runId, endedAt);
     const track = runs.get(runId);
     const sessionKey = track?.sessionKey;
     const startedAt = track?.startedAt;
@@ -328,7 +329,7 @@ export function createAttentionRegistry(deps?: {
       // message (provider "kaijibot", model "gateway-injected", text starting with "⚠️")
       // and broadcasts it as chat state:"final" under runId "inject-<messageId>" (erratum
       // R2). Fold that family as a failed run so the no-key path still surfaces a run.error.
-      const injectedFailure = injectedFailureText(p.message);
+      const injectedFailure = injectedFailureText(p.runId, p.message);
       if (injectedFailure !== undefined) {
         finishRun(p.runId, "failed", now(), { errorMessage: injectedFailure });
         return;
@@ -340,8 +341,16 @@ export function createAttentionRegistry(deps?: {
     }
   }
 
-  /** The failure family injects an assistant message whose text starts with "⚠️". */
-  function injectedFailureText(message: unknown): string | undefined {
+  /**
+   * The failure family is the gateway's own injection: its chat frame arrives under the
+   * `inject-<messageId>` run id AND its text starts with "⚠️". Both marks are needed — a real
+   * reply may well start with a warning sign, and folding that raised a false run.error and
+   * told the handoff bookkeeping a successful run had failed.
+   */
+  function injectedFailureText(runId: string, message: unknown): string | undefined {
+    if (!runId.startsWith("inject-")) {
+      return undefined;
+    }
     const preview = firstMessagePreview(message);
     if (preview !== undefined && preview.startsWith("⚠️")) {
       return preview.replace(/^⚠️\s*/, "");
@@ -395,7 +404,7 @@ export function createAttentionRegistry(deps?: {
     const track: SessionTrack = {
       ...(runId ? { runId } : prev?.runId ? { runId: prev.runId } : {}),
       running,
-      ...(typeof p.ts === "number" ? { updatedAt: p.ts } : {}),
+      updatedAt: typeof p.ts === "number" ? p.ts : now(),
     };
     sessions.set(sessionKey, track);
     // Fill a run's sessionKey from the session row when the lifecycle frame lacked it.
@@ -540,33 +549,59 @@ export function createAttentionRegistry(deps?: {
 
   /** Spec §8.2: retention/cap cleanup runs on every change (plus the interval backstop). */
   function prune(ts: number): void {
+    const removed: AttentionItem[] = [];
     for (const [id, item] of items) {
       const age = ts - item.updatedAtMs;
       if (item.status === "resolved" && age >= RESOLVED_TTL_MS) {
         items.delete(id);
+        removed.push(item);
       } else if (item.status === "acknowledged" && age >= ACKNOWLEDGED_TTL_MS) {
         items.delete(id);
+        removed.push(item);
       }
     }
-    if (items.size <= MAX_ITEMS) {
-      return;
-    }
-    const oldestFirst = (a: { updatedAtMs: number }, b: { updatedAtMs: number }) =>
-      a.updatedAtMs - b.updatedAtMs;
-    for (const victim of Array.from(items.values())
-      .filter((item) => item.status !== "open")
-      .toSorted(oldestFirst)) {
-      if (items.size <= MAX_ITEMS) {
-        return;
+    if (items.size > MAX_ITEMS) {
+      const oldestFirst = (a: { updatedAtMs: number }, b: { updatedAtMs: number }) =>
+        a.updatedAtMs - b.updatedAtMs;
+      for (const victim of Array.from(items.values())
+        .filter((item) => item.status !== "open")
+        .toSorted(oldestFirst)) {
+        if (items.size <= MAX_ITEMS) {
+          break;
+        }
+        items.delete(victim.id);
+        removed.push(victim);
       }
-      items.delete(victim.id);
-    }
-    // Still over the cap with only open items left: drop the oldest open ones.
-    for (const victim of Array.from(items.values()).toSorted(oldestFirst)) {
-      if (items.size <= MAX_ITEMS) {
-        return;
+      // Still over the cap with only open items left: drop the oldest open ones.
+      for (const victim of Array.from(items.values()).toSorted(oldestFirst)) {
+        if (items.size <= MAX_ITEMS) {
+          break;
+        }
+        items.delete(victim.id);
+        removed.push(victim);
       }
-      items.delete(victim.id);
+    }
+    // The fold bookkeeping only explains the items above and must not outlive them: without
+    // this a long gateway run keeps one entry per run and per session ever seen.
+    for (const [runId, endedAt] of endedRuns) {
+      if (ts - endedAt >= RESOLVED_TTL_MS) {
+        endedRuns.delete(runId);
+      }
+    }
+    for (const runId of errorRunSessions.keys()) {
+      if (!items.has(`run.error:${runId}`)) {
+        errorRunSessions.delete(runId);
+      }
+    }
+    for (const [key, track] of sessions) {
+      if (!track.running && ts - track.updatedAt >= ACKNOWLEDGED_TTL_MS) {
+        sessions.delete(key);
+      }
+    }
+    // Retention is a change like any other (the `removed` reason): without it a connected
+    // client keeps the card and counts it in the badge until its next pull.
+    for (const item of removed) {
+      emit(item, "removed");
     }
   }
 

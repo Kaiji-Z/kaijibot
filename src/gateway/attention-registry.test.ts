@@ -221,6 +221,26 @@ describe("attention registry generation rules", () => {
     expect(registry.get("run.error:inject-m2")).toBeUndefined();
   });
 
+  it("a real reply that starts with a warning sign is a finished run, not a failure", () => {
+    const { registry } = makeRegistry();
+    const ended: RunEndedInfo[] = [];
+    registry.onRunEnded((run) => ended.push(run));
+    registry.observe("agent", lifecycle("r9", "start", { startedAt: 1_000_000 }));
+    registry.observe("chat", {
+      runId: "r9",
+      sessionKey: "agent:main:main",
+      seq: 1,
+      state: "final",
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "⚠️ 注意：配置还没有保存。" }],
+      },
+    });
+    expect(registry.get("run.error:r9")).toBeUndefined();
+    expect(ended).toHaveLength(1);
+    expect(ended[0]?.outcome).toBe("done");
+  });
+
   it("aborted runs create nothing", () => {
     const { registry } = makeRegistry();
     registry.observe("agent", lifecycle("r3", "start", { startedAt: 1_000_000 }));
@@ -357,6 +377,85 @@ describe("attention registry retention and cap", () => {
       expiresAtMs: 1_060_000,
     });
     expect(registry.get("approval.exec:ap-open")?.status).toBe("open");
+  });
+
+  it("every dropped item is announced as removed — by the cap and by the TTL", () => {
+    const { registry, changes } = makeRegistry();
+    for (let i = 0; i < 205; i += 1) {
+      registry.observe("chat", {
+        runId: `ev-${i}`,
+        sessionKey: "agent:main:main",
+        seq: i,
+        state: "error",
+        errorMessage: `e${i}`,
+      });
+    }
+    const evicted = changes
+      .filter((change) => change.reason === "removed")
+      .map((change) => change.item.id);
+    // The five oldest open errors made room for the newest ones, each announced once.
+    expect(evicted.toSorted()).toEqual([0, 1, 2, 3, 4].map((index) => `run.error:ev-${index}`));
+    expect(changes.filter((change) => change.reason === "added")).toHaveLength(205);
+
+    const expired = makeRegistry();
+    expired.registry.observe("exec.approval.requested", {
+      id: "ap-3",
+      request: { command: "ls" },
+      createdAtMs: 1_000_000,
+      expiresAtMs: 1_060_000,
+    });
+    expired.registry.observe("exec.approval.resolved", { id: "ap-3" });
+    expired.advance(3_600_001);
+    // Any later change runs the sweep.
+    expired.registry.observe("chat", {
+      runId: "tick",
+      sessionKey: "agent:main:main",
+      seq: 1,
+      state: "error",
+      errorMessage: "e",
+    });
+    expect(
+      expired.changes
+        .filter((change) => change.reason === "removed")
+        .map((change) => change.item.id),
+    ).toEqual(["approval.exec:ap-3"]);
+  });
+
+  it("the fold bookkeeping is swept along with the items", () => {
+    const { registry, advance, clockNow } = makeRegistry();
+    for (let i = 0; i < 205; i += 1) {
+      registry.observe("chat", {
+        runId: `old-${i}`,
+        sessionKey: "agent:main:main",
+        seq: i,
+        state: "error",
+        errorMessage: `e${i}`,
+      });
+    }
+    registry.observe("sessions.changed", {
+      sessionKey: "agent:writer:main",
+      phase: "end",
+      runId: "old-204",
+      ts: 1_000_000,
+    });
+    advance(86_400_002);
+    // Later changes run the sweep over the ended runs, the error index and the session
+    // tracks; a session that comes back must still be handled.
+    registry.observe("chat", {
+      runId: "late",
+      sessionKey: "agent:main:main",
+      seq: 1,
+      state: "error",
+      errorMessage: "late",
+    });
+    registry.observe("sessions.changed", {
+      sessionKey: "agent:writer:main",
+      phase: "start",
+      runId: "late-2",
+      ts: clockNow(),
+    });
+    expect(registry.get("run.error:late")?.status).toBe("open");
+    expect(registry.ack("run.error:late").ok).toBe(true);
   });
 });
 
