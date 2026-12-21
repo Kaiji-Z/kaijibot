@@ -104,6 +104,21 @@ describe("coordination text", () => {
     expect(isHandoffBrief("开头不是标记\n【转交】")).toBe(false);
   });
 
+  it("recognizes the coordinator's brief, whose dispatch line sits above the marker", () => {
+    const zh = formatHandoffBrief({ fromName: "writer", message: "分派", coordinator: true });
+    const en = formatHandoffBrief({
+      fromName: "writer",
+      message: "dispatch",
+      coordinator: true,
+      locale: "en",
+    });
+    expect(isHandoffBrief(zh)).toBe(true);
+    expect(isHandoffBrief(en)).toBe(true);
+    // The dispatch line alone, over an ordinary message, is not a handoff.
+    expect(isHandoffBrief("请由你来分派这件事。\n普通消息")).toBe(false);
+    expect(isHandoffBrief("Please dispatch this task.\nordinary")).toBe(false);
+  });
+
   it("recognizes the handoff origin note label", () => {
     expect(isHandoffOriginNote("handoff")).toBe(true);
     expect(isHandoffOriginNote("other")).toBe(false);

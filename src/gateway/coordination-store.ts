@@ -66,8 +66,12 @@ export type CoordinationSessionDeps = {
   createRoomSession: (agentId: string, label: string) => Promise<string>;
   /** Best-effort delete of a room session (解散 with deleteSessions). */
   deleteSession?: (sessionKey: string) => Promise<void>;
-  /** Sends one message into a session through the sessions.send path. */
-  sendMessage: (sessionKey: string, message: string) => Promise<{ runId?: string; status: string }>;
+  /** Sends one message into a session through the sessions.send path. `status: "failed"`
+   *  means the sessions path refused the send and nothing was delivered. */
+  sendMessage: (
+    sessionKey: string,
+    message: string,
+  ) => Promise<{ runId?: string; status: string; error?: string }>;
 };
 
 export type CoordinationStoreDeps = CoordinationSessionDeps & {
@@ -116,7 +120,12 @@ function asData(value: unknown, logWarn?: (message: string) => void): Coordinati
 }
 
 function sanitizeRoomName(input: string): string {
-  const name = input.trim();
+  // The name sits on the first line of the room brief (【房间：…】): a line break inside it
+  // would let it forge the rest of the header, so control characters collapse into spaces.
+  // Matching control characters is the whole point here (oxlint otherwise flags them as a
+  // likely typo — this is not one).
+  // oxlint-disable-next-line no-control-regex
+  const name = input.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   if (name.length < 1 || name.length > 60) {
     throw new CoordinationStoreError("INVALID_NAME", "room name must be 1-60 characters");
   }
@@ -156,8 +165,9 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
           : asData(stored, logWarn);
     }
     // The queued-24h sweep runs on every access, not just a cold cache (spec §8.4).
-    if (sweepQueued(cached)) {
-      await persist(cached);
+    const swept = sweepQueued(cached);
+    if (swept) {
+      await persist(swept);
       emit("handoff");
     }
     return cached;
@@ -186,18 +196,20 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
     return room;
   }
 
-  /** Flips queued handoffs older than 24h to aborted (spec §8.4). Mutates and reports. */
-  function sweepQueued(data: CoordinationData): boolean {
+  /** Flips queued handoffs older than 24h to aborted (spec §8.4). Returns the swept copy, or
+   *  null when nothing changed: the cache only moves once that copy is on disk, so a failed
+   *  write never leaves the cache claiming a sweep the file does not have. */
+  function sweepQueued(data: CoordinationData): CoordinationData | null {
     const deadline = now() - QUEUED_HANDOFF_TTL_MS;
     let changed = false;
-    data.handoffs = data.handoffs.map((record) => {
+    const handoffs = data.handoffs.map((record) => {
       if (record.status === "queued" && record.createdAtMs < deadline) {
         changed = true;
         return { ...record, status: "aborted" as const, endedAtMs: now() };
       }
       return record;
     });
-    return changed;
+    return changed ? { ...data, handoffs } : null;
   }
 
   return {
@@ -324,19 +336,8 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
             `a room keeps at most ${MAX_MEMBERS_PER_ROOM} members`,
           );
         }
-        for (const agentId of adds) {
-          if (removes.includes(agentId)) {
-            continue;
-          }
-          nextSessionKeys[agentId] = await deps.createRoomSession(
-            agentId,
-            roomSessionLabel(input.name?.trim() || room.name, input.locale),
-          );
-        }
-        for (const agentId of removes) {
-          delete nextSessionKeys[agentId];
-        }
-
+        // Both the default bot and the name are validated before any room session is created:
+        // a rejected patch must not leave sessions behind for members who never joined.
         let defaultAgentId = input.defaultAgentId ?? room.defaultAgentId;
         if (!kept.includes(defaultAgentId)) {
           if (input.defaultAgentId !== undefined) {
@@ -348,6 +349,19 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
           defaultAgentId = kept[0];
         }
         const name = input.name !== undefined ? sanitizeRoomName(input.name) : room.name;
+        for (const agentId of adds) {
+          if (removes.includes(agentId)) {
+            continue;
+          }
+          nextSessionKeys[agentId] = await deps.createRoomSession(
+            agentId,
+            roomSessionLabel(name, input.locale),
+          );
+        }
+        for (const agentId of removes) {
+          delete nextSessionKeys[agentId];
+        }
+
         const nextRoom: Room = {
           ...room,
           name,
@@ -449,7 +463,8 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
     },
 
     /** Hands a conversation to another bot (spec §8.4): sends the §8.5 brief to
-     * `agent:<toAgentId>:main`; a runId means the run started (running), otherwise queued. */
+     * `agent:<toAgentId>:main`; a runId means the run started (running), a refusal is a
+     *  terminal failure, otherwise queued. */
     async handoff(input: {
       fromAgentId?: string;
       toAgentId: string;
@@ -486,11 +501,21 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
           message: input.message,
           ...(input.quote !== undefined ? { quote: input.quote } : {}),
           ...(input.locale !== undefined ? { locale: input.locale } : {}),
-          status: sent.runId ? "running" : "queued",
-          ...(sent.runId ? { runId: sent.runId, startedAtMs: ts } : {}),
           sessionKey: targetKey,
           createdAtMs: ts,
+          // A send the sessions path refused delivered nothing: that is a terminal failure,
+          // not a queue entry — a queued record would attach the next unrelated run instead.
+          ...(sent.status === "failed"
+            ? { status: "failed" as const, endedAtMs: ts }
+            : sent.runId
+              ? { status: "running" as const, runId: sent.runId, startedAtMs: ts }
+              : { status: "queued" as const }),
         };
+        if (sent.status === "failed") {
+          logWarn?.(
+            `bots.handoff to ${input.toAgentId} was not delivered: ${sent.error ?? "sessions.send refused the send"}`,
+          );
+        }
         const next: CoordinationData = {
           ...data,
           handoffs: [record, ...data.handoffs].slice(0, MAX_HANDOFF_RECORDS),
@@ -504,15 +529,13 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
     /** Run started (spec §8.4): attaches a queued handoff waiting on this session. */
     async noteRunStarted(runId: string, sessionKey: string): Promise<HandoffRecord | null> {
       return withLock(async () => {
+        // load() already ran the queued-24h sweep on this access.
         const data = await load();
-        sweepQueued(data);
-        const record = data.handoffs.find(
+        // Records are newest first, so the one that has waited the longest sits last.
+        const record = data.handoffs.findLast(
           (entry) => entry.status === "queued" && entry.sessionKey === sessionKey,
         );
         if (!record) {
-          if (sweepQueued(data)) {
-            await persist(data);
-          }
           return null;
         }
         const updated: HandoffRecord = {

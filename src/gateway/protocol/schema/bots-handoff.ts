@@ -11,7 +11,8 @@ import { NonEmptyString } from "./primitives.js";
 export const BotsHandoffParamsSchema = Type.Object(
   {
     toAgentId: NonEmptyString,
-    message: NonEmptyString,
+    /** The spec's bound (§8.4): 1-8000 characters. */
+    message: Type.String({ minLength: 1, maxLength: 8000 }),
     fromAgentId: Type.Optional(NonEmptyString),
     quote: Type.Optional(Type.String({ maxLength: 4000 })),
     locale: Type.Optional(CoordinationLocaleSchema),

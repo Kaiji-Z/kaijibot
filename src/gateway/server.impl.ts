@@ -1023,7 +1023,15 @@ export async function startGatewayServer(
         isWebchatConnect: () => false,
       });
       if (failed) {
-        return { status: "failed" };
+        // The store records a refused handoff as failed and logs this reason.
+        const message =
+          typeof failed === "object" &&
+          failed !== null &&
+          "message" in failed &&
+          typeof (failed as { message: unknown }).message === "string"
+            ? (failed as { message: string }).message
+            : String(failed);
+        return { status: "failed", error: message.slice(0, 400) };
       }
       const sent = (payload ?? {}) as { runId?: unknown; status?: unknown };
       return {

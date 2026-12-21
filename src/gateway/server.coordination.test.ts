@@ -39,7 +39,7 @@ afterAll(async () => {
 
 /** The suite hooks reset the config root per test; loadConfig reads the file live, so the
  * rooms test seeds two agents into the current test config right before it needs them. */
-async function seedTwoAgents(): Promise<void> {
+async function seedTwoAgents(extraAgentIds: string[] = []): Promise<void> {
   const configPath = process.env.KAIJIBOT_CONFIG_PATH;
   if (!configPath) {
     throw new Error("expected KAIJIBOT_CONFIG_PATH from the gateway test hooks");
@@ -54,7 +54,7 @@ async function seedTwoAgents(): Promise<void> {
   raw.agents = {
     ...agents,
     defaults: agents.defaults ?? { model: { primary: "anthropic/claude-opus-4-6" } },
-    list: [{ id: "main" }, { id: "writer" }],
+    list: [{ id: "main" }, { id: "writer" }, ...extraAgentIds.map((id) => ({ id }))],
   };
   await writeFile(configPath, JSON.stringify(raw, null, 2), "utf-8");
 }
@@ -298,6 +298,48 @@ describe("gateway coordination over ws", () => {
       await waitForEvent<{
         item: { kind: string; detail: { outcome?: string; handoffId?: string } };
       }>(frames, "attention.changed", (payload) => payload.item.kind === "handoff.done");
+    },
+  );
+
+  test(
+    "a handoff the sessions path refused is recorded failed and leaves no origin note",
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      // A third configured bot whose main session was never created: sessions.send refuses it.
+      await seedTwoAgents(["third"]);
+      const observer = await openTrackedClient({
+        scopes: ["operator.read", "operator.write", "operator.admin"],
+      });
+      // The source bot's session exists (a note would land there); the target's does not.
+      const ensured = await rpcReq(observer.ws, "sessions.create", {
+        agentId: "main",
+        key: "main",
+      });
+      expect(ensured.ok, JSON.stringify(ensured.error ?? ensured)).toBe(true);
+
+      const handoff = await rpcReq<{ handoff?: { id: string; status: string; runId?: string } }>(
+        observer.ws,
+        "bots.handoff",
+        { fromAgentId: "main", toAgentId: "third", message: "到不了" },
+      );
+      expect(handoff.ok, JSON.stringify(handoff.error ?? handoff)).toBe(true);
+      // Not "queued": nothing was delivered, so no later run may settle this record.
+      expect(handoff.payload?.handoff?.status).toBe("failed");
+      expect(handoff.payload?.handoff?.runId).toBeUndefined();
+
+      // A's transcript carries no "[handoff] 已转交给「third」" line for a transfer that never
+      // happened (earlier tests' notes for other targets stay in this history).
+      const history = await rpcReq<{
+        messages?: Array<{ role?: string; content?: Array<{ text?: string }> }>;
+      }>(observer.ws, "chat.history", { sessionKey: "agent:main:main", limit: 30 });
+      expect(history.ok, JSON.stringify(history.error ?? history)).toBe(true);
+      const rows = history.payload?.messages ?? [];
+      const noted = rows.some((entry) =>
+        (entry.content ?? []).some((block) =>
+          String(block.text ?? "").includes("已转交给「third」"),
+        ),
+      );
+      expect(noted, JSON.stringify(rows.slice(0, 3)).slice(0, 300)).toBe(false);
     },
   );
 });

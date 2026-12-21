@@ -116,11 +116,26 @@ export function formatHandoffOriginNote(input: {
     : `已转交给「${input.toName}」：${preview}`;
 }
 
-/** `isHandoffBrief`: the first line starts with 【转交】 or [Handoff] (§8.5). */
+/** The dispatch line 交给总管 puts above the marker (§7.6), in both locales. */
+const HANDOFF_DISPATCH_LINES: ReadonlySet<string> = new Set([
+  "请由你来分派这件事。",
+  "Please dispatch this task.",
+]);
+
+/** `isHandoffBrief`: line 1 starts with 【转交】 or [Handoff], or the coordinator's dispatch
+ *  line is line 1 and the marker line 2 (§8.5). */
 export function isHandoffBrief(text: string): boolean {
-  const firstLine = text.split("\n", 1)[0] ?? "";
+  const lines = text.split("\n");
+  const firstLine = lines[0] ?? "";
   const trimmed = firstLine.trimStart();
-  return trimmed.startsWith("【转交】") || trimmed.startsWith("[Handoff]");
+  if (trimmed.startsWith("【转交】") || trimmed.startsWith("[Handoff]")) {
+    return true;
+  }
+  const second = (lines[1] ?? "").trimStart();
+  return (
+    HANDOFF_DISPATCH_LINES.has(firstLine.trim()) &&
+    (second.startsWith("【转交】") || second.startsWith("[Handoff]"))
+  );
 }
 
 /** `isHandoffOriginNote`: the assistant note in A's transcript carries label "handoff". */

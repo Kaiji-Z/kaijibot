@@ -195,8 +195,9 @@ export const coordinationHandlers: GatewayRequestHandlers = {
         ...(p.coordinator === true ? { coordinator: true } : {}),
       });
       // The origin note (§8.4 step 5): only when the source bot's main session is idle;
-      // failures are non-fatal — the handoff itself already happened.
-      if (p.fromAgentId) {
+      // failures are non-fatal — the handoff itself already happened. A handoff the sessions
+      // path refused did not happen, so A's transcript gets no "已转交给" line for it.
+      if (p.fromAgentId && record.status !== "failed") {
         const fromKey = `agent:${p.fromAgentId}:main`;
         let active = false;
         try {
