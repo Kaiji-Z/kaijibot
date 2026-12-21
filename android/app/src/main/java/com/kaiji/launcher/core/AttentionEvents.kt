@@ -62,8 +62,9 @@ object AttentionEvents {
             "approval.plugin" -> detail.str("packageName") ?: detail.str("pluginId")
             "run.error" -> detail.str("errorMessage")
             "run.done" -> detail.str("preview")
-            // The result preview first; without one, who the task went to is the informative bit.
-            "handoff.done" -> detail.str("preview")?.takeUnless { it.isBlank() } ?: detail.str("toAgentId")
+            // The handoff result carries no preview (schema: additionalProperties false); the
+            // agent the task went to is the one informative field.
+            "handoff.done" -> detail.str("toAgentId")
             "pairing" -> detail.str("displayName") ?: detail.str("platform")
             else -> null
         }

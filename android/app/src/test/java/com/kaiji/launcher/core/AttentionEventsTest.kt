@@ -58,9 +58,9 @@ class AttentionEventsTest {
         assertEquals("输出：ok", done.text)
         assertEquals("r-9", done.runId)
         assertEquals("出错了", AttentionEvents.addedItem(payload(kind = "run.error", detail = "\"errorMessage\":\"出错了\""))!!.text)
-        // The handoff's result preview first; without one, the agent it went to.
-        assertEquals("已转交", requireNotNull(AttentionEvents.addedItem(payload(kind = "handoff.done", detail = "\"preview\":\"已转交\",\"toAgentId\":\"writer\""))).text)
-        assertEquals("writer", requireNotNull(AttentionEvents.addedItem(payload(kind = "handoff.done", detail = "\"toAgentId\":\"writer\""))).text)
+        // `handoff.done` has no preview in the gateway schema; the text is the target bot.
+        assertEquals("writer", requireNotNull(AttentionEvents.addedItem(payload(kind = "handoff.done", detail = "\"toAgentId\":\"writer\",\"runId\":\"r-9\""))).text)
+        assertEquals("r-9", requireNotNull(AttentionEvents.addedItem(payload(kind = "handoff.done", detail = "\"toAgentId\":\"writer\",\"runId\":\"r-9\""))).runId)
         assertEquals(AttentionEvents.NOTIFY_KINDS.size, 7)
     }
 
