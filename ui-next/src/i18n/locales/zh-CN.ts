@@ -312,6 +312,7 @@ export const zh_CN: TranslationMap = {
     },
     lastActive: "{duration}前活跃",
     empty: "跟 {name} 说第一句话。",
+    nothingYet: "还没有对话",
     otherThreadBanner: "这是一个独立对话，不是主线",
   },
   step: {

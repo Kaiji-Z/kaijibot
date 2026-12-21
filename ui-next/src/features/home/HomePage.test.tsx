@@ -91,6 +91,10 @@ describe("HomePage", () => {
     expect(screen.getByTestId("bot-cards").querySelector(".bot-card__badge")?.textContent).toBe(
       "Idle",
     );
+    // An idle bot that has said nothing yet says so — it used to read 「在处理」/「Working on
+    // it」 through the generic step word (seen live 2026-12-21 on both scratch bots).
+    const stepLine = screen.getByTestId("bot-cards").querySelector('[data-testid="step-line"]');
+    expect(stepLine?.textContent).toBe("No conversation yet");
   });
 
   it("renders the four card states: working (with stop), waiting, error and idle", () => {

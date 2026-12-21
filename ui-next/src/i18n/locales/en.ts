@@ -323,6 +323,7 @@ export const en: TranslationMap = {
     },
     lastActive: "{duration} ago",
     empty: "Say the first thing to {name}.",
+    nothingYet: "No conversation yet",
     otherThreadBanner: "This is a separate thread, not the main conversation",
   },
   step: {

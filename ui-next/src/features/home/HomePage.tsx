@@ -361,8 +361,12 @@ function BotCard({
             </span>
           </span>
           <span className="bot-card__step" data-testid="step-line">
-            {status.state === "idle" && status.lastPreview
-              ? previewLine(status.lastPreview)
+            {status.state === "idle"
+              ? // An idle bot with nothing said yet used to fall through to the generic step
+                // word and read 「在处理」 while doing nothing.
+                status.lastPreview
+                ? previewLine(status.lastPreview)
+                : t("bot.nothingYet")
               : stepLineText(status.stepText, t)}
           </span>
         </span>
