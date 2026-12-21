@@ -93,7 +93,8 @@ function commit(next: PanePrefs): void {
 
 export const panePrefsStore = {
   get,
-  subscribe(listener: () => void): () => void {
+  // `this: void` on record: the shell hands this method to useSyncExternalStore unbound.
+  subscribe(this: void, listener: () => void): () => void {
     listeners.add(listener);
     return () => {
       listeners.delete(listener);

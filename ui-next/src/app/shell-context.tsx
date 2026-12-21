@@ -11,7 +11,7 @@ export type ShellInfo = {
 
 const NO_SHELL: ShellInfo = { railManaged: false };
 
-export const ShellContext = createContext<ShellInfo>(NO_SHELL);
+export const ShellContext = createContext(NO_SHELL);
 
 export function useShell(): ShellInfo {
   return useContext(ShellContext);
