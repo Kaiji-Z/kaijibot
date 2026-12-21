@@ -14,7 +14,7 @@ import { wizardCancel, wizardNext, wizardStart, wizardStatus } from "../../../rp
 // the session keeps running server-side and the next open resumes it via wizard.status.
 // Local state persists in localStorage: {sessionId, journal}.
 
-type JournalEntry = { stepId: string; value: unknown };
+type JournalEntry = { stepId: string; value: unknown; type?: WizardStep["type"] };
 
 type Stored = { sessionId: string; journal: JournalEntry[] };
 
@@ -27,17 +27,45 @@ type Phase =
 
 const STORE_KEY = "kaijibot.control.wizard-session.v1";
 
+/**
+ * Text answers the step marks sensitive — or that look like a key/token (the gateway's
+ * `WizardSessionPrompter.text()` never sets `sensitive`, so the UI has to tell — review
+ * finding) — never reach localStorage: the journal carries this sentinel instead, and the
+ * 后退 replay stops in front of it, because the value no longer exists to feed.
+ */
+const WITHHELD = "__kaijibot-wizard-withheld__";
+
+const SENSITIVE_TEXT_RE = /(api[ _-]?key|密钥|token|secret|password|密码)/i;
+
+function looksSensitive(step: WizardStep): boolean {
+  if (step.sensitive) {
+    return true;
+  }
+  if (step.type !== "text") {
+    return false;
+  }
+  return SENSITIVE_TEXT_RE.test(
+    `${step.title ?? ""} ${step.message ?? ""} ${step.placeholder ?? ""}`,
+  );
+}
+
 function sanitizeJournal(value: unknown): JournalEntry[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value.filter(
-    (entry): entry is JournalEntry =>
-      !!entry &&
-      typeof entry === "object" &&
-      typeof (entry as JournalEntry).stepId === "string" &&
-      "value" in entry,
-  );
+  return value
+    .filter(
+      (entry): entry is JournalEntry =>
+        !!entry &&
+        typeof entry === "object" &&
+        typeof (entry as JournalEntry).stepId === "string" &&
+        "value" in entry,
+    )
+    .map((entry) => ({
+      stepId: entry.stepId,
+      value: entry.value,
+      ...(typeof entry.type === "string" ? { type: entry.type as JournalEntry["type"] } : {}),
+    }));
 }
 
 function readStored(): Stored | null {
@@ -176,7 +204,13 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
             applyResult(current, stored.sessionId, stored.journal, run);
             return;
           }
+          // The stored session is over (done/cancelled/error): the journal must not survive
+          // it — the next open used to re-read the same dead session forever (review finding).
+          writeStored(null);
         } catch (error) {
+          // A status lookup that fails has no session behind it either; drop the storage so
+          // the retry starts fresh instead of re-reading the same dead id.
+          writeStored(null);
           fail(run, error);
           return;
         }
@@ -193,7 +227,17 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
       return;
     }
     const run = runRef.current;
-    const nextJournal = [...journal, { stepId: step.id, value }];
+    // Secrets stay out of localStorage: the journal keeps the sentinel (see WITHHELD).
+    const nextJournal = [
+      ...journal,
+      {
+        stepId: step.id,
+        type: step.type,
+        ...(step.type === "text" && looksSensitive(step)
+          ? { value: WITHHELD as unknown }
+          : { value }),
+      },
+    ];
     setPhase({ kind: "busy" });
     try {
       const result = await wizardNext(request, {
@@ -228,8 +272,15 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
       }
       sessionIdRef.current = started.sessionId;
       let current = started.done ? undefined : started.step;
+      // Replay feeds answers by position, so it must stop at the first entry that cannot go
+      // back in: a withheld secret no longer exists, and an entry whose step type differs
+      // from the re-run's prompt would mis-answer it. The wizard then sits on that step.
+      let fed = 0;
       for (const entry of replay) {
         if (!current) {
+          break;
+        }
+        if (entry.value === WITHHELD || (entry.type !== undefined && entry.type !== current.type)) {
           break;
         }
         await wizardNext(request, {
@@ -240,13 +291,14 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
         if (runRef.current !== run) {
           return;
         }
+        fed += 1;
         current = following.done ? undefined : following.step;
       }
       if (!current) {
         setPhase({ kind: "failed", message: t("wizard.unknownError") });
         return;
       }
-      applyResult({ done: false, step: current }, started.sessionId, replay, run);
+      applyResult({ done: false, step: current }, started.sessionId, replay.slice(0, fed), run);
     } catch (error) {
       fail(run, error);
     }
