@@ -69,11 +69,12 @@ object LocalProbe {
         }
     }
 
-    // Both injection shapes the gateway has printed (spec 9.6 merged the token into the
-    // existing hash params; published launchers still pair with gateways that assign the
-    // whole fragment):
-    //   location.hash="token=<tok>";
-    //   var h=new URLSearchParams(...);h.set("token","<tok>");location.hash=h.toString();
+    // The gateway prints the on-phone shared token into its Control UI index page (spec §2.6
+    // #6, a text contract). Two shapes are read here:
+    //   location.hash="token=<tok>";                              the plain-open line, the only one a
+    //                                                              published launcher scrapes
+    //   var h=new URLSearchParams(…);h.set("token","<tok>");…     a deep link's own hash kept and
+    //                                                              the token merged in (spec §9.6)
     private val sharedTokenPattern = Regex("""location\.hash="token=([^"]+)"|h\.set\("token","([^"]+)"\)""")
 
     /** The token in a served index page, or null. The value never goes into a log line. */

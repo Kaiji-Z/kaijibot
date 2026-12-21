@@ -239,7 +239,13 @@ function serveResolvedFile(res: ServerResponse, filePath: string, body: Buffer) 
 function serveResolvedIndexHtml(res: ServerResponse, body: string, localToken?: string) {
   let html = body;
   if (localToken) {
-    const inject = `<script>if(location.hash.indexOf("token=")===-1){var h=new URLSearchParams(location.hash.slice(1));h.set("token","${localToken}");location.hash=h.toString();}</script>`;
+    // A text contract with the Android launcher (spec §2.6 #6): its foreground service scrapes
+    // the on-phone shared token out of THIS script by the literal `location.hash="token=…"`
+    // (android/app/src/main/java/com/kaiji/launcher/Probes.kt), and every published launcher
+    // knows only that shape, so a plain open keeps that exact line. A deep link that arrives
+    // with its own fragment (`#session=…`, `#attention=…`) must keep it (spec §9.6): there the
+    // token is merged into the existing hash params instead of replacing the whole fragment.
+    const inject = `<script>if(location.hash.indexOf("token=")===-1){if(location.hash){var h=new URLSearchParams(location.hash.slice(1));h.set("token","${localToken}");location.hash=h.toString();}else{location.hash="token=${localToken}";}}</script>`;
     html = html.replace("</head>", `${inject}</head>`);
   }
   const hashes = computeInlineScriptHashes(html);

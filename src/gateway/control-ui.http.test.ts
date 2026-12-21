@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { CONTROL_UI_BOOTSTRAP_CONFIG_PATH } from "./control-ui-contract.js";
 import { handleControlUiAvatarRequest, handleControlUiHttpRequest } from "./control-ui.js";
@@ -175,10 +176,10 @@ describe("handleControlUiHttpRequest", () => {
     });
   });
 
-  it("loopback token injection preserves an existing deep-link hash param", async () => {
-    const html = "<html><head></head><body>Hello</body></html>\n";
-    await withControlUiRoot({
-      indexHtml: html,
+  /** The index page as a loopback client gets it, with the shared token injected. */
+  async function serveIndexForLoopback(token: string): Promise<string> {
+    return withControlUiRoot({
+      indexHtml: "<html><head></head><body>Hello</body></html>\n",
       fn: async (tmp) => {
         const { res, end } = makeMockHttpResponse();
         const handled = handleControlUiHttpRequest(
@@ -188,21 +189,58 @@ describe("handleControlUiHttpRequest", () => {
             root: { kind: "resolved", path: tmp },
             config: {
               agents: { defaults: { workspace: tmp } },
-              gateway: { auth: { mode: "token", token: "tok-abc123" } },
+              gateway: { auth: { mode: "token", token } },
             },
           },
         );
         expect(handled).toBe(true);
-        const served = String(end.mock.calls[0]?.[0] ?? "");
-        // Spec 9.6: the launcher opens the on-phone gateway at `#session=<key>` with no
-        // token; the injection must ADD the token without discarding the rest of the
-        // fragment (the old whole-hash replacement wiped `session=` and the deep link
-        // never fired).
-        expect(served).toContain("URLSearchParams");
-        expect(served).toContain('h.set("token","tok-abc123")');
-        expect(served).not.toContain('location.hash="token=');
+        return String(end.mock.calls[0]?.[0] ?? "");
       },
     });
+  }
+
+  /** The injected token script of a served page, run the way a browser runs it against a page
+   * opened with the fragment `fragment` (no leading `#`); returns the fragment the address bar
+   * shows afterwards. `location.hash` reads back with its leading `#` and accepts one on write. */
+  function runTokenInjection(servedHtml: string, fragment: string): string {
+    const script = /<script>(if\(location\.hash\.indexOf\("token="\)[^<]*)<\/script>/.exec(
+      servedHtml,
+    )?.[1];
+    expect(script).toBeDefined();
+    let current = fragment;
+    const location = {
+      get hash(): string {
+        return current ? `#${current}` : "";
+      },
+      set hash(value: string) {
+        current = value.replace(/^#/, "");
+      },
+    };
+    vm.runInNewContext(script ?? "", { location, URLSearchParams });
+    return current;
+  }
+
+  it("loopback token injection keeps a deep link's own hash params", async () => {
+    const served = await serveIndexForLoopback("tok-abc123");
+    // Spec 9.6: the launcher opens the on-phone gateway at `#session=<key>` with no token;
+    // the injection must ADD the token without discarding the rest of the fragment (a
+    // whole-hash replacement wiped `session=` and the deep link never fired).
+    expect(runTokenInjection(served, "session=agent%3Amain%3Amain")).toBe(
+      "session=agent%3Amain%3Amain&token=tok-abc123",
+    );
+    // A token that is already there (a paired launcher brings its own) is left alone.
+    expect(runTokenInjection(served, "token=dev-1&session=agent%3Amain%3Amain")).toBe(
+      "token=dev-1&session=agent%3Amain%3Amain",
+    );
+  });
+
+  it("a plain loopback open still gets the token line published launchers scrape", async () => {
+    const served = await serveIndexForLoopback("tok-abc123");
+    // Spec §2.6 #6 is a contract that must survive as is: every published launcher scrapes the
+    // literal `location.hash="token=…"` out of this page (android/.../Probes.kt).
+    expect(served).toContain('location.hash="token=tok-abc123"');
+    // The legacy line itself, unencoded, exactly as before the deep-link merge existed.
+    expect(runTokenInjection(served, "")).toBe("token=tok-abc123");
   });
 
   it("serves bootstrap config JSON", async () => {
