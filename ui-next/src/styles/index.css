@@ -4208,9 +4208,8 @@ kbd {
   }
 }
 
-/* ── 系统 › 机器人/模型/用量/任务/技能 (T5.2)
-/* migrated onto the design foundation (redesign batch 3) */
-───────────────────────────────── */ .system-empty {
+/* ── 系统 › 机器人/模型/用量/任务/技能 (T5.2) — migrated onto the design foundation (redesign batch 3) */
+.system-empty {
   color: var(--ink-faint);
   font-size: var(--text-label);
   padding: 10px 2px;
