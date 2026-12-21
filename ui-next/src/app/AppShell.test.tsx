@@ -69,6 +69,8 @@ describe("AppShell", () => {
     expect(screen.queryByTestId("nav-inbox-badge")).toBeTruthy();
     expect(screen.getByTestId("app-main").querySelector("header.app-topbar")).toBeTruthy();
     expect(screen.getByTestId("connection-label")).toBeTruthy();
+    // Settings has no tab of its own on the phone; the top bar carries the entry.
+    expect(screen.getByTestId("topbar-settings")).toBeTruthy();
     expect(document.querySelector(".side-nav")).toBeNull();
   });
 
@@ -81,6 +83,13 @@ describe("AppShell", () => {
     expect(document.querySelector("header.app-topbar")).toBeTruthy();
     expect(screen.getByTestId("connection-label")).toBeTruthy();
     expect(document.querySelector(".tab-bar")).toBeNull();
+    expect(screen.queryByTestId("topbar-settings")).toBeNull();
+  });
+
+  it("the phone's top-bar settings button navigates to settings", () => {
+    boot("phone");
+    fireEvent.click(screen.getByTestId("topbar-settings"));
+    expect(window.location.pathname + window.location.search).toBe("/settings");
   });
 
   it("a tab click navigates, marks the tab, and the back button unmarks it", async () => {

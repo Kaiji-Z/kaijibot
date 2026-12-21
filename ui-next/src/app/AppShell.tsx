@@ -129,6 +129,19 @@ export function AppShell({ children }: AppShellProps) {
         <header className="app-topbar">
           {compact ? <span className="app-topbar__brand">{t("shell.brand")}</span> : null}
           <ConnectionStatusBadge />
+          {/* The phone tab bar carries four tabs (spec 5.2); settings rides in the top bar. */}
+          {compact ? (
+            <button
+              type="button"
+              className="app-topbar__settings"
+              aria-label={t("nav.settings")}
+              title={t("nav.settings")}
+              data-testid="topbar-settings"
+              onClick={() => appRouter.navigate("settings")}
+            >
+              <Settings className="app-topbar__settings-icon" aria-hidden />
+            </button>
+          ) : null}
         </header>
         {children}
       </main>

@@ -169,6 +169,34 @@ kbd {
   letter-spacing: -0.01em;
 }
 
+/* Phone: the four-tab bar has no settings tab; the top bar carries the entry. */
+.app-topbar__settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.app-topbar__settings:hover {
+  color: var(--ink-strong);
+  background: var(--ink-wash);
+}
+
+.app-topbar__settings-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* The connection word: a dot in the state's color, the word, then the details. */
 .connection-status {
   display: flex;
