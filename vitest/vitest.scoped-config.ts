@@ -136,6 +136,8 @@ export function createScopedVitestConfig(
     exclude?: string[];
     argv?: string[];
     includeKaijiBotRuntimeSetup?: boolean;
+    /** Legacy spelling (three lane configs still use it); honored alongside the declared one. */
+    includeKaijibotRuntimeSetup?: boolean;
     isolate?: boolean;
     name?: string;
     pool?: "forks" | "threads";
@@ -156,12 +158,18 @@ export function createScopedVitestConfig(
     scopedDir,
   );
   const isolate = options?.isolate ?? resolveVitestIsolation(options?.env);
+  // The declared option is `includeKaijiBotRuntimeSetup` (capital B); three lanes still pass
+  // the old lowercase-b spelling, and honoring only one of the two silently ignored the other
+  // — runtime-config/shared-core/ui/ui-next false values never took effect.
+  const skipRuntimeSetup =
+    options?.includeKaijiBotRuntimeSetup === false ||
+    options?.includeKaijibotRuntimeSetup === false;
   const setupFiles = [
     ...new Set([
       "test/setup-state-dir-isolation.ts",
       ...(baseTest.setupFiles ?? []),
       ...(options?.setupFiles ?? []),
-      ...(options?.includeKaijibotRuntimeSetup === false ? [] : ["test/setup-kaijibot-runtime.ts"]),
+      ...(skipRuntimeSetup ? [] : ["test/setup-kaijibot-runtime.ts"]),
     ]),
   ];
   const useNonIsolatedRunner = options?.useNonIsolatedRunner ?? !isolate;
