@@ -41,7 +41,9 @@ describe("applyChatFrame", () => {
     expect(state).toBe(stable);
     state = applyChatFrame(state, chatFrame("final", "pong"));
     expect(state.streaming).toEqual({ runId: null, text: "" });
-    expect(state.finals["r1"]?.text).toBe("pong");
+    // Keyed by SESSION: buildTimeline attaches the final text by `finals[run.sessionKey]`.
+    expect(state.finals["agent:main:main"]?.text).toBe("pong");
+    expect(state.finals["agent:main:main"]?.runId).toBe("r1");
   });
 
   it("frames of other sessions change nothing", () => {

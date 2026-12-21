@@ -8,7 +8,7 @@ import {
   type ChatCommand,
 } from "../../../domain/chat-commands.ts";
 import { useI18n } from "../../../i18n/index.ts";
-import { sendChat } from "../../../rpc/chat.ts";
+import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
 import {
   buildApiAttachments,
@@ -189,8 +189,10 @@ export function Composer({
       return { kind: "reset" };
     }
     if (command.name === "stop") {
-      // Stop belongs to the stop button (chat.abort); `/stop` keeps the gateway's own path.
-      return null;
+      // /stop is the step bar's stop twin (§5.11): no runId → the gateway aborts every run
+      // of the session (it used to fall through here and silently send nothing).
+      await abortChat(connection.request, { sessionKey });
+      return { kind: "sent" };
     }
     if (command.name === "model" && rest) {
       await patchSession(connection.request, { key: sessionKey, model: rest.trim() });
@@ -221,10 +223,14 @@ export function Composer({
     setError(null);
     try {
       if (handoffTo) {
-        // The @ chip routes this as a handoff (§7.4) — not a chat.send.
+        // The @ chip routes this as a handoff (§7.4) — not a chat.send. A handoff brief
+        // carries text only: attachments would be silently dropped (review finding).
+        if (attachments.length > 0) {
+          setError(t("composer.attachmentsSendOnly"));
+          return;
+        }
         handleHandoff(handoffTo.id, raw);
         setHandoffTo(null);
-        setAttachments([]);
         setText("");
         return;
       }
@@ -255,6 +261,12 @@ export function Composer({
         return;
       }
       const apiAttachments = buildApiAttachments(attachments);
+      // Only chat.send carries attachments (sessions.steer/send have no field): steer/queue
+      // with a picked image would lose it, so it refuses and keeps the draft intact.
+      if (apiAttachments && effectiveMode !== "send") {
+        setError(t("composer.attachmentsSendOnly"));
+        return;
+      }
       if (effectiveMode === "send") {
         await sendChat(connection.request, {
           sessionKey,
@@ -437,9 +449,15 @@ export function Composer({
                   }
                 }}
                 onKeyDown={(event) => {
-                  // Shift+Enter breaks the line, and the Enter that confirms an IME candidate
-                  // is not a send.
-                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                  // Shift+Enter breaks the line; the Enter that confirms an IME candidate is
+                  // not a send (isComposing, and the 229 composition keycode some browsers
+                  // fire without setting it).
+                  if (
+                    event.key !== "Enter" ||
+                    event.shiftKey ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229
+                  ) {
                     return;
                   }
                   if (!enterSends()) {

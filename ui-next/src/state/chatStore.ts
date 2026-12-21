@@ -87,7 +87,9 @@ export function applyChatFrame(state: ChatState, frame: GatewayFrame): ChatState
     const text = chatTextOf(payload);
     const finals = { ...state.finals };
     if (payload.runId && payload.message) {
-      finals[payload.runId] = {
+      // Keyed by SESSION, not runId: buildTimeline attaches a run's final text by looking up
+      // `finals[run.sessionKey]` (review finding — keyed by runId it was never read).
+      finals[state.sessionKey] = {
         sessionKey: state.sessionKey,
         runId: payload.runId,
         text,

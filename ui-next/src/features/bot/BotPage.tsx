@@ -8,7 +8,7 @@ import { stripGatewayEnvelope, textOfContent } from "../../domain/timeline.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
 import { sendHandoff } from "../../rpc/coordination.ts";
-import { subscribeSessionMessages } from "../../rpc/sessions.ts";
+import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
 import { applyChatHistory, timelineOf } from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { QuestionCard } from "../inbox/question-card.tsx";
@@ -82,6 +82,11 @@ export function BotPage() {
     );
     return () => {
       cancelled = true;
+      // The gateway keeps per-connection subscriptions until told otherwise; without this,
+      // every visited bot page stays subscribed for the whole connection (review finding).
+      void unsubscribeSessionMessages(connection.request, { sessionKeys: [sessionKey] }).catch(
+        () => {},
+      );
     };
   }, [sessionKey, stores, chatStore, connected]);
 
@@ -118,15 +123,17 @@ export function BotPage() {
   );
 
   // The current-step bar (§5.11): the newest still-running run of this session, or the waiting
-  // wording (real waiting data arrives with stage 3's attention registry).
+  // wording. A run the page joined mid-flight has no tracked run view — the gateway's running
+  // row still says working, so the bar (and its stop) must show for that case too.
   const activeRun = useMemo(() => {
     const candidates = runsFor(chatState.sessionKey, bots.runs)
       .filter((entry) => entry.state === "running")
       .toSorted((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
     return candidates.at(-1) ?? null;
   }, [chatState.sessionKey, bots.runs]);
+  const midJoinWorking = run.state === "working" && run.sessionKey === chatState.sessionKey;
   const barMode: "working" | "waiting" | null =
-    run.state === "waiting" ? "waiting" : activeRun ? "working" : null;
+    run.state === "waiting" ? "waiting" : activeRun || midJoinWorking ? "working" : null;
 
   // 重试 re-sends the last user message verbatim (§5.11 step 6); absent when the last timeline
   // message is not the user's.
@@ -144,12 +151,14 @@ export function BotPage() {
 
   const onStop = () => {
     const key = chatState.sessionKey;
-    if (!activeRun || !key) {
+    if (!key) {
       return;
     }
+    // A runId narrows the abort to that run; without one (mid-join, or a waiting item whose
+    // run the page never saw) the gateway aborts every run of the session.
     void abortChat(connection.request, {
       sessionKey: key,
-      runId: activeRun.runId,
+      ...(activeRun?.runId ? { runId: activeRun.runId } : {}),
     }).catch(() => {});
   };
 
@@ -170,10 +179,28 @@ export function BotPage() {
     }
   };
   const handoff = (toAgentId: string, message: string, quote?: string) => {
+    setErrorOverlay(null);
     void sendHandoff(connection.request, {
       toAgentId,
       message,
       fromAgentId: botId,
+      ...(quote !== undefined ? { quote } : {}),
+    }).catch((cause: unknown) => {
+      setErrorOverlay(String(cause).slice(0, 200));
+    });
+  };
+  // 交给总管 (§7.6): a handoff to the coordinator that additionally asks it to dispatch —
+  // the request carries `coordinator: true`, which prepends 「请由你来分派这件事。」.
+  const coordinatorHandoff = (message: string, quote?: string) => {
+    if (!coordinatorId) {
+      return;
+    }
+    setErrorOverlay(null);
+    void sendHandoff(connection.request, {
+      toAgentId: coordinatorId,
+      message,
+      fromAgentId: botId,
+      coordinator: true,
       ...(quote !== undefined ? { quote } : {}),
     }).catch((cause: unknown) => {
       setErrorOverlay(String(cause).slice(0, 200));
@@ -244,10 +271,11 @@ export function BotPage() {
             loading={chatState.loading}
             emptyText={t("bot.empty", { name: bot?.name ?? botId })}
             topicDivided={chatState.topicDivided}
-            pending={run.state === "working"}
+            pending={run.state === "working" && run.sessionKey === chatState.sessionKey}
             handoffTargets={otherBots}
             coordinatorId={coordinatorId}
             onHandoff={handoff}
+            onCoordinatorHandoff={coordinatorHandoff}
             onLoadEarlier={() => {}}
             retry={retry}
             onRetry={onRetry}

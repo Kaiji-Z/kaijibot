@@ -44,6 +44,7 @@ export function Timeline({
   handoffTargets,
   coordinatorId,
   onHandoff,
+  onCoordinatorHandoff,
   onLoadEarlier,
   retry,
   onRetry,
@@ -61,6 +62,9 @@ export function Timeline({
   /** The 总管's agent id (coordination.get's orchestratorAgentId or the default bot). */
   coordinatorId?: string | null;
   onHandoff?: (toAgentId: string, message: string, quote: string) => void;
+  /** 交给总管 (§7.6): a handoff to the coordinator that asks it to dispatch — the request
+   *  carries the extra 「请由你来分派」 line, so it is not the plain handoff above. */
+  onCoordinatorHandoff?: (message: string, quote: string) => void;
   onLoadEarlier: () => void;
   /** The user's last message verbatim, when a failed run's 重试 may re-send it. */
   retry?: { text: string } | null;
@@ -238,6 +242,7 @@ export function Timeline({
                   handoffTargets={handoffTargets ?? []}
                   coordinatorId={coordinatorId}
                   onHandoff={onHandoff ?? (() => {})}
+                  onCoordinatorHandoff={onCoordinatorHandoff}
                 />
               )
             ) : (
@@ -291,11 +296,13 @@ function MessageBubble({
   handoffTargets,
   coordinatorId,
   onHandoff,
+  onCoordinatorHandoff,
 }: {
   entry: TimelineEntry & { kind: "message" };
   handoffTargets: HandoffTarget[];
   coordinatorId?: string | null;
   onHandoff: (toAgentId: string, message: string, quote: string) => void;
+  onCoordinatorHandoff?: (message: string, quote: string) => void;
 }) {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -341,6 +348,10 @@ function MessageBubble({
                       data-testid="handoff-menu-coordinator"
                       onClick={() => {
                         setMenuOpen(false);
+                        if (onCoordinatorHandoff) {
+                          onCoordinatorHandoff(t("handoff.forMessage"), entry.text.slice(0, 4000));
+                          return;
+                        }
                         onHandoff(
                           coordinator.id,
                           t("handoff.forMessage"),

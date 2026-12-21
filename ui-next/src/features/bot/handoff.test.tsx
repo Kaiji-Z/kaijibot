@@ -165,6 +165,7 @@ const message = (
 describe("timeline handoff menu and receiver card", () => {
   it("the bubble menu hands the message to the 总管 and to another bot, each with the quote", () => {
     const onHandoff = vi.fn();
+    const onCoordinatorHandoff = vi.fn();
     render(
       <Timeline
         entries={[message("user", "开始吧"), message("assistant", "这份结论已经整理好了。")]}
@@ -172,6 +173,7 @@ describe("timeline handoff menu and receiver card", () => {
         handoffTargets={targets}
         coordinatorId="main"
         onHandoff={onHandoff}
+        onCoordinatorHandoff={onCoordinatorHandoff}
         {...timelineBase}
       />,
     );
@@ -182,24 +184,46 @@ describe("timeline handoff menu and receiver card", () => {
     fireEvent.click(screen.getByTestId("bubble-handoff-toggle"));
     const menu = screen.getByTestId("bubble-handoff-menu");
     expect(menu).toBeDefined();
-    // 交给总管 first, then the other bots (the coordinator excluded from the plain list).
+    // 交给总管 goes through the coordinator path (§7.6: the request gains 「请由你来分派」
+    // upstream), NOT through the plain handoff.
     fireEvent.click(screen.getByTestId("handoff-menu-coordinator"));
-    expect(onHandoff).toHaveBeenNthCalledWith(
+    expect(onCoordinatorHandoff).toHaveBeenNthCalledWith(
       1,
-      "main",
       "请处理下面引用的这条消息。",
       "这份结论已经整理好了。",
     );
+    expect(onHandoff).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("bubble-handoff-toggle"));
     fireEvent.click(screen.getByTestId("handoff-menu-writer"));
     expect(onHandoff).toHaveBeenNthCalledWith(
-      2,
+      1,
       "writer",
       "请处理下面引用的这条消息。",
       "这份结论已经整理好了。",
     );
     // The coordinator is not listed twice.
     expect(screen.queryByTestId("handoff-menu-main")).toBeNull();
+  });
+
+  it("without onCoordinatorHandoff the 总管 item falls back to the plain handoff", () => {
+    const onHandoff = vi.fn();
+    render(
+      <Timeline
+        entries={[message("assistant", "这份结论已经整理好了。")]}
+        sessionKey="agent:main:main"
+        handoffTargets={targets}
+        coordinatorId="main"
+        onHandoff={onHandoff}
+        {...timelineBase}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("bubble-handoff-toggle"));
+    fireEvent.click(screen.getByTestId("handoff-menu-coordinator"));
+    expect(onHandoff).toHaveBeenCalledWith(
+      "main",
+      "请处理下面引用的这条消息。",
+      "这份结论已经整理好了。",
+    );
   });
 
   it("a 【转交】 or [Handoff] message renders as the receiver card, whatever its role", () => {

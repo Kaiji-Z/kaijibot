@@ -19,6 +19,17 @@ describe("handoff text recognition", () => {
     expect(isHandoffBriefText("")).toBe(false);
   });
 
+  it("recognizes the coordinator's brief, whose dispatch line sits above the marker", () => {
+    const zh = "请由你来分派这件事。\n【转交】来自 bot「writer」的对话\n\n把它分派出去";
+    const en = 'Please dispatch this task.\n[Handoff] Conversation handed over by bot "writer"';
+    expect(isHandoffBriefText(zh)).toBe(true);
+    expect(isHandoffBriefText(en)).toBe(true);
+    // The dispatch line alone over an ordinary message is not a handoff.
+    expect(isHandoffBriefText("请由你来分派这件事。\n普通消息")).toBe(false);
+    expect(handoffFromName(zh)).toBe("writer");
+    expect(handoffBodyText(zh)).toBe("把它分派出去");
+  });
+
   it("parses the handing bot's name in both locales", () => {
     expect(handoffFromName("【转交】来自 bot「总管」的对话")).toBe("总管");
     expect(handoffFromName('[Handoff] Conversation handed over by bot "writer"')).toBe("writer");

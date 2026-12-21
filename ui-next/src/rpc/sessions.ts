@@ -56,6 +56,19 @@ export async function subscribeSessionMessages(
   return payloads.every((payload) => payload?.subscribed === true);
 }
 
+/** `sessions.messages.unsubscribe` — stops the mirrors (the page effect's cleanup). */
+export async function unsubscribeSessionMessages(
+  request: GatewayRequest,
+  params: { sessionKeys: string[] },
+): Promise<boolean> {
+  const payloads = await Promise.all(
+    params.sessionKeys.map((key) =>
+      request<{ subscribed?: boolean }>("sessions.messages.unsubscribe", { key }).catch(() => null),
+    ),
+  );
+  return payloads.every((payload) => payload?.subscribed === false);
+}
+
 /** `sessions.steer {key, message}` — injects into the running turn (interrupts if active). */
 export function steerSession(
   request: GatewayRequest,
