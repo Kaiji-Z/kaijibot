@@ -239,7 +239,7 @@ function serveResolvedFile(res: ServerResponse, filePath: string, body: Buffer) 
 function serveResolvedIndexHtml(res: ServerResponse, body: string, localToken?: string) {
   let html = body;
   if (localToken) {
-    const inject = `<script>if(location.hash.indexOf("token=")===-1){location.hash="token=${localToken}";}</script>`;
+    const inject = `<script>if(location.hash.indexOf("token=")===-1){var h=new URLSearchParams(location.hash.slice(1));h.set("token","${localToken}");location.hash=h.toString();}</script>`;
     html = html.replace("</head>", `${inject}</head>`);
   }
   const hashes = computeInlineScriptHashes(html);

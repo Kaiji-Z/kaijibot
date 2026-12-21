@@ -175,6 +175,36 @@ describe("handleControlUiHttpRequest", () => {
     });
   });
 
+  it("loopback token injection preserves an existing deep-link hash param", async () => {
+    const html = "<html><head></head><body>Hello</body></html>\n";
+    await withControlUiRoot({
+      indexHtml: html,
+      fn: async (tmp) => {
+        const { res, end } = makeMockHttpResponse();
+        const handled = handleControlUiHttpRequest(
+          { url: "/", method: "GET", socket: { remoteAddress: "127.0.0.1" } } as IncomingMessage,
+          res,
+          {
+            root: { kind: "resolved", path: tmp },
+            config: {
+              agents: { defaults: { workspace: tmp } },
+              gateway: { auth: { mode: "token", token: "tok-abc123" } },
+            },
+          },
+        );
+        expect(handled).toBe(true);
+        const served = String(end.mock.calls[0]?.[0] ?? "");
+        // Spec 9.6: the launcher opens the on-phone gateway at `#session=<key>` with no
+        // token; the injection must ADD the token without discarding the rest of the
+        // fragment (the old whole-hash replacement wiped `session=` and the deep link
+        // never fired).
+        expect(served).toContain("URLSearchParams");
+        expect(served).toContain('h.set("token","tok-abc123")');
+        expect(served).not.toContain('location.hash="token=');
+      },
+    });
+  });
+
   it("serves bootstrap config JSON", async () => {
     await withControlUiRoot({
       fn: async (tmp) => {
