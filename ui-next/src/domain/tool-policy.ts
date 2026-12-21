@@ -52,8 +52,16 @@ function matchesOverrideList(toolId: string, list: string[] | undefined): boolea
   return false;
 }
 
-/** Whether a catalog tool is enabled under the entry's effective overrides. */
-export function toolAllowedOf(tool: CatalogTool, overrides: EntryToolOverrides): boolean {
+/** Whether a catalog tool is enabled under the entry's effective overrides. The profile the
+ *  entry inherits (globalTools.profile) counts when the entry has none — the gateway resolves
+ *  `entry.profile ?? global.profile` (pi-tools.policy.ts), and ignoring it made the preview
+ *  show every tool enabled under an inherited minimal profile (review finding). */
+export function toolAllowedOf(
+  tool: CatalogTool,
+  overrides: EntryToolOverrides,
+  inheritedProfile?: string,
+): boolean {
+  const effectiveProfile = overrides.profile ?? inheritedProfile;
   const deny = matchesOverrideList(tool.id, overrides.deny);
   if (deny) {
     return false;
@@ -62,8 +70,8 @@ export function toolAllowedOf(tool: CatalogTool, overrides: EntryToolOverrides):
     return true;
   }
   const base =
-    overrides.profile && tool.defaultProfiles?.length
-      ? tool.defaultProfiles.includes(overrides.profile)
+    effectiveProfile && tool.defaultProfiles?.length
+      ? tool.defaultProfiles.includes(effectiveProfile)
       : true;
   return base || matchesOverrideList(tool.id, overrides.alsoAllow);
 }
@@ -74,16 +82,17 @@ export function nextOverrideLists(
   tools: readonly CatalogTool[],
   toolId: string,
   enabled: boolean,
+  inheritedProfile?: string,
 ): { alsoAllow: string[]; deny: string[] } {
   const alsoAllow = new Set((overrides.alsoAllow ?? []).map(normalizeToolName).filter(Boolean));
   const deny = new Set((overrides.deny ?? []).map(normalizeToolName).filter(Boolean));
   const normalized = normalizeToolName(toolId);
-  const profile = overrides.profile;
+  const effectiveProfile = overrides.profile ?? inheritedProfile;
   const base =
-    profile && toolId && tools.find((tool) => normalizeToolName(tool.id) === normalized)
+    effectiveProfile && toolId && tools.find((tool) => normalizeToolName(tool.id) === normalized)
       ? (tools
           .find((tool) => normalizeToolName(tool.id) === normalized)
-          ?.defaultProfiles?.includes(profile) ?? false)
+          ?.defaultProfiles?.includes(effectiveProfile) ?? false)
       : true;
   if (enabled) {
     deny.delete(normalized);

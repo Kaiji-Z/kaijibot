@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
@@ -31,6 +31,7 @@ export function BotsFilesTab({ agentId }: { agentId: string }) {
   const loadList = (wanted?: string | null) => {
     setLoading(true);
     setError(null);
+    const token = ++contentTokenRef.current;
     fetchAgentFilesList(request, agentId)
       .then((next) => {
         setList(next);
@@ -41,8 +42,10 @@ export function BotsFilesTab({ agentId }: { agentId: string }) {
         setActive(known);
         if (known) {
           fetchAgentFile(request, agentId, known).then((content) => {
-            setBase(content ?? "");
-            setDraft(content ?? "");
+            if (contentTokenRef.current === token) {
+              setBase(content ?? "");
+              setDraft(content ?? "");
+            }
           });
         } else {
           setBase("");
@@ -64,13 +67,20 @@ export function BotsFilesTab({ agentId }: { agentId: string }) {
 
   const dirty = draft !== base;
   const activeEntry = list?.files.find((file) => file.name === active) ?? null;
+  // A stale content response must not land: two quick tab clicks race, and without this the
+  // slower one overwrote base/draft while `active` named the other file — editing then SAVED
+  // file A's text into file B (review finding). Last token wins.
+  const contentTokenRef = useRef(0);
 
   const select = (name: string) => {
     setActive(name);
+    const token = ++contentTokenRef.current;
     fetchAgentFile(request, agentId, name)
       .then((content) => {
-        setBase(content ?? "");
-        setDraft(content ?? "");
+        if (contentTokenRef.current === token) {
+          setBase(content ?? "");
+          setDraft(content ?? "");
+        }
       })
       .catch((cause: unknown) => setError(String(cause).slice(0, 200)));
   };

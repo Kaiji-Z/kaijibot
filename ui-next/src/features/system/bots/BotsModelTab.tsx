@@ -122,10 +122,16 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
         fallbacks: draft.fallbacks.filter((entry) => entry && entry !== draft.primary),
       };
       await patchAgentEntry(request, agentId, (entry) => {
-        entry.model =
-          next.fallbacks.length > 0
-            ? { primary: next.primary, fallbacks: next.fallbacks }
-            : (next.primary ?? undefined);
+        if (next.fallbacks.length > 0) {
+          entry.model = { primary: next.primary, fallbacks: next.fallbacks };
+        } else if (next.primary) {
+          // The bare string shorthand the config carries today — keep it as the write shape.
+          entry.model = next.primary;
+        } else {
+          // Inherit: explicit null so the merge patch DELETES the saved model — an absent
+          // key never removed it (JSON.stringify drops undefined; review finding).
+          entry.model = entry.model != null ? null : undefined;
+        }
       });
       setDraft(next);
       setDirty(false);

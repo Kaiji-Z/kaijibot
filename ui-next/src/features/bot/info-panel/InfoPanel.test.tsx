@@ -60,7 +60,9 @@ const RESPONSES: Record<string, unknown> = {
       },
     ],
   },
-  "config.get": { agents: { list: { main: { bindings: { feishu: { appId: "x" } } } } } },
+  // The real `agents.list` is an ARRAY of {id, …} entries (session-utils.ts) — the fixture
+  // used to model an object keyed by bot id, a shape the gateway never sends.
+  "config.get": { agents: { list: [{ id: "main", bindings: { feishu: { appId: "x" } } }] } },
 };
 
 async function handshakeAndAnswer() {

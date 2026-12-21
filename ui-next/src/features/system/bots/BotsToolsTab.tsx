@@ -96,7 +96,10 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
     : context?.globalTools?.profile
       ? t("bots.toolsSourceGlobal")
       : t("bots.toolsSourceDefault");
-  const enabledCount = tools.filter((tool) => toolAllowedOf(tool, overrides)).length;
+  const inheritedProfile = context?.globalTools?.profile as string | undefined;
+  const enabledCount = tools.filter((tool) =>
+    toolAllowedOf(tool, overrides, inheritedProfile),
+  ).length;
   const editable = Boolean(context?.snapshot) && !busy;
 
   const apply = (next: EntryToolOverrides) => {
@@ -109,11 +112,31 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
     setError(null);
     try {
       await patchAgentEntry(request, agentId, (entry) => {
+        const current = entry.tools;
+        // A cleared key goes out as explicit null (the merge patch deletes it): an absent
+        // key never removed the saved value, and an empty array merges as a no-op — that is
+        // how "Inherit" and "Enable all" silently did nothing (review finding).
         entry.tools = {
-          ...(overrides.profile ? { profile: overrides.profile } : {}),
-          ...(overrides.allow?.length ? { allow: overrides.allow } : {}),
-          ...(overrides.alsoAllow?.length ? { alsoAllow: overrides.alsoAllow } : {}),
-          ...(overrides.deny?.length ? { deny: overrides.deny } : {}),
+          ...(overrides.profile
+            ? { profile: overrides.profile }
+            : current?.profile !== undefined
+              ? { profile: null }
+              : {}),
+          ...(overrides.allow?.length
+            ? { allow: overrides.allow }
+            : current?.allow !== undefined
+              ? { allow: null }
+              : {}),
+          ...(overrides.alsoAllow?.length
+            ? { alsoAllow: overrides.alsoAllow }
+            : current?.alsoAllow !== undefined
+              ? { alsoAllow: null }
+              : {}),
+          ...(overrides.deny?.length
+            ? { deny: overrides.deny }
+            : current?.deny !== undefined
+              ? { deny: null }
+              : {}),
         };
       });
       reload();
@@ -263,7 +286,7 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
             </span>
             <div className="bots-tools__list">
               {group.tools.map((tool) => {
-                const allowed = toolAllowedOf(tool, overrides);
+                const allowed = toolAllowedOf(tool, overrides, inheritedProfile);
                 return (
                   <div key={tool.id} className="bots-tools__row">
                     <span className="bots-tools__tool">
@@ -278,7 +301,13 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
                       onChange={(event) =>
                         apply({
                           ...overrides,
-                          ...nextOverrideLists(overrides, tools, tool.id, event.target.checked),
+                          ...nextOverrideLists(
+                            overrides,
+                            tools,
+                            tool.id,
+                            event.target.checked,
+                            inheritedProfile,
+                          ),
                         })
                       }
                     />

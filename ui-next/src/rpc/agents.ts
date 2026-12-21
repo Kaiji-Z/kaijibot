@@ -13,6 +13,19 @@ export type AgentsListPayload = {
   agents?: Record<string, unknown>[];
 };
 
+/** The gateway's agents.list row carries `identity` (session-utils.ts listAgentsForGateway);
+ *  `name` is the config's entry name, `displayName` the older surface. */
+type AgentIdentity = { name?: unknown; emoji?: unknown; avatarUrl?: unknown; avatar?: unknown };
+
+function firstString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string" && value) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 /** `agents.list` → the Bot list plus the default id. */
 export async function fetchAgents(
   request: GatewayRequest,
@@ -26,17 +39,14 @@ export async function fetchAgents(
     if (!agent || typeof agent.id !== "string" || !agent.id) {
       continue;
     }
-    const name =
-      typeof agent.name === "string" && agent.name
-        ? agent.name
-        : typeof agent.displayName === "string" && agent.displayName
-          ? agent.displayName
-          : agent.id;
+    const identity = asObject(agent.identity) as AgentIdentity | null;
+    const name = firstString(identity?.name, agent.name, agent.displayName) ?? agent.id;
     const model = asObject(agent.model);
     bots.push({
       id: agent.id,
       name,
-      emoji: typeof agent.emoji === "string" ? agent.emoji : undefined,
+      emoji: firstString(identity?.emoji, agent.emoji),
+      avatarUrl: firstString(identity?.avatarUrl, identity?.avatar, agent.avatarUrl),
       workspace: typeof agent.workspace === "string" ? agent.workspace : undefined,
       model:
         model && (typeof model.primary === "string" || Array.isArray(model.fallbacks))

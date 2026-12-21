@@ -99,9 +99,12 @@ function useChannelBinding(botId: string, connected: boolean): { loaded: boolean
     const load = async () => {
       try {
         const config = await getGatewayConnection().request<{
-          agents?: { list?: Record<string, { bindings?: Record<string, unknown> }> };
+          agents?: { list?: Array<{ id?: unknown; bindings?: Record<string, unknown> }> };
         }>("config.get", {});
-        const bindings = config.agents?.list?.[botId]?.bindings ?? {};
+        // `agents.list` is an ARRAY of entries with `id` fields (session-utils.ts) — indexing
+        // it by botId never matched, so the binding row never bound (review finding).
+        const entry = config.agents?.list?.find((candidate) => candidate?.id === botId);
+        const bindings = entry?.bindings ?? {};
         if (!cancelled) {
           setState({ loaded: true, bound: Object.keys(bindings).length > 0 });
         }

@@ -343,7 +343,9 @@ export function BotsSection() {
               type="button"
               className="btn btn--primary"
               data-testid="bots-create-confirm"
-              disabled={busy || !form.name.trim()}
+              // The gateway schema requires workspace (NonEmptyString) — an empty field used
+              // to reach the wire and die as a raw TypeBox error (review finding).
+              disabled={busy || !form.name.trim() || !form.workspace.trim()}
               onClick={() =>
                 void run(async () => {
                   await createAgent(request, {
@@ -370,10 +372,14 @@ export function BotsSection() {
           />
         </label>
         <label className="bots-form__field">
-          <span>{t("bots.formWorkspace")}</span>
+          <span>
+            {t("bots.formWorkspace")}
+            <em className="bots-form__required">{t("bots.formWorkspaceRequired")}</em>
+          </span>
           <input
             value={form.workspace}
             data-testid="bots-create-workspace"
+            required
             onChange={(event) => setForm({ ...form, workspace: event.target.value })}
           />
         </label>
