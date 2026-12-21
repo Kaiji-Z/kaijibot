@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -29,6 +29,16 @@ export function QuestionCard({
   const [freeText, setFreeText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The success-path gate timer must not fire into an unmounted card (react testing-library
+  // flagged it — "not wrapped in act", and a state write after unmount).
+  const timerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   const send = (answer: string) => {
     if (busy) {
@@ -45,7 +55,13 @@ export function QuestionCard({
       })
       .finally(() => {
         // On success the resolved attention.changed moves the card; keep the gate until then.
-        setTimeout(() => setBusy(false), 800);
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current);
+        }
+        timerRef.current = window.setTimeout(() => {
+          timerRef.current = null;
+          setBusy(false);
+        }, 800);
       });
   };
 

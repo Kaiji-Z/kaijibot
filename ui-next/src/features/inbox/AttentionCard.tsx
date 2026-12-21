@@ -58,9 +58,11 @@ export type AttentionCardProps = {
   request?: GatewayRequest;
   /** Fires for actions that navigate (view / view-result / back-to-sender / run.done open). */
   onNavigate?: () => void;
+  /** The ?item= deep link's target: drawn with the highlight ring. */
+  highlighted?: boolean;
 };
 
-export function AttentionCard({ item, request, onNavigate }: AttentionCardProps) {
+export function AttentionCard({ item, request, onNavigate, highlighted }: AttentionCardProps) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
@@ -97,9 +99,12 @@ export function AttentionCard({ item, request, onNavigate }: AttentionCardProps)
 
   return (
     <div
-      className={`attention-card attention-card--${item.status}`}
+      className={`attention-card attention-card--${item.status}${highlighted ? " is-highlighted" : ""}`}
       data-testid="attention-card"
       data-kind={item.kind}
+      // The deep link's anchor (?item=<id>, spec 9.6 step 3): item ids carry colons, which an
+      // id attribute allows; lookups go through getElementById, never a CSS selector.
+      id={`attention-${item.id}`}
     >
       <div className="attention-card__head">
         <span className="attention-card__icon" aria-hidden>

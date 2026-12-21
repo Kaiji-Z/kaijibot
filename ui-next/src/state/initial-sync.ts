@@ -84,6 +84,10 @@ export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult>
         applyAttentionList(EMPTY_ATTENTION, itemsFromListPayload(payload)),
       );
     });
+  } else {
+    // No attention method on this gateway: the pull is DONE (an empty list that is final),
+    // so the inbox shows its empty state instead of an eternal loading (review finding).
+    stores.attention.setState(() => ({ items: [], loaded: true }));
   }
   if (deps.coordinationCapable) {
     await step("coordination.get", async () => {

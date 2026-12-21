@@ -57,9 +57,17 @@ export function applyAttentionEvent(
       return item ? { ...state, items: upsert(state.items, item) } : state;
     }
     case "removed":
-      return payload.id
-        ? { ...state, items: state.items.filter((item) => item.id !== payload.id) }
-        : state;
+      // The wire shape is `{ item, reason }` (AttentionChangedEventSchema) — the emitter
+      // sends the whole item, so read the id off it; a bare `id` spelling is kept as the
+      // fallback it always was.
+      return payload.item && typeof payload.item === "object" && "id" in payload.item
+        ? {
+            ...state,
+            items: state.items.filter((item) => item.id !== (payload.item as { id?: unknown }).id),
+          }
+        : payload.id
+          ? { ...state, items: state.items.filter((item) => item.id !== payload.id) }
+          : state;
     case "bulk": {
       if (!Array.isArray(payload.items)) {
         return state;

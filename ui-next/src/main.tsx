@@ -23,15 +23,18 @@ if (!rootElement) {
 // One connection, one event flow (spec 9.5): every frame goes through the stores; a hello runs
 // the pull of spec 9.7 and then the `session=` deep-link redirect (state/initial-sync.ts).
 const stores = createAppStores();
-// The system notifications of spec §4.5 (T3.3): the two channels ride the same frames. Only
-// installed here — the decision logic itself is features/notifications/notifier.ts.
+// The `session=` deep link is read from the hash AFTER the pull — a navigation made while the
+// pull runs strips it (router ONE_SHOT_HASH_PARAMS), so the boot hash is captured here and
+// served to the FIRST hello only; reconnects read the live hash again (review finding).
+const bootHash = window.location.hash;
+let helloCount = 0;
 browserNotifierDeps().install();
 const onHello = createOnHello({
   stores,
   navigate: (route, params, options) => {
     appRouter.navigate(route, params, options);
   },
-  hash: () => window.location.hash,
+  hash: () => (helloCount++ === 0 ? bootHash : window.location.hash),
 });
 // The seq gap (spec 9.7): a light reconnect — the socket is fine, so the pull runs again at once.
 stores.onGap(() => {
@@ -50,7 +53,7 @@ stores.onGap(() => {
 
 // Before the first render: take the token out of the address, pick the gateway, start connecting,
 // and hand it the event flow above.
-bootstrapApp(
+const plan = bootstrapApp(
   {
     protocol: window.location.protocol,
     host: window.location.host,
@@ -66,6 +69,15 @@ bootstrapApp(
 // the address becomes the app's own directory, because the assets are relative to it (spec 9.6).
 if (appRouter.location.unknown) {
   appRouter.navigate("", {}, { replace: true });
+}
+
+// The `#attention=<id>` / `#inbox=1` deep link (spec 9.6 step 3): bootstrap only Parsed it —
+// without this navigation the redirect never applied and the link just opened the home page
+// (review finding). `item` rides in the query; the inbox highlights and scrolls to the card.
+if (plan.deepLink.redirect) {
+  appRouter.navigate(plan.deepLink.redirect.route, plan.deepLink.redirect.params, {
+    replace: true,
+  });
 }
 
 createRoot(rootElement).render(

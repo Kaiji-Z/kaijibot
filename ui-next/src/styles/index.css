@@ -2326,6 +2326,12 @@ kbd {
   box-shadow: var(--shadow-card);
 }
 
+/* The ?item= deep link's target (spec 9.6 step 3): one accent ring marks the card. */
+.attention-card.is-highlighted {
+  outline: 2px solid var(--kind);
+  outline-offset: 2px;
+}
+
 .attention-card[data-kind="approval.exec"],
 .attention-card[data-kind="approval.plugin"] {
   --kind: var(--warn-text);
