@@ -57,6 +57,7 @@ write_config() {
     "auth": { "mode": "token", "token": "$TOKEN" },
     "controlUi": {
       "enabled": true,
+      "root": "$REPO/dist/control-ui-next",
       "allowedOrigins": [
         "http://127.0.0.1:$GATEWAY_PORT",
         "http://127.0.0.1:$FORWARDER_PORT",
@@ -272,6 +273,10 @@ case "$cmd" in
     write_config
     write_forwarder
     write_client
+    if [ ! -f "$REPO/dist/control-ui-next/index.html" ]; then
+      echo "SMOKE_UP_FAILED: $REPO/dist/control-ui-next/index.html is missing - build the new Control UI first (corepack pnpm build)"
+      exit 1
+    fi
     touch "$SCRATCH/marker"
     cd "$REPO" || exit 99
     isolated_env

@@ -76,6 +76,10 @@ GitHub Actions 在 `android/**` 或 `scripts/launcher-bundles.sh` 推送到 main
 
 ## 冒烟测试
 
-`scripts/launcher-smoke.sh`（Git Bash，需要 WSL 和 Android SDK）：有模拟器在运行就用那台，没有就自己启动一台（默认取第一台手机或平板镜像，跳过电视和手表镜像；用 `LAUNCHER_SMOKE_AVD` 可以指定别的；主机空闲内存不到 2500 MB 时不启动模拟器，`LAUNCHER_SMOKE_MIN_FREE_MB=0` 可以跳过这道检查），自己启动的那台在结束时关掉。镜像里不该装着 Termux / Tailscale，上一轮留下的会被卸载。脚本从当前代码构建 APK 并跑单元测试，在 WSL 里起一个一次性的隔离网关（18799 / 18798，空状态目录，不碰 `~/.kaijibot` 和 18789 / 18995），在模拟器上把上面八条用户路径各走一遍，最后输出每项的 `PASS` / `FAIL` 和 `real-home-new-files=<n>`。
+`scripts/launcher-smoke.sh`（Git Bash，需要 WSL 和 Android SDK）：有模拟器在运行就用那台，没有就自己启动一台（默认取第一台手机或平板镜像，跳过电视和手表镜像；用 `LAUNCHER_SMOKE_AVD` 可以指定别的；主机空闲内存不到 2500 MB 时不启动模拟器，`LAUNCHER_SMOKE_MIN_FREE_MB=0` 可以跳过这道检查），自己启动的那台在结束时关掉。镜像里不该装着 Termux / Tailscale，上一轮留下的会被卸载。脚本从当前代码构建 APK 并跑单元测试，在 WSL 里起一个一次性的隔离网关（18799 / 18798，空状态目录，不碰 `~/.kaijibot` 和 18789 / 18995；`gateway.controlUi.root` 指到新 UI 的构建产物 `dist/control-ui-next`，缺了先 `corepack pnpm build`），在模拟器上把十一条用户路径各走一遍，最后输出每项的 `PASS` / `FAIL` 和 `real-home-new-files=<n>`。
+
+测试语言固定为 zh-CN（spec §11）：脚本在每次 `pm clear` 之后用 `adb shell cmd locale set-app-locales com.kaiji.launcher --locales zh-CN` 把应用语言钉住，页面 i18n 跟随应用语言，断言里的「空闲 / 在干活 / 给 … 说句话…」都是 zh-CN 文案。
+
+十一条路径：P1 首屏；P2 本机引导；P3 扫码配对；P4 重开已配对网关；P5 前台不通知；P6 通知与深链；P7 重连补送；P8 安装提示；P9 已配对网关的首页（地址栏没有 `token=`，屏幕上有 bot 名字和状态词）；P10 带 `session=<key>` 的深链（落到 bot 页，地址里有 `bot` 和 `session=`，输入框占位可见）；P11 后台注入一条消息、点开通知（深链落到该会话，通知撤掉）。
 
 模拟器经 `adb reverse` 的连接空闲约 11 秒就会被重置，而模拟器的宿主机别名又不是安全上下文（页面建不出设备身份），所以脚本在模拟器自己的回环地址上起一个小转发器（`scripts/launcher-smoke-relay.sh`）。WSL 侧的子命令在 `scripts/launcher-smoke-wsl.sh`。

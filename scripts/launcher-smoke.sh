@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Smoke test for the Android launcher, run in Git Bash ON WINDOWS (needs the Android SDK, a JDK 17
 # and WSL). It builds the debug APK from this tree with its JVM unit tests, brings up an isolated
-# throwaway gateway in WSL, and walks the eight smoke steps P1–P8 on an emulator.
+# throwaway gateway in WSL (serving the NEW Control UI, dist/control-ui-next), and walks the
+# eleven smoke steps P1–P11 on an emulator.
 #
-#   bash scripts/launcher-smoke.sh              build the APK, then run P1–P8
-#   bash scripts/launcher-smoke.sh --no-build   run P1–P8 with the APK already in the scratch dir
+#   bash scripts/launcher-smoke.sh              build the APK, then run P1–P11
+#   bash scripts/launcher-smoke.sh --no-build   run P1–P11 with the APK already in the scratch dir
+#
+# Test language (spec §11): the app's locale is pinned to zh-CN before every step block
+# (`adb shell cmd locale set-app-locales`), so the page's i18n and every text assertion are
+# zh-CN regardless of the image's system language. P9 asserts 空闲/在干活 and the bot's name,
+# P10 the composer's 给 … 说句话… placeholder.
 #
 # Environment:
 #   ANDROID_SDK_ROOT / ANDROID_HOME   SDK location (default %LOCALAPPDATA%\Android\Sdk)
@@ -19,7 +25,7 @@
 # starts is stopped at the end.
 #
 # Output: one `PASS <id> <name> [taps=<n>]` or `FAIL <id> <name> <reason>` line per step and a final
-# `real-home-new-files=<n>`. Exit status 0 only when all eight pass and n is 0. Nothing here touches
+# `real-home-new-files=<n>`. Exit status 0 only when all eleven pass and n is 0. Nothing here touches
 # the production gateway, the real ~/.kaijibot, or ports 18789 / 18995: the isolated gateway listens
 # on 18799, the forwarder that looks like a remote gateway on 18798, and both are stopped at the end.
 #
@@ -207,15 +213,18 @@ tapnotif() {
   TAPS=$((TAPS + 1))
 }
 
-# page <js expression>: evaluate in the Control UI page through DevTools (debuggable builds only);
-# prints `RESULT <JSON string>`.
+# page <js expression> [url prefix]: evaluate in the Control UI page through DevTools (debuggable
+# builds only); prints one `RESULT <JSON string>` line per matching page (a notification deep
+# link can stack a second GatewayActivity on top of the previous one). The prefix narrows the
+# pages (the remote forwarder by default, the local one for P10); callers assert over every
+# line, so the DevTools listing order does not matter.
 page() {
-  local pid
+  local pid prefix="${2:-$FORWARDER_URL}"
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
   [ -n "$pid" ] || { echo "NO_PAGE_TARGET"; return 1; }
   adb forward --remove tcp:9222 >/dev/null 2>&1
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null
-  node "$WORK/devtools-eval.mjs" "$1" "$FORWARDER_URL" 2>&1 | tail -1
+  node "$WORK/devtools-eval.mjs" "$1" "$prefix" 2>&1 | grep "^RESULT" || true
 }
 
 route() {
@@ -322,25 +331,37 @@ if (targets.length === 0) {
   console.log("RESULT NO_PAGE_TARGET");
   process.exit(2);
 }
-const socket = new WebSocket(targets[0].webSocketDebuggerUrl);
-const timer = setTimeout(() => {
-  console.log("RESULT TIMEOUT");
-  process.exit(3);
-}, 15000);
-socket.on("open", () => {
-  socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
-});
-socket.on("message", (data) => {
-  const frame = JSON.parse(String(data));
-  if (frame.id !== 1) return;
-  console.log(`RESULT ${JSON.stringify(frame.result?.result?.value ?? null)}`);
-  clearTimeout(timer);
-  socket.close();
-});
-socket.on("error", (error) => {
-  console.log(`RESULT ERROR ${error.message}`);
-  process.exit(1);
-});
+// A notification deep link starts a second GatewayActivity on top of the previous one, so more
+// than one page may match the prefix; evaluate on every one of them and print a RESULT line per
+// target. The caller asserts over all lines, so the listing order does not matter.
+let answered = 0;
+for (const target of targets) {
+  const value = await new Promise((resolve) => {
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    const finish = (result) => {
+      clearTimeout(timer);
+      socket.close();
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(undefined), 15000);
+    socket.on("open", () => {
+      socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
+    });
+    socket.on("message", (data) => {
+      const frame = JSON.parse(String(data));
+      if (frame.id !== 1) return;
+      finish(frame.result?.result?.value ?? null);
+    });
+    socket.on("error", () => finish(undefined));
+  });
+  if (value === undefined) continue;
+  answered += 1;
+  console.log(`RESULT ${JSON.stringify(value)}`);
+}
+if (answered === 0) {
+  console.log("RESULT NO_ANSWER");
+  process.exit(2);
+}
 JS
 
 if ! adb get-state >/dev/null 2>&1 || [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
@@ -378,6 +399,8 @@ adb install -r -t "$(cygpath -w "$APK")" 2>&1 | tail -1
 adb shell pm clear "$PKG" | tr -d '\r'
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+# The page's i18n follows the app's locale; pin it so the zh-CN assertions hold on any image.
+adb shell cmd locale set-app-locales "$PKG" --user 0 --locales zh-CN 2>/dev/null | tr -d '\r' | sed 's/^/  /' || true
 for key in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$key" 0
 done
@@ -600,9 +623,92 @@ installer_in_front || { echo "  focus: $(focus)"; rc=1; }
 adb shell input keyevent KEYCODE_BACK
 record P8 "install prompts" "$rc"
 
+# ---------------------------------------------------------------- P9 the paired gateway's home
+
+echo "=== P9 the paired gateway's home ==="
+rc=0
+# P8 cleared the app: pair again through the QR route, as in P3.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+adb shell cmd locale set-app-locales "$PKG" --user 0 --locales zh-CN > /dev/null 2>&1 || true
+setup_code=$(wsl qr | sed -n 's/^SETUP_CODE=//p')
+if [ -z "$setup_code" ]; then
+  echo "  no setup code: $(wsl qr | tr '\n' ' ')"
+  record P9 "paired home" 1 "no setup code"
+else
+  adb logcat -c
+  route remote --es setupCode "$setup_code" --ez skipTailscaleCheck true > /dev/null
+  waitfor "PAIR_WAIT requestId=" 30 || rc=1
+  request_id=$(lines | grep -m1 "PAIR_WAIT requestId=" | sed -E 's/.*requestId=//' | tr -d '\r')
+  [ -n "$request_id" ] || rc=1
+  echo "  approval: $(wsl approve "$request_id" | tr '\n' ' ')"
+  waitfor "PAIR_OK" 40 || rc=1
+  waitfor "WEB_LOAD url=$FORWARDER_URL/" 30 || rc=1
+  sleep 8
+  focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+  # The new UI takes the token out of the address at boot (spec 9.6 step 1).
+  href=$(page 'location.href' | sed -n 's/^RESULT //p')
+  echo "  page href: $href"
+  printf '%s' "$href" | grep -q "token=" && { echo "  the address bar still carries the token"; rc=1; }
+  # The home cards: the bot's name and its status word (zh-CN, spec §11).
+  hastext "main" 8 || { echo "  the bot's name is not on screen: $(screen_texts)"; rc=1; }
+  hastext "空闲" 5 || hastext "在干活" 5 || { echo "  no status word on screen: $(screen_texts)"; rc=1; }
+  record P9 "paired home" "$rc"
+fi
+
+# ---------------------------------------------------------------- P10 session deep link
+
+echo "=== P10 session deep link ==="
+rc=0
+adb logcat -c
+injected=$(wsl inject p10)
+echo "$injected" | sed 's/^/  /'
+p10_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
+# The gateway debug route is the launcher's own deep-link path (OPEN_DEEPLINK → pageFor with
+# session=); the local profile needs no paired device.
+route gateway --es localUrl "$GATEWAY_URL" --es sessionKey "$p10_session" > /dev/null
+waitfor "OPEN_DEEPLINK profile=local session=$p10_session" 20 || rc=1
+waitfor "WEB_LOAD url=$GATEWAY_URL/" 30 || rc=1
+sleep 8
+focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+href=$(page 'location.href' "$GATEWAY_URL" | sed -n 's/^RESULT //p')
+echo "  page href: $href"
+printf '%s' "$href" | grep -qi "bot" || { echo "  the deep link did not open the bot page"; rc=1; }
+encoded=$(printf '%s' "$p10_session" | sed 's/:/%3A/g')
+printf '%s' "$href" | grep -qF "session=$encoded" || { echo "  the address does not carry the session"; rc=1; }
+hastext "说句话" 10 || { echo "  the composer placeholder is not on screen: $(screen_texts)"; rc=1; }
+record P10 "session deep link" "$rc"
+
+# ---------------------------------------------------------------- P11 background message notification
+
+echo "=== P11 background message notification ==="
+rc=0
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+focus | grep -q "com.kaiji.launcher" && { echo "  the app still has focus after HOME: $(focus)"; rc=1; }
+adb logcat -c
+injected=$(wsl inject p11)
+echo "$injected" | sed 's/^/  /'
+p11_text=$(printf '%s\n' "$injected" | sed -n 's/^TEXT=//p')
+p11_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
+waitfor "NOTIFY session=$p11_session" 20 || rc=1
+[ "$(notifcount "$p11_text")" = "1" ] || { echo "  notification count: $(notifcount "$p11_text") (expected 1)"; rc=1; }
+tapnotif "$p11_text" || rc=1
+# The service follows the most recently opened gateway: after P10 that is the local one,
+# so the deep link may land on 18799 instead of 18798 - assert on the shared prefix.
+waitfor "WEB_LOAD url=http://127.0.0.1:1879" 30 || rc=1
+sleep 8
+focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+href=$(page 'location.href' "http://127.0.0.1:1879" | sed -n 's/^RESULT //p')
+echo "  page href: $href"
+p11_encoded=$(printf '%s' "$p11_session" | sed 's/:/%3A/g')
+printf '%s' "$href" | grep -qF "session=$p11_encoded" || { echo "  the deep link did not land in the notified conversation"; rc=1; }
+[ "$(notifcount "$p11_text")" = "0" ] || { echo "  the notification was not cancelled: $(notifcount "$p11_text")"; rc=1; }
+record P11 "background message notification" "$rc"
+
 # ---------------------------------------------------------------- verdict
 
 home=$(wsl homecheck | sed -n 's/^real-home-new-files=//p')
 echo "real-home-new-files=${home:-unknown}"
-if [ "$PASSED" = "8" ] && [ "$home" = "0" ]; then exit 0; fi
+if [ "$PASSED" = "11" ] && [ "$home" = "0" ]; then exit 0; fi
 exit 1
