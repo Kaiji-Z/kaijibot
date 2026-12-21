@@ -79,6 +79,34 @@ describe("ask_user tool", () => {
     expect(JSON.stringify(result.content)).toContain("The user did not answer within 1 minutes");
   });
 
+  it("a poll outlives the gateway's wait, and a poll-level timeout loops instead of failing", async () => {
+    let waits = 0;
+    callMock.mockImplementation((method: string) => {
+      if (method === "question.ask") {
+        // The default half hour: six polls of the 5-minute cap.
+        return Promise.resolve({ id: "question:test-5", expiresAtMs: Date.now() + 30 * 60_000 });
+      }
+      if (method === "question.wait") {
+        waits += 1;
+        // The gateway's own waiter gives up first (status "timeout"); the next poll ends the run.
+        return Promise.resolve(waits === 1 ? { status: "timeout" } : { status: "cancelled" });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    const tool = createAskUserTool();
+    const result = await tool.execute("t1", { question: "Anyone?" }, undefined, () => {});
+    expect(waits).toBe(2);
+    expect(JSON.stringify(result.content)).toContain("cancelled");
+    const wait = callMock.mock.calls.find((call) => call[0] === "question.wait");
+    const opts = wait?.[1] as { timeoutMs: number };
+    const params = wait?.[2] as { id: string; timeoutMs: number };
+    expect(params.id).toBe("question:test-5");
+    // The server-side wait is the poll cap; the transport gets a margin on top of it.
+    expect(params.timeoutMs).toBeLessThanOrEqual(300_000);
+    expect(params.timeoutMs).toBeGreaterThan(299_000);
+    expect(opts.timeoutMs).toBe(params.timeoutMs + 5_000);
+  });
+
   it("an aborted run rejects the tool and cancels the question", async () => {
     const controller = new AbortController();
     callMock.mockImplementation((method: string) => {

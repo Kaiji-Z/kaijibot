@@ -32,6 +32,13 @@ export const AskUserSchema = Type.Object({
 });
 
 const WAIT_POLL_TIMEOUT_MS = 300_000;
+/**
+ * The transport outlives the gateway's own wait on purpose: `callGateway` arms its timer
+ * before the socket connects, so an equal server-side deadline always lost the race and every
+ * question longer than one poll ended with a raw transport timeout at the 5-minute mark
+ * (found in review; the live tests had only used a one-minute question).
+ */
+const WAIT_POLL_MARGIN_MS = 5_000;
 
 export function createAskUserTool(deps?: { sessionKey?: string; agentId?: string }): AnyAgentTool {
   return {
@@ -94,10 +101,11 @@ export function createAskUserTool(deps?: { sessionKey?: string; agentId?: string
         if (remainingMs <= 0) {
           break;
         }
+        const pollMs = Math.min(WAIT_POLL_TIMEOUT_MS, remainingMs);
         const waitPromise = callGatewayTool<{ status: string; answer?: string }>(
           "question.wait",
-          { timeoutMs: Math.min(WAIT_POLL_TIMEOUT_MS, remainingMs + 1_000) },
-          { id, timeoutMs: Math.min(WAIT_POLL_TIMEOUT_MS, remainingMs + 1_000) },
+          { timeoutMs: pollMs + WAIT_POLL_MARGIN_MS },
+          { id, timeoutMs: pollMs },
         );
         let outcome: { status: string; answer?: string };
         try {
