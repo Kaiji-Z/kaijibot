@@ -294,7 +294,13 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
   };
 
   for (const row of rowsByTime) {
-    const role = row.role === "user" ? "user" : "assistant";
+    // Only a user's words and a bot's reply are messages. A tool's result row (the raw JSON of
+    // what a tool returned) is not something the bot said — it used to render as bot speech
+    // whenever a session with tool calls was reopened.
+    if (row.role !== "user" && row.role !== "assistant") {
+      continue;
+    }
+    const role = row.role;
     const at = row.timestamp ?? 0;
     const rawText = textOfContent(row.content);
     const text = stripGatewayEnvelope(rawText);
@@ -483,7 +489,12 @@ export function mergeRoomHistories(sources: RoomSource[]): RoomMessageEntry[] {
   const entries: RoomMessageEntry[] = [];
   for (const source of sources) {
     for (const row of collapseAssistantRows(source.rows)) {
-      const role = row.role === "user" ? "user" : "assistant";
+      // Only a user's words and a bot's reply are messages. A tool's result row (the raw JSON
+      // of what a tool returned) is not something the bot said — it used to render as speech.
+      if (row.role !== "user" && row.role !== "assistant") {
+        continue;
+      }
+      const role = row.role;
       const rawText = textOfContent(row.content);
       const text =
         role === "user"

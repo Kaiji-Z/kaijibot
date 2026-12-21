@@ -238,8 +238,8 @@ describe("roomTimelineOf", () => {
   });
 });
 
-describe("mergeRoomHistories hides gateway-written turns", () => {
-  it("a subagent brief or the silence token in a member's session never reaches the room", () => {
+describe("mergeRoomHistories hides gateway-written turns and tool results", () => {
+  it("a subagent brief, the silence token or a tool's result in a member's session never reaches the room", () => {
     const merged = mergeRoomHistories([
       source("main", [
         row({ messageId: "u1", timestamp: 100, content: "大家好" }),
@@ -255,6 +255,14 @@ describe("mergeRoomHistories hides gateway-written turns", () => {
           content: "NO_REPLY",
         }),
         row({ role: "assistant", messageId: "a1", timestamp: 400, content: "收到" }),
+        // A tool's result row is the raw JSON of what the tool returned, not bot speech
+        // (seen live 2026-12-21: `{"requester":"main",…}` rendered as something main said).
+        row({
+          role: "toolResult",
+          messageId: "t1",
+          timestamp: 450,
+          content: [{ type: "text", text: '{"status":"accepted"}' }],
+        }),
       ]),
     ]);
     expect(merged.map((entry) => [entry.role, entry.text])).toEqual([

@@ -145,7 +145,7 @@ describe("buildTimeline", () => {
     expect(blockAt(entries, 1).final).toBeNull();
   });
 
-  it("turns the gateway wrote for the model never render; the user's own words stay", () => {
+  it("turns the gateway wrote for the model, and tools' results, never render; the user's own words stay", () => {
     const entries = buildTimeline({
       rows: [
         row({ timestamp: 100, messageId: "u1" }),
@@ -163,6 +163,13 @@ describe("buildTimeline", () => {
         }),
         row({ timestamp: 350, messageId: "ctx3", content: "[Evolution Signal] 刚完成的任务" }),
         assistant("NO_REPLY", 400, "a0"),
+        // A tool's result row is not something the bot said (it rendered as bot speech).
+        row({
+          role: "toolResult",
+          timestamp: 410,
+          messageId: "t1",
+          content: [{ type: "text", text: '{"requester":"main","allowAny":false}' }],
+        }),
         row({ timestamp: 500, messageId: "u2", content: "再来一次" }),
       ],
       runs: [],

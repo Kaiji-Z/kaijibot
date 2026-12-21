@@ -13,6 +13,7 @@ import {
 } from "../../domain/timeline.ts";
 import type { Room } from "../../domain/types.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
+import { toSanitizedMarkdownHtml } from "../../gateway/markdown.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
 import { fetchChatHistory } from "../../rpc/chat.ts";
@@ -257,7 +258,12 @@ function RoomBubble({
           </span>
         ) : null}
       </span>
-      <div className="bubble__markdown">{entry.text}</div>
+      {/* A reply is markdown like every other surface (the bot page uses the same renderer);
+          plain text used to show the asterisks and backticks raw. */}
+      <div
+        className="bubble__markdown"
+        dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(entry.text) }}
+      />
     </div>
   );
 }
