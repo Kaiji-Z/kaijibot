@@ -6,6 +6,8 @@ import { buildTimeline, stripGatewayEnvelope } from "../../../domain/timeline.ts
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { Timeline } from "./Timeline.tsx";
 
 // Spec 5.6: bubbles render markdown safely (raw HTML in a reply is escaped, not executed); the
@@ -178,6 +180,52 @@ describe("Timeline", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Load earlier" })).toBeNull();
+  });
+
+  it("a persisted save ahead of the stream shows once, in the live bubble", async () => {
+    // Live 2026-12-21: the gateway's save of the streaming message (the longer row) rendered
+    // beside the shorter live bubble for about a second. The bubble takes the row's text; the
+    // row comes back as the reply once the stream is over — one copy either way.
+    const running: TimelineEntry = {
+      kind: "activity",
+      runId: "r1",
+      run: {
+        runId: "r1",
+        sessionKey: "agent:main:main",
+        startedAt: 2,
+        state: "running",
+        steps: [],
+        children: [],
+      },
+      final: null,
+    };
+    const entries: TimelineEntry[] = [
+      entry("user", "hi"),
+      running,
+      entry("assistant", "pong… and done", { at: 3 }),
+    ];
+    // The block reads the bots store (the spawn step's target avatar), like RunActivity's tests.
+    const stores = createAppStores();
+    stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    render(
+      <StoresProvider value={stores}>
+        <Timeline entries={entries} sessionKey="agent:main:main" {...base} />
+      </StoresProvider>,
+    );
+    act(() => {
+      gatewayEventBus.emit(chatFrame("delta", "pong…") as never);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("streaming-bubble").textContent?.trim()).toBe("pong… and done");
+    });
+    expect(screen.queryByTestId("assistant-bubble")).toBeNull();
+    act(() => {
+      gatewayEventBus.emit(chatFrame("final", "pong… and done") as never);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("streaming-bubble")).toBeNull();
+    });
+    expect(screen.getByTestId("assistant-bubble").textContent?.trim()).toBe("pong… and done");
   });
 
   it("a pending reply shows that it is thinking and yields to the first text or to the empty text", () => {

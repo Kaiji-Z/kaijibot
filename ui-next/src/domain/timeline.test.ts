@@ -4,10 +4,13 @@ import {
   buildTimeline,
   collapseAssistantRows,
   hideStreamSnapshots,
+  isGatewayNoteText,
   isInjectedFailureRow,
   isInternalContextText,
+  isSyntheticTurn,
   mergeMessageRow,
   textOfContent,
+  viewWhileStreaming,
 } from "./timeline.ts";
 import type { RunView } from "./types.ts";
 
@@ -180,6 +183,58 @@ describe("buildTimeline", () => {
     expect(isInternalContextText("  [Subagent Context] x")).toBe(true);
     expect(isInternalContextText("[Subagent Context] is a phrase I typed")).toBe(true);
     expect(isInternalContextText("普通的一句话")).toBe(false);
+  });
+
+  it("the follow-up after an async command and a handoff's origin note are records, not conversation", () => {
+    // Live 2026-12-21, the operator's own history: three user bubbles reading 「An async command
+    // the user already approved has…」 (the gateway's prompt to the model, bash-tools.exec-
+    // approval-followup.ts) and an assistant bubble 「[handoff] 已转交给「writer」：…」 right
+    // under the reply it had handed over.
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1", content: "跑一个后台命令" }),
+        row({
+          timestamp: 200,
+          messageId: "ctx1",
+          content:
+            "An async command the user already approved has completed.\n\nExact completion details:\nexit 0",
+        }),
+        assistant("命令跑完了", 300, "a1"),
+        row({
+          timestamp: 400,
+          messageId: "ctx2",
+          content: "An async command did not run.\nDo not run the command again.",
+        }),
+        assistant("命令没有运行", 500, "a2"),
+        row({ timestamp: 600, messageId: "u2", content: "只回复：收到" }),
+        // Stored as `[label]\n\n<note>` (chat-transcript-inject.ts).
+        assistant("[handoff]\n\n已转交给「writer」：只回复：收到", 700, "a3"),
+        row({ timestamp: 800, messageId: "u3", content: "谢谢" }),
+        // What the bot itself writes is a reply, even when it reads like the note's body.
+        assistant("已转交给「writer」了，它说收到", 900, "a4"),
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? [e.role, e.text] : ""))).toEqual([
+      ["user", "跑一个后台命令"],
+      ["assistant", "命令跑完了"],
+      ["assistant", "命令没有运行"],
+      ["user", "只回复：收到"],
+      ["user", "谢谢"],
+      ["assistant", "已转交给「writer」了，它说收到"],
+    ]);
+    expect(isGatewayNoteText("[handoff]\n\n已转交给「writer」：x")).toBe(true);
+    expect(isGatewayNoteText('[handoff] Handed over to "writer": x')).toBe(true);
+    // The receiver side's marker line is a user turn with its own card, not a note.
+    expect(isGatewayNoteText('[Handoff] from bot "main" …')).toBe(false);
+    expect(isGatewayNoteText("已转交给「writer」：x")).toBe(false);
+    expect(isSyntheticTurn("assistant", " NO_REPLY ")).toBe(true);
+    expect(isSyntheticTurn("user", "[Evolution Signal] x")).toBe(true);
+    expect(isSyntheticTurn("user", "An async command did not run.")).toBe(true);
+    expect(isSyntheticTurn("assistant", "在的")).toBe(false);
+    expect(isSyntheticTurn("user", "在吗")).toBe(false);
+    expect(isSyntheticTurn("toolResult", "{}")).toBe(true);
   });
 
   it("the re-persisted user mirror is dropped with the run's block and reply in between", () => {
@@ -360,5 +415,40 @@ describe("hideStreamSnapshots", () => {
       "继续",
       "回声",
     ]);
+  });
+
+  it("a save that lands ahead of the throttled stream: the longest text wins and one copy shows", () => {
+    // Live 2026-12-21: the gateway's save of the streaming message (the longer row) rendered
+    // beside the shorter live bubble for about a second. The run's newest row IS that message —
+    // the bubble shows its text and the row waits until the stream is over.
+    const entries = [user("你好", 100), block("r1", 200), reply("回答正在生成，这是", 300)];
+    const ahead = viewWhileStreaming(entries, "r1", "回答正在");
+    expect(ahead.entries.map((e) => e.kind)).toEqual(["message", "activity"]);
+    expect(ahead.streamText).toBe("回答正在生成，这是");
+    // Caught up: the stream stands for the row again, with its own text.
+    const caughtUp = viewWhileStreaming(entries, "r1", "回答正在生成，这是完整的回答");
+    expect(caughtUp.entries).toHaveLength(2);
+    expect(caughtUp.streamText).toBe("回答正在生成，这是完整的回答");
+    // A row of the run's EARLIER message (written before a tool call) is not a save of the
+    // stream, however the stream starts; only the newest row is read as one.
+    const earlier = [
+      user("你好", 100),
+      block("r1", 200),
+      reply("我先查一下", 300),
+      reply("查到了", 350),
+    ];
+    const kept = viewWhileStreaming(earlier, "r1", "查");
+    expect(kept.entries.map((e) => (e.kind === "message" ? e.text : e.kind))).toEqual([
+      "你好",
+      "activity",
+      "我先查一下",
+    ]);
+    expect(kept.streamText).toBe("查到了");
+    // The newest row reading as another message is never taken for the stream.
+    const other = [user("你好", 100), block("r1", 200), reply("回答在别处", 300)];
+    expect(viewWhileStreaming(other, "r1", "回答正在")).toEqual({
+      entries: other,
+      streamText: "回答正在",
+    });
   });
 });

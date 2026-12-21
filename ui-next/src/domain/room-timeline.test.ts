@@ -271,4 +271,29 @@ describe("mergeRoomHistories hides gateway-written turns and tool results", () =
     ]);
     expect(merged[0]?.sessionKey).toBe("agent:main:room");
   });
+
+  it("the follow-up after an async command and a handoff's origin note stay out of the room too", () => {
+    const merged = mergeRoomHistories([
+      source("main", [
+        row({ messageId: "u1", timestamp: 100, content: brief("开始") }),
+        row({
+          messageId: "ctx",
+          timestamp: 200,
+          content:
+            "[Mon 2026-12-21 13:30 GMT+8] An async command the user already approved has completed.\n\nExact completion details:\nexit 0",
+        }),
+        row({ role: "assistant", messageId: "a1", timestamp: 300, content: "跑完了" }),
+        row({
+          role: "assistant",
+          messageId: "a2",
+          timestamp: 400,
+          content: "[handoff]\n\n已转交给「writer」：跑完了",
+        }),
+      ]),
+    ]);
+    expect(merged.map((entry) => [entry.role, entry.text])).toEqual([
+      ["user", "开始"],
+      ["assistant", "跑完了"],
+    ]);
+  });
 });

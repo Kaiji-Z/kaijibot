@@ -1,6 +1,6 @@
 import { ArrowDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { hideStreamSnapshots, type TimelineEntry } from "../../../domain/timeline.ts";
+import { type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
@@ -132,10 +132,15 @@ export function Timeline({
     };
   }, [sessionKey]);
 
-  const visible = useMemo(
-    () => hideStreamSnapshots(entries, streamRunId, streamText),
+  // The live bubble shows the longest text known for the message on screen: the stream, or the
+  // run's newest persisted save when that lands ahead of the throttled stream (the save's row
+  // steps aside for the bubble either way — one copy of a reply, never two).
+  const view = useMemo(
+    () => viewWhileStreaming(entries, streamRunId, streamText),
     [entries, streamRunId, streamText],
   );
+  const visible = view.entries;
+  const liveText = view.streamText;
 
   // Follow the bottom unless the USER scrolled away. A scroll event alone is not the user: when
   // a run starts, the step bar and the composer's mode row appear and shrink the viewport, which
@@ -174,7 +179,7 @@ export function Timeline({
       // Instant, never smooth: a smooth scroll per frame would lag behind the streaming text.
       viewport.scrollTop = viewport.scrollHeight;
     }
-  }, [sessionKey, entries, streamText, pending]);
+  }, [sessionKey, entries, liveText, pending]);
 
   // The viewport itself changes size (the step bar, the mode row, the phone keyboard): a
   // resize fires no scroll event, so stay pinned from here.
@@ -237,7 +242,7 @@ export function Timeline({
               </button>
             </div>
           ) : null}
-          {visible.length === 0 && !streamText && !pending ? (
+          {visible.length === 0 && !liveText && !pending ? (
             <p className="timeline__empty">{emptyText}</p>
           ) : null}
           {visible.map((entry, index) =>
@@ -263,18 +268,18 @@ export function Timeline({
               <RunActivity key={entry.runId} entry={entry} retry={retry} onRetry={onRetry} />
             ),
           )}
-          {streamText ? (
+          {liveText ? (
             <div
               className="bubble bubble--assistant bubble--streaming"
               data-testid="streaming-bubble"
             >
               <div
                 className="bubble__markdown"
-                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(streamText) }}
+                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(liveText) }}
               />
             </div>
           ) : null}
-          {pending && !streamText ? (
+          {pending && !liveText ? (
             <div
               className="timeline__typing"
               role="status"

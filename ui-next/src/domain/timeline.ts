@@ -54,13 +54,16 @@ export function isInjectedFailureRow(row: { provider?: string; content?: unknown
 }
 
 // Turns the gateway writes INTO the transcript for the model, not the user's words: the
-// subagent-completion brief, a subagent's own briefing, the evolution signal. They render
-// nowhere in the conversation (the run's block already says a subtask ran); the old UI had no
-// predicate for them either and they used to show as raw user bubbles.
+// subagent-completion brief, a subagent's own briefing, the evolution signal, the follow-up
+// prompt after an async command finished (or did not run). They render nowhere in the
+// conversation (the run's block already says what happened); the old UI had no predicate for
+// them either and they used to show as raw user bubbles.
 const INTERNAL_CONTEXT_MARKERS = [
   "<<<BEGIN_KAIJIBOT_INTERNAL_CONTEXT>>>",
   "[Subagent Context]",
   "[Evolution Signal]",
+  "An async command the user already approved has completed.",
+  "An async command did not run.",
 ] as const;
 
 export function isInternalContextText(text: string): boolean {
@@ -68,8 +71,34 @@ export function isInternalContextText(text: string): boolean {
   return INTERNAL_CONTEXT_MARKERS.some((marker) => head.startsWith(marker));
 }
 
+/**
+ * A labelled note the gateway appends as an assistant message — stored as `[label]\n\n<note>`
+ * (chat-transcript-inject.ts) — is a record, not something the bot said. The `handoff` label is
+ * the origin note left in the handing bot's own transcript (§8.5); the handoff strip shows that
+ * record, so the note is not a reply. Seen live 2026-12-21: it rendered as the bot saying
+ * 「[handoff] 已转交给「writer」：…」 under the reply it handed over. The receiver side's
+ * `[Handoff]` marker line is a user turn and keeps its card.
+ */
+const GATEWAY_NOTE_LABEL_RE = /^\[handoff\](?:\s|$)/;
+
+export function isGatewayNoteText(text: string): boolean {
+  return GATEWAY_NOTE_LABEL_RE.test(text.trimStart());
+}
+
 /** An assistant turn that is only the gateway's silence token (the old UI hides these, too). */
 const SILENT_REPLY_RE = /^\s*NO_REPLY\s*$/;
+
+/** A turn that is not a message between the user and the bot: context the gateway wrote for the
+ *  model (role user), the silence token or a labelled gateway note (role assistant). */
+export function isSyntheticTurn(role: string, text: string): boolean {
+  if (role === "user") {
+    return isInternalContextText(text);
+  }
+  if (role === "assistant") {
+    return SILENT_REPLY_RE.test(text) || isGatewayNoteText(text);
+  }
+  return true;
+}
 
 // ── A run's final text against its persisted mirror ──
 //
@@ -192,45 +221,84 @@ export type BuildTimelineInput = {
   finals: Record<string, FinalMessage>;
 };
 
+/** What the timeline shows while a run streams. */
+export interface StreamingView {
+  /** The entries that render; the run's own persisted saves of the streamed message are out. */
+  entries: TimelineEntry[];
+  /** The live bubble's text: the stream — or the run's newest persisted row when that save is
+   *  ahead of the throttled stream. The longest text wins, so a reply never shows twice. */
+  streamText: string;
+}
+
 /**
  * While a run streams, the gateway's intermediate saves of the streaming message arrive as
  * rows too. The live bubble stands for every one of them (a row that reads as the start of the
  * streamed text), so they are hidden here, where the streamed text is at hand — the store
  * never holds it (it buffers in the Timeline).
+ *
+ * The stream is throttled on its way to the client, so a save can land AHEAD of it (seen live
+ * 2026-12-21: a longer row beside a shorter live bubble for about a second). The run's newest
+ * row is then the better copy of the same message: the row steps aside and its text is what
+ * the bubble shows. A row that reads as another message (the reply written before a tool
+ * call) is not a save of the stream and stays.
  */
-export function hideStreamSnapshots(
+export function viewWhileStreaming(
   entries: TimelineEntry[],
   streamingRunId: string | null,
   streamingText: string,
-): TimelineEntry[] {
+): StreamingView {
   const stream = streamingRunId ? normalizeForCompare(streamingText) : "";
   if (!streamingRunId || !stream) {
-    return entries;
+    return { entries, streamText: streamingText };
   }
   const blockIndex = entries.findIndex(
     (entry) => entry.kind === "activity" && entry.runId === streamingRunId,
   );
   if (blockIndex < 0) {
-    return entries;
+    return { entries, streamText: streamingText };
   }
-  const block = entries[blockIndex];
-  if (block?.kind !== "activity") {
-    return entries;
-  }
-  const kept: TimelineEntry[] = entries.slice(0, blockIndex + 1);
+  // The run's rows run from its block to the next block or the user's next message.
+  const rows: Extract<TimelineEntry, { kind: "message" }>[] = [];
   for (let index = blockIndex + 1; index < entries.length; index += 1) {
     const entry = entries[index]!;
-    // The run's rows run from its block to the next block or the user's next message.
     if (entry.kind === "activity" || entry.role === "user") {
-      return kept.length === index ? entries : [...kept, ...entries.slice(index)];
+      break;
     }
-    const text = normalizeForCompare(entry.text);
-    if (text && stream.startsWith(text)) {
-      continue;
-    }
-    kept.push(entry);
+    rows.push(entry);
   }
-  return kept.length === entries.length ? entries : kept;
+  let liveText = streamingText;
+  const shown = rows.filter((entry, index) => {
+    const text = normalizeForCompare(entry.text);
+    if (!text) {
+      return true;
+    }
+    const newest = index === rows.length - 1;
+    if (newest && text.length > stream.length && text.startsWith(stream)) {
+      liveText = entry.text;
+      return false;
+    }
+    return !stream.startsWith(text);
+  });
+  if (shown.length === rows.length) {
+    return { entries, streamText: liveText };
+  }
+  return {
+    entries: [
+      ...entries.slice(0, blockIndex + 1),
+      ...shown,
+      ...entries.slice(blockIndex + 1 + rows.length),
+    ],
+    streamText: liveText,
+  };
+}
+
+/** `viewWhileStreaming`'s entries alone. */
+export function hideStreamSnapshots(
+  entries: TimelineEntry[],
+  streamingRunId: string | null,
+  streamingText: string,
+): TimelineEntry[] {
+  return viewWhileStreaming(entries, streamingRunId, streamingText).entries;
 }
 
 type ActivityEntry = Extract<TimelineEntry, { kind: "activity" }>;
@@ -249,13 +317,23 @@ function isRepeatedUserMirror(entries: TimelineEntry[], text: string): boolean {
   return false;
 }
 
+/** The rows that are conversation (see `isSyntheticTurn`): what both timelines are built of. */
+function conversationRows(rows: ChatMessageRow[]): ChatMessageRow[] {
+  return rows.filter(
+    (row) => !isSyntheticTurn(row.role ?? "", stripGatewayEnvelope(textOfContent(row.content))),
+  );
+}
+
 export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
   const entries: TimelineEntry[] = [];
   const runsByEndOrder = input.runs.toSorted((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
   const runIterator = runsByEndOrder[Symbol.iterator]();
   let nextRun = runIterator.next();
 
-  const rowsByTime = collapseAssistantRows(input.rows);
+  // Turns that are not conversation are out before anything else: they render nowhere, and
+  // they take no part in the snapshot collapse below (which drops a row when a later one
+  // starts with it).
+  const rowsByTime = collapseAssistantRows(conversationRows(input.rows));
   // The latest run whose final is known, with the block that carries it. Its rows — snapshots
   // of the final, then the mirror — are judged against that text whether or not the mirror is
   // already on screen. (A holder, not a `let`: blocks are pushed from a closure.)
@@ -294,9 +372,10 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
   };
 
   for (const row of rowsByTime) {
-    // Only a user's words and a bot's reply are messages. A tool's result row (the raw JSON of
-    // what a tool returned) is not something the bot said — it used to render as bot speech
-    // whenever a session with tool calls was reopened.
+    // Only a user's words and a bot's reply are messages (the rows of a tool's result and the
+    // turns the gateway wrote are already out — see `rowsByTime`). A tool's result row (the raw
+    // JSON of what a tool returned) is not something the bot said — it used to render as bot
+    // speech whenever a session with tool calls was reopened.
     if (row.role !== "user" && row.role !== "assistant") {
       continue;
     }
@@ -324,17 +403,11 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     // The user's next turn closes the run's window (their re-persisted mirror is not a turn).
     if (role === "user" && !userMirror) {
       open.final = null;
-      if (isInternalContextText(text)) {
-        continue;
-      }
     }
     if (userMirror) {
       continue;
     }
     if (role === "assistant") {
-      if (SILENT_REPLY_RE.test(text)) {
-        continue;
-      }
       const current = open.final;
       if (current) {
         if (isFinalMirror(text, current.text)) {
@@ -488,23 +561,21 @@ export function dedupeRoomBroadcasts(entries: RoomMessageEntry[]): RoomMessageEn
 export function mergeRoomHistories(sources: RoomSource[]): RoomMessageEntry[] {
   const entries: RoomMessageEntry[] = [];
   for (const source of sources) {
-    for (const row of collapseAssistantRows(source.rows)) {
-      // Only a user's words and a bot's reply are messages. A tool's result row (the raw JSON
-      // of what a tool returned) is not something the bot said — it used to render as speech.
+    for (const row of collapseAssistantRows(conversationRows(source.rows))) {
+      // Only a user's words and a bot's reply are messages (the rows of a tool's result and the
+      // gateway-written turns — a subagent brief, the follow-up after an async command, the
+      // silence token, a handoff's origin note — are already out; they used to render in the
+      // room as speech).
       if (row.role !== "user" && row.role !== "assistant") {
         continue;
       }
       const role = row.role;
       const rawText = textOfContent(row.content);
+      // The brief line is the gateway's routing note, not the user's words (§8.5).
       const text =
         role === "user"
           ? stripGatewayEnvelope(stripRoomBrief(rawText))
           : stripGatewayEnvelope(rawText);
-      // The brief line is the gateway's routing note, not the user's words (§8.5). Gateway-
-      // written turns (subagent briefs, the silence token) never show in a room either.
-      if (isInternalContextText(text) || (role === "assistant" && SILENT_REPLY_RE.test(text))) {
-        continue;
-      }
       entries.push({
         kind: "message",
         role,
