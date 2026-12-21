@@ -22,7 +22,9 @@ export function CoordinationTab({ botId }: { botId: string }) {
         run.botId === botId &&
         run.sessionKey &&
         !run.sessionKey.endsWith(":main") &&
-        !run.sessionKey.startsWith("room:"),
+        // Room sessions are `agent:<id>:dashboard:<uuid>` (sessions.create without a key),
+        // not `room:` — the dashboard prefix is what actually excludes them.
+        !run.sessionKey.includes(":dashboard:"),
     )
     .toSorted((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
     .slice(0, 4);

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { navigate } from "../../app/router.ts";
 import { Sheet } from "../../components/Sheet.tsx";
 import type { RunView, Room } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -203,6 +204,10 @@ export function MembersDrawer({
 }) {
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
+  // Removal is the drawer's one irreversible-feeling action (the gateway keeps the session,
+  // but the bot leaves the room at once): two taps, the second confirms (matches the step
+  // bar's stop pattern).
+  const [armedRemove, setArmedRemove] = useState<string | null>(null);
   const runningByBot = useMemo(() => {
     const map = new Map<string, boolean>();
     for (const run of runs) {
@@ -230,7 +235,15 @@ export function MembersDrawer({
       footer={
         <div className="room-coordination-card">
           <p>{t("room.coordinationCard")}</p>
-          <a href="system?section=coordination" data-testid="room-coordination-open">
+          <a
+            href="system?section=coordination"
+            data-testid="room-coordination-open"
+            onClick={(event) => {
+              // Intercepted so the SPA navigates instead of reloading the page.
+              event.preventDefault();
+              navigate("system", { section: "coordination" });
+            }}
+          >
             {t("room.coordinationOpen")} →
           </a>
           {error ? (
@@ -264,14 +277,38 @@ export function MembersDrawer({
               </button>
             )}
             {room.memberAgentIds.length > 2 ? (
-              <button
-                type="button"
-                className="btn btn--danger"
-                data-testid={`room-remove-${id}`}
-                onClick={() => patch({ removeAgentIds: [id] })}
-              >
-                {t("room.remove")}
-              </button>
+              armedRemove === id ? (
+                <span className="room-members__confirm">
+                  <button
+                    type="button"
+                    className="btn btn--danger"
+                    data-testid={`room-remove-confirm-${id}`}
+                    onClick={() => {
+                      setArmedRemove(null);
+                      patch({ removeAgentIds: [id] });
+                    }}
+                  >
+                    {t("room.removeConfirm", { name: nameOf(id) })}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    data-testid={`room-remove-cancel-${id}`}
+                    onClick={() => setArmedRemove(null)}
+                  >
+                    {t("action.cancel")}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  data-testid={`room-remove-${id}`}
+                  onClick={() => setArmedRemove(id)}
+                >
+                  {t("room.remove")}
+                </button>
+              )
             ) : null}
           </div>
         ))}

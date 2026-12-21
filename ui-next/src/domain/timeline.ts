@@ -285,19 +285,31 @@ export type RoomTimelineEntry =
 export function dedupeRoomBroadcasts(entries: RoomMessageEntry[]): RoomMessageEntry[] {
   const kept: RoomMessageEntry[] = [];
   for (const entry of entries) {
-    const previous = kept.at(-1);
-    if (
-      entry.role === "user" &&
-      previous &&
-      previous.role === "user" &&
-      previous.text === entry.text &&
-      previous.botId !== entry.botId &&
-      Math.abs(previous.at - entry.at) <= 2000
-    ) {
-      if (!previous.sentTo.includes(entry.botId ?? "")) {
-        previous.sentTo = [...previous.sentTo, entry.botId ?? ""].filter((id) => id);
+    if (entry.role === "user") {
+      // The copies of one broadcast can be separated by a bot's reply (independent session
+      // transcripts stamp independently), so scan back through the 2s window instead of
+      // comparing with the previous entry only.
+      let merged = false;
+      for (let index = kept.length - 1; index >= 0; index -= 1) {
+        const previous = kept[index]!;
+        if (entry.at - previous.at > 2000) {
+          break;
+        }
+        if (
+          previous.role === "user" &&
+          previous.text === entry.text &&
+          previous.botId !== entry.botId
+        ) {
+          if (!previous.sentTo.includes(entry.botId ?? "")) {
+            previous.sentTo = [...previous.sentTo, entry.botId ?? ""].filter((id) => id);
+          }
+          merged = true;
+          break;
+        }
       }
-      continue;
+      if (merged) {
+        continue;
+      }
     }
     kept.push({ ...entry, sentTo: entry.role === "user" ? [entry.botId ?? ""] : [] });
   }
@@ -344,13 +356,13 @@ export function relayFromAgentEvent(payload: AgentEventPayload): RoomRelayEntry 
     return null;
   }
   const args = asObject(data.args) ?? {};
-  const target =
-    typeof args.target === "string"
-      ? args.target
-      : typeof args.sessionKey === "string"
-        ? args.sessionKey
-        : "";
-  const toBotId = botIdOfSessionKey(target);
+  // The real tool takes sessionKey | label | agentId (sessions-send-tool.ts) — there is no
+  // `target` arg. A bare label cannot be mapped to a bot without the session registry, so a
+  // label-relay produces no A→B row (known limit).
+  const sessionKeyArg = typeof args.sessionKey === "string" ? args.sessionKey : "";
+  const toBotId =
+    botIdOfSessionKey(sessionKeyArg) ??
+    (typeof args.agentId === "string" && args.agentId ? args.agentId : null);
   const fromBotId = botIdOfSessionKey(payload.sessionKey ?? "");
   if (!toBotId || !fromBotId) {
     return null;

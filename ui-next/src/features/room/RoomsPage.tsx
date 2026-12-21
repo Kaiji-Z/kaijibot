@@ -55,6 +55,11 @@ function RoomList() {
               className="room-card"
               href={`room?id=${encodeURIComponent(room.id)}`}
               data-testid={`room-card-${room.id}`}
+              onClick={(event) => {
+                // Intercepted so the SPA navigates instead of reloading the page.
+                event.preventDefault();
+                navigate("room", { id: room.id });
+              }}
             >
               <span className="room-card__name">{room.name}</span>
               <span className="room-card__members">

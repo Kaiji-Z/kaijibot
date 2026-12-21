@@ -46,6 +46,15 @@ export function CoordinationSection() {
   }, [connected, connection.request]);
 
   const switches = snapshot ? coordinationSwitchesOf(snapshot) : null;
+  // The switch's write sends a whole list: a specific allowlist (writer 等) gets replaced in
+  // full, so the confirm names it (review finding — the old write silently destroyed it).
+  const pendingList =
+    pending === "spawn" ? (switches?.spawnList ?? []) : (switches?.sendList ?? []);
+  const replacesSpecificList =
+    pending !== null &&
+    pendingList.length > 0 &&
+    !pendingList.includes("*") &&
+    (pending === "spawn" || switches?.crossBotSend !== true);
 
   const apply = async (turnOn: boolean) => {
     if (!snapshot?.hash || !pending) {
@@ -164,6 +173,11 @@ export function CoordinationSection() {
           </>
         }
       >
+        {replacesSpecificList ? (
+          <p className="coordination-section__confirm-note" data-testid="coord-list-replaced">
+            {t("system.coordListReplaced", { list: pendingList.join("、") })}
+          </p>
+        ) : null}
         <p className="coordination-section__confirm-note">{t("system.coordConfirmNote")}</p>
       </Sheet>
     </div>

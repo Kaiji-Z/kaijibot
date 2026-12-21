@@ -96,6 +96,17 @@ describe("dedupeRoomBroadcasts (§7.5 four cases)", () => {
     // The third copy is writer again — already named, no duplicate entry in sentTo.
     expect(three[0]?.sentTo).toEqual(["main", "writer"]);
   });
+
+  it("5. a bot's reply between two copies does not break the dedup (scan the whole 2s window)", () => {
+    const merged = dedupeRoomBroadcasts([
+      entry("main", { at: 1000 }),
+      entry("writer", { role: "assistant", text: "main 的回答", at: 1050 }),
+      entry("writer", { at: 1100 }),
+    ]);
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.sentTo).toEqual(["main", "writer"]);
+    expect(merged[1]?.role).toBe("assistant");
+  });
 });
 
 describe("mergeRoomHistories", () => {
@@ -121,7 +132,9 @@ describe("relayFromAgentEvent", () => {
     data: {
       phase: "start",
       name: "sessions_send",
-      args: { target: "agent:writer:room", message: "帮我润色" },
+      // The real tool's args are sessionKey | label | agentId (sessions-send-tool.ts) — the
+      // fixtures used to pin a `target` arg the tool does not have.
+      args: { sessionKey: "agent:writer:room", message: "帮我润色" },
     },
     ...over,
   });
@@ -135,6 +148,19 @@ describe("relayFromAgentEvent", () => {
     });
   });
 
+  it("recognizes an agentId-relay; a bare label has no bot and produces no row", () => {
+    expect(
+      relayFromAgentEvent(
+        toolEvent({ data: { phase: "start", name: "sessions_send", args: { agentId: "writer" } } }),
+      ),
+    ).toEqual({ kind: "relay", fromBotId: "main", toBotId: "writer", at: 5000 });
+    expect(
+      relayFromAgentEvent(
+        toolEvent({ data: { phase: "start", name: "sessions_send", args: { label: "writer" } } }),
+      ),
+    ).toBeNull();
+  });
+
   it("ignores other tools, other phases and unmappable keys", () => {
     expect(relayFromAgentEvent(toolEvent({ data: { phase: "start", name: "read" } }))).toBeNull();
     expect(
@@ -142,7 +168,9 @@ describe("relayFromAgentEvent", () => {
     ).toBeNull();
     expect(
       relayFromAgentEvent(
-        toolEvent({ data: { phase: "start", name: "sessions_send", args: { target: "room:x" } } }),
+        toolEvent({
+          data: { phase: "start", name: "sessions_send", args: { sessionKey: "room:x" } },
+        }),
       ),
     ).toBeNull();
     expect(relayFromAgentEvent(toolEvent({ stream: "lifecycle" }))).toBeNull();

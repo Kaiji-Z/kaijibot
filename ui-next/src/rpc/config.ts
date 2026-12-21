@@ -37,10 +37,15 @@ export function patchConfig(
   return request("config.patch", { raw: JSON.stringify(params.raw), baseHash: params.baseHash });
 }
 
-/** Reads the two §7.7 switch states out of the snapshot's `resolved` config. */
+/** Reads the two §7.7 switch states out of the snapshot's `resolved` config. Any non-empty
+ *  `allowAgents` list means the capability is at least partially on (the gateway spawns to
+ *  every LISTED id, subagent-spawn.ts) — a `["writer"]` list must not display as off. */
 export function coordinationSwitchesOf(snapshot: ConfigSnapshot): {
   crossBotSpawn: boolean;
   crossBotSend: boolean;
+  /** The configured lists; the switch's write replaces a specific list (the confirm says so). */
+  spawnList: string[];
+  sendList: string[];
 } {
   const agents = asRecord(snapshot.resolved?.agents);
   const defaults = asRecord(agents.defaults);
@@ -48,9 +53,13 @@ export function coordinationSwitchesOf(snapshot: ConfigSnapshot): {
   const allowAgents = Array.isArray(subagents.allowAgents) ? subagents.allowAgents : [];
   const tools = asRecord(snapshot.resolved?.tools);
   const agentToAgent = asRecord(tools.agentToAgent);
+  const toList = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
   return {
-    crossBotSpawn: allowAgents.some((value) => String(value).trim() === "*"),
+    crossBotSpawn: allowAgents.length > 0,
     crossBotSend: agentToAgent.enabled === true,
+    spawnList: toList(subagents.allowAgents),
+    sendList: toList(agentToAgent.allow),
   };
 }
 

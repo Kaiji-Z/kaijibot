@@ -329,9 +329,15 @@ function BotCard({
         : "";
   return (
     <div className={`bot-card bot-card--${status.state}`} data-bot-id={bot.id}>
+      {/* The href is the fallback; the click intercepts it — a bare anchor would RELOAD the
+          whole SPA (new socket, initial sync, lost in-memory state) on every card tap. */}
       <a
         className="bot-card__main"
         href={`${appRouter.location.dir}bot?id=${encodeURIComponent(bot.id)}`}
+        onClick={(event) => {
+          event.preventDefault();
+          appRouter.navigate("bot", { id: bot.id });
+        }}
       >
         <span aria-hidden className="bot-card__avatar">
           {bot.emoji ?? bot.name.slice(0, 1).toUpperCase()}
@@ -390,7 +396,15 @@ export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
   const first = sortOpenAttention(open)[0];
   return (
     <div className="home-strip home-strip--needs-you">
-      <a className="home-strip__line" href={`${appRouter.location.dir}inbox`}>
+      <a
+        className="home-strip__line"
+        href={`${appRouter.location.dir}inbox`}
+        onClick={(event) => {
+          // Intercepted so the SPA navigates instead of reloading (same as the bot cards).
+          event.preventDefault();
+          appRouter.navigate("inbox");
+        }}
+      >
         <span className="home-strip__icon" aria-hidden>
           <Bell size={16} />
         </span>
@@ -422,6 +436,11 @@ export function RoomsStrip({ rooms }: { rooms: Array<{ id: string; name: string 
             key={room.id}
             className="room-chip"
             href={`${appRouter.location.dir}room?id=${encodeURIComponent(room.id)}`}
+            onClick={(event) => {
+              // Intercepted so the SPA navigates instead of reloading (same as the bot cards).
+              event.preventDefault();
+              appRouter.navigate("room", { id: room.id });
+            }}
           >
             {room.name}
           </a>

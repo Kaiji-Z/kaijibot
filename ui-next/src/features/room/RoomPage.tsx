@@ -18,7 +18,7 @@ import type { GatewayRequest } from "../../rpc/agents.ts";
 import { fetchChatHistory } from "../../rpc/chat.ts";
 import type { ChatMessageRow } from "../../rpc/chat.ts";
 import { sendRoomMessage } from "../../rpc/coordination.ts";
-import { subscribeSessionMessages } from "../../rpc/sessions.ts";
+import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { RunActivity } from "../bot/run/RunActivity.tsx";
 import { DissolveSheet, MembersDrawer, RenameSheet } from "./RoomDrawers.tsx";
@@ -412,7 +412,19 @@ function useRoomTimeline(
   const relaysRef = useRef<RoomRelayEntry[]>([]);
   relaysRef.current = relays;
 
-  const sessionKeys = useMemo(() => (room ? Object.values(room.sessionKeys) : []), [room]);
+  // The key set is cached by its hash: every coordination.changed replaces the rooms array
+  // with new objects, and without this both effects below would tear down and re-pull on an
+  // unrelated handoff completing elsewhere (review finding).
+  const keysCacheRef = useRef<{ hash: string; keys: string[] }>({ hash: "", keys: [] });
+  const sessionKeys = useMemo(() => {
+    const keys = room ? Object.values(room.sessionKeys) : [];
+    const hash = keys.join("|");
+    if (keysCacheRef.current.hash === hash) {
+      return keysCacheRef.current.keys;
+    }
+    keysCacheRef.current = { hash, keys };
+    return keys;
+  }, [room]);
   const keysHash = sessionKeys.join("|");
 
   useEffect(() => {
@@ -445,6 +457,9 @@ function useRoomTimeline(
     void subscribeSessionMessages(request, { sessionKeys }).catch(() => {});
     return () => {
       cancelled = true;
+      // The gateway keeps per-connection subscriptions until told otherwise; without this,
+      // every visited room stays subscribed for the whole connection (review finding).
+      void unsubscribeSessionMessages(request, { sessionKeys }).catch(() => {});
     };
   }, [keysHash, connected, request, sessionKeys]);
 
