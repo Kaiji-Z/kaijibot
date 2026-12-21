@@ -69,10 +69,21 @@ object LocalProbe {
         }
     }
 
-    private val sharedTokenPattern = Regex("""location\.hash="token=([^"]+)"""")
+    // Both injection shapes the gateway has printed (spec 9.6 merged the token into the
+    // existing hash params; published launchers still pair with gateways that assign the
+    // whole fragment):
+    //   location.hash="token=<tok>";
+    //   var h=new URLSearchParams(...);h.set("token","<tok>");location.hash=h.toString();
+    private val sharedTokenPattern = Regex("""location\.hash="token=([^"]+)"|h\.set\("token","([^"]+)"\)""")
+
+    /** The token in a served index page, or null. The value never goes into a log line. */
+    internal fun sharedTokenIn(html: String): String? {
+        val match = sharedTokenPattern.find(html) ?: return null
+        return (match.groupValues[1].ifEmpty { match.groupValues[2] }).trim().ifEmpty { null }
+    }
 
     /**
-     * The gateway prints `location.hash="token=<gateway.auth.token>"` into its Control UI index
+     * The gateway prints the shared `gateway.auth.token` into its Control UI index
      * page, but only for loopback clients — which this app is, for the on-phone gateway.
      * Blocking: call it off the main thread. The value never goes into a log line.
      */
@@ -85,7 +96,7 @@ object LocalProbe {
                 instanceFollowRedirects = false
             }
             val html = connection.inputStream.bufferedReader().use { it.readText() }
-            sharedTokenPattern.find(html)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
+            sharedTokenIn(html)
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
