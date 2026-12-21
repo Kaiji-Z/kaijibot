@@ -110,9 +110,14 @@ kbd {
   background: var(--accent-muted);
 }
 
-/* ── App shell (spec 5.2) ─────────────────────────────────────────────────── */
+/* ── App shell (spec §14) ─────────────────────────────────────────────────── */
 
+/* Columns in a row: the tab column (with the active tab's selector under the tabs from 960 px),
+   the work column, the details column from 1280 px — each present only where its layout has it
+   (app/AppShell.tsx), separated by resize strips. The widths are the user's, kept in storage. */
 .app-shell {
+  --pane-left: 280px;
+  --pane-right: 320px;
   display: flex;
   height: var(--app-height, 100dvh);
   overflow: hidden;
@@ -135,13 +140,16 @@ kbd {
   overflow: hidden;
 }
 
-/* The page header: a glass band that fades into the page instead of ending on a border. */
+/* The page header: a glass band that fades into the page instead of ending on a border. Its
+   leading element (the brand, a way back, the tab's title) holds the left edge; the connection
+   word and the buttons sit on the right. */
 .app-topbar {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
   min-height: 48px;
   padding: 0 16px;
@@ -193,6 +201,79 @@ kbd {
 }
 
 .app-topbar__settings-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The tab's title at the left of the header (medium and wide). */
+.app-topbar__title {
+  margin-right: auto;
+  color: var(--ink-strong);
+  font-size: var(--text-lead);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* A way back to the conversation list: a conversation opens as a page of its own on the phone
+   and the narrow layout. */
+.app-topbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-right: auto;
+  padding: 0 10px 0 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.app-topbar__back:hover {
+  color: var(--ink-strong);
+  background: var(--ink-wash);
+}
+
+.app-topbar__back-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The details column's switch (wide): shown pressed while the column stands open. */
+.app-topbar__rail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.app-topbar__rail:hover {
+  color: var(--ink-strong);
+  background: var(--ink-wash);
+}
+
+.app-topbar__rail[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+
+.app-topbar__rail-icon {
   width: 20px;
   height: 20px;
 }
@@ -255,34 +336,102 @@ kbd {
   background: color-mix(in oklab, var(--ink) 13%, transparent);
 }
 
-/* Left navigation (600 px and up): 80 px, icon plus a short label, on the rail surface. */
-.side-nav {
-  width: 80px;
+/* The left column: the tabs, and under them (from 960 px) the active tab's selector. On the
+   narrow layout (600–959) it is an icon rail. (The tabs are a <nav> of their own so that the
+   selector's links are not navigation items.) */
+.side-col {
+  width: var(--pane-left);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  min-height: 0;
   padding: 12px 0 max(env(safe-area-inset-bottom), 12px);
   background: var(--sidebar-bg);
   height: 100%;
 }
 
+.side-col--rail {
+  width: 72px;
+  align-items: center;
+}
+
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+
 .side-nav__brand {
-  padding: 8px 0 12px;
+  padding: 8px 16px 12px;
   color: var(--ink-strong);
   font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
+.side-col--rail .side-nav__brand {
+  padding: 8px 0 12px;
+}
+
 .side-nav__items {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1;
+  gap: 2px;
   width: 100%;
   padding: 0 8px;
+}
+
+.side-col--rail .side-nav__items {
+  gap: 4px;
+}
+
+/* The selector under the tabs scrolls on its own; the tabs stay put. */
+.side-nav__selector {
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The strip between two columns: drag it, or focus it and use ← →. Its handle shows on hover,
+   focus and while it is dragged. */
+.pane-resize {
+  position: relative;
+  flex: none;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.pane-resize::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.pane-resize:hover::after,
+.pane-resize:focus-visible::after,
+.pane-resize.is-dragging::after {
+  background: var(--line-strong);
+}
+
+/* The right column: what it says follows what the work column has open. Scrolls on its own. */
+.detail-rail {
+  flex: none;
+  width: var(--pane-right);
+  height: 100%;
+  min-height: 0;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--sidebar-bg);
 }
 
 /* Bottom tab bar (below 600 px): four tabs on the highest surface, lifted by a shadow. */
@@ -314,23 +463,36 @@ kbd {
 
 /* ── Navigation items ─────────────────────────────────────────────────────── */
 
+/* A tab in the left column: the icon beside its label, one row. */
 .nav-item {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 56px;
-  min-height: 56px;
-  padding: 8px 4px;
-  border-radius: 14px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
   color: var(--ink-faint);
   text-decoration: none;
   cursor: pointer;
   transition:
     color var(--dur-fast) var(--motion-quart),
     background-color var(--dur-fast) var(--motion-quart);
+}
+
+/* The icon rail (600–959) and the phone's tab bar keep the icon above a short label. */
+.side-col--rail .nav-item,
+.tab-bar .nav-item {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 56px;
+  padding: 8px 4px;
+  border-radius: 14px;
+}
+
+.side-col--rail .nav-item {
+  min-height: 56px;
 }
 
 .nav-item:hover {
@@ -359,6 +521,11 @@ kbd {
   line-height: 1.2;
 }
 
+.side-col:not(.side-col--rail) .nav-item__label {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
 .nav-item__badge {
   position: absolute;
   top: 4px;
@@ -375,8 +542,422 @@ kbd {
   text-align: center;
 }
 
+/* In a row the badge sits at the row's end, not over its corner. */
+.side-col:not(.side-col--rail) .nav-item__badge {
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
 .nav-item__badge[hidden] {
   display: none;
+}
+
+/* ── The 对话 tab's selector (spec §14.3): every bot and room one click away ── */
+
+.conv-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.conv-nav__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0 8px;
+}
+
+.conv-nav__title {
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.conv-nav__add {
+  width: 30px;
+  height: 30px;
+}
+
+/* “Needs you”, with its count: the one line above the lists while anything is open. */
+.conv-nav__needs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 6px 0 10px;
+  border-radius: 12px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.conv-nav__needs:hover {
+  background: color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.conv-nav__needs svg {
+  width: 16px;
+  height: 16px;
+}
+
+.conv-nav__needs b {
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-2);
+  color: #14100a;
+  font-size: var(--text-caption);
+  line-height: 20px;
+  text-align: center;
+}
+
+.conv-nav__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conv-nav__section-title {
+  padding: 10px 8px 4px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.conv-nav__empty {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.conv-nav__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.conv-nav__skeleton span {
+  height: 48px;
+  border-radius: 12px;
+  background: var(--ink-wash);
+  animation: placeholder-breathe 1.6s ease-in-out infinite;
+}
+
+/* One row: the link takes the row, a stop button (while the bot works) sits under it at the
+   right, an error line under that. */
+.conv-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: 12px;
+}
+
+.conv-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.conv-row__main:hover {
+  background: var(--ink-wash);
+}
+
+.conv-row.is-active .conv-row__main {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+.conv-row__avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font-size: var(--text-body);
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.conv-row__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A room's tile: the bot tile's size, in the accent — the names of both lists line up. */
+.conv-row__avatar--room {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.conv-row__avatar--room svg {
+  width: 16px;
+  height: 16px;
+}
+
+.conv-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.conv-row__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-strong);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.conv-row__name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-row__mark {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.conv-row__step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* The state: a dot in the state's color and its word (there is always a word, never a color
+   alone). */
+.conv-row__state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.conv-row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink-faint);
+}
+
+.conv-row__state[data-state="working"] {
+  color: var(--accent-text);
+}
+
+.conv-row__state[data-state="working"] .conv-row__dot {
+  background: var(--accent-text);
+  animation: soft-pulse 1.4s ease-in-out infinite;
+}
+
+.conv-row__state[data-state="waiting"] .conv-row__dot {
+  background: var(--accent-2);
+}
+
+.conv-row__state[data-state="error"] .conv-row__dot {
+  background: var(--danger-text);
+}
+
+.conv-row__stop {
+  flex: none;
+  min-height: 26px;
+  margin: 0 8px 6px 0;
+  padding: 0 9px;
+  border: none;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.conv-row__stop:hover,
+.conv-row__stop.is-armed {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  color: var(--danger-text);
+}
+
+.conv-row__stop:disabled {
+  opacity: 0.6;
+}
+
+.conv-row__error {
+  flex-basis: 100%;
+  margin: 0 8px 6px 50px;
+  color: var(--danger-text);
+  font-size: var(--text-caption);
+}
+
+/* ── The details column's content (spec §14.3) ────────────────────────────── */
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inspector__title {
+  margin: 0;
+  color: var(--ink-strong);
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+.inspector__subtitle {
+  margin: 8px 0 0;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.inspector__rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.inspector__row dt {
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+.inspector__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.inspector__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.inspector__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: var(--text-body);
+}
+
+.inspector__muted {
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  text-align: right;
+}
+
+.inspector__members li {
+  padding: 0;
+}
+
+.inspector__member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.inspector__member:hover {
+  background: var(--ink-wash);
+}
+
+.inspector__member-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.inspector__member-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+
+.inspector__note {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+/* A tab whose selector comes with its own card (R38): the tab's name holds the place. */
+.pane-placeholder {
+  padding: 4px 8px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
 }
 
 /* ── Sheet grabber (bottom) ───────────────────────────────────────────────── */
@@ -2074,7 +2655,8 @@ kbd {
   padding: 3px 10px;
 }
 
-/* ── Info panel (§5.6, T2.7): desktop second column; phone bottom drawer from the header ── */
+/* Info panel (§5.6, T2.7): on the wide layout the shell's details column carries it (spec §14);
+   below that it is a sheet the page's header button opens. */
 
 .page-bot__info-toggle {
   display: inline-flex;
@@ -2109,27 +2691,7 @@ kbd {
   display: none;
 }
 
-@media (min-width: 1200px) {
-  .page-bot {
-    grid-template-columns: minmax(0, 1fr) 316px;
-  }
-
-  .page-bot__info {
-    display: block;
-    grid-column: 2;
-    grid-row: 1;
-    margin: 12px 16px 12px 0;
-    border-radius: 16px;
-    background: var(--info-surface);
-    overflow-y: auto;
-  }
-
-  .page-bot__info-toggle {
-    display: none;
-  }
-}
-
-@media (max-width: 1199px) {
+@media (max-width: 1279px) {
   .page-bot__info.is-open {
     --info-surface: var(--surface-2);
     display: block;

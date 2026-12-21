@@ -1,17 +1,28 @@
-import { Bell, Home, Radio, Settings, Users } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowLeft, Bell, Home, PanelRight, Radio, Settings, Users } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { cn } from "../components/cn.ts";
 import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
+import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
+import { PANE_LIMITS, panePrefsStore, usePanePrefs, type PaneSide } from "./pane-prefs.ts";
+import { PaneInspector, PaneSelector, hasInspector, tabOf } from "./panes.tsx";
 import { appRouter, useRoute, type Route } from "./router.ts";
+import { ShellContext } from "./shell-context.tsx";
 import { useLayout } from "./useLayout.ts";
 
-// The app shell (spec 5.2): a left nav bar from 600 px, a bottom tab bar below it (four tabs,
-// “Needs you” with a badge placeholder); both show an icon and a short label. The routes without
-// a tab of their own (bot, room) open from a page and keep no tab marked. The page header (every
-// width) carries the connection word.
+// The app shell (spec §14): a left column of tabs with the active tab's selector under them
+// (from 960 px; an icon rail from 600; a bottom tab bar on the phone), the work column in the
+// middle, and a details column on the right from 1280 px. A bot's conversation and a room are
+// the 对话 tab; on the phone and the narrow layout they open as pages with a way back. The page
+// header (every width) carries the connection word.
 
 type NavItem = {
   route: Route;
@@ -33,7 +44,7 @@ const SIDE_ITEMS: readonly NavItem[] = [
   { route: "settings", labelKey: "nav.settings", icon: Settings },
 ];
 
-function NavButton({ item, current }: { item: NavItem; current: Route }) {
+function NavButton({ item, current }: { item: NavItem; current: string }) {
   const { t } = useI18n();
   const stores = useStores();
   const openCount = stores.attention(
@@ -55,7 +66,8 @@ function NavButton({ item, current }: { item: NavItem; current: Route }) {
   }, [item.badge, openCount]);
   const label = t(item.labelKey);
   const Icon = item.icon;
-  const active = item.route === current;
+  // A tab is the open one when the route belongs to it (a bot's conversation is the 对话 tab).
+  const active = tabOf(item.route) === current;
   return (
     <a
       href={`${appRouter.location.dir}${item.route}`}
@@ -85,66 +97,191 @@ function NavButton({ item, current }: { item: NavItem; current: Route }) {
   );
 }
 
+/** The strip between two columns: drag it (or focus it and use ← →) to move the edge. */
+function PaneResizeHandle({ side }: { side: PaneSide }) {
+  const { t } = useI18n();
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; width: number } | null>(null);
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    start.current = {
+      x: event.clientX,
+      width: panePrefsStore.get()[side] ?? PANE_LIMITS[side].fallback,
+    };
+    setDragging(true);
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const from = start.current;
+    if (!from) {
+      return;
+    }
+    const dx = event.clientX - from.x;
+    panePrefsStore.setWidth(side, side === "left" ? from.width + dx : from.width - dx);
+  };
+  const onPointerUp = () => {
+    start.current = null;
+    setDragging(false);
+  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+    if (direction === 0) {
+      return;
+    }
+    event.preventDefault();
+    const step = (event.shiftKey ? 48 : 16) * direction;
+    const current = panePrefsStore.get()[side] ?? PANE_LIMITS[side].fallback;
+    panePrefsStore.setWidth(side, side === "left" ? current + step : current - step);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t(side === "left" ? "shell.resizeLeft" : "shell.resizeRight")}
+      tabIndex={0}
+      className={cn("pane-resize", dragging && "is-dragging")}
+      data-testid={`resize-${side}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
 /** Everything the pages render lands inside this shell. */
 export type AppShellProps = { children?: React.ReactNode };
 
+/** The routes that open as a page of their own on the phone and the narrow layout. */
+function opensAsPage(route: string, params: Record<string, string>): boolean {
+  return route === "bot" || (route === "room" && params.id !== undefined);
+}
+
 export function AppShell({ children }: AppShellProps) {
   const layout = useLayout();
+  const prefs = usePanePrefs();
   const { t } = useI18n();
   const route = useRoute();
-  const current = route.route;
+  const tab = tabOf(route.route);
   const compact = layout === "phone";
+  const rail = layout === "narrow";
+  const selectorColumn = hasSelectorColumn(layout);
+  // The details column stands beside the work only where it fits and only for a tab that has
+  // something to put in it; its state is remembered per tab.
+  const details = hasDetailsColumn(layout) && hasInspector(tab);
+  const railOpen = details && (prefs.rail?.[tab] ?? true);
   // One delegated listener serves the copy button of every code block, on every page.
   useEffect(() => installCodeCopyHandler(document), []);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
-  const scrollLocked = current === "bot" || (current === "room" && route.params.id !== undefined);
+  const scrollLocked = opensAsPage(route.route, route.params);
+  const shellInfo = useMemo(() => ({ railManaged: layout === "wide" }), [layout]);
   return (
-    <div className="app-shell" data-layout={layout}>
-      <a href="#main" className="skip-link">
-        {t("shell.skipToContent")}
-      </a>
-      {compact ? (
-        <nav className="tab-bar" aria-label={t("shell.tabs")}>
-          {TAB_ITEMS.map((item) => (
-            <NavButton key={item.route} item={item} current={current} />
-          ))}
-        </nav>
-      ) : (
-        <nav className="side-nav" aria-label={t("shell.tabs")}>
-          <div className="side-nav__brand">{t("shell.brand")}</div>
-          <div className="side-nav__items">
-            {SIDE_ITEMS.map((item) => (
-              <NavButton key={item.route} item={item} current={current} />
-            ))}
-          </div>
-        </nav>
-      )}
-      {/* A conversation page closes the page scroll: its timeline scrolls inside instead. */}
-      <main
-        id="main"
-        className="app-main"
-        data-testid="app-main"
-        data-scroll={scrollLocked ? "lock" : undefined}
+    <ShellContext.Provider value={shellInfo}>
+      <div
+        className="app-shell"
+        data-layout={layout}
+        data-tab={tab}
+        data-rail={railOpen ? "open" : undefined}
+        style={
+          {
+            "--pane-left": `${prefs.left ?? PANE_LIMITS.left.fallback}px`,
+            "--pane-right": `${prefs.right ?? PANE_LIMITS.right.fallback}px`,
+          } as React.CSSProperties
+        }
       >
-        <header className="app-topbar">
-          {compact ? <span className="app-topbar__brand">{t("shell.brand")}</span> : null}
-          <ConnectionStatusBadge />
-          {/* The phone tab bar carries four tabs (spec 5.2); settings rides in the top bar. */}
-          {compact ? (
-            <button
-              type="button"
-              className="app-topbar__settings"
-              aria-label={t("nav.settings")}
-              title={t("nav.settings")}
-              data-testid="topbar-settings"
-              onClick={() => appRouter.navigate("settings")}
-            >
-              <Settings className="app-topbar__settings-icon" aria-hidden />
-            </button>
-          ) : null}
-        </header>
-        {children}
-      </main>
-    </div>
+        <a href="#main" className="skip-link">
+          {t("shell.skipToContent")}
+        </a>
+        {compact ? (
+          <nav className="tab-bar" aria-label={t("shell.tabs")}>
+            {TAB_ITEMS.map((item) => (
+              <NavButton key={item.route} item={item} current={tab} />
+            ))}
+          </nav>
+        ) : (
+          <div className={cn("side-col", rail && "side-col--rail")}>
+            <nav className="side-nav" aria-label={t("shell.tabs")}>
+              <div className="side-nav__brand">{t("shell.brand")}</div>
+              <div className="side-nav__items">
+                {SIDE_ITEMS.map((item) => (
+                  <NavButton key={item.route} item={item} current={tab} />
+                ))}
+              </div>
+            </nav>
+            {selectorColumn ? (
+              <div className="side-nav__selector">
+                <PaneSelector route={route} />
+              </div>
+            ) : null}
+          </div>
+        )}
+        {selectorColumn && hasDetailsColumn(layout) ? <PaneResizeHandle side="left" /> : null}
+        {/* A conversation page closes the page scroll: its timeline scrolls inside instead. */}
+        <main
+          id="main"
+          className="app-main"
+          data-testid="app-main"
+          data-scroll={scrollLocked ? "lock" : undefined}
+        >
+          <header className="app-topbar">
+            {compact || rail ? (
+              // A bot's conversation and the room list open as pages of their own here; a room
+              // page brings its own way back (to the room list).
+              route.route === "bot" || (route.route === "room" && route.params.id === undefined) ? (
+                <button
+                  type="button"
+                  className="app-topbar__back"
+                  aria-label={t("shell.back")}
+                  data-testid="topbar-back"
+                  onClick={() => appRouter.navigate("")}
+                >
+                  <ArrowLeft className="app-topbar__back-icon" aria-hidden />
+                  <span>{t("nav.home")}</span>
+                </button>
+              ) : compact ? (
+                <span className="app-topbar__brand">{t("shell.brand")}</span>
+              ) : null
+            ) : (
+              <span className="app-topbar__title">{t(`nav.${tab}`)}</span>
+            )}
+            <ConnectionStatusBadge />
+            {details ? (
+              <button
+                type="button"
+                className="app-topbar__rail"
+                aria-label={t("shell.infoPanel")}
+                title={t("shell.infoPanel")}
+                aria-pressed={railOpen}
+                data-testid="rail-toggle"
+                onClick={() => panePrefsStore.setRail(tab, !railOpen)}
+              >
+                <PanelRight className="app-topbar__rail-icon" aria-hidden />
+              </button>
+            ) : null}
+            {/* The phone tab bar carries four tabs (spec 5.2); settings rides in the top bar. */}
+            {compact ? (
+              <button
+                type="button"
+                className="app-topbar__settings"
+                aria-label={t("nav.settings")}
+                title={t("nav.settings")}
+                data-testid="topbar-settings"
+                onClick={() => appRouter.navigate("settings")}
+              >
+                <Settings className="app-topbar__settings-icon" aria-hidden />
+              </button>
+            ) : null}
+          </header>
+          {children}
+        </main>
+        {railOpen ? <PaneResizeHandle side="right" /> : null}
+        {railOpen ? (
+          <aside className="detail-rail" data-testid="detail-rail">
+            <PaneInspector route={route} />
+          </aside>
+        ) : null}
+      </div>
+    </ShellContext.Provider>
   );
 }

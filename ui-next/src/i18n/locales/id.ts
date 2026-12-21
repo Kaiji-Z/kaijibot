@@ -18,7 +18,7 @@ export const id: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "Obrolan",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const id: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "Kembali",
+    resizeLeft: "Ubah lebar kolom tab",
+    resizeRight: "Ubah lebar kolom detail",
+  },
+  conv: {
+    bots: "Bot",
+  },
+  insp: {
+    gateway: "Gateway",
+    connection: "Koneksi",
+    bots: "{count} bot",
+    roomManage: "Ganti nama, anggota, dan bubarkan ada di menu ⋯ ruangan.",
   },
 };

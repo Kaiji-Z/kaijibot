@@ -18,7 +18,7 @@ export const ko: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "대화",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const ko: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "뒤로",
+    resizeLeft: "왼쪽 열 너비 조절",
+    resizeRight: "오른쪽 열 너비 조절",
+  },
+  conv: {
+    bots: "Bot",
+  },
+  insp: {
+    gateway: "게이트웨이",
+    connection: "연결",
+    bots: "Bot {count}개",
+    roomManage: "이름 변경, 멤버, 해산은 방 오른쪽 위 ⋯ 메뉴에 있습니다.",
   },
 };

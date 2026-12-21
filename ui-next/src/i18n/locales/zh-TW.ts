@@ -18,7 +18,7 @@ export const zh_TW: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "對話",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const zh_TW: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "返回",
+    resizeLeft: "調整左欄寬度",
+    resizeRight: "調整右欄寬度",
+  },
+  conv: {
+    bots: "Bot",
+  },
+  insp: {
+    gateway: "閘道器",
+    connection: "連線",
+    bots: "{count} 個 Bot",
+    roomManage: "改名、成員、解散在房間右上角的 ⋯ 選單裡。",
   },
 };

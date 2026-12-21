@@ -64,7 +64,9 @@ describe("i18n", () => {
   });
 
   it("translates and fills in parameters", () => {
-    expect(t("nav.home")).toBe("Home");
+    // The first tab is 对话 / Chats since the 2026-12-21 redesign (spec §14.3); it used to be
+    // 首页 / Home.
+    expect(t("nav.home")).toBe("Chats");
     expect(t("connection.retryIn", { seconds: "4" })).toBe("4s");
     expect(t("connection.retryIn", {})).toBe("{seconds}s");
   });

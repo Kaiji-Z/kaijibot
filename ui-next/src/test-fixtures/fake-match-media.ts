@@ -1,6 +1,6 @@
 import { LAYOUT_MEDIA_QUERIES, type LayoutKind } from "../app/breakpoints.ts";
 
-// A fake `window.matchMedia` that answers the three layout queries of app/breakpoints.ts from one
+// A fake `window.matchMedia` that answers the layout queries of app/breakpoints.ts from one
 // `set(layout)` switch, so that tests can move a component from the phone layout to the wide one.
 
 export type InstalledFakeLayoutMedia = {

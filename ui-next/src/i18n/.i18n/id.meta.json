@@ -883,12 +883,12 @@
     "wizard.title",
     "wizard.unknownError"
   ],
-  "generatedAt": "2026-12-21T11:01:59.085Z",
+  "generatedAt": "2026-12-21T12:44:55.654Z",
   "locale": "id",
   "model": "",
   "provider": "",
-  "sourceHash": "2ebe8cce3356cce2cacc77ebf592a6a7a358ede93ecd25b6928efab313a8c768",
-  "totalKeys": 882,
-  "translatedKeys": 0,
+  "sourceHash": "c9ad658e8b31e9c72497749eeeb70c3ac651a63648447e084d9f2aa44a07cbce",
+  "totalKeys": 890,
+  "translatedKeys": 8,
   "workflow": 1
 }

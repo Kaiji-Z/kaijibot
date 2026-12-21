@@ -18,7 +18,7 @@ export const de: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "Chats",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const de: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "Zurück",
+    resizeLeft: "Breite der Registerspalte ändern",
+    resizeRight: "Breite der Detailspalte ändern",
+  },
+  conv: {
+    bots: "Bots",
+  },
+  insp: {
+    gateway: "Gateway",
+    connection: "Verbindung",
+    bots: "{count} Bots",
+    roomManage: "Umbenennen, Mitglieder und Auflösen stehen im ⋯-Menü des Raums.",
   },
 };

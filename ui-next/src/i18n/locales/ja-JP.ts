@@ -18,7 +18,7 @@ export const ja_JP: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "チャット",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const ja_JP: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "戻る",
+    resizeLeft: "左列の幅を調整",
+    resizeRight: "右列の幅を調整",
+  },
+  conv: {
+    bots: "Bot",
+  },
+  insp: {
+    gateway: "ゲートウェイ",
+    connection: "接続",
+    bots: "{count} 体の Bot",
+    roomManage: "名前の変更、メンバー、解散はルーム右上の ⋯ メニューにあります。",
   },
 };

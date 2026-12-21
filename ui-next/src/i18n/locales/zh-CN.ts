@@ -18,7 +18,7 @@ export const zh_CN: TranslationMap = {
     pl: "波兰语",
   },
   nav: {
-    home: "首页",
+    home: "对话",
     inbox: "需要你",
     activity: "动态",
     system: "系统",
@@ -1019,5 +1019,17 @@ export const zh_CN: TranslationMap = {
     needsYou: "需要你",
     tabs: "主导航",
     infoPanel: "信息",
+    back: "返回",
+    resizeLeft: "调整左栏宽度",
+    resizeRight: "调整右栏宽度",
+  },
+  conv: {
+    bots: "Bot",
+  },
+  insp: {
+    gateway: "网关",
+    connection: "连接",
+    bots: "{count} 个 bot",
+    roomManage: "改名、成员、解散在房间右上角的 ⋯ 菜单里。",
   },
 };

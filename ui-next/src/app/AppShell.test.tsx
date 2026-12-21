@@ -44,16 +44,43 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function boot(layout: "phone" | "medium" | "wide") {
+function boot(layout: "phone" | "narrow" | "medium" | "wide", seed?: Seed) {
   media = installFakeLayoutMedia(layout);
   // The badge count lives in the attention store; the shell renders inside the app's provider.
   const stores = createAppStores();
+  seed?.(stores);
   return render(
     <StoresProvider value={stores}>
       <AppShell />
     </StoresProvider>,
   );
 }
+
+type Seed = (stores: ReturnType<typeof createAppStores>) => void;
+
+/** Two bots and one room for the 对话 selector and the details column (spec §14.3). */
+const seedConversations: Seed = (stores) => {
+  stores.bots.getState().agentList({
+    bots: [
+      { id: "main", name: "main" },
+      { id: "writer", name: "writer" },
+    ],
+    defaultId: "main",
+  });
+  stores.coordination.setState({
+    rooms: [
+      {
+        id: "r1",
+        name: "发布小组",
+        memberAgentIds: ["main", "writer"],
+        defaultAgentId: "main",
+        sessionKeys: {},
+        createdAtMs: 1,
+        updatedAtMs: 1,
+      },
+    ],
+  });
+};
 
 describe("AppShell", () => {
   it("a phone shows the four-tab bottom bar with labels and no side nav", () => {
@@ -62,7 +89,7 @@ describe("AppShell", () => {
     expect(bar.className).toContain("tab-bar");
     const tabs = [...bar.querySelectorAll("a")].map((a) => a.getAttribute("data-nav"));
     expect(tabs).toEqual(["home", "inbox", "activity", "system"]);
-    for (const label of ["Home", "Needs you", "Activity", "System"]) {
+    for (const label of ["Chats", "Needs you", "Activity", "System"]) {
       const tab = screen.getByRole("link", { name: label });
       expect(tab.querySelector(".nav-item__label")?.textContent).toBe(label);
     }
@@ -97,19 +124,19 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("link", { name: "System" }));
     expect(window.location.pathname + window.location.search).toBe("/system");
     expect(screen.getByRole("link", { name: "System" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBeNull();
     act(() => {
       window.history.back();
     });
     await vi.waitFor(() => {
-      expect(screen.getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+      expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
     });
     expect(window.location.pathname + window.location.search).toBe("/");
   });
 
   it("follows a route change made elsewhere (the deep link, a page's own navigate)", () => {
     boot("medium");
-    expect(screen.getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
     act(() => {
       appRouter.navigate("inbox");
     });
@@ -161,6 +188,95 @@ describe("AppShell", () => {
       await i18n.setLocale("zh-CN");
     });
     expect(screen.getByTestId("connection-label").textContent).toBe("连接中");
-    expect(screen.getByRole("link", { name: "首页" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "对话" })).toBeTruthy();
+  });
+});
+
+// Spec §14: the four layouts, and what each column holds.
+describe("AppShell columns (spec §14)", () => {
+  it("600–959 is the icon rail: five tabs, no selector, no details column", () => {
+    boot("narrow", seedConversations);
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    const items = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("data-nav"));
+    expect(items).toEqual(["home", "inbox", "activity", "system", "settings"]);
+    expect(document.querySelector(".side-col--rail")).toBeTruthy();
+    expect(screen.queryByTestId("conv-nav")).toBeNull();
+    expect(screen.queryByTestId("detail-rail")).toBeNull();
+    expect(screen.queryByTestId("rail-toggle")).toBeNull();
+    expect(document.querySelector(".tab-bar")).toBeNull();
+  });
+
+  it("960–1279 shows the 对话 selector under the tabs and no details column", () => {
+    boot("medium", seedConversations);
+    expect(screen.getByTestId("conv-nav")).toBeTruthy();
+    expect(screen.getByTestId("conv-bot-main")).toBeTruthy();
+    expect(screen.getByTestId("conv-room-r1")).toBeTruthy();
+    expect(screen.queryByTestId("detail-rail")).toBeNull();
+    expect(screen.queryByTestId("rail-toggle")).toBeNull();
+  });
+
+  it("from 1280 the details column stands beside the work; its switch closes and opens it", () => {
+    boot("wide", seedConversations);
+    expect(screen.getByTestId("detail-rail")).toBeTruthy();
+    expect(screen.getByTestId("inspector-overview")).toBeTruthy();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.queryByTestId("detail-rail")).toBeNull();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("detail-rail")).toBeTruthy();
+  });
+
+  it("a bot's conversation is the 对话 tab: the tab stays marked, its row is marked, the details column shows that bot", () => {
+    window.history.replaceState(null, "", "/bot?id=main");
+    boot("wide", seedConversations);
+    expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByTestId("conv-bot-main").getAttribute("aria-current")).toBe("page");
+    expect(screen.getByTestId("conv-bot-writer").getAttribute("aria-current")).toBeNull();
+    expect(screen.getByTestId("inspector-bot")).toBeTruthy();
+  });
+
+  it("a room is the 对话 tab too, and the details column lists its members", () => {
+    window.history.replaceState(null, "", "/room?id=r1");
+    boot("wide", seedConversations);
+    expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByTestId("conv-room-r1").getAttribute("aria-current")).toBe("page");
+    expect(screen.getAllByTestId(/^inspector-member-/)).toHaveLength(2);
+  });
+
+  it("the selector's rows open what they name", () => {
+    boot("medium", seedConversations);
+    fireEvent.click(screen.getByTestId("conv-bot-writer"));
+    expect(window.location.pathname + window.location.search).toBe("/bot?id=writer");
+    fireEvent.click(screen.getByTestId("conv-room-r1"));
+    expect(window.location.pathname + window.location.search).toBe("/room?id=r1");
+  });
+
+  it("on the phone and the narrow layout a conversation page offers a way back to the list", () => {
+    window.history.replaceState(null, "", "/bot?id=main");
+    boot("narrow", seedConversations);
+    fireEvent.click(screen.getByTestId("topbar-back"));
+    expect(window.location.pathname + window.location.search).toBe("/");
+    expect(screen.queryByTestId("topbar-back")).toBeNull();
+  });
+
+  it("the phone's bot page has the same way back (a room page brings its own)", () => {
+    window.history.replaceState(null, "", "/bot?id=writer");
+    boot("phone", seedConversations);
+    fireEvent.click(screen.getByTestId("topbar-back"));
+    expect(window.location.pathname + window.location.search).toBe("/");
+  });
+
+  it("the room list is a page of its own on the narrow layout, with a way back; a room page has none here", () => {
+    window.history.replaceState(null, "", "/room");
+    boot("narrow", seedConversations);
+    fireEvent.click(screen.getByTestId("topbar-back"));
+    expect(window.location.pathname + window.location.search).toBe("/");
+    cleanup();
+    window.history.replaceState(null, "", "/room?id=r1");
+    boot("narrow", seedConversations);
+    expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    // The room page's own header carries its back (to this list).
+    expect(screen.queryByTestId("topbar-back")).toBeNull();
   });
 });

@@ -75,7 +75,7 @@ function clockTime(at: number): string {
    bounded head of the text — for the accessibility tree and for every re-render of the list. */
 const PREVIEW_MAX_CHARS = 160;
 
-function previewLine(text: string): string {
+export function previewLine(text: string): string {
   return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS)}…` : text;
 }
 

@@ -1,25 +1,45 @@
-// The three layouts of spec 5.2, chosen by the window's width: below 600 one column with the
-// bottom tab bar, 600–1199 a list column beside the detail, from 1200 a third (info) column.
+// The four layouts of spec §14.2, chosen by the window's width: below 600 one column with the
+// bottom tab bar; 600–959 an icon rail beside one column (a list page or a detail page); 960–1279
+// a tab + selector column beside the work column; from 1280 a third (details) column.
 // The React binding is app/useLayout.ts.
 
-export type LayoutKind = "phone" | "medium" | "wide";
+export type LayoutKind = "phone" | "narrow" | "medium" | "wide";
 
-export const LAYOUT_ORDER: readonly LayoutKind[] = ["phone", "medium", "wide"];
+export const LAYOUT_ORDER: readonly LayoutKind[] = ["phone", "narrow", "medium", "wide"];
 
 export const LAYOUT_MEDIA_QUERIES: Readonly<Record<LayoutKind, string>> = {
   phone: "(max-width: 599px)",
-  medium: "(min-width: 600px) and (max-width: 1199px)",
-  wide: "(min-width: 1200px)",
+  narrow: "(min-width: 600px) and (max-width: 959px)",
+  medium: "(min-width: 960px) and (max-width: 1279px)",
+  wide: "(min-width: 1280px)",
+};
+
+/** Where each layout's upper bound sits (the media queries say the same in words). */
+const LAYOUT_MIN_WIDTH: Readonly<Record<LayoutKind, number>> = {
+  phone: 0,
+  narrow: 600,
+  medium: 960,
+  wide: 1280,
 };
 
 export function layoutForWidth(width: number): LayoutKind {
-  if (width < 600) {
-    return "phone";
+  let kind: LayoutKind = "phone";
+  for (const candidate of LAYOUT_ORDER) {
+    if (width >= LAYOUT_MIN_WIDTH[candidate]) {
+      kind = candidate;
+    }
   }
-  if (width < 1200) {
-    return "medium";
-  }
-  return "wide";
+  return kind;
+}
+
+/** True when the layout has the tab + selector column (a list stays beside the work). */
+export function hasSelectorColumn(layout: LayoutKind): boolean {
+  return layout === "medium" || layout === "wide";
+}
+
+/** True when the layout shows the details column beside the work (not as a sheet). */
+export function hasDetailsColumn(layout: LayoutKind): boolean {
+  return layout === "wide";
 }
 
 export type LayoutHost = {

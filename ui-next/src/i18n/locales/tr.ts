@@ -18,7 +18,7 @@ export const tr: TranslationMap = {
     pl: "Polski (Polish)",
   },
   nav: {
-    home: "Home",
+    home: "Sohbetler",
     inbox: "Needs you",
     activity: "Activity",
     system: "System",
@@ -1035,5 +1035,17 @@ export const tr: TranslationMap = {
     needsYou: "Needs you",
     tabs: "Main navigation",
     infoPanel: "Details",
+    back: "Geri",
+    resizeLeft: "Sekme sütununu yeniden boyutlandır",
+    resizeRight: "Ayrıntı sütununu yeniden boyutlandır",
+  },
+  conv: {
+    bots: "Botlar",
+  },
+  insp: {
+    gateway: "Ağ geçidi",
+    connection: "Bağlantı",
+    bots: "{count} bot",
+    roomManage: "Yeniden adlandırma, üyeler ve dağıtma odanın ⋯ menüsündedir.",
   },
 };

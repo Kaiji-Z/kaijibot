@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, appRouter } from "../../app/router.ts";
+import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
@@ -33,6 +34,8 @@ export function BotPage() {
   const bots = stores.bots();
   const connection = useGatewayConnection();
   const [infoOpen, setInfoOpen] = useState(false);
+  // On the wide layout the shell's details column carries the info panel (spec §14.1).
+  const { railManaged } = useShell();
   const botId = params.id ?? "";
   const bot = bots.bots.find((entry) => entry.id === botId);
   const chatStore = stores.chat;
@@ -226,15 +229,18 @@ export function BotPage() {
           <span className="page-bot__status" data-state={run.state}>
             {t(`bot.state.${run.state}`)}
           </span>
-          <button
-            type="button"
-            className="page-bot__info-toggle touch-hit"
-            aria-label={t("info.toggle")}
-            data-testid="info-toggle"
-            onClick={() => setInfoOpen((value) => !value)}
-          >
-            <Info aria-hidden="true" />
-          </button>
+          {/* On the wide layout the shell's details column carries the info panel. */}
+          {!railManaged ? (
+            <button
+              type="button"
+              className="page-bot__info-toggle touch-hit"
+              aria-label={t("info.toggle")}
+              data-testid="info-toggle"
+              onClick={() => setInfoOpen((value) => !value)}
+            >
+              <Info aria-hidden="true" />
+            </button>
+          ) : null}
         </header>
         {barMode ? (
           <CurrentStepBar
@@ -296,14 +302,16 @@ export function BotPage() {
           }
         />
       </div>
-      <aside className={`page-bot__info${infoOpen ? " is-open" : ""}`} data-testid="info-aside">
-        <InfoPanel
-          botId={botId}
-          sessionKey={sessionKey}
-          bot={bot ? { id: bot.id, name: bot.name, model: bot.model?.primary } : undefined}
-          runs={runsFor(chatState.sessionKey, bots.runs)}
-        />
-      </aside>
+      {railManaged ? null : (
+        <aside className={`page-bot__info${infoOpen ? " is-open" : ""}`} data-testid="info-aside">
+          <InfoPanel
+            botId={botId}
+            sessionKey={sessionKey}
+            bot={bot ? { id: bot.id, name: bot.name, model: bot.model?.primary } : undefined}
+            runs={runsFor(chatState.sessionKey, bots.runs)}
+          />
+        </aside>
+      )}
     </section>
   );
 }
