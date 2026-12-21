@@ -203,6 +203,27 @@ describe("coordination store", () => {
     store.dispose();
   });
 
+  it("a missing store file is a fresh install: empty, and no warning", async () => {
+    const filePath = await tempFile();
+    const { store, warn } = makeDeps({ filePath });
+    const data = await store.get();
+    expect(data.rooms).toEqual([]);
+    expect(data.orchestratorAgentId).toBeNull();
+    // It used to log "unreadable" on every first pairing of a fresh install.
+    expect(warn).toEqual([]);
+    store.dispose();
+  });
+
+  it("a store file with some other shape is reported and replaced", async () => {
+    const filePath = await tempFile();
+    await writeFile(filePath, JSON.stringify({ version: 2, rooms: {} }), "utf-8");
+    const { store, warn } = makeDeps({ filePath });
+    const data = await store.get();
+    expect(data.rooms).toEqual([]);
+    expect(warn.some((message) => message.includes("unreadable"))).toBe(true);
+    store.dispose();
+  });
+
   it("exposes typed errors the handlers can map", () => {
     const error = new CoordinationStoreError("ROOM_TOO_SMALL", "nope");
     expect(error.code).toBe("ROOM_TOO_SMALL");

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
 import { createAsyncLock, readJsonFile, writeJsonAtomic } from "../infra/json-files.js";
 import {
   formatHandoffBrief,
@@ -85,6 +86,15 @@ function emptyData(): CoordinationData {
   return { version: 1, orchestratorAgentId: null, rooms: [], handoffs: [] };
 }
 
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await stat(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function asData(value: unknown, logWarn?: (message: string) => void): CoordinationData {
   if (
     value &&
@@ -137,7 +147,13 @@ export function createCoordinationStore(deps: CoordinationStoreDeps) {
 
   async function load(): Promise<CoordinationData> {
     if (!cached) {
-      cached = asData(await readJsonFile(deps.filePath), logWarn);
+      const stored = await readJsonFile<unknown>(deps.filePath);
+      // A file that does not exist yet is a fresh install, not a damaged store: start empty
+      // without the "unreadable" warning (it used to be logged on every first pairing).
+      cached =
+        stored === null && !(await fileExists(deps.filePath))
+          ? emptyData()
+          : asData(stored, logWarn);
     }
     // The queued-24h sweep runs on every access, not just a cold cache (spec §8.4).
     if (sweepQueued(cached)) {
