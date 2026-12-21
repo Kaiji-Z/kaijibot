@@ -1,73 +1,92 @@
-import {
-  Brain,
-  Check,
-  ChevronRight,
-  Circle,
-  FileText,
-  Globe,
-  Search,
-  Terminal,
-  X,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { appRouter } from "../../../app/router.ts";
+import { ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../../../domain/bot-status.ts";
-import { formatStepSummary, stepCategory, summarizeRun } from "../../../domain/run-steps.ts";
-import { stepLineText, stepTextForStep } from "../../../domain/step-text.ts";
+import { formatStepSummary, summarizeRun } from "../../../domain/run-steps.ts";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
+import type { ToolPart, WorkPart } from "../../../domain/types.ts";
+import { partsFromRun, stepsOfParts } from "../../../domain/work-block.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
-import { useStores } from "../../../state/stores-context.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
+import { WorkParts } from "./WorkParts.tsx";
 
-// §5.11's activity block: a one-line summary that counts the folded steps by kind, expanding
-// into step rows (verb + object, duration, status, and a second level with the tool call's
-// input and the first lines of its output). Thinking folds into its own row whose seconds tick
-// live while the run streams. The failed state gets a recovery card (retry re-sends the last
-// user message verbatim); the aborted state marks the block 已停止 and keeps the text.
+// A turn's work (spec §14.5): one line that says what the bot did, opening into the parts in
+// the order they happened. While the turn runs the line counts the seconds, the parts stand
+// open, and the last of them is the thought or the tool in progress; once it is over the line
+// folds to 「处理 · 12 秒 · 读取 1」 and opens on request. A failed turn gets the recovery card
+// (retry re-sends the last user message verbatim); an aborted one marks the line 已停止 and
+// keeps the text.
+//
+// The parts come from the turn's rows (`domain/work-block.ts`) — the same while it runs and
+// after a reload — with the run's own events laid over them. A run whose rows this page does
+// not read (another thread of the bot) still lists its steps.
 
 type RunEntry = TimelineEntry & { kind: "activity" };
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  files: FileText,
-  commands: Terminal,
-  searches: Search,
-  web: Globe,
-  other: Circle,
-};
+/** The latest moment a part ended: where the next thought begins. */
+function lastEndOf(parts: WorkPart[]): number | undefined {
+  let last: number | undefined;
+  for (const part of parts) {
+    if (part.kind === "text") {
+      continue;
+    }
+    const end = part.endedAt ?? part.startedAt;
+    if (end !== undefined) {
+      last = Math.max(last ?? 0, end);
+    }
+  }
+  return last;
+}
 
 export function RunActivity({
   entry,
   retry,
   onRetry,
+  onStop,
+  streaming = false,
+  speaker,
 }: {
   entry: RunEntry;
   /** The verbatim text of the user's last message, when a retry may re-send it. */
   retry?: { text: string } | null;
   onRetry?: (message: string) => void;
+  /** Stops this run (two taps); offered while it runs. */
+  onStop?: () => void;
+  /** The reply's text is on screen streaming below: the bot is writing, not thinking. */
+  streaming?: boolean;
+  /** The name of the bot doing the work, where one timeline shows several (a room). */
+  speaker?: string;
 }) {
   const { t } = useI18n();
   const run = entry.run;
-  // The spawn step's child row names the target bot (§7.4) — the store has its display name.
-  const botsList = useStores().bots((state) => state.bots);
-  const botNameOf = (id: string) => botsList.find((bot) => bot.id === id)?.name || id;
-  const [open, setOpen] = useState(false);
-  const [openStep, setOpenStep] = useState<string | null>(null);
-  const [thinkingOpen, setThinkingOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const block = entry.block;
+  const parts = useMemo(() => block?.parts ?? partsFromRun(run), [block, run]);
+  const state = block?.state ?? run.state;
+  const running = state === "running";
+  const queued = block?.queued === true;
+
+  // Open while the turn runs and folded once it is over, unless the reader says otherwise.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? running;
+
+  // The seconds of a running line, and of the thought or the tool in progress.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
   // The delta buffer (§5.11 performance rule): bus frames land here and flush once per
   // animation frame; the global stores never see a delta.
-  const [live, setLive] = useState<{
-    thinkingMs: number;
-    thinkingText: string;
-    outputs: Record<string, string>;
-  }>(() => ({ thinkingMs: 0, thinkingText: "", outputs: {} }));
+  const [live, setLive] = useState<{ thinkingText: string; outputs: Record<string, string> }>(
+    () => ({ thinkingText: "", outputs: {} }),
+  );
   const buffer = useRef({
-    thinkingFirst: 0,
-    thinkingLast: 0,
     thinkingText: "",
     outputs: {} as Record<string, string>,
   });
@@ -77,11 +96,7 @@ export function RunActivity({
     const flush = () => {
       rafRef.current = null;
       const b = buffer.current;
-      setLive({
-        thinkingMs: b.thinkingFirst ? b.thinkingLast - b.thinkingFirst : 0,
-        thinkingText: b.thinkingText.slice(-4000),
-        outputs: { ...b.outputs },
-      });
+      setLive({ thinkingText: b.thinkingText.slice(-4000), outputs: { ...b.outputs } });
     };
     const schedule = () => {
       if (rafRef.current === null) {
@@ -94,11 +109,6 @@ export function RunActivity({
       }
       const data = (payload.data ?? {}) as Record<string, unknown>;
       if (payload.stream === "thinking") {
-        const ts = typeof payload.ts === "number" ? payload.ts : Date.now();
-        if (!buffer.current.thinkingFirst) {
-          buffer.current.thinkingFirst = ts;
-        }
-        buffer.current.thinkingLast = ts;
         const delta =
           typeof data.delta === "string"
             ? data.delta
@@ -107,8 +117,8 @@ export function RunActivity({
               : "";
         if (delta) {
           buffer.current.thinkingText += delta;
+          schedule();
         }
-        schedule();
         return;
       }
       if (payload.stream === "command_output") {
@@ -143,11 +153,60 @@ export function RunActivity({
     };
   }, [run.runId]);
 
-  const summary = formatStepSummary(summarizeRun(run), t);
-  const thinkingMs = Math.max(run.thinkingMs ?? 0, live.thinkingMs);
-  const stateSuffix = run.state === "aborted" ? ` · ${t("run.stopped")}` : "";
-  const now = run.endedAt ?? Date.now();
+  // The thought in progress: the turn runs, its reply is not streaming, no tool is running,
+  // and no thought row landed last (a landed thought is a call that is over). The gateway
+  // sends a Control UI session no thinking stream (evidence R36), so this row is a clock.
+  const toolRunning = parts.some(
+    (part): part is ToolPart => part.kind === "tool" && part.status === "running",
+  );
+  const thinkingLive =
+    running && !queued && !streaming && !toolRunning && parts.at(-1)?.kind !== "thinking";
+  const liveThought: WorkPart | null = thinkingLive
+    ? {
+        kind: "thinking",
+        text: "",
+        live: true,
+        startedAt: lastEndOf(parts) ?? block?.startedAt ?? run.startedAt,
+      }
+    : null;
+  const shown: WorkPart[] = liveThought ? [...parts, liveThought] : parts;
 
+  // The line: what the bot is doing (or did) and how long it took; once over, what it did.
+  const start = block?.startedAt ?? run.startedAt;
+  const end = block?.endedAt ?? run.endedAt;
+  const elapsed = running && start !== undefined ? Math.max(0, now - start) : null;
+  const total =
+    !running && start !== undefined && end !== undefined && end - start >= 1000
+      ? end - start
+      : null;
+  // What the line says the turn did counts the block's parts — the rows are the record; the
+  // run's own steps stand in only for a run whose rows this page does not read.
+  const summary = formatStepSummary(
+    summarizeRun({
+      ...run,
+      steps: block ? stepsOfParts(block.parts) : run.steps,
+      thinkingMs: Math.max(run.thinkingMs ?? 0, block?.thinkingMs ?? 0),
+    }),
+    t,
+  );
+  const line = [
+    speaker,
+    queued ? t("work.queued") : running ? t("work.processing") : t("work.done"),
+    elapsed !== null ? formatDuration(elapsed, t) : null,
+    total !== null ? formatDuration(total, t) : null,
+    running ? null : summary || null,
+    state === "aborted" ? t("run.stopped") : null,
+    // A failed turn says so on its line: a refused first call leaves no time and no parts, and
+    // 「处理」 alone reads as unfinished (recorded 2026-12-22).
+    state === "failed" ? t("bot.state.error") : null,
+  ]
+    .filter((word) => word)
+    .join(" · ");
+  // The gateway is retrying this run after a failed attempt: the line is running again, and
+  // this says why it was red a moment ago.
+  const retrying = running && (run.retries ?? 0) > 0 && !queued;
+
+  const [copied, setCopied] = useState(false);
   const copyError = () => {
     const text = run.errorText ?? "";
     if (!text) {
@@ -162,24 +221,37 @@ export function RunActivity({
   };
 
   return (
-    <div className="activity-block" data-run-id={run.runId} data-testid="activity-block">
-      <button
-        type="button"
-        className="activity-block__toggle"
-        aria-expanded={open}
-        data-testid="activity-toggle"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="activity-block__chevron" aria-hidden="true">
-          <ChevronRight />
-        </span>
-        <span className="activity-block__summary">
-          {summary || t("activity.ran")}
-          {stateSuffix}
-        </span>
-      </button>
+    <div
+      className={`activity-block${running ? " is-running" : ""}`}
+      data-run-id={run.runId}
+      data-state={queued ? "queued" : state}
+      data-testid="activity-block"
+    >
+      <div className="activity-block__head">
+        <button
+          type="button"
+          className="activity-block__toggle"
+          aria-expanded={open}
+          data-testid="activity-toggle"
+          onClick={() => setToggled(!open)}
+        >
+          <span className="activity-block__chevron" aria-hidden="true">
+            {running ? <span className="activity-block__spinner" /> : <ChevronRight />}
+          </span>
+          <span className="activity-block__summary">{line}</span>
+        </button>
+        {/* A queued turn has nothing in flight to stop; its run starts on its own. */}
+        {running && !queued && onStop ? <StopControl onStop={onStop} /> : null}
+      </div>
+      {retrying ? (
+        <p className="activity-block__retry" data-testid="run-retry-note">
+          {run.errorText
+            ? t("work.retrying", { n: String(run.retries), error: run.errorText })
+            : t("work.retryingBare", { n: String(run.retries) })}
+        </p>
+      ) : null}
 
-      {run.state === "failed" ? (
+      {state === "failed" ? (
         <div className="run-error-card" data-testid="run-error-card">
           <div className="run-error-card__text">
             {t("run.errorHeader", { error: run.errorText ?? t("timeline.failedNotice") })}
@@ -202,117 +274,15 @@ export function RunActivity({
         </div>
       ) : null}
 
-      {thinkingMs > 0 ? (
-        <div className="run-thinking">
-          <button
-            type="button"
-            aria-expanded={thinkingOpen}
-            data-testid="run-thinking-toggle"
-            onClick={() => setThinkingOpen((value) => !value)}
-          >
-            <Brain aria-hidden="true" />
-            {t("run.thinkingBlock")} · {formatDuration(thinkingMs, t)}
-          </button>
-          {thinkingOpen && live.thinkingText ? (
-            <pre className="run-thinking__text">{live.thinkingText}</pre>
-          ) : null}
-        </div>
-      ) : null}
-
       {open ? (
         <div className="run-steps" data-testid="run-steps">
-          {run.steps.map((step) => {
-            const line = stepLineText(stepTextForStep(step), t);
-            const duration = step.startedAt
-              ? formatDuration((step.endedAt ?? now) - step.startedAt, t)
-              : "";
-            const callId = step.id.includes(":")
-              ? step.id.slice(step.id.indexOf(":") + 1)
-              : step.id;
-            const output = live.outputs[callId] ?? "";
-            // §7.4: a policy-refused cross-bot spawn gets its own hint card under the step.
-            const spawnRefused =
-              step.toolName === "sessions_spawn" &&
-              output.includes("not allowed for sessions_spawn");
-            // §7.4: a cross-bot spawn names its target — the child row carries that bot's avatar.
-            // The argsSummary writes the key as agentId= (live capture 2026-12-20).
-            const spawnTarget =
-              step.toolName === "sessions_spawn"
-                ? (/(?:^|[,\s])agent(?:Id)?[= ]([^\s,]+)/.exec(step.argsSummary ?? "")?.[1] ?? null)
-                : null;
-            const StepIcon = CATEGORY_ICONS[stepCategory(step)] ?? Circle;
-            return (
-              <div key={step.id} className={`run-step is-${step.status}`} data-testid="run-step">
-                <button
-                  type="button"
-                  className="run-step__row"
-                  onClick={() => setOpenStep(openStep === step.id ? null : step.id)}
-                >
-                  <span className="run-step__icon" aria-hidden="true">
-                    <StepIcon />
-                  </span>
-                  <span className="run-step__line">{line}</span>
-                  <span className="run-step__meta">
-                    {step.isError ? (
-                      <X aria-hidden="true" />
-                    ) : step.status === "done" ? (
-                      <Check aria-hidden="true" />
-                    ) : (
-                      <span className="run-step__live" aria-hidden="true" />
-                    )}
-                    {duration}
-                  </span>
-                </button>
-                {spawnRefused ? (
-                  <div className="spawn-refused-card" data-testid="spawn-refused-card">
-                    <span>{t("run.spawnRefused", { bot: run.botId ?? "" })}</span>
-                    <a
-                      href="system?section=coordination"
-                      data-testid="spawn-refused-open"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        appRouter.navigate("system", { section: "coordination" });
-                      }}
-                    >
-                      {t("system.coordinationOpen")} →
-                    </a>
-                  </div>
-                ) : null}
-                {spawnTarget ? (
-                  <div className="run-child run-child--bot" data-testid="run-child-bot">
-                    <span aria-hidden className="room-card__avatar">
-                      {(botNameOf(spawnTarget) || spawnTarget).slice(0, 1).toUpperCase()}
-                    </span>
-                    <span>
-                      {botNameOf(spawnTarget) || spawnTarget} · {t("run.subagent")}
-                    </span>
-                  </div>
-                ) : null}
-                {openStep === step.id ? (
-                  <div className="run-step__detail" data-testid="run-step-detail">
-                    {step.argsSummary ? (
-                      <div className="run-step__args">{step.argsSummary}</div>
-                    ) : null}
-                    {output ? (
-                      <pre className="run-step__output">
-                        {output.split("\n").slice(0, 20).join("\n")}
-                      </pre>
-                    ) : step.isError && run.errorText ? (
-                      <pre className="run-step__output run-step__output--error">
-                        {run.errorText}
-                      </pre>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-          {run.children.map((childId) => (
-            <div key={childId} className="run-child" data-testid="run-child">
-              <ChevronRight aria-hidden="true" />
-              {t("run.subagent")} · {childId}
-            </div>
-          ))}
+          <WorkParts
+            parts={shown}
+            now={now}
+            outputs={live.outputs}
+            thinkingText={live.thinkingText}
+            botId={run.botId}
+          />
         </div>
       ) : null}
 
@@ -329,5 +299,44 @@ export function RunActivity({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The stop of a running turn (§5.11): two taps, like the step bar's. */
+function StopControl({ onStop }: { onStop: () => void }) {
+  const { t } = useI18n();
+  const [armed, setArmed] = useState(false);
+  if (!armed) {
+    return (
+      <button
+        type="button"
+        className="activity-block__stop"
+        data-testid="block-stop"
+        onClick={() => setArmed(true)}
+      >
+        {t("action.stop")}
+      </button>
+    );
+  }
+  return (
+    <span className="activity-block__confirm" data-testid="block-stop-confirm">
+      <span>{t("run.stopAsk")}</span>
+      <button
+        type="button"
+        className="btn btn--danger"
+        data-testid="block-stop-yes"
+        onClick={onStop}
+      >
+        {t("action.stop")}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        data-testid="block-stop-no"
+        onClick={() => setArmed(false)}
+      >
+        {t("action.cancel")}
+      </button>
+    </span>
   );
 }

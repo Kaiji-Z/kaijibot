@@ -3,18 +3,24 @@ import { useEffect, useMemo, useState } from "react";
 import { useRoute, appRouter } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
-import { deriveBotStatus } from "../../domain/bot-status.ts";
+import { deriveBotStatus, sessionBusy } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
-import { stripGatewayEnvelope, textOfContent } from "../../domain/timeline.ts";
+import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
 import { sendHandoff } from "../../rpc/coordination.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
-import { applyChatHistory, timelineOf } from "../../state/chatStore.ts";
+import {
+  applyChatHistory,
+  applySendFailed,
+  applySending,
+  applySent,
+  timelineOf,
+} from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
-import { Composer } from "./composer/Composer.tsx";
+import { Composer, type SubmitInfo, type SubmitPhase } from "./composer/Composer.tsx";
 import { SenderHandoffCard } from "./handoff-cards.tsx";
 import { InfoPanel } from "./info-panel/InfoPanel.tsx";
 import { CurrentStepBar } from "./run/CurrentStepBar.tsx";
@@ -59,6 +65,7 @@ export function BotPage() {
       loading: true,
       rows: [],
       streaming: { runId: null, text: "" },
+      pendingTurn: null,
     }));
     if (!connected) {
       return;
@@ -119,12 +126,48 @@ export function BotPage() {
     setGatewayAudioClient(connection);
   }, [connection]);
 
-  // Subscribing to the chat store: new frames re-render the timeline.
+  // Subscribing to the chat store: new frames re-render the timeline — history rows and the
+  // runs seen live, with each turn's work read off its rows (spec §14.5).
   const chatState = chatStore();
   const entries = useMemo(
-    () => timelineOf(chatState, runsFor(chatState.sessionKey, bots.runs)),
-    [chatState, bots.runs],
+    () =>
+      timelineOf(chatState, runsFor(chatState.sessionKey, bots.runs), {
+        // The session row says a run is in flight: the turn the page never saw start is running
+        // — unless the row is one the gateway left behind after a stop (domain/bot-status.ts).
+        sessionRunning:
+          chatState.sessionKey !== null &&
+          sessionBusy(bots.rows[chatState.sessionKey], runsFor(chatState.sessionKey, bots.runs)),
+      }),
+    [chatState, bots.runs, bots.rows],
   );
+
+  // After a reload the runs this page watched are gone; when the transcript's last row says the
+  // turn was stopped and the session row still says `running`, the ending is put back as a run,
+  // so the row is not believed (the bot is not 「在干活」, no typing dots, the block says 已停止).
+  // The history and the session snapshot arrive in either order: both are inputs.
+  const chatSessionKey = chatState.sessionKey;
+  const chatLoading = chatState.loading;
+  const chatRows = chatState.rows;
+  const botRows = bots.rows;
+  const botRuns = bots.runs;
+  useEffect(() => {
+    const key = chatSessionKey;
+    if (!key || chatLoading || chatRows.length === 0) {
+      return;
+    }
+    const row = botRows[key];
+    if (!row || row.status !== "running") {
+      return;
+    }
+    if (runsFor(key, botRuns).some((entry) => entry.state === "running")) {
+      return;
+    }
+    const tail = chatRows.at(-1);
+    if (tail?.role !== "assistant" || tail.stopReason !== "aborted") {
+      return;
+    }
+    stores.bots.getState().settleSession(key, (tail.timestamp ?? 0) + (tail.durationMs ?? 0));
+  }, [chatSessionKey, chatLoading, chatRows, botRows, botRuns, stores]);
 
   // The current-step bar (§5.11): the newest still-running run of this session, or the waiting
   // wording. A run the page joined mid-flight has no tracked run view — the gateway's running
@@ -136,22 +179,45 @@ export function BotPage() {
     return candidates.at(-1) ?? null;
   }, [chatState.sessionKey, bots.runs]);
   const midJoinWorking = run.state === "working" && run.sessionKey === chatState.sessionKey;
+  // A block that is running says so itself, with its own line and its own stop. The step bar
+  // is for what has no block to speak for it: a run the page joined mid-flight, before any
+  // row of it has landed — and, always, a run that waits for the user.
+  const hasRunningBlock = useMemo(
+    () => blocksOf(entries).some((entry) => (entry.block?.state ?? entry.run.state) === "running"),
+    [entries],
+  );
   const barMode: "working" | "waiting" | null =
-    run.state === "waiting" ? "waiting" : activeRun || midJoinWorking ? "working" : null;
+    run.state === "waiting"
+      ? "waiting"
+      : (activeRun || midJoinWorking) && !hasRunningBlock
+        ? "working"
+        : null;
 
-  // 重试 re-sends the last user message verbatim (§5.11 step 6); absent when the last timeline
-  // message is not the user's.
-  const retry = useMemo(() => {
-    for (let index = chatState.rows.length - 1; index >= 0; index -= 1) {
-      const row = chatState.rows[index];
-      if (row.role !== "user") {
-        return null;
+  // A message is on the timeline at once (spec §14.5): the chat store holds it until the
+  // gateway's own row and the run it started take over.
+  const onSubmit = (phase: SubmitPhase, info: SubmitInfo) => {
+    chatStore.setState((state) => {
+      if (phase === "sending") {
+        return applySending(state, {
+          localId: info.sendId,
+          text: info.text,
+          at: Date.now(),
+          runId: null,
+          echoed: false,
+          steer: info.steer,
+        });
       }
-      const text = stripGatewayEnvelope(textOfContent(row.content)).trim();
-      return text ? { text } : null;
-    }
-    return null;
-  }, [chatState.rows]);
+      if (phase === "sent") {
+        return applySent(state, info.sendId, info.runId);
+      }
+      return applySendFailed(state, info.sendId);
+    });
+  };
+
+  // 重试 re-sends the last user message verbatim (§5.11 step 6) — unless the bot said
+  // something after it; what a failed turn leaves behind does not count (domain/work-block.ts).
+  const retryText = useMemo(() => retryTextOf(chatState.rows), [chatState.rows]);
+  const retry = retryText ? { text: retryText } : null;
 
   const onStop = () => {
     const key = chatState.sessionKey;
@@ -278,12 +344,13 @@ export function BotPage() {
             loading={chatState.loading}
             emptyText={t("bot.empty", { name: bot?.name ?? botId })}
             topicDivided={chatState.topicDivided}
-            pending={run.state === "working" && run.sessionKey === chatState.sessionKey}
+            pending={midJoinWorking && !hasRunningBlock}
             handoffTargets={otherBots}
             coordinatorId={coordinatorId}
             onHandoff={handoff}
             onCoordinatorHandoff={coordinatorHandoff}
             onLoadEarlier={() => {}}
+            onStop={onStop}
             retry={retry}
             onRetry={onRetry}
           />
@@ -296,6 +363,7 @@ export function BotPage() {
           thinkingLevel="auto"
           handoffTargets={otherBots}
           onSend={() => {}}
+          onSubmit={onSubmit}
           onHandoff={(toAgentId, message) => handoff(toAgentId, message)}
           onNewTopic={() =>
             chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))

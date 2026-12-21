@@ -36,9 +36,32 @@ export type SendOutcome =
 
 export type HandoffTarget = { id: string; name: string };
 
+/** What becomes of a message that starts a turn (spec §14.5 发出即显示). */
+export type SubmitPhase = "sending" | "sent" | "failed";
+
+export type SubmitInfo = {
+  text: string;
+  /** This send's own id — the same string is its `chat.send` idempotency key. */
+  sendId: string;
+  /** The run the gateway started for it; null when the request does not say. */
+  runId: string | null;
+  /** A steer: it joins the turn in progress instead of starting one. */
+  steer: boolean;
+};
+
 /** Enter sends on a keyboard; a phone keyboard keeps Enter as a line break (the button sends). */
 function enterSends(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+}
+
+function newSendId(): string {
+  return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** `chat.send`'s run is the caller's idempotency key; the answer says so too. */
+function runIdOf(answer: unknown, fallback: string): string {
+  const runId = (answer as { runId?: unknown } | null)?.runId;
+  return typeof runId === "string" && runId ? runId : fallback;
 }
 
 export function Composer({
@@ -49,6 +72,7 @@ export function Composer({
   thinkingLevel,
   handoffTargets,
   onSend,
+  onSubmit,
   onHandoff,
   onNewTopic,
 }: {
@@ -60,6 +84,10 @@ export function Composer({
   /** The OTHER bots, for the @ mention picker (spec §7.4). Empty → the picker says so. */
   handoffTargets?: HandoffTarget[];
   onSend: (text: string) => void;
+  /** A message that starts a turn, heard as it leaves, as the gateway takes it, or as it fails.
+   *  A listener gets the message on the timeline at once: the box empties when it leaves and
+   *  takes the words back when the gateway does not take them. */
+  onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void;
   /** Fires instead of chat.send while a @ chip is armed (spec §7.4: 转交给). */
   onHandoff?: (toAgentId: string, message: string) => void;
   onNewTopic: () => void;
@@ -221,6 +249,42 @@ export function Composer({
     }
     setBusy(true);
     setError(null);
+    // A message is on the timeline from the moment it leaves (spec §14.5) when the page
+    // listens: `sending` before the request, `sent` with the run it started, `failed` when the
+    // gateway did not take it — then the words come back to the box.
+    const attachmentsAtSend = attachments;
+    const announce = (phase: SubmitPhase, sendId: string, runId: string | null, steer: boolean) => {
+      if (!onSubmit) {
+        return;
+      }
+      onSubmit(phase, { text: raw, sendId, runId, steer });
+      if (phase === "sending") {
+        setAttachments([]);
+        setText("");
+      } else if (phase === "failed") {
+        setAttachments(attachmentsAtSend);
+        setText((current) => (current.trim() ? current : raw));
+      }
+    };
+    /**
+     * The request of a message that starts — or joins — a turn, announced around; a send's id
+     * is its idempotency key.
+     */
+    const dispatch = async (
+      send: (idempotencyKey: string) => Promise<unknown>,
+      known: { runId: boolean; steer: boolean },
+    ) => {
+      const sendId = newSendId();
+      announce("sending", sendId, null, known.steer);
+      let answer: unknown;
+      try {
+        answer = await send(sendId);
+      } catch (cause) {
+        announce("failed", sendId, null, known.steer);
+        throw cause;
+      }
+      announce("sent", sendId, known.runId ? runIdOf(answer, sendId) : null, known.steer);
+    };
     try {
       if (handoffTo) {
         // The @ chip routes this as a handoff (§7.4) — not a chat.send. A handoff brief
@@ -251,11 +315,11 @@ export function Composer({
           return;
         }
         // Pass-through: the gateway's executor runs it.
-        await sendChat(connection.request, {
-          sessionKey,
-          message: raw,
-          idempotencyKey: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        });
+        await dispatch(
+          (idempotencyKey) =>
+            sendChat(connection.request, { sessionKey, message: raw, idempotencyKey }),
+          { runId: true, steer: false },
+        );
         setText("");
         onSend(raw);
         return;
@@ -268,18 +332,31 @@ export function Composer({
         return;
       }
       if (effectiveMode === "send") {
-        await sendChat(connection.request, {
-          sessionKey,
-          message: raw,
-          idempotencyKey: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          ...(apiAttachments ? { attachments: apiAttachments } : {}),
-        });
+        await dispatch(
+          (idempotencyKey) =>
+            sendChat(connection.request, {
+              sessionKey,
+              message: raw,
+              idempotencyKey,
+              ...(apiAttachments ? { attachments: apiAttachments } : {}),
+            }),
+          { runId: true, steer: false },
+        );
         onSend(raw);
       } else if (effectiveMode === "steer") {
-        await steerSession(connection.request, { key: sessionKey, message: raw });
+        // A steer joins the turn in progress: it starts no turn of its own, so none is queued
+        // for it — but its words are on the timeline from the moment they leave.
+        await dispatch(() => steerSession(connection.request, { key: sessionKey, message: raw }), {
+          runId: false,
+          steer: true,
+        });
         onSend(raw);
       } else {
-        await sendSession(connection.request, { key: sessionKey, message: raw });
+        // A queued message runs after the current turn; the request names no run.
+        await dispatch(() => sendSession(connection.request, { key: sessionKey, message: raw }), {
+          runId: false,
+          steer: false,
+        });
         onSend(raw);
       }
       setAttachments([]);

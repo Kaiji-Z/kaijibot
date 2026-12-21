@@ -66,6 +66,34 @@ export function finishRun(
   return withRun(runs, next);
 }
 
+/**
+ * The run after a lifecycle `start`. A run that ended in FAILURE and starts again is the
+ * gateway's retry of the same run (recorded 2026-12-22: a rate-limited turn made four attempts
+ * under one runId, a `start` and an `error` each) — it is in flight again, counted, with what
+ * the last attempt met kept to say so; without this the run stayed failed even when a later
+ * attempt succeeded. A run that was STOPPED stays stopped: the user's stop must hold. The
+ * clock does not restart — the turn began where it began.
+ */
+export function restartRun(
+  runs: Record<string, RunView>,
+  runId: string,
+  sessionKey: string,
+  startedAt?: number,
+): Record<string, RunView> {
+  const existing = runs[runId];
+  if (!existing || existing.state !== "failed") {
+    return ensureRun(runs, runId, sessionKey, startedAt);
+  }
+  return withRun(runs, {
+    ...existing,
+    state: "running",
+    endedAt: undefined,
+    currentStream: undefined,
+    thinkingFirstAt: undefined,
+    retries: (existing.retries ?? 0) + 1,
+  });
+}
+
 const ITEM_END_DONE = new Set(["completed", "done", "ok"]);
 
 function stepFromItem(data: Record<string, unknown>, previous?: StepView): StepView | null {
@@ -144,7 +172,7 @@ export function applyAgentEvent(
   }
   if (payload.stream === "lifecycle") {
     if (phase === "start") {
-      return ensureRun(runs, runId, sessionKey, payload.ts);
+      return restartRun(runs, runId, sessionKey, payload.ts);
     }
     if (phase === "end") {
       return finishRun(runs, runId, payload.ts, "done");

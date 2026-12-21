@@ -250,10 +250,17 @@ function Avatar({ bot }: { bot: Bot }) {
   );
 }
 
-/** The row's second line: what it is doing now, or the last thing it said. */
+/** The row's second line: what it is doing now, when it went wrong, or the last thing it said. */
 function statusLine(status: BotStatus, t: StepTranslator): string {
   if (status.state === "idle") {
     return status.lastPreview ? previewLine(status.lastPreview) : t("bot.nothingYet");
+  }
+  if (status.state === "error") {
+    // The state beside it already says 「出错了」; what the line adds is when. (It used to
+    // fall through to the generic step word and read 「在处理 · 30 秒」 under 「出错了」.)
+    return t("bot.errorAgo", {
+      duration: formatDuration(Math.max(0, Date.now() - status.since), t),
+    });
   }
   const step = stepLineText(status.stepText, t);
   const elapsed = formatDuration(Math.max(0, Date.now() - status.since), t);

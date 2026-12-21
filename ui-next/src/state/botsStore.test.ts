@@ -5,6 +5,7 @@ import pongDoc from "../test-fixtures/frames/pong.json" with { type: "json" };
 import toolDoc from "../test-fixtures/frames/tool.json" with { type: "json" };
 import {
   applyAgentList,
+  applySessionSettled,
   applySessionSnapshot,
   applyBotsFrame,
   EMPTY_BOTS_STATE,
@@ -175,5 +176,56 @@ describe("applyAgentList", () => {
     expect(state.bots.map((bot) => bot.id)).toEqual(["main", "writer"]);
     expect(state.defaultBotId).toBe("main");
     expect(state.agentsLoaded).toBe(true);
+  });
+});
+
+// Recorded 2026-12-22 03:33 (evidence R37): a run stopped from the block. The `chat` frame
+// carried the aborted row (its timestamp is where the call began, `durationMs` how long it
+// lasted); no lifecycle end followed, and the session row stayed `running`.
+describe("a stopped run and the row it left behind", () => {
+  const SESSION = "agent:main:main";
+  const chat = (state: string, message: Record<string, unknown>): GatewayFrame => ({
+    type: "event",
+    event: "chat",
+    payload: { runId: "r-stop", sessionKey: SESSION, state, message },
+  });
+
+  it("the aborted row ends the run where its call ended, not where it began", () => {
+    let state = applyBotsFrame(EMPTY_BOTS_STATE, {
+      type: "event",
+      event: "agent",
+      payload: {
+        runId: "r-stop",
+        sessionKey: SESSION,
+        stream: "lifecycle",
+        data: { phase: "start", startedAt: 1000 },
+        ts: 1000,
+      },
+    });
+    state = applyBotsFrame(
+      state,
+      chat("aborted", { role: "assistant", content: "", timestamp: 7100, durationMs: 177 }),
+    );
+    expect(state.runs["r-stop"]).toMatchObject({ state: "aborted", endedAt: 7277 });
+  });
+
+  it("a session the page saw end gets that ending back as a run — once, however often it is told", () => {
+    const withRow = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      { key: SESSION, kind: "direct", updatedAt: 7300, status: "running", startedAt: 1000 },
+    ]);
+    const settled = applySessionSettled(withRow, SESSION, 7277);
+    expect(settled.runs[`settled:${SESSION}`]).toMatchObject({
+      sessionKey: SESSION,
+      botId: "main",
+      startedAt: 1000,
+      endedAt: 7277,
+      state: "aborted",
+    });
+    expect(applySessionSettled(settled, SESSION, 7277)).toBe(settled);
+    // The ending outlives a re-pull: a finished run stays.
+    const pulled = applySessionSnapshot(settled, [
+      { key: SESSION, kind: "direct", updatedAt: 7300, status: "running", startedAt: 1000 },
+    ]);
+    expect(pulled.runs[`settled:${SESSION}`]).toBeDefined();
   });
 });

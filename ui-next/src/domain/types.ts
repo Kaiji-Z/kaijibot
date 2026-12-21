@@ -58,6 +58,13 @@ export interface RunView {
   thinkingFirstAt?: number;
   /** The error text of a failed run (from `chat` `state:"error"` or the injected failure). */
   errorText?: string;
+  /**
+   * How many times the gateway restarted this run after a failed attempt — a refused model
+   * call is retried under the same runId (recorded 2026-12-22: four attempts on one turn).
+   * Set while the run is in flight again; `errorText` then still says what the last attempt
+   * met.
+   */
+  retries?: number;
   /** Tool args that arrived before their step view (the `tool` stream leads the `item` one). */
   pendingArgs?: Record<string, string>;
   usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
@@ -77,6 +84,82 @@ export interface StepView {
   isError?: boolean;
   /** The tool call's input, one `key=value` per arg (from the targeted `tool` stream). */
   argsSummary?: string;
+}
+
+/** Where a tool call stands: running, finished, failed, or parked until the user approves it. */
+export type WorkPartToolStatus = "running" | "done" | "error" | "waiting";
+
+/**
+ * One thing the bot did inside a turn, in the order it happened (spec §14.5). A turn's parts are
+ * read off its transcript rows — the same while it runs and after a reload — with the run's own
+ * events laid over them for what is still in progress.
+ */
+export type WorkPart =
+  | {
+      kind: "thinking";
+      /** The model's reasoning when the transcript kept it; empty when only the time is known. */
+      text: string;
+      startedAt?: number;
+      endedAt?: number;
+      /** Still going: the seconds tick and text may still arrive. */
+      live: boolean;
+    }
+  | {
+      /** Something the bot said between two tool calls — not the reply. */
+      kind: "text";
+      text: string;
+      live: boolean;
+    }
+  | {
+      kind: "tool";
+      callId: string;
+      name: string;
+      /** The call's arguments as the row carries them: the line's verb and object come from them. */
+      args: Record<string, unknown> | null;
+      /** One `key=value` per argument — what the step's detail shows. */
+      argsText: string;
+      /** The gateway's own title for the item, when its events were seen. */
+      title?: string;
+      /** The item's kind when it is not a tool call proper (a patch, a compaction). */
+      stepKind?: StepKind;
+      target?: string;
+      startedAt?: number;
+      endedAt?: number;
+      status: WorkPartToolStatus;
+      /** What the tool returned (its `toolResult` row's text). */
+      result?: string;
+      isError?: boolean;
+      /** Set when the result reads 「Approval required (id …)」. */
+      approvalId?: string;
+    };
+
+export type ToolPart = Extract<WorkPart, { kind: "tool" }>;
+export type ThinkingPart = Extract<WorkPart, { kind: "thinking" }>;
+
+/** What one turn's work adds up to (spec §14.5): drawn open while it runs, one line after. */
+export interface WorkBlock {
+  state: RunState;
+  /** Sent, and the gateway has not started the run yet. */
+  queued: boolean;
+  startedAt?: number;
+  endedAt?: number;
+  parts: WorkPart[];
+  /** The time the model spent before its output, where the rows say (ms). */
+  thinkingMs: number;
+}
+
+/** A message the user just sent, shown at once — before the gateway echoes it (spec §14.5). */
+export interface PendingTurn {
+  /** This send's own id: the request may still be in flight. */
+  localId: string;
+  text: string;
+  at: number;
+  /** The run the gateway started for it (`chat.send`'s runId), once it answered. */
+  runId: string | null;
+  /** The gateway's own row of the message has landed. */
+  echoed: boolean;
+  /** A steer joins the turn in progress: its words show at once, but no turn is queued for them. */
+  steer: boolean;
 }
 
 /** One entry of “Needs you” (spec 8.2 owns the kinds and the detail payloads). */

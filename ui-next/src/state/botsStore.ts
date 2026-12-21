@@ -113,21 +113,56 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
     return next;
   }
   if (payload.state === "error" && payload.runId) {
+    // A row's timestamp is where its call began; the call's own time says where it ended.
+    const endedAt = endedAtOf(message);
     return {
       ...state,
-      runs: finishRun(
-        state.runs,
-        payload.runId,
-        message?.timestamp,
-        "failed",
-        errorTextOfMessage(message),
-      ),
+      runs: finishRun(state.runs, payload.runId, endedAt, "failed", errorTextOfMessage(message)),
     };
   }
   if (payload.state === "aborted" && payload.runId) {
-    return { ...state, runs: finishRun(state.runs, payload.runId, message?.timestamp, "aborted") };
+    const endedAt = endedAtOf(message);
+    return { ...state, runs: finishRun(state.runs, payload.runId, endedAt, "aborted") };
   }
   return state;
+}
+
+function endedAtOf(message: ChatEventPayload["message"]): number | undefined {
+  return typeof message?.timestamp === "number"
+    ? message.timestamp +
+        (typeof message.durationMs === "number" ? Math.max(0, message.durationMs) : 0)
+    : undefined;
+}
+
+/**
+ * A session whose run the page saw end although its row still says `running` — the gateway
+ * never closes a stopped run (recorded 2026-12-22; `domain/bot-status.ts` says why that
+ * matters). After a reload the runs the page watched are gone, and the transcript's last row
+ * is what tells; this puts the ending back as a run, so every reader of the row sees it. The
+ * same ending written twice changes nothing.
+ */
+export function applySessionSettled(
+  state: BotsState,
+  sessionKey: string,
+  endedAt: number,
+): BotsState {
+  const runId = `settled:${sessionKey}`;
+  const startedAt = state.rows[sessionKey]?.startedAt ?? endedAt;
+  const existing = state.runs[runId];
+  if (existing && existing.startedAt === startedAt && existing.endedAt === endedAt) {
+    return state;
+  }
+  const run: RunView = {
+    runId,
+    sessionKey,
+    botId: botIdOfSessionKey(sessionKey) ?? undefined,
+    startedAt,
+    endedAt,
+    state: "aborted",
+    steps: [],
+    children: [],
+  };
+  return { ...state, runs: { ...state.runs, [runId]: run } };
 }
 
 function mergeRow(state: BotsState, raw: Record<string, unknown> | undefined): BotsState {
@@ -237,6 +272,8 @@ export type BotsActions = {
   agentList: (loaded: { bots: Bot[]; defaultId: string | null }) => void;
   sessionSnapshot: (rows: SessionRow[]) => void;
   ingest: (frame: GatewayFrame) => void;
+  /** The page saw this session's run end; its row may still say `running` (applySessionSettled). */
+  settleSession: (sessionKey: string, endedAt: number) => void;
   reset: () => void;
 };
 
@@ -248,6 +285,8 @@ export function createBotsStore(): UseBoundStore<StoreApi<BotsStore>> {
     agentList: (loaded) => set((state) => applyAgentList(state, loaded)),
     sessionSnapshot: (rows) => set((state) => applySessionSnapshot(state, rows)),
     ingest: (frame) => set((state) => applyBotsFrame(state, frame)),
+    settleSession: (sessionKey, endedAt) =>
+      set((state) => applySessionSettled(state, sessionKey, endedAt)),
     reset: () => set({ ...EMPTY_BOTS_STATE }),
   }));
 }

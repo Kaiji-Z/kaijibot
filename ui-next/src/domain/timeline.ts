@@ -2,12 +2,14 @@ import { asObject } from "../gateway/frames.ts";
 import type { AgentEventPayload } from "../gateway/frames.ts";
 import type { ChatMessageRow } from "../rpc/chat.ts";
 import { botIdOfSessionKey } from "./run-steps.ts";
-import type { FinalMessage, RunView } from "./types.ts";
+import type { FinalMessage, RunView, WorkBlock } from "./types.ts";
 
 // The bot page's timeline model (spec 5.6 / 5.11): history messages and the live chat events
 // become one list — user messages, assistant messages (final text wins over the streamed text),
 // one activity block per run (the block's steps render in T2.6 — here it carries the folded
 // run), and the 「新话题」 divider the reset flow inserts. Pure functions; tests replay fixtures.
+// `buildTimeline` is the base list; the parts of each turn's work (spec §14.5) are attached on
+// top of it by `domain/work-block.ts`, so this fold and its tests stay as they are.
 
 export type TimelineEntry =
   | {
@@ -18,6 +20,10 @@ export type TimelineEntry =
       messageId: string | null;
       /** The gateway-injected failure shape (spec erratum R2). */
       failed: boolean;
+      /** Shown the moment the user sent it; the gateway's own row is still on its way. */
+      pending?: boolean;
+      /** How long the turn took, on the reply of a turn that left no work to show (§14.5). */
+      durationMs?: number;
     }
   | {
       kind: "activity";
@@ -25,6 +31,8 @@ export type TimelineEntry =
       run: RunView;
       /** The final text of the run's assistant turn, when it has landed. */
       final: string | null;
+      /** The turn's work in order (spec §14.5); absent until `buildWorkTimeline` attaches it. */
+      block?: WorkBlock;
     };
 
 export function textOfContent(content: unknown): string {

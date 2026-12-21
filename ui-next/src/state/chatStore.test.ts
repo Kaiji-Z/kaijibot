@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { RunView } from "../domain/types.ts";
 import type { GatewayFrame } from "../gateway/frames.ts";
 import {
   applyChatFrame,
   applyChatHistory,
+  applySendFailed,
+  applySending,
+  applySent,
   applySessionMessage,
   EMPTY_CHAT_STATE,
   timelineOf,
@@ -119,5 +123,166 @@ describe("timelineOf", () => {
     const during = timelineOf(state);
     expect(during).toHaveLength(1); // the stream renders separately from the entries
     expect(state.streaming).toEqual({ runId: "r1", text: "" });
+  });
+});
+
+// Spec §14.5: a turn's work is read off the rows, live the same as after a reload — so the rows
+// a tool returns have to be kept — and a message just sent is on screen before the gateway
+// echoes it, exactly once.
+
+describe("a turn's work and a message just sent", () => {
+  const mirror = (message: Record<string, unknown>): GatewayFrame => ({
+    type: "event",
+    event: "session.message",
+    payload: {
+      sessionKey: "agent:main:main",
+      messageId: message.messageId,
+      messageSeq: 1,
+      message,
+    },
+  });
+  const sent = {
+    localId: "l1",
+    text: "读一下",
+    at: 5000,
+    runId: null,
+    echoed: false,
+    steer: false,
+  };
+  const run: RunView = {
+    runId: "r1",
+    sessionKey: "agent:main:main",
+    startedAt: 5500,
+    endedAt: 6000,
+    state: "done",
+    steps: [],
+    children: [],
+  };
+
+  it("a tool result row is kept: the block is read off the rows", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", [
+      { role: "user", content: "读一下 AGENTS.md", timestamp: 1000, messageId: "u1" },
+    ]);
+    state = applySessionMessage(
+      state,
+      mirror({
+        role: "assistant",
+        content: [{ type: "toolCall", id: "c1", name: "read", arguments: { path: "AGENTS.md" } }],
+        stopReason: "toolUse",
+        timestamp: 1100,
+        durationMs: 2000,
+        messageId: "a1",
+      }).payload as never,
+    );
+    state = applySessionMessage(
+      state,
+      mirror({
+        role: "toolResult",
+        content: [{ type: "text", text: "# AGENTS.md" }],
+        timestamp: 3150,
+        toolCallId: "c1",
+        toolName: "read",
+        isError: false,
+        messageId: "t1",
+      }).payload as never,
+    );
+    expect(state.rows.map((row) => row.messageId)).toEqual(["u1", "a1", "t1"]);
+    const entries = timelineOf(state);
+    expect(entries.map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    const block = entries[1];
+    expect(block?.kind === "activity" && block.block?.parts[1]).toMatchObject({
+      kind: "tool",
+      status: "done",
+      result: "# AGENTS.md",
+      endedAt: 3150,
+    });
+  });
+
+  it("a message just sent is on the list at once; the gateway's echo and its run take over", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    state = applySending(state, sent);
+    expect(timelineOf(state).map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    expect(timelineOf(state)[1]).toMatchObject({ block: { queued: true } });
+    state = applySent(state, "l1", "r1");
+    expect(state.pendingTurn).toMatchObject({ runId: "r1" });
+    state = applySessionMessage(
+      state,
+      mirror({ role: "user", content: "读一下", timestamp: 5400, messageId: "u9" })
+        .payload as never,
+    );
+    expect(state.pendingTurn).toMatchObject({ runId: "r1", echoed: true });
+    // The echo stands for the optimistic bubble: one copy, then the run's own block — open
+    // while it works (a turn that only answered leaves no block once it is over, spec §14.5).
+    expect(timelineOf(state).filter((entry) => entry.kind === "message")).toHaveLength(1);
+    const started: RunView = { ...run, state: "running", endedAt: undefined };
+    expect(timelineOf(state, [started]).map((entry) => entry.kind)).toEqual([
+      "message",
+      "activity",
+    ]);
+    expect(timelineOf(state, [started])[1]).toMatchObject({
+      block: { state: "running", queued: false },
+    });
+    state = applyChatFrame(state, chatFrame("final", "读到了", { runId: "r1" }));
+    expect(state.pendingTurn).toBeNull();
+    expect(timelineOf(state, [run]).map((entry) => entry.kind)).toEqual(["message", "activity"]);
+  });
+
+  // Live 2026-12-22 (evidence R37): a message whose words had been sent 54 s earlier showed
+  // nothing for 4.5 s — the echo was told by "same words within 60 s", so the earlier turn
+  // counted. The echo is known by arrival now: the same words right after the send.
+  it("sending the same words again a minute later is a new message, on the list at once", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", [
+      { role: "user", content: "继续", timestamp: 4000, messageId: "u1" },
+      { role: "assistant", content: "好。", timestamp: 5000, messageId: "a1" },
+    ]);
+    state = applySending(state, { ...sent, text: "继续", at: 60_000, runId: "r7" });
+    expect(timelineOf(state).map((entry) => entry.kind)).toEqual([
+      "message",
+      "message",
+      "message",
+      "activity",
+    ]);
+    expect(timelineOf(state).slice(-2)).toEqual([
+      expect.objectContaining({ kind: "message", role: "user", text: "继续", pending: true }),
+      expect.objectContaining({
+        kind: "activity",
+        runId: "r7",
+        block: expect.objectContaining({ queued: true }),
+      }),
+    ]);
+    // The gateway's row lands — stamped on the gateway's clock, which may be behind — and the
+    // optimistic bubble steps aside; the queued block stays until the run is on the list.
+    state = applySessionMessage(
+      state,
+      mirror({ role: "user", content: "继续", timestamp: 58_200, messageId: "u9" })
+        .payload as never,
+    );
+    expect(state.pendingTurn).toMatchObject({ runId: "r7", echoed: true });
+    expect(timelineOf(state).map((entry) => entry.kind)).toEqual([
+      "message",
+      "message",
+      "message",
+      "activity",
+    ]);
+    // The earlier turn's 「继续」 and this one's — the optimistic bubble added no third.
+    expect(
+      timelineOf(state).filter((entry) => entry.kind === "message" && entry.text === "继续"),
+    ).toHaveLength(2);
+  });
+
+  it("a send that failed leaves nothing on the list; another send's answer does not settle it", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    state = applySending(state, sent);
+    expect(applySent(state, "l2", "r2")).toBe(state);
+    expect(applySendFailed(state, "l2")).toBe(state);
+    state = applySendFailed(state, "l1");
+    expect(state.pendingTurn).toBeNull();
+    expect(timelineOf(state)).toEqual([]);
+  });
+
+  it("pulling the history again drops a send still in flight", () => {
+    const sending = applySending(applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []), sent);
+    const reloaded = applyChatHistory(sending, "agent:main:main", []);
+    expect(reloaded.pendingTurn).toBeNull();
   });
 });

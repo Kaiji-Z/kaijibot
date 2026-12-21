@@ -1921,6 +1921,23 @@ kbd {
   margin-top: 4px;
 }
 
+/* How long a turn took, on the reply of a turn that left no work to show (§14.5). */
+.bubble__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding-right: 8px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-faint);
+}
+
+.bubble__time svg {
+  width: 13px;
+  height: 13px;
+}
+
 .bubble__speak,
 .bubble__menu-toggle {
   display: inline-flex;
@@ -2102,6 +2119,139 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The head of a block (spec §14.5): its line, and — while the turn runs — the stop. */
+.activity-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-block.is-running .activity-block__toggle {
+  background: color-mix(in oklab, var(--accent-subtle) 70%, transparent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* The turning dot stands where a folded block has its chevron. */
+.activity-block__spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in oklab, var(--accent) 24%, transparent);
+  border-top-color: currentColor;
+  border-radius: 999px;
+  animation: step-spin 0.9s linear infinite;
+}
+
+.activity-block__stop {
+  min-height: 28px;
+  padding: 2px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.activity-block__stop:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.activity-block__confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+.activity-block__confirm .btn {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: var(--text-caption);
+}
+
+/* Rows of the work: a thought is quieter than a tool, something said on the way is prose, a
+   tool parked for an approval carries the decision under it. */
+.run-step--thinking .run-step__row {
+  color: var(--ink-muted);
+}
+
+.run-step--thinking div.run-step__row {
+  cursor: default;
+}
+
+.run-step--thinking.is-running .run-step__row {
+  color: var(--ink);
+}
+
+.run-step--thinking.is-running .run-step__icon {
+  color: var(--accent-text);
+}
+
+.run-step--text {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 8px;
+}
+
+.run-step__said {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-step.is-waiting .run-step__icon,
+.run-step.is-waiting .run-step__meta {
+  color: var(--warn);
+}
+
+.run-step__approval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 6px 34px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+  color: var(--ink);
+  font-size: var(--text-caption);
+}
+
+.run-step__approval .btn {
+  min-height: 28px;
+  padding: 2px 12px;
+}
+
+.run-step__approval-open {
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A message the user just sent, until the gateway's own row of it stands for it. */
+.bubble--user[data-pending="true"] {
+  opacity: 0.72;
 }
 
 .run-steps {
@@ -2294,6 +2444,17 @@ kbd {
   gap: 8px;
 }
 
+/* Under a running block whose last attempt failed: the gateway is retrying this run (§14.5). */
+.activity-block__retry {
+  margin: 0;
+  padding: 4px 10px 4px 12px;
+  border-left: 2px solid color-mix(in oklab, var(--danger) 55%, transparent);
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* The run's final answer reads like any other reply; only its actions sit in the block. */
 .activity-block__final {
   display: flex;
@@ -2302,6 +2463,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .current-step-bar__spinner,
+  .activity-block__spinner,
   .timeline__typing span,
   .timeline__jump,
   .bubble--streaming .bubble__markdown::after {

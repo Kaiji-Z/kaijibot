@@ -192,6 +192,63 @@ describe("ConversationNav", () => {
     expect(screen.getByTestId("conv-stop").textContent).toBe("Stop");
   });
 
+  it("a bot whose last turn failed says when it failed — not 「Working on it」 under 「Failed」", () => {
+    boot();
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    });
+    const now = Date.now();
+    seedFrame({
+      type: "event",
+      event: "agent",
+      payload: {
+        runId: "rf",
+        sessionKey: "agent:main:main",
+        stream: "lifecycle",
+        data: { phase: "start", startedAt: now - 95_000 },
+        ts: now - 95_000,
+      },
+    });
+    // The turn the model's five-hour cap refused (evidence R37): the error that ended it.
+    seedFrame({
+      type: "event",
+      event: "agent",
+      payload: {
+        runId: "rf",
+        sessionKey: "agent:main:main",
+        stream: "lifecycle",
+        data: {
+          phase: "error",
+          error: "⚠️ API rate limit reached. Please try again later.",
+          endedAt: now - 65_000,
+        },
+        ts: now - 65_000,
+      },
+    });
+    const state = screen.getByTestId("conv-state");
+    expect(state.getAttribute("data-state")).toBe("error");
+    expect(state.textContent).toBe("Failed");
+    expect(screen.getByTestId("conv-step-main").textContent).toMatch(/^Failed 1m( \d+s)? ago$/);
+  });
+
+  it("a preview the gateway wrapped in its envelope shows the words alone", () => {
+    boot();
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+      stores.bots.getState().sessionSnapshot([
+        {
+          key: "agent:main:main",
+          kind: "direct",
+          updatedAt: 1,
+          // What `sessions.list` gave back on 2026-12-22 03:54 (evidence R37).
+          lastMessagePreview:
+            'Sender (untrusted metadata):\n```json\n{\n  "label": "operator",\n  "id": "operator"\n}\n```\n[Tue 2026-12-22 03:52 GMT+8] 请把 AGENTS.md 从头读一遍',
+        },
+      ]);
+    });
+    expect(screen.getByTestId("conv-step-main").textContent).toBe("请把 AGENTS.md 从头读一遍");
+  });
+
   it("a bot with an open question reads as waiting, and the needs-you line counts it", () => {
     boot();
     act(() => {

@@ -6,6 +6,7 @@ import { Sheet } from "../../components/Sheet.tsx";
 import { deriveBotStatus, formatDuration, sortBots } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
+import { stripGatewayEnvelope } from "../../domain/timeline.ts";
 import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat } from "../../rpc/chat.ts";
@@ -76,7 +77,11 @@ function clockTime(at: number): string {
 const PREVIEW_MAX_CHARS = 160;
 
 export function previewLine(text: string): string {
-  return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS)}…` : text;
+  // A preview the gateway wrote may carry its own envelope — the Sender metadata block and a
+  // timestamp before the words (recorded 2026-12-22: a bot's row read 「Sender (untrusted
+  // metadata): ```json …」). The words alone are the preview.
+  const plain = stripGatewayEnvelope(text).trim();
+  return plain.length > PREVIEW_MAX_CHARS ? `${plain.slice(0, PREVIEW_MAX_CHARS)}…` : plain;
 }
 
 export function HomePage() {

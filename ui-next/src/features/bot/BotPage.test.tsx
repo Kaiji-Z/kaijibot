@@ -126,4 +126,73 @@ describe("BotPage history pull", () => {
       .find((frame) => (frame as { method?: string }).method === "sessions.messages.subscribe");
     expect((subscribe as { params?: { key?: string } }).params?.key).toBe("agent:main:main");
   });
+
+  it("a session the gateway left `running` after a stop is not believed once the transcript says the turn was stopped", async () => {
+    // 2026-12-22 03:33 (evidence R37): `chat.abort` answered, an `aborted` row landed, but no
+    // lifecycle end followed and `sessions.list` kept saying `running` — the page showed the bot
+    // at work, typing dots and all, for as long as it stayed open.
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+      stores.bots.getState().sessionSnapshot([
+        {
+          key: "agent:main:main",
+          kind: "direct",
+          updatedAt: 7300,
+          status: "running",
+          startedAt: 1000,
+        },
+      ]);
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type === "req" && frame.method === "chat.history") {
+        socket.receive({
+          type: "res",
+          id: frame.id ?? "",
+          ok: true,
+          payload: {
+            messages: [
+              { role: "user", content: "读一遍", timestamp: 1000 },
+              {
+                role: "assistant",
+                content: [
+                  { type: "toolCall", id: "c1", name: "read", arguments: { path: "AGENTS.md" } },
+                ],
+                stopReason: "toolUse",
+                timestamp: 1010,
+                durationMs: 4000,
+              },
+              {
+                role: "toolResult",
+                content: "# AGENTS.md",
+                toolCallId: "c1",
+                toolName: "read",
+                timestamp: 5010,
+              },
+              {
+                role: "assistant",
+                content: [],
+                stopReason: "aborted",
+                timestamp: 7100,
+                durationMs: 177,
+              },
+            ],
+          },
+        });
+      }
+    };
+    await handshake();
+    await waitFor(() => {
+      expect(document.querySelector(".page-bot__status")?.getAttribute("data-state")).toBe("idle");
+    });
+    expect(screen.queryByTestId("timeline-typing")).toBeNull();
+    expect(stores.bots.getState().runs["settled:agent:main:main"]).toMatchObject({
+      state: "aborted",
+      endedAt: 7277,
+    });
+    // The turn keeps its mark after the reload, and nothing is left in progress.
+    expect(screen.getByTestId("activity-toggle").textContent).toContain("已停止");
+    expect(screen.getByTestId("activity-block").getAttribute("data-state")).toBe("aborted");
+  });
 });

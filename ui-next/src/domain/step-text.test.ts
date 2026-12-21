@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepTextForStep } from "./step-text.ts";
+import { stepTextForStep, toolTextOf } from "./step-text.ts";
 import type { StepView } from "./types.ts";
 
 // Appendix B: every tool name one case, plus the unknown fallback; the stream rows (thinking,
@@ -129,5 +129,53 @@ describe("stepTextForStep", () => {
       type: "i18n",
       key: "step.tool.unknown",
     });
+  });
+});
+
+// Spec §14.5: a work block read off the rows words each tool call from the call itself, with a
+// verb that says what it was (the row's own marker says whether it is still going).
+describe("toolTextOf", () => {
+  it("the line names what the call did, from its own arguments", () => {
+    expect(toolTextOf("read", { path: "docs/release.md", limit: 5 })).toEqual({
+      type: "i18n",
+      key: "work.verbRead",
+      target: "release.md",
+    });
+    expect(toolTextOf("exec", { command: "pnpm test src/a.test.ts\n--watch" })).toEqual({
+      type: "i18n",
+      key: "work.verbExec",
+      target: "pnpm test src/a.test.ts",
+    });
+    expect(toolTextOf("web_search", { query: "glm-5.3" })).toEqual({
+      type: "i18n",
+      key: "work.verbSearch",
+      target: "glm-5.3",
+    });
+    expect(toolTextOf("sessions_send", { sessionKey: "agent:writer:main", message: "hi" })).toEqual(
+      { type: "i18n", key: "work.verbSend", target: "main" },
+    );
+    expect(toolTextOf("write", { path: "src\\a.ts", content: "x" })).toEqual({
+      type: "i18n",
+      key: "work.verbWrite",
+      target: "a.ts",
+    });
+  });
+
+  it("without an argument to name, or with none known, the verb stands alone", () => {
+    expect(toolTextOf("read", {})).toEqual({ type: "i18n", key: "work.verbRead" });
+    expect(toolTextOf("read", null)).toEqual({ type: "i18n", key: "work.verbRead" });
+    expect(toolTextOf("image_generate", { prompt: "a cat" })).toEqual({
+      type: "i18n",
+      key: "work.verbImage",
+    });
+  });
+
+  it("a tool the table does not know is named itself", () => {
+    expect(toolTextOf("matter_bridge", { a: 1 })).toEqual({
+      type: "i18n",
+      key: "work.verbUnknown",
+      target: "matter_bridge",
+    });
+    expect(toolTextOf("", null)).toEqual({ type: "i18n", key: "work.verbUnknown" });
   });
 });

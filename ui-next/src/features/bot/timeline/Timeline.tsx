@@ -1,6 +1,11 @@
-import { ArrowDown, MoreHorizontal } from "lucide-react";
+import { ArrowDown, Clock, MoreHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
+import { formatDuration } from "../../../domain/bot-status.ts";
+import {
+  type TimelineEntry,
+  normalizeForCompare,
+  viewWhileStreaming,
+} from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
@@ -46,6 +51,7 @@ export function Timeline({
   onHandoff,
   onCoordinatorHandoff,
   onLoadEarlier,
+  onStop,
   retry,
   onRetry,
 }: {
@@ -66,6 +72,8 @@ export function Timeline({
    *  carries the extra 「请由你来分派」 line, so it is not the plain handoff above. */
   onCoordinatorHandoff?: (message: string, quote: string) => void;
   onLoadEarlier: () => void;
+  /** Stops the run of a block (two taps), offered while the run is going. */
+  onStop?: () => void;
   /** The user's last message verbatim, when a failed run's 重试 may re-send it. */
   retry?: { text: string } | null;
   onRetry?: (message: string) => void;
@@ -141,6 +149,23 @@ export function Timeline({
   );
   const visible = view.entries;
   const liveText = view.streamText;
+  // Something the bot said between two tools belongs to its block once that row lands (spec
+  // §14.5); the stream that delivered it steps aside for the block's copy — one copy of any
+  // text, whatever lands first.
+  const folded =
+    streamRunId !== null &&
+    liveText !== "" &&
+    visible.some(
+      (entry) =>
+        entry.kind === "activity" &&
+        entry.runId === streamRunId &&
+        entry.block?.parts.some(
+          (part) =>
+            part.kind === "text" &&
+            normalizeForCompare(part.text) === normalizeForCompare(liveText),
+        ),
+    );
+  const streamShown = folded ? "" : liveText;
 
   // Follow the bottom unless the USER scrolled away. A scroll event alone is not the user: when
   // a run starts, the step bar and the composer's mode row appear and shrink the viewport, which
@@ -242,7 +267,7 @@ export function Timeline({
               </button>
             </div>
           ) : null}
-          {visible.length === 0 && !liveText && !pending ? (
+          {visible.length === 0 && !streamShown && !pending ? (
             <p className="timeline__empty">{emptyText}</p>
           ) : null}
           {visible.map((entry, index) =>
@@ -265,21 +290,28 @@ export function Timeline({
                 />
               )
             ) : (
-              <RunActivity key={entry.runId} entry={entry} retry={retry} onRetry={onRetry} />
+              <RunActivity
+                key={entry.runId}
+                entry={entry}
+                retry={retry}
+                onRetry={onRetry}
+                onStop={onStop}
+                streaming={streamRunId === entry.runId && liveText !== ""}
+              />
             ),
           )}
-          {liveText ? (
+          {streamShown ? (
             <div
               className="bubble bubble--assistant bubble--streaming"
               data-testid="streaming-bubble"
             >
               <div
                 className="bubble__markdown"
-                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(liveText) }}
+                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(streamShown) }}
               />
             </div>
           ) : null}
-          {pending && !liveText ? (
+          {pending && !streamShown ? (
             <div
               className="timeline__typing"
               role="status"
@@ -333,17 +365,24 @@ function MessageBubble({
   // What a reply offers once it is on the page: read it aloud, hand it to another bot.
   const canSpeak = entry.role === "assistant" && !failed && Boolean(entry.text);
   const canHandoff = entry.role === "assistant" && handoffTargets.length > 0 && Boolean(entry.text);
+  // A turn that left no work to show says how long it took on its reply (spec §14.5); under a
+  // second is noise.
+  const duration =
+    entry.durationMs !== undefined && entry.durationMs >= 1000
+      ? formatDuration(entry.durationMs, t)
+      : "";
   return (
     <div
       className={`bubble bubble--${entry.role}${failed ? " bubble--failed" : ""}`}
       data-role={entry.role}
+      data-pending={entry.pending ? "true" : undefined}
       data-testid={entry.role === "user" ? "user-bubble" : "assistant-bubble"}
     >
       <div
         className="bubble__markdown"
         dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(text) }}
       />
-      {canSpeak || canHandoff ? (
+      {canSpeak || canHandoff || duration ? (
         <div className="bubble__footer">
           {canSpeak ? <SpeakButton text={entry.text} /> : null}
           {canHandoff ? (
@@ -399,6 +438,12 @@ function MessageBubble({
                     ))}
                 </span>
               ) : null}
+            </span>
+          ) : null}
+          {duration ? (
+            <span className="bubble__time" data-testid="bubble-time">
+              <Clock aria-hidden="true" />
+              {duration}
             </span>
           ) : null}
         </div>

@@ -1,11 +1,13 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import {
-  buildTimeline,
   mergeMessageRow,
+  normalizeForCompare,
+  stripGatewayEnvelope,
   textOfContent,
   type TimelineEntry,
 } from "../domain/timeline.ts";
-import type { FinalMessage } from "../domain/types.ts";
+import type { FinalMessage, PendingTurn, RunView } from "../domain/types.ts";
+import { buildWorkTimeline } from "../domain/work-block.ts";
 import {
   asObject,
   type ChatEventPayload,
@@ -18,12 +20,17 @@ import type { ChatMessageRow } from "../rpc/chat.ts";
 // text, and the timeline derived from them. The chat events here are the page's own session's;
 // frames for other sessions are ignored (the store carries one session at a time).
 
+/** The rows of a turn's work (spec §14.5): what the user and the bot said, and what tools returned. */
+const CONVERSATION_ROLES: ReadonlySet<string> = new Set(["user", "assistant", "toolResult"]);
+
 export type ChatState = {
   sessionKey: string | null;
   /** The history rows as `chat.history` returned them (plus live `session.message` merges). */
   rows: ChatMessageRow[];
   finals: Record<string, FinalMessage>;
   streaming: { runId: string | null; text: string };
+  /** The message the user just sent, on screen before the gateway echoes it (spec §14.5). */
+  pendingTurn: PendingTurn | null;
   loading: boolean;
   hasMore: boolean;
   oldestAt: number | null;
@@ -36,6 +43,7 @@ export const EMPTY_CHAT_STATE: ChatState = {
   rows: [],
   finals: {},
   streaming: { runId: null, text: "" },
+  pendingTurn: null,
   loading: false,
   hasMore: false,
   oldestAt: null,
@@ -64,6 +72,15 @@ function pruneFinals(finals: Record<string, FinalMessage>): Record<string, Final
   return kept;
 }
 
+/** The run a just-sent message started is over: the optimistic block goes with it. */
+function settlePending(pending: PendingTurn | null, runId: string | undefined): PendingTurn | null {
+  if (!pending) {
+    return null;
+  }
+  // A steer or a queued message has no run id of its own: the turn's end is its end.
+  return pending.runId === null || pending.runId === runId ? null : pending;
+}
+
 /** Pure reducers (exported for the fixture replays of the tests). */
 
 export function applyChatHistory(
@@ -80,6 +97,8 @@ export function applyChatHistory(
     hasMore: rows.length >= 50,
     oldestAt: oldest,
     topicDivided: false,
+    // The pull is what the gateway has; a send still in flight is not its business.
+    pendingTurn: null,
   };
 }
 
@@ -120,10 +139,19 @@ export function applyChatFrame(state: ChatState, frame: GatewayFrame): ChatState
       };
     }
     // The final's row also lands through `session.message`; clear the stream at once.
-    return { ...state, streaming: { runId: null, text: "" }, finals };
+    return {
+      ...state,
+      streaming: { runId: null, text: "" },
+      finals,
+      pendingTurn: settlePending(state.pendingTurn, payload.runId),
+    };
   }
   if (payload.state === "error" || payload.state === "aborted") {
-    return { ...state, streaming: { runId: null, text: "" } };
+    return {
+      ...state,
+      streaming: { runId: null, text: "" },
+      pendingTurn: settlePending(state.pendingTurn, payload.runId),
+    };
   }
   return state;
 }
@@ -133,11 +161,45 @@ export function applySessionMessage(state: ChatState, payload: SessionMessagePay
     return state;
   }
   const message = asObject(payload.message) as ChatMessageRow | null;
-  if (!message || (message.role !== "user" && message.role !== "assistant")) {
+  // A tool's result row is kept too: a turn's block is read off the rows, and the text a tool
+  // returned exists nowhere else (live capture 2026-12-21: the tool result event carries none).
+  if (!message || !CONVERSATION_ROLES.has(message.role ?? "")) {
     return state;
   }
+  let { pendingTurn } = state;
+  if (message.role === "user" && pendingTurn && !pendingTurn.echoed) {
+    // The gateway's own row of the message just sent: the same words, arriving right after the
+    // send — by arrival, not by clock (a phone's clock is not the gateway's, and the same words
+    // may have been sent a minute ago). The optimistic bubble steps aside for it instead of
+    // showing the message twice.
+    const text = stripGatewayEnvelope(textOfContent(message.content));
+    if (normalizeForCompare(text) === normalizeForCompare(pendingTurn.text)) {
+      pendingTurn = { ...pendingTurn, echoed: true };
+    }
+  }
   const row: ChatMessageRow = { ...message, messageId: payload.messageId ?? message.messageId };
-  return { ...state, rows: mergeMessageRow(state.rows, row) };
+  return { ...state, rows: mergeMessageRow(state.rows, row), pendingTurn };
+}
+
+/** The user pressed send: the message is on screen from here, before any answer. */
+export function applySending(state: ChatState, turn: PendingTurn): ChatState {
+  return { ...state, pendingTurn: turn };
+}
+
+/** The gateway took the message and started a run for it. */
+export function applySent(state: ChatState, localId: string, runId: string | null): ChatState {
+  if (!state.pendingTurn || state.pendingTurn.localId !== localId) {
+    return state;
+  }
+  return { ...state, pendingTurn: { ...state.pendingTurn, runId } };
+}
+
+/** The send itself failed: the message was never the gateway's, so it is not a turn. */
+export function applySendFailed(state: ChatState, localId: string): ChatState {
+  if (!state.pendingTurn || state.pendingTurn.localId !== localId) {
+    return state;
+  }
+  return { ...state, pendingTurn: null };
 }
 
 export function createChatStore(): UseBoundStore<StoreApi<ChatState>> {
@@ -146,7 +208,15 @@ export function createChatStore(): UseBoundStore<StoreApi<ChatState>> {
 
 export function timelineOf(
   state: ChatState,
-  runs: import("../domain/types.ts").RunView[] = [],
+  runs: RunView[] = [],
+  extra: { sessionRunning?: boolean } = {},
 ): TimelineEntry[] {
-  return buildTimeline({ rows: state.rows, runs, finals: state.finals });
+  return buildWorkTimeline({
+    rows: state.rows,
+    runs,
+    finals: state.finals,
+    sessionKey: state.sessionKey,
+    sessionRunning: extra.sessionRunning,
+    pendingTurn: state.pendingTurn,
+  });
 }

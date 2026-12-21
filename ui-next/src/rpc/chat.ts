@@ -14,6 +14,15 @@ export type ChatMessageRow = {
   model?: string;
   messageId?: string;
   messageSeq?: number;
+  /** `toolUse` while the turn goes on (a tool call follows it); `stop` on the reply. */
+  stopReason?: string;
+  /** How long that model call took (assistant rows; live capture 2026-12-21). */
+  durationMs?: number;
+  /** Why a call ended in `error` — the provider's own words (recorded 2026-12-22: `429: {…}`). */
+  errorMessage?: string;
+  toolCallId?: string;
+  toolName?: string;
+  isError?: boolean;
 };
 
 /** `chat.history {sessionKey, limit, maxChars}` — the messages of one session, oldest first. */

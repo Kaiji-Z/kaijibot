@@ -58,6 +58,67 @@ const TOOL_TEXT: Record<string, ToolText> = {
   edit: { key: "step.tool.edit", target: baseName },
 };
 
+/** The arguments each tool's line names; the first one present is the object. */
+const TOOL_ARGS: Record<string, readonly string[]> = {
+  exec: ["command"],
+  process: ["action"],
+  browser: ["url"],
+  web_search: ["query"],
+  web_fetch: ["url"],
+  sessions_spawn: ["label", "agentId"],
+  sessions_send: ["sessionKey", "agentId", "label"],
+  pdf: ["path"],
+  read: ["path"],
+  write: ["path"],
+  edit: ["path"],
+};
+
+/**
+ * The verb of a tool call's own row (spec §14.5) says what the call was, not that it is going
+ * on — the row's own marker says that: 「读取 docs/release.md」, 「运行 pnpm test」.
+ */
+const TOOL_VERB: Record<string, ToolText> = {
+  exec: { key: "work.verbExec", target: firstLine40 },
+  process: { key: "work.verbProcess" },
+  browser: { key: "work.verbBrowser", target: hostnameOf },
+  web_search: { key: "work.verbSearch", target: first40 },
+  web_fetch: { key: "work.verbFetch", target: hostnameOf },
+  sessions_spawn: { key: "work.verbSpawn", target: first40 },
+  sessions_send: { key: "work.verbSend", target: lastSegment },
+  image_generate: { key: "work.verbImage" },
+  canvas: { key: "work.verbCanvas" },
+  cron: { key: "work.verbCron" },
+  tts: { key: "work.verbTts" },
+  pdf: { key: "work.verbPdf", target: baseName },
+  read: { key: "work.verbRead", target: baseName },
+  write: { key: "work.verbWrite", target: baseName },
+  edit: { key: "work.verbEdit", target: baseName },
+};
+
+/**
+ * A tool call's line from its name and its own arguments (spec §14.5) — 「读取 docs/release.md」,
+ * 「运行 pnpm test」, 「搜索 "glm-5.3"」. The same table the step fold uses; there the object is
+ * the gateway's shortened `meta`, here it is what the call actually said, so a block read off
+ * the rows words its tools the way the live one did.
+ */
+export function toolTextOf(name: string, args: Record<string, unknown> | null): StepText {
+  const verb = TOOL_VERB[name];
+  if (!verb) {
+    return { type: "i18n", key: "work.verbUnknown", target: name || undefined };
+  }
+  const keys = TOOL_ARGS[name] ?? [];
+  const raw = args
+    ? keys
+        .map((key) => args[key])
+        .find((value): value is string => typeof value === "string" && value !== "")
+    : undefined;
+  return {
+    type: "i18n",
+    key: verb.key,
+    target: verb.target?.(typeof raw === "string" ? raw : undefined),
+  };
+}
+
 const KIND_KEYS: Partial<Record<StepView["kind"], string>> = {
   thinking: "step.thinking",
   text: "step.reply",

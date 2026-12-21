@@ -35,6 +35,8 @@ export type ChatEventPayload = {
     provider?: string;
     model?: string;
     stopReason?: string;
+    /** How long that model call took — where the aborted / refused call ended (2026-12-22). */
+    durationMs?: number;
     usage?: Record<string, unknown>;
   };
 };

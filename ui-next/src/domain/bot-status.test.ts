@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GatewayFrame } from "../gateway/frames.ts";
 import { EMPTY_BOTS_STATE, type BotsState } from "../state/botsStore.ts";
-import { deriveBotStatus, formatDuration, sortBots } from "./bot-status.ts";
+import { deriveBotStatus, formatDuration, sessionBusy, sortBots } from "./bot-status.ts";
 import { applyAgentEvent, newRun } from "./run-steps.ts";
 import type { AttentionItem, Bot, RunView, SessionRow } from "./types.ts";
 
@@ -198,6 +198,51 @@ describe("deriveBotStatus", () => {
     expect(run.state).toBe("done");
     expect(run.steps).toHaveLength(1);
     expect(run.currentStream).toBe("item");
+  });
+});
+
+// Recorded 2026-12-22 03:33 (evidence R37): a run stopped from the block. `chat.abort` answered
+// `aborted: true` and the transcript got an `aborted` row, but no lifecycle end followed and the
+// session row stayed `running` — `sessions.list` still said so four minutes later.
+describe("a session row the gateway left running after a stop", () => {
+  const stoppedRow = row({ status: "running", startedAt: 1000, updatedAt: 7100 });
+  const stopped: RunView = {
+    runId: "r-stop",
+    sessionKey: "agent:main:main",
+    startedAt: 1000,
+    endedAt: 7100,
+    state: "aborted",
+    steps: [],
+    children: [],
+  };
+
+  it("is not believed once the run the page saw on it has ended: the bot is idle, not working", () => {
+    const status = deriveBotStatus(
+      { bot: bot(), rows: [stoppedRow], runs: [stopped], attention: [] },
+      NOW,
+    );
+    expect(status.state).toBe("idle");
+    expect(sessionBusy(stoppedRow, [stopped])).toBe(false);
+  });
+
+  it("is believed while nothing the page saw says otherwise — a run joined mid-flight", () => {
+    expect(sessionBusy(stoppedRow, [])).toBe(true);
+    expect(
+      deriveBotStatus({ bot: bot(), rows: [stoppedRow], runs: [], attention: [] }, NOW).state,
+    ).toBe("working");
+  });
+
+  it("a newer run in flight makes it busy again; a stopped run settles its own session's row only", () => {
+    const again = newRun("r-again", "agent:main:main", 9000);
+    expect(sessionBusy(stoppedRow, [stopped, again])).toBe(true);
+    const status = deriveBotStatus(
+      { bot: bot(), rows: [stoppedRow], runs: [stopped, again], attention: [] },
+      NOW,
+    );
+    expect(status.state).toBe("working");
+    expect(status.runId).toBe("r-again");
+    const subagentRow = row({ key: "agent:main:subagent:x", status: "running", startedAt: 1000 });
+    expect(sessionBusy(subagentRow, [stopped])).toBe(true);
   });
 });
 

@@ -193,7 +193,16 @@ export function RoomPage({ roomId }: { roomId: string }) {
               </p>
             );
           }
-          return <RunActivity key={entry.runId} entry={entry} retry={null} onRetry={undefined} />;
+          // A room's timeline shows several bots: each block of work names the one doing it.
+          return (
+            <RunActivity
+              key={entry.runId}
+              entry={entry}
+              retry={null}
+              onRetry={undefined}
+              speaker={entry.run.botId ? nameOf(entry.run.botId) : undefined}
+            />
+          );
         })}
       </div>
       <RoomComposer room={room} nameOf={nameOf} request={connection.request} />

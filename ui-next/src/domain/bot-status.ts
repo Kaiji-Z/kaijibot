@@ -49,6 +49,37 @@ function stepLineOf(run: RunView): BotStatus["stepText"] {
   return { type: "i18n", key: "step.generic" };
 }
 
+/**
+ * A session row that says `running` although its run is over. The gateway leaves a row that way
+ * after a stop: `chat.abort` answers `aborted: true`, the transcript gets an `aborted` row, but
+ * no lifecycle end follows and the session store stays `running` (recorded 2026-12-22 —
+ * `sessions.list` still said running four minutes later; the gateway log read `failover
+ * decision … surface_error reason=timeout`). A row is not believed when the newest run the page
+ * saw on it has ended, and nothing newer is in flight.
+ */
+function staleRunning(row: SessionRow, runs: readonly RunView[]): boolean {
+  const mine = runs.filter((run) => run.sessionKey === row.key);
+  if (mine.some((run) => run.state === "running")) {
+    return false;
+  }
+  const newest = mine
+    .toSorted((a, b) => (a.endedAt ?? a.startedAt ?? 0) - (b.endedAt ?? b.startedAt ?? 0))
+    .at(-1);
+  return newest?.endedAt !== undefined && newest.endedAt >= (row.startedAt ?? 0);
+}
+
+/** Whether a session is in fact busy: a run in flight, or a row that says so and is believed.
+ * `runs` are the runs of that session. */
+export function sessionBusy(row: SessionRow | undefined, runs: readonly RunView[]): boolean {
+  if (runs.some((run) => run.state === "running")) {
+    return true;
+  }
+  if (!row || row.status !== "running") {
+    return false;
+  }
+  return !staleRunning(row, runs);
+}
+
 export function deriveBotStatus(activity: BotActivity, now: number): BotStatus {
   const { rows, runs, attention } = activity;
 
@@ -72,7 +103,7 @@ export function deriveBotStatus(activity: BotActivity, now: number): BotStatus {
     .filter((run) => run.state === "running")
     .toSorted((a, b) => runUpdatedAt(a) - runUpdatedAt(b))
     .at(-1);
-  const runningRow = rows.find((entry) => entry.status === "running");
+  const runningRow = rows.find((entry) => entry.status === "running" && !staleRunning(entry, runs));
   if (runningRun || runningRow) {
     const run = runningRun;
     const since = run?.startedAt ?? runningRow?.startedAt ?? runningRow?.updatedAt ?? now;

@@ -109,3 +109,69 @@ describe("thinking deltas (§5.11 performance rule)", () => {
     expect(runs["r-t"]?.thinkingMs).toBe(900);
   });
 });
+
+// Recorded 2026-12-22 00:59 (evidence R37): the model's five-hour cap refused a turn; the
+// gateway made four attempts under one runId — a lifecycle start and an error each (seq 1–8) —
+// and gave up. Until then a start after an error changed nothing, so the run stayed failed from
+// its first error even when a later attempt got through.
+describe("a run the gateway retries", () => {
+  const event = (data: Record<string, unknown>, ts: number): AgentEventPayload => ({
+    runId: "r-rl",
+    sessionKey: "agent:main:main",
+    stream: "lifecycle",
+    data,
+    ts,
+  });
+  const LIMIT = "⚠️ API rate limit reached. Please try again later.";
+  const refused = (endedAt: number) => event({ phase: "error", error: LIMIT, endedAt }, endedAt);
+
+  it("is in flight again after a failed attempt — counted, from where the turn began — and ends done when one gets through", () => {
+    let runs = applyAgentEvent(EMPTY_RUNS, event({ phase: "start", startedAt: 2240 }, 2241));
+    runs = applyAgentEvent(runs, refused(2648));
+    expect(runs["r-rl"]).toMatchObject({ state: "failed", endedAt: 2648, errorText: LIMIT });
+
+    runs = applyAgentEvent(runs, event({ phase: "start", startedAt: 4661 }, 4661));
+    expect(runs["r-rl"]).toMatchObject({
+      state: "running",
+      startedAt: 2241,
+      endedAt: undefined,
+      retries: 1,
+      errorText: LIMIT,
+    });
+    runs = applyAgentEvent(runs, refused(4862));
+    expect(runs["r-rl"]).toMatchObject({ state: "failed", endedAt: 4862 });
+    runs = applyAgentEvent(runs, event({ phase: "start", startedAt: 8865 }, 8865));
+    expect(runs["r-rl"]).toMatchObject({ state: "running", retries: 2 });
+    runs = applyAgentEvent(runs, event({ phase: "end", endedAt: 9400 }, 9400));
+    expect(runs["r-rl"]).toMatchObject({ state: "done", endedAt: 9400 });
+  });
+
+  it("ends failed where the last attempt ended", () => {
+    let runs = applyAgentEvent(EMPTY_RUNS, event({ phase: "start", startedAt: 2240 }, 2241));
+    for (const [startedAt, endedAt] of [
+      [2240, 2648],
+      [4661, 4862],
+      [8865, 9180],
+      [17183, 17425],
+    ] as const) {
+      runs = applyAgentEvent(runs, event({ phase: "start", startedAt }, startedAt + 1));
+      runs = applyAgentEvent(runs, refused(endedAt));
+    }
+    expect(runs["r-rl"]).toMatchObject({ state: "failed", endedAt: 17425, retries: 3 });
+  });
+
+  it("a run the user stopped stays stopped, and a run that ended well is not started again", () => {
+    let runs = applyAgentEvent(EMPTY_RUNS, event({ phase: "start", startedAt: 2240 }, 2241));
+    runs = applyAgentEvent(runs, event({ phase: "abort" }, 2500));
+    expect(runs["r-rl"]?.state).toBe("aborted");
+    const stopped = runs;
+    runs = applyAgentEvent(runs, event({ phase: "start", startedAt: 4661 }, 4661));
+    expect(runs).toBe(stopped);
+
+    const done = applyAgentEvent(
+      applyAgentEvent(EMPTY_RUNS, event({ phase: "start", startedAt: 1000 }, 1000)),
+      event({ phase: "end", endedAt: 2000 }, 2000),
+    );
+    expect(applyAgentEvent(done, event({ phase: "start", startedAt: 3000 }, 3000))).toBe(done);
+  });
+});
