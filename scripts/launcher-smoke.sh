@@ -7,10 +7,10 @@
 #   bash scripts/launcher-smoke.sh              build the APK, then run P1–P11
 #   bash scripts/launcher-smoke.sh --no-build   run P1–P11 with the APK already in the scratch dir
 #
-# Test language (spec §11): the app's locale is pinned to zh-CN before every step block
-# (`adb shell cmd locale set-app-locales`), so the page's i18n and every text assertion are
-# zh-CN regardless of the image's system language. P9 asserts 空闲/在干活 and the bot's name,
-# P10 the composer's 给 … 说句话… placeholder.
+# Test language (spec §11): the app's locale is pinned to zh-CN after every `pm clear`
+# (`pin_locale`), so the page's i18n and every text assertion are zh-CN regardless of the
+# image's system language. P9 asserts 空闲/在干活 and the bot's name, P10 the composer's
+# 给 … 说句话… placeholder.
 #
 # Environment:
 #   ANDROID_SDK_ROOT / ANDROID_HOME   SDK location (default %LOCALAPPDATA%\Android\Sdk)
@@ -162,6 +162,12 @@ hastext() {
 }
 
 focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus'; }
+
+# pin_locale: the app's locale, and with it the Control UI's language. `pm clear` drops it, so
+# every block that clears the app pins it again (spec §11).
+pin_locale() {
+  adb shell cmd locale set-app-locales "$PKG" --user 0 --locales zh-CN 2>/dev/null | tr -d '\r' | sed 's/^/  /' || true
+}
 
 # installer_in_front: the system installer has the install prompt. While it verifies a 100 MB
 # package its window is only titled "Preparing app…" (no package in the focus line, and nothing in
@@ -386,7 +392,7 @@ fi
 [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { echo "emulator did not boot"; exit 2; }
 echo "device: $(adb devices | tr -d '\r' | sed -n '2p')"
 
-# The eight steps need an image without Termux and Tailscale (P1 and P8 expect both missing); a
+# The steps need an image without Termux and Tailscale (P1 and P8 expect both missing); a
 # previous run may have left them behind. Tailscale is installed between P3 and P4 and removed again.
 for package in com.termux com.tailscale.ipn; do
   if adb shell pm list packages "$package" 2>/dev/null | tr -d '\r' | grep -q "package:$package"; then
@@ -399,8 +405,7 @@ adb install -r -t "$(cygpath -w "$APK")" 2>&1 | tail -1
 adb shell pm clear "$PKG" | tr -d '\r'
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
-# The page's i18n follows the app's locale; pin it so the zh-CN assertions hold on any image.
-adb shell cmd locale set-app-locales "$PKG" --user 0 --locales zh-CN 2>/dev/null | tr -d '\r' | sed 's/^/  /' || true
+pin_locale
 for key in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$key" 0
 done
@@ -459,6 +464,7 @@ P3_DEVICE=""
 adb shell pm clear "$PKG" | tr -d '\r'
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+pin_locale
 adb logcat -c
 setup_code=$(wsl qr | sed -n 's/^SETUP_CODE=//p')
 if [ -z "$setup_code" ]; then
@@ -606,6 +612,7 @@ fi
 adb shell pm clear "$PKG" | tr -d '\r' | sed 's/^/  /'
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+pin_locale
 adb logcat -c
 route remote > /dev/null
 waitfor "REMOTE_STATE state=tailscale_missing" 25 || rc=1
@@ -627,10 +634,9 @@ record P8 "install prompts" "$rc"
 
 echo "=== P9 the paired gateway's home ==="
 rc=0
-# P8 cleared the app: pair again through the QR route, as in P3.
+# P8 cleared the app (and pinned the locale again): pair once more through the QR route, as in P3.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
-adb shell cmd locale set-app-locales "$PKG" --user 0 --locales zh-CN > /dev/null 2>&1 || true
 setup_code=$(wsl qr | sed -n 's/^SETUP_CODE=//p')
 if [ -z "$setup_code" ]; then
   echo "  no setup code: $(wsl qr | tr '\n' ' ')"
@@ -694,12 +700,12 @@ p11_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
 waitfor "NOTIFY session=$p11_session" 20 || rc=1
 [ "$(notifcount "$p11_text")" = "1" ] || { echo "  notification count: $(notifcount "$p11_text") (expected 1)"; rc=1; }
 tapnotif "$p11_text" || rc=1
-# The service follows the most recently opened gateway: after P10 that is the local one,
-# so the deep link may land on 18799 instead of 18798 - assert on the shared prefix.
-waitfor "WEB_LOAD url=http://127.0.0.1:1879" 30 || rc=1
+# The notification service follows the most recently opened gateway, and P10 opened the local
+# one: the deep link has to land on that same page (not on the remote forwarder of P6).
+waitfor "WEB_LOAD url=$GATEWAY_URL/" 30 || rc=1
 sleep 8
 focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
-href=$(page 'location.href' "http://127.0.0.1:1879" | sed -n 's/^RESULT //p')
+href=$(page 'location.href' "$GATEWAY_URL" | sed -n 's/^RESULT //p')
 echo "  page href: $href"
 p11_encoded=$(printf '%s' "$p11_session" | sed 's/:/%3A/g')
 printf '%s' "$href" | grep -qF "session=$p11_encoded" || { echo "  the deep link did not land in the notified conversation"; rc=1; }

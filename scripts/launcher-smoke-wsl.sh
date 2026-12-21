@@ -262,21 +262,21 @@ for (const id of ids) {
   console.log("  " + (device.clientId || "?") + " " + id.slice(0, 12) + " scopes=" + ((device.scopes || []).length) + " mode=" + (device.clientMode || "?") + " platform=" + (device.platform || "<none>") + " family=" + (device.deviceFamily || "<none>"));
 }
 if (filter) console.log("matched " + filter + ": " + matched);
-' "$PAIRED" "$1"
+' "$PAIRED" "${1:-}"
 }
 
 case "$cmd" in
   up)
+    if [ ! -f "$REPO/dist/control-ui-next/index.html" ]; then
+      echo "SMOKE_UP_FAILED: $REPO/dist/control-ui-next/index.html is missing - build the new Control UI first (corepack pnpm build)"
+      exit 1
+    fi
     bash "$0" down > /dev/null 2>&1
     rm -rf "$SCRATCH"
     mkdir -p "$SCRATCH/state" "$SCRATCH/home" "$SCRATCH/exp" "$SCRATCH/logs"
     write_config
     write_forwarder
     write_client
-    if [ ! -f "$REPO/dist/control-ui-next/index.html" ]; then
-      echo "SMOKE_UP_FAILED: $REPO/dist/control-ui-next/index.html is missing - build the new Control UI first (corepack pnpm build)"
-      exit 1
-    fi
     touch "$SCRATCH/marker"
     cd "$REPO" || exit 99
     isolated_env
