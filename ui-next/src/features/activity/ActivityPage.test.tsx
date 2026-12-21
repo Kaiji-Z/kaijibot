@@ -1,17 +1,25 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/activity"}
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { appRouter } from "../../app/router.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores } from "../../state/stores.ts";
+import { ActivityNav } from "./ActivityNav.tsx";
 import { ActivityPage } from "./ActivityPage.tsx";
 
 // T5.1 acceptance: the page folds the rolling buffer — the wall shows one row per edge with
 // verb/object/duration/outcome, filters narrow by bot and kind, the timeline lays one bar per
 // run per bot lane (failed in the danger color), 暂停滚动 freezes the clock, and a bar click
 // opens the run's bot page. Frames go through the real stores dispatcher, like the app does.
+//
+// R38 (spec §14.3, §14.7): the page is rendered the way the shell shows it — from 960 px its
+// selector column stands beside it and carries the view switch and the filters (the same test
+// ids), all of them in the address; on the phone the page's header carries them itself. The
+// assertions are the ones they were.
 
 // Runs are drawn against a 1-hour window ending at `now`, so fixture times sit ~1 min ago.
 const T0 = Date.now() - 60_000;
@@ -22,6 +30,17 @@ const ev = (event: string, payload: Record<string, unknown>): GatewayFrame =>
     event,
     payload,
   }) as GatewayFrame;
+
+/** The page as the shell lays it out: the selector column where the layout has one. */
+function ActivityFixture() {
+  const layout = useLayout();
+  return (
+    <>
+      {hasSelectorColumn(layout) ? <ActivityNav /> : null}
+      <ActivityPage />
+    </>
+  );
+}
 
 function seed() {
   const stores = createAppStores();
@@ -77,7 +96,7 @@ function replayMainRun(stores: ReturnType<typeof createAppStores>) {
 function renderPage(stores: ReturnType<typeof createAppStores>) {
   return render(
     <StoresProvider value={stores}>
-      <ActivityPage />
+      <ActivityFixture />
     </StoresProvider>,
   );
 }
@@ -190,9 +209,11 @@ describe("ActivityPage — the timeline", () => {
         data: { phase: "error", errorMessage: "boom" },
       }),
     );
-    const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
     renderPage(stores);
     fireEvent.click(screen.getByTestId("activity-view-timeline"));
+    // R38: the view switch writes its address through the same navigate, so the spy that
+    // watches the bar's click goes on only after the switch was thrown.
+    const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
     const lanes = screen.getAllByTestId("activity-lane");
     expect(lanes).toHaveLength(2);
     const bars = screen.getAllByTestId("activity-bar");

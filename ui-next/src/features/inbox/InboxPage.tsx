@@ -1,18 +1,22 @@
 import { CircleCheck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { useRoute } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { ackAttentionItem } from "../../rpc/attention.ts";
 import { useStores } from "../../state/stores-context.tsx";
-import { sortOpenAttention } from "./attention-actions.ts";
 import { AttentionCard } from "./AttentionCard.tsx";
+import { splitAttention } from "./inbox-groups.ts";
 
-// The “needs you” inbox (spec §5.5): “等你处理” first (must-handle before notices, newest
+// The “needs you” inbox (spec §5.5, §14.3): “等你处理” first (must-handle before notices, newest
 // first), “已处理” (acknowledged/resolved within 24 h) folded by default. “全部标为已确认”
 // only ever touches the notice kinds — approvals and pairings need their own action.
-
-const DONE_WINDOW_MS = 24 * 60 * 60 * 1000;
+//
+// From 960 px the shell's selector column lists the items and carries the fold of “已处理”
+// (InboxNav reads and moves the same store); the page's own toggle stays for the phone and the
+// narrow layout, which have no selector column.
 
 const NOTICES = new Set(["run.error", "run.done", "handoff.done"]);
 
@@ -20,25 +24,21 @@ export function InboxPage() {
   const { t } = useI18n();
   const stores = useStores();
   const connection = useGatewayConnection();
+  const layout = useLayout();
   const { params } = useRoute();
   const items = stores.attention((state) => state.items);
   const attentionLoaded = stores.attention((state) => state.loaded);
-  const [showDone, setShowDone] = useState(false);
+  // Where the selector column stands, it carries the fold of “已处理”; elsewhere the page does.
+  const ownFold = !hasSelectorColumn(layout);
+  const showDone = stores.inbox((state) => state.doneOpen);
+  const setDoneOpen = stores.inbox((state) => state.setDoneOpen);
   const [ackError, setAckError] = useState<string | null>(null);
   const [acking, setAcking] = useState(false);
   // The deep link's target (spec 9.6 step 3): ?item=<id> highlights and scrolls to the card.
   const targetId = params.item ?? null;
   const ackedTargetRef = useRef<string | null>(null);
 
-  const { open, done } = useMemo(() => {
-    const now = Date.now();
-    return {
-      open: sortOpenAttention(items.filter((item) => item.status === "open")),
-      done: items.filter(
-        (item) => item.status !== "open" && now - item.updatedAt <= DONE_WINDOW_MS,
-      ),
-    };
-  }, [items]);
+  const { open, done } = splitAttention(items);
 
   const target = targetId ? (items.find((item) => item.id === targetId) ?? null) : null;
   const targetIsDone = target?.status !== "open" && target != null;
@@ -66,7 +66,7 @@ export function InboxPage() {
       return;
     }
     if (targetIsDone) {
-      setShowDone(true);
+      setDoneOpen(true);
     }
     // The card may arrive with a later attention pull; retry on the next render pass.
     const timer = window.setTimeout(() => {
@@ -74,7 +74,7 @@ export function InboxPage() {
       element?.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [targetId, targetIsDone, attentionLoaded, items]);
+  }, [targetId, targetIsDone, attentionLoaded, items, setDoneOpen]);
 
   const ackAll = async () => {
     setAckError(null);
@@ -146,14 +146,17 @@ export function InboxPage() {
           </div>
           {done.length > 0 ? (
             <div className="page-inbox__done">
-              <button
-                type="button"
-                className="page-inbox__done-toggle"
-                data-testid="inbox-done-toggle"
-                onClick={() => setShowDone((value) => !value)}
-              >
-                {t("inbox.showDone", { count: String(done.length) })}
-              </button>
+              {ownFold ? (
+                <button
+                  type="button"
+                  className="page-inbox__done-toggle"
+                  data-testid="inbox-done-toggle"
+                  aria-expanded={showDone}
+                  onClick={() => setDoneOpen(!showDone)}
+                >
+                  {t("inbox.showDone", { count: String(done.length) })}
+                </button>
+              ) : null}
               {showDone ? (
                 <div className="page-inbox__group" data-testid="inbox-done-list">
                   {done.map((item) => (

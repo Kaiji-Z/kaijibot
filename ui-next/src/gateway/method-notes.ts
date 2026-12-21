@@ -221,6 +221,16 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     zh: "任务的最近运行记录。",
     exampleParams: '{"scope":"job","id":"…"}',
   },
+  "dialogues.list": {
+    en: "The dialogue log files of every bot, with each file's date and size (系统 › 对话日志).",
+    zh: "每个 bot 的对话日志文件，带日期和大小（系统 › 对话日志）。",
+    exampleParams: "{}",
+  },
+  "dialogues.get": {
+    en: "One dialogue log file's text.",
+    zh: "读取一份对话日志的原文。",
+    exampleParams: '{"agentId":"main","filename":"2026-12-20.md"}',
+  },
   "device.pair.list": {
     en: "Pending + paired control devices (系统 › 设备).",
     zh: "待配对与已配对的控制端设备（系统 › 设备）。",
@@ -357,6 +367,11 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "models.list": {
     en: "Selectable models (model pickers).",
     zh: "可选模型（模型选择器）。",
+    exampleParams: "{}",
+  },
+  "auth.listProviderStatus": {
+    en: "The providers that have a credential set up (the model pickers mark them as ready).",
+    zh: "已配置凭据的提供商（模型选择器据此标出哪些可用）。",
     exampleParams: "{}",
   },
   "node.pair.request": {
@@ -589,6 +604,16 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     danger: true,
     exampleParams: '{"key":"…","deleteTranscript":true}',
   },
+  "sessions.get": {
+    en: "A session's recent messages (the newest `limit`, 200 by default).",
+    zh: "一个会话最近的消息（最新的 limit 条，默认 200）。",
+    exampleParams: '{"key":"agent:main:main","limit":200}',
+  },
+  "sessions.usage": {
+    en: "Tokens and cost per session over a date window (用量 page).",
+    zh: "各会话在一段时间内的 token 与费用（用量页）。",
+    exampleParams: '{"limit":50}',
+  },
   "sessions.compact": {
     en: "Compacts a session's context now (历史 › 立即压缩).",
     zh: "立即压缩会话上下文（历史 › 立即压缩）。",
@@ -661,6 +686,16 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Toggles the talk mode broadcast (needs a connected mobile node).",
     zh: "切换 talk 模式广播（需要已连接的手机节点）。",
     exampleParams: '{"enabled":true}',
+  },
+  "tasks.list": {
+    en: "Every bot's tasks: goal, status and how many steps each has used (系统 › 任务).",
+    zh: "各个 bot 的任务：目标、状态和已用的步数（系统 › 任务）。",
+    exampleParams: '{"includeFinished":false}',
+  },
+  "tasks.get": {
+    en: "One task in detail: its steps so far, its budget and its result.",
+    zh: "一个任务的详情：到目前为止的步骤、步数预算和结果。",
+    exampleParams: '{"taskId":"…","userId":"…"}',
   },
   "tools.catalog": {
     en: "The tool catalog (系统 › 机器人 › 工具).",

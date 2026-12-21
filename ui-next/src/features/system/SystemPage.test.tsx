@@ -1,8 +1,10 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { appRouter } from "../../app/router.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { i18n } from "../../i18n/index.ts";
 import { useConnectionStore } from "../../state/connectionStore.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
@@ -16,10 +18,27 @@ import {
   installFakeWebSocket,
   type InstalledFakeWebSocket,
 } from "../../test-fixtures/fake-websocket.ts";
+import { SystemNav } from "./SystemNav.tsx";
 import { SystemPage } from "./SystemPage.tsx";
 
-// §5.9 layout: phone lists the sections first and enters one (?section=), desktop shows the
+// §5.9 layout: the phone lists the sections first and enters one (?section=), desktop shows the
 // sub-nav beside the content; an unknown section falls back to the placeholder.
+//
+// R38 (spec §14.3, §14.7): the sub-nav is the shell's selector column — the page is rendered
+// the way the shell shows it (from 960 px the selector stands beside it, with the same test
+// ids); on the phone and the narrow layout the page lists the sections itself. The assertions
+// are the ones they were.
+
+/** The page as the shell lays it out: the selector column where the layout has one. */
+function SystemFixture() {
+  const layout = useLayout();
+  return (
+    <>
+      {hasSelectorColumn(layout) ? <SystemNav /> : null}
+      <SystemPage />
+    </>
+  );
+}
 
 const HELLO = {
   type: "hello-ok" as const,
@@ -55,7 +74,7 @@ afterEach(() => {
 async function boot() {
   const view = render(
     <StoresProvider value={stores}>
-      <SystemPage />
+      <SystemFixture />
     </StoresProvider>,
   );
   // Sections that fetch (devices/logs/overview) start the connection; the phone section list
@@ -119,6 +138,21 @@ describe("SystemPage", () => {
     expect(screen.getByTestId("system-back")).toBeDefined();
   });
 
+  // R38 (spec §14.3): the narrow layout has no selector column either, so it takes the phone's
+  // flow — the list first, then the section with a way back.
+  it("the narrow layout lists the sections first too, and opens one with a way back", async () => {
+    layoutMedia.set("narrow");
+    window.history.replaceState(window.history.state, "", "/system");
+    await boot();
+    expect(screen.getByTestId("system-section-list")).toBeDefined();
+    fireEvent.click(screen.getByTestId("system-section-devices"));
+    await waitFor(() => {
+      expect(window.location.search).toContain("section=devices");
+    });
+    expect(screen.getByTestId("system-devices")).toBeDefined();
+    expect(screen.getByTestId("system-back")).toBeDefined();
+  });
+
   it("the desktop layout shows the sub-nav and the section content together", async () => {
     // The jsdom window is wide by default (the desktop layout).
     window.history.replaceState(window.history.state, "", "/system?section=logs");
@@ -134,5 +168,17 @@ describe("SystemPage", () => {
     // No landed section matches; the placeholder keeps the page honest about what exists.
     expect(screen.queryByTestId("system-devices")).toBeNull();
     expect(screen.queryByTestId("system-logs")).toBeNull();
+  });
+
+  // R38 (spec §14.3): the list already stands beside the page there, so the middle column holds
+  // something real from the first moment instead of the placeholder.
+  it("arriving without a section opens the first one where the selector column stands", async () => {
+    window.history.replaceState(window.history.state, "", "/system");
+    await boot();
+    await waitFor(() => {
+      expect(window.location.search).toBe("?section=overview");
+    });
+    expect(screen.getByTestId("system-section-overview").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("system-section-list")).toBeNull();
   });
 });

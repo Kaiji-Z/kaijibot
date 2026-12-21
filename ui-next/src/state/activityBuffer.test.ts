@@ -42,6 +42,29 @@ describe("activityWants", () => {
     expect(activityWants(frame("session.message", {}))).toBe(false);
     expect(activityWants(frame("tick", {}))).toBe(false);
   });
+
+  // R38, found live: the gateway sends a tool event only to the connection that started the run
+  // and mirrors it to every session subscriber as `session.tool`. Without the mirror the wall
+  // had no tool rows for runs started anywhere else.
+  it("keeps a tool edge's session.tool mirror under the same phases as the agent frame", () => {
+    for (const phase of ["start", "result", "end"]) {
+      expect(
+        activityWants(
+          frame("session.tool", {
+            stream: "tool",
+            data: { phase },
+            session: { key: "agent:main:main" },
+          }),
+        ),
+        phase,
+      ).toBe(true);
+    }
+    expect(activityWants(frame("session.tool", { stream: "tool", data: { phase: "delta" } }))).toBe(
+      false,
+    );
+    expect(activityWants(frame("session.tool", { stream: "assistant", data: {} }))).toBe(false);
+    expect(activityWants(frame("session.tool", {}))).toBe(false);
+  });
 });
 
 describe("createActivityBuffer", () => {

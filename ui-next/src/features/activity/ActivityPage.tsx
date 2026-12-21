@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hasDetailsColumn, hasSelectorColumn } from "../../app/breakpoints.ts";
 import { appRouter } from "../../app/router.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { formatDuration } from "../../domain/bot-status.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
-import { laneRunsOf, wallRowsOf, type LaneRun, type WallCategory } from "./derive.ts";
+import { ActivityFilters, ActivityViewSwitch, useActivityControls } from "./ActivityNav.tsx";
+import { laneRunsOf, wallRowsOf, type LaneRun, type WallRow } from "./derive.ts";
 
-// The 动态 page (spec 5.8): two views over the rolling connect buffer — the event wall (one row
+// The 动态 page (spec §5.8): two views over the rolling connect buffer — the event wall (one row
 // per edge: time, bot, verb, object, duration, outcome) and the swim-lane timeline (one bar per
-// run per bot lane, subagent runs nested inside). Filters, the 暂停滚动 switch (stops the wall's
-// auto-scroll and freezes the timeline clock) and the 「从 hh:mm 连接起」 anchor live in the
-// header.
-
-const CATEGORIES: ReadonlyArray<WallCategory> = ["tool", "message", "subtask", "approval", "error"];
+// run per bot lane, subagent runs nested inside). The view and the filters live in the address
+// (activity-params.ts): the selector column writes it from 960 px, the page's own header writes
+// it on the phone and the narrow layout. 暂停滚动 (stops the wall's auto-scroll and freezes the
+// timeline clock) and the 「从 hh:mm 连接起」 anchor stay in the header.
 
 const WINDOWS: ReadonlyArray<{ ms: number; key: string }> = [
   { ms: 3_600_000, key: "activity.window1h" },
@@ -34,15 +36,39 @@ function hhmmss(ms: number): string {
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** One wall event's cells: time, the bot's tile, the verb, what it touched, how long, how it went. */
+function RowCells({ row, botName }: { row: WallRow; botName: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <span className="activity-row__time">{hhmmss(row.at)}</span>
+      <span className="activity-row__bot" aria-hidden>
+        {botName.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="activity-row__verb">{t(row.verbKey)}</span>
+      <span className="activity-row__object">{row.object}</span>
+      <span className="activity-row__duration">
+        {row.durationMs !== undefined ? formatDuration(row.durationMs, t) : ""}
+      </span>
+      <span className={`activity-row__outcome is-${row.outcome}`}>
+        {t(`activity.outcome${cap(row.outcome)}`)}
+      </span>
+    </>
+  );
+}
+
 export function ActivityPage() {
   const { t } = useI18n();
   const stores = useStores();
+  const layout = useLayout();
   const version = useSyncExternalStore(stores.activity.subscribe, stores.activity.version);
-  const bots = stores.bots((state) => state.bots);
-  const [view, setView] = useState<"wall" | "timeline">("wall");
+  const { current, set, bots } = useActivityControls();
+  // Without a selector column the page's header carries the view switch and the filters; where
+  // the details can be shown (the wide layout's column, or the medium layout's sheet) a wall row
+  // can be picked for it.
+  const ownControls = !hasSelectorColumn(layout);
+  const canPick = hasDetailsColumn(layout) || layout === "medium";
   const [paused, setPaused] = useState(false);
-  const [botFilter, setBotFilter] = useState("*");
-  const [category, setCategory] = useState<WallCategory | "*">("*");
   const [windowMs, setWindowMs] = useState(WINDOWS[0]!.ms);
   const [now, setNow] = useState(() => Date.now());
   const wallRef = useRef<HTMLDivElement | null>(null);
@@ -85,8 +111,8 @@ export function ActivityPage() {
 
   const rows = wallRowsOf(entries).filter(
     (row) =>
-      (botFilter === "*" || row.botId === botFilter) &&
-      (category === "*" || row.category === category),
+      (current.bot === "*" || row.botId === current.bot) &&
+      (current.category === "*" || row.category === current.category),
   );
   const runs = laneRunsOf(entries, now);
 
@@ -118,6 +144,8 @@ export function ActivityPage() {
     return { left: `${Math.max(0, left)}%`, width: `${width}%` };
   };
 
+  // A bar has always opened its run's conversation; the details column lists the runs of the
+  // window for anyone who wants to read one first.
   const openRun = (run: LaneRun) => {
     if (!run.botId) {
       return;
@@ -131,26 +159,7 @@ export function ActivityPage() {
         <span className="activity-since" data-testid="activity-since">
           {t("activity.since", { time: hhmm(connectAtMs) })}
         </span>
-        <div className="activity-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "wall"}
-            data-testid="activity-view-wall"
-            onClick={() => setView("wall")}
-          >
-            {t("activity.viewWall")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "timeline"}
-            data-testid="activity-view-timeline"
-            onClick={() => setView("timeline")}
-          >
-            {t("activity.viewTimeline")}
-          </button>
-        </div>
+        {ownControls ? <ActivityViewSwitch view={current.view} /> : null}
         <button
           type="button"
           className="activity-pause"
@@ -162,47 +171,9 @@ export function ActivityPage() {
         </button>
       </header>
 
-      {view === "wall" ? (
+      {current.view === "wall" ? (
         <>
-          <div className="activity-filters">
-            <span className="select-wrap">
-              <select
-                className="activity-filter-bot"
-                data-testid="activity-filter-bot"
-                value={botFilter}
-                onChange={(event) => setBotFilter(event.target.value)}
-                aria-label={t("activity.filterBot")}
-              >
-                <option value="*">{t("activity.filterAllBots")}</option>
-                {bots.map((bot) => (
-                  <option key={bot.id} value={bot.id}>
-                    {bot.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-            <div className="activity-filter-cats" role="group">
-              <button
-                type="button"
-                className={category === "*" ? "is-active" : ""}
-                data-testid="activity-filter-cat-all"
-                onClick={() => setCategory("*")}
-              >
-                {t("activity.catAll")}
-              </button>
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={category === cat ? "is-active" : ""}
-                  data-testid={`activity-filter-cat-${cat}`}
-                  onClick={() => setCategory(cat)}
-                >
-                  {t(`activity.cat${cap(cat)}`)}
-                </button>
-              ))}
-            </div>
-          </div>
+          {ownControls ? <ActivityFilters bots={bots} current={current} /> : null}
           <div
             className="activity-wall"
             data-testid="activity-wall"
@@ -212,27 +183,33 @@ export function ActivityPage() {
             {rows.length === 0 ? (
               <p className="activity-empty">{t("activity.empty")}</p>
             ) : (
-              rows.map((row) => (
-                <div
-                  key={row.id}
-                  className="activity-row"
-                  data-testid="activity-row"
-                  data-category={row.category}
-                >
-                  <span className="activity-row__time">{hhmmss(row.at)}</span>
-                  <span className="activity-row__bot" aria-hidden>
-                    {botNameOf(row.botId).slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="activity-row__verb">{t(row.verbKey)}</span>
-                  <span className="activity-row__object">{row.object}</span>
-                  <span className="activity-row__duration">
-                    {row.durationMs !== undefined ? formatDuration(row.durationMs, t) : ""}
-                  </span>
-                  <span className={`activity-row__outcome is-${row.outcome}`}>
-                    {t(`activity.outcome${cap(row.outcome)}`)}
-                  </span>
-                </div>
-              ))
+              rows.map((row) => {
+                const cells = <RowCells row={row} botName={botNameOf(row.botId)} />;
+                return canPick ? (
+                  <button
+                    key={row.id}
+                    type="button"
+                    className={`activity-row${row.id === current.row ? " is-active" : ""}`}
+                    data-testid="activity-row"
+                    data-category={row.category}
+                    data-row-id={row.id}
+                    aria-pressed={row.id === current.row}
+                    onClick={() => set({ row: row.id === current.row ? null : row.id })}
+                  >
+                    {cells}
+                  </button>
+                ) : (
+                  <div
+                    key={row.id}
+                    className="activity-row"
+                    data-testid="activity-row"
+                    data-category={row.category}
+                    data-row-id={row.id}
+                  >
+                    {cells}
+                  </div>
+                );
+              })
             )}
           </div>
         </>
@@ -285,6 +262,7 @@ export function ActivityPage() {
                         className={`activity-bar is-${run.state}`}
                         data-testid="activity-bar"
                         data-state={run.state}
+                        data-run-id={run.runId}
                         style={barBox(run)}
                         title={`${t(`activity.lane${cap(run.state)}`)} · ${hhmmss(run.startMs)}`}
                         onClick={() => openRun(run)}

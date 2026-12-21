@@ -126,6 +126,138 @@ describe("wallRowsOf", () => {
     expect(rows[2]).toMatchObject({ verbKey: "activity.verbApprovalDone", outcome: "done" });
     expect(rows[3]).toMatchObject({ verbKey: "activity.verbStopped", outcome: "stopped" });
   });
+
+  // R38 (spec §14.3): the details column tells a picked row's story — where it belongs, what
+  // was called, what was said — and the address names the row by an id that survives the
+  // buffer letting go of older frames.
+  it("a row carries its run, its session, its arguments and its whole text", () => {
+    const rows = wallRowsOf([
+      entry("agent", {
+        runId: "r1",
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T + 100,
+        data: { phase: "start", name: "exec", toolCallId: "c1", args: { command: "echo hi" } },
+      }),
+      entry("chat", {
+        runId: "r1",
+        sessionKey: "agent:main:main",
+        state: "final",
+        ts: T + 3000,
+        message: { role: "assistant", content: [{ type: "text", text: "line one\nline two" }] },
+      }),
+    ]);
+    expect(rows[0]).toMatchObject({
+      runId: "r1",
+      sessionKey: "agent:main:main",
+      toolName: "exec",
+      args: { command: "echo hi" },
+    });
+    expect(rows[1]).toMatchObject({ runId: "r1", text: "line one\nline two" });
+    expect(rows[1]?.object).toBe("line one");
+  });
+
+  // R38 live: a reply that opens with a code block showed three backticks as its one line.
+  it("a reply's one line skips the code fence and blank lines it opens with", () => {
+    const reply = (text: string, ts: number) =>
+      entry("chat", {
+        runId: "r1",
+        sessionKey: "agent:main:main",
+        state: "final",
+        ts,
+        message: { role: "assistant", content: [{ type: "text", text }] },
+      });
+    const rows = wallRowsOf([
+      reply("# 标题\n\n```bash\nls -1 | head -5\n```", T),
+      reply("```\nfirst\n```", T + 10),
+      reply("\n\n  第二种：先说话  ", T + 20),
+      reply("```\n```\n", T + 30),
+    ]);
+    expect(rows.map((row) => row.object)).toEqual(["# 标题", "first", "第二种：先说话", "```"]);
+    // The details column keeps the whole text either way.
+    expect(rows[0]?.text).toBe("# 标题\n\n```bash\nls -1 | head -5\n```");
+  });
+
+  it("a row's id is its frame's time and ordinal, so it stays put when older frames scroll out", () => {
+    const frames = [
+      entry("agent", {
+        runId: "r1",
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T,
+        data: { phase: "start", name: "read", toolCallId: "c1", args: { path: "a.md" } },
+      }),
+      entry("agent", {
+        runId: "r2",
+        stream: "tool",
+        sessionKey: "agent:main:main",
+        ts: T + 5000,
+        data: { phase: "start", name: "read", toolCallId: "c2", args: { path: "b.md" } },
+      }),
+    ];
+    const before = wallRowsOf(frames);
+    const after = wallRowsOf(frames.slice(1));
+    expect(before.map((row) => row.id)).toEqual([`w${T}-0`, `w${T + 5000}-0`]);
+    expect(after.map((row) => row.id)).toEqual([`w${T + 5000}-0`]);
+    // Two frames in the same millisecond still tell apart.
+    const twins = wallRowsOf([...frames, { ...frames[1]!, receivedAt: frames[1]!.receivedAt + 1 }]);
+    expect(new Set(twins.map((row) => row.id)).size).toBe(3);
+  });
+
+  // R38, found live: the gateway sends a tool event only to the connection that started the run
+  // and mirrors it to every session subscriber as `session.tool` — so another tab sees the mirror
+  // alone, and the starting tab sees both of them.
+  const toolEdge = (seq: number, ts: number, data: Record<string, unknown>) => ({
+    runId: "r1",
+    seq,
+    stream: "tool",
+    sessionKey: "agent:main:main",
+    ts,
+    data,
+  });
+  const READ_START = toolEdge(4, T, {
+    phase: "start",
+    name: "read",
+    toolCallId: "c1",
+    args: { path: "a.md" },
+  });
+  const READ_END = toolEdge(5, T + 900, { phase: "result", name: "read", toolCallId: "c1" });
+  const mirror = (payload: Record<string, unknown>) => ({
+    receivedAt: payload.ts as number,
+    frame: {
+      type: "event",
+      event: "session.tool",
+      payload: { ...payload, session: { key: "agent:main:main", status: "running" } },
+    } as GatewayFrame,
+  });
+
+  it("a tool call that arrives only as the session.tool mirror is a row like any other", () => {
+    const rows = wallRowsOf([mirror(READ_START), mirror(READ_END)]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      botId: "main",
+      runId: "r1",
+      category: "tool",
+      verbKey: "activity.verbRead",
+      object: "a.md",
+      args: { path: "a.md" },
+      outcome: "done",
+      durationMs: 900,
+    });
+  });
+
+  it("the starting connection sees the edge twice — its own frame and the mirror — and gets one row", () => {
+    const own = (payload: Record<string, unknown>) => entry("agent", payload);
+    // The gateway sends the connection's own frame first; either order gives the same row.
+    for (const order of [
+      [own(READ_START), mirror(READ_START), own(READ_END), mirror(READ_END)],
+      [mirror(READ_START), own(READ_START), mirror(READ_END), own(READ_END)],
+    ]) {
+      const rows = wallRowsOf(order as ActivityEntry[]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ toolName: "read", outcome: "done", durationMs: 900 });
+    }
+  });
 });
 
 describe("laneRunsOf", () => {

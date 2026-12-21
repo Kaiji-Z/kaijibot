@@ -29,7 +29,7 @@ import { QuestionCard } from "./question-card.tsx";
 // per-kind actions. Failure keeps the card in place and shows the error inline.
 
 /** The kind's icon: what is being asked of the user, drawn in the kind's color by the CSS. */
-const KIND_ICONS: Record<AttentionKind, LucideIcon> = {
+export const KIND_ICONS: Record<AttentionKind, LucideIcon> = {
   "approval.exec": SquareTerminal,
   "approval.plugin": Blocks,
   pairing: Link2,

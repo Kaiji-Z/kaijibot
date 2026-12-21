@@ -1,7 +1,9 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import { i18n } from "../../i18n/index.ts";
@@ -13,11 +15,27 @@ import {
   installFakeWebSocket,
   type InstalledFakeWebSocket,
 } from "../../test-fixtures/fake-websocket.ts";
+import { InboxNav } from "./InboxNav.tsx";
 import { InboxPage } from "./InboxPage.tsx";
 
 // Spec §5.5 structure: “等你处理” with must-handle first, “已处理” folded by default, ack-all
 // limited to notices, and the attention.changed `acknowledged` reason moving a card out of the
 // open group (the R10b rule: the ack result AND the event both update the list).
+//
+// R38 (spec §14.3, §14.7): the page is rendered the way the shell shows it — from 960 px its
+// selector column stands beside it and carries the fold of “已处理” (the same test id); on the
+// phone the page carries it itself. The assertions are the ones they were.
+
+/** The page as the shell lays it out: the selector column where the layout has one. */
+function InboxFixture() {
+  const layout = useLayout();
+  return (
+    <>
+      {hasSelectorColumn(layout) ? <InboxNav /> : null}
+      <InboxPage />
+    </>
+  );
+}
 
 const HELLO = {
   type: "hello-ok" as const,
@@ -95,7 +113,7 @@ afterEach(() => {
 async function boot() {
   const view = render(
     <StoresProvider value={stores}>
-      <InboxPage />
+      <InboxFixture />
     </StoresProvider>,
   );
   const socket = sockets.last();

@@ -13,14 +13,23 @@ export type WallCategory = "tool" | "message" | "subtask" | "approval" | "error"
 export type WallOutcome = "running" | "done" | "failed" | "stopped";
 
 export type WallRow = {
+  /** Stable while the buffer keeps the frame: the frame's time and its ordinal at that time. */
   id: string;
   at: number;
   botId: string | null;
+  /** The run and the session the frame named (an approval frame names neither in its envelope). */
+  runId: string | null;
+  sessionKey: string;
   category: WallCategory;
   verbKey: string;
   object: string;
   durationMs?: number;
   outcome: WallOutcome;
+  /** A tool call's arguments, for the details column. */
+  args?: Record<string, unknown>;
+  /** A message, an error or a stop, at more length than the object cell. */
+  text?: string;
+  toolName?: string;
 };
 
 export type LaneRunState = "running" | "done" | "failed" | "aborted";
@@ -42,6 +51,9 @@ export type LaneRun = {
 const SUBTASK_TOOLS: ReadonlySet<string> = new Set(["sessions_spawn", "sessions_send"]);
 
 const SUBTASK_SESSION = /:subagent:/;
+
+/** How much of a message or an error a row keeps for the details column. */
+const TEXT_CAP = 4000;
 
 const TOOL_VERBS: ReadonlyArray<readonly [ReadonlySet<string>, string]> = [
   [new Set(["exec", "process"]), "activity.verbExec"],
@@ -109,6 +121,17 @@ function excerpt(text: string): string {
   return firstLine.slice(0, 80);
 }
 
+/** A reply's first line that says something: a code fence or a blank line opens nothing. */
+function leadLineOf(text: string): string {
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith("```") && !trimmed.startsWith("~~~")) {
+      return trimmed;
+    }
+  }
+  return text.split("\n", 1)[0]?.trim() ?? "";
+}
+
 function errorTextOf(data: Record<string, unknown>): string {
   for (const key of ["errorMessage", "error", "message"]) {
     const value = data[key];
@@ -124,6 +147,7 @@ function errorTextOf(data: Record<string, unknown>): string {
 export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
   const rows: WallRow[] = [];
   const openTools = new Map<string, WallRow>();
+  const toolEdgesSeen = new Set<string>();
   for (const { receivedAt, frame } of entries) {
     const payload = payloadOf(frame);
     const at = frameTs(payload, receivedAt);
@@ -137,20 +161,37 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
           ? requestRecord.sessionKey
           : "";
     const botId = sessionKey ? botIdOfSessionKey(sessionKey) : null;
-    if (frame.event === "agent") {
+    const runId = typeof payload.runId === "string" && payload.runId ? payload.runId : null;
+    // A tool edge reaches the connection that started the run twice — as its own `agent` frame
+    // and as the `session.tool` mirror — and every other connection (another tab, a channel, a
+    // cron job) only as the mirror. Both carry the run and the event's seq: the first one stays.
+    const mirroredTool = frame.event === "session.tool" && payload.stream === "tool";
+    if (mirroredTool || (frame.event === "agent" && payload.stream === "tool")) {
+      const seq = typeof payload.seq === "number" ? payload.seq : null;
+      if (runId && seq !== null) {
+        const edge = `${runId}#${seq}`;
+        if (toolEdgesSeen.has(edge)) {
+          continue;
+        }
+        toolEdgesSeen.add(edge);
+      }
+    }
+    // What every row of this frame carries; the id comes last, once the rows are in order.
+    const base = { id: "", at, botId, runId, sessionKey };
+    if (frame.event === "agent" || mirroredTool) {
       const data = (payload.data ?? {}) as Record<string, unknown>;
       const phase = typeof data.phase === "string" ? data.phase : "";
       if (payload.stream === "lifecycle") {
         if (phase === "error" || phase === "abort") {
           const aborted = phase === "abort";
+          const text = errorTextOf(data);
           rows.push({
-            id: "",
-            at,
-            botId,
+            ...base,
             category: "error",
             verbKey: aborted ? "activity.verbStopped" : "activity.verbError",
-            object: excerpt(errorTextOf(data)) || sessionKey,
+            object: excerpt(text) || sessionKey,
             outcome: aborted ? "stopped" : "failed",
+            text: text || undefined,
           });
         }
         // start/end have no wall row of their own — the timeline shows the run as a whole.
@@ -158,14 +199,18 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
         const name = typeof data.name === "string" ? data.name : "";
         const callId = typeof data.toolCallId === "string" ? data.toolCallId : "";
         if (phase === "start") {
+          const args =
+            data.args && typeof data.args === "object"
+              ? (data.args as Record<string, unknown>)
+              : undefined;
           const row: WallRow = {
-            id: "",
-            at,
-            botId,
+            ...base,
             category: SUBTASK_TOOLS.has(name) ? "subtask" : "tool",
             verbKey: verbOfTool(name),
             object: objectOfArgs(data.args, name),
             outcome: "running",
+            args,
+            toolName: name || undefined,
           };
           rows.push(row);
           if (callId) {
@@ -185,36 +230,33 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
     } else if (frame.event === "chat") {
       const state = typeof payload.state === "string" ? payload.state : "";
       const message = payload.message as { content?: unknown } | undefined;
-      const text = textOfContent(message?.content);
+      const text = textOfContent(message?.content).slice(0, TEXT_CAP);
       if (state === "final") {
         rows.push({
-          id: "",
-          at,
-          botId,
+          ...base,
           category: "message",
           verbKey: "activity.verbReply",
-          object: excerpt(text),
+          object: excerpt(leadLineOf(text)),
           outcome: "done",
+          text: text || undefined,
         });
       } else if (state === "error") {
         rows.push({
-          id: "",
-          at,
-          botId,
+          ...base,
           category: "error",
           verbKey: "activity.verbError",
           object: excerpt(text),
           outcome: "failed",
+          text: text || undefined,
         });
       } else if (state === "aborted") {
         rows.push({
-          id: "",
-          at,
-          botId,
+          ...base,
           category: "error",
           verbKey: "activity.verbStopped",
           object: excerpt(text),
           outcome: "stopped",
+          text: text || undefined,
         });
       }
     } else if (
@@ -224,9 +266,7 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
       const request = payload.request as Record<string, unknown> | undefined;
       const command = typeof request?.command === "string" ? request.command : "";
       rows.push({
-        id: "",
-        at,
-        botId,
+        ...base,
         category: "approval",
         verbKey: "activity.verbApprovalWait",
         object: excerpt(command) || String(payload.id ?? ""),
@@ -237,9 +277,7 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
       frame.event === "plugin.approval.resolved"
     ) {
       rows.push({
-        id: "",
-        at,
-        botId,
+        ...base,
         category: "approval",
         verbKey: "activity.verbApprovalDone",
         object: String(payload.id ?? ""),
@@ -247,7 +285,15 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
       });
     }
   }
-  return rows.toSorted((a, b) => a.at - b.at).map((row, index) => ({ ...row, id: `w${index}` }));
+  const sorted = rows.toSorted((a, b) => a.at - b.at);
+  // The id is the frame's own time plus its ordinal among the rows at that time, so it stays
+  // the same when the buffer lets go of older frames (an index would slide).
+  const seenAt = new Map<number, number>();
+  return sorted.map((row) => {
+    const ordinal = seenAt.get(row.at) ?? 0;
+    seenAt.set(row.at, ordinal + 1);
+    return { ...row, id: `w${row.at}-${ordinal}` };
+  });
 }
 
 function closeRun(

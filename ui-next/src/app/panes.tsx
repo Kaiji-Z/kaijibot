@@ -1,9 +1,17 @@
+import { ActivityInspector } from "../features/activity/ActivityInspector.tsx";
+import { ActivityNav } from "../features/activity/ActivityNav.tsx";
 import { ConversationNav } from "../features/conversations/ConversationNav.tsx";
 import {
   BotInspector,
   OverviewInspector,
   RoomInspector,
 } from "../features/conversations/Inspectors.tsx";
+import { InboxInspector } from "../features/inbox/InboxInspector.tsx";
+import { InboxNav } from "../features/inbox/InboxNav.tsx";
+import { SettingsInspector } from "../features/settings/SettingsInspector.tsx";
+import { SettingsNav } from "../features/settings/SettingsNav.tsx";
+import { SystemInspector } from "../features/system/SystemInspector.tsx";
+import { SystemNav } from "../features/system/SystemNav.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import type { Location, Route } from "./router.ts";
@@ -19,37 +27,60 @@ export function tabOf(route: Route): TabId {
   return route === "" || route === "bot" || route === "room" ? "home" : route;
 }
 
-/** True when the tab has something to say in the details column. */
+/** True when the tab has something to say in the details column — every tab has (spec §14.3). */
 export function hasInspector(tab: TabId): boolean {
-  return tab === "home";
+  return (
+    tab === "home" ||
+    tab === "inbox" ||
+    tab === "activity" ||
+    tab === "system" ||
+    tab === "settings"
+  );
 }
 
 export function PaneSelector({ route }: { route: Location }) {
-  const { t } = useI18n();
-  if (tabOf(route.route) !== "home") {
-    return (
-      <div className="pane-placeholder" data-testid={`pane-selector-${route.route || "home"}`}>
-        <span className="pane-placeholder__title">{t(`nav.${route.route}`)}</span>
-      </div>
-    );
+  switch (tabOf(route.route)) {
+    case "home":
+      return <ConversationNav route={route} />;
+    case "inbox":
+      return <InboxNav />;
+    case "activity":
+      return <ActivityNav />;
+    case "system":
+      return <SystemNav />;
+    case "settings":
+      return <SettingsNav />;
+    default:
+      return null;
   }
-  return <ConversationNav route={route} />;
 }
 
 export function PaneInspector({ route }: { route: Location }) {
-  if (tabOf(route.route) !== "home") {
-    return null;
+  const tab = tabOf(route.route);
+  if (tab === "home") {
+    if (route.route === "bot") {
+      const botId = route.params.id ?? "";
+      return (
+        <BotInspector botId={botId} sessionKey={route.params.session ?? `agent:${botId}:main`} />
+      );
+    }
+    if (route.route === "room" && route.params.id !== undefined) {
+      return <RoomInspectorFor id={route.params.id} />;
+    }
+    return <OverviewInspector />;
   }
-  if (route.route === "bot") {
-    const botId = route.params.id ?? "";
-    return (
-      <BotInspector botId={botId} sessionKey={route.params.session ?? `agent:${botId}:main`} />
-    );
+  switch (tab) {
+    case "inbox":
+      return <InboxInspector />;
+    case "activity":
+      return <ActivityInspector />;
+    case "system":
+      return <SystemInspector />;
+    case "settings":
+      return <SettingsInspector />;
+    default:
+      return null;
   }
-  if (route.route === "room" && route.params.id !== undefined) {
-    return <RoomInspectorFor id={route.params.id} />;
-  }
-  return <OverviewInspector />;
 }
 
 function RoomInspectorFor({ id }: { id: string }) {

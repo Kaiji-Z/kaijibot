@@ -1,10 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hasSelectorColumn } from "../../app/breakpoints.ts";
+import { appRouter, useRoute } from "../../app/router.ts";
 import {
   themeDisplayName,
   VALID_THEME_NAMES,
   type ThemeMode,
   type ThemeName,
 } from "../../app/theme.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { clearDeviceIdentity, loadOrCreateDeviceIdentity } from "../../gateway/device-identity.ts";
 import { clearGatewayToken } from "../../gateway/token-store.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -16,12 +19,23 @@ import {
   notificationPermissionNow,
   requestNotificationPermission,
 } from "../notifications/install.ts";
+import { AboutSection } from "./AboutSection.tsx";
 import { CoordinatorSection } from "./coordinator.tsx";
+import {
+  scrollToSettingsSection,
+  settingsJumpInProgress,
+  settingsSection,
+  settingsSectionAtTop,
+} from "./settings-sections.ts";
 
-// The settings page (spec §5.10). This card lands the first two sections — appearance (theme
-// three-choice + light/dark/system, effective at once) and notifications (master switch, the
-// must-handle and reminder sub-switches, the browser permission row). The other sections
-// (language, connection, orchestrator, about) come with the later cards.
+// The settings page (spec §5.10): appearance (theme three-choice + light/dark/system, effective
+// at once), notifications (master switch, the must-handle and reminder sub-switches, the browser
+// permission row), the orchestrator, the connection, and 关于.
+//
+// The groups are one long page. Which group is at the top is the address's (`?section=`): from
+// 960 px the selector column (SettingsNav) lists the groups — a row's click scrolls here, and
+// as the page scrolls the address follows, so the row of the group at the top lights up. 关于
+// is in the details column there; the page keeps it for the phone and the narrow layout.
 
 /** The Launcher hosts this page in a webview whose notifications follow the system settings. */
 function inLauncher(): boolean {
@@ -83,7 +97,7 @@ function ConnectionSection() {
   };
 
   return (
-    <div className="settings-section" data-testid="settings-connection">
+    <div className="settings-section" id="settings-connection" data-testid="settings-connection">
       <h2 className="settings-section__title">{t("settings.connection")}</h2>
       <div className="settings-row">
         <span className="settings-row__label">{t("settings.gatewayUrl")}</span>
@@ -134,36 +148,8 @@ function ConnectionSection() {
   );
 }
 
-/** 关于 (§5.10): the server + protocol versions from the hello frame and the docs link. */
-function AboutSection() {
-  const { t } = useI18n();
-  const serverVersion = useConnectionStore((state) => state.serverVersion);
-  const protocol = useConnectionStore((state) => state.protocol);
-  return (
-    <div className="settings-section" data-testid="settings-about">
-      <h2 className="settings-section__title">{t("settings.about")}</h2>
-      <div className="settings-row">
-        <span className="settings-row__label">{t("settings.serverVersion")}</span>
-        <span className="settings-row__value">{serverVersion ?? "—"}</span>
-      </div>
-      <div className="settings-row">
-        <span className="settings-row__label">{t("settings.protocolVersion")}</span>
-        <span className="settings-row__value">{protocol ? `v${protocol}` : "—"}</span>
-      </div>
-      <div className="settings-row">
-        <span className="settings-row__label">{t("settings.docs")}</span>
-        <a
-          className="settings-docs-link"
-          href="https://github.com/Kaiji-Z/kaijibot"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("settings.docsLink")}
-        </a>
-      </div>
-    </div>
-  );
-}
+/** 关于 (§5.10) lives in AboutSection.tsx: on this page for the phone and the narrow layout,
+ *  in the details column from 960 px. */
 
 function Switch({
   checked,
@@ -228,18 +214,53 @@ export function SettingsPage() {
   const settings = useSettingsState();
   const [permission, setPermission] = useState(() => notificationPermissionNow());
   const launcher = inLauncher();
+  const layout = useLayout();
+  const { params } = useRoute();
+  // From 960 px 关于 is the details column's; the selector column stands there too.
+  const aboutInColumn = hasSelectorColumn(layout);
+  const sectionParam = settingsSection(params.section)?.id ?? null;
+
+  // The address moves the page (a row's click, a link, the back button) — unless the page's
+  // own scroll just wrote that address.
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sectionParam || sectionParam === followed.current) {
+      return;
+    }
+    scrollToSettingsSection(sectionParam);
+  }, [sectionParam]);
+
+  // The page's scroll moves the address: the group at the top is the open one. Not while a
+  // jump is under way — the groups passing by would each take the address in turn.
+  useEffect(() => {
+    const root = document.getElementById("main") ?? window;
+    const onScroll = () => {
+      if (settingsJumpInProgress()) {
+        return;
+      }
+      const atTop = settingsSectionAtTop();
+      if (atTop && atTop !== appRouter.location.params.section) {
+        followed.current = atTop;
+        appRouter.navigate("settings", { section: atTop }, { replace: true });
+      }
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      root.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   const request = () => {
     void requestNotificationPermission().then((next) => setPermission(next));
   };
 
   return (
-    <section className="page-settings" data-testid="page-settings">
+    <section className="page-settings" id="settings-page" data-testid="page-settings">
       <header className="page-settings__head">
         <h1 className="page-settings__title">{t("settings.title")}</h1>
       </header>
 
-      <div className="settings-section" data-testid="settings-language">
+      <div className="settings-section" id="settings-language" data-testid="settings-language">
         <h2 className="settings-section__title">{t("settings.language")}</h2>
         <div className="settings-choices" role="radiogroup" aria-label={t("settings.language")}>
           {SUPPORTED_LOCALES.map((option) => (
@@ -260,7 +281,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="settings-section" data-testid="settings-appearance">
+      <div className="settings-section" id="settings-appearance" data-testid="settings-appearance">
         <h2 className="settings-section__title">{t("settings.appearance")}</h2>
         <div className="settings-row">
           <span className="settings-row__label">{t("settings.theme")}</span>
@@ -321,7 +342,11 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="settings-section" data-testid="settings-notifications">
+      <div
+        className="settings-section"
+        id="settings-notifications"
+        data-testid="settings-notifications"
+      >
         <h2 className="settings-section__title">{t("settings.notifications")}</h2>
         <div className="settings-row">
           <span className="settings-row__label">{t("settings.notifyMaster")}</span>
@@ -379,7 +404,8 @@ export function SettingsPage() {
       <CoordinatorSection />
 
       <ConnectionSection />
-      <AboutSection />
+      {/* From 960 px the details column carries 关于 (SettingsInspector). */}
+      {aboutInColumn ? null : <AboutSection />}
     </section>
   );
 }

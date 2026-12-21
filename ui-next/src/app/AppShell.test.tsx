@@ -212,7 +212,34 @@ describe("AppShell columns (spec §14)", () => {
     expect(screen.getByTestId("conv-bot-main")).toBeTruthy();
     expect(screen.getByTestId("conv-room-r1")).toBeTruthy();
     expect(screen.queryByTestId("detail-rail")).toBeNull();
-    expect(screen.queryByTestId("rail-toggle")).toBeNull();
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    // R38: the header's 「详情」 opens the details as a sheet here (spec §14.2); until then the
+    // medium layout had no switch at all.
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("960–1279: 「详情」 slides the details over the work column; Esc or the sheet's close puts them away", () => {
+    boot("medium", seedConversations);
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("detail-sheet")).toBeTruthy();
+    expect(screen.getByTestId("inspector-overview")).toBeTruthy();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("true");
+    // Closed by default and not remembered: nothing is written to the pane preferences here.
+    expect(window.localStorage.getItem("kaijibot.control.panes.v1")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    fireEvent.click(screen.getByTestId("detail-sheet-close"));
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    // The work column keeps its width: there is still no details column beside it.
+    expect(screen.queryByTestId("detail-rail")).toBeNull();
+  });
+
+  it("every tab's details come up in the medium sheet", () => {
+    window.history.replaceState(null, "", "/system?section=console");
+    boot("medium");
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("inspector-system").getAttribute("data-section")).toBe("console");
   });
 
   it("from 1280 the details column stands beside the work; its switch closes and opens it", () => {

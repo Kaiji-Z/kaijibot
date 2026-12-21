@@ -1,5 +1,6 @@
-import { ArrowLeft, Bell, Home, PanelRight, Radio, Settings, Users } from "lucide-react";
+import { ArrowLeft, Bell, Home, PanelRight, Radio, Settings, Users, X } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -13,7 +14,7 @@ import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
 import { PANE_LIMITS, panePrefsStore, usePanePrefs, type PaneSide } from "./pane-prefs.ts";
-import { PaneInspector, PaneSelector, hasInspector, tabOf } from "./panes.tsx";
+import { PaneInspector, PaneSelector, hasInspector, tabOf, type TabId } from "./panes.tsx";
 import { appRouter, useRoute, type Route } from "./router.ts";
 import { ShellContext } from "./shell-context.tsx";
 import { useLayout } from "./useLayout.ts";
@@ -167,22 +168,58 @@ export function AppShell({ children }: AppShellProps) {
   const compact = layout === "phone";
   const rail = layout === "narrow";
   const selectorColumn = hasSelectorColumn(layout);
-  // The details column stands beside the work only where it fits and only for a tab that has
-  // something to put in it; its state is remembered per tab.
-  const details = hasDetailsColumn(layout) && hasInspector(tab);
-  const railOpen = details && (prefs.rail?.[tab] ?? true);
+  // The details of what the middle column has open (every tab has some, spec §14.3): a standing
+  // column on the wide layout, open or closed as remembered per tab; a sheet over the work
+  // column's right edge on the medium layout — closed until the header asks for it, and not
+  // remembered.
+  const columnar = hasDetailsColumn(layout);
+  const sheeted = layout === "medium";
+  const railOpen = columnar && hasInspector(tab) && (prefs.rail?.[tab] ?? true);
+  const [sheets, setSheets] = useState<Partial<Record<TabId, boolean>>>({});
+  const sheetOpen = sheeted && hasInspector(tab) && (sheets[tab] ?? false);
+  const setSheet = useCallback(
+    (open: boolean) => setSheets((current) => ({ ...current, [tab]: open })),
+    [tab],
+  );
   // One delegated listener serves the copy button of every code block, on every page.
   useEffect(() => installCodeCopyHandler(document), []);
+  // Esc closes the medium sheet — unless one of the page's own dialogs is open; that takes the key.
+  useEffect(() => {
+    if (!sheetOpen) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
+        setSheet(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [sheetOpen, setSheet]);
+  const openInspector = useCallback(() => {
+    if (columnar) {
+      if (!railOpen) {
+        panePrefsStore.setRail(tab, true);
+      }
+    } else if (sheeted) {
+      setSheet(true);
+    }
+  }, [columnar, sheeted, railOpen, tab, setSheet]);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
   const scrollLocked = opensAsPage(route.route, route.params);
-  const shellInfo = useMemo(() => ({ railManaged: layout === "wide" }), [layout]);
+  const shellInfo = useMemo(
+    () => ({ railManaged: columnar || sheeted, openInspector }),
+    [columnar, sheeted, openInspector],
+  );
   return (
     <ShellContext.Provider value={shellInfo}>
       <div
         className="app-shell"
         data-layout={layout}
         data-tab={tab}
-        data-rail={railOpen ? "open" : undefined}
+        data-rail={railOpen ? "open" : sheetOpen ? "sheet" : undefined}
         style={
           {
             "--pane-left": `${prefs.left ?? PANE_LIMITS.left.fallback}px`,
@@ -246,15 +283,24 @@ export function AppShell({ children }: AppShellProps) {
               <span className="app-topbar__title">{t(`nav.${tab}`)}</span>
             )}
             <ConnectionStatusBadge />
-            {details ? (
+            {/* The details' switch: the wide layout's column (open or closed as remembered) or
+                the medium layout's sheet. The phone and the narrow layout show their details in
+                drawers (spec §14.2), which come with their own entries on the page. */}
+            {(columnar || sheeted) && hasInspector(tab) ? (
               <button
                 type="button"
                 className="app-topbar__rail"
-                aria-label={t("shell.infoPanel")}
-                title={t("shell.infoPanel")}
-                aria-pressed={railOpen}
+                aria-label={t("shell.details")}
+                title={t("shell.details")}
+                aria-pressed={railOpen || sheetOpen}
                 data-testid="rail-toggle"
-                onClick={() => panePrefsStore.setRail(tab, !railOpen)}
+                onClick={() => {
+                  if (columnar) {
+                    panePrefsStore.setRail(tab, !railOpen);
+                  } else {
+                    setSheet(!sheetOpen);
+                  }
+                }}
               >
                 <PanelRight className="app-topbar__rail-icon" aria-hidden />
               </button>
@@ -279,6 +325,31 @@ export function AppShell({ children }: AppShellProps) {
         {railOpen ? (
           <aside className="detail-rail" data-testid="detail-rail">
             <PaneInspector route={route} />
+          </aside>
+        ) : null}
+        {sheetOpen ? (
+          // The medium layout's details: a sheet over the work column's right edge. It covers,
+          // it does not squeeze — the work keeps its width, and the page stays usable beside it.
+          <aside
+            className="detail-sheet"
+            data-testid="detail-sheet"
+            aria-label={t("shell.details")}
+          >
+            <div className="detail-sheet__head">
+              <button
+                type="button"
+                className="app-topbar__rail"
+                aria-label={t("shell.closeDetails")}
+                title={t("shell.closeDetails")}
+                data-testid="detail-sheet-close"
+                onClick={() => setSheet(false)}
+              >
+                <X className="app-topbar__rail-icon" aria-hidden />
+              </button>
+            </div>
+            <div className="detail-sheet__body">
+              <PaneInspector route={route} />
+            </div>
           </aside>
         ) : null}
       </div>

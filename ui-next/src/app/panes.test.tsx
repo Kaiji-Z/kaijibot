@@ -29,12 +29,13 @@ describe("tabOf", () => {
 });
 
 describe("hasInspector", () => {
-  it("only 对话 has something for the details column so far", () => {
+  // Until R38 only 对话 had something for the details column; spec §14.3 gives every tab one.
+  it("every tab has something for the details column", () => {
     expect(hasInspector("home")).toBe(true);
-    expect(hasInspector("inbox")).toBe(false);
-    expect(hasInspector("activity")).toBe(false);
-    expect(hasInspector("system")).toBe(false);
-    expect(hasInspector("settings")).toBe(false);
+    expect(hasInspector("inbox")).toBe(true);
+    expect(hasInspector("activity")).toBe(true);
+    expect(hasInspector("system")).toBe(true);
+    expect(hasInspector("settings")).toBe(true);
   });
 });
 
@@ -73,11 +74,20 @@ describe("the selector column", () => {
     expect(screen.getByTestId("conv-nav")).toBeTruthy();
   });
 
-  it("another tab names itself for now (its selector comes with R38)", () => {
-    renderPane(<PaneSelector route={at("inbox")} />);
-    const placeholder = screen.getByTestId("pane-selector-inbox");
-    expect(placeholder.textContent).toBe("Needs you");
-    expect(screen.queryByTestId("conv-nav")).toBeNull();
+  // Until R38 the other tabs held their place with their name (spec §14.3 gives each a list).
+  it("every other tab shows its own list", () => {
+    const cases: Array<[Route, string]> = [
+      ["inbox", "inbox-nav"],
+      ["activity", "activity-nav"],
+      ["system", "system-nav"],
+      ["settings", "settings-nav"],
+    ];
+    for (const [route, testId] of cases) {
+      const view = renderPane(<PaneSelector route={at(route)} />);
+      expect(screen.getByTestId(testId)).toBeTruthy();
+      expect(screen.queryByTestId("conv-nav")).toBeNull();
+      view.unmount();
+    }
   });
 });
 
@@ -142,8 +152,18 @@ describe("the details column", () => {
     expect(main.textContent).not.toContain("default");
   });
 
-  it("another tab has no details column yet", () => {
-    const { container } = renderPane(<PaneInspector route={at("system")} />);
-    expect(container.textContent).toBe("");
+  // Until R38 the other tabs had no details column (spec §14.3 gives each one).
+  it("every other tab has its own details", () => {
+    const cases: Array<[Route, string]> = [
+      ["inbox", "inspector-inbox"],
+      ["activity", "inspector-activity"],
+      ["system", "inspector-system"],
+      ["settings", "inspector-settings"],
+    ];
+    for (const [route, testId] of cases) {
+      const view = renderPane(<PaneInspector route={at(route)} />);
+      expect(screen.getByTestId(testId)).toBeTruthy();
+      view.unmount();
+    }
   });
 });

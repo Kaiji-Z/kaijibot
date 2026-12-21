@@ -29,7 +29,7 @@ export function CoordinatorSection() {
   };
 
   return (
-    <div className="settings-section" data-testid="settings-coordinator">
+    <div className="settings-section" id="settings-coordinator" data-testid="settings-coordinator">
       <h2 className="settings-section__title">{t("settings.coordinator")}</h2>
       <p className="settings-section__desc">{t("settings.coordinatorDesc")}</p>
       <div className="settings-coordinator__choices">

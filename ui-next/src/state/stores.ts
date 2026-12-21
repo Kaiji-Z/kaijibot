@@ -20,6 +20,7 @@ import {
   EMPTY_COORDINATION_STATE,
   type CoordinationState,
 } from "./coordinationStore.ts";
+import { createInboxStore, type InboxState, type InboxStore } from "./inboxStore.ts";
 import { applyPresenceFrame, EMPTY_PRESENCE_STATE, type PresenceState } from "./presenceStore.ts";
 
 // The app-wide stores and the one place every gateway event flows through (spec 9.5: one
@@ -35,6 +36,8 @@ export type AppStores = {
   coordination: UseBoundStore<StoreApi<CoordinationState>>;
   /** The latest gateway presence snapshot (the 概览 presence count). */
   presence: UseBoundStore<StoreApi<PresenceState>>;
+  /** The inbox's view state (the fold of 「已处理」), shared by its selector column and its page. */
+  inbox: UseBoundStore<StoreApi<InboxStore>>;
   activity: ActivityBuffer;
   /** Pushes one frame through the stores and onto the bus. */
   dispatch: (frame: GatewayFrame) => void;
@@ -48,6 +51,7 @@ export function createAppStores(): AppStores {
   const attention = create<AttentionState>()(() => EMPTY_ATTENTION_STATE);
   const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
   const presence = create<PresenceState>()(() => EMPTY_PRESENCE_STATE);
+  const inbox = createInboxStore();
   const activity = createActivityBuffer();
   const gapHandlers = new Set<() => void>();
   const dispatch = (frame: GatewayFrame) => {
@@ -72,6 +76,7 @@ export function createAppStores(): AppStores {
     attention,
     coordination,
     presence,
+    inbox,
     activity,
     dispatch,
     onGap: (handler) => {
@@ -83,4 +88,4 @@ export function createAppStores(): AppStores {
   };
 }
 
-export type { AttentionState, CoordinationState, ChatState, PresenceState };
+export type { AttentionState, CoordinationState, ChatState, InboxState, PresenceState };

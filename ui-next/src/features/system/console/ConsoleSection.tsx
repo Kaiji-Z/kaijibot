@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { appRouter, useRoute } from "../../../app/router.ts";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { isDangerousMethod, METHOD_NOTES } from "../../../gateway/method-notes.ts";
@@ -66,6 +67,24 @@ export function ConsoleSection() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<CallRecord[]>([]);
+
+  // A section's details column opens the console with a method's name in the address
+  // (`/system?section=console&method=<name>`). It is picked once — when the gateway's list has
+  // it, or this build knows the name — and the parameter is dropped, so a refresh does not
+  // pick it again.
+  const route = useRoute();
+  const preselect = route.route === "system" ? route.params.method : undefined;
+  useEffect(() => {
+    if (!preselect || (!methods.includes(preselect) && !(preselect in METHOD_NOTES))) {
+      return;
+    }
+    setSelected(preselect);
+    setResult(null);
+    setError(null);
+    setConfirming(false);
+    setParams(METHOD_NOTES[preselect]?.exampleParams ?? "");
+    appRouter.navigate("system", { section: route.params.section ?? "console" }, { replace: true });
+  }, [preselect, methods, route.params.section]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

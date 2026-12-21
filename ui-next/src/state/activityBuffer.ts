@@ -26,7 +26,12 @@ export function activityWants(frame: GatewayFrame): boolean {
   if (ACTIVITY_EVENTS.has(frame.event)) {
     return true;
   }
-  if (frame.event !== "agent" && frame.event !== "chat" && frame.event !== "sessions.changed") {
+  if (
+    frame.event !== "agent" &&
+    frame.event !== "session.tool" &&
+    frame.event !== "chat" &&
+    frame.event !== "sessions.changed"
+  ) {
     return false;
   }
   const payload = asRecord(frame.payload);
@@ -41,15 +46,17 @@ export function activityWants(frame: GatewayFrame): boolean {
     return payload.phase === "start" || payload.phase === "end";
   }
   const stream = payload.stream;
-  if (stream === "lifecycle") {
-    const phase = payload.data && asRecord(payload.data)?.phase;
-    return phase === "start" || phase === "end" || phase === "error" || phase === "abort";
-  }
   if (stream === "tool") {
     const phase = payload.data && asRecord(payload.data)?.phase;
+    // `session.tool` is the mirror every session subscriber gets for a tool edge — the only
+    // copy a connection sees for a run started elsewhere (another tab, a channel; found live).
     // The wire ends a tool call with phase "result" (recorded fixture 2026-12-20); "end" is
     // kept as a defensive alias.
     return phase === "start" || phase === "result" || phase === "end";
+  }
+  if (stream === "lifecycle") {
+    const phase = payload.data && asRecord(payload.data)?.phase;
+    return phase === "start" || phase === "end" || phase === "error" || phase === "abort";
   }
   return false;
 }

@@ -118,6 +118,7 @@ kbd {
 .app-shell {
   --pane-left: 280px;
   --pane-right: 320px;
+  position: relative;
   display: flex;
   height: var(--app-height, 100dvh);
   overflow: hidden;
@@ -432,6 +433,55 @@ kbd {
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--sidebar-bg);
+}
+
+/* 960–1279: the details column has no room to stand. The header's 「详情」 slides it over the
+   work column's right edge — it covers, it does not squeeze, so the work keeps its width and
+   stays usable beside it. Its head is a bar the height of the page header with the close button
+   where the header's own switch sits: the switch turns into the sheet's close, in place. */
+.detail-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  width: min(320px, calc(100% - var(--pane-left) - 240px));
+  min-width: 240px;
+  flex-direction: column;
+  background: var(--sidebar-bg);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+  animation: detail-sheet-in 220ms var(--motion-quart);
+}
+
+@keyframes detail-sheet-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.detail-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  padding-top: env(safe-area-inset-top);
+}
+
+.detail-sheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Bottom tab bar (below 600 px): four tabs on the highest surface, lifted by a shadow. */
@@ -832,6 +882,212 @@ kbd {
   font-size: var(--text-caption);
 }
 
+/* ── The other four tabs' selectors (spec §14.3): rows of a tile and two lines ── */
+
+.pane-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pane-nav__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pane-nav__section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 8px 4px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pane-nav__count {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+/* One row: a link when it leads somewhere, a button when it picks. */
+.pane-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.pane-row:hover {
+  background: var(--ink-wash);
+}
+
+.pane-row.is-active,
+.pane-row.is-active:hover {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+.pane-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The 32 px tile at the row's left — the bot rows' tile, in a tone of the row's own. */
+.pane-row__tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font-size: var(--text-body);
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.pane-row__tile svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pane-row__tile[data-tone="accent"] {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.pane-row__tile[data-tone="warn"] {
+  background: color-mix(in oklab, var(--accent-2) 26%, transparent);
+  color: var(--ink-strong);
+}
+
+.pane-row__tile[data-tone="danger"] {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+}
+
+.pane-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pane-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-strong);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.pane-row__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* What stands at the row's end: a count, how long it has waited. */
+.pane-row__tail {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pane-row__tail[data-tone="warn"] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* A list under a fold: the whole line is the switch, the chevron turns when it is open. */
+.pane-nav__fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.pane-nav__fold:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.pane-nav__fold-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--dur-fast) var(--motion-quart);
+}
+
+.pane-nav__fold[aria-expanded="true"] .pane-nav__fold-icon {
+  transform: rotate(90deg);
+}
+
+.pane-nav__empty {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+/* A native select in the column keeps its menu and loses its chrome, like the page's filters. */
+.pane-nav__select {
+  display: flex;
+  width: 100%;
+  margin: 2px 0 0 8px;
+}
+
+.pane-nav__select .activity-filter-bot {
+  width: 100%;
+  max-width: 100%;
+}
+
 /* ── The details column's content (spec §14.3) ────────────────────────────── */
 
 .inspector {
@@ -953,11 +1209,86 @@ kbd {
   line-height: 1.5;
 }
 
-/* A tab whose selector comes with its own card (R38): the tab's name holds the place. */
-.pane-placeholder {
-  padding: 4px 8px;
-  color: var(--ink-faint);
+/* A paragraph of explanation under the title. */
+.inspector__text {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+/* Something read in full: a command, a question, an error, a call's arguments. */
+.inspector__pre {
+  max-height: 46vh;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink-wash);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--text-caption);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+
+/* A column is a flex column: a button in it keeps its own width. */
+.inspector .btn {
+  align-self: flex-start;
+}
+
+/* A gateway method the section's screens call: its name, what it does, and whether it changes
+   things. The whole row opens the console with that name. */
+.inspector__methods {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inspector__method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--motion-quart);
+}
+
+.inspector__method:hover {
+  background: var(--ink-wash);
+}
+
+.inspector__method-name {
+  color: var(--ink-strong);
+}
+
+.inspector__method-note {
+  flex-basis: 100%;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
+.inspector__method-danger {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 16px;
 }
 
 /* ── Sheet grabber (bottom) ───────────────────────────────────────────────── */
@@ -3232,6 +3563,8 @@ kbd {
   border-radius: 16px;
   background: var(--surface-1);
   box-shadow: var(--shadow-card);
+  /* A jump to a section lands it under the page header, not behind it. */
+  scroll-margin-top: 64px;
 }
 
 .settings-section__title {
@@ -3446,7 +3779,32 @@ kbd {
 
 .system-section-item__chevron {
   flex: none;
+  margin-left: 12px;
   color: var(--ink-faint);
+}
+
+/* The section's icon, the same 32 px tile the selector column's rows have. */
+.system-section-item__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 12px;
+  border-radius: 12px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.system-section-item__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.system-section-item__label {
+  flex: 1;
+  min-width: 0;
 }
 
 .system-more-note {
@@ -3456,52 +3814,12 @@ kbd {
   font-size: var(--text-caption);
 }
 
+/* The section's body; the list of sections is the shell's selector column from 960 px, and the
+   page's own list on the phone and the narrow layout. */
 .system-layout {
   display: flex;
   gap: 24px;
   align-items: flex-start;
-}
-
-/* The sub-nav stays in view while the section scrolls under it. */
-.system-subnav {
-  position: sticky;
-  top: 56px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: none;
-  width: 172px;
-  max-height: calc(var(--app-height, 100dvh) - 72px);
-  margin: -4px 0 0 -4px;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.system-subnav__item {
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink-muted);
-  font: 500 var(--text-label)/1.3 var(--font-body);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--motion-quart),
-    color var(--dur-fast) var(--motion-quart);
-}
-
-.system-subnav__item:hover {
-  background: var(--ink-wash);
-  color: var(--ink-strong);
-}
-
-.system-subnav__item--on {
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-  font-weight: 600;
 }
 
 .system-content {
@@ -3642,51 +3960,13 @@ kbd {
   overflow-y: auto;
 }
 
-/* Phone with a section open: the sub-nav folds into one strip of chips that scrolls sideways;
-   the active chip is scrolled into view by the page. */
-@media (max-width: 599px) {
+/* Phone and narrow layout with a section open: the section's body alone, in one column (the
+   list of sections is a page of its own there, with a way back). */
+@media (max-width: 959px) {
   .system-layout {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-  }
-
-  /* The strip is as wide as the page and scrolls its chips inside; without the stretch it would
-     take the width of all its chips and push the page sideways. */
-  .system-subnav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 4px;
-    width: auto;
-    min-width: 0;
-    max-height: none;
-    margin: 0 -12px;
-    padding: 2px 12px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .system-subnav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .system-subnav .system-subnav__group-title {
-    display: none;
-  }
-
-  .system-subnav__item {
-    flex: none;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: var(--ink-wash);
-    font-size: var(--text-caption);
-  }
-
-  .system-subnav__item--on {
-    background: var(--accent);
-    color: var(--on-accent);
   }
 }
 
@@ -4642,6 +4922,25 @@ kbd {
 
 .activity-row:hover {
   background: var(--ink-wash);
+}
+
+/* Where the details can be shown (from 960 px) a row can be picked for them: it is then a
+   button with the same cells, and the picked row keeps the tint the pointer lends the others. */
+button.activity-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.activity-row.is-active,
+.activity-row.is-active:hover {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
 }
 
 .activity-row__time {
