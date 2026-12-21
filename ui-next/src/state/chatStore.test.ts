@@ -41,9 +41,21 @@ describe("applyChatFrame", () => {
     expect(state).toBe(stable);
     state = applyChatFrame(state, chatFrame("final", "pong"));
     expect(state.streaming).toEqual({ runId: null, text: "" });
-    // Keyed by SESSION: buildTimeline attaches the final text by `finals[run.sessionKey]`.
-    expect(state.finals["agent:main:main"]?.text).toBe("pong");
-    expect(state.finals["agent:main:main"]?.runId).toBe("r1");
+    // Keyed by RUN: a run's block carries its own final (keyed by session, every block of the
+    // session showed the latest reply — one answer rendered twice, 2026-12-21).
+    expect(state.finals["agent:main:main"]).toBeUndefined();
+    expect(state.finals.r1?.text).toBe("pong");
+    expect(state.finals.r1?.runId).toBe("r1");
+    expect(state.finals.r1?.sessionKey).toBe("agent:main:main");
+  });
+
+  it("the next run's final is kept beside the first one's — neither overwrites the other", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    state = applyChatFrame(state, chatFrame("final", "第一回"));
+    state = applyChatFrame(state, chatFrame("final", "第二回", { runId: "r2" }));
+    expect(Object.keys(state.finals)).toEqual(["r1", "r2"]);
+    expect(state.finals.r1?.text).toBe("第一回");
+    expect(state.finals.r2?.text).toBe("第二回");
   });
 
   it("frames of other sessions change nothing", () => {

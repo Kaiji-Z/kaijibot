@@ -36,13 +36,14 @@ export function BotPage() {
   const botId = params.id ?? "";
   const bot = bots.bots.find((entry) => entry.id === botId);
   const chatStore = stores.chat;
-  const sessionKey = useMemo(() => {
-    if (params.session) {
-      return params.session;
-    }
-    const row = Object.values(bots.rows).find((entry) => botIdOfSessionKey(entry.key) === botId);
-    return row?.key ?? `agent:${botId}:main`;
-  }, [bots.rows, botId, params.session]);
+  // The page IS the bot's own conversation (`agent:<id>:main`) unless the address names another
+  // one. It must never fall to "the first session row that carries this bot's id": room
+  // sessions (`agent:main:dashboard:…`) and subagent children (`agent:main:subagent:…`) carry
+  // it too, so the page used to open — and send into — whichever was last active.
+  const sessionKey = useMemo(
+    () => (params.session ? params.session : sessionMainKey(botId)),
+    [botId, params.session],
+  );
 
   // The page owns one chat store; on session change it pulls the history and subscribes. The
   // pull waits for the hello: requests before it are rejected with "gateway not connected"

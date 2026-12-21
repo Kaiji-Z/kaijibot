@@ -3,7 +3,9 @@ import type { ChatMessageRow } from "../rpc/chat.ts";
 import {
   buildTimeline,
   collapseAssistantRows,
+  hideStreamSnapshots,
   isInjectedFailureRow,
+  isInternalContextText,
   mergeMessageRow,
   textOfContent,
 } from "./timeline.ts";
@@ -45,36 +47,165 @@ describe("mergeMessageRow", () => {
 });
 
 describe("buildTimeline", () => {
+  const assistant = (text: string, timestamp: number, messageId: string): ChatMessageRow =>
+    row({ role: "assistant", content: text, timestamp, messageId, provider: "zai" });
+  const finalOf = (runId: string, text: string) => ({
+    sessionKey: "agent:main:main",
+    runId,
+    text,
+    at: 400,
+    failed: false,
+  });
+  const kinds = (entries: ReturnType<typeof buildTimeline>) => entries.map((e) => e.kind);
+  const blockAt = (entries: ReturnType<typeof buildTimeline>, index: number) => {
+    const block = entries[index];
+    if (block?.kind !== "activity") {
+      throw new Error("expected an activity block");
+    }
+    return block;
+  };
+
   it("orders rows and runs in time order; each run's block precedes its assistant row", () => {
+    const entries = buildTimeline({
+      rows: [row({ timestamp: 100, messageId: "u1" }), assistant("回答", 400, "a1")],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "回答") },
+    });
+    expect(kinds(entries)).toEqual(["message", "activity", "message"]);
+    const block = blockAt(entries, 1);
+    expect(block.runId).toBe("r1");
+    // The persisted row IS the reply. The block used to carry the same text beside it, and the
+    // operator saw one answer twice (2026-12-21): the final belongs to the block only while
+    // no row renders it.
+    expect(block.final).toBeNull();
+  });
+
+  it("a final shows on its own block until the persisted mirror lands — then exactly once", () => {
+    // The `chat final` frame first, the row seconds later: no gap, no duplicate.
+    const before = buildTimeline({
+      rows: [row({ timestamp: 100, messageId: "u1" })],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "回答") },
+    });
+    expect(kinds(before)).toEqual(["message", "activity"]);
+    expect(blockAt(before, 1).final).toBe("回答");
+    // Intermediate saves of the streaming message are rows too: hidden beside the pending final.
+    const snapshot = buildTimeline({
+      rows: [row({ timestamp: 100, messageId: "u1" }), assistant("回", 300, "s1")],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "回答") },
+    });
+    expect(kinds(snapshot)).toEqual(["message", "activity"]);
+    expect(blockAt(snapshot, 1).final).toBe("回答");
+    // Whitespace aside, the row is the mirror.
+    const mirror = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1" }),
+        assistant("回", 300, "s1"),
+        assistant(" 回答\n", 400, "a1"),
+      ],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "回答") },
+    });
+    expect(kinds(mirror)).toEqual(["message", "activity", "message"]);
+    expect(blockAt(mirror, 1).final).toBeNull();
+    expect(mirror[2]).toMatchObject({ kind: "message", role: "assistant", text: " 回答\n" });
+  });
+
+  it("one run's final never lands on another run's block", () => {
+    // Keyed by session, every block of the session showed the latest reply.
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1" }),
+        assistant("回答一", 400, "a1"),
+        row({ timestamp: 500, messageId: "u2" }),
+      ],
+      runs: [run("r1", 200), run("r2", 600)],
+      finals: { r1: finalOf("r1", "回答一"), r2: finalOf("r2", "回答二") },
+    });
+    expect(kinds(entries)).toEqual(["message", "activity", "message", "message", "activity"]);
+    expect(blockAt(entries, 1).final).toBeNull();
+    expect(blockAt(entries, 4).final).toBe("回答二");
+  });
+
+  it("the reply a run wrote before a tool call stays its own message beside the final", () => {
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1" }),
+        assistant("我先查一下", 250, "a0"),
+        assistant("查到了", 400, "a1"),
+      ],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "查到了") },
+    });
+    expect(
+      entries.filter((e) => e.kind === "message").map((e) => (e.kind === "message" ? e.text : "")),
+    ).toEqual(["你好", "我先查一下", "查到了"]);
+    expect(kinds(entries)).toEqual(["message", "activity", "message", "message"]);
+    expect(blockAt(entries, 1).final).toBeNull();
+  });
+
+  it("turns the gateway wrote for the model never render; the user's own words stay", () => {
     const entries = buildTimeline({
       rows: [
         row({ timestamp: 100, messageId: "u1" }),
         row({
-          role: "assistant",
-          content: "回答",
-          timestamp: 400,
-          messageId: "a1",
-          provider: "zai",
+          timestamp: 200,
+          messageId: "ctx1",
+          content:
+            "[Mon 2026-12-21 13:30 GMT+8] [Subagent Context] You are running as a subagent (depth 1/1).",
         }),
+        row({
+          timestamp: 300,
+          messageId: "ctx2",
+          content:
+            "[Mon 2026-12-21 13:30 GMT+8] <<<BEGIN_KAIJIBOT_INTERNAL_CONTEXT>>>\nKaijiBot runtime context (internal):",
+        }),
+        row({ timestamp: 350, messageId: "ctx3", content: "[Evolution Signal] 刚完成的任务" }),
+        assistant("NO_REPLY", 400, "a0"),
+        row({ timestamp: 500, messageId: "u2", content: "再来一次" }),
       ],
-      runs: [run("r1", 200)],
-      finals: {
-        "agent:main:main": {
-          sessionKey: "agent:main:main",
-          runId: "r1",
-          text: "回答",
-          at: 400,
-          failed: false,
-        },
-      },
+      runs: [],
+      finals: {},
     });
-    expect(entries.map((entry) => entry.kind)).toEqual(["message", "activity", "message"]);
-    const block = entries[1];
-    if (block?.kind !== "activity") {
-      throw new Error("expected an activity block");
-    }
-    expect(block.runId).toBe("r1");
-    expect(block.final).toBe("回答");
+    expect(entries.map((e) => (e.kind === "message" ? e.text : ""))).toEqual(["你好", "再来一次"]);
+    expect(isInternalContextText("<<<BEGIN_KAIJIBOT_INTERNAL_CONTEXT>>>")).toBe(true);
+    expect(isInternalContextText("  [Subagent Context] x")).toBe(true);
+    expect(isInternalContextText("[Subagent Context] is a phrase I typed")).toBe(true);
+    expect(isInternalContextText("普通的一句话")).toBe(false);
+  });
+
+  it("the re-persisted user mirror is dropped with the run's block and reply in between", () => {
+    // Live capture 2026-12-20: the gateway re-saves the sent message with the transcript
+    // envelope ~11 s after the run, i.e. AFTER the block and the reply. A look-back of one
+    // entry used to miss it and the user's message rendered twice.
+    const enveloped = [
+      "Sender (untrusted metadata):",
+      "```json",
+      "{",
+      '  "label": "operator",',
+      '  "id": "operator"',
+      "}",
+      "```",
+      "",
+      "[Sun 2026-12-20 04:25 GMT+8] 运行 shell 命令",
+    ].join("\n");
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 1, messageId: "u1", content: "运行 shell 命令" }),
+        assistant("好的", 300, "a1"),
+        row({ timestamp: 12_000, messageId: "u2", content: enveloped }),
+        // A real resend without the envelope is the user speaking again: it stays.
+        row({ timestamp: 60_000, messageId: "u3", content: "运行 shell 命令" }),
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? e.text : ""))).toEqual([
+      "运行 shell 命令",
+      "好的",
+      "运行 shell 命令",
+    ]);
   });
 
   it("a run without rows still lands as a block; the injected failure marks the row", () => {
@@ -167,5 +298,60 @@ describe("collapseAssistantRows", () => {
       finals: {},
     });
     expect(entries.filter((entry) => entry.kind === "message")).toHaveLength(1);
+  });
+});
+
+describe("hideStreamSnapshots", () => {
+  const user = (text: string, at: number) => ({
+    kind: "message" as const,
+    role: "user" as const,
+    text,
+    at,
+    messageId: `u${at}`,
+    failed: false,
+  });
+  const reply = (text: string, at: number) => ({
+    kind: "message" as const,
+    role: "assistant" as const,
+    text,
+    at,
+    messageId: `a${at}`,
+    failed: false,
+  });
+  const block = (runId: string, at: number) => ({
+    kind: "activity" as const,
+    runId,
+    run: run(runId, at),
+    final: null,
+  });
+
+  it("while a run streams, its persisted snapshots step aside for the live bubble", () => {
+    const entries = [user("你好", 100), block("r1", 200), reply("回", 300)];
+    const hidden = hideStreamSnapshots(entries, "r1", "回答正在");
+    expect(hidden.map((e) => e.kind)).toEqual(["message", "activity"]);
+    // Nothing to hide: the same array comes back (no re-render).
+    const untouched = hideStreamSnapshots(entries, "r1", "别的内容");
+    expect(untouched).toBe(entries);
+    expect(hideStreamSnapshots(entries, null, "回答")).toBe(entries);
+    expect(hideStreamSnapshots(entries, "r1", "")).toBe(entries);
+  });
+
+  it("a message from before the stream, another run, or the user's next turn is never hidden", () => {
+    const entries = [
+      user("你好", 100),
+      block("r1", 200),
+      reply("我先查一下", 300),
+      reply("回", 350),
+      user("继续", 400),
+      reply("回声", 500),
+    ];
+    const hidden = hideStreamSnapshots(entries, "r1", "回答");
+    expect(hidden.map((e) => (e.kind === "message" ? e.text : e.kind))).toEqual([
+      "你好",
+      "activity",
+      "我先查一下",
+      "继续",
+      "回声",
+    ]);
   });
 });

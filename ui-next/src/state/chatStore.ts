@@ -46,6 +46,24 @@ function chatTextOf(payload: ChatEventPayload): string {
   return textOfContent(payload.message?.content);
 }
 
+/** Finals only matter until their mirror lands; a long-lived page keeps the most recent ones. */
+const MAX_FINALS = 100;
+
+function pruneFinals(finals: Record<string, FinalMessage>): Record<string, FinalMessage> {
+  const keys = Object.keys(finals);
+  if (keys.length < MAX_FINALS) {
+    return finals;
+  }
+  const kept: Record<string, FinalMessage> = {};
+  for (const key of keys.slice(keys.length - MAX_FINALS / 2)) {
+    const final = finals[key];
+    if (final) {
+      kept[key] = final;
+    }
+  }
+  return kept;
+}
+
 /** Pure reducers (exported for the fixture replays of the tests). */
 
 export function applyChatHistory(
@@ -85,16 +103,20 @@ export function applyChatFrame(state: ChatState, frame: GatewayFrame): ChatState
   }
   if (payload.state === "final") {
     const text = chatTextOf(payload);
-    const finals = { ...state.finals };
+    let finals = state.finals;
     if (payload.runId && payload.message) {
-      // Keyed by SESSION, not runId: buildTimeline attaches a run's final text by looking up
-      // `finals[run.sessionKey]` (review finding — keyed by runId it was never read).
-      finals[state.sessionKey] = {
-        sessionKey: state.sessionKey,
-        runId: payload.runId,
-        text,
-        at: payload.message.timestamp ?? Date.now(),
-        failed: false,
+      // Keyed by RUN: a run's block carries its own final, and only until the persisted mirror
+      // of that message renders (buildTimeline). Keyed by session every block of the session
+      // showed the latest reply — the operator saw one answer twice.
+      finals = {
+        ...pruneFinals(state.finals),
+        [payload.runId]: {
+          sessionKey: state.sessionKey,
+          runId: payload.runId,
+          text,
+          at: payload.message.timestamp ?? Date.now(),
+          failed: false,
+        },
       };
     }
     // The final's row also lands through `session.message`; clear the stream at once.

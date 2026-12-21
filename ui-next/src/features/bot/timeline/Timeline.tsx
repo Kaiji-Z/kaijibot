@@ -1,6 +1,6 @@
 import { ArrowDown, MoreHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { TimelineEntry } from "../../../domain/timeline.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { hideStreamSnapshots, type TimelineEntry } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
@@ -76,15 +76,19 @@ export function Timeline({
   /** True while the user is away from the bottom; the jump button shows then. */
   const [away, setAway] = useState(false);
 
-  // The streamed reply, buffered locally (see the header comment).
+  // The streamed reply, buffered locally (see the header comment). The run it belongs to is
+  // kept beside it: that run's persisted snapshots are hidden while the bubble stands for them.
   const [streamText, setStreamText] = useState("");
+  const [streamRunId, setStreamRunId] = useState<string | null>(null);
   const streamBuffer = useRef("");
+  const streamRunRef = useRef<string | null>(null);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const flush = () => {
       rafRef.current = null;
       setStreamText(streamBuffer.current);
+      setStreamRunId(streamRunRef.current);
     };
     const schedule = () => {
       if (rafRef.current === null) {
@@ -92,11 +96,14 @@ export function Timeline({
       }
     };
     streamBuffer.current = "";
+    streamRunRef.current = null;
     setStreamText("");
+    setStreamRunId(null);
     const off = gatewayEventBus.on("chat", (payload) => {
       const data = (payload ?? {}) as {
         sessionKey?: string;
         state?: string;
+        runId?: string;
         message?: { content?: unknown };
       };
       if (data.sessionKey !== sessionKey) {
@@ -106,12 +113,14 @@ export function Timeline({
         const text = textOfContent(data.message?.content);
         if (text) {
           streamBuffer.current = text;
+          streamRunRef.current = data.runId ?? streamRunRef.current;
           schedule();
         }
         return;
       }
       // final / error / aborted end the stream.
       streamBuffer.current = "";
+      streamRunRef.current = null;
       schedule();
     });
     return () => {
@@ -122,6 +131,11 @@ export function Timeline({
       }
     };
   }, [sessionKey]);
+
+  const visible = useMemo(
+    () => hideStreamSnapshots(entries, streamRunId, streamText),
+    [entries, streamRunId, streamText],
+  );
 
   // Follow the bottom unless the USER scrolled away. A scroll event alone is not the user: when
   // a run starts, the step bar and the composer's mode row appear and shrink the viewport, which
@@ -223,10 +237,10 @@ export function Timeline({
               </button>
             </div>
           ) : null}
-          {entries.length === 0 && !streamText && !pending ? (
+          {visible.length === 0 && !streamText && !pending ? (
             <p className="timeline__empty">{emptyText}</p>
           ) : null}
-          {entries.map((entry, index) =>
+          {visible.map((entry, index) =>
             entry.kind === "message" ? (
               // The brief lands in B's session as the user turn (spec §7.3 step 3), so the
               // receiver card replaces the marker message regardless of its role.

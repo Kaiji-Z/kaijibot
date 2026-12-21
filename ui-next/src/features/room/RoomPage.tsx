@@ -498,12 +498,14 @@ function useRoomTimeline(
         return;
       }
       const text = textOfContent(data.message?.content);
-      if (!text) {
+      if (!text || !data.runId) {
         return;
       }
+      // Keyed by run: the block of one run carries that run's final only (never the room's
+      // latest reply on every block), and only until the member's persisted row renders.
       setFinals((current) => ({
         ...current,
-        [data.sessionKey as string]: { text },
+        [data.runId as string]: { text },
       }));
     });
     const offAgent = gatewayEventBus.on("agent", (payload) => {

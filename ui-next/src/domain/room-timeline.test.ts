@@ -10,6 +10,7 @@ import {
   roomTimelineOf,
   stripRoomBrief,
 } from "./timeline.ts";
+import type { RunView } from "./types.ts";
 
 // §7.5's merge and dedup: the user's one broadcast lands in every receiving bot's session and
 // shows once with 发给 A、B; the four cases here pin the rule; relays come from the sender's
@@ -63,6 +64,7 @@ describe("dedupeRoomBroadcasts (§7.5 four cases)", () => {
     messageId: null,
     failed: false,
     botId,
+    sessionKey: `agent:${botId}:room`,
     sentTo: [],
   });
 
@@ -178,32 +180,87 @@ describe("relayFromAgentEvent", () => {
 });
 
 describe("roomTimelineOf", () => {
+  const message = (botId: string, at: number, text = "回答") => ({
+    kind: "message" as const,
+    role: "assistant" as const,
+    text,
+    at,
+    messageId: null,
+    failed: false,
+    botId,
+    sessionKey: `agent:${botId}:room`,
+    sentTo: [],
+  });
+  const roomRun = (): RunView => ({
+    runId: "r1",
+    sessionKey: "agent:main:room",
+    state: "done",
+    steps: [],
+    children: [],
+    startedAt: 1000,
+  });
+  const relay = { kind: "relay", fromBotId: "main", toBotId: "writer", at: 1500 } as const;
+
   it("orders activity blocks, relay rows and messages by time, runs first on ties", () => {
-    const message = (botId: string, at: number) => ({
-      kind: "message" as const,
-      role: "assistant" as const,
-      text: "回答",
-      at,
-      messageId: null,
-      failed: false,
-      botId,
-      sentTo: [],
-    });
     const entries = roomTimelineOf({
       messages: [message("main", 2000)],
-      runs: [
-        {
-          runId: "r1",
-          sessionKey: "agent:main:room",
-          state: "done",
-          steps: [],
-          children: [],
-          startedAt: 1000,
-        },
-      ],
-      finals: { "agent:main:room": { text: "回答" } },
-      relays: [{ kind: "relay", fromBotId: "main", toBotId: "writer", at: 1500 }],
+      runs: [roomRun()],
+      finals: { r1: { text: "回答" } },
+      relays: [relay],
     });
     expect(entries.map((entry) => entry.kind)).toEqual(["activity", "relay", "message"]);
+  });
+
+  it("a run's final shows until the member's own persisted reply renders it", () => {
+    // Keyed by session, every block showed the room's latest reply beside the message itself.
+    const pending = roomTimelineOf({
+      messages: [],
+      runs: [roomRun()],
+      finals: { r1: { text: "回答" } },
+      relays: [],
+    });
+    expect(pending[0]).toMatchObject({ kind: "activity", runId: "r1", final: "回答" });
+    const mirrored = roomTimelineOf({
+      messages: [message("main", 2000)],
+      runs: [roomRun()],
+      finals: { r1: { text: "回答" } },
+      relays: [],
+    });
+    expect(mirrored[0]).toMatchObject({ kind: "activity", runId: "r1", final: null });
+    // Another member's identical reply is no mirror: its row renders in its own session.
+    const otherMember = roomTimelineOf({
+      messages: [message("writer", 2000)],
+      runs: [roomRun()],
+      finals: { r1: { text: "回答" } },
+      relays: [],
+    });
+    expect(otherMember[0]).toMatchObject({ kind: "activity", runId: "r1", final: "回答" });
+  });
+});
+
+describe("mergeRoomHistories hides gateway-written turns", () => {
+  it("a subagent brief or the silence token in a member's session never reaches the room", () => {
+    const merged = mergeRoomHistories([
+      source("main", [
+        row({ messageId: "u1", timestamp: 100, content: "大家好" }),
+        row({
+          messageId: "ctx",
+          timestamp: 200,
+          content: "[Mon 2026-12-21 13:30 GMT+8] [Subagent Context] You are running as a subagent.",
+        }),
+        row({
+          role: "assistant",
+          messageId: "a0",
+          timestamp: 300,
+          content: "NO_REPLY",
+        }),
+        row({ role: "assistant", messageId: "a1", timestamp: 400, content: "收到" }),
+      ]),
+    ]);
+    expect(merged.map((entry) => [entry.role, entry.text])).toEqual([
+      ["user", "大家好"],
+      ["assistant", "收到"],
+    ]);
+    expect(merged[0]?.sessionKey).toBe("agent:main:room");
   });
 });

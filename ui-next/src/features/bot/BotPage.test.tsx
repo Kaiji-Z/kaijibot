@@ -16,6 +16,7 @@ import { BotPage } from "./BotPage.tsx";
 // before the hello and is rejected with "gateway not connected" (the live empty-timeline bug).
 
 let sockets: InstalledFakeWebSocket;
+let stores: ReturnType<typeof createAppStores>;
 
 async function handshake() {
   const socket = sockets.last();
@@ -54,7 +55,7 @@ beforeEach(async () => {
   sockets = installFakeWebSocket();
   configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("zh-CN");
-  const stores = createAppStores();
+  stores = createAppStores();
   render(
     <StoresProvider value={stores}>
       <BotPage />
@@ -85,5 +86,44 @@ describe("BotPage history pull", () => {
       );
     });
     expect(screen.getByTestId("composer")).toBeDefined();
+  });
+
+  it("opens the bot's OWN conversation even when a room or subagent session of it was active last", async () => {
+    // 2026-12-21: the page took the first session row carrying the bot's id, so `?id=main`
+    // opened — and sent into — a room's session or a subagent child whenever one was the most
+    // recently active; the bot's own conversation almost never showed.
+    act(() => {
+      stores.bots.setState((state) => ({
+        ...state,
+        rows: {
+          "agent:main:dashboard:eb02": {
+            key: "agent:main:dashboard:eb02",
+            kind: "direct",
+            updatedAt: 5_000,
+          },
+          "agent:main:subagent:e776": {
+            key: "agent:main:subagent:e776",
+            kind: "direct",
+            updatedAt: 9_000,
+          },
+        },
+      }));
+    });
+    await handshake();
+    await waitFor(() => {
+      const frames = sockets
+        .last()
+        .sentFrames()
+        .filter((frame) => (frame as { method?: string }).method === "chat.history");
+      expect(frames).toHaveLength(1);
+      expect((frames[0] as { params?: { sessionKey?: string } }).params?.sessionKey).toBe(
+        "agent:main:main",
+      );
+    });
+    const subscribe = sockets
+      .last()
+      .sentFrames()
+      .find((frame) => (frame as { method?: string }).method === "sessions.messages.subscribe");
+    expect((subscribe as { params?: { key?: string } }).params?.key).toBe("agent:main:main");
   });
 });
