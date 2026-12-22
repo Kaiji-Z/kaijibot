@@ -5,6 +5,7 @@ import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
+import { ModelConfigPanel } from "../model-config/ModelConfigPanel.tsx";
 import { BotsSection } from "./bots/BotsSection.tsx";
 import { ChannelsSection } from "./channels/ChannelsSection.tsx";
 import { CognitiveSection } from "./cognitive/CognitiveSection.tsx";
@@ -17,7 +18,6 @@ import { DialoguesSection } from "./dialogues/DialoguesSection.tsx";
 import { HeartbeatSection } from "./heartbeat/HeartbeatSection.tsx";
 import { HistorySection } from "./history/HistorySection.tsx";
 import { LogsSection } from "./logs/LogsSection.tsx";
-import { ModelsSection } from "./models/ModelsSection.tsx";
 import { NodesSection } from "./nodes/NodesSection.tsx";
 import { OverviewSection } from "./overview/OverviewSection.tsx";
 import { PluginsSection } from "./plugins/PluginsSection.tsx";
@@ -53,7 +53,7 @@ function SectionBody({ section }: { section: string | null }) {
     return <BotsSection />;
   }
   if (section === "models") {
-    return <ModelsSection />;
+    return <ModelConfigPanel />;
   }
   if (section === "usage") {
     return <UsageSection />;

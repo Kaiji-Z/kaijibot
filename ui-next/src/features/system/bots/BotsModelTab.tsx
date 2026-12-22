@@ -10,12 +10,19 @@ import {
   type AgentConfigContext,
   type ModelCatalogEntry,
 } from "../../../rpc/system-data.ts";
+import {
+  contextSuffix,
+  modelRefOf,
+  modelsOfProvider,
+  providerIdsOf,
+} from "../../model-config/model-fields.ts";
 
 // The bot model tab (T5.2, the old Overview panel's model selector): provider select + model
-// select (models.list, configured providers first, context window / reasoning suffixes),
-// fallback chips, and a save that writes agents.list entry.model {primary, fallbacks} through
-// the read-modify-write config patch (the old UI saved the whole config form; the array shape
-// forbids a small merge patch — evidence R24 #5–#7).
+// select (models.list, configured providers first, context window / reasoning suffixes — the
+// shared option syntax from features/model-config/model-fields), fallback chips, and a save
+// that writes agents.list entry.model {primary, fallbacks} through the read-modify-write
+// config patch (the old UI saved the whole config form; the array shape forbids a small
+// merge patch — evidence R24 #5–#7).
 
 type Draft = { primary: string | null; fallbacks: string[] };
 
@@ -33,17 +40,6 @@ function draftOf(model: unknown): Draft {
     };
   }
   return { primary: null, fallbacks: [] };
-}
-
-function contextSuffix(model: ModelCatalogEntry): string {
-  const hints: string[] = [];
-  if (typeof model.contextWindow === "number" && model.contextWindow > 0) {
-    hints.push(`${Math.round(model.contextWindow / 1000)}k`);
-  }
-  if (model.reasoning) {
-    hints.push("reasoning");
-  }
-  return hints.length > 0 ? ` — ${hints.join(", ")}` : "";
 }
 
 export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: () => void }) {
@@ -102,15 +98,8 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
     };
   }, [connected, request, agentId]);
 
-  const byProvider = new Map<string, ModelCatalogEntry[]>();
-  for (const model of models) {
-    const key = model.provider ?? "";
-    const bucket = byProvider.get(key) ?? [];
-    bucket.push(model);
-    byProvider.set(key, bucket);
-  }
-  const providerNames = [...byProvider.keys()].toSorted((a, b) => a.localeCompare(b));
-  const providerModels = byProvider.get(provider) ?? [];
+  const providerNames = providerIdsOf(models);
+  const providerModels = modelsOfProvider(models, provider);
   const defaultsPrimary = draftOf(context?.defaults?.model).primary;
 
   const save = async () => {
@@ -165,7 +154,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
             {providerNames.map((name) => (
               <option key={name} value={name}>
                 {name}
-                {providers.includes(name) ? " ✓" : ""} ({byProvider.get(name)?.length ?? 0})
+                {providers.includes(name) ? " ✓" : ""} ({modelsOfProvider(models, name).length})
               </option>
             ))}
           </select>
@@ -186,7 +175,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
                 : t("bots.modelNone")}
             </option>
             {providerModels.map((model) => {
-              const value = model.provider ? `${model.provider}/${model.id}` : model.id;
+              const value = modelRefOf(model);
               return (
                 <option key={value} value={value}>
                   {model.name || model.id}
@@ -212,12 +201,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
                 setDirty(true);
               }}
             >
-              {[
-                chip,
-                ...providerModels.map((model) =>
-                  model.provider ? `${model.provider}/${model.id}` : model.id,
-                ),
-              ]
+              {[chip, ...providerModels.map((model) => modelRefOf(model))]
                 .filter((value, position) => position === 0 || value !== chip)
                 .map((value) => (
                   <option key={value} value={value}>
@@ -248,11 +232,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
           data-testid="bots-fallback-add"
           onClick={() => {
             const first = providerModels[0];
-            const value = first
-              ? first.provider
-                ? `${first.provider}/${first.id}`
-                : first.id
-              : "";
+            const value = first ? modelRefOf(first) : "";
             if (value) {
               setDraft({ ...draft, fallbacks: [...draft.fallbacks, value] });
               setDirty(true);

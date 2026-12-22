@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
-import { useI18n } from "../../../i18n/index.ts";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { useI18n } from "../../i18n/index.ts";
 import {
   fetchConfiguredProviders,
   fetchModelsCatalog,
   type ModelCatalogEntry,
-} from "../../../rpc/system-data.ts";
+} from "../../rpc/system-data.ts";
 
-// 系统 › 模型 (T5.2): the model catalog the old UI only surfaced inside the agents overview
-// selector — now its own section. Grouped by provider with the name, id, context window and a
-// reasoning mark; configured providers carry a ✓. The toggle switches between the configured
-// catalog and the full catalog (models.list {fullCatalog}).
+// The catalog card (T5.2, the old ModelsSection body): every model the gateway knows,
+// grouped by provider, configured ones marked ✓. The toggle re-requests models.list with
+// fullCatalog: true. It sits under the provider manager — configuration happens above,
+// this is the read-only inventory.
 
-export function ModelsSection() {
+export function CatalogCard() {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
@@ -70,8 +70,9 @@ export function ModelsSection() {
   const providers = [...byProvider.keys()].toSorted((a, b) => a.localeCompare(b));
 
   return (
-    <div className="models-section" data-testid="system-models">
+    <div className="ops-card" data-testid="models-catalog-card">
       <div className="models-section__toolbar">
+        <p className="ops-card__title">{t("models.catalogTitle")}</p>
         <label className="models-section__toggle">
           <input
             type="checkbox"
@@ -96,7 +97,7 @@ export function ModelsSection() {
         <div
           key={provider || "?"}
           className="models-section__provider"
-          data-testid={`models-provider-${provider}`}
+          data-testid={`models-catalog-provider-${provider}`}
         >
           <span className="models-section__provider-name">
             {provider || "—"}
@@ -107,7 +108,7 @@ export function ModelsSection() {
               <div
                 key={`${provider}/${model.id}`}
                 className="models-section__row"
-                data-testid="models-row"
+                data-testid="models-catalog-row"
               >
                 <span className="models-section__name">{model.name || model.id}</span>
                 <span className="models-section__id mono">{model.id}</span>

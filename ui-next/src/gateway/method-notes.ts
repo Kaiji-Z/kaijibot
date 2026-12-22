@@ -374,6 +374,16 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     zh: "已配置凭据的提供商（模型选择器据此标出哪些可用）。",
     exampleParams: "{}",
   },
+  "auth.listProviderAuthOptions": {
+    en: "Every provider the gateway can serve (runtime plugins + manifest entries) with its auth options — the model page's provider list.",
+    zh: "网关能服务的全部提供商（运行时插件 + 清单条目）及其认证方式——模型页的 provider 列表。",
+    exampleParams: "{}",
+  },
+  "auth.storeApiKey": {
+    en: "Saves a provider API key into the auth-profile store and seeds the provider's manifest models (系统 › 模型).",
+    zh: "把 provider 的 API key 存进凭据存储，并把该 provider 清单里的模型写入配置（系统 › 模型）。",
+    exampleParams: '{"provider":"zai","apiKey":"…"}',
+  },
   "node.pair.request": {
     en: "A node requests pairing (nodes answer it; the UI sees the pending entry).",
     zh: "节点发起配对请求（由节点侧调用；UI 看到待处理条目）。",

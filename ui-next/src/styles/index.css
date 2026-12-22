@@ -1975,12 +1975,13 @@ kbd {
   min-height: 0;
 }
 
+/* The conversation spans the middle column fully (operator 2026-12-22: no reading cap) —
+   every .page-bot__* strip below drops the old --reading-width cap with it. */
 .page-bot__header {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  max-width: var(--reading-width);
   margin: 0 auto;
   padding: 12px 16px 4px;
 }
@@ -2045,7 +2046,6 @@ kbd {
 .page-bot__banner {
   align-self: center;
   width: calc(100% - 32px);
-  max-width: var(--reading-width);
   margin: 0 0 8px;
   padding: 6px 12px;
   border-radius: 999px;
@@ -2079,7 +2079,6 @@ kbd {
   flex-direction: column;
   gap: 20px;
   width: 100%;
-  max-width: var(--reading-width);
   margin: 0 auto;
   padding: 4px 0 16px;
 }
@@ -2427,7 +2426,6 @@ kbd {
   align-self: center;
   gap: 10px;
   width: calc(100% - 32px);
-  max-width: var(--reading-width);
   margin: 4px 0 0;
   padding: 5px 6px 5px 14px;
   border-radius: 999px;
@@ -2914,7 +2912,6 @@ kbd {
 .composer {
   position: relative;
   width: 100%;
-  max-width: var(--reading-width);
   margin: 0 auto;
   padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px));
 }
@@ -4145,7 +4142,6 @@ kbd {
 .page-bot__question {
   align-self: center;
   width: calc(100% - 32px);
-  max-width: var(--reading-width);
   margin: 0 0 8px;
 }
 
@@ -4158,7 +4154,6 @@ kbd {
   align-self: center;
   gap: 6px;
   width: calc(100% - 32px);
-  max-width: var(--reading-width);
   margin: 0 0 8px;
 }
 
@@ -5704,6 +5699,191 @@ button.activity-row {
 .models-section__meta {
   font-size: var(--text-caption);
   color: var(--ink-faint);
+}
+
+/* ── 模型配置 (系统 › 模型): the provider manager — a searchable list beside a detail
+   pane, the same two-pane reading the LookatStudy model manager set. The dot states are
+   the row's whole status: active (the default model's provider), keyed, unset. ── */
+.models-mgr {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.models-mgr__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+}
+
+.models-mgr__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-faint);
+}
+
+.models-mgr__search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.models-mgr__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.models-mgr__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+
+.models-mgr__row:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.models-mgr__row.is-selected {
+  background: var(--accent-subtle);
+  color: var(--ink-strong);
+}
+
+.models-mgr__row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.models-mgr__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.models-mgr__dot.is-keyed {
+  background: var(--ink-muted);
+}
+
+.models-mgr__dot.is-active {
+  background: var(--accent-text);
+}
+
+.models-mgr__check {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.models-mgr__group {
+  margin: 6px 0 2px;
+  padding: 0 8px;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.models-mgr__detail {
+  min-width: 0;
+}
+
+.models-mgr__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.models-mgr__pane-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.models-mgr__pane-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.models-mgr__key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.models-mgr__key-row input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.models-mgr__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-caption);
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.models-mgr__url {
+  font-size: var(--text-caption);
+  color: var(--ink-muted);
+  word-break: break-all;
+}
+
+.models-mgr__default {
+  font-size: var(--text-body);
+}
+
+.models-mgr__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.models-mgr__form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 959px) {
+  .models-mgr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .models-mgr__list {
+    border-right: none;
+    padding-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px;
+  }
 }
 .usage-section__toolbar {
   display: flex;
