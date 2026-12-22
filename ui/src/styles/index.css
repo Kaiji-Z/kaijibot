@@ -206,13 +206,27 @@ kbd {
   height: 20px;
 }
 
-/* The tab's title at the left of the header (medium and wide). */
+/* The tab's title at the left of the header (medium and wide). It is the page's one h1, so the
+   heading's own margin comes off. */
 .app-topbar__title {
-  margin-right: auto;
+  margin: 0 auto 0 0;
   color: var(--ink-strong);
   font-size: var(--text-lead);
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+
+/* Said to screen readers only (a page heading a layout does not show). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* A way back to the conversation list: a conversation opens as a page of its own on the phone

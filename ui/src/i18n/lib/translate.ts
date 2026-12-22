@@ -61,6 +61,7 @@ class I18nManager {
     const initialLocale = this.resolveInitialLocale();
     if (initialLocale === DEFAULT_LOCALE) {
       this.locale = DEFAULT_LOCALE;
+      this.declareDocumentLocale(this.locale);
       return;
     }
     // Use the normal locale setter so startup locale loading follows the same
@@ -70,6 +71,16 @@ class I18nManager {
 
   public getLocale(): Locale {
     return this.locale;
+  }
+
+  /**
+   * The document says which language it is in: a screen reader picks its voice from `lang`, and
+   * the page is Chinese half the time (it used to stay `en` from index.html whatever the locale).
+   */
+  private declareDocumentLocale(locale: Locale) {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+    }
   }
 
   public async setLocale(locale: Locale) {
@@ -93,6 +104,7 @@ class I18nManager {
 
     this.locale = locale;
     this.persistLocale(locale);
+    this.declareDocumentLocale(locale);
     this.notify();
   }
 

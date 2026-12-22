@@ -113,6 +113,30 @@ describe("AppShell", () => {
     expect(screen.queryByTestId("topbar-settings")).toBeNull();
   });
 
+  it("the page has one top heading and the window is named after the tab, on every layout", () => {
+    // Accessibility scan 2026-12-23: no page had an h1 (only the placeholder did), and the
+    // window was always 「KaijiBot」.
+    boot("medium");
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Chats",
+    ]);
+    expect(document.title).toBe("Chats · KaijiBot");
+    fireEvent.click(screen.getByRole("link", { name: "Activity" }));
+    expect(document.title).toBe("Activity · KaijiBot");
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Activity",
+    ]);
+
+    cleanup();
+    window.history.replaceState(null, "", "/inbox");
+    boot("phone");
+    // The phone's top bar shows no tab title; the heading is there for screen readers only.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toBe("Needs you");
+    expect(heading.className).toContain("visually-hidden");
+    expect(document.title).toBe("Needs you · KaijiBot");
+  });
+
   it("the phone's top-bar settings button navigates to settings", () => {
     boot("phone");
     fireEvent.click(screen.getByTestId("topbar-settings"));

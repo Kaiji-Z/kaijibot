@@ -227,6 +227,10 @@ export function AppShell({ children }: AppShellProps) {
       setDrawer(true);
     }
   }, [columnar, sheeted, railOpen, tab, setSheet]);
+  // The window's name says where the user is (tab lists, history, screen readers).
+  useEffect(() => {
+    document.title = `${t(`nav.${tab}`)} · ${t("shell.brand")}`;
+  }, [tab, t]);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
   const scrollLocked = opensAsPage(route.route, route.params);
   const shellInfo = useMemo(
@@ -284,23 +288,28 @@ export function AppShell({ children }: AppShellProps) {
           <header className="app-topbar">
             {compact || rail ? (
               // A bot's conversation and the room list open as pages of their own here; a room
-              // page brings its own way back (to the room list).
-              route.route === "bot" || (route.route === "room" && route.params.id === undefined) ? (
-                <button
-                  type="button"
-                  className="app-topbar__back"
-                  aria-label={t("shell.back")}
-                  data-testid="topbar-back"
-                  onClick={() => appRouter.navigate("")}
-                >
-                  <ArrowLeft className="app-topbar__back-icon" aria-hidden />
-                  <span>{t("nav.home")}</span>
-                </button>
-              ) : compact ? (
-                <span className="app-topbar__brand">{t("shell.brand")}</span>
-              ) : null
+              // page brings its own way back (to the room list). The phone and the narrow layout
+              // show no tab title, so the page's heading is said for screen readers only.
+              <>
+                <h1 className="visually-hidden">{t(`nav.${tab}`)}</h1>
+                {route.route === "bot" ||
+                (route.route === "room" && route.params.id === undefined) ? (
+                  <button
+                    type="button"
+                    className="app-topbar__back"
+                    aria-label={t("shell.back")}
+                    data-testid="topbar-back"
+                    onClick={() => appRouter.navigate("")}
+                  >
+                    <ArrowLeft className="app-topbar__back-icon" aria-hidden />
+                    <span>{t("nav.home")}</span>
+                  </button>
+                ) : compact ? (
+                  <span className="app-topbar__brand">{t("shell.brand")}</span>
+                ) : null}
+              </>
             ) : (
-              <span className="app-topbar__title">{t(`nav.${tab}`)}</span>
+              <h1 className="app-topbar__title">{t(`nav.${tab}`)}</h1>
             )}
             <ConnectionStatusBadge />
             {/* The details' switch: the wide layout's column (open or closed as remembered), the

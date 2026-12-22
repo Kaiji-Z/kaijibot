@@ -58,6 +58,16 @@ describe("i18n", () => {
     expect(t("non.existent.key")).toBe("non.existent.key");
   });
 
+  it("the document says which language it is in", async () => {
+    // A screen reader picks its voice from `lang`; it used to stay `en` from index.html whatever
+    // the locale (accessibility scan 2026-12-23).
+    expect(document.documentElement.lang).toBe("en");
+    await i18n.setLocale("zh-CN");
+    expect(document.documentElement.lang).toBe("zh-CN");
+    await i18n.setLocale("en");
+    expect(document.documentElement.lang).toBe("en");
+  });
+
   it("keeps every locale on exactly the keys of English", () => {
     const englishKeys = flatten(en);
     expect(englishKeys.length).toBeGreaterThan(20);
