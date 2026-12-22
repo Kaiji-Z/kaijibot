@@ -93,6 +93,13 @@ describe("defaultModelOf / nextDefaultModelValue", () => {
     // Clearing: explicit null (a merge patch deletes), and undefined when nothing is saved.
     expect(nextDefaultModelValue({ primary: "a/b", fallbacks: [] }, null)).toBeNull();
     expect(nextDefaultModelValue({ primary: null, fallbacks: [] }, null)).toBeUndefined();
+    // Clearing the primary of a default that has fallbacks keeps the list: 「Not set」 never
+    // touched it, and the whole key used to go (review 2026-12-23).
+    expect(nextDefaultModelValue({ primary: "a/b", fallbacks: ["c/d"] }, null)).toEqual({
+      primary: null,
+      fallbacks: ["c/d"],
+    });
+    expect(nextDefaultModelValue({ primary: null, fallbacks: ["c/d"] }, null)).toBeUndefined();
   });
 });
 
@@ -179,6 +186,61 @@ describe("saveCustomProvider", () => {
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       },
     ]);
+  });
+
+  it("keeps every field of a saved model that the form does not show", async () => {
+    // The save rebuilt each model from the four fields the form has, so a hand-set maxTokens,
+    // cost, input kinds, contextTokens or headers went back to defaults (review 2026-12-23).
+    const calls: Call[] = [];
+    let config: typeof CONFIG = structuredClone(CONFIG);
+    config.models.providers["my-relay"] = {
+      ...config.models.providers["my-relay"],
+      models: [
+        {
+          id: "relay-mini",
+          name: "Relay Mini",
+          reasoning: true,
+          contextWindow: 32000,
+          input: ["text", "image"],
+          maxTokens: 200_000,
+          cost: { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 },
+          contextTokens: 220_000,
+          headers: { "x-repo": "on" },
+        },
+      ],
+    };
+    const request = fakeRequest(calls, (method, params) => {
+      if (method === "config.get") {
+        return { resolved: structuredClone(config), hash: "h3" };
+      }
+      if (method === "config.patch") {
+        config = mergePatch(
+          config,
+          JSON.parse((params as { raw?: string }).raw ?? ""),
+        ) as typeof config;
+        return { ok: true };
+      }
+      throw new Error(`unexpected ${method}`);
+    });
+    await saveCustomProvider(request, "my-relay", {
+      baseUrl: "https://relay.example/v1",
+      api: "openai-completions",
+      models: [{ id: "relay-mini", name: "Relay Mini", reasoning: true, contextWindow: 32000 }],
+    });
+    const entry = config.models.providers["my-relay"] as {
+      models: Array<Record<string, unknown>>;
+    };
+    expect(entry.models[0]).toEqual({
+      id: "relay-mini",
+      name: "Relay Mini",
+      reasoning: true,
+      contextWindow: 32000,
+      input: ["text", "image"],
+      maxTokens: 200_000,
+      cost: { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 },
+      contextTokens: 220_000,
+      headers: { "x-repo": "on" },
+    });
   });
 
   it("keeps a redacted apiKey the snapshot carries unless the form sets or clears it", async () => {

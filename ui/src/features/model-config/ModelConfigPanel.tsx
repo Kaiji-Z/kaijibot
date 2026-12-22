@@ -572,7 +572,10 @@ function CustomDetail({
 
       <label className="cfg-field">
         <span className="cfg-field__label">{t("models.model")}</span>
-        {entry.models.length > 1 ? (
+        {/* The select is the one way to make a model the default. Shown for a single model too:
+            a provider is created with exactly one, and it could never be activated from here
+            without a dummy second model (review 2026-12-23). */}
+        {entry.models.length > 0 ? (
           <select
             value={activeInModels ? (defaults.primary ?? "") : ""}
             data-testid="models-custom-model-select"

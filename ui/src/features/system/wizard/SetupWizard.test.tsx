@@ -197,4 +197,30 @@ describe("SetupWizard", () => {
       value: "sk-test",
     });
   });
+
+  it("a step that says 「blank to generate」 takes the empty answer, and is masked by its words", async () => {
+    // The gateway's own token prompt, word for word: an empty answer means 「make one up», and
+    // its prompter never sets `sensitive`. The submit used to wait for words — that path could
+    // not be reached from the wizard — and the box showed what was typed (review 2026-12-23).
+    const tokenStep = {
+      id: "t2",
+      type: "text" as const,
+      message: "Gateway token (blank to generate)",
+      placeholder: "Needed for multi-machine or non-loopback access",
+    };
+    rig = await SystemRig.start(scriptedFlow([tokenStep]).responders);
+    render(<SetupWizard open onClose={() => {}} />);
+    await rig.settle();
+    fireEvent.click(screen.getByTestId("wizard-begin"));
+    await waitAnswered(() => {
+      expect(screen.getByTestId("wizard-text-input")).toBeDefined();
+    });
+    expect((screen.getByTestId("wizard-text-input") as HTMLInputElement).type).toBe("password");
+    expect((screen.getByTestId("wizard-text-ok") as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByTestId("wizard-text-ok"));
+    await waitAnswered(() => {
+      expect(screen.getByTestId("wizard-done")).toBeDefined();
+    });
+    expect(rig.frames("wizard.next").at(-1)?.params?.answer).toEqual({ stepId: "t2", value: "" });
+  });
 });

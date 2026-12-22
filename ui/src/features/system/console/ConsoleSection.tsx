@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { appRouter, useRoute } from "../../../app/router.ts";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { isDangerousMethod, METHOD_NOTES } from "../../../gateway/method-notes.ts";
-import { useI18n } from "../../../i18n/index.ts";
+import { useI18n, type I18n } from "../../../i18n/index.ts";
 
 // 系统 › 控制台 (§9.13, T5.7): every gateway method has a home here. The list comes from
 // hello's features.methods (new gateway methods appear automatically), grouped by prefix with
@@ -40,12 +40,53 @@ function redactConsoleResult(method: string, res: unknown): unknown {
   };
 }
 
-function resultTextOf(method: string, res: unknown): string {
+function resultTextOf(method: string, res: unknown, t: I18n["t"]): string {
   const text = JSON.stringify(redactConsoleResult(method, res), null, 2);
   if (text.length <= MAX_RESULT_CHARS) {
     return text;
   }
-  return `${text.slice(0, MAX_RESULT_CHARS)}\n…（已截断，共 ${text.length} 字符）`;
+  return `${text.slice(0, MAX_RESULT_CHARS)}\n${t("console.truncated", { n: String(text.length) })}`;
+}
+
+const MASK = "＊＊＊＊＊＊";
+/** The names a key-bearing field goes by, as a JSON key… */
+const SECRET_KEY_RE = /key|token|secret|password|authorization/i;
+/** …and as an assignment inside a text (`apiKey: "…"`, `'token': '…'`, also the JSON5 a
+ *  config.patch carries as its `raw`). */
+const KEY_ASSIGNMENT_RE =
+  /((?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]\s*)(["'])[^"']*\2/gi;
+
+function maskText(text: string): string {
+  return text.replace(KEY_ASSIGNMENT_RE, `$1$2${MASK}$2`);
+}
+
+function maskValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return maskText(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(maskValue);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, inner]) => [
+        key,
+        SECRET_KEY_RE.test(key) && typeof inner === "string" ? MASK : maskValue(inner),
+      ]),
+    );
+  }
+  return value;
+}
+
+/** The parameter text as the history line may show it: every key-bearing value masked, wherever
+ *  it sits. The history used to keep the text verbatim, and calling `auth.storeApiKey` with a
+ *  real key — or patching a config carrying one — put the key on screen (review 2026-12-23). */
+export function maskParams(text: string): string {
+  try {
+    return JSON.stringify(maskValue(JSON.parse(text)));
+  } catch {
+    return maskText(text);
+  }
 }
 
 function groupKey(method: string): string {
@@ -67,6 +108,8 @@ export function ConsoleSection() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<CallRecord[]>([]);
+  /** The call whose answer may still land: picking another method moves it on. */
+  const callTokenRef = useRef(0);
 
   // A section's details column opens the console with a method's name in the address
   // (`/system?section=console&method=<name>`). It is picked once — when the gateway's list has
@@ -109,6 +152,9 @@ export function ConsoleSection() {
   const dangerous = selected !== null && isDangerousMethod(selected);
 
   const pick = (method: string) => {
+    // Another method picked: whatever is still in flight for the old one is dropped when it
+    // lands — it used to render under the new selection's title (review 2026-12-23).
+    callTokenRef.current += 1;
     setSelected(method);
     setResult(null);
     setError(null);
@@ -130,27 +176,31 @@ export function ConsoleSection() {
         return;
       }
     }
+    const method = selected;
+    const sent = params.trim();
+    const token = ++callTokenRef.current;
     setBusy(true);
     setError(null);
-    request(selected, parsed)
+    request(method, parsed)
       .then((res) => {
-        setResult(resultTextOf(selected, res));
+        if (callTokenRef.current !== token) {
+          return;
+        }
+        setResult(resultTextOf(method, res, t));
         setHistory((prev) =>
-          [{ method: selected, params: params.trim(), at: Date.now() }, ...prev].slice(
-            0,
-            MAX_HISTORY,
-          ),
+          [{ method, params: maskParams(sent), at: Date.now() }, ...prev].slice(0, MAX_HISTORY),
         );
       })
       .catch((cause: unknown) => {
+        if (callTokenRef.current !== token) {
+          return;
+        }
         setError(String(cause).replace(/^Error:\s*/, ""));
         setHistory((prev) =>
-          [{ method: selected, params: params.trim(), at: Date.now() }, ...prev].slice(
-            0,
-            MAX_HISTORY,
-          ),
+          [{ method, params: maskParams(sent), at: Date.now() }, ...prev].slice(0, MAX_HISTORY),
         );
       })
+      // Unconditional: a call dropped because another method was picked still ends the wait.
       .finally(() => setBusy(false));
   };
 

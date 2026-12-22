@@ -167,15 +167,23 @@ async function patchConfigMutate(
 
 /** The default model: the bare string shorthand when there are no fallbacks (the shape the
  *  config carries today), the object when fallbacks must survive the change. `undefined`
- *  means "leave the saved value alone" (nothing is set and the ask was to clear). */
+ *  means "leave the saved value alone" (nothing is set and the ask was to clear); `null`
+ *  deletes the whole key; an object with `primary: null` deletes the primary and keeps the
+ *  fallbacks. */
 export function nextDefaultModelValue(
   current: DefaultModelView,
   primary: string | null,
-): string | { primary?: string; fallbacks?: string[] } | null | undefined {
+): string | { primary?: string | null; fallbacks?: string[] } | null | undefined {
   const fallbacks = current.fallbacks.filter((entry) => entry && entry !== primary);
   if (!primary) {
-    // Inherit: an explicit null deletes the saved model (an absent key never does).
-    return current.primary != null ? null : undefined;
+    // Inherit: an explicit null deletes the saved model (an absent key never does). With
+    // fallbacks saved beside the primary, only the primary goes — the list is the user's own
+    // datum, and picking 「Not set」 never touched it; it used to go with the whole key
+    // (review 2026-12-23).
+    if (current.primary == null) {
+      return undefined;
+    }
+    return fallbacks.length > 0 ? { primary: null, fallbacks } : null;
   }
   return fallbacks.length > 0 ? { primary, fallbacks } : primary;
 }
@@ -219,6 +227,16 @@ export function saveCustomProvider(
     const models = asRecord(raw.models) ?? {};
     const providers = asRecord(models.providers) ?? {};
     const previous = asRecord(providers[id]) ?? {};
+    // A model that is already saved keeps every field the form does not own (contextTokens,
+    // per-model headers, compat, a hand-set maxTokens or cost): rebuilt from the four fields the
+    // form shows, a save reset each of them to a default (review 2026-12-23).
+    const savedModels = new Map<string, Record<string, unknown>>();
+    for (const item of Array.isArray(previous.models) ? previous.models : []) {
+      const record = asRecord(item);
+      if (record && typeof record.id === "string") {
+        savedModels.set(record.id, record);
+      }
+    }
     // Fields the form does not own (auth, headers, request, …) are left out of the patch —
     // a merge patch keeps omitted fields, so a hand-set auth header survives a form edit.
     const apiKey =
@@ -232,19 +250,39 @@ export function saveCustomProvider(
         : apiKey === null || apiKey === ""
           ? { apiKey: null }
           : { apiKey }),
-      models: entry.models.map((model) => ({
-        id: model.id,
-        name: model.name || model.id,
-        reasoning: model.reasoning,
-        input: ["text"],
-        contextWindow: model.contextWindow > 0 ? model.contextWindow : 128000,
-        maxTokens: 8192,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      })),
+      models: entry.models.map((model) => {
+        const saved = savedModels.get(model.id);
+        const kept = saved
+          ? Object.fromEntries(Object.entries(saved).filter(([key]) => !FORM_MODEL_FIELDS.has(key)))
+          : {};
+        return {
+          // What a model with nothing else saved gets (as every form-made model always did).
+          ...NEW_MODEL_FIELDS,
+          ...kept,
+          id: model.id,
+          name: model.name || model.id,
+          reasoning: model.reasoning,
+          contextWindow: model.contextWindow > 0 ? model.contextWindow : 128000,
+        };
+      }),
     };
     raw.models = { ...models, providers };
   });
 }
+
+/** The fields of a model the form shows and writes; every other saved field is kept as is. */
+const FORM_MODEL_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "name",
+  "reasoning",
+  "contextWindow",
+]);
+
+const NEW_MODEL_FIELDS = {
+  input: ["text"],
+  maxTokens: 8192,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+};
 
 /** Deletes a custom provider. A merge patch only deletes through an explicit null — an
  *  emptied providers map would merge into a no-op — so this is a minimal patch carrying

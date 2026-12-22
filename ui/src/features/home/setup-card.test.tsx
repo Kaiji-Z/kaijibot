@@ -41,6 +41,20 @@ describe("modelConfiguredOf", () => {
     ).toBe(true);
   });
 
+  it("is true for the bare string too — the shape the model page writes without fallbacks", () => {
+    // The card used to know the object only, and stayed on the home page for good after a
+    // default was picked on 系统 › 模型 (review 2026-12-23).
+    expect(
+      modelConfiguredOf(snapshot({ agents: { defaults: { model: "zai/glm-5.3-flash" } } })),
+    ).toBe(true);
+    expect(
+      modelConfiguredOf(
+        snapshot({ agents: { defaults: {}, list: [{ id: "main", model: "a/b" }] } }),
+      ),
+    ).toBe(true);
+    expect(modelConfiguredOf(snapshot({ agents: { defaults: { model: "  " } } }))).toBe(false);
+  });
+
   it("is false on a fresh install with no model anywhere", () => {
     expect(
       modelConfiguredOf(

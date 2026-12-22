@@ -49,6 +49,18 @@ function looksSensitive(step: WizardStep): boolean {
   );
 }
 
+/** A text step whose words say an empty answer means something — the gateway's token prompt
+ *  reads 「blank to generate」, and it makes one up. Its submit takes the empty box; every other
+ *  step waits for words. */
+const BLANK_ANSWER_RE = /\bblank\b|留空/i;
+
+function blankAllowed(step: WizardStep): boolean {
+  return (
+    step.type === "text" &&
+    BLANK_ANSWER_RE.test(`${step.title ?? ""} ${step.message ?? ""} ${step.placeholder ?? ""}`)
+  );
+}
+
 function sanitizeJournal(value: unknown): JournalEntry[] {
   if (!Array.isArray(value)) {
     return [];
@@ -218,7 +230,7 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
       setJournal([]);
       setPhase({ kind: "idle" });
     })();
-  }, [open, request, t]);
+  }, [open, request]);
 
   const answer = async (value: unknown): Promise<void> => {
     const step = phase.kind === "step" ? phase.step : null;
@@ -418,9 +430,14 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
             ) : null}
             {step.type === "text" ? (
               <div className="wizard-text">
+                {/* The gateway's text prompts never say a value is sensitive; `looksSensitive`
+                    names the ones that are, so the box masks them too. And a step whose words
+                    say an empty answer means something — 「blank to generate」 — takes the empty
+                    submit; it used to wait for words, and that path could not be reached from
+                    here (review 2026-12-23). */}
                 <input
                   className="wizard-text__input"
-                  type={step.sensitive ? "password" : "text"}
+                  type={looksSensitive(step) ? "password" : "text"}
                   value={textValue}
                   placeholder={step.placeholder ?? ""}
                   data-testid="wizard-text-input"
@@ -429,7 +446,7 @@ export function SetupWizard({ open, onClose }: { open: boolean; onClose: () => v
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={!textValue.trim()}
+                  disabled={!textValue.trim() && !blankAllowed(step)}
                   data-testid="wizard-text-ok"
                   onClick={() => void answer(textValue)}
                 >

@@ -383,6 +383,10 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Saves a provider API key into the auth-profile store and seeds the provider's manifest models (系统 › 模型).",
     zh: "把 provider 的 API key 存进凭据存储，并把该 provider 清单里的模型写入配置（系统 › 模型）。",
     exampleParams: '{"provider":"zai","apiKey":"…"}',
+    // One click on the example replaces the real credential of that provider with 「…」: it
+    // passes the gateway's check (any non-empty string), so the call asks first (review
+    // 2026-12-23).
+    danger: true,
   },
   "node.pair.request": {
     en: "A node requests pairing (nodes answer it; the UI sees the pending entry).",

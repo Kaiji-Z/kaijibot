@@ -14,21 +14,26 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
+/** Whether a model is set, in either shape the config carries: the object with `primary`, or
+ *  the bare string — what the model page writes when there are no fallbacks
+ *  (src/config/model-input.ts takes both). The card used to know the object only, so it stayed
+ *  on the home page for good after a default was picked on 系统 › 模型 (review 2026-12-23). */
+function modelIsSet(model: unknown): boolean {
+  if (typeof model === "string") {
+    return model.trim().length > 0;
+  }
+  const primary = asRecord(model).primary;
+  return typeof primary === "string" && primary.trim().length > 0;
+}
+
 export function modelConfiguredOf(snapshot: ConfigSnapshot): boolean {
   const agents = asRecord(snapshot.resolved?.agents);
   const defaults = asRecord(agents.defaults);
-  const model = asRecord(defaults.model);
-  if (typeof model.primary === "string" && model.primary.trim()) {
+  if (modelIsSet(defaults.model)) {
     return true;
   }
   const list = Array.isArray(agents.list) ? agents.list : [];
-  for (const entry of list) {
-    const entryModel = asRecord(asRecord(entry).model);
-    if (typeof entryModel.primary === "string" && entryModel.primary.trim()) {
-      return true;
-    }
-  }
-  return false;
+  return list.some((entry) => modelIsSet(asRecord(entry).model));
 }
 
 export async function fetchModelConfigured(request: GatewayRequest): Promise<boolean> {
