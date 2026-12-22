@@ -1656,26 +1656,16 @@ kbd {
   white-space: nowrap;
 }
 
-.bot-card__coordinator,
 .bot-card__default {
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: var(--text-caption);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.bot-card__coordinator {
-  background: color-mix(in oklab, var(--accent) 14%, transparent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.bot-card__default {
   background: var(--ink-wash);
   color: var(--ink-muted);
+  font-size: var(--text-caption);
   font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .bot-card__badge {
@@ -2369,8 +2359,7 @@ kbd {
   height: 13px;
 }
 
-.bubble__speak,
-.bubble__menu-toggle {
+.bubble__speak {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2387,8 +2376,7 @@ kbd {
     color var(--dur-fast) var(--motion-quart);
 }
 
-.bubble__speak:hover,
-.bubble__menu-toggle:hover {
+.bubble__speak:hover {
   background: var(--ink-wash);
   color: var(--ink-strong);
 }
@@ -2404,7 +2392,6 @@ kbd {
 }
 
 .bubble__speak:focus-visible,
-.bubble__menu-toggle:focus-visible,
 .composer__input:focus-visible,
 .composer__tool:focus-visible,
 .composer__chip:focus-visible,
@@ -4145,54 +4132,9 @@ kbd {
   margin: 0 0 8px;
 }
 
-/* Handoff (§7.4): the sender's record strip above the timeline, the receiver's card in the
-   timeline, the composer's armed @ chip, and the per-bubble menu. */
+/* The receiver's card for a 【转交】 brief already in a transcript (handoffs were retired
+   2026-12-22): what arrived from the other bot, in an accent tint. */
 
-.page-bot__handoffs {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: center;
-  gap: 6px;
-  width: calc(100% - 32px);
-  margin: 0 0 8px;
-}
-
-.handoff-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ink-wash);
-  color: var(--ink);
-  font-size: var(--text-caption);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--motion-quart);
-}
-
-.handoff-card:hover {
-  background: color-mix(in oklab, var(--ink) 13%, transparent);
-}
-
-.handoff-card__status {
-  color: var(--ink-muted);
-  font-weight: 500;
-}
-
-/* What was handed over, truncated — several cards to the same bot must tell apart at a glance. */
-.handoff-card__note {
-  max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-muted);
-  font-weight: 400;
-}
-
-/* The receiver's card: what arrived from the other bot, in an accent tint. */
 .handoff-card--receiver {
   align-self: stretch;
   display: flex;
@@ -4212,7 +4154,8 @@ kbd {
   font-weight: 600;
 }
 
-.composer__handoff-chip {
+/* An @-mentioned member's chip in the room composer. */
+.composer__mention-chip {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
@@ -4225,7 +4168,7 @@ kbd {
   font-weight: 600;
 }
 
-.composer__handoff-chip button {
+.composer__mention-chip button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4239,52 +4182,14 @@ kbd {
   cursor: pointer;
 }
 
-.composer__handoff-chip button:hover {
+.composer__mention-chip button:hover {
   background: var(--ink-wash);
   color: var(--ink-strong);
 }
 
-.composer__handoff-chip button svg {
+.composer__mention-chip button svg {
   width: 14px;
   height: 14px;
-}
-
-.bubble__actions {
-  position: relative;
-  display: inline-flex;
-}
-
-/* The per-bubble menu opens under its button as a small popover. */
-.bubble__menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 180px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  box-shadow: var(--shadow-pop);
-  animation: pop-in var(--dur-base) var(--motion-expo);
-}
-
-.bubble__menu button {
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--text-label);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.bubble__menu button:hover {
-  background: var(--ink-wash);
-  color: var(--ink-strong);
 }
 
 /* Rooms (§5.7): the list, the room page (header / merged timeline / @-chip composer) and the
@@ -4762,18 +4667,6 @@ kbd {
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--text-label);
-}
-
-.settings-coordinator__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0;
-}
-
-.settings-coordinator__default {
-  color: var(--ink-faint);
-  font-size: var(--text-caption);
 }
 
 .spawn-refused-card {

@@ -55,7 +55,7 @@ const INITIAL_STATE: ConnectionState = {
   protocol: null,
   methods: [],
   events: [],
-  capabilities: { attention: false, coordination: false, handoff: false },
+  capabilities: { attention: false, coordination: false },
   lastError: null,
   lastErrorCode: null,
   reconnectAttempt: 0,

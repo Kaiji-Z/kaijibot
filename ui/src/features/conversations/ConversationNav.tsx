@@ -59,7 +59,6 @@ export function ConversationList({ route }: { route: Location }) {
         )
       : entries;
   const openCount = attention.filter((entry) => entry.status === "open").length;
-  const coordinatorId = coordination.coordinatorAgentId ?? bots.defaultBotId;
   const openBot = route.route === "bot" ? (route.params.id ?? "") : "";
   const openRoom = route.route === "room" ? (route.params.id ?? "") : "";
 
@@ -107,7 +106,6 @@ export function ConversationList({ route }: { route: Location }) {
               key={entry.bot.id}
               entry={entry}
               active={entry.bot.id === openBot}
-              isCoordinator={entry.bot.id === coordinatorId}
               request={connection.request}
             />
           ))}
@@ -186,12 +184,10 @@ export function NewRoomButton() {
 function BotRow({
   entry,
   active,
-  isCoordinator,
   request,
 }: {
   entry: BotEntry;
   active: boolean;
-  isCoordinator: boolean;
   request: GatewayRequest;
 }) {
   const { t } = useI18n();
@@ -245,11 +241,6 @@ function BotRow({
         <span className="conv-row__body">
           <span className="conv-row__name">
             <span className="conv-row__name-text">{bot.name}</span>
-            {isCoordinator ? (
-              <span className="conv-row__mark" data-testid="conv-coordinator-mark">
-                {t("home.coordinatorMark")}
-              </span>
-            ) : null}
             {bot.isDefault ? <span className="conv-row__mark">{t("home.defaultMark")}</span> : null}
           </span>
           <span className="conv-row__step" data-testid={`conv-step-${bot.id}`}>

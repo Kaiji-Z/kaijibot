@@ -10,7 +10,7 @@ import {
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
-import { draftOf, type ComposerDraft, type DraftTarget } from "../../../state/draftStore.ts";
+import { draftOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 import {
   buildApiAttachments,
@@ -26,7 +26,8 @@ import { VoiceRecorder } from "./recorder.ts";
 // send puts the text back in the box with an inline error — nothing is lost.
 //
 // Shape: a card that holds the text and the send button, with a small toolbar on its bottom
-// edge. The pickers (a bot after @, the slash commands) open as popovers above the card.
+// edge. The slash commands open as a popover above the card. Bots work together through rooms
+// only (operator decision 2026-12-22): there is no @ handoff here.
 
 export type ComposerMode = "send" | "steer" | "queue";
 
@@ -35,8 +36,6 @@ export type SendOutcome =
   | { kind: "new-topic" }
   | { kind: "reset" }
   | { kind: "failed"; error: string };
-
-export type HandoffTarget = { id: string; name: string };
 
 function isComposerMode(value: string | undefined): value is ComposerMode {
   return value === "send" || value === "steer" || value === "queue";
@@ -76,10 +75,8 @@ export function Composer({
   running,
   model,
   thinkingLevel,
-  handoffTargets,
   onSend,
   onSubmit,
-  onHandoff,
   onNewTopic,
 }: {
   sessionKey: string;
@@ -87,21 +84,15 @@ export function Composer({
   running: boolean;
   model?: string;
   thinkingLevel?: string;
-  /** The OTHER bots, for the @ mention picker (spec §7.4). Empty → the picker says so. */
-  handoffTargets?: HandoffTarget[];
   onSend: (text: string) => void;
   /** A message that starts a turn, heard as it leaves, as the gateway takes it, or as it fails.
    *  A listener gets the message on the timeline at once: the box empties when it leaves and
    *  takes the words back when the gateway does not take them. */
   onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void;
-  /** Fires instead of chat.send while a @ chip is armed (spec §7.4: 转交给). */
-  onHandoff?: (toAgentId: string, message: string) => void;
   onNewTopic: () => void;
 }) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
-  const targets = handoffTargets ?? [];
-  const handleHandoff = onHandoff ?? (() => {});
   // What is in hand belongs to THIS conversation (spec §14.4): the draft store keeps it by
   // session key, so another conversation opens with its own (or nothing), and coming back finds
   // it as it was. Every write names the key it belongs to — a send that finishes after the page
@@ -114,8 +105,6 @@ export function Composer({
   // What the box last picked with /model for THIS conversation wins over the bot's configured
   // model — the chip says what the next turn will actually run on.
   const currentModel = draft?.model ?? model ?? null;
-  /** The @-picked bot (§7.4); send becomes 转交给 <B>. */
-  const handoffTo = draft?.handoffTo ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -131,7 +120,6 @@ export function Composer({
   };
   const setMode = (value: ComposerMode) => setDraft(sessionKey, { mode: value });
   const setThink = (value: string) => setDraft(sessionKey, { think: value });
-  const setHandoffTo = (value: DraftTarget | null) => setDraft(sessionKey, { handoffTo: value });
   const recorderRef = useRef<VoiceRecorder | null>(null);
   /** The conversation a recording in progress belongs to; its words go back to that one's box. */
   const recorderKeyRef = useRef<string | null>(null);
@@ -160,25 +148,6 @@ export function Composer({
     input.style.height = "auto";
     input.style.height = `${input.scrollHeight}px`;
   }, [text]);
-
-  // The @ mention picker (§7.4): the trailing @token while typing chooses a bot.
-  const mentionQuery = useMemo(() => {
-    if (handoffTo) {
-      return null;
-    }
-    const match = /(?:^|\s)@([^@\s]*)$/.exec(text);
-    return match ? (match[1] ?? "") : null;
-  }, [text, handoffTo]);
-  const mentionMatches = useMemo(() => {
-    if (mentionQuery === null) {
-      return [];
-    }
-    const query = mentionQuery.toLowerCase();
-    return targets.filter(
-      (target) =>
-        target.id.toLowerCase().includes(query) || target.name.toLowerCase().includes(query),
-    );
-  }, [mentionQuery, handoffTargets]);
 
   const pickFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) {
@@ -356,17 +325,6 @@ export function Composer({
       announce("sent", sendId, known.runId ? runIdOf(answer, sendId) : null, known.steer);
     };
     try {
-      if (handoffTo) {
-        // The @ chip routes this as a handoff (§7.4) — not a chat.send. A handoff brief
-        // carries text only: attachments would be silently dropped (review finding).
-        if (attachments.length > 0) {
-          setError(t("composer.attachmentsSendOnly"));
-          return;
-        }
-        handleHandoff(handoffTo.id, raw);
-        setDraft(key, { handoffTo: null, text: "" });
-        return;
-      }
       if (raw.startsWith("/")) {
         const [name, ...restParts] = raw.slice(1).split(/\s+/);
         const command = searchChatCommands(name ?? "").find((entry) => entry.name === (name ?? ""));
@@ -444,46 +402,13 @@ export function Composer({
     inputRef.current?.focus();
   };
 
-  const pickMention = (target: HandoffTarget) => {
-    setHandoffTo(target);
-    // Strip the trailing @token that opened the picker.
-    setText((current) => current.replace(/(?:^|\s)@[^@\s]*$/, ""));
-  };
-
-  const sendLabel = handoffTo
-    ? t("handoff.sendTo", { name: handoffTo.name })
-    : running
-      ? t(`action.${effectiveMode}`)
-      : t("action.send");
+  const sendLabel = running ? t(`action.${effectiveMode}`) : t("action.send");
 
   return (
     <div className="composer" data-testid="composer">
       <div className="composer__stack">
         <div className="composer__deck">
-          {mentionQuery !== null ? (
-            <div className="composer__panel" role="listbox" aria-label={t("handoff.pickerLabel")}>
-              {mentionMatches.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  className="composer__command"
-                  data-testid={`mention-option-${target.id}`}
-                  onClick={() => pickMention(target)}
-                >
-                  <span className="composer__command-name">{target.name}</span>
-                  <span className="composer__command-desc">{t("handoff.pickerDesc")}</span>
-                </button>
-              ))}
-              {mentionMatches.length === 0 ? (
-                <div className="composer__command" data-testid="mention-empty">
-                  {t("handoff.pickerEmpty")}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {slashActive && mentionQuery === null ? (
+          {slashActive ? (
             <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
               {matches.map((command) => (
                 <button
@@ -505,19 +430,6 @@ export function Composer({
           ) : null}
 
           <div className="composer__card">
-            {handoffTo ? (
-              <div className="composer__handoff-chip" data-testid="handoff-chip">
-                <span>{t("handoff.chipLabel", { name: handoffTo.name })}</span>
-                <button
-                  type="button"
-                  aria-label={t("handoff.chipRemove")}
-                  data-testid="handoff-chip-remove"
-                  onClick={() => setHandoffTo(null)}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
             {running ? (
               <div className="composer__modes" role="group" aria-label={t("composer.modeLabel")}>
                 {(["steer", "queue"] as const).map((key) => (

@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useRoute, appRouter } from "../../app/router.ts";
+import { useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus, sessionBusy } from "../../domain/bot-status.ts";
@@ -8,7 +8,6 @@ import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
-import { sendHandoff } from "../../rpc/coordination.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
 import {
   applyChatHistory,
@@ -22,7 +21,6 @@ import { useStores } from "../../state/stores-context.tsx";
 import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
 import { Composer, type SubmitInfo, type SubmitPhase } from "./composer/Composer.tsx";
-import { SenderHandoffCard } from "./handoff-cards.tsx";
 import { InfoPanel } from "./info-panel/InfoPanel.tsx";
 import { CurrentStepBar } from "./run/CurrentStepBar.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
@@ -247,55 +245,6 @@ export function BotPage() {
     }).catch(() => {});
   };
 
-  // §7.4 handoff wiring: the OTHER bots are the @ targets; the sender card strip shows this
-  // bot's recent handoff records; 交给总管 falls back to the default bot.
-  const otherBots = bots.bots
-    .filter((entry) => entry.id !== botId)
-    .map((entry) => ({ id: entry.id, name: entry.name || entry.id }));
-  const coordination = stores.coordination((state) => state);
-  const defaultBotId = bots.bots.find((entry) => entry.isDefault)?.id ?? null;
-  const coordinatorId = coordination.coordinatorAgentId ?? defaultBotId;
-  const botNameOf = (id: string) => bots.bots.find((entry) => entry.id === id)?.name || id;
-  const recentHandoffs = coordination.handoffs
-    .filter((entry) => entry.fromAgentId === botId)
-    .slice(0, 3);
-  const openHandoff = (record: import("../../domain/types.ts").HandoffRecord) => {
-    // A failed handoff delivered nothing to open; every other record's brief sits in the
-    // receiver's main conversation.
-    if (record.status !== "failed" && record.toAgentId !== botId) {
-      appRouter.navigate("bot", { id: record.toAgentId });
-    }
-  };
-  const handoff = (toAgentId: string, message: string, quote?: string) => {
-    setErrorOverlay(null);
-    void sendHandoff(connection.request, {
-      toAgentId,
-      message,
-      fromAgentId: botId,
-      ...(quote !== undefined ? { quote } : {}),
-    }).catch((cause: unknown) => {
-      setErrorOverlay(String(cause).slice(0, 200));
-    });
-  };
-  // 交给总管 (§7.6): a handoff to the coordinator that additionally asks it to dispatch —
-  // the request carries `coordinator: true`, which prepends 「请由你来分派这件事。」.
-  const coordinatorHandoff = (message: string, quote?: string) => {
-    if (!coordinatorId) {
-      return;
-    }
-    setErrorOverlay(null);
-    void sendHandoff(connection.request, {
-      toAgentId: coordinatorId,
-      message,
-      fromAgentId: botId,
-      coordinator: true,
-      ...(quote !== undefined ? { quote } : {}),
-    }).catch((cause: unknown) => {
-      setErrorOverlay(String(cause).slice(0, 200));
-    });
-  };
-  const [errorOverlay, setErrorOverlay] = useState<string | null>(null);
-
   const onRetry = (message: string) => {
     void sendChat(connection.request, {
       sessionKey,
@@ -339,23 +288,6 @@ export function BotPage() {
             <QuestionCard item={openQuestion} />
           </div>
         ) : null}
-        {recentHandoffs.length > 0 ? (
-          <div className="page-bot__handoffs" data-testid="handoff-strip">
-            {recentHandoffs.map((entry) => (
-              <SenderHandoffCard
-                key={entry.id}
-                record={entry}
-                toName={botNameOf(entry.toAgentId)}
-                onOpen={openHandoff}
-              />
-            ))}
-          </div>
-        ) : null}
-        {errorOverlay ? (
-          <p className="composer__error" role="alert">
-            {errorOverlay}
-          </p>
-        ) : null}
         {params.session && params.session !== sessionMainKey(botId) ? (
           <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
         ) : null}
@@ -368,10 +300,6 @@ export function BotPage() {
             emptyText={t("bot.empty", { name: bot?.name ?? botId })}
             topicDivided={chatState.topicDivided}
             pending={midJoinWorking && !hasRunningBlock}
-            handoffTargets={otherBots}
-            coordinatorId={coordinatorId}
-            onHandoff={handoff}
-            onCoordinatorHandoff={coordinatorHandoff}
             onLoadEarlier={() => setHistoryLimit((value) => value + 100)}
             onStop={onStop}
             retry={retry}
@@ -386,10 +314,8 @@ export function BotPage() {
           running={run.state === "working" || run.state === "waiting"}
           model={bot?.model?.primary}
           thinkingLevel="auto"
-          handoffTargets={otherBots}
           onSend={() => {}}
           onSubmit={onSubmit}
-          onHandoff={(toAgentId, message) => handoff(toAgentId, message)}
           onNewTopic={() =>
             chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
           }

@@ -34,8 +34,7 @@ const TOPS: Record<string, number> = {
   "settings-language": -600,
   "settings-appearance": -300,
   "settings-notifications": 40,
-  "settings-coordinator": 500,
-  "settings-connection": 900,
+  "settings-connection": 500,
 };
 
 /** A block's box as the page would measure it, its top `top` px under the viewport's origin. */
@@ -111,9 +110,9 @@ const scroll = () =>
   });
 
 describe("SettingsNav", () => {
-  it("six rows; a row's click puts its group in the address and lights the row up", () => {
+  it("five rows; a row's click puts its group in the address and lights the row up", () => {
     renderTab();
-    const names = ["language", "appearance", "notifications", "coordinator", "connection", "about"];
+    const names = ["language", "appearance", "notifications", "connection", "about"];
     for (const id of names) {
       expect(pressed(id), id).toBe("false");
     }
@@ -144,10 +143,10 @@ describe("SettingsNav", () => {
     const clock = holdClock();
     mockTops();
     renderTab();
-    fireEvent.click(screen.getByTestId("settings-nav-coordinator"));
-    expect(address()).toBe("/settings?section=coordinator");
+    fireEvent.click(screen.getByTestId("settings-nav-connection"));
+    expect(address()).toBe("/settings?section=connection");
     await scroll();
-    expect(address()).toBe("/settings?section=coordinator");
+    expect(address()).toBe("/settings?section=connection");
     clock.advance(1000);
     await scroll();
     expect(address()).toBe("/settings?section=notifications");
@@ -177,7 +176,7 @@ describe("SettingsNav", () => {
   it("the details column's 关于 is not a group the page's scroll can land on", async () => {
     // Its block has no place on the page; left unmeasured it would read as "at the top".
     const clock = holdClock();
-    renderTab("/settings?section=coordinator");
+    renderTab("/settings?section=connection");
     // The address moved the page to that group; let that jump settle before the page scrolls on.
     clock.advance(1000);
     // Every block at the origin: the last group on the page is the one "at the top".

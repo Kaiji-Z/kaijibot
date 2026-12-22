@@ -1,19 +1,17 @@
 import { useI18n } from "../../../i18n/index.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 
-// The info rail's 协调 tab (spec §7.4 / §7.6): this bot's handoffs (sent and received), the
-// rooms it sits in, and its subtask lanes thumbnail (the recent non-main runs). For the
-// coordinator the same data IS the §7.6 list — the tab just reads the shared stores.
+// The info rail's 协调 tab: the rooms the bot sits in and its subtask lanes thumbnail (the
+// recent non-main runs). Bots work together through rooms and spawned subtasks only — the
+// handoff lists that used to be here went with the handoff feature (operator decision
+// 2026-12-22).
 
 export function CoordinationTab({ botId }: { botId: string }) {
   const { t } = useI18n();
   const stores = useStores();
   const bots = stores.bots();
   const coordination = stores.coordination();
-  const nameOf = (id: string) => bots.bots.find((bot) => bot.id === id)?.name || id;
 
-  const sent = coordination.handoffs.filter((entry) => entry.fromAgentId === botId).slice(0, 5);
-  const received = coordination.handoffs.filter((entry) => entry.toAgentId === botId).slice(0, 5);
   const rooms = coordination.rooms.filter((room) => room.memberAgentIds.includes(botId));
   // Subtask lanes: the recent runs of this bot outside its main session (spawned children).
   const lanes = Object.values(bots.runs)
@@ -33,31 +31,11 @@ export function CoordinationTab({ botId }: { botId: string }) {
     ...lanes.map((run) => (run.endedAt ?? Date.now()) - (run.startedAt ?? 0)),
   );
 
-  const empty =
-    sent.length === 0 && received.length === 0 && rooms.length === 0 && lanes.length === 0;
+  const empty = rooms.length === 0 && lanes.length === 0;
 
   return (
     <div className="info-panel__body" data-testid="info-coordination">
       {empty ? <p className="info-empty">{t("info.coordinationEmpty")}</p> : null}
-      {sent.length > 0 || received.length > 0 ? (
-        <div className="info-section">{t("info.coordHandoffs")}</div>
-      ) : null}
-      {sent.map((entry) => (
-        <div key={entry.id} className="info-row" data-testid="info-coord-sent">
-          <span className="info-row__label">{t("info.coordSentTo")}</span>
-          <span>
-            {nameOf(entry.toAgentId)} · {t(`handoff.status.${entry.status}`)}
-          </span>
-        </div>
-      ))}
-      {received.map((entry) => (
-        <div key={entry.id} className="info-row" data-testid="info-coord-received">
-          <span className="info-row__label">{t("info.coordReceivedFrom")}</span>
-          <span>
-            {nameOf(entry.fromAgentId ?? "")} · {t(`handoff.status.${entry.status}`)}
-          </span>
-        </div>
-      ))}
       {rooms.length > 0 ? <div className="info-section">{t("info.coordRooms")}</div> : null}
       {rooms.map((room) => (
         <div key={room.id} className="info-row" data-testid="info-coord-room">

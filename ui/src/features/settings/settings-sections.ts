@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { Bell, Crown, Info, Languages, Palette, Plug } from "lucide-react";
+import { Bell, Info, Languages, Palette, Plug } from "lucide-react";
 
-// The six groups of the settings page (spec §14.3) and the one scroll that moves between them.
+// The five groups of the settings page (spec §14.3) and the one scroll that moves between them.
 // Which group is at the top of the page is the address's (`?section=`): the selector column's
 // row and the address follow the page's scroll, and a row's click scrolls the page.
 
@@ -15,7 +15,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "language", labelKey: "settings.language", icon: Languages },
   { id: "appearance", labelKey: "settings.appearance", icon: Palette },
   { id: "notifications", labelKey: "settings.notifications", icon: Bell },
-  { id: "coordinator", labelKey: "settings.coordinator", icon: Crown },
   { id: "connection", labelKey: "settings.connection", icon: Plug },
   { id: "about", labelKey: "settings.about", icon: Info },
 ];

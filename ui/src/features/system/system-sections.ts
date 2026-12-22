@@ -142,7 +142,6 @@ export const SECTION_METHODS: Readonly<Record<string, readonly string[]>> = {
   ],
   coordination: [
     "coordination.get",
-    "coordination.setOrchestrator",
     "rooms.create",
     "rooms.patch",
     "rooms.delete",

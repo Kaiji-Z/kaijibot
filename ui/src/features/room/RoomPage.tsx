@@ -371,7 +371,7 @@ function RoomComposer({
       {chips.length > 0 ? (
         <div className="room-composer__chips" data-testid="room-chips">
           {chips.map((id) => (
-            <span key={id} className="composer__handoff-chip">
+            <span key={id} className="composer__mention-chip">
               <span>@{nameOf(id)}</span>
               <button
                 type="button"
@@ -439,7 +439,7 @@ function useRoomTimeline(
 
   // The key set is cached by its hash: every coordination.changed replaces the rooms array
   // with new objects, and without this both effects below would tear down and re-pull on an
-  // unrelated handoff completing elsewhere (review finding).
+  // unrelated room changing elsewhere (review finding).
   const keysCacheRef = useRef<{ hash: string; keys: string[] }>({ hash: "", keys: [] });
   const sessionKeys = useMemo(() => {
     const keys = room ? Object.values(room.sessionKeys) : [];

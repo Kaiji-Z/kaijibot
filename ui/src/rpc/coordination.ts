@@ -1,26 +1,10 @@
-import type { HandoffRecord, Room } from "../domain/types.ts";
+import type { Room } from "../domain/types.ts";
 import type { GatewayRequest } from "./attention.ts";
 
-// The coordination RPCs (spec §8.3/§8.4): the bots.handoff send and the room CRUD. The
-// snapshot pull lives inline in state/initial-sync.ts (the app's single call site — the
-// standalone fetchCoordination wrapper used to sit here dead; review finding).
-
-export async function sendHandoff(
-  request: GatewayRequest,
-  params: {
-    toAgentId: string;
-    message: string;
-    fromAgentId?: string;
-    quote?: string;
-    coordinator?: boolean;
-  },
-): Promise<HandoffRecord> {
-  const payload = (await request("bots.handoff", params)) as { handoff?: HandoffRecord };
-  if (!payload.handoff) {
-    throw new Error("bots.handoff returned no handoff record");
-  }
-  return payload.handoff;
-}
+// The room RPCs (spec §8.3/§8.4). The snapshot pull lives inline in state/initial-sync.ts (the
+// app's single call site — the standalone fetchCoordination wrapper used to sit here dead;
+// review finding). `bots.handoff` has no wrapper: handoffs were retired from the UI on
+// 2026-12-22 — bots work together through rooms and spawned subtasks only.
 
 // ----- rooms.* (spec §8.3, shapes pinned by the live gateway R18) -----
 
@@ -69,9 +53,4 @@ export async function sendRoomMessage(
 ): Promise<RoomSendResult[]> {
   const payload = (await request("rooms.send", params)) as { results?: RoomSendResult[] };
   return Array.isArray(payload.results) ? payload.results : [];
-}
-
-/** `coordination.setOrchestrator` — `null` clears the pointer (the default bot resumes). */
-export function setOrchestrator(request: GatewayRequest, agentId: string | null): Promise<unknown> {
-  return request("coordination.setOrchestrator", { agentId });
 }

@@ -29,13 +29,13 @@ The shell is three columns on wide screens — tabs and the open tab's choices o
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **对话** (bot list)    | The landing page of the 对话 tab: every agent's conversation is one row, with live run state and last message. Past eight bots a search box appears.                                                                                                                                                                                                                                                               |
 | **bot conversation**   | One agent's chat. A turn's work is a single block read straight off the session transcript's rows — the same view while the run streams and after a reload. Drafts, scroll position and kept rows are saved per session. The conversation fills the middle column (no max-width cap; bubbles keep their own readable width).                                                                                       |
-| **room (群房)**        | A coordination room: the coordinator and participant bots in one merged timeline with broadcast dedup, members, and dissolve.                                                                                                                                                                                                                                                                                      |
+| **room (群房)**        | A room where several bots work with you: one merged timeline with broadcast dedup, members, and dissolve.                                                                                                                                                                                                                                                                                                          |
 | **需要你** (needs-you) | The attention inbox — the single broadcast source for things that need a human decision. Items are grouped by what they need from you; a badge shows the count; launcher notifications deep-link into items.                                                                                                                                                                                                       |
 | **动态** (activity)    | The event wall plus a swim-lane timeline of runs. View and filters live in the address bar, so a filtered view survives reloads and sharing.                                                                                                                                                                                                                                                                       |
 | **系统** (system)      | Operational sections with their list on the left and details on the right: overview/devices/logs, bots and models, usage/tasks/skills, cognition and dialogue logs, channels/voice/security/plugins/heartbeat/nodes/secrets, scheduled jobs, session history with compaction points, config forms, updates, and a masked console with per-method notes. **系统›模型** is the model configuration page (see below). |
-| **设置** (settings)    | Language (13 locales), gateway connection (URL + token), theme, browser notifications. Follows its own scroll.                                                                                                                                                                                                                                                                                                     |
+| **设置** (settings)    | Language (English and Chinese), gateway connection (URL + token), theme, browser notifications. Follows its own scroll.                                                                                                                                                                                                                                                                                            |
 
-The selected locale is saved in browser storage; missing keys fall back to English; non-English translations are lazy-loaded.
+The selected locale is saved in browser storage; missing keys fall back to English; the Chinese translation is lazy-loaded.
 
 ## Model configuration (系统›模型)
 
@@ -49,13 +49,12 @@ All writes go through `config.patch` (RFC 7386 merge semantics — deleting a ke
 
 ## Coordination
 
-Rooms and handoff are first-class in the 对话 tab:
+Bots work together through **rooms** only (operator decision 2026-12-22):
 
-- `@`-mention a bot in a conversation to hand the task over; both the handoff card and its outcome render in the timeline, with origin notes on messages that came through a handoff.
-- A refused handoff is a terminal failure record, not a silent drop.
-- The coordinator can dispatch into rooms; the room shows the spawn chain.
+- Create a room, pick its member bots, and talk to all of them in one merged timeline; `@`-mention a member to address it.
+- Outside a room a bot works on its own or spawns subagents (系统›协调 holds the two cross-bot switches).
+- There is no bot-to-bot handoff from a conversation any more. The gateway still serves `bots.handoff` for other clients, and a 【转交】 brief already in a transcript still renders as a read-only card that names the bot it came from.
 - `ask_user` renders a question card in the conversation and waits for your answer — the loop polls and stops on its own.
-- Stop works mid-handoff: a session-level Stop (or `chat.abort`) also stops a run waiting on a delegated bot.
 
 ## Chat behavior
 

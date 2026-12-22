@@ -164,11 +164,10 @@ describe("ConversationNav", () => {
     );
     expect(ids).toEqual(["main", "writer"]);
     const main = screen.getByTestId("conv-bot-main");
+    // The bot's own name, and the default mark beside it — no coordinator mark any more.
     expect(main.textContent).toContain("总管");
-    expect(main.querySelector('[data-testid="conv-coordinator-mark"]')?.textContent).toBe(
-      "coordinator",
-    );
     expect(main.textContent).toContain("default");
+    expect(main.querySelector('[data-testid="conv-coordinator-mark"]')).toBeNull();
     expect(screen.getByTestId("conv-step-main").textContent).toBe("No conversation yet");
     expect(screen.getByTestId("conv-step-writer").textContent).toBe("草稿写好了，第二章在 doc 里");
     const states = [...section.querySelectorAll('[data-testid="conv-state"]')];

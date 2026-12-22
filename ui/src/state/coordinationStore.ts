@@ -1,47 +1,31 @@
-import type { HandoffRecord, Room } from "../domain/types.ts";
+import type { Room } from "../domain/types.ts";
 import { asObject, type GatewayFrame } from "../gateway/frames.ts";
 
-// The coordination view (rooms, handoffs, the coordinator; spec §7/§8.3). The wire shapes are
-// PINNED by the live gateway (R18): `coordination.get` answers `{coordination: {version,
-// orchestratorAgentId, rooms, handoffs}}` and `coordination.changed` carries
-// `{kind: "rooms"|"handoff"|"orchestrator", coordination: <full snapshot>}`. The store maps
-// the gateway's `orchestratorAgentId` to the UI's coordinatorAgentId (总管).
+// The coordination view (the rooms; spec §7/§8.3). The wire shape is PINNED by the live gateway
+// (R18): `coordination.get` answers `{coordination: {version, orchestratorAgentId, rooms,
+// handoffs}}` and `coordination.changed` carries `{kind, coordination: <full snapshot>}`. The
+// UI reads the rooms only: handoffs were retired on 2026-12-22 and the 总管 pointer
+// (`orchestratorAgentId`) existed to receive them, so both stay unread here.
 
 export type CoordinationState = {
   rooms: Room[];
-  handoffs: HandoffRecord[];
-  coordinatorAgentId: string | null;
   loaded: boolean;
 };
 
 export const EMPTY_COORDINATION_STATE: CoordinationState = {
   rooms: [],
-  handoffs: [],
-  coordinatorAgentId: null,
   loaded: false,
 };
 
 export type CoordinationGetPayload = {
   coordination?: {
     version?: unknown;
-    orchestratorAgentId?: unknown;
     rooms?: unknown;
-    handoffs?: unknown;
   };
-};
-
-export type CoordinationSnapshot = {
-  rooms: Room[];
-  handoffs: HandoffRecord[];
-  coordinatorAgentId: string | null;
 };
 
 function roomsOf(value: unknown): Room[] {
   return Array.isArray(value) ? (value.filter(asObject) as Room[]) : [];
-}
-
-function handoffsOf(value: unknown): HandoffRecord[] {
-  return Array.isArray(value) ? (value.filter(asObject) as HandoffRecord[]) : [];
 }
 
 /** `coordination.get` / the `coordination.changed` snapshot → the store's view. */
@@ -55,15 +39,12 @@ export function applyCoordinationSnapshot(
   }
   return {
     rooms: roomsOf(data.rooms),
-    handoffs: handoffsOf(data.handoffs),
-    coordinatorAgentId:
-      typeof data.orchestratorAgentId === "string" ? data.orchestratorAgentId : null,
     loaded: true,
   };
 }
 
 export type CoordinationChangedPayload = {
-  kind?: "rooms" | "handoff" | "orchestrator" | string;
+  kind?: string;
   coordination?: CoordinationGetPayload["coordination"];
 };
 

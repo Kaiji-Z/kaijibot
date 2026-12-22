@@ -48,7 +48,7 @@ describe("runInitialSync", () => {
       "sessions.subscribe": { subscribed: true },
       "attention.list": { items: [] },
       // The wire shape pinned by the live gateway (R18): coordination.get answers the
-      // full snapshot, with orchestratorAgentId (the client maps it to the coordinator).
+      // full snapshot, orchestratorAgentId and handoffs included — the UI reads the rooms.
       "coordination.get": {
         coordination: { version: 1, orchestratorAgentId: "main", rooms: [], handoffs: [] },
       },
@@ -81,7 +81,7 @@ describe("runInitialSync", () => {
     expect(stores.bots.getState().bots.map((bot) => bot.id)).toEqual(["main", "writer"]);
     expect(stores.bots.getState().rows["agent:main:main"]?.key).toBe("agent:main:main");
     expect(stores.attention.getState().loaded).toBe(true);
-    expect(stores.coordination.getState().coordinatorAgentId).toBe("main");
+    expect(stores.coordination.getState().loaded).toBe(true);
   });
 
   it("skips the two capability-gated queries and keeps going past a failing one", async () => {

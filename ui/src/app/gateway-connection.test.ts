@@ -18,7 +18,7 @@ const HELLO: GatewayHelloOk = {
   protocol: 3,
   server: { version: "2026.12.17" },
   features: {
-    methods: ["agents.list", "sessions.list", "attention.list", "coordination.get", "bots.handoff"],
+    methods: ["agents.list", "sessions.list", "attention.list", "coordination.get"],
     events: ["chat", "tick", "shutdown"],
   },
   auth: { role: "operator", scopes: ["operator.admin"] },
@@ -137,7 +137,7 @@ describe("GatewayConnection", () => {
     expect(h.store.getState()).toMatchObject({
       status: "connected",
       serverVersion: "2026.12.17",
-      capabilities: { attention: true, coordination: true, handoff: true },
+      capabilities: { attention: true, coordination: true },
       reconnectAttempt: 0,
       nextRetryMs: null,
     });

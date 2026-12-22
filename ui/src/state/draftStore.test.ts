@@ -28,7 +28,6 @@ describe("the draft store (spec §14.4)", () => {
       mode: "queue",
       think: null,
       model: null,
-      handoffTo: null,
     });
     expect(draftOf(state, "b").text).toBe("two");
     expect(state.order).toEqual(["b", "a"]);

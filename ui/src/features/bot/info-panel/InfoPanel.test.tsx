@@ -19,8 +19,8 @@ import {
 import { InfoPanel } from "./InfoPanel.tsx";
 
 // T2.7 acceptance: four tabs; 概况 shows the model, the config-read channel binding and the
-// last runs; 协调 lists the bot's handoffs, rooms and subtask lanes (T4.5); 其他对话 lists the
-// bot's non-main sessions and navigates with session= on click; 用量 renders the live
+// last runs; 协调 lists the bot's rooms and subtask lanes (T4.5); 其他对话 lists the bot's
+// non-main sessions and navigates with session= on click; 用量 renders the live
 // sessions.usage shape. The requests go through the fake-socket handshake, like the page
 // itself does (R10b: no requests before hello).
 
@@ -156,12 +156,11 @@ describe("InfoPanel", () => {
     expect(sentMethods()).toContain("config.get");
   });
 
-  it("协调 lists this bot's handoffs, rooms and subtask lanes (T4.5)", () => {
+  it("协调 lists this bot's rooms and subtask lanes (T4.5)", () => {
     const stores = createAppStores();
     stores.coordination.setState(() => ({
       ...EMPTY_COORDINATION_STATE,
       loaded: true,
-      coordinatorAgentId: null,
       rooms: [
         {
           id: "r1",
@@ -171,23 +170,6 @@ describe("InfoPanel", () => {
           sessionKeys: { main: "agent:main:room-r1", writer: "agent:writer:room-r1" },
           createdAtMs: 1,
           updatedAtMs: 1,
-        },
-      ],
-      handoffs: [
-        {
-          id: "h1",
-          fromAgentId: "main",
-          toAgentId: "writer",
-          message: "任务",
-          status: "done",
-          createdAtMs: 1,
-        },
-        {
-          id: "h2",
-          toAgentId: "main",
-          message: "回来",
-          status: "queued",
-          createdAtMs: 2,
         },
       ],
     }));
@@ -216,13 +198,11 @@ describe("InfoPanel", () => {
       </StoresProvider>,
     );
     fireEvent.click(screen.getByRole("tab", { name: "Coordination" }));
-    const tab = screen.getByTestId("info-coordination");
-    // The sent handoff (named), the received one, the room and the spawned-subtask lane.
-    expect(tab.textContent).toContain("writer");
-    expect(screen.getByTestId("info-coord-sent")).toBeDefined();
-    expect(screen.getByTestId("info-coord-received")).toBeDefined();
+    // The room and the spawned-subtask lane; handoffs have no rows any more.
     expect(screen.getByTestId("info-coord-room").textContent).toContain("发布小组");
     expect(screen.getByTestId("info-coord-lane")).toBeDefined();
+    expect(screen.queryByTestId("info-coord-sent")).toBeNull();
+    expect(screen.queryByTestId("info-coord-received")).toBeNull();
   });
 
   it("其他对话 lists the non-main sessions and navigates with session= on click", async () => {

@@ -20,7 +20,6 @@ import {
   requestNotificationPermission,
 } from "../notifications/install.ts";
 import { AboutSection } from "./AboutSection.tsx";
-import { CoordinatorSection } from "./coordinator.tsx";
 import {
   scrollToSettingsSection,
   settingsJumpInProgress,
@@ -28,9 +27,9 @@ import {
   settingsSectionAtTop,
 } from "./settings-sections.ts";
 
-// The settings page (spec §5.10): appearance (theme three-choice + light/dark/system, effective
-// at once), notifications (master switch, the must-handle and reminder sub-switches, the browser
-// permission row), the orchestrator, the connection, and 关于.
+// The settings page (spec §5.10): language, appearance (theme three-choice + light/dark/system,
+// effective at once), notifications (master switch, the must-handle and reminder sub-switches,
+// the browser permission row), the connection, and 关于.
 //
 // The groups are one long page. Which group is at the top is the address's (`?section=`): from
 // 960 px the selector column (SettingsNav) lists the groups — a row's click scrolls here, and
@@ -402,8 +401,6 @@ export function SettingsPage() {
           </div>
         )}
       </div>
-
-      <CoordinatorSection />
 
       <ConnectionSection />
       {/* From 960 px the details column carries 关于 (SettingsInspector). */}

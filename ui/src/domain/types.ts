@@ -198,27 +198,19 @@ export interface Room {
   updatedAtMs: number;
 }
 
-/** Spec §8.3's handoff record, pinned by the live gateway (R18). */
-export interface HandoffRecord {
-  id: string;
-  fromAgentId?: AgentId;
-  toAgentId: AgentId;
-  message: string;
-  quote?: string;
-  locale?: "en" | "zh-CN";
-  status: "queued" | "running" | "done" | "failed" | "aborted";
-  runId?: string;
-  /** `agent:<toAgentId>:main` — where the handed-off brief landed. */
-  sessionKey?: string;
-  createdAtMs: number;
-  startedAtMs?: number;
-  endedAtMs?: number;
-}
-
 /** One row of `sessions.list` / `sessions.changed` (live capture 2026-12-19; absent when idle). */
 export interface SessionRow {
   key: string;
   kind: string;
+  /** The name the user gave the session (`sessions.create {label}` / `sessions.patch {label}`). */
+  label?: string;
+  /** The title the gateway derives from the conversation until one is named. */
+  derivedTitle?: string;
+  /** The thinking level in force for the session (`/think`, `sessions.patch {thinkingLevel}`). */
+  thinkingLevel?: string;
+  /** Set on a spawned child — the session that spawned it. */
+  parentSessionKey?: string;
+  spawnedBy?: string;
   displayName?: string;
   chatType?: string;
   origin?: { label?: string; provider?: string; surface?: string; chatType?: string };

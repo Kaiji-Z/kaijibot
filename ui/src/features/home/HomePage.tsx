@@ -280,9 +280,6 @@ export function HomePage() {
                 entry={entry}
                 connected={connected}
                 sessionsLoaded={bots.sessionsLoaded}
-                isCoordinator={
-                  entry.bot.id === (coordination.coordinatorAgentId ?? bots.defaultBotId)
-                }
                 onStop={() => setPendingStop(entry)}
               />
             ))}
@@ -342,15 +339,12 @@ function BotCard({
   entry,
   connected,
   sessionsLoaded,
-  isCoordinator,
   onStop,
 }: {
   entry: BotEntry;
   connected: boolean;
   /** Whether the sessions are in: until they are, an idle badge says nothing about a conversation. */
   sessionsLoaded: boolean;
-  /** The resolved 总管 (coordination pointer, else the default bot) — spec §7.6. */
-  isCoordinator?: boolean;
   onStop: () => void;
 }) {
   const { t } = useI18n();
@@ -385,11 +379,6 @@ function BotCard({
         <span className="bot-card__body">
           <span className="bot-card__name">
             <span className="bot-card__name-text">{bot.name}</span>
-            {isCoordinator ? (
-              <span className="bot-card__coordinator" data-testid="coordinator-mark">
-                {t("home.coordinatorMark")}
-              </span>
-            ) : null}
             {bot.isDefault ? (
               <span className="bot-card__default">{t("home.defaultMark")}</span>
             ) : null}

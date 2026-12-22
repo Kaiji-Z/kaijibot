@@ -73,8 +73,8 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: '{"id":"…"}',
   },
   "bots.handoff": {
-    en: "Hands a conversation to another bot (the @ mention handoff).",
-    zh: "把对话转交给另一个 bot（@提及转交）。",
+    en: "Hands a conversation to another bot (retired from the UI 2026-12-22; kept for other clients).",
+    zh: "把对话转交给另一个 bot（UI 已于 2026-12-22 退场；为其他客户端保留）。",
     exampleParams: '{"fromAgent":"main","toAgent":"writer","note":"…"}',
   },
   "channels.status": {
@@ -183,8 +183,8 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: "{}",
   },
   "coordination.setOrchestrator": {
-    en: "Sets which bot is the 总管 — changes who receives handoffs.",
-    zh: "设置谁是总管——改变转交的接收方。",
+    en: "Sets the 总管 pointer — it decided who received handoffs (retired from the UI 2026-12-22).",
+    zh: "设置总管指针——它决定谁接收转交（UI 已于 2026-12-22 退场）。",
     danger: true,
     exampleParams: '{"agentId":"main"}',
   },
@@ -806,6 +806,14 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   send: {
     en: "Webchat bridge kept for external webchat clients; the UI's composer is chat.send.",
     zh: "给外部 webchat 客户端保留的发送桥；UI 输入区走 chat.send。",
+  },
+  "bots.handoff": {
+    en: "Handoffs were retired from the UI (2026-12-22): bots work together through rooms and spawned subtasks, so no screen sends one.",
+    zh: "转交已从 UI 退场（2026-12-22）：bot 只通过房间和派生子任务协作，没有页面再发起转交。",
+  },
+  "coordination.setOrchestrator": {
+    en: "The 总管 pointer only decided who received handoffs; with handoffs retired (2026-12-22) nothing in the UI needs to set it.",
+    zh: "总管指针只决定谁接收转交；转交退场后（2026-12-22）UI 里没有地方需要再设置它。",
   },
   status: {
     en: "Legacy summary also served over /api/status; the UI reads hello + health.",

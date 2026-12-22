@@ -9,9 +9,9 @@ import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { CoordinationTab } from "./coordination.tsx";
 
 // §5.6's info rail: 概况 (model, channel binding from the config's bindings, the last 5 runs,
-// subtask count), 协调 (the bot's handoffs, rooms and subtask lanes), 其他对话 (this bot's
-// non-main sessions; one opens in the page with the banner), 用量 (this session's tokens and
-// cost, last 7 days). Desktop: a third column; phone: a bottom drawer the header's ⓘ opens.
+// subtask count), 协调 (the bot's rooms and subtask lanes), 其他对话 (this bot's non-main
+// sessions; one opens in the page with the banner), 用量 (this session's tokens and cost, last
+// 7 days). Desktop: a third column; phone: a bottom drawer the header's ⓘ opens.
 
 type Tab = "overview" | "coordination" | "threads" | "usage";
 

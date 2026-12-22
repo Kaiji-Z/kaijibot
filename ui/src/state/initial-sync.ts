@@ -28,12 +28,7 @@ export type PullResult = {
 };
 
 const EMPTY_ATTENTION: AttentionState = { items: [], loaded: false };
-const EMPTY_COORDINATION: CoordinationState = {
-  rooms: [],
-  handoffs: [],
-  coordinatorAgentId: null,
-  loaded: false,
-};
+const EMPTY_COORDINATION: CoordinationState = { rooms: [], loaded: false };
 
 function itemsFromListPayload(payload: unknown): AttentionItem[] {
   const items = asObject(payload)?.items;
