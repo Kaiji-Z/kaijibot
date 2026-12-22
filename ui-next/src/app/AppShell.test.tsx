@@ -194,7 +194,7 @@ describe("AppShell", () => {
 
 // Spec §14: the four layouts, and what each column holds.
 describe("AppShell columns (spec §14)", () => {
-  it("600–959 is the icon rail: five tabs, no selector, no details column", () => {
+  it("600–959 is the icon rail: five tabs, no selector, no standing details column — the 「详情」 drawer covers the work instead", () => {
     boot("narrow", seedConversations);
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     const items = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("data-nav"));
@@ -202,8 +202,35 @@ describe("AppShell columns (spec §14)", () => {
     expect(document.querySelector(".side-col--rail")).toBeTruthy();
     expect(screen.queryByTestId("conv-nav")).toBeNull();
     expect(screen.queryByTestId("detail-rail")).toBeNull();
-    expect(screen.queryByTestId("rail-toggle")).toBeNull();
     expect(document.querySelector(".tab-bar")).toBeNull();
+    // Spec §14.2: the narrow layout's details are a drawer over the work column's right edge —
+    // the same side page the medium layout slides out, closed until the header asks for it.
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("detail-sheet")).toBeTruthy();
+    expect(screen.getByTestId("inspector-overview")).toBeTruthy();
+    // Not remembered: another tab opens with it closed again.
+    expect(window.localStorage.getItem("kaijibot.control.panes.v1")).toBeNull();
+    fireEvent.click(screen.getByTestId("detail-sheet-close"));
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+  });
+
+  it("the phone's details are the bottom sheet: 「详情」 opens it, its own close puts it away", () => {
+    boot("phone");
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    const sheet = screen.getByTestId("sheet");
+    expect(sheet.getAttribute("data-side")).toBe("bottom");
+    expect(screen.getByTestId("sheet-overlay")).toBeTruthy();
+    expect(screen.getByTestId("inspector-overview")).toBeTruthy();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("true");
+    // The sheet is a Radix dialog: its Esc is its own (and the shell's Esc handler stands down
+    // while a dialog is open).
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("sheet")).toBeNull();
+    expect(screen.getByTestId("rail-toggle").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("960–1279 shows the 对话 selector under the tabs and no details column", () => {

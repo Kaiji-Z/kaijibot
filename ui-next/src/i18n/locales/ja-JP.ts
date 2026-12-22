@@ -444,6 +444,10 @@ export const ja_JP: TranslationMap = {
     thinking: "Thinking",
     scrollToBottom: "Back to the latest",
     stopSpeaking: "Stop speaking",
+    loading: "Loading the conversation…",
+    failed: "Could not load the conversation.",
+    stale: "This is what was here last time — the newest did not come.",
+    tryAgain: "Try again",
   },
   run: {
     stopped: "Stopped",
@@ -1127,6 +1131,8 @@ export const ja_JP: TranslationMap = {
   },
   conv: {
     bots: "Bot",
+    searchBots: "Search bots",
+    searchNone: "No bot by that name.",
   },
   insp: {
     gateway: "ゲートウェイ",

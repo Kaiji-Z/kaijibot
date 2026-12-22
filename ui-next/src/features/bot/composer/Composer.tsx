@@ -1,5 +1,5 @@
 import { ArrowUp, Mic, Paperclip, Slash, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMemo } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import {
@@ -10,6 +10,8 @@ import {
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
+import { draftOf, type ComposerDraft, type DraftTarget } from "../../../state/draftStore.ts";
+import { useStores } from "../../../state/stores-context.tsx";
 import {
   buildApiAttachments,
   blobToBase64Content,
@@ -35,6 +37,10 @@ export type SendOutcome =
   | { kind: "failed"; error: string };
 
 export type HandoffTarget = { id: string; name: string };
+
+function isComposerMode(value: string | undefined): value is ComposerMode {
+  return value === "send" || value === "steer" || value === "queue";
+}
 
 /** What becomes of a message that starts a turn (spec §14.5 发出即显示). */
 export type SubmitPhase = "sending" | "sent" | "failed";
@@ -96,20 +102,51 @@ export function Composer({
   const connection = useGatewayConnection();
   const targets = handoffTargets ?? [];
   const handleHandoff = onHandoff ?? (() => {});
-  const [text, setText] = useState("");
-  const [mode, setMode] = useState<ComposerMode>("steer");
+  // What is in hand belongs to THIS conversation (spec §14.4): the draft store keeps it by
+  // session key, so another conversation opens with its own (or nothing), and coming back finds
+  // it as it was. Every write names the key it belongs to — a send that finishes after the page
+  // moved on clears the draft it was sent from, not the new conversation's.
+  const drafts = useStores().drafts;
+  const draft = drafts((state) => state.byKey[sessionKey]);
+  const text = draft?.text ?? "";
+  const mode: ComposerMode = draft && isComposerMode(draft.mode) ? draft.mode : "steer";
+  const think = draft?.think ?? thinkingLevel ?? "auto";
+  /** The @-picked bot (§7.4); send becomes 转交给 <B>. */
+  const handoffTo = draft?.handoffTo ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(false);
   const [thinkOpen, setThinkOpen] = useState(false);
-  const [think, setThink] = useState(thinkingLevel ?? "auto");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);
-  /** The @-picked bot (§7.4); send becomes 转交给 <B>. */
-  const [handoffTo, setHandoffTo] = useState<HandoffTarget | null>(null);
+  const setDraft = (key: string, partial: Partial<ComposerDraft>) => {
+    drafts.getState().patch(key, partial);
+  };
+  const setText = (value: string | ((current: string) => string)) => {
+    const current = draftOf(drafts.getState(), sessionKey).text;
+    setDraft(sessionKey, { text: typeof value === "function" ? value(current) : value });
+  };
+  const setMode = (value: ComposerMode) => setDraft(sessionKey, { mode: value });
+  const setThink = (value: string) => setDraft(sessionKey, { think: value });
+  const setHandoffTo = (value: DraftTarget | null) => setDraft(sessionKey, { handoffTo: value });
   const recorderRef = useRef<VoiceRecorder | null>(null);
+  /** The conversation a recording in progress belongs to; its words go back to that one's box. */
+  const recorderKeyRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Files picked and an error shown belong to the conversation they happened in: another one
+  // starts with none of them (the box's own draft is kept per conversation by the store).
+  const seenKey = useRef(sessionKey);
+  useEffect(() => {
+    if (seenKey.current !== sessionKey) {
+      seenKey.current = sessionKey;
+      setAttachments([]);
+      setError(null);
+      setPanel(false);
+      setThinkOpen(false);
+    }
+  }, [sessionKey]);
 
   // The field starts two lines tall and grows with its text, up to the cap the CSS sets.
   useLayoutEffect(() => {
@@ -152,7 +189,7 @@ export function Composer({
     }
   };
 
-  const transcribe = async (blob: Blob) => {
+  const transcribe = async (blob: Blob, key: string) => {
     try {
       const { audioBase64, mimeType } = await blobToBase64Content(blob);
       const response = await connection.request<{ text?: string }>("stt.transcribe", {
@@ -161,7 +198,8 @@ export function Composer({
       });
       const heard = (response.text ?? "").trim();
       if (heard) {
-        setText((current) => (current ? `${current} ${heard}` : heard));
+        const current = draftOf(drafts.getState(), key).text;
+        setDraft(key, { text: current ? `${current} ${heard}` : heard });
       }
     } catch (cause) {
       setError(String(cause).slice(0, 200));
@@ -171,12 +209,14 @@ export function Composer({
   const toggleMic = () => {
     if (recording) {
       const recorder = recorderRef.current;
+      const recordedFor = recorderKeyRef.current ?? sessionKey;
       recorderRef.current = null;
+      recorderKeyRef.current = null;
       setRecording(false);
       if (recorder) {
         void recorder.stop().then((blob) => {
           if (blob) {
-            void transcribe(blob);
+            void transcribe(blob, recordedFor);
           }
         });
       }
@@ -188,10 +228,12 @@ export function Composer({
       onError: (message) => {
         setRecording(false);
         recorderRef.current = null;
+        recorderKeyRef.current = null;
         setError(message);
       },
     });
     recorderRef.current = recorder;
+    recorderKeyRef.current = sessionKey;
     void recorder.start().then((started) => {
       if (!started) {
         recorderRef.current = null;
@@ -234,8 +276,11 @@ export function Composer({
           error: t("composer.thinkLevels", { levels: THINK_LEVELS.join("/") }),
         };
       }
-      await patchSession(connection.request, { key: sessionKey, thinkingLevel: level });
-      setThink(level);
+      // The page may have moved to another conversation while the gateway answered: the level
+      // lands on the draft it was picked for.
+      const pickedFor = sessionKey;
+      await patchSession(connection.request, { key: pickedFor, thinkingLevel: level });
+      setDraft(pickedFor, { think: level });
       return { kind: "sent" };
     }
     return null;
@@ -249,6 +294,9 @@ export function Composer({
     }
     setBusy(true);
     setError(null);
+    // The words belong to the conversation they were typed in; every write below names it, so a
+    // send that finishes after the page moved on empties that box, not the new conversation's.
+    const key = sessionKey;
     // A message is on the timeline from the moment it leaves (spec §14.5) when the page
     // listens: `sending` before the request, `sent` with the run it started, `failed` when the
     // gateway did not take it — then the words come back to the box.
@@ -260,10 +308,11 @@ export function Composer({
       onSubmit(phase, { text: raw, sendId, runId, steer });
       if (phase === "sending") {
         setAttachments([]);
-        setText("");
+        setDraft(key, { text: "" });
       } else if (phase === "failed") {
         setAttachments(attachmentsAtSend);
-        setText((current) => (current.trim() ? current : raw));
+        const left = draftOf(drafts.getState(), key).text;
+        setDraft(key, { text: left.trim() ? left : raw });
       }
     };
     /**
@@ -294,8 +343,7 @@ export function Composer({
           return;
         }
         handleHandoff(handoffTo.id, raw);
-        setHandoffTo(null);
-        setText("");
+        setDraft(key, { handoffTo: null, text: "" });
         return;
       }
       if (raw.startsWith("/")) {
@@ -308,7 +356,7 @@ export function Composer({
             setError(outcome.error);
             return;
           }
-          setText("");
+          setDraft(key, { text: "" });
           if (outcome?.kind === "new-topic") {
             onNewTopic();
           }
@@ -320,7 +368,7 @@ export function Composer({
             sendChat(connection.request, { sessionKey, message: raw, idempotencyKey }),
           { runId: true, steer: false },
         );
-        setText("");
+        setDraft(key, { text: "" });
         onSend(raw);
         return;
       }
@@ -360,7 +408,7 @@ export function Composer({
         onSend(raw);
       }
       setAttachments([]);
-      setText("");
+      setDraft(key, { text: "" });
     } catch (cause) {
       setError(String(cause).slice(0, 200));
       // The text stays in the box.
@@ -567,8 +615,15 @@ export function Composer({
               >
                 {t("composer.thinkChip")}: {think}
               </button>
-              <span className="composer__chip composer__chip--static">
-                {t("composer.modelChip")}: {model ?? t("composer.modelDefault")}
+              {/* The model's whole name stays in the title; the line under it can only show so
+                  much on a phone, where the chip used to be cut mid-glyph with no way to read
+                  it (baseline screenshot 390, S4). */}
+              <span
+                className="composer__chip composer__chip--static"
+                title={model ?? t("composer.modelDefault")}
+              >
+                {t("composer.modelChip")}:
+                <span className="composer__chip__value">{model ?? t("composer.modelDefault")}</span>
               </span>
               <button
                 type="button"

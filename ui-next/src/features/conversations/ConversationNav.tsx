@@ -19,38 +19,52 @@ import { NewRoomDrawer } from "../room/RoomDrawers.tsx";
 
 export function ConversationNav({ route }: { route: Location }) {
   const { t } = useI18n();
+  return (
+    <div className="conv-nav" data-testid="conv-nav">
+      <div className="conv-nav__head">
+        <span className="conv-nav__title">{t("nav.home")}</span>
+        <NewRoomButton />
+      </div>
+      <ConversationList route={route} />
+    </div>
+  );
+}
+
+/** The list itself: the 需要你 line, every bot, every room (spec §14.3). The 对话 tab's landing
+ *  page on the phone and the narrow layout is exactly this (spec §14.2) — the same rows, the
+ *  same active marks, without the column's head. */
+/** Past this many bots the list grows a search field (spec §14.3: 多于 8 个时的搜索, S4). */
+const SEARCH_THRESHOLD = 8;
+
+export function ConversationList({ route }: { route: Location }) {
+  const { t } = useI18n();
   const stores = useStores();
   const bots = stores.bots();
   const attention = stores.attention((state) => state.items);
   const coordination = stores.coordination((state) => state);
   const connection = useGatewayConnection();
-  const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
 
   const entries = deriveBotEntries(
     { bots: bots.bots, rows: bots.rows, runs: bots.runs, attention },
     Date.now(),
   );
+  const searchable = bots.bots.length > SEARCH_THRESHOLD;
+  const q = query.trim().toLowerCase();
+  const visibleEntries =
+    searchable && q
+      ? entries.filter(
+          (entry) =>
+            entry.bot.name.toLowerCase().includes(q) || entry.bot.id.toLowerCase().includes(q),
+        )
+      : entries;
   const openCount = attention.filter((entry) => entry.status === "open").length;
   const coordinatorId = coordination.coordinatorAgentId ?? bots.defaultBotId;
   const openBot = route.route === "bot" ? (route.params.id ?? "") : "";
   const openRoom = route.route === "room" ? (route.params.id ?? "") : "";
-  const botChoices = bots.bots.map((entry) => ({ id: entry.id, name: entry.name || entry.id }));
 
   return (
-    <div className="conv-nav" data-testid="conv-nav">
-      <div className="conv-nav__head">
-        <span className="conv-nav__title">{t("nav.home")}</span>
-        <button
-          type="button"
-          className="btn btn--icon conv-nav__add"
-          aria-label={t("room.new")}
-          title={t("room.new")}
-          data-testid="conv-new-room"
-          onClick={() => setCreating(true)}
-        >
-          <Plus aria-hidden="true" />
-        </button>
-      </div>
+    <>
       {openCount > 0 ? (
         <a
           className="conv-nav__needs"
@@ -74,7 +88,21 @@ export function ConversationNav({ route }: { route: Location }) {
       ) : (
         <div className="conv-nav__section" data-testid="conv-bots">
           <span className="conv-nav__section-title">{t("conv.bots")}</span>
-          {entries.map((entry) => (
+          {searchable ? (
+            <input
+              type="search"
+              className="conv-nav__search"
+              placeholder={t("conv.searchBots")}
+              aria-label={t("conv.searchBots")}
+              data-testid="conv-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          ) : null}
+          {searchable && q && visibleEntries.length === 0 ? (
+            <p className="conv-nav__empty">{t("conv.searchNone")}</p>
+          ) : null}
+          {visibleEntries.map((entry) => (
             <BotRow
               key={entry.bot.id}
               entry={entry}
@@ -116,6 +144,31 @@ export function ConversationNav({ route }: { route: Location }) {
           <p className="conv-nav__empty">{t("room.empty")}</p>
         ) : null}
       </div>
+    </>
+  );
+}
+
+/** The ＋ that opens the new-room drawer; the column's head has it, and so does the landing
+ *  page's header on the phone and the narrow layout. */
+export function NewRoomButton() {
+  const { t } = useI18n();
+  const stores = useStores();
+  const bots = stores.bots();
+  const connection = useGatewayConnection();
+  const [creating, setCreating] = useState(false);
+  const botChoices = bots.bots.map((entry) => ({ id: entry.id, name: entry.name || entry.id }));
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--icon conv-nav__add"
+        aria-label={t("room.new")}
+        title={t("room.new")}
+        data-testid="conv-new-room"
+        onClick={() => setCreating(true)}
+      >
+        <Plus aria-hidden="true" />
+      </button>
       <NewRoomDrawer
         open={creating}
         onOpenChange={setCreating}
@@ -126,7 +179,7 @@ export function ConversationNav({ route }: { route: Location }) {
           appRouter.navigate("room", { id: room.id });
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -170,7 +223,8 @@ function BotRow({
       setArmed(false);
     }
   };
-  const line = statusLine(status, t);
+  const sessionsLoaded = useStores().bots((state) => state.sessionsLoaded);
+  const line = statusLine(status, sessionsLoaded, t);
   return (
     <div
       className={`conv-row conv-row--bot is-${status.state}${active ? " is-active" : ""}`}
@@ -251,9 +305,13 @@ function Avatar({ bot }: { bot: Bot }) {
 }
 
 /** The row's second line: what it is doing now, when it went wrong, or the last thing it said. */
-function statusLine(status: BotStatus, t: StepTranslator): string {
+function statusLine(status: BotStatus, sessionsLoaded: boolean, t: StepTranslator): string {
   if (status.state === "idle") {
-    return status.lastPreview ? previewLine(status.lastPreview) : t("bot.nothingYet");
+    // 「还没有对话」 is a statement about the sessions; before they are in it is not known.
+    if (status.lastPreview) {
+      return previewLine(status.lastPreview);
+    }
+    return sessionsLoaded ? t("bot.nothingYet") : "";
   }
   if (status.state === "error") {
     // The state beside it already says 「出错了」; what the line adds is when. (It used to

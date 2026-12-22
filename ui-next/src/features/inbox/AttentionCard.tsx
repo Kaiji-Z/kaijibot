@@ -60,9 +60,19 @@ export type AttentionCardProps = {
   onNavigate?: () => void;
   /** The ?item= deep link's target: drawn with the highlight ring. */
   highlighted?: boolean;
+  /** Offered when the shell can show this item's full context: names the item in the address
+   *  and opens the details (the phone's bottom drawer, the narrow layout's side page, the
+   *  medium layout's sheet — the wide column is usually standing already). */
+  onInspect?: () => void;
 };
 
-export function AttentionCard({ item, request, onNavigate, highlighted }: AttentionCardProps) {
+export function AttentionCard({
+  item,
+  request,
+  onNavigate,
+  highlighted,
+  onInspect,
+}: AttentionCardProps) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
@@ -144,6 +154,22 @@ export function AttentionCard({ item, request, onNavigate, highlighted }: Attent
               {t(ACTION_LABEL_KEYS[action])}
             </button>
           ))}
+          {onInspect ? (
+            <button
+              type="button"
+              className="btn"
+              data-testid="attention-inspect"
+              onClick={onInspect}
+            >
+              {t("shell.details")}
+            </button>
+          ) : null}
+        </div>
+      ) : onInspect ? (
+        <div className="attention-card__actions">
+          <button type="button" className="btn" data-testid="attention-inspect" onClick={onInspect}>
+            {t("shell.details")}
+          </button>
         </div>
       ) : null}
     </div>

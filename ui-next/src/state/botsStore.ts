@@ -30,6 +30,10 @@ export type BotsState = {
   runIdsBySession: Record<string, string[]>;
   /** The last final assistant message per session (chat `state:"final"`). */
   finals: Record<string, FinalMessage>;
+  /** The tool events already taken as run events, as `runId#seq`, newest last. The gateway
+   *  sends a run's tool events to the connection that started it AND mirrors each of them to
+   *  every session subscriber: whichever copy arrives first is the one that counts. */
+  toolEdges: string[];
 };
 
 export const EMPTY_BOTS_STATE: BotsState = {
@@ -41,7 +45,28 @@ export const EMPTY_BOTS_STATE: BotsState = {
   runs: {},
   runIdsBySession: {},
   finals: {},
+  toolEdges: [],
 };
+
+/** Tool events remembered at once — far more than one turn has, few enough to scan. */
+const MAX_TOOL_EDGES = 96;
+
+/**
+ * Marks the tool event `payload` as taken; null when it already was. An event without both a run
+ * id and a seq has no identity to remember and is always taken.
+ */
+function takeToolEdge(state: BotsState, payload: Record<string, unknown>): BotsState | null {
+  const runId = payload.runId;
+  const seq = payload.seq;
+  if (typeof runId !== "string" || typeof seq !== "number") {
+    return state;
+  }
+  const edge = `${runId}#${seq}`;
+  if (state.toolEdges.includes(edge)) {
+    return null;
+  }
+  return { ...state, toolEdges: [...state.toolEdges.slice(1 - MAX_TOOL_EDGES), edge] };
+}
 
 const INJECTED_FAILURE_PREFIX = "⚠️ Agent failed before reply:";
 
@@ -195,7 +220,16 @@ function mergeRow(state: BotsState, raw: Record<string, unknown> | undefined): B
 export function applyBotsFrame(state: BotsState, frame: GatewayFrame): BotsState {
   switch (frame.event) {
     case "agent": {
-      const runs = applyAgentEvent(state.runs, asObject(frame.payload) as never);
+      const payload = asObject(frame.payload);
+      if (payload?.stream === "tool") {
+        const taken = takeToolEdge(state, payload);
+        // The mirror of this event (below) may have been first.
+        if (taken === null) {
+          return state;
+        }
+        return { ...taken, runs: applyAgentEvent(taken.runs, payload as never) };
+      }
+      const runs = applyAgentEvent(state.runs, payload as never);
       return runs === state.runs ? state : { ...state, runs };
     }
     case "chat":
@@ -213,14 +247,24 @@ export function applyBotsFrame(state: BotsState, frame: GatewayFrame): BotsState
       return state;
     }
     case "session.tool": {
-      const payload = asObject(frame.payload) as SessionMessagePayload | null;
+      const payload = asObject(frame.payload);
+      // A run's tool events reach only the connection that started it; every session subscriber
+      // gets this mirror of them. A page opened — or reloaded — mid-run has the mirror alone, so
+      // its run's steps take their arguments from it too.
+      let next = state;
+      if (payload?.stream === "tool") {
+        const taken = takeToolEdge(state, payload);
+        if (taken !== null) {
+          next = { ...taken, runs: applyAgentEvent(taken.runs, payload as never) };
+        }
+      }
       if (
         payload?.session &&
         typeof (payload.session as Record<string, unknown>).key === "string"
       ) {
-        return mergeRow(state, payload.session as Record<string, unknown>);
+        return mergeRow(next, payload.session as Record<string, unknown>);
       }
-      return state;
+      return next;
     }
     default:
       return state;

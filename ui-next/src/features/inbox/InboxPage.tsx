@@ -1,7 +1,8 @@
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
-import { useRoute } from "../../app/router.ts";
+import { appRouter, useRoute } from "../../app/router.ts";
+import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -37,6 +38,12 @@ export function InboxPage() {
   // The deep link's target (spec 9.6 step 3): ?item=<id> highlights and scrolls to the card.
   const targetId = params.item ?? null;
   const ackedTargetRef = useRef<string | null>(null);
+  const shell = useShell();
+  // A card's 详情 names the item in the address and opens the details beside (or over) the list.
+  const inspect = (id: string) => {
+    appRouter.navigate("inbox", id === targetId ? {} : { item: id });
+    shell.openInspector();
+  };
 
   const { open, done } = splitAttention(items);
 
@@ -141,7 +148,12 @@ export function InboxPage() {
         <>
           <div className="page-inbox__group" data-testid="inbox-open">
             {open.map((item) => (
-              <AttentionCard key={item.id} item={item} highlighted={item.id === targetId} />
+              <AttentionCard
+                key={item.id}
+                item={item}
+                highlighted={item.id === targetId}
+                onInspect={() => inspect(item.id)}
+              />
             ))}
           </div>
           {done.length > 0 ? (

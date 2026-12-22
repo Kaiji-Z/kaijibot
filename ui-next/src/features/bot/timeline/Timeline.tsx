@@ -14,15 +14,19 @@ import type { ChatMessageRow } from "../../../rpc/chat.ts";
 import type { HandoffTarget } from "../composer/Composer.tsx";
 import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
 import { RunActivity } from "../run/RunActivity.tsx";
+import { markScroll, recallScroll } from "./scroll-memory.ts";
 import { SpeakButton } from "./SpeakButton.tsx";
 
 // The conversation timeline (spec 5.6): history rows as flat markdown replies, the streamed
 // reply in a live bubble with a caret, 「加载更早」 on top when more history exists, and a
 // scroll container of its own that follows the bottom and never fights the user's scroll-up (a
-// 回到底部 button appears once they leave it). §5.11's performance rule: the streamed reply's
-// deltas land in THIS component's local buffer (bus subscription) and flush once per animation
-// frame — they never pass through the global chat store. §7.4: each bubble has a handoff menu
-// (转交给… / 交给总管) that hands that message's text to another bot.
+// 回到底部 button appears once they leave it; a conversation opened again is where it was left,
+// spec §14.4). While the history is on its way the place of the first reply is a skeleton —
+// never the words of an empty conversation — and a pull the gateway refused says so. §5.11's
+// performance rule: the streamed reply's deltas land in THIS component's local buffer (bus
+// subscription) and flush once per animation frame — they never pass through the global chat
+// store. §7.4: each bubble has a handoff menu (转交给… / 交给总管) that hands that message's text
+// to another bot.
 
 /** How far from the bottom the user may be and still be followed. */
 const FOLLOW_GAP_PX = 80;
@@ -54,13 +58,20 @@ export function Timeline({
   onStop,
   retry,
   onRetry,
+  failed = false,
+  onRetryHistory,
 }: {
   entries: TimelineEntry[];
   sessionKey: string;
   hasMore: boolean;
+  /** The history is on its way: an empty list is not an empty conversation yet. */
   loading: boolean;
   emptyText: string;
   topicDivided: boolean;
+  /** The history pull did not answer: what is on screen is not the conversation (spec §14.4). */
+  failed?: boolean;
+  /** Try the history pull again; offered with `failed`. */
+  onRetryHistory?: () => void;
   /** The bot is working on a reply that has no text yet: show that it is thinking. */
   pending?: boolean;
   /** The OTHER bots, for the per-message handoff menu (§7.4). */
@@ -172,6 +183,8 @@ export function Timeline({
   // opens a gap without anyone touching the wheel. Only a wheel, a touch, the scrollbar or a
   // scrolling key hands the position to the user; reaching the bottom takes it back.
   const userHoldsScroll = useRef(false);
+  /** Where this conversation was left, until its rows are on screen to scroll to (spec §14.4). */
+  const restoreTop = useRef<number | null>(null);
 
   const measure = () => {
     const viewport = viewportRef.current;
@@ -185,26 +198,50 @@ export function Timeline({
     }
     followRef.current = nearBottom || !userHoldsScroll.current;
     setAway(!followRef.current);
+    markScroll(sessionKey, { top: viewport.scrollTop, atBottom: followRef.current });
   };
 
   const handScrollToUser = () => {
     userHoldsScroll.current = true;
   };
 
-  // Another conversation starts at its latest turn, whatever the previous one's scroll was.
+  // Another conversation opens where it was left when the reader had left its latest message;
+  // read to the end (or never scrolled), it follows to what is newest now (spec §14.4).
   useEffect(() => {
-    userHoldsScroll.current = false;
-    followRef.current = true;
-    setAway(false);
+    const mark = recallScroll(sessionKey);
+    if (mark && !mark.atBottom) {
+      userHoldsScroll.current = true;
+      followRef.current = false;
+      restoreTop.current = mark.top;
+      setAway(true);
+    } else {
+      userHoldsScroll.current = false;
+      followRef.current = true;
+      restoreTop.current = null;
+      setAway(false);
+    }
   }, [sessionKey]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (viewport && followRef.current) {
+    if (!viewport) {
+      return;
+    }
+    const wanted = restoreTop.current;
+    if (wanted !== null) {
+      // The place they stopped at exists once the rows do: until the pull lands (or the kept
+      // copy does) there is nothing to scroll to.
+      if (!loading || entries.length > 0) {
+        viewport.scrollTop = wanted;
+        restoreTop.current = null;
+      }
+      return;
+    }
+    if (followRef.current) {
       // Instant, never smooth: a smooth scroll per frame would lag behind the streaming text.
       viewport.scrollTop = viewport.scrollHeight;
     }
-  }, [sessionKey, entries, liveText, pending]);
+  }, [sessionKey, entries, liveText, pending, loading]);
 
   // The viewport itself changes size (the step bar, the mode row, the phone keyboard): a
   // resize fires no scroll event, so stay pinned from here.
@@ -232,6 +269,13 @@ export function Timeline({
     setAway(false);
     viewport.scrollTop = viewport.scrollHeight;
   };
+
+  // Offered with a refused pull, where nothing or only the last visit's rows are on screen.
+  const tryAgain = onRetryHistory ? (
+    <button type="button" className="btn" onClick={onRetryHistory}>
+      {t("timeline.tryAgain")}
+    </button>
+  ) : null;
 
   return (
     <>
@@ -267,8 +311,35 @@ export function Timeline({
               </button>
             </div>
           ) : null}
+          {failed && (visible.length > 0 || streamShown || pending) ? (
+            // What is on screen is the last visit's copy; the newest did not come.
+            <div className="timeline__notice" data-testid="timeline-stale" role="status">
+              <span>{t("timeline.stale")}</span>
+              {tryAgain}
+            </div>
+          ) : null}
           {visible.length === 0 && !streamShown && !pending ? (
-            <p className="timeline__empty">{emptyText}</p>
+            loading ? (
+              <div
+                className="timeline__waiting"
+                data-testid="timeline-loading"
+                role="status"
+                aria-label={t("timeline.loading")}
+              >
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : failed ? (
+              <div className="timeline__empty" data-testid="timeline-failed">
+                <p>{t("timeline.failed")}</p>
+                {tryAgain}
+              </div>
+            ) : (
+              <p className="timeline__empty">{emptyText}</p>
+            )
           ) : null}
           {visible.map((entry, index) =>
             entry.kind === "message" ? (

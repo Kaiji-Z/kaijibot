@@ -7,6 +7,8 @@ import {
 } from "../../../app/gateway-connection.ts";
 import { CHAT_COMMANDS } from "../../../domain/chat-commands.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { installFakeStorage } from "../../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -19,6 +21,8 @@ import { Composer } from "./Composer.tsx";
 // send keeps the text in the box with an inline error.
 
 let sockets: InstalledFakeWebSocket;
+/** A fresh instance per test: the composer keeps its draft in the stores (spec §14.4). */
+let stores: ReturnType<typeof createAppStores>;
 
 async function respondOk(method: string) {
   const socket = sockets.last();
@@ -47,6 +51,7 @@ function lastFrame(
 beforeEach(async () => {
   installFakeStorage("localStorage");
   sockets = installFakeWebSocket();
+  stores = createAppStores();
   configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("zh-CN");
 });
@@ -60,15 +65,17 @@ afterEach(() => {
 
 async function boot(running = false) {
   const view = render(
-    <Composer
-      sessionKey="agent:main:main"
-      botName="main"
-      running={running}
-      model="zai/glm-5.3-flash"
-      thinkingLevel="auto"
-      onSend={() => {}}
-      onNewTopic={() => {}}
-    />,
+    <StoresProvider value={stores}>
+      <Composer
+        sessionKey="agent:main:main"
+        botName="main"
+        running={running}
+        model="zai/glm-5.3-flash"
+        thinkingLevel="auto"
+        onSend={() => {}}
+        onNewTopic={() => {}}
+      />
+    </StoresProvider>,
   );
   // The composer's effect starts the connection; complete the challenge → connect → hello
   // handshake so requests are accepted (the same flow gateway.test drives).

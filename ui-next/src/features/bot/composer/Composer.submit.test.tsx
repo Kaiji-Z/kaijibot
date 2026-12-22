@@ -6,6 +6,8 @@ import {
   getGatewayConnection,
 } from "../../../app/gateway-connection.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { installFakeStorage } from "../../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -19,6 +21,8 @@ import { Composer, type SubmitInfo, type SubmitPhase } from "./Composer.tsx";
 // the box). A steer joins the turn in progress: its words go out the same way, as a steer.
 
 let sockets: InstalledFakeWebSocket;
+/** A fresh instance per test: the composer keeps its draft in the stores (spec §14.4). */
+let stores: ReturnType<typeof createAppStores>;
 
 type Sent = Array<[SubmitPhase, SubmitInfo]>;
 
@@ -54,16 +58,18 @@ async function boot(
   options: { running?: boolean; onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void } = {},
 ) {
   render(
-    <Composer
-      sessionKey="agent:main:main"
-      botName="main"
-      running={options.running ?? false}
-      model="zai/glm-5.3-flash"
-      thinkingLevel="auto"
-      onSend={() => {}}
-      onSubmit={options.onSubmit}
-      onNewTopic={() => {}}
-    />,
+    <StoresProvider value={stores}>
+      <Composer
+        sessionKey="agent:main:main"
+        botName="main"
+        running={options.running ?? false}
+        model="zai/glm-5.3-flash"
+        thinkingLevel="auto"
+        onSend={() => {}}
+        onSubmit={options.onSubmit}
+        onNewTopic={() => {}}
+      />
+    </StoresProvider>,
   );
   // The composer's effect starts the connection; complete challenge → connect → hello, the
   // same handshake Composer.test.tsx drives, so requests are accepted.
@@ -103,6 +109,7 @@ const boxText = () => (screen.getByTestId("composer-input") as HTMLTextAreaEleme
 beforeEach(async () => {
   installFakeStorage("localStorage");
   sockets = installFakeWebSocket();
+  stores = createAppStores();
   configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("zh-CN");
 });

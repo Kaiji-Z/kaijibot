@@ -20,6 +20,7 @@ import {
   EMPTY_COORDINATION_STATE,
   type CoordinationState,
 } from "./coordinationStore.ts";
+import { createDraftStore, type DraftState } from "./draftStore.ts";
 import { createInboxStore, type InboxState, type InboxStore } from "./inboxStore.ts";
 import { applyPresenceFrame, EMPTY_PRESENCE_STATE, type PresenceState } from "./presenceStore.ts";
 
@@ -38,6 +39,8 @@ export type AppStores = {
   presence: UseBoundStore<StoreApi<PresenceState>>;
   /** The inbox's view state (the fold of 「已处理」), shared by its selector column and its page. */
   inbox: UseBoundStore<StoreApi<InboxStore>>;
+  /** What the user has in hand, per conversation (spec §14.4). */
+  drafts: UseBoundStore<StoreApi<DraftState>>;
   activity: ActivityBuffer;
   /** Pushes one frame through the stores and onto the bus. */
   dispatch: (frame: GatewayFrame) => void;
@@ -52,6 +55,7 @@ export function createAppStores(): AppStores {
   const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
   const presence = create<PresenceState>()(() => EMPTY_PRESENCE_STATE);
   const inbox = createInboxStore();
+  const drafts = createDraftStore();
   const activity = createActivityBuffer();
   const gapHandlers = new Set<() => void>();
   const dispatch = (frame: GatewayFrame) => {
@@ -77,6 +81,7 @@ export function createAppStores(): AppStores {
     coordination,
     presence,
     inbox,
+    drafts,
     activity,
     dispatch,
     onGap: (handler) => {

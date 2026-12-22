@@ -1,3 +1,4 @@
+import { leadLineOf } from "../../domain/lead-line.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { textOfContent } from "../../domain/timeline.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
@@ -119,17 +120,6 @@ function frameTs(payload: Record<string, unknown>, receivedAt: number): number {
 function excerpt(text: string): string {
   const firstLine = text.split("\n", 1)[0] ?? "";
   return firstLine.slice(0, 80);
-}
-
-/** A reply's first line that says something: a code fence or a blank line opens nothing. */
-function leadLineOf(text: string): string {
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed && !trimmed.startsWith("```") && !trimmed.startsWith("~~~")) {
-      return trimmed;
-    }
-  }
-  return text.split("\n", 1)[0]?.trim() ?? "";
 }
 
 function errorTextOf(data: Record<string, unknown>): string {

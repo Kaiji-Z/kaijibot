@@ -9,6 +9,7 @@ import {
 } from "react";
 import { cn } from "../components/cn.ts";
 import { installCodeCopyHandler } from "../components/code-copy.ts";
+import { Sheet } from "../components/Sheet.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
@@ -174,30 +175,47 @@ export function AppShell({ children }: AppShellProps) {
   // remembered.
   const columnar = hasDetailsColumn(layout);
   const sheeted = layout === "medium";
+  // The phone and the narrow layout have no standing column either: their details are drawers
+  // (spec §14.2) — the phone's is the bottom sheet, the narrow layout's the same over-the-edge
+  // side page the medium layout uses. Not remembered: a drawer covers the work, and a new tab
+  // opens with it closed.
+  const drawerLayout = compact || rail;
   const railOpen = columnar && hasInspector(tab) && (prefs.rail?.[tab] ?? true);
   const [sheets, setSheets] = useState<Partial<Record<TabId, boolean>>>({});
   const sheetOpen = sheeted && hasInspector(tab) && (sheets[tab] ?? false);
+  const [drawer, setDrawer] = useState(false);
+  const drawerOpen = drawerLayout && hasInspector(tab) && drawer;
   const setSheet = useCallback(
     (open: boolean) => setSheets((current) => ({ ...current, [tab]: open })),
     [tab],
   );
+  // A drawer is not a choice to remember: the next tab starts closed.
+  useEffect(() => {
+    setDrawer(false);
+  }, [tab]);
   // One delegated listener serves the copy button of every code block, on every page.
   useEffect(() => installCodeCopyHandler(document), []);
-  // Esc closes the medium sheet — unless one of the page's own dialogs is open; that takes the key.
+  // Esc closes the side page — unless one of the page's own dialogs is open; that takes the key.
+  // (The phone's drawer is the Sheet, which takes its own Esc.)
+  const sidePageOpen = sheetOpen || drawerOpen;
   useEffect(() => {
-    if (!sheetOpen) {
+    if (!sidePageOpen) {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
-        setSheet(false);
+        if (sheeted) {
+          setSheet(false);
+        } else {
+          setDrawer(false);
+        }
       }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [sheetOpen, setSheet]);
+  }, [sidePageOpen, sheeted, setSheet]);
   const openInspector = useCallback(() => {
     if (columnar) {
       if (!railOpen) {
@@ -205,13 +223,15 @@ export function AppShell({ children }: AppShellProps) {
       }
     } else if (sheeted) {
       setSheet(true);
+    } else {
+      setDrawer(true);
     }
   }, [columnar, sheeted, railOpen, tab, setSheet]);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
   const scrollLocked = opensAsPage(route.route, route.params);
   const shellInfo = useMemo(
-    () => ({ railManaged: columnar || sheeted, openInspector }),
-    [columnar, sheeted, openInspector],
+    () => ({ railManaged: columnar || sheeted || drawerLayout, openInspector }),
+    [columnar, sheeted, drawerLayout, openInspector],
   );
   return (
     <ShellContext.Provider value={shellInfo}>
@@ -219,7 +239,7 @@ export function AppShell({ children }: AppShellProps) {
         className="app-shell"
         data-layout={layout}
         data-tab={tab}
-        data-rail={railOpen ? "open" : sheetOpen ? "sheet" : undefined}
+        data-rail={railOpen ? "open" : sidePageOpen ? "sheet" : undefined}
         style={
           {
             "--pane-left": `${prefs.left ?? PANE_LIMITS.left.fallback}px`,
@@ -283,22 +303,24 @@ export function AppShell({ children }: AppShellProps) {
               <span className="app-topbar__title">{t(`nav.${tab}`)}</span>
             )}
             <ConnectionStatusBadge />
-            {/* The details' switch: the wide layout's column (open or closed as remembered) or
-                the medium layout's sheet. The phone and the narrow layout show their details in
-                drawers (spec §14.2), which come with their own entries on the page. */}
-            {(columnar || sheeted) && hasInspector(tab) ? (
+            {/* The details' switch: the wide layout's column (open or closed as remembered), the
+                medium layout's sheet, the narrow layout's drawer — or the phone's bottom sheet.
+                Every layout has some detail to show (spec §14.3). */}
+            {(columnar || sheeted || drawerLayout) && hasInspector(tab) ? (
               <button
                 type="button"
                 className="app-topbar__rail"
                 aria-label={t("shell.details")}
                 title={t("shell.details")}
-                aria-pressed={railOpen || sheetOpen}
+                aria-pressed={railOpen || sheetOpen || drawerOpen}
                 data-testid="rail-toggle"
                 onClick={() => {
                   if (columnar) {
                     panePrefsStore.setRail(tab, !railOpen);
-                  } else {
+                  } else if (sheeted) {
                     setSheet(!sheetOpen);
+                  } else {
+                    setDrawer(!drawer);
                   }
                 }}
               >
@@ -327,9 +349,10 @@ export function AppShell({ children }: AppShellProps) {
             <PaneInspector route={route} />
           </aside>
         ) : null}
-        {sheetOpen ? (
-          // The medium layout's details: a sheet over the work column's right edge. It covers,
-          // it does not squeeze — the work keeps its width, and the page stays usable beside it.
+        {sheetOpen || (rail && drawerOpen) ? (
+          // The medium layout's details — and the narrow layout's drawer (spec §14.2): the same
+          // side page over the work column's right edge. It covers, it does not squeeze — the
+          // work keeps its width, and the page stays usable beside it.
           <aside
             className="detail-sheet"
             data-testid="detail-sheet"
@@ -342,7 +365,13 @@ export function AppShell({ children }: AppShellProps) {
                 aria-label={t("shell.closeDetails")}
                 title={t("shell.closeDetails")}
                 data-testid="detail-sheet-close"
-                onClick={() => setSheet(false)}
+                onClick={() => {
+                  if (sheeted) {
+                    setSheet(false);
+                  } else {
+                    setDrawer(false);
+                  }
+                }}
               >
                 <X className="app-topbar__rail-icon" aria-hidden />
               </button>
@@ -351,6 +380,18 @@ export function AppShell({ children }: AppShellProps) {
               <PaneInspector route={route} />
             </div>
           </aside>
+        ) : null}
+        {compact && drawerOpen ? (
+          // The phone's details (spec §14.2): the bottom sheet — the existing one, with its own
+          // backdrop, Esc and focus handling.
+          <Sheet
+            open={drawerOpen}
+            onOpenChange={setDrawer}
+            side="bottom"
+            title={t("shell.details")}
+          >
+            <PaneInspector route={route} />
+          </Sheet>
         ) : null}
       </div>
     </ShellContext.Provider>

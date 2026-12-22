@@ -1,9 +1,11 @@
 import { Bell, Bot as BotIcon, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { appRouter } from "../../app/router.ts";
+import { appRouter, useRoute } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { Sheet } from "../../components/Sheet.tsx";
 import { deriveBotStatus, formatDuration, sortBots } from "../../domain/bot-status.ts";
+import { spokenLines } from "../../domain/lead-line.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
 import { stripGatewayEnvelope } from "../../domain/timeline.ts";
@@ -11,6 +13,7 @@ import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat } from "../../rpc/chat.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { ConversationList, NewRoomButton } from "../conversations/ConversationNav.tsx";
 import { sortOpenAttention } from "../inbox/attention-actions.ts";
 import { AttentionCard } from "../inbox/AttentionCard.tsx";
 import { SetupWizard } from "../system/wizard/SetupWizard.tsx";
@@ -79,8 +82,9 @@ const PREVIEW_MAX_CHARS = 160;
 export function previewLine(text: string): string {
   // A preview the gateway wrote may carry its own envelope — the Sender metadata block and a
   // timestamp before the words (recorded 2026-12-22: a bot's row read 「Sender (untrusted
-  // metadata): ```json …」). The words alone are the preview.
-  const plain = stripGatewayEnvelope(text).trim();
+  // metadata): ```json …」). The words alone are the preview, and no fence or blank line takes
+  // one of its two lines (a card used to read 「```」 where the reply's first sentence was).
+  const plain = spokenLines(stripGatewayEnvelope(text)).join("\n");
   return plain.length > PREVIEW_MAX_CHARS ? `${plain.slice(0, PREVIEW_MAX_CHARS)}…` : plain;
 }
 
@@ -91,6 +95,11 @@ export function HomePage() {
   const coordination = stores.coordination();
   const { t } = useI18n();
   const connection = useGatewayConnection();
+  const route = useRoute();
+  const layout = useLayout();
+  // The landing page of the 对话 tab on the phone and the narrow layout is the list itself
+  // (spec §14.2) — no cards, no filters.
+  const listLayout = layout === "phone" || layout === "narrow";
   const [filter, setFilter] = useState<HomeFilter>(readStoredFilter);
   const [pendingStop, setPendingStop] = useState<BotEntry | null>(null);
   const [stopError, setStopError] = useState<string | null>(null);
@@ -186,26 +195,32 @@ export function HomePage() {
   return (
     <section className="page page-home" data-route="home">
       <header className="page-home__header">
-        <div className="filter-chips" role="group" aria-label={t("home.filterLabel")}>
-          {(
-            [
-              ["all", "home.filterAll"],
-              ["working", "home.filterWorking"],
-              ["waiting", "home.filterWaiting"],
-              ["idle", "home.filterIdle"],
-            ] as const
-          ).map(([key, labelKey]) => (
-            <button
-              key={key}
-              type="button"
-              className={`filter-chip${filter === key ? " is-active" : ""}`}
-              aria-pressed={filter === key}
-              onClick={() => applyFilter(key)}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
+        {listLayout ? (
+          // The landing page of the 对话 tab on the phone and the narrow layout is the list
+          // itself (spec §14.2); its header carries the new-room button instead of the filters.
+          <NewRoomButton />
+        ) : (
+          <div className="filter-chips" role="group" aria-label={t("home.filterLabel")}>
+            {(
+              [
+                ["all", "home.filterAll"],
+                ["working", "home.filterWorking"],
+                ["waiting", "home.filterWaiting"],
+                ["idle", "home.filterIdle"],
+              ] as const
+            ).map(([key, labelKey]) => (
+              <button
+                key={key}
+                type="button"
+                className={`filter-chip${filter === key ? " is-active" : ""}`}
+                aria-pressed={filter === key}
+                onClick={() => applyFilter(key)}
+              >
+                {t(labelKey)}
+              </button>
+            ))}
+          </div>
+        )}
         {disconnected ? (
           <p className="page-home__last-update" data-testid="last-update">
             {t("home.lastUpdate", { time: clockTime(lastDataAt) })}
@@ -234,6 +249,19 @@ export function HomePage() {
           <p>{t("home.empty")}</p>
           <p className="page-home__empty-hint">{t("home.emptyHint")}</p>
         </div>
+      ) : listLayout ? (
+        // The list itself (spec §14.2): the same rows the selector column shows, full width.
+        // The setup card keeps its place above it — a first run must still be finished.
+        <>
+          {modelConfigured === false && connected ? (
+            <SetupCard
+              onLaunch={() => {
+                setWizardOpen(true);
+              }}
+            />
+          ) : null}
+          <ConversationList route={route} />
+        </>
       ) : (
         <>
           {modelConfigured === false && connected ? (
@@ -251,6 +279,7 @@ export function HomePage() {
                 key={entry.bot.id}
                 entry={entry}
                 connected={connected}
+                sessionsLoaded={bots.sessionsLoaded}
                 isCoordinator={
                   entry.bot.id === (coordination.coordinatorAgentId ?? bots.defaultBotId)
                 }
@@ -312,11 +341,14 @@ export function HomePage() {
 function BotCard({
   entry,
   connected,
+  sessionsLoaded,
   isCoordinator,
   onStop,
 }: {
   entry: BotEntry;
   connected: boolean;
+  /** Whether the sessions are in: until they are, an idle badge says nothing about a conversation. */
+  sessionsLoaded: boolean;
   /** The resolved 总管 (coordination pointer, else the default bot) — spec §7.6. */
   isCoordinator?: boolean;
   onStop: () => void;
@@ -324,6 +356,9 @@ function BotCard({
   const { t } = useI18n();
   const { bot, status } = entry;
   const working = status.state === "working";
+  // 「还没有对话」 is a statement about the sessions; before they are in it is not known (seen
+  // live 2026-12-22: every card said it for the seconds a booting gateway took to answer).
+  const waiting = status.state === "idle" && !status.lastPreview && !sessionsLoaded;
   const time =
     working || status.state === "waiting"
       ? t("home.activeFor", { duration: formatDuration(Math.max(0, Date.now() - status.since), t) })
@@ -365,13 +400,19 @@ function BotCard({
               {t(`bot.state.${status.state}`)}
             </span>
           </span>
-          <span className="bot-card__step" data-testid="step-line">
+          <span
+            className={`bot-card__step${waiting ? " is-waiting" : ""}`}
+            data-testid="step-line"
+            data-waiting={waiting ? "true" : undefined}
+          >
             {status.state === "idle"
               ? // An idle bot with nothing said yet used to fall through to the generic step
                 // word and read 「在处理」 while doing nothing.
                 status.lastPreview
                 ? previewLine(status.lastPreview)
-                : t("bot.nothingYet")
+                : sessionsLoaded
+                  ? t("bot.nothingYet")
+                  : ""
               : stepLineText(status.stepText, t)}
           </span>
         </span>

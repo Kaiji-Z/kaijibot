@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasDetailsColumn, hasSelectorColumn } from "../../app/breakpoints.ts";
 import { appRouter } from "../../app/router.ts";
+import { useShell } from "../../app/shell-context.tsx";
 import { useLayout } from "../../app/useLayout.ts";
 import { formatDuration } from "../../domain/bot-status.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -64,10 +65,12 @@ export function ActivityPage() {
   const version = useSyncExternalStore(stores.activity.subscribe, stores.activity.version);
   const { current, set, bots } = useActivityControls();
   // Without a selector column the page's header carries the view switch and the filters; where
-  // the details can be shown (the wide layout's column, or the medium layout's sheet) a wall row
-  // can be picked for it.
+  // the details can be shown (the wide layout's column, a sheet from 960, a drawer below) a wall
+  // row can be picked for it.
   const ownControls = !hasSelectorColumn(layout);
-  const canPick = hasDetailsColumn(layout) || layout === "medium";
+  const drawerLayout = layout === "phone" || layout === "narrow";
+  const canPick = hasDetailsColumn(layout) || layout === "medium" || drawerLayout;
+  const shell = useShell();
   const [paused, setPaused] = useState(false);
   const [windowMs, setWindowMs] = useState(WINDOWS[0]!.ms);
   const [now, setNow] = useState(() => Date.now());
@@ -194,7 +197,15 @@ export function ActivityPage() {
                     data-category={row.category}
                     data-row-id={row.id}
                     aria-pressed={row.id === current.row}
-                    onClick={() => set({ row: row.id === current.row ? null : row.id })}
+                    onClick={() => {
+                      const picking = row.id !== current.row;
+                      set({ row: picking ? row.id : null });
+                      // On the phone and the narrow layout the details live in the drawer:
+                      // picking a row is what opens it.
+                      if (picking && drawerLayout) {
+                        shell.openInspector();
+                      }
+                    }}
                   >
                     {cells}
                   </button>

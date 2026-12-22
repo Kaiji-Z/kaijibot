@@ -296,9 +296,10 @@ describe("ActivityPage without a selector column (the phone)", () => {
         <ActivityPage />
       </StoresProvider>,
     );
-    // No selector column beside it, no details to pick a row for.
+    // No selector column beside it; since S4 (§14.2) the details live in the drawer and a row
+    // is a pick for it — a button, not a dead div.
     expect(screen.queryByTestId("activity-nav")).toBeNull();
-    expect(screen.getAllByTestId("activity-row")[0]!.tagName).toBe("DIV");
+    expect(screen.getAllByTestId("activity-row")[0]!.tagName).toBe("BUTTON");
     expect(screen.getAllByTestId("activity-filter-cat-tool")).toHaveLength(1);
 
     fireEvent.click(screen.getByTestId("activity-filter-cat-tool"));

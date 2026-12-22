@@ -454,6 +454,12 @@ kbd {
   animation: detail-sheet-in 220ms var(--motion-quart);
 }
 
+/* The narrow layout's drawer (spec §14.2): 320, capped only by the icon rail's width — the
+   medium sheet's formula would hand the work column's spare pixels to nobody at 600–959. */
+.app-shell[data-layout="narrow"] .detail-sheet {
+  width: min(320px, calc(100vw - 88px));
+}
+
 @keyframes detail-sheet-in {
   from {
     transform: translateX(16px);
@@ -688,6 +694,26 @@ kbd {
   color: var(--ink-faint);
   font-size: var(--text-caption);
   line-height: 1.5;
+}
+
+/* The bot search (past 8 bots, spec §14.3): one quiet field under the section title. */
+.conv-nav__search {
+  margin: 6px 8px 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-0);
+  color: var(--ink);
+  font-size: var(--text-caption);
+}
+
+.conv-nav__search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.conv-nav__search::placeholder {
+  color: var(--ink-faint);
 }
 
 .conv-nav__skeleton {
@@ -1718,10 +1744,23 @@ kbd {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  min-height: calc(var(--text-label) * 1.45);
   color: var(--ink-muted);
   font-size: var(--text-label);
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+/* The sessions are not in yet: the line waits as a short bar instead of claiming that the bot
+   has no conversation. */
+.bot-card__step.is-waiting::before {
+  content: "";
+  display: block;
+  width: 38%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-1);
+  animation: home-skeleton 1.2s ease-in-out infinite;
 }
 
 /* The time is secondary and sits on the name's line: on a narrow card it folds in two lines
@@ -2078,6 +2117,68 @@ kbd {
   color: var(--ink-faint);
   font-size: var(--text-body);
   text-align: center;
+}
+
+.timeline__empty p {
+  margin: 0;
+}
+
+/* The history is on its way: the shape of a first reply where it will stand — never the words
+   of an empty conversation. */
+.timeline__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 48px 0 0;
+}
+
+.timeline__waiting span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-1);
+  animation: home-skeleton 1.2s ease-in-out infinite;
+}
+
+.timeline__waiting span:nth-child(1) {
+  width: 34%;
+  align-self: flex-end;
+}
+
+.timeline__waiting span:nth-child(2) {
+  width: 82%;
+}
+
+.timeline__waiting span:nth-child(3) {
+  width: 70%;
+}
+
+.timeline__waiting span:nth-child(4) {
+  width: 88%;
+}
+
+.timeline__waiting span:nth-child(5) {
+  width: 46%;
+}
+
+/* A pull the gateway refused: the words, and a way to try again. */
+.timeline__empty .btn,
+.timeline__notice .btn {
+  margin: 8px 0 0 12px;
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.timeline__notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
 }
 
 .timeline__bottom {
@@ -3071,10 +3172,17 @@ kbd {
   grid-area: 2 / 5;
   min-width: 0;
   max-width: 42vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--ink-faint);
   cursor: default;
+}
+
+/* The value clips with an ellipsis (a flex container's own text cannot): the whole name is in
+   the chip's title. */
+.composer__chip__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer__chip--static:hover {

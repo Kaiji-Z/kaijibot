@@ -192,6 +192,34 @@ describe("ConversationNav", () => {
     expect(screen.getByTestId("conv-stop").textContent).toBe("Stop");
   });
 
+  it("past eight bots the list grows a search field; under that it does not", () => {
+    boot();
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: Array.from({ length: 8 }, (_, index) => ({ id: `b${index}`, name: `bot${index}` })),
+        defaultId: "b0",
+      });
+    });
+    expect(screen.queryByTestId("conv-search")).toBeNull();
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: Array.from({ length: 9 }, (_, index) => ({ id: `b${index}`, name: `bot${index}` })),
+        defaultId: "b0",
+      });
+    });
+    const field = screen.getByTestId("conv-search") as HTMLInputElement;
+    expect(field.placeholder).toBe("Search bots");
+    fireEvent.change(field, { target: { value: "ot8" } });
+    const ids = [...screen.getByTestId("conv-bots").querySelectorAll("[data-nav-bot]")].map((row) =>
+      row.getAttribute("data-nav-bot"),
+    );
+    expect(ids).toEqual(["b8"]);
+    fireEvent.change(field, { target: { value: "nothing" } });
+    expect(screen.getByTestId("conv-bots").textContent).toContain("No bot by that name.");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.getByTestId("conv-bots").querySelectorAll("[data-nav-bot]")).toHaveLength(9);
+  });
+
   it("a bot whose last turn failed says when it failed — not 「Working on it」 under 「Failed」", () => {
     boot();
     act(() => {

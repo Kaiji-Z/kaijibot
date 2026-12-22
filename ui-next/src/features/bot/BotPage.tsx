@@ -15,6 +15,7 @@ import {
   applySendFailed,
   applySending,
   applySent,
+  openChatSession,
   timelineOf,
 } from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
@@ -40,6 +41,12 @@ export function BotPage() {
   const bots = stores.bots();
   const connection = useGatewayConnection();
   const [infoOpen, setInfoOpen] = useState(false);
+  /** The history pull this page last made for a conversation and could not finish (spec §14.4). */
+  const [historyTry, setHistoryTry] = useState<{
+    key: string;
+    failed: boolean;
+    attempt: number;
+  } | null>(null);
   // On the wide layout the shell's details column carries the info panel (spec §14.1).
   const { railManaged } = useShell();
   const botId = params.id ?? "";
@@ -54,19 +61,17 @@ export function BotPage() {
     [botId, params.session],
   );
 
-  // The page owns one chat store; on session change it pulls the history and subscribes. The
-  // pull waits for the hello: requests before it are rejected with "gateway not connected"
-  // (connection guard), and the connected flip re-runs this effect (live: T2.5 empty-timeline).
+  // The page owns one chat store; on session change it shows what the conversation last had
+  // (kept from the last visit) and pulls the history over it, then subscribes. The pull waits
+  // for the hello: requests before it are rejected with "gateway not connected" (connection
+  // guard), and the connected flip re-runs this effect (live: T2.5 empty-timeline).
   const connected = connection.status === "connected";
+  // A pull the gateway refused is not an empty conversation: the page says so and offers to try
+  // again (spec §14.4). `attempt` is THIS conversation's retry count; another starts from zero.
+  const attempt = historyTry?.key === sessionKey ? historyTry.attempt : 0;
+  const historyFailed = historyTry?.key === sessionKey ? historyTry.failed : false;
   useEffect(() => {
-    chatStore.setState((state) => ({
-      ...state,
-      sessionKey,
-      loading: true,
-      rows: [],
-      streaming: { runId: null, text: "" },
-      pendingTurn: null,
-    }));
+    chatStore.setState((state) => openChatSession(state, sessionKey));
     if (!connected) {
       return;
     }
@@ -80,10 +85,12 @@ export function BotPage() {
         });
         if (!cancelled) {
           chatStore.setState((state) => applyChatHistory(state, sessionKey, rows));
+          setHistoryTry(null);
         }
       } catch {
         if (!cancelled) {
           chatStore.setState((state) => ({ ...state, loading: false }));
+          setHistoryTry({ key: sessionKey, failed: true, attempt });
         }
       }
     };
@@ -99,7 +106,13 @@ export function BotPage() {
         () => {},
       );
     };
-  }, [sessionKey, stores, chatStore, connected]);
+  }, [sessionKey, stores, chatStore, connected, attempt]);
+  const retryHistory = () =>
+    setHistoryTry((prev) => ({
+      key: sessionKey,
+      failed: false,
+      attempt: (prev?.key === sessionKey ? prev.attempt : 0) + 1,
+    }));
 
   // Attention items are selected at the top level (a hook) and consumed by the selectors below.
   const attentionItems = stores.attention((state) => state.items);
@@ -353,6 +366,8 @@ export function BotPage() {
             onStop={onStop}
             retry={retry}
             onRetry={onRetry}
+            failed={historyFailed && !chatState.loading}
+            onRetryHistory={retryHistory}
           />
         </div>
         <Composer

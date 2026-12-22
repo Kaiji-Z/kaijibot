@@ -426,6 +426,10 @@ export const zh_CN: TranslationMap = {
     thinking: "正在思考",
     scrollToBottom: "回到底部",
     stopSpeaking: "停止朗读",
+    loading: "正在加载对话…",
+    failed: "没能加载对话。",
+    stale: "这是上次的记录，没取到最新的。",
+    tryAgain: "重试",
   },
   run: {
     stopped: "已停止",
@@ -1040,7 +1044,7 @@ export const zh_CN: TranslationMap = {
   console: {
     search: "搜索方法…",
     count: "{count} 个方法",
-    noMatch: "没有匹配的方法。",
+    noMatch: "���有匹配的方法。",
     pickOne: "在左侧选一个方法，查看说明并调用。",
     dangerTag: "危险",
     noNote: "这个方法还没有说明。",
@@ -1101,6 +1105,8 @@ export const zh_CN: TranslationMap = {
   },
   conv: {
     bots: "Bot",
+    searchBots: "搜索 bot",
+    searchNone: "没有叫这个名字的 bot。",
   },
   insp: {
     gateway: "网关",

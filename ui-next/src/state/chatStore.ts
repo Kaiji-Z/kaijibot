@@ -36,6 +36,11 @@ export type ChatState = {
   oldestAt: number | null;
   /** A successful `sessions.reset {reason:"new"}` put a 「新话题」 divider at the top. */
   topicDivided: boolean;
+  /** The latest rows of the conversations left open recently, by session key (spec §14.4):
+   *  going back to one shows them at once, and the pull that follows replaces them. */
+  kept: Record<string, ChatMessageRow[]>;
+  /** The keys of `kept`, least recently kept first; the first leave past the cap. */
+  keptOrder: string[];
 };
 
 export const EMPTY_CHAT_STATE: ChatState = {
@@ -48,7 +53,12 @@ export const EMPTY_CHAT_STATE: ChatState = {
   hasMore: false,
   oldestAt: null,
   topicDivided: false,
+  kept: {},
+  keptOrder: [],
 };
+
+/** Conversations whose rows are remembered at once. */
+export const MAX_KEPT_HISTORIES = 8;
 
 function chatTextOf(payload: ChatEventPayload): string {
   return textOfContent(payload.message?.content);
@@ -83,22 +93,82 @@ function settlePending(pending: PendingTurn | null, runId: string | undefined): 
 
 /** Pure reducers (exported for the fixture replays of the tests). */
 
+/** Pure: `rows` are what `sessionKey` last showed; a conversation showing nothing is forgotten. */
+export function keepHistory(
+  state: ChatState,
+  sessionKey: string,
+  rows: ChatMessageRow[],
+): ChatState {
+  if (rows.length === 0) {
+    if (!(sessionKey in state.kept)) {
+      return state;
+    }
+    const kept = { ...state.kept };
+    delete kept[sessionKey];
+    return {
+      ...state,
+      kept,
+      keptOrder: state.keptOrder.filter((key) => key !== sessionKey),
+    };
+  }
+  const order = [...state.keptOrder.filter((key) => key !== sessionKey), sessionKey];
+  const kept: Record<string, ChatMessageRow[]> = { ...state.kept, [sessionKey]: rows };
+  while (order.length > MAX_KEPT_HISTORIES) {
+    const oldest = order.shift();
+    if (oldest === undefined) {
+      break;
+    }
+    delete kept[oldest];
+  }
+  return { ...state, kept, keptOrder: order };
+}
+
 export function applyChatHistory(
   state: ChatState,
   sessionKey: string,
   rows: ChatMessageRow[],
 ): ChatState {
   const oldest = rows.length > 0 ? (rows[0]?.timestamp ?? null) : null;
-  return {
-    ...state,
+  return keepHistory(
+    {
+      ...state,
+      sessionKey,
+      rows,
+      loading: false,
+      hasMore: rows.length >= 50,
+      oldestAt: oldest,
+      topicDivided: false,
+      // The pull is what the gateway has; a send still in flight is not its business.
+      pendingTurn: null,
+    },
     sessionKey,
     rows,
-    loading: false,
+  );
+}
+
+/**
+ * The page opened `sessionKey` (spec §14.4). What that conversation last showed is on screen at
+ * once — the store's own rows when it is the same one, else its kept copy — and the pull the
+ * page makes over it is what the gateway has now.
+ */
+export function openChatSession(state: ChatState, sessionKey: string): ChatState {
+  const sameSession = state.sessionKey === sessionKey;
+  // The conversation left behind is remembered as it stood, with everything that landed since.
+  const remembered =
+    sameSession || state.sessionKey === null
+      ? state
+      : keepHistory(state, state.sessionKey, state.rows);
+  const rows = sameSession ? state.rows : (remembered.kept[sessionKey] ?? []);
+  return {
+    ...remembered,
+    sessionKey,
+    rows,
+    loading: true,
     hasMore: rows.length >= 50,
-    oldestAt: oldest,
-    topicDivided: false,
-    // The pull is what the gateway has; a send still in flight is not its business.
+    oldestAt: rows.length > 0 ? (rows[0]?.timestamp ?? null) : null,
+    streaming: { runId: null, text: "" },
     pendingTurn: null,
+    topicDivided: false,
   };
 }
 

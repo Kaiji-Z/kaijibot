@@ -2,6 +2,7 @@ import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import {
   mergeRoomHistories,
   relayFromAgentEvent,
@@ -34,6 +35,11 @@ export function RoomPage({ roomId }: { roomId: string }) {
   const { t } = useI18n();
   const stores = useStores();
   const connection = useGatewayConnection();
+  const layout = useLayout();
+  // The back-to-list button is the phone's and the narrow layout's list→page step (spec §14.2);
+  // from 960 the room list stands in the selector column, and a back button would point at what
+  // is already beside the page.
+  const ownBack = layout === "phone" || layout === "narrow";
   const connected = connection.status === "connected";
   const bots = stores.bots();
   const room = stores.coordination((state) => state.rooms.find((entry) => entry.id === roomId));
@@ -85,14 +91,16 @@ export function RoomPage({ roomId }: { roomId: string }) {
     return (
       <section className="page page-room" data-route="room">
         <header className="room-header">
-          <button
-            type="button"
-            className="room-header__back"
-            aria-label={t("room.back")}
-            onClick={() => navigate("room")}
-          >
-            <ChevronLeft size={22} aria-hidden />
-          </button>
+          {ownBack ? (
+            <button
+              type="button"
+              className="room-header__back"
+              aria-label={t("room.back")}
+              onClick={() => navigate("room")}
+            >
+              <ChevronLeft size={22} aria-hidden />
+            </button>
+          ) : null}
           <span className="room-header__name">{roomId}</span>
         </header>
         <p className="page-rooms__empty">{t("room.missing")}</p>
@@ -103,15 +111,17 @@ export function RoomPage({ roomId }: { roomId: string }) {
   return (
     <section className="page page-room" data-route="room">
       <header className="room-header">
-        <button
-          type="button"
-          className="room-header__back"
-          aria-label={t("room.back")}
-          data-testid="room-back"
-          onClick={() => navigate("room")}
-        >
-          <ChevronLeft size={22} aria-hidden />
-        </button>
+        {ownBack ? (
+          <button
+            type="button"
+            className="room-header__back"
+            aria-label={t("room.back")}
+            data-testid="room-back"
+            onClick={() => navigate("room")}
+          >
+            <ChevronLeft size={22} aria-hidden />
+          </button>
+        ) : null}
         <span className="room-header__name">{room.name}</span>
         <span className="room-header__avatars" aria-hidden>
           {room.memberAgentIds.map((id) => (

@@ -6,6 +6,7 @@ import { i18n } from "../../i18n/index.ts";
 import { EMPTY_COORDINATION_STATE } from "../../state/coordinationStore.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores } from "../../state/stores.ts";
+import { installFakeLayoutMedia } from "../../test-fixtures/fake-match-media.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -18,6 +19,8 @@ import { RoomsPage } from "./RoomsPage.tsx";
 // dissolve confirm (rooms.delete with deleteSessions false by default).
 
 let sockets: InstalledFakeWebSocket;
+/** Installed by the tests that pin a layout; restored with the rest. */
+let media: ReturnType<typeof installFakeLayoutMedia> | null = null;
 
 const ROOM = {
   id: "r1",
@@ -105,6 +108,8 @@ afterEach(() => {
   cleanup();
   getGatewayConnection().stop();
   sockets.restore();
+  media?.restore();
+  media = null;
   vi.restoreAllMocks();
 });
 
@@ -131,6 +136,16 @@ function renderRoom() {
 }
 
 describe("RoomPage", () => {
+  it("the back-to-list button is the phone's and the narrow layout's step; from 960 the list stands in the selector column", () => {
+    media = installFakeLayoutMedia("wide");
+    renderRoom();
+    expect(screen.queryByTestId("room-back")).toBeNull();
+    act(() => {
+      media!.set("narrow");
+    });
+    expect(screen.getByTestId("room-back")).toBeTruthy();
+  });
+
   it("merges both member sessions: the broadcast shows once, marked 发给 …; bots' replies follow", async () => {
     renderRoom();
     await handshake();

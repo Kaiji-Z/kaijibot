@@ -6,6 +6,8 @@ import {
   getGatewayConnection,
 } from "../../../app/gateway-connection.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { installFakeStorage } from "../../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -18,6 +20,8 @@ import { Composer } from "./Composer.tsx";
 // [{type:"image", mimeType, content}]); attach/mic buttons sit left of the input.
 
 let sockets: InstalledFakeWebSocket;
+/** A fresh instance per test: the composer keeps its draft in the stores (spec §14.4). */
+let stores: ReturnType<typeof createAppStores>;
 
 async function handshake() {
   const socket = sockets.last();
@@ -48,18 +52,21 @@ async function handshake() {
 beforeEach(async () => {
   installFakeStorage("localStorage");
   sockets = installFakeWebSocket();
+  stores = createAppStores();
   configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("zh-CN");
   render(
-    <Composer
-      sessionKey="agent:main:main"
-      botName="main"
-      running={false}
-      model={undefined}
-      thinkingLevel="auto"
-      onSend={() => {}}
-      onNewTopic={() => {}}
-    />,
+    <StoresProvider value={stores}>
+      <Composer
+        sessionKey="agent:main:main"
+        botName="main"
+        running={false}
+        model={undefined}
+        thinkingLevel="auto"
+        onSend={() => {}}
+        onNewTopic={() => {}}
+      />
+    </StoresProvider>,
   );
   await handshake();
 });
