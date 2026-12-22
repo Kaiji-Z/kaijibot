@@ -51,10 +51,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// The connect plan awaits Web Crypto, so the `connect` frame is sent a few microtasks after open.
+// The connect plan awaits Web Crypto, so the `connect` frame is sent a few event-loop turns
+// after open. Fake time alone does not carry it there: the key signing runs on the thread pool
+// and its answer needs real loop turns, which a loaded machine delivers later than fake ticks
+// (the 750 ms grace test failed twice that way in a full-suite run). So every tick also gives
+// the loop one real turn — through the setImmediate captured before the fake timers replace it.
+const realSetImmediate = globalThis.setImmediate;
+
 async function untilSent(socket: FakeWebSocket, count: number) {
-  for (let i = 0; i < 200 && socket.sent.length < count; i += 1) {
+  for (let i = 0; i < 2000 && socket.sent.length < count; i += 1) {
     await vi.advanceTimersByTimeAsync(1);
+    await new Promise<void>((resolve) => realSetImmediate(resolve));
   }
   expect(socket.sent.length).toBeGreaterThanOrEqual(count);
 }
