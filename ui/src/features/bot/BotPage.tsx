@@ -5,6 +5,7 @@ import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus, sessionBusy } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
+import type { SessionRow } from "../../domain/types.ts";
 import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
@@ -113,6 +114,13 @@ export function BotPage() {
       failed: false,
       attempt: (prev?.key === sessionKey ? prev.attempt : 0) + 1,
     }));
+
+  // What the composer's chips say (operator 2026-12-22: they must read the session, not a
+  // constant): the session row as the gateway holds it. A row always carries the model in force
+  // as a provider beside an id (live 2026-12-22), so a reload shows what was picked before, and
+  // every pick arrives through `sessions.changed`. A row with no model yet means the bot's.
+  const botModel = bot?.model?.primary;
+  const sessionModel = modelRefOfRow(bots.rows[sessionKey]) ?? botModel;
 
   // Attention items are selected at the top level (a hook) and consumed by the selectors below.
   const attentionItems = stores.attention((state) => state.items);
@@ -312,13 +320,20 @@ export function BotPage() {
           sessionKey={sessionKey}
           botName={bot?.name ?? botId}
           running={run.state === "working" || run.state === "waiting"}
-          model={bot?.model?.primary}
-          thinkingLevel="auto"
+          model={sessionModel}
+          defaultModel={bot?.model?.primary}
+          thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}
           onSend={() => {}}
           onSubmit={onSubmit}
           onNewTopic={() =>
             chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
           }
+          // The context is clear on the gateway's side: pull again so the page shows what it
+          // holds now instead of the rows from before.
+          onReset={() => {
+            chatStore.setState((state) => ({ ...state, rows: [] }));
+            retryHistory();
+          }}
         />
       </div>
       {railManaged ? null : (
@@ -337,6 +352,19 @@ export function BotPage() {
 
 function sessionMainKey(botId: string): string {
   return `agent:${botId}:main`;
+}
+
+/** The session's own model as one `provider/model` reference — the gateway stores the
+ *  reference whole, but an older row may carry the id and the provider apart. */
+function modelRefOfRow(row: SessionRow | undefined): string | undefined {
+  const model = row?.model;
+  if (!model) {
+    return undefined;
+  }
+  if (model.includes("/") || !row?.modelProvider) {
+    return model;
+  }
+  return `${row.modelProvider}/${model}`;
 }
 
 function runsFor(

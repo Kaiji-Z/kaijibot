@@ -2894,7 +2894,7 @@ kbd {
 
 /* ── Composer ────────────────────────────────────────────────────────────────
    A card that deepens on focus, a send button with depth, and a small toolbar on the card's
-   bottom edge. The pickers (a bot after @, the slash commands) open as popovers above it. */
+   bottom edge. The slash commands open as a popover above it. */
 
 .composer {
   position: relative;
@@ -3152,12 +3152,12 @@ kbd {
   grid-area: 2 / 4;
 }
 
-.composer__chip--static {
+/* The model chip opens the picker: it sits in the toolbar like the thinking chip, quieter. */
+.composer__chip--model {
   grid-area: 2 / 5;
   min-width: 0;
   max-width: 42vw;
   color: var(--ink-faint);
-  cursor: default;
 }
 
 /* The value clips with an ellipsis (a flex container's own text cannot): the whole name is in
@@ -3169,14 +3169,30 @@ kbd {
   white-space: nowrap;
 }
 
-.composer__chip--static:hover {
-  background: transparent;
-  color: var(--ink-faint);
-}
-
 .composer__chip--slash {
   grid-area: 2 / 6;
   justify-self: end;
+}
+
+/* The model list can be long: the picker scrolls inside a taller popover than the slash panel,
+   and the session's current model is marked. */
+.composer__panel--models {
+  max-height: min(50vh, 360px);
+}
+
+.composer__command.is-selected {
+  background: var(--accent-subtle);
+}
+
+/* `/reset` asks first: the question and its two answers under the input row. */
+.composer__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 4px 0;
+  color: var(--ink);
+  font-size: var(--text-caption);
 }
 
 .composer__tool,

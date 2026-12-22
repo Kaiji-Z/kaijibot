@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/bot?id=main"}
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { i18n } from "../../i18n/index.ts";
@@ -194,5 +194,113 @@ describe("BotPage history pull", () => {
     // The turn keeps its mark after the reload, and nothing is left in progress.
     expect(screen.getByTestId("activity-toggle").textContent).toContain("已停止");
     expect(screen.getByTestId("activity-block").getAttribute("data-state")).toBe("aborted");
+  });
+});
+
+describe("BotPage composer chips", () => {
+  it("show the session row's own model and thinking level, with no draft typed yet", async () => {
+    // 2026-12-22 (operator: the chips showed constants). After a reload the level picked with
+    // /think and the model picked in the composer live on the session row; the page hands both
+    // to the composer. The row may carry the model as an id next to its provider.
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
+        defaultId: "main",
+      });
+      stores.bots.getState().sessionSnapshot([
+        {
+          key: "agent:main:main",
+          kind: "direct",
+          updatedAt: 100,
+          thinkingLevel: "high",
+          modelProvider: "zai",
+          model: "glm-5.1",
+        },
+      ]);
+    });
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.1");
+    });
+    expect(screen.getByTestId("composer-think").textContent).toContain("high");
+    // The model is the session's own, not the bot's — so the way back to the default is offered.
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => {
+      expect(screen.getByTestId("model-option-default").textContent).toContain("zai/glm-5.3-flash");
+    });
+  });
+
+  it("a session with no model of its own shows the bot's model", async () => {
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
+        defaultId: "main",
+      });
+    });
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.3-flash");
+    });
+  });
+
+  it("a thinking pick reaches the chip through the gateway's flat sessions.changed frame", async () => {
+    // 2026-12-22 (live capture on the isolated gateway): `sessions.patch` is answered and then
+    // the gateway broadcasts `sessions.changed` with the row's fields FLAT beside `sessionKey`
+    // — no `key`, nothing nested under `session` (the chat pipeline's shape). The store dropped
+    // that frame, so a pick never reached the row and the chip could only show a copy of its own.
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
+        defaultId: "main",
+      });
+      stores.bots
+        .getState()
+        .sessionSnapshot([{ key: "agent:main:main", kind: "direct", updatedAt: 100 }]);
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as {
+        type?: string;
+        id?: string;
+        method?: string;
+        params?: { thinkingLevel?: string };
+      };
+      if (frame.type === "req" && frame.method === "sessions.patch") {
+        socket.receive({
+          type: "res",
+          id: frame.id ?? "",
+          ok: true,
+          payload: { ok: true, key: "agent:main:main" },
+        });
+        // The connection hands every event to the stores (main.tsx wires `emit` to
+        // `stores.dispatch`); a test socket has no such hook, so the frame goes in the same way.
+        stores.dispatch({
+          type: "event",
+          event: "sessions.changed",
+          payload: {
+            sessionKey: "agent:main:main",
+            reason: "patch",
+            ts: 200,
+            updatedAt: 200,
+            sessionId: "s1",
+            kind: "direct",
+            thinkingLevel: frame.params?.thinkingLevel,
+            modelProvider: "zai",
+            model: "glm-5.3-flash",
+          },
+        });
+      }
+    };
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-think").textContent).toContain("auto");
+    });
+    fireEvent.click(screen.getByTestId("composer-think"));
+    fireEvent.click(screen.getByRole("button", { name: "high" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-think").textContent).toContain("high");
+    });
+    // The row itself holds the level now, the way a reload will find it.
+    expect(stores.bots.getState().rows["agent:main:main"]?.thinkingLevel).toBe("high");
   });
 });

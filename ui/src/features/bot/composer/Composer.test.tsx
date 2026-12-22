@@ -24,7 +24,7 @@ let sockets: InstalledFakeWebSocket;
 /** A fresh instance per test: the composer keeps its draft in the stores (spec §14.4). */
 let stores: ReturnType<typeof createAppStores>;
 
-async function respondOk(method: string) {
+async function respond(method: string, payload: unknown) {
   const socket = sockets.last();
   const frame = socket
     .sentFrames()
@@ -33,8 +33,31 @@ async function respondOk(method: string) {
   if (!frame) {
     throw new Error(`no ${method} frame to answer`);
   }
-  socket.receive({ type: "res", id: frame.id, ok: true, payload: {} });
+  socket.receive({ type: "res", id: frame.id, ok: true, payload });
   // Let the client route the res and the composer's continuation land before asserting.
+  await act(async () => {});
+}
+
+async function respondOk(method: string) {
+  await respond(method, {});
+}
+
+/** Answers the newest `method` request the way a gateway refuses it. */
+async function respondFailed(method: string, message: string) {
+  const socket = sockets.last();
+  const frame = socket
+    .sentFrames()
+    .filter((candidate) => (candidate as { method?: string }).method === method)
+    .at(-1) as { id: string } | undefined;
+  if (!frame) {
+    throw new Error(`no ${method} frame to answer`);
+  }
+  socket.receive({
+    type: "res",
+    id: frame.id,
+    ok: false,
+    error: { code: "INVALID_REQUEST", message },
+  });
   await act(async () => {});
 }
 
@@ -47,6 +70,15 @@ function lastFrame(
     .filter((frame) => (frame as { method?: string }).method === method)
     .at(-1) as { method?: string; params?: Record<string, unknown> } | undefined;
 }
+
+function countFrames(method: string): number {
+  return sockets
+    .last()
+    .sentFrames()
+    .filter((frame) => (frame as { method?: string }).method === method).length;
+}
+
+const inputValue = () => (screen.getByTestId("composer-input") as HTMLTextAreaElement).value;
 
 beforeEach(async () => {
   installFakeStorage("localStorage");
@@ -63,7 +95,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function boot(running = false) {
+/** The composer as the page mounts it; `over` stands for what the page hands down (the row). */
+function page(over: { model?: string; defaultModel?: string; thinkingLevel?: string } = {}) {
+  return (
+    <StoresProvider value={stores}>
+      <Composer
+        sessionKey="agent:main:main"
+        botName="main"
+        running={false}
+        model="zai/glm-5.3-flash"
+        thinkingLevel="auto"
+        onSend={() => {}}
+        onNewTopic={() => {}}
+        {...over}
+      />
+    </StoresProvider>
+  );
+}
+
+async function boot(
+  running = false,
+  over: { model?: string; defaultModel?: string; thinkingLevel?: string } = {},
+) {
   const view = render(
     <StoresProvider value={stores}>
       <Composer
@@ -74,6 +127,7 @@ async function boot(running = false) {
         thinkingLevel="auto"
         onSend={() => {}}
         onNewTopic={() => {}}
+        {...over}
       />
     </StoresProvider>,
   );
@@ -259,12 +313,138 @@ describe("Composer", () => {
     expect((screen.getByTestId("composer-input") as HTMLTextAreaElement).value).toBe("/model");
   });
 
-  it("/model keeps the picked model on this conversation's chip", async () => {
-    await boot(false);
+  it("/model patches the session; the chip follows once the row says so", async () => {
+    const view = await boot(false);
     await typeAndSubmit("/model zai/glm-5.1");
     await waitFor(() => expect(lastFrame("sessions.patch")).toBeDefined());
     await respondOk("sessions.patch");
+    // The box keeps no copy of its own: the chip changes when the session row does (the page
+    // hands the row down after `sessions.changed`), so a refused pick can never be shown.
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.3-flash");
+    view.rerender(page({ model: "zai/glm-5.1", defaultModel: "zai/glm-5.3-flash" }));
     expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.1");
+  });
+
+  it("the chips read the session's own model and thinking level", async () => {
+    // A reload finds what was picked before: the page passes the session row's own values.
+    await boot(false, { model: "zai/glm-5.1", thinkingLevel: "high" });
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.1");
+    expect(screen.getByTestId("composer-think").textContent).toContain("high");
+  });
+
+  it("the model chip opens the picker; a picked model patches the session, 恢复默认 clears it", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    expect(lastFrame("models.list")!.params).toEqual({ fullCatalog: false });
+    await respond("models.list", {
+      models: [
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+        { provider: "zai", id: "glm-5.1", name: "GLM 5.1", reasoning: true },
+        { provider: "deepseek", id: "deepseek-chat" },
+      ],
+    });
+    const current = screen.getByTestId("model-option-zai/glm-5.3-flash");
+    expect(current.textContent).toContain("GLM 5.3 Flash");
+    expect(current.getAttribute("aria-selected")).toBe("true");
+    // The session is on the bot's model: there is nothing to go back from yet.
+    expect(screen.queryByTestId("model-option-default")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("model-option-deepseek/deepseek-chat"));
+    await waitFor(() => expect(lastFrame("sessions.patch")).toBeDefined());
+    expect(lastFrame("sessions.patch")!.params).toEqual({
+      key: "agent:main:main",
+      model: "deepseek/deepseek-chat",
+    });
+    await respondOk("sessions.patch");
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+    view.rerender(page({ model: "deepseek/deepseek-chat", defaultModel: "zai/glm-5.3-flash" }));
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain(
+      "deepseek/deepseek-chat",
+    );
+
+    // Opened again, the session has a model of its own: 恢复默认 clears it with an explicit null.
+    const before = countFrames("sessions.patch");
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    fireEvent.click(screen.getByTestId("model-option-default"));
+    await waitFor(() => expect(countFrames("sessions.patch")).toBe(before + 1));
+    expect(lastFrame("sessions.patch")!.params).toEqual({
+      key: "agent:main:main",
+      model: null,
+    });
+    await respondOk("sessions.patch");
+    view.rerender(page({ model: "zai/glm-5.3-flash", defaultModel: "zai/glm-5.3-flash" }));
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.3-flash");
+    // The catalog is not asked for again on the second open.
+    expect(countFrames("models.list")).toBe(1);
+  });
+
+  it("a catalog without an allowlist (the gateway's whole one) is cut to the providers in use", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    // 1,727 models on a bare install (measured 2026-12-22); 70 stand in here.
+    const many = Array.from({ length: 70 }, (_, index) => ({
+      provider: `vendor-${index}`,
+      id: `model-${index}`,
+    }));
+    await respond("models.list", {
+      models: [...many, { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
+    });
+    await waitFor(() => expect(lastFrame("auth.listProviderStatus")).toBeDefined());
+    await respond("auth.listProviderStatus", { providers: ["zai", "deepseek"] });
+    // Only the two providers in use and keyed are listed — not 70 vendors nobody can run — and
+    // the list says why it is short.
+    await waitFor(() => expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined());
+    expect(screen.queryByTestId("model-option-vendor-1/model-1")).toBeNull();
+    expect(screen.getByTestId("model-picker").textContent).toContain("没有设置模型白名单");
+    view.unmount();
+  });
+
+  it("a refused pick says so and leaves the chip on the session's model", async () => {
+    await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-think"));
+    fireEvent.click(screen.getByRole("button", { name: "high" }));
+    await waitFor(() => expect(lastFrame("sessions.patch")).toBeDefined());
+    await respondFailed("sessions.patch", "invalid thinkingLevel");
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-error").textContent).toContain("invalid thinkingLevel"),
+    );
+    // The level never reached the session, so the chip does not claim it.
+    expect(screen.getByTestId("composer-think").textContent).toContain("auto");
+  });
+
+  it("/reset asks first: 清空 clears the context, 取消 keeps the words", async () => {
+    await boot(false);
+    await typeAndSubmit("/reset");
+    // Nothing went out: the question is on the card and the words stay in the box.
+    expect(lastFrame("sessions.reset")).toBeUndefined();
+    expect(screen.getByTestId("composer-reset-confirm").textContent).toContain(
+      "清空这段对话的上下文",
+    );
+    expect(inputValue()).toBe("/reset");
+    // The question takes the keyboard and offers the safe answer first (found live 2026-12-22:
+    // it used to leave the focus nowhere, so the Enter after it did nothing at all).
+    expect(document.activeElement).toBe(screen.getByTestId("composer-reset-no"));
+
+    fireEvent.click(screen.getByTestId("composer-reset-no"));
+    expect(screen.queryByTestId("composer-reset-confirm")).toBeNull();
+    expect(lastFrame("sessions.reset")).toBeUndefined();
+    expect(inputValue()).toBe("/reset");
+    expect(document.activeElement).toBe(screen.getByTestId("composer-input"));
+
+    await typeAndSubmit("/reset");
+    fireEvent.click(screen.getByTestId("composer-reset-yes"));
+    await waitFor(() => expect(lastFrame("sessions.reset")).toBeDefined());
+    expect(lastFrame("sessions.reset")!.params).toEqual({
+      key: "agent:main:main",
+      reason: "reset",
+    });
+    await respondOk("sessions.reset");
+    await waitFor(() => expect(inputValue()).toBe(""));
+    expect(screen.queryByTestId("composer-reset-confirm")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId("composer-input"));
   });
 
   it("a pass-through command goes out verbatim as chat.send; the panel lists the table", async () => {

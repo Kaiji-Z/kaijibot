@@ -1,25 +1,20 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
-// What the user has in hand for one conversation (spec §14.4): the words typed, the send mode
-// chosen, the thinking level and model picked in the box. Keyed by session key, so that one
-// conversation's half-written message never turns up in another's box, and coming back finds it
-// as it was. In memory only — nothing typed is written anywhere.
+// What the user has in hand for one conversation (spec §14.4): the words typed and the send
+// mode chosen. Keyed by session key, so that one conversation's half-written message never turns
+// up in another's box, and coming back finds it as it was. In memory only — nothing typed is
+// written anywhere. The thinking level and the model are NOT drafts: the gateway holds them on
+// the session row and says so through `sessions.changed`, and the composer reads the row.
 
 export type ComposerDraft = {
   text: string;
   /** One of the composer's send modes; the composer owns the union and falls back on anything else. */
   mode: string;
-  /** The thinking level picked in this box for this conversation; null until picked. */
-  think: string | null;
-  /** The model picked in this box for this conversation (`provider/model`); null until picked. */
-  model: string | null;
 };
 
 export const EMPTY_DRAFT: Readonly<ComposerDraft> = Object.freeze({
   text: "",
   mode: "steer",
-  think: null,
-  model: null,
 });
 
 export type DraftState = {

@@ -10,8 +10,14 @@ import {
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
+import {
+  fetchConfiguredProviders,
+  fetchModelsCatalog,
+  type ModelCatalogEntry,
+} from "../../../rpc/system-data.ts";
 import { draftOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
+import { modelRefOf, providerIdsOf, providerOfRef } from "../../model-config/model-fields.ts";
 import {
   buildApiAttachments,
   blobToBase64Content,
@@ -23,11 +29,12 @@ import { VoiceRecorder } from "./recorder.ts";
 // The composer (spec 5.6): one text box, three send modes (idle → chat.send, running → 补一句
 // by default with 排队 one chip away), the `/` command panel (local commands handled here,
 // pass-through sent verbatim), and the model / thinking chips behind sessions.patch. A failed
-// send puts the text back in the box with an inline error — nothing is lost.
+// send puts the text back in the box with an inline error — nothing is lost. `/reset` clears
+// the context, so it asks first: the first send arms an inline confirm, the second clears.
 //
 // Shape: a card that holds the text and the send button, with a small toolbar on its bottom
-// edge. The slash commands open as a popover above the card. Bots work together through rooms
-// only (operator decision 2026-12-22): there is no @ handoff here.
+// edge. The slash commands and the model picker open as a popover above the card. Bots work
+// together through rooms only (operator decision 2026-12-22): there is no @ handoff here.
 
 export type ComposerMode = "send" | "steer" | "queue";
 
@@ -35,6 +42,8 @@ export type SendOutcome =
   | { kind: "sent" }
   | { kind: "new-topic" }
   | { kind: "reset" }
+  /** Nothing went out: the box keeps its text (a confirm is waiting for the second tap). */
+  | { kind: "held" }
   | { kind: "failed"; error: string };
 
 function isComposerMode(value: string | undefined): value is ComposerMode {
@@ -69,20 +78,51 @@ function runIdOf(answer: unknown, fallback: string): string {
   return typeof runId === "string" && runId ? runId : fallback;
 }
 
+/** One row of the model picker: the catalog entry plus the `provider/model` it is picked by. */
+type ModelOption = { ref: string; model: ModelCatalogEntry };
+
+/**
+ * `models.list` without the full catalog is the bot's model allowlist — but an install without
+ * one gets the gateway's whole catalog instead (1,727 models over 46 providers, measured
+ * 2026-12-22), which nobody picks from. Past this size the picker keeps only `keep` providers
+ * (the ones that hold a key, and the ones the session and the bot run on).
+ */
+const WHOLE_CATALOG_FLOOR = 60;
+
+/** The catalog in provider groups, each in the gateway's own order (first appearance). */
+function modelOptionsOf(catalog: ModelCatalogEntry[], keep: readonly string[] = []): ModelOption[] {
+  const shown =
+    keep.length > 0 ? catalog.filter((model) => keep.includes(model.provider ?? "")) : catalog;
+  // A keep list that matches nothing (a provider the catalog does not know) must not empty the
+  // picker.
+  const list = keep.length > 0 && shown.length === 0 ? catalog : shown;
+  return providerIdsOf(list).flatMap((provider) =>
+    list
+      .filter((model) => (model.provider ?? "") === provider)
+      .map((model) => ({ ref: modelRefOf(model), model })),
+  );
+}
+
 export function Composer({
   sessionKey,
   botName,
   running,
   model,
+  defaultModel,
   thinkingLevel,
   onSend,
   onSubmit,
   onNewTopic,
+  onReset,
 }: {
   sessionKey: string;
   botName: string;
   running: boolean;
+  /** What the next turn will run on: the session's own model, else the bot's configured one. */
   model?: string;
+  /** The bot's configured model — what the picker's 「恢复默认」 returns to. */
+  defaultModel?: string;
+  /** The session's thinking level as the gateway holds it (`/think`, `sessions.patch`). */
   thinkingLevel?: string;
   onSend: (text: string) => void;
   /** A message that starts a turn, heard as it leaves, as the gateway takes it, or as it fails.
@@ -90,25 +130,37 @@ export function Composer({
    *  takes the words back when the gateway does not take them. */
   onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void;
   onNewTopic: () => void;
+  /** The context was cleared (`/reset` after its confirm). */
+  onReset?: () => void;
 }) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   // What is in hand belongs to THIS conversation (spec §14.4): the draft store keeps it by
-  // session key, so another conversation opens with its own (or nothing), and coming back finds
-  // it as it was. Every write names the key it belongs to — a send that finishes after the page
-  // moved on clears the draft it was sent from, not the new conversation's.
+  // session key, so another one opens with its own (or nothing), and coming back finds it as
+  // it was. Every write names the key it belongs to — a send that finishes after the page moved
+  // on clears the draft it was sent from, not the new conversation's.
   const drafts = useStores().drafts;
   const draft = drafts((state) => state.byKey[sessionKey]);
   const text = draft?.text ?? "";
   const mode: ComposerMode = draft && isComposerMode(draft.mode) ? draft.mode : "steer";
-  const think = draft?.think ?? thinkingLevel ?? "auto";
-  // What the box last picked with /model for THIS conversation wins over the bot's configured
-  // model — the chip says what the next turn will actually run on.
-  const currentModel = draft?.model ?? model ?? null;
+  // The session's thinking level and model as the gateway holds them — the page hands the
+  // session row down, and the row follows every pick through `sessions.changed` (operator
+  // 2026-12-22: the chips must say what the next turn really runs on, after a reload too).
+  // A session without a level of its own runs the auto router.
+  const think = thinkingLevel ?? "auto";
+  const currentModel = model ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(false);
   const [thinkOpen, setThinkOpen] = useState(false);
+  /** The model picker's popover; its catalog is fetched the first time it opens. */
+  const [modelOpen, setModelOpen] = useState(false);
+  const [modelCatalog, setModelCatalog] = useState<ModelCatalogEntry[] | null>(null);
+  /** The providers the picker shows when the catalog came back whole (see WHOLE_CATALOG_FLOOR). */
+  const [modelKeep, setModelKeep] = useState<readonly string[]>([]);
+  const [modelFailed, setModelFailed] = useState<string | null>(null);
+  /** `/reset` was sent once: the inline confirm is showing until 清空 or 取消. */
+  const [resetArmed, setResetArmed] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);
   const setDraft = (key: string, partial: Partial<ComposerDraft>) => {
@@ -119,12 +171,18 @@ export function Composer({
     setDraft(sessionKey, { text: typeof value === "function" ? value(current) : value });
   };
   const setMode = (value: ComposerMode) => setDraft(sessionKey, { mode: value });
-  const setThink = (value: string) => setDraft(sessionKey, { think: value });
   const recorderRef = useRef<VoiceRecorder | null>(null);
   /** The conversation a recording in progress belongs to; its words go back to that one's box. */
   const recorderKeyRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  /** The confirm's safe answer: the question takes the keyboard and offers 取消 first. */
+  const resetCancelRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (resetArmed) {
+      resetCancelRef.current?.focus();
+    }
+  }, [resetArmed]);
 
   // Files picked and an error shown belong to the conversation they happened in: another one
   // starts with none of them (the box's own draft is kept per conversation by the store).
@@ -136,6 +194,8 @@ export function Composer({
       setError(null);
       setPanel(false);
       setThinkOpen(false);
+      setModelOpen(false);
+      setResetArmed(false);
     }
   }, [sessionKey]);
 
@@ -235,8 +295,9 @@ export function Composer({
       return { kind: "new-topic" };
     }
     if (command.name === "reset") {
-      await resetSession(connection.request, { key: sessionKey, reason: "reset" });
-      return { kind: "reset" };
+      // Clearing the context cannot be taken back: the first send only arms the confirm.
+      setResetArmed(true);
+      return { kind: "held" };
     }
     if (command.name === "stop") {
       // /stop is the step bar's stop twin (§5.11): no runId → the gateway aborts every run
@@ -249,11 +310,8 @@ export function Composer({
       if (!next) {
         return { kind: "failed", error: t("composer.modelUsage") };
       }
-      // The page may have moved to another conversation while the gateway answered: the model
-      // lands on the draft it was picked for.
-      const pickedFor = sessionKey;
-      await patchSession(connection.request, { key: pickedFor, model: next });
-      setDraft(pickedFor, { model: next });
+      // The row follows through `sessions.changed`; the request names this conversation.
+      await patchSession(connection.request, { key: sessionKey, model: next });
       return { kind: "sent" };
     }
     if (command.name === "think") {
@@ -264,14 +322,109 @@ export function Composer({
           error: t("composer.thinkLevels", { levels: THINK_LEVELS.join("/") }),
         };
       }
-      // The page may have moved to another conversation while the gateway answered: the level
-      // lands on the draft it was picked for.
-      const pickedFor = sessionKey;
-      await patchSession(connection.request, { key: pickedFor, thinkingLevel: level });
-      setDraft(pickedFor, { think: level });
+      await patchSession(connection.request, { key: sessionKey, thinkingLevel: level });
       return { kind: "sent" };
     }
     return null;
+  };
+
+  /** 清空: the second tap on `/reset`. The words belong to the conversation they were typed in. */
+  const confirmReset = async () => {
+    const key = sessionKey;
+    setResetArmed(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await resetSession(connection.request, { key, reason: "reset" });
+      setDraft(key, { text: "" });
+      onReset?.();
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  };
+  /** 取消: the question goes and the keyboard is back in the box, where the words still are. */
+  const cancelReset = () => {
+    setResetArmed(false);
+    inputRef.current?.focus();
+  };
+
+  // The model picker: the gateway's allowlisted catalog (`models.list`), fetched once per
+  // composer the first time the chip opens. One of them patches the session — the same call
+  // `/model` makes — and 「恢复默认」 clears the session's own model with an explicit null.
+  const modelOptions = useMemo(
+    () => (modelCatalog ? modelOptionsOf(modelCatalog, modelKeep) : []),
+    [modelCatalog, modelKeep],
+  );
+  const openModelPicker = () => {
+    setModelOpen((open) => !open);
+    setPanel(false);
+    if (modelCatalog === null && modelFailed === null) {
+      setModelFailed(null);
+      const runningOn = [currentModel, defaultModel]
+        .map((ref) => providerOfRef(ref))
+        .filter((provider) => provider !== "");
+      fetchModelsCatalog(connection.request, false)
+        .then(async (catalog) => {
+          setModelCatalog(catalog);
+          if (catalog.length <= WHOLE_CATALOG_FLOOR) {
+            return;
+          }
+          // The whole catalog came back: keep the providers that hold a key and the ones this
+          // session and the bot run on. Without the status call that is still the latter two,
+          // and a keep list the catalog does not match shows everything (modelOptionsOf).
+          const configured = await fetchConfiguredProviders(connection.request).catch(
+            () => [] as string[],
+          );
+          setModelKeep([...new Set([...runningOn, ...configured])]);
+        })
+        .catch((cause: unknown) => setModelFailed(String(cause).slice(0, 200)));
+    }
+  };
+  const pickModel = async (ref: string) => {
+    // The request names the conversation the pick was made in; the row follows it through
+    // `sessions.changed`.
+    const pickedFor = sessionKey;
+    setModelOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await patchSession(connection.request, { key: pickedFor, model: ref });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pickDefaultModel = async () => {
+    const pickedFor = sessionKey;
+    setModelOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await patchSession(connection.request, { key: pickedFor, model: null });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** One of the thinking chips: the same call `/think` makes. A refused level says so inline —
+   *  the chip used to swallow the failure and still show the pick. */
+  const pickThink = async (level: string) => {
+    const pickedFor = sessionKey;
+    setThinkOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await patchSession(connection.request, { key: pickedFor, thinkingLevel: level });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = async (event?: FormEvent) => {
@@ -335,6 +488,11 @@ export function Composer({
             setError(outcome.error);
             return;
           }
+          if (outcome?.kind === "held") {
+            // The confirm is showing; the words stay in the box until the second tap.
+            return;
+          }
+          setResetArmed(false);
           setDraft(key, { text: "" });
           if (outcome?.kind === "new-topic") {
             onNewTopic();
@@ -428,6 +586,61 @@ export function Composer({
               ) : null}
             </div>
           ) : null}
+          {modelOpen ? (
+            <div
+              className="composer__panel composer__panel--models"
+              role="listbox"
+              aria-label={t("composer.modelPickerLabel")}
+              data-testid="model-picker"
+            >
+              {modelFailed ? (
+                <div className="composer__command" role="alert">
+                  {t("composer.modelLoadFailed", { error: modelFailed })}
+                </div>
+              ) : null}
+              {modelCatalog === null && modelFailed === null ? (
+                <div className="composer__command">{t("info.loading")}</div>
+              ) : null}
+              {modelCatalog !== null && modelOptions.length === 0 ? (
+                <div className="composer__command">{t("composer.modelPickerEmpty")}</div>
+              ) : null}
+              {modelKeep.length > 0 ? (
+                // The whole catalog came back (no model allowlist): say why the list is short.
+                <div className="composer__command">{t("composer.modelPickerNarrowed")}</div>
+              ) : null}
+              {defaultModel && currentModel !== defaultModel ? (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="composer__command"
+                  data-testid="model-option-default"
+                  onClick={() => void pickDefaultModel()}
+                >
+                  <span className="composer__command-name">
+                    {t("composer.modelUseDefault", { model: defaultModel })}
+                  </span>
+                </button>
+              ) : null}
+              {modelOptions.map((option) => (
+                <button
+                  key={option.ref}
+                  type="button"
+                  role="option"
+                  aria-selected={option.ref === currentModel}
+                  className={`composer__command${option.ref === currentModel ? " is-selected" : ""}`}
+                  data-testid={`model-option-${option.ref}`}
+                  onClick={() => void pickModel(option.ref)}
+                >
+                  <span className="composer__command-name">
+                    {option.model.name ?? option.model.id}
+                    {option.ref === currentModel ? " ✓" : ""}
+                  </span>
+                  <span className="composer__command-desc">{option.ref}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <div className="composer__card">
             {running ? (
@@ -507,6 +720,10 @@ export function Composer({
                   // Typing "/" opens the panel; anything else closes it (the toolbar button
                   // opens it over whatever is in the box).
                   setPanel(next.startsWith("/"));
+                  // Editing the words away from /reset takes the confirm back with them.
+                  if (!next.trim().startsWith("/reset")) {
+                    setResetArmed(false);
+                  }
                 }}
                 onKeyDown={(event) => {
                   // Shift+Enter breaks the line; the Enter that confirms an IME candidate is
@@ -546,34 +763,74 @@ export function Composer({
                 className={`composer__chip composer__chip--think touch-hit${thinkOpen ? " is-open" : ""}`}
                 aria-expanded={thinkOpen}
                 data-testid="composer-think"
-                onClick={() => setThinkOpen((open) => !open)}
+                onClick={() => {
+                  setThinkOpen((open) => !open);
+                  setModelOpen(false);
+                }}
               >
                 {t("composer.thinkChip")}: {think}
               </button>
               {/* The model's whole name stays in the title; the line under it can only show so
                   much on a phone, where the chip used to be cut mid-glyph with no way to read
-                  it (baseline screenshot 390, S4). */}
-              <span
-                className="composer__chip composer__chip--static"
+                  it (baseline screenshot 390, S4). The chip opens the picker (operator
+                  2026-12-22: it has to be really clickable and selectable). */}
+              <button
+                type="button"
+                className={`composer__chip composer__chip--model touch-hit${modelOpen ? " is-open" : ""}`}
+                aria-haspopup="listbox"
+                aria-expanded={modelOpen}
                 title={currentModel ?? t("composer.modelDefault")}
                 data-testid="composer-model-chip"
+                onClick={openModelPicker}
               >
                 {t("composer.modelChip")}:
                 <span className="composer__chip__value">
                   {currentModel ?? t("composer.modelDefault")}
                 </span>
-              </span>
+              </button>
               <button
                 type="button"
                 className="composer__chip composer__chip--slash touch-hit"
                 aria-label={t("composer.commands")}
                 aria-expanded={panel}
                 data-testid="composer-slash"
-                onClick={() => setPanel((open) => !open)}
+                onClick={() => {
+                  setPanel((open) => !open);
+                  setModelOpen(false);
+                }}
               >
                 <Slash aria-hidden="true" />
               </button>
             </form>
+            {resetArmed ? (
+              <div
+                className="composer__confirm"
+                role="group"
+                aria-label={t("composer.resetAsk")}
+                data-testid="composer-reset-confirm"
+              >
+                <span>{t("composer.resetAsk")}</span>
+                <button
+                  type="button"
+                  className="btn btn-push"
+                  data-variant="danger"
+                  disabled={busy}
+                  data-testid="composer-reset-yes"
+                  onClick={() => void confirmReset()}
+                >
+                  {t("composer.resetYes")}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  ref={resetCancelRef}
+                  data-testid="composer-reset-no"
+                  onClick={cancelReset}
+                >
+                  {t("composer.resetCancel")}
+                </button>
+              </div>
+            ) : null}
             {error ? (
               <p className="composer__error" role="alert" data-testid="composer-error">
                 {t("composer.sendFailed", { error })}
@@ -588,14 +845,8 @@ export function Composer({
                 key={level}
                 type="button"
                 className={`filter-chip${think === level ? " is-active" : ""}`}
-                onClick={() => {
-                  setThink(level);
-                  setThinkOpen(false);
-                  void patchSession(connection.request, {
-                    key: sessionKey,
-                    thinkingLevel: level,
-                  }).catch(() => {});
-                }}
+                aria-pressed={think === level}
+                onClick={() => void pickThink(level)}
               >
                 {level}
               </button>

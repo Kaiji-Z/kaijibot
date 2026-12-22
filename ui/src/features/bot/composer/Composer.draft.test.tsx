@@ -26,7 +26,12 @@ const WRITER = "agent:writer:main";
 let sockets: InstalledFakeWebSocket;
 let stores: ReturnType<typeof createAppStores>;
 
-type Options = { running?: boolean; onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void };
+type Options = {
+  running?: boolean;
+  /** The session row's level, as the page hands it down. */
+  thinkingLevel?: string;
+  onSubmit?: (phase: SubmitPhase, info: SubmitInfo) => void;
+};
 
 function page(sessionKey: string, options: Options = {}) {
   return (
@@ -35,7 +40,7 @@ function page(sessionKey: string, options: Options = {}) {
         sessionKey={sessionKey}
         botName={sessionKey}
         running={options.running ?? false}
-        thinkingLevel="auto"
+        thinkingLevel={options.thinkingLevel ?? "auto"}
         onSend={() => {}}
         onSubmit={options.onSubmit}
         onNewTopic={() => {}}
@@ -137,14 +142,35 @@ describe("the composer's draft belongs to its conversation (spec §14.4)", () =>
     expect(screen.getByRole("button", { name: "排队", pressed: true })).toBeTruthy();
   });
 
-  it("the thinking level picked in one box is that conversation's", async () => {
+  it("the thinking level picked in one box is that conversation's — the session row carries it", async () => {
+    // 2026-12-22: the box no longer keeps a copy of the pick. The gateway holds the level on the
+    // session and says so through `sessions.changed`; the page hands the row down. What was
+    // picked for main is therefore main's alone, and a box that was never picked shows its own.
     const view = render(page(MAIN));
     await connect();
     fireEvent.click(screen.getByTestId("composer-think"));
     fireEvent.click(screen.getByRole("button", { name: "high" }));
+    await waitFor(() =>
+      expect(
+        sockets
+          .last()
+          .sentFrames()
+          .some((frame) => (frame as { method?: string }).method === "sessions.patch"),
+      ).toBe(true),
+    );
+    const patch = sockets
+      .last()
+      .sentFrames()
+      .find((frame) => (frame as { method?: string }).method === "sessions.patch") as {
+      params?: Record<string, unknown>;
+    };
+    expect(patch.params).toEqual({ key: MAIN, thinkingLevel: "high" });
+    await answer("sessions.patch", true);
+    view.rerender(page(MAIN, { thinkingLevel: "high" }));
+    expect(screen.getByTestId("composer-think").textContent).toContain("high");
     view.rerender(page(WRITER));
     expect(screen.getByTestId("composer-think").textContent).toContain("auto");
-    view.rerender(page(MAIN));
+    view.rerender(page(MAIN, { thinkingLevel: "high" }));
     expect(screen.getByTestId("composer-think").textContent).toContain("high");
   });
 

@@ -190,17 +190,74 @@ export function applySessionSettled(
   return { ...state, runs: { ...state.runs, [runId]: run } };
 }
 
+/** What the gateway's `emitSessionsChanged` puts around the row (the `sessions.changed` of the
+ *  sessions methods); every other key of that payload is the row itself. */
+const CHANGE_ENVELOPE_KEYS = new Set(["sessionKey", "reason", "ts", "compacted"]);
+
+/**
+ * Row fields a flat change frame states in full: when the frame leaves one out, the session no
+ * longer has it (a cleared label or thinking level, a session reset back to idle). A plain merge
+ * would keep the old value until the next full list.
+ */
+const FLAT_REPLACED_FIELDS: readonly (keyof SessionRow)[] = [
+  "label",
+  "thinkingLevel",
+  "status",
+  "startedAt",
+  "endedAt",
+  "runtimeMs",
+];
+
 function mergeRow(state: BotsState, raw: Record<string, unknown> | undefined): BotsState {
-  // `sessions.changed` carries the row nested under `session` (with phase / runId / ts beside
-  // it); the `session.message` and `session.tool` branches of applyBotsFrame pass that same
-  // nested row directly, so both shapes land here.
-  const rowRaw = asObject(raw?.session) ?? raw;
+  // Two shapes reach this (both recorded live 2026-12-22): the chat pipeline nests the row under
+  // `session` with its `key` (phase / runId / ts beside it); the sessions methods — create,
+  // patch, reset, delete, send, compact — send the row's fields FLAT beside `sessionKey`, with
+  // no `key` at all. The flat frames used to be dropped here, so a /think or /model pick never
+  // reached the row until the next full list (which is why the composer kept its own copy).
+  // The `session.message` and `session.tool` branches of applyBotsFrame pass the nested row.
+  const nested = asObject(raw?.session);
+  const changedKey = typeof raw?.sessionKey === "string" ? raw.sessionKey : "";
+  if (!nested && raw?.reason === "delete" && changedKey && state.rows[changedKey]) {
+    const rows = { ...state.rows };
+    delete rows[changedKey];
+    return { ...state, rows };
+  }
+  let rowRaw: Record<string, unknown> | undefined;
+  let flat = false;
+  if (nested) {
+    rowRaw = nested;
+  } else if (typeof raw?.key === "string" && raw.key) {
+    rowRaw = raw;
+  } else if (
+    changedKey &&
+    (typeof raw?.sessionId === "string" || typeof raw?.updatedAt === "number")
+  ) {
+    // A flat frame carries the row when the session still has one (a deleted one has none).
+    rowRaw = {};
+    for (const [key, value] of Object.entries(raw ?? {})) {
+      if (!CHANGE_ENVELOPE_KEYS.has(key)) {
+        rowRaw[key] = value;
+      }
+    }
+    rowRaw.key = changedKey;
+    flat = true;
+  }
   if (!rowRaw || typeof rowRaw.key !== "string" || !rowRaw.key) {
     return state;
   }
   const row = rowRaw as unknown as SessionRow;
   const previous = state.rows[row.key];
-  const merged: SessionRow = previous ? { ...previous, ...row, key: row.key } : row;
+  let merged: SessionRow = previous ? { ...previous, ...row, key: row.key } : row;
+  if (flat && previous) {
+    const stale = FLAT_REPLACED_FIELDS.filter((field) => !(field in row) && field in merged);
+    if (stale.length > 0) {
+      const next = { ...merged };
+      for (const field of stale) {
+        delete next[field];
+      }
+      merged = next;
+    }
+  }
   let next = { ...state, rows: { ...state.rows, [row.key]: merged } };
   // `sessions.changed` carries the run boundary too; treat it as a lifecycle for the run view.
   const phase = typeof raw?.phase === "string" ? raw.phase : undefined;

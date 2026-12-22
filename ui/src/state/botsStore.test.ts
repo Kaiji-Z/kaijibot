@@ -229,3 +229,156 @@ describe("a stopped run and the row it left behind", () => {
     expect(pulled.runs[`settled:${SESSION}`]).toBeDefined();
   });
 });
+
+// The frames below were captured live on the isolated gateway (2026-12-22, after
+// `sessions.subscribe`): the sessions methods send `sessions.changed` with the row's fields
+// flat beside `sessionKey` and no `key` — the chat pipeline nests the row under `session`.
+describe("sessions.changed, the sessions methods' flat shape", () => {
+  const PROBE = "agent:writer:dashboard:f201bc78";
+  const change = (payload: Record<string, unknown>): GatewayFrame => ({
+    type: "event",
+    event: "sessions.changed",
+    payload,
+  });
+
+  it("a created session lands as a row", () => {
+    const state = applyBotsFrame(
+      EMPTY_BOTS_STATE,
+      change({
+        sessionKey: PROBE,
+        reason: "create",
+        ts: 1797945299070,
+        updatedAt: 1797945299013,
+        sessionId: "3ab6b984",
+        kind: "direct",
+        label: "probe created",
+        displayName: "probe created",
+        modelProvider: "zai",
+        model: "glm-5.3-flash",
+      }),
+    );
+    expect(state.rows[PROBE]).toEqual({
+      key: PROBE,
+      updatedAt: 1797945299013,
+      sessionId: "3ab6b984",
+      kind: "direct",
+      label: "probe created",
+      displayName: "probe created",
+      modelProvider: "zai",
+      model: "glm-5.3-flash",
+    });
+  });
+
+  it("a patch reaches the row: the thinking level, the model, the label", () => {
+    let state = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      {
+        key: PROBE,
+        kind: "direct",
+        updatedAt: 1,
+        label: "probe created",
+        modelProvider: "zai",
+        model: "glm-5.3-flash",
+      },
+    ]);
+    state = applyBotsFrame(
+      state,
+      change({
+        sessionKey: PROBE,
+        reason: "patch",
+        ts: 1797945299795,
+        updatedAt: 1797945299771,
+        sessionId: "3ab6b984",
+        kind: "direct",
+        label: "probe created",
+        displayName: "probe created",
+        thinkingLevel: "high",
+        modelProvider: "zai",
+        model: "glm-5.1",
+      }),
+    );
+    expect(state.rows[PROBE]).toMatchObject({ thinkingLevel: "high", model: "glm-5.1" });
+    // The envelope stays out of the row.
+    expect(state.rows[PROBE]).not.toHaveProperty("reason");
+    expect(state.rows[PROBE]).not.toHaveProperty("ts");
+    expect(state.rows[PROBE]).not.toHaveProperty("sessionKey");
+  });
+
+  it("a field the patch cleared is gone from the row, and so is a run's timing after a reset", () => {
+    let state = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      {
+        key: PROBE,
+        kind: "direct",
+        updatedAt: 1,
+        label: "probe label",
+        thinkingLevel: "high",
+        status: "done",
+        startedAt: 10,
+        endedAt: 20,
+        runtimeMs: 10,
+        lastMessagePreview: "kept: the list adds it, the frame does not state it",
+      },
+    ]);
+    state = applyBotsFrame(
+      state,
+      change({
+        sessionKey: PROBE,
+        reason: "reset",
+        ts: 1797945302746,
+        updatedAt: 1797945302711,
+        sessionId: "1a13b398",
+        kind: "direct",
+        systemSent: false,
+        modelProvider: "zai",
+        model: "glm-5.3-flash",
+      }),
+    );
+    expect(state.rows[PROBE]).not.toHaveProperty("label");
+    expect(state.rows[PROBE]).not.toHaveProperty("thinkingLevel");
+    expect(state.rows[PROBE]).not.toHaveProperty("status");
+    expect(state.rows[PROBE]).not.toHaveProperty("startedAt");
+    // A field the frame never states is left as the list gave it.
+    expect(state.rows[PROBE]?.lastMessagePreview).toMatch(/^kept/);
+    expect(state.rows[PROBE]?.sessionId).toBe("1a13b398");
+  });
+
+  it("a deleted session leaves the rows; a frame with no row behind it adds none", () => {
+    const withRow = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      { key: PROBE, kind: "direct", updatedAt: 1 },
+    ]);
+    const gone = applyBotsFrame(
+      withRow,
+      change({ sessionKey: PROBE, reason: "delete", ts: 1797945304000 }),
+    );
+    expect(gone.rows[PROBE]).toBeUndefined();
+    const unknown = applyBotsFrame(
+      EMPTY_BOTS_STATE,
+      change({ sessionKey: "agent:writer:dashboard:nope", reason: "delete", ts: 1 }),
+    );
+    expect(unknown).toBe(EMPTY_BOTS_STATE);
+    const rowless = applyBotsFrame(
+      EMPTY_BOTS_STATE,
+      change({ sessionKey: "agent:writer:dashboard:nope", reason: "patch", ts: 1 }),
+    );
+    expect(rowless.rows).toEqual({});
+  });
+
+  it("the chat pipeline's nested shape still lands, envelope and all", () => {
+    const state = applyBotsFrame(
+      EMPTY_BOTS_STATE,
+      change({
+        sessionKey: SESSION,
+        phase: "start",
+        runId: "run-1",
+        ts: 5,
+        session: { key: SESSION, kind: "direct", updatedAt: 5, status: "running" },
+      }),
+    );
+    expect(state.rows[SESSION]).toEqual({
+      key: SESSION,
+      kind: "direct",
+      updatedAt: 5,
+      status: "running",
+    });
+    expect(state.runs["run-1"]).toMatchObject({ sessionKey: SESSION, state: "running" });
+  });
+});

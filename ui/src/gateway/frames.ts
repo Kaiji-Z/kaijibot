@@ -41,8 +41,14 @@ export type ChatEventPayload = {
   };
 };
 
+/** Two shapes share this event. The chat pipeline sends the row nested under `session` (with
+ *  `phase` / `runId`); the sessions methods (create, patch, reset, delete, send, compact) send
+ *  the row's fields FLAT beside `sessionKey` and `reason`, with no `key` (live 2026-12-22). */
 export type SessionChangedPayload = {
   sessionKey?: string;
+  /** The sessions methods' reason (create / patch / reset / new / delete / send / abort / compact). */
+  reason?: string;
+  compacted?: boolean;
   phase?: "start" | "end" | "message" | string;
   runId?: string;
   ts?: number;

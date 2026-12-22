@@ -23,12 +23,7 @@ describe("the draft store (spec §14.4)", () => {
     let state = patchDraft(empty, "a", { text: "one" });
     state = patchDraft(state, "b", { text: "two" });
     state = patchDraft(state, "a", { mode: "queue" });
-    expect(draftOf(state, "a")).toEqual({
-      text: "one",
-      mode: "queue",
-      think: null,
-      model: null,
-    });
+    expect(draftOf(state, "a")).toEqual({ text: "one", mode: "queue" });
     expect(draftOf(state, "b").text).toBe("two");
     expect(state.order).toEqual(["b", "a"]);
   });

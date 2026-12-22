@@ -1138,6 +1138,15 @@ export const en: TranslationMap = {
     modelUsage: "Usage: /model <model>, e.g. /model zai/glm-5.1",
     modelChip: "Model",
     modelDefault: "default",
+    modelPickerLabel: "Choose a model",
+    modelUseDefault: "Back to the default ({model})",
+    modelPickerEmpty: "No model to choose from.",
+    modelLoadFailed: "Could not load the models: {error}",
+    modelPickerNarrowed:
+      "No model allowlist is set, so only the providers that hold a key and the ones in use are listed.",
+    resetAsk: "Clear this conversation's context?",
+    resetYes: "Clear",
+    resetCancel: "Cancel",
     attach: "Attach an image",
     mic: "Voice input",
     attachmentsSendOnly:
