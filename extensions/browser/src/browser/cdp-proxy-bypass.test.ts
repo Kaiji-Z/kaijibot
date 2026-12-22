@@ -8,8 +8,36 @@ import {
   withNoProxyForLocalhost,
 } from "./cdp-proxy-bypass.js";
 
+const AMBIENT_PROXY_ENV_KEYS = [
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+  "NO_PROXY",
+  "no_proxy",
+] as const;
+const savedAmbientProxyEnv: Record<string, string | undefined> = {};
+
 beforeEach(() => {
   vi.useRealTimers();
+  // Ambient proxy env from the developer's shell must not reach these tests.
+  for (const key of AMBIENT_PROXY_ENV_KEYS) {
+    savedAmbientProxyEnv[key] = process.env[key];
+    delete process.env[key];
+  }
+});
+
+afterEach(() => {
+  for (const key of AMBIENT_PROXY_ENV_KEYS) {
+    const value = savedAmbientProxyEnv[key];
+    if (value !== undefined) {
+      process.env[key] = value;
+    } else {
+      delete process.env[key];
+    }
+  }
 });
 
 function createDeferred<T = void>() {

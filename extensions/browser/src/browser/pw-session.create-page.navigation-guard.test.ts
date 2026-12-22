@@ -1,5 +1,5 @@
 import { chromium } from "playwright-core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SsrFBlockedError } from "../infra/net/ssrf.js";
 import * as chromeModule from "./chrome.js";
 import { BrowserTabNotFoundError } from "./errors.js";
@@ -17,6 +17,23 @@ import {
 
 const connectOverCdpSpy = vi.spyOn(chromium, "connectOverCDP");
 const getChromeWebSocketUrlSpy = vi.spyOn(chromeModule, "getChromeWebSocketUrl");
+
+const PROXY_ENV_KEYS = [
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+] as const;
+
+// The navigation guard refuses strict SSRF checks while ambient proxy env is set;
+// keep these tests hermetic regardless of the developer's shell.
+beforeEach(() => {
+  for (const key of PROXY_ENV_KEYS) {
+    vi.stubEnv(key, "");
+  }
+});
 
 type MockRoute = { continue: () => Promise<void>; abort: () => Promise<void> };
 type MockRequest = {
@@ -172,6 +189,7 @@ function mockBlockedRedirectNavigation(params: {
 afterEach(async () => {
   connectOverCdpSpy.mockClear();
   getChromeWebSocketUrlSpy.mockClear();
+  vi.unstubAllEnvs();
   await closePlaywrightBrowserConnection().catch(() => {});
 });
 

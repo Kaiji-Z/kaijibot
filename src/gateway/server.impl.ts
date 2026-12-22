@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   listAgentEntries,
@@ -1009,7 +1010,7 @@ export async function startGatewayServer(
         params: {
           key: sessionKey,
           message,
-          idempotencyKey: "coord-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+          idempotencyKey: `coord-${randomUUID()}`,
         },
         respond: (ok, result, error) => {
           if (ok) {
