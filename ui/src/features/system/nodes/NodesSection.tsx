@@ -35,6 +35,9 @@ export function NodesSection() {
   const [result, setResult] = useState<string | null>(null);
   /** Only the newest list response may land (a slow refresh must not overwrite a newer one). */
   const loadTokenRef = useRef(0);
+  /** Only the describe of the node still expanded may land: a slow one must not fill another
+   *  node's panel with these commands (the list above has the same guard). */
+  const detailTokenRef = useRef(0);
 
   const shortError = (cause: unknown) =>
     String(cause)
@@ -98,6 +101,8 @@ export function NodesSection() {
   };
 
   const toggleDetail = (nodeId: string) => {
+    // Closing is a newer intent too: the describe already out is dropped when it lands.
+    const token = ++detailTokenRef.current;
     if (expanded === nodeId) {
       setExpanded(null);
       setDetail(null);
@@ -106,8 +111,16 @@ export function NodesSection() {
     setExpanded(nodeId);
     setDetail(null);
     describeNode(request, nodeId)
-      .then(setDetail)
-      .catch((cause: unknown) => setError(shortError(cause)));
+      .then((next) => {
+        if (detailTokenRef.current === token) {
+          setDetail(next);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (detailTokenRef.current === token) {
+          setError(shortError(cause));
+        }
+      });
   };
 
   const confirmLabel = (kind: "approve" | "reject" | "rename"): string => {

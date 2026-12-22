@@ -171,19 +171,22 @@ export function SkillsSection() {
                       {skill.name}
                     </span>
                     <span className={`tasks-pill ${skill.eligible ? "is-done" : "is-blocked"}`}>
-                      {t(skill.eligible ? "skills.enabled" : "skills.disabled")}
+                      {t(
+                        skill.eligible
+                          ? "skills.enabled"
+                          : skill.blockedByAllowlist
+                            ? "skills.blocked"
+                            : "skills.disabled",
+                      )}
                     </span>
                   </span>
                   {skill.description ? (
                     <span className="skills-row__desc">{skill.description}</span>
                   ) : null}
-                  {skill.missing?.length ? (
+                  {skill.missing.length ? (
                     <span className="skills-row__warn">
                       {t("skills.missing", { list: skill.missing.join(", ") })}
                     </span>
-                  ) : null}
-                  {skill.reasons?.length ? (
-                    <span className="skills-row__reasons">{skill.reasons.join(", ")}</span>
                   ) : null}
                   {skill.source === "kaijibot-managed" ? (
                     <button

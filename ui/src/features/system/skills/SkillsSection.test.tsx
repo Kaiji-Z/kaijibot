@@ -11,15 +11,27 @@ import { SkillsSection } from "./SkillsSection.tsx";
 
 const responders = (): Record<string, Responder> => ({
   "skills.status": () => ({
+    // The gateway's `SkillStatusEntry` shape (src/agents/skills-status.ts): `missing` is a
+    // `Requirements` object and there is no `reasons`. The fixture used to carry the shape the
+    // wrapper wrongly expected, which is how the missing line went missing unnoticed.
     skills: [
       { name: "github", source: "kaijibot-managed", eligible: true, description: "GitHub helpers" },
       {
         name: "weather",
         source: "workspace",
         eligible: false,
+        blockedByAllowlist: true,
         description: "Weather lookups",
-        missing: ["bin:curl"],
-        reasons: ["missing dependency"],
+        missing: { bins: ["curl"], anyBins: [], env: ["WEATHER_KEY"], config: [], os: [] },
+      },
+      {
+        name: "nano-pdf",
+        source: "bundled",
+        bundled: true,
+        eligible: false,
+        disabled: true,
+        description: "Read a PDF",
+        missing: { bins: [], anyBins: [], env: [], config: [], os: [] },
       },
     ],
   }),
@@ -50,7 +62,16 @@ describe("SkillsSection", () => {
       expect(screen.getByTestId("skills-row-github")).toBeDefined();
     });
     expect(screen.getByTestId("skills-row-github").textContent).toContain("Update");
-    expect(screen.getByTestId("skills-row-weather").textContent).toContain("bin:curl");
+    // The missing line names what the skill needs (the object's groups, flattened), and the pill
+    // says why a skill is held back: the allowlist, or the bot's own switch.
+    const weather = screen.getByTestId("skills-row-weather").textContent ?? "";
+    expect(weather).toContain("curl");
+    expect(weather).toContain("WEATHER_KEY");
+    expect(weather).toContain("blocked by allowlist");
+    const nanoPdf = screen.getByTestId("skills-row-nano-pdf").textContent ?? "";
+    expect(nanoPdf).toContain("disabled");
+    expect(nanoPdf).not.toContain("blocked");
+    expect(nanoPdf).not.toContain("Missing");
 
     fireEvent.change(screen.getByTestId("skills-search-input"), { target: { value: "pdf" } });
     fireEvent.click(screen.getByTestId("skills-search"));

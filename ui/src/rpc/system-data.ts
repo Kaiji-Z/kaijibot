@@ -304,10 +304,30 @@ export type SkillEntry = {
   emoji?: string;
   source?: string;
   eligible?: boolean;
-  missing?: string[];
-  reasons?: string[];
+  /** Held back by the bot's own config. */
+  disabled?: boolean;
+  /** Held back because the allowlist does not name it. */
+  blockedByAllowlist?: boolean;
+  /** What the skill needs and this machine lacks: binaries, env vars, config keys, systems. */
+  missing: string[];
   bundled?: boolean;
 };
+
+const REQUIREMENT_GROUPS = ["bins", "anyBins", "env", "config", "os"] as const;
+
+/** A `Requirements` object as one flat list (src/shared/requirements.ts). */
+function missingOf(value: unknown): string[] {
+  const groups = asRecord(value);
+  if (!groups) {
+    return [];
+  }
+  return REQUIREMENT_GROUPS.flatMap((group) => {
+    const items = groups[group];
+    return Array.isArray(items)
+      ? items.filter((item): item is string => typeof item === "string")
+      : [];
+  });
+}
 
 export type ClawHubSkillResult = {
   slug: string;
@@ -319,7 +339,30 @@ export type ClawHubSkillResult = {
 
 export async function fetchSkillsStatus(request: GatewayRequest): Promise<SkillEntry[]> {
   const res = asRecord(await request("skills.status", {}));
-  return Array.isArray(res?.skills) ? (res.skills as SkillEntry[]) : [];
+  const skills = Array.isArray(res?.skills) ? res.skills : [];
+  // `skills.status` sends `missing` as a `Requirements` object — `{ bins, anyBins, env, config,
+  // os }` (src/agents/skills-status.ts) — and no `reasons` at all. The wrapper typed it a string
+  // array, so the 「missing」 line never showed and a reason line was read off a field that is
+  // not there (review 2026-12-23).
+  return skills.flatMap((raw) => {
+    const skill = asRecord(raw);
+    if (!skill || typeof skill.name !== "string") {
+      return [];
+    }
+    return [
+      {
+        name: skill.name,
+        description: typeof skill.description === "string" ? skill.description : undefined,
+        emoji: typeof skill.emoji === "string" ? skill.emoji : undefined,
+        source: typeof skill.source === "string" ? skill.source : undefined,
+        eligible: skill.eligible === true,
+        disabled: skill.disabled === true,
+        blockedByAllowlist: skill.blockedByAllowlist === true,
+        missing: missingOf(skill.missing),
+        bundled: skill.bundled === true,
+      },
+    ];
+  });
 }
 
 export async function searchSkills(
@@ -476,23 +519,95 @@ export function submitInsightFeedback(
   return request("cognitive.insights.feedback", { agentId, userId, id, feedback });
 }
 
+/** One evolution record as the page shows it. The gateway sends the stored `EvolutionRecord`
+ *  whole (src/cognitive/evolution/types.ts): the task is `candidate`, the drafted skill `draft`,
+ *  the time `timestamp`. The page used to read `skillName` / `domain` / `suggestionText` /
+ *  `createdAt` — names the record does not have — and every card came out a bare id
+ *  (review 2026-12-23). */
+export type EvolutionRecordView = {
+  id: string;
+  /** The drafted skill's name; a record where nothing was drafted has none. */
+  skillName?: string;
+  domain: string;
+  /** What the task was. */
+  taskSummary: string;
+  /** What was drafted for it. */
+  description?: string;
+  userResponse?: "accepted" | "modified" | "rejected";
+  savedSkillPath?: string;
+  /** Epoch ms; `0` when the record carries none. */
+  timestamp: number;
+};
+
+/** One line of the evolution audit log (`AuditEntry`, src/cognitive/evolution/audit-log.ts). */
+export type EvolutionAuditView = {
+  id: string;
+  timestamp: number;
+  operation: string;
+  actor: string;
+  target: string;
+  outcome: string;
+};
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 export async function fetchEvolutionRecords(
   request: GatewayRequest,
   agentId: string,
   userId: string,
-): Promise<Record<string, unknown>[]> {
+): Promise<EvolutionRecordView[]> {
   const res = asRecord(await request("cognitive.evolution.list", { agentId, userId }));
   const records = Array.isArray(res?.records) ? res.records : [];
-  return records.map((raw) => asRecord(raw) ?? {});
+  return records.flatMap((raw) => {
+    const record = asRecord(raw);
+    if (!record || typeof record.id !== "string") {
+      return [];
+    }
+    const candidate = asRecord(record.candidate);
+    const draft = asRecord(record.draft);
+    const response = record.userResponse;
+    return [
+      {
+        id: record.id,
+        skillName: optionalText(draft?.name),
+        domain: optionalText(candidate?.domain) ?? "",
+        taskSummary: optionalText(candidate?.taskSummary) ?? "",
+        description: optionalText(draft?.description),
+        userResponse:
+          response === "accepted" || response === "modified" || response === "rejected"
+            ? response
+            : undefined,
+        savedSkillPath: optionalText(record.savedSkillPath),
+        timestamp: typeof record.timestamp === "number" ? record.timestamp : 0,
+      },
+    ];
+  });
 }
 
 export async function fetchEvolutionAudit(
   request: GatewayRequest,
   params: { operation?: string; actor?: string } = {},
-): Promise<Record<string, unknown>[]> {
+): Promise<EvolutionAuditView[]> {
   const res = asRecord(await request("cognitive.evolution.audit", params));
   const entries = Array.isArray(res?.entries) ? res.entries : [];
-  return entries.map((raw) => asRecord(raw) ?? {});
+  return entries.flatMap((raw) => {
+    const entry = asRecord(raw);
+    if (!entry) {
+      return [];
+    }
+    return [
+      {
+        id: typeof entry.id === "string" ? entry.id : "",
+        timestamp: typeof entry.timestamp === "number" ? entry.timestamp : 0,
+        operation: optionalText(entry.operation) ?? "—",
+        actor: optionalText(entry.actor) ?? "",
+        target: optionalText(entry.target) ?? "",
+        outcome: optionalText(entry.outcome) ?? "",
+      },
+    ];
+  });
 }
 
 export async function fetchCorrectionUsers(
@@ -868,7 +983,12 @@ export async function fetchChannelsStatus(
 ): Promise<ChannelsStatus> {
   const res = asRecord(await request("channels.status", probe ? { probe: true } : {})) ?? {};
   const rawChannels = asRecord(res.channels);
+  // `channelAccounts[id]` is the array of account snapshots itself; the default account of each
+  // channel is a map of its own (src/gateway/protocol/schema/channels.ts). The wrapper used to
+  // look for `{ accounts, defaultAccountId }` inside that array and found nothing, so every
+  // channel said it had no accounts (review 2026-12-23).
   const rawAccounts = asRecord(res.channelAccounts);
+  const rawDefaultIds = asRecord(res.channelDefaultAccountId);
   const rawLabels = asRecord(res.channelLabels);
   const order = Array.isArray(res.channelOrder)
     ? res.channelOrder.filter((x): x is string => typeof x === "string")
@@ -879,12 +999,12 @@ export async function fetchChannelsStatus(
   for (const id of order) {
     const summary = asRecord(rawChannels?.[id]);
     channels[id] = { configured: summary?.configured === true };
-    const inner = asRecord(rawAccounts?.[id]);
-    const list = Array.isArray(inner?.accounts) ? inner.accounts : [];
+    const rawList = rawAccounts?.[id];
+    const list = Array.isArray(rawList) ? rawList : [];
+    const defaultId = rawDefaultIds?.[id];
     accountsMap[id] = {
       accounts: list.map((entry) => (asRecord(entry) ?? {}) as ChannelAccountSnapshot),
-      defaultAccountId:
-        typeof inner?.defaultAccountId === "string" ? inner.defaultAccountId : undefined,
+      defaultAccountId: typeof defaultId === "string" ? defaultId : undefined,
     };
     const label = rawLabels?.[id];
     if (typeof label === "string") {
@@ -1050,16 +1170,25 @@ export async function setExecApprovals(
 }
 
 export type HeartbeatEventView = {
-  ts: number | null;
+  ts: number;
   status?: string;
   reason?: string;
   durationMs?: number;
 };
 
-export async function fetchLastHeartbeat(request: GatewayRequest): Promise<HeartbeatEventView> {
-  const res = asRecord(await request("last-heartbeat", {})) ?? {};
+/** The last heartbeat event, or `null` when the gateway has not recorded one yet. */
+export async function fetchLastHeartbeat(
+  request: GatewayRequest,
+): Promise<HeartbeatEventView | null> {
+  const res = asRecord(await request("last-heartbeat", {}));
+  // `last-heartbeat` answers null outright when nothing ran yet
+  // (src/infra/heartbeat-events.ts). The wrapper used to turn that into a dateless event, and
+  // the page's 「no heartbeat yet」 line showed only while the first pull was in flight.
+  if (!res || typeof res.ts !== "number") {
+    return null;
+  }
   return {
-    ts: typeof res.ts === "number" ? res.ts : null,
+    ts: res.ts,
     status: typeof res.status === "string" ? res.status : undefined,
     reason: typeof res.reason === "string" ? res.reason : undefined,
     durationMs: typeof res.durationMs === "number" ? res.durationMs : undefined,
@@ -1107,20 +1236,21 @@ export async function fetchNodes(
     .map((entry) => asRecord(entry))
     .filter((entry): entry is Record<string, unknown> => entry !== null)
     .map((entry) => {
-      const effective = asRecord(entry.effective) ?? {};
-      const live = asRecord(entry.live);
+      // `node.list` answers flat `NodeListNode` rows (src/shared/node-list-types.ts). The
+      // wrapper used to read them nested — `entry.effective.*` beside `entry.live` — a shape the
+      // gateway never sends, so every card was nameless and 「disconnected」 (review 2026-12-23).
       return {
         nodeId: typeof entry.nodeId === "string" ? entry.nodeId : "",
-        displayName: typeof effective.displayName === "string" ? effective.displayName : undefined,
-        platform: typeof effective.platform === "string" ? effective.platform : undefined,
-        version: typeof effective.version === "string" ? effective.version : undefined,
-        connected: live !== null || effective.connected === true,
-        paired: entry.nodePairing !== undefined || effective.paired === true,
-        caps: Array.isArray(effective.caps)
-          ? effective.caps.filter((c): c is string => typeof c === "string")
+        displayName: typeof entry.displayName === "string" ? entry.displayName : undefined,
+        platform: typeof entry.platform === "string" ? entry.platform : undefined,
+        version: typeof entry.version === "string" ? entry.version : undefined,
+        connected: entry.connected === true,
+        paired: entry.paired === true,
+        caps: Array.isArray(entry.caps)
+          ? entry.caps.filter((c): c is string => typeof c === "string")
           : [],
-        remoteIp: typeof effective.remoteIp === "string" ? effective.remoteIp : undefined,
-        clientMode: typeof effective.clientMode === "string" ? effective.clientMode : undefined,
+        remoteIp: typeof entry.remoteIp === "string" ? entry.remoteIp : undefined,
+        clientMode: typeof entry.clientMode === "string" ? entry.clientMode : undefined,
       };
     })
     .filter((entry) => entry.nodeId !== "");

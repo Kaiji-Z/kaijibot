@@ -68,6 +68,27 @@ describe("i18n", () => {
     expect(document.documentElement.lang).toBe("en");
   });
 
+  it("keeps Chinese out of the English words", () => {
+    // Four reviews on 2026-12-23 each found a Chinese menu name or a mode word left inside an
+    // English sentence (系统 › 机器人, 立即). The language's own name is the one exception.
+    const cjk = /[\u4e00-\u9fff]/;
+    const offenders: string[] = [];
+    const walk = (value: Nested, prefix = ""): void => {
+      for (const [key, nested] of Object.entries(value)) {
+        const fullKey = prefix ? `${prefix}.${key}` : key;
+        if (typeof nested === "string") {
+          if (fullKey !== "languages.zhCN" && cjk.test(nested)) {
+            offenders.push(fullKey);
+          }
+        } else {
+          walk(nested, fullKey);
+        }
+      }
+    };
+    walk(en);
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps every locale on exactly the keys of English", () => {
     const englishKeys = flatten(en);
     expect(englishKeys.length).toBeGreaterThan(20);

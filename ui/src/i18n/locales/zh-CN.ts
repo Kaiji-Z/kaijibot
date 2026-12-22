@@ -232,7 +232,8 @@ export const zh_CN: TranslationMap = {
       resetIdentity: "重置设备身份",
       resetConfirm: "重置设备身份和令牌？下次连接要重新配对。",
       pairNew: "配对新设备",
-      pairNewHint: "在新设备上打开带令牌片段的网关地址，然后在这里或「需要你」里批准请求。",
+      pairNewHint:
+        "在装有命令行的电脑上运行复制下来的命令（kaijibot qr），它会打印新设备要用的二维码和配对码；然后在这里或「需要你」里批准请求。",
       copyPairLink: "复制配对命令（kaijibot qr）",
     },
     logs: {
@@ -699,6 +700,7 @@ export const zh_CN: TranslationMap = {
     groupBundled: "内置",
     enabled: "启用",
     disabled: "停用",
+    blocked: "被白名单挡住",
     missing: "缺少：{list}",
     update: "更新",
     updating: "更新中…",
@@ -754,6 +756,7 @@ export const zh_CN: TranslationMap = {
     recordsEmpty: "该用户还没有进化记录。",
     auditTitle: "审计日志",
     auditEmpty: "审计日志为空。",
+    recordNoDraft: "评估过，没有起草技能",
     correctionsEmpty: "该用户还没有纠错记录。",
     mistake: "错误：",
     correction: "纠正：",
@@ -1035,7 +1038,7 @@ export const zh_CN: TranslationMap = {
     approve: "批准",
     reject: "拒绝",
     approveConfirm: "批准这个节点的配对？",
-    rejectConfirm: "拒绝��个节点的配对？",
+    rejectConfirm: "拒绝这个节点的配对？",
     approved: "已批准节点配对。",
     rejected: "已拒绝节点配对。",
     rename: "改名",
@@ -1064,7 +1067,7 @@ export const zh_CN: TranslationMap = {
   console: {
     search: "搜索方法…",
     count: "{count} 个方法",
-    noMatch: "���有匹配的方法。",
+    noMatch: "没有匹配的方法。",
     pickOne: "在左侧选一个方法，查看说明并调用。",
     dangerTag: "危险",
     noNote: "这个方法还没有说明。",

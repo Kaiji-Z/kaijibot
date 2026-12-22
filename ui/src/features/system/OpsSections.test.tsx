@@ -40,11 +40,16 @@ describe("ChannelsSection", () => {
         channelOrder: ["feishu"],
         channelLabels: { feishu: "Feishu" },
         channels: { feishu: { configured: true } },
+        // The gateway's shape (src/gateway/protocol/schema/channels.ts): a channel's accounts are
+        // an array of their own and its default account is a separate map. The fixture used to
+        // nest them the way the wrapper wrongly read them, which is how the wrong reading passed.
         channelAccounts: {
-          feishu: {
-            accounts: [{ accountId: "main", enabled: true, lastInboundAt: 1_700_000_000_000 }],
-          },
+          feishu: [
+            { accountId: "main", enabled: true, lastInboundAt: 1_700_000_000_000 },
+            { accountId: "backup", enabled: false },
+          ],
         },
+        channelDefaultAccountId: { feishu: "main" },
         probe: params?.probe === true,
       }),
       "channels.logout": () => {
@@ -58,7 +63,11 @@ describe("ChannelsSection", () => {
       expect(screen.getByTestId("channels-card-feishu")).toBeDefined();
     });
     expect(rig.frames("channels.status").at(-1)?.params).toEqual({});
-    expect(screen.getByTestId("channels-account-row").textContent).toContain("main");
+    expect(screen.getByTestId("channels-card-feishu").querySelector(".ops-empty")).toBeNull();
+    const accountRows = screen.getAllByTestId("channels-account-row");
+    expect(accountRows).toHaveLength(2);
+    expect(accountRows[0].textContent).toContain("main");
+    expect(accountRows[1].textContent).toContain("backup");
 
     // probe switch + refresh → {probe:true}
     fireEvent.click(screen.getByTestId("channels-probe"));
@@ -263,6 +272,20 @@ describe("HeartbeatSection", () => {
       expect(rig.frames("wake").at(-1)?.params).toEqual({ mode: "now", text: "check the inbox" });
     });
   });
+
+  it("a gateway that has not recorded a heartbeat says so — once the answer is in", async () => {
+    // `last-heartbeat` answers null outright. The wrapper turned that into a dateless event, so
+    // the 「no heartbeat yet」 line showed while the first pull was in flight and never after.
+    rig = await SystemRig.start({ "last-heartbeat": () => null });
+    render(<HeartbeatSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("heartbeat-none").textContent).toBe(
+        "No heartbeat event recorded yet.",
+      );
+    });
+    expect(screen.queryByTestId("heartbeat-line")).toBeNull();
+  });
 });
 
 describe("NodesSection", () => {
@@ -270,18 +293,19 @@ describe("NodesSection", () => {
     "node.list": () => ({
       ts: 1,
       nodes: [
+        // Flat `NodeListNode` rows, the shape of node.list (src/shared/node-list-types.ts). The
+        // fixture used to nest them the way the wrapper wrongly read them.
         {
           nodeId: "node-1",
-          effective: {
-            displayName: "Phone",
-            platform: "android",
-            version: "1.2.0",
-            caps: ["camera", "screen"],
-            connected: false,
-          },
-          live: null,
-          nodePairing: {},
+          displayName: "Phone",
+          platform: "android",
+          version: "1.2.0",
+          caps: ["camera", "screen"],
+          connected: true,
+          paired: true,
+          remoteIp: "10.0.0.8",
         },
+        { nodeId: "node-2", displayName: "Desk", platform: "macos", paired: true },
       ],
     }),
     "node.pair.list": () => ({
@@ -314,6 +338,15 @@ describe("NodesSection", () => {
       expect(screen.getByTestId("nodes-card-node-1")).toBeDefined();
     });
     expect(screen.getByTestId("nodes-card-node-1").textContent).toContain("camera");
+    // Read the way the gateway sends it: the card carries the node's name, and a connected node
+    // says so (every card used to be nameless and 「disconnected」).
+    expect(screen.getByTestId("nodes-card-node-1").textContent).toContain("Phone");
+    expect(screen.getByTestId("nodes-card-node-1").querySelector(".ops-dot")?.className).toContain(
+      "ops-dot--on",
+    );
+    expect(screen.getByTestId("nodes-card-node-2").querySelector(".ops-dot")?.className).toContain(
+      "ops-dot--off",
+    );
 
     // approve behind confirm
     fireEvent.click(screen.getByTestId("nodes-approve-req-7"));

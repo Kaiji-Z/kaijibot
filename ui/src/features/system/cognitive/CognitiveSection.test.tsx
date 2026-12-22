@@ -70,20 +70,58 @@ const enabledResponders = (): Record<string, Responder> => ({
     insightFeedback = String(params?.feedback ?? "neutral");
     return { ok: true };
   },
+  // The stored shapes, verbatim from the gateway: an `EvolutionRecord` keeps the task under
+  // `candidate` and the drafted skill under `draft` (src/cognitive/evolution/types.ts); an
+  // `AuditEntry` has `target` and `timestamp` (src/cognitive/evolution/audit-log.ts). The
+  // fixture used to carry the names the page wrongly read.
   "cognitive.evolution.list": () => ({
     records: [
       {
         id: "r1",
-        skillName: "deploy-helper",
-        domain: "devops",
-        suggestionText: "Create a deploy skill.",
-        createdAt: 1_700_000_000_000,
+        userId: "ou_alice",
+        candidate: {
+          taskSummary: "Deployed the site and rolled one release back",
+          toolCalls: ["exec", "exec", "exec"],
+          uniqueToolCount: 1,
+          reasoningTurns: 4,
+          durationMs: 80_000,
+          domain: "devops",
+        },
+        draft: {
+          name: "deploy-helper",
+          description: "Create a deploy skill.",
+          triggerPhrases: ["deploy the site"],
+          bodyMarkdown: "# deploy",
+        },
+        userResponse: "accepted",
+        savedSkillPath: "/skills/deploy-helper/SKILL.md",
+        timestamp: 1_700_000_000_000,
+      },
+      {
+        id: "r2",
+        userId: "ou_alice",
+        candidate: {
+          taskSummary: "Answered where the config lives",
+          toolCalls: ["read"],
+          uniqueToolCount: 1,
+          reasoningTurns: 1,
+          durationMs: 2_000,
+          domain: "general",
+        },
+        timestamp: 1_700_000_100_000,
       },
     ],
   }),
   "cognitive.evolution.audit": () => ({
     entries: [
-      { id: "e1", operation: "skill_created", skillName: "deploy-helper", at: 1_700_000_000_000 },
+      {
+        id: "e1",
+        timestamp: 1_700_000_000_000,
+        operation: "skill_created",
+        actor: "agent:main",
+        target: "skill:deploy-helper",
+        outcome: "success",
+      },
     ],
   }),
   "cognitive.corrections.users": () => ({ userIds: ["ou_alice"] }),
@@ -201,7 +239,15 @@ describe("CognitiveSection", () => {
     await waitAnswered(() => {
       expect(screen.getByTestId("evolution-records").textContent).toContain("deploy-helper");
     });
+    // Read off the stored record: the domain, the drafted skill's description; and a record
+    // where nothing was drafted shows the task instead of a bare id.
+    const records = screen.getByTestId("evolution-records").textContent ?? "";
+    expect(records).toContain("devops");
+    expect(records).toContain("Create a deploy skill.");
+    expect(records).toContain("Evaluated — no skill drafted");
+    expect(records).toContain("Answered where the config lives");
     expect(screen.getByTestId("evolution-audit").textContent).toContain("skill_created");
+    expect(screen.getByTestId("evolution-audit").textContent).toContain("skill:deploy-helper");
   });
 
   it("picks the corrections user from corrections.users and lists the records", async () => {

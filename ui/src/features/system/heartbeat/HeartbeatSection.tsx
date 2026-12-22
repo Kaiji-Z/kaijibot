@@ -19,6 +19,10 @@ export function HeartbeatSection() {
   const connected = connection.status === "connected";
   const request = connection.request;
   const [last, setLast] = useState<HeartbeatEventView | null>(null);
+  // `null` is both 「not pulled yet」 and the gateway's 「no heartbeat yet」; only a pull that
+  // came back may say the second. Until then the card says it is loading, not that the log is
+  // empty (review 2026-12-23).
+  const [pulled, setPulled] = useState(false);
   const [mode, setMode] = useState<"now" | "next-heartbeat">("now");
   const [text, setText] = useState("");
   const [confirming, setConfirming] = useState<
@@ -36,7 +40,10 @@ export function HeartbeatSection() {
   const load = () => {
     setError(null);
     fetchLastHeartbeat(request)
-      .then(setLast)
+      .then((event) => {
+        setLast(event);
+        setPulled(true);
+      })
       .catch((cause: unknown) => setError(shortError(cause)));
   };
 
@@ -76,10 +83,12 @@ export function HeartbeatSection() {
           </Button>
         </div>
         {last === null ? (
-          <p className="ops-empty">{t("heartbeat.none")}</p>
+          <p className="ops-empty" data-testid="heartbeat-none">
+            {pulled ? t("heartbeat.none") : t("system.loading")}
+          </p>
         ) : (
-          <p className="ops-row__meta">
-            {last.ts ? new Date(last.ts).toLocaleString() : "—"}
+          <p className="ops-row__meta" data-testid="heartbeat-line">
+            {new Date(last.ts).toLocaleString()}
             {last.status ? ` · ${last.status}` : ""}
             {last.reason ? ` · ${last.reason}` : ""}
             {typeof last.durationMs === "number" ? ` · ${last.durationMs}ms` : ""}

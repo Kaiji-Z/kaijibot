@@ -258,7 +258,7 @@ export const en: TranslationMap = {
       resetConfirm: "Reset the device identity and token? The next connect pairs again.",
       pairNew: "Pair a new device",
       pairNewHint:
-        "Open the gateway address with the token fragment on the new device; approve the request here or under “Needs you”.",
+        "Run the copied command (kaijibot qr) on a machine with the CLI; it prints a QR code and a setup code for the new device. Approve the request here or under “Needs you”.",
       copyPairLink: "Copy pairing command (kaijibot qr)",
     },
     logs: {
@@ -643,7 +643,7 @@ export const en: TranslationMap = {
     defaultTitle: "Default model",
     defaultNone: "Not set",
     defaultNote:
-      "Per-bot overrides live in 系统 › 机器人. Saving a model change reloads the gateway.",
+      "Per-bot overrides live in System › Bots. Saving a model change reloads the gateway.",
     restartNote:
       "The gateway reloads itself after a model or custom-provider change; the page reconnects on its own.",
     provider: "Provider",
@@ -735,6 +735,7 @@ export const en: TranslationMap = {
     groupBundled: "Bundled",
     enabled: "enabled",
     disabled: "disabled",
+    blocked: "blocked by allowlist",
     missing: "Missing: {list}",
     update: "Update",
     updating: "Updating…",
@@ -791,6 +792,7 @@ export const en: TranslationMap = {
     recordsEmpty: "No evolution records for this user yet.",
     auditTitle: "Audit log",
     auditEmpty: "The audit log is empty.",
+    recordNoDraft: "Evaluated — no skill drafted",
     correctionsEmpty: "No corrections recorded for this user yet.",
     mistake: "Mistake:",
     correction: "Correction:",
@@ -1072,7 +1074,7 @@ export const en: TranslationMap = {
     off: "off",
     wakeTitle: "Wake now",
     wakeNote:
-      "Queues a system event into the main session; mode 立即 also triggers an agent turn right away.",
+      "Queues a system event into the main session; the “Wake now” mode also triggers an agent turn right away.",
     wakeMode: "Mode",
     modeNow: "Wake now (runs a turn)",
     modeNext: "Next heartbeat",
@@ -1092,7 +1094,7 @@ export const en: TranslationMap = {
     approved: "Node pairing approved.",
     rejected: "Node pairing rejected.",
     rename: "Rename",
-    renameConfirm: "Rename the node to \\u201c{name}\\u201d?",
+    renameConfirm: "Rename the node to “{name}”?",
     renamed: "Renamed to {name}.",
   },
 

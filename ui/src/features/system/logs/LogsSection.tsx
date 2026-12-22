@@ -52,7 +52,12 @@ export function LogsSection() {
         </span>
       </div>
       <pre className="system-logs" data-testid="logs-lines">
-        {lines.length === 0 ? t("system.logs.empty") : lines.join("\n")}
+        {/* Nothing is known until the first pull lands: 「no lines」 is a finding, not a placeholder. */}
+        {lines.length === 0
+          ? loading
+            ? t("system.loading")
+            : t("system.logs.empty")
+          : lines.join("\n")}
       </pre>
     </div>
   );

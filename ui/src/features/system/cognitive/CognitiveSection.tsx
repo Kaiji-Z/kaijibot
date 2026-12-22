@@ -10,6 +10,8 @@ import {
   fetchPersonaDetail,
   fetchPersonaList,
   submitInsightFeedback,
+  type EvolutionAuditView,
+  type EvolutionRecordView,
   type PersonaAgentList,
   type PersonaUser,
 } from "../../../rpc/system-data.ts";
@@ -103,8 +105,8 @@ export function CognitiveSection() {
   const [corrUsers, setCorrUsers] = useState<string[]>([]);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [insights, setInsights] = useState<Record<string, unknown>[]>([]);
-  const [records, setRecords] = useState<Record<string, unknown>[]>([]);
-  const [audit, setAudit] = useState<Record<string, unknown>[]>([]);
+  const [records, setRecords] = useState<EvolutionRecordView[]>([]);
+  const [audit, setAudit] = useState<EvolutionAuditView[]>([]);
   const [corrections, setCorrections] = useState<Record<string, unknown>[]>([]);
   const [feedbackBusy, setFeedbackBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -590,22 +592,16 @@ export function CognitiveSection() {
                 {currentUser ? t("cognitive.recordsEmpty") : t("cognitive.noUsers")}
               </p>
             ) : (
-              records.map((record, index) => (
-                <div key={String(record.id ?? index)} className="cognitive-record">
+              records.map((record) => (
+                <div key={record.id} className="cognitive-record">
                   <p className="cognitive-record__head">
-                    <strong>
-                      {String(record.skillName ?? record.name ?? record.id ?? `#${index}`)}
-                    </strong>
-                    {record.domain ? (
-                      <span className="cognitive-pill">{String(record.domain)}</span>
-                    ) : null}
+                    <strong>{record.skillName ?? t("cognitive.recordNoDraft")}</strong>
+                    {record.domain ? <span className="cognitive-pill">{record.domain}</span> : null}
                   </p>
-                  {record.suggestionText ? (
-                    <p className="cognitive-record__text">{String(record.suggestionText)}</p>
-                  ) : null}
-                  <p className="cognitive-record__time">
-                    {formatTime(record.createdAt ?? record.suggestedAt)}
+                  <p className="cognitive-record__text">
+                    {record.description ?? record.taskSummary}
                   </p>
+                  <p className="cognitive-record__time">{formatTime(record.timestamp)}</p>
                 </div>
               ))
             )}
@@ -616,9 +612,9 @@ export function CognitiveSection() {
               <p className="cognitive-empty">{t("cognitive.auditEmpty")}</p>
             ) : (
               audit.map((entry, index) => (
-                <p key={String(entry.id ?? index)} className="cognitive-audit-line">
-                  <span className="cognitive-pill">{String(entry.operation ?? "—")}</span>{" "}
-                  {String(entry.skillName ?? "")} · {formatTime(entry.at)}
+                <p key={entry.id || index} className="cognitive-audit-line">
+                  <span className="cognitive-pill">{entry.operation}</span> {entry.target} ·{" "}
+                  {formatTime(entry.timestamp)}
                 </p>
               ))
             )}
