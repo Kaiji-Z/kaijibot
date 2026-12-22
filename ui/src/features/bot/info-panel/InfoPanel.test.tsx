@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configureGatewayConnection,
@@ -19,10 +19,10 @@ import {
 import { InfoPanel } from "./InfoPanel.tsx";
 
 // T2.7 acceptance: four tabs; 概况 shows the model, the config-read channel binding and the
-// last runs; 协调 lists the bot's rooms and subtask lanes (T4.5); 其他对话 lists the bot's
-// non-main sessions and navigates with session= on click; 用量 renders the live
-// sessions.usage shape. The requests go through the fake-socket handshake, like the page
-// itself does (R10b: no requests before hello).
+// last runs; 协调 lists the bot's rooms and subtask lanes (T4.5); 会话 lists the sessions under
+// the bot, opens, creates, renames and deletes them, and runs the common commands (operator
+// 2026-12-22); 用量 renders the live sessions.usage shape. The requests go through the
+// fake-socket handshake, like the page itself does (R10b: no requests before hello).
 
 let sockets: InstalledFakeWebSocket;
 
@@ -45,6 +45,12 @@ const RESPONSES: Record<string, unknown> = {
       { key: "agent:main:subagent:abc", displayName: "research" },
     ],
   },
+  // The sessions tab's calls (shapes recorded live 2026-12-22).
+  "sessions.create": { ok: true, key: "agent:main:dashboard:new" },
+  "sessions.patch": { ok: true },
+  "sessions.delete": { ok: true, deleted: true },
+  "sessions.reset": { ok: true },
+  "sessions.compact": { ok: true, compacted: false, reason: "no real conversation messages" },
   "sessions.usage": {
     sessions: [
       {
@@ -116,6 +122,16 @@ const sentMethods = () =>
     .last()
     .sentFrames()
     .map((frame) => (frame as { method?: string }).method ?? frame.event);
+
+/** The request frames of `method` the socket sent, oldest first. */
+const framesOf = (method: string) =>
+  sockets
+    .last()
+    .sentFrames()
+    .filter((frame) => (frame as { method?: string }).method === method) as Array<{
+    id: string;
+    params?: Record<string, unknown>;
+  }>;
 
 beforeEach(async () => {
   installFakeStorage("localStorage");
@@ -205,21 +221,257 @@ describe("InfoPanel", () => {
     expect(screen.queryByTestId("info-coord-received")).toBeNull();
   });
 
-  it("其他对话 lists the non-main sessions and navigates with session= on click", async () => {
+  it("会话 lists the bot's own conversation and its sessions, and opens them (operator 2026-12-22)", async () => {
     const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
-    render(<InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />);
+    const stores = createAppStores();
+    // The rows the store holds after `sessions.list` and the flat `sessions.changed` frames.
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:main:main", kind: "direct", updatedAt: 5 },
+      { key: "agent:main:dashboard:older", kind: "direct", updatedAt: 10 },
+      {
+        key: "agent:main:dashboard:newer",
+        kind: "direct",
+        updatedAt: 20,
+        lastMessagePreview: "帮我看一下 /reset 的行为\n后面一行",
+      },
+      // A room member's session has the same key shape as one the user opened.
+      { key: "agent:main:dashboard:room", kind: "direct", updatedAt: 90 },
+      { key: "agent:main:subagent:abc", kind: "direct", updatedAt: 95, displayName: "research" },
+      { key: "agent:main:main:heartbeat", kind: "direct", updatedAt: 99 },
+    ]);
+    stores.coordination.setState(() => ({
+      ...EMPTY_COORDINATION_STATE,
+      loaded: true,
+      rooms: [
+        {
+          id: "r1",
+          name: "发布小组",
+          memberAgentIds: ["main", "writer"],
+          defaultAgentId: "main",
+          sessionKeys: { main: "agent:main:dashboard:room" },
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        },
+      ],
+    }));
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />
+      </StoresProvider>,
+    );
     await handshakeAndAnswer();
-    fireEvent.click(screen.getByRole("tab", { name: "Other threads" }));
-    await answerPending();
-    await waitFor(() => {
-      expect(screen.getAllByTestId("info-thread")).toHaveLength(1);
-    });
-    fireEvent.click(screen.getByTestId("info-thread"));
-    expect(navigate).toHaveBeenCalledWith("bot", {
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    // Own conversation first, then the sessions freshest first; the room member, the spawned
+    // child and the heartbeat row are not the user's to pick. No request: the rows are here.
+    const rows = screen.getAllByTestId("info-session");
+    expect(rows.map((row) => row.getAttribute("data-current"))).toEqual(["true", "false", "false"]);
+    expect(rows[0]?.textContent).toContain("Main conversation");
+    // An untitled session is called after the first line of its last message.
+    expect(rows[1]?.textContent).toContain("帮我看一下 /reset 的行为");
+    expect(screen.queryByText("research")).toBeNull();
+    expect(sentMethods()).not.toContain("sessions.list");
+
+    fireEvent.click(screen.getAllByTestId("session-open")[2]!);
+    expect(navigate).toHaveBeenLastCalledWith("bot", {
       id: "main",
-      session: "agent:main:subagent:abc",
+      session: "agent:main:dashboard:older",
+    });
+    fireEvent.click(screen.getAllByTestId("session-open")[0]!);
+    expect(navigate).toHaveBeenLastCalledWith("bot", { id: "main" });
+
+    // The own conversation has no rename or delete; a session has both.
+    expect(within(rows[0]!).queryByTestId("session-rename")).toBeNull();
+    expect(within(rows[1]!).getByTestId("session-rename")).toBeDefined();
+    expect(within(rows[1]!).getByTestId("session-delete")).toBeDefined();
+    navigate.mockRestore();
+  });
+
+  it("新开会话 creates one under the bot and opens it", async () => {
+    const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
+    const stores = createAppStores();
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />
+      </StoresProvider>,
+    );
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    fireEvent.click(screen.getByTestId("session-new"));
+    await waitFor(() => {
+      const frame = sockets
+        .last()
+        .sentFrames()
+        .find((candidate) => (candidate as { method?: string }).method === "sessions.create") as {
+        params?: Record<string, unknown>;
+      };
+      expect(frame?.params).toEqual({ agentId: "main" });
+    });
+    await answerPending();
+    expect(navigate).toHaveBeenLastCalledWith("bot", {
+      id: "main",
+      session: "agent:main:dashboard:new",
     });
     navigate.mockRestore();
+  });
+
+  it("a session is renamed in place; an empty name clears it", async () => {
+    const stores = createAppStores();
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:main:main", kind: "direct", updatedAt: 5 },
+      { key: "agent:main:dashboard:s1", kind: "direct", updatedAt: 10, label: "old name" },
+    ]);
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:dashboard:s1" runs={[]} />
+      </StoresProvider>,
+    );
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    fireEvent.click(screen.getByTestId("session-rename"));
+    const input = screen
+      .getByTestId("session-rename-form")
+      .querySelector("input") as HTMLInputElement;
+    // The name the user gave, not a derived title, is what the form starts from.
+    expect(input.value).toBe("old name");
+    fireEvent.change(input, { target: { value: "picker check" } });
+    fireEvent.submit(screen.getByTestId("session-rename-form"));
+    await waitFor(() => {
+      const frame = sockets
+        .last()
+        .sentFrames()
+        .find((candidate) => (candidate as { method?: string }).method === "sessions.patch") as {
+        params?: Record<string, unknown>;
+      };
+      expect(frame?.params).toEqual({ key: "agent:main:dashboard:s1", label: "picker check" });
+    });
+    await answerPending();
+    await waitFor(() => expect(screen.queryByTestId("session-rename-form")).toBeNull());
+    // Escape closes the form without asking the gateway.
+    fireEvent.click(screen.getByTestId("session-rename"));
+    fireEvent.keyDown(document.querySelector(".info-session__input")!, { key: "Escape" });
+    expect(screen.queryByTestId("session-rename-form")).toBeNull();
+    fireEvent.click(screen.getByTestId("session-rename"));
+    fireEvent.change(screen.getByLabelText("Session name"), { target: { value: "   " } });
+    fireEvent.submit(screen.getByTestId("session-rename-form"));
+    await waitFor(() => {
+      const frame = sockets
+        .last()
+        .sentFrames()
+        .filter((candidate) => (candidate as { method?: string }).method === "sessions.patch")
+        .at(-1) as { params?: Record<string, unknown> };
+      expect(frame?.params).toEqual({ key: "agent:main:dashboard:s1", label: null });
+    });
+  });
+
+  it("deleting a session asks first, and a refused delete says so", async () => {
+    const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
+    const stores = createAppStores();
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:main:main", kind: "direct", updatedAt: 5 },
+      { key: "agent:main:dashboard:s1", kind: "direct", updatedAt: 10 },
+    ]);
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:dashboard:s1" runs={[]} />
+      </StoresProvider>,
+    );
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    fireEvent.click(screen.getByTestId("session-delete"));
+    expect(screen.getByTestId("session-delete-ask").textContent).toContain(
+      "archives its transcript",
+    );
+    // 取消 asks nothing.
+    fireEvent.click(screen.getByTestId("session-delete-no"));
+    expect(screen.queryByTestId("session-delete-ask")).toBeNull();
+    expect(
+      sockets
+        .last()
+        .sentFrames()
+        .some((frame) => (frame as { method?: string }).method === "sessions.delete"),
+    ).toBe(false);
+
+    fireEvent.click(screen.getByTestId("session-delete"));
+    fireEvent.click(screen.getByTestId("session-delete-yes"));
+    await waitFor(() => {
+      expect(framesOf("sessions.delete")).toHaveLength(1);
+    });
+    const refused = framesOf("sessions.delete")[0]!;
+    sockets.last().receive({
+      type: "res",
+      id: refused.id,
+      ok: false,
+      error: { code: "FAILED", message: "session is busy" },
+    });
+    await act(async () => {});
+    await waitFor(() => {
+      expect(screen.getByTestId("sessions-error").textContent).toContain("session is busy");
+    });
+    // The question stays: the session was not deleted.
+    expect(screen.getByTestId("session-delete-ask")).toBeDefined();
+    fireEvent.click(screen.getByTestId("session-delete-yes"));
+    await waitFor(() => expect(framesOf("sessions.delete")).toHaveLength(2));
+    await answerPending();
+    await waitFor(() => expect(screen.queryByTestId("session-delete-ask")).toBeNull());
+    // It was the open conversation: back to the bot's own.
+    expect(navigate).toHaveBeenLastCalledWith("bot", { id: "main" });
+    navigate.mockRestore();
+  });
+
+  it("the commands act on the open session: 新话题, 清空上下文 (asks first), 压缩上下文, 停止", async () => {
+    const stores = createAppStores();
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:main:main", kind: "direct", updatedAt: 5 },
+      { key: "agent:main:dashboard:s1", kind: "direct", updatedAt: 10, label: "picker check" },
+    ]);
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:dashboard:s1" runs={[]} />
+      </StoresProvider>,
+    );
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+
+    fireEvent.click(screen.getByTestId("cmd-new-topic"));
+    await waitFor(() => expect(framesOf("sessions.reset")).toHaveLength(1));
+    expect(framesOf("sessions.reset")[0]?.params).toEqual({
+      key: "agent:main:dashboard:s1",
+      reason: "new",
+    });
+    await answerPending();
+    // The same thing `/new` does on the page: the divider stands, nothing to re-pull.
+    await waitFor(() => {
+      expect(stores.chat.getState().topicDivided).toBe(true);
+    });
+    expect(stores.chat.getState().reloadAsk).toBe(0);
+
+    // 清空上下文 asks first, like `/reset` in the box.
+    fireEvent.click(screen.getByTestId("cmd-reset"));
+    expect(screen.getByTestId("cmd-reset-ask").textContent).toContain("Clear this conversation");
+    expect(framesOf("sessions.reset")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("cmd-reset-no"));
+    expect(screen.queryByTestId("cmd-reset-ask")).toBeNull();
+    fireEvent.click(screen.getByTestId("cmd-reset"));
+    fireEvent.click(screen.getByTestId("cmd-reset-yes"));
+    await waitFor(() => expect(framesOf("sessions.reset")).toHaveLength(2));
+    expect(framesOf("sessions.reset")[1]?.params).toEqual({
+      key: "agent:main:dashboard:s1",
+      reason: "reset",
+    });
+    await answerPending();
+    // The page re-pulls the open conversation's history.
+    await waitFor(() => expect(stores.chat.getState().reloadAsk).toBe(1));
+
+    fireEvent.click(screen.getByTestId("cmd-compact"));
+    await waitFor(() => expect(framesOf("sessions.compact")).toHaveLength(1));
+    expect(framesOf("sessions.compact")[0]?.params).toEqual({ key: "agent:main:dashboard:s1" });
+    await answerPending();
+    await waitFor(() => {
+      expect(screen.getByTestId("sessions-note").textContent).toContain("Not compacted");
+    });
+
+    // 停止 is for a run in flight; an idle session has none to stop.
+    expect(screen.getByTestId("cmd-stop").hasAttribute("disabled")).toBe(true);
   });
 
   it("用量 renders the session's tokens, cost and the daily tail", async () => {

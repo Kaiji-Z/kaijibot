@@ -93,10 +93,49 @@ export function resetSession(
   return request("sessions.reset", params);
 }
 
-/** `sessions.patch {key, ...}` — session-level settings (model, thinkingLevel, …). */
+/** `sessions.patch {key, ...}` — session-level settings (model, thinkingLevel, the name). A
+ *  `null` clears the field: the model goes back to the bot's, the name to the derived title. */
 export function patchSession(
   request: GatewayRequest,
-  params: { key: string; model?: string | null; thinkingLevel?: string | null },
+  params: {
+    key: string;
+    model?: string | null;
+    thinkingLevel?: string | null;
+    label?: string | null;
+  },
 ): Promise<unknown> {
   return request("sessions.patch", params);
+}
+
+/** `sessions.create {agentId, label?}` → the new session's key (`agent:<id>:dashboard:<uuid>`
+ *  when the caller names no key; live 2026-12-22). */
+export async function createSession(
+  request: GatewayRequest,
+  params: { agentId: string; label?: string },
+): Promise<string> {
+  const payload = asObject(await request("sessions.create", params));
+  const key = payload?.key;
+  if (typeof key !== "string" || !key) {
+    throw new Error("sessions.create returned no session key");
+  }
+  return key;
+}
+
+/** `sessions.delete {key}` — the gateway archives the transcript. */
+export function deleteSession(request: GatewayRequest, params: { key: string }): Promise<unknown> {
+  return request("sessions.delete", params);
+}
+
+/** `sessions.compact {key}` — compacts the context now, or says why it did not
+ *  (`compacted: false, reason: "no real conversation messages"`, live 2026-12-22). */
+export async function compactSession(
+  request: GatewayRequest,
+  params: { key: string },
+): Promise<{ compacted: boolean; reason?: string }> {
+  const payload = asObject(await request("sessions.compact", params));
+  const reason = payload?.reason;
+  return {
+    compacted: payload?.compacted === true,
+    ...(typeof reason === "string" && reason ? { reason } : {}),
+  };
 }

@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import { appRouter } from "../../app/router.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores } from "../../state/stores.ts";
@@ -302,5 +303,57 @@ describe("BotPage composer chips", () => {
     });
     // The row itself holds the level now, the way a reload will find it.
     expect(stores.bots.getState().rows["agent:main:main"]?.thinkingLevel).toBe("high");
+  });
+});
+
+describe("BotPage session title", () => {
+  it("a session other than the bot's own is named in the header; the bot's own is not", async () => {
+    // 2026-12-22 (operator: the rail picks a bot's sessions): the header says which
+    // conversation is open — the name the user gave, else what the gateway titled it.
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
+        defaultId: "main",
+      });
+      stores.bots.getState().sessionSnapshot([
+        { key: "agent:main:main", kind: "direct", updatedAt: 5 },
+        {
+          key: "agent:main:dashboard:s1",
+          kind: "direct",
+          updatedAt: 10,
+          label: "picker check",
+          modelProvider: "zai",
+          model: "glm-5.3-flash",
+        },
+        {
+          key: "agent:main:dashboard:s2",
+          kind: "direct",
+          updatedAt: 11,
+          lastMessagePreview: "帮我看一下 /reset 的行为",
+          modelProvider: "zai",
+          model: "glm-5.3-flash",
+        },
+      ]);
+    });
+    await handshake();
+    expect(screen.queryByTestId("page-session-title")).toBeNull();
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:dashboard:s1" });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("page-session-title").textContent).toBe("picker check");
+    });
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:dashboard:s2" });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("page-session-title").textContent).toBe("帮我看一下 /reset 的行为");
+    });
+    act(() => {
+      appRouter.navigate("bot", { id: "main" });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("page-session-title")).toBeNull();
+    });
   });
 });

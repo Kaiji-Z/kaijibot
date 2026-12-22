@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
-import { appRouter } from "../../../app/router.ts";
 import { formatDuration, formatRelative } from "../../../domain/bot-status.ts";
 import type { RunView } from "../../../domain/types.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { fetchSessionUsage, type SessionUsageInfo } from "../../../rpc/usage.ts";
 import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { CoordinationTab } from "./coordination.tsx";
+import { SessionsTab } from "./sessions.tsx";
 
 // §5.6's info rail: 概况 (model, channel binding from the config's bindings, the last 5 runs,
-// subtask count), 协调 (the bot's rooms and subtask lanes), 其他对话 (this bot's non-main
-// sessions; one opens in the page with the banner), 用量 (this session's tokens and cost, last
-// 7 days). Desktop: a third column; phone: a bottom drawer the header's ⓘ opens.
+// subtask count), 协调 (the bot's rooms and subtask lanes), 会话 (the sessions under this bot
+// and the commands used most — operator 2026-12-22), 用量 (this session's tokens and cost, last
+// 7 days). Desktop: the shell's third column; phone: a bottom drawer the header's ⓘ opens.
 
-type Tab = "overview" | "coordination" | "threads" | "usage";
+type Tab = "overview" | "coordination" | "sessions" | "usage";
 
 export type InfoPanelBot = {
   id: string;
@@ -24,7 +24,7 @@ export type InfoPanelBot = {
 const TABS: Array<{ id: Tab; key: string }> = [
   { id: "overview", key: "info.overview" },
   { id: "coordination", key: "info.coordination" },
-  { id: "threads", key: "info.threads" },
+  { id: "sessions", key: "info.sessions" },
   { id: "usage", key: "info.usage" },
 ];
 
@@ -79,7 +79,7 @@ export function InfoPanel({
         <OverviewTab botId={botId} bot={bot} runs={runs} connected={connected} />
       ) : null}
       {tab === "coordination" ? <CoordinationTab botId={botId} /> : null}
-      {tab === "threads" ? <ThreadsTab botId={botId} connected={connected} /> : null}
+      {tab === "sessions" ? <SessionsTab botId={botId} sessionKey={sessionKey} /> : null}
       {tab === "usage" ? <UsageTab sessionKey={sessionKey} connected={connected} /> : null}
     </div>
   );
@@ -177,60 +177,6 @@ function OverviewTab({
                 : ""}
             </span>
           </div>
-        ))
-      )}
-    </div>
-  );
-}
-
-type ThreadRow = { key: string; displayName?: string };
-
-function ThreadsTab({ botId, connected }: { botId: string; connected: boolean }) {
-  const { t } = useI18n();
-  const [threads, setThreads] = useState<ThreadRow[] | null>(null);
-  useEffect(() => {
-    if (!connected) {
-      return;
-    }
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const payload = await getGatewayConnection().request<{
-          sessions?: ThreadRow[];
-        }>("sessions.list", { agentId: botId });
-        if (!cancelled) {
-          const main = `agent:${botId}:main`;
-          setThreads((payload.sessions ?? []).filter((row) => row.key !== main));
-        }
-      } catch {
-        if (!cancelled) {
-          setThreads([]);
-        }
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, connected]);
-  return (
-    <div className="info-panel__body" data-testid="info-threads">
-      {threads === null ? (
-        <p className="info-empty">{t("info.loading")}</p>
-      ) : threads.length === 0 ? (
-        <p className="info-empty">{t("info.noThreads")}</p>
-      ) : (
-        threads.map((row) => (
-          <button
-            key={row.key}
-            type="button"
-            className="info-thread"
-            data-testid="info-thread"
-            onClick={() => appRouter.navigate("bot", { id: botId, session: row.key })}
-          >
-            <span className="info-thread__name">{row.displayName ?? row.key}</span>
-            <span className="info-thread__key">{row.key}</span>
-          </button>
         ))
       )}
     </div>

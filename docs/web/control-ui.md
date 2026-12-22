@@ -47,6 +47,16 @@ A searchable provider list (runtime plugins ∪ manifest entries) with per-provi
 
 All writes go through `config.patch` (RFC 7386 merge semantics — deleting a key requires an explicit `null`).
 
+## Sessions under a bot
+
+A bot's page is one continuous conversation, but the gateway holds sessions under the bot, and the page's info rail (the third column on a desktop, the 「详情」 drawer on a phone) has a **会话** tab for them (operator decision 2026-12-22):
+
+- The tab lists the bot's own conversation (`agent:<id>:main`, always first) and the sessions opened from this page (`agent:<id>:dashboard:<uuid>`), freshest first. A room member's session, a spawned child and system sessions (heartbeat, cron) are not listed. A row shows the name the user gave, else the gateway's derived title, else the first line of the last message.
+- **新开会话** calls `sessions.create {agentId}` and opens the new session. A row opens it; the header then names the open session under the bot's name.
+- A session other than the bot's own can be renamed in place (`sessions.patch {label}`; an empty name clears it) and deleted after an inline confirm (`sessions.delete`; the gateway archives the transcript). Deleting the open session returns to the bot's own conversation.
+- The common commands are buttons on the open session: 新话题 (`sessions.reset {reason: "new"}`), 清空上下文 (asks first, then `sessions.reset {reason: "reset"}` and the page pulls the empty conversation again), 压缩上下文 (`sessions.compact`, with the gateway's reason when it did not compact) and 停止 (only while a run is in flight).
+- The list reads the session rows the page already holds; `sessions.changed` frames from the sessions methods arrive with the row's fields flat beside `sessionKey` (no `key`, nothing nested), so the store merges that shape too and a session created, renamed or deleted in another tab shows up by itself.
+
 ## Coordination
 
 Bots work together through **rooms** only (operator decision 2026-12-22):
@@ -61,7 +71,8 @@ Bots work together through **rooms** only (operator decision 2026-12-22):
 - `chat.send` is **non-blocking**: it acks with `{ runId, status: "started" }` and the response streams via `chat` events.
 - A message lands on the list the moment it is sent; while a reply streams, the longest text wins so partial chunks do not flicker.
 - **Stop**: click Stop (calls `chat.abort`), or type `/stop` (standalone abort phrases like `stop`, `please stop` also work). `chat.abort` accepts `{ sessionKey }` to abort all active runs for that session.
-- The header model and thinking pickers patch the session immediately through `sessions.patch` — persistent session overrides, not one-turn send options.
+- The composer's thinking and model chips show what the open session runs on and change it through `sessions.patch` — persistent session overrides, not one-turn send options. The model chip opens a picker over `models.list` (the model allowlist; without one, the whole catalog cut to the providers that hold a key and the ones in use) and offers the bot's default again once the session has a model of its own.
+- `/reset` asks on the card before it clears the context (清空 / 取消); `/new` starts a new topic at once.
 - A run that was stopped, failed, or retried says so on its block.
 - `chat.history` is size-bounded: oversized entries are truncated or replaced with a placeholder, display-only directive tags are stripped, and entries that are only `NO_REPLY` are omitted.
 

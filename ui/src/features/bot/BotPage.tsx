@@ -5,6 +5,7 @@ import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus, sessionBusy } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
+import { sessionMainKey, sessionTitleOf } from "../../domain/session-list.ts";
 import type { SessionRow } from "../../domain/types.ts";
 import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -16,6 +17,7 @@ import {
   applySending,
   applySent,
   openChatSession,
+  startNewTopic,
   timelineOf,
 } from "../../state/chatStore.ts";
 import { useStores } from "../../state/stores-context.tsx";
@@ -67,6 +69,9 @@ export function BotPage() {
   // for the hello: requests before it are rejected with "gateway not connected" (connection
   // guard), and the connected flip re-runs this effect (live: T2.5 empty-timeline).
   const connected = connection.status === "connected";
+  // The info rail changed the open conversation on the gateway (its 「清空上下文」): the page
+  // pulls the history again, from whichever column the rail is in.
+  const reloadAsk = chatStore((state) => state.reloadAsk);
   // A pull the gateway refused is not an empty conversation: the page says so and offers to try
   // again (spec §14.4). `attempt` is THIS conversation's retry count; another starts from zero.
   const attempt = historyTry?.key === sessionKey ? historyTry.attempt : 0;
@@ -107,7 +112,7 @@ export function BotPage() {
         () => {},
       );
     };
-  }, [sessionKey, stores, chatStore, connected, attempt, historyLimit]);
+  }, [sessionKey, stores, chatStore, connected, attempt, historyLimit, reloadAsk]);
   const retryHistory = () =>
     setHistoryTry((prev) => ({
       key: sessionKey,
@@ -121,6 +126,12 @@ export function BotPage() {
   // every pick arrives through `sessions.changed`. A row with no model yet means the bot's.
   const botModel = bot?.model?.primary;
   const sessionModel = modelRefOfRow(bots.rows[sessionKey]) ?? botModel;
+  // A session other than the bot's own is named in the header — the name the user gave, else
+  // what the gateway titled it (the rail's 会话 tab lists and renames them).
+  const sessionTitle =
+    sessionKey === sessionMainKey(botId)
+      ? null
+      : sessionTitleOf(bots.rows[sessionKey] ?? {}, t("info.untitledSession"));
 
   // Attention items are selected at the top level (a hook) and consumed by the selectors below.
   const attentionItems = stores.attention((state) => state.items);
@@ -267,6 +278,11 @@ export function BotPage() {
       <div className="page-bot__column">
         <header className="page-bot__header">
           <span className="page-bot__name">{bot?.name ?? botId}</span>
+          {sessionTitle ? (
+            <span className="page-bot__session" data-testid="page-session-title">
+              {sessionTitle}
+            </span>
+          ) : null}
           <span className="page-bot__status" data-state={run.state}>
             {t(`bot.state.${run.state}`)}
           </span>
@@ -296,9 +312,6 @@ export function BotPage() {
             <QuestionCard item={openQuestion} />
           </div>
         ) : null}
-        {params.session && params.session !== sessionMainKey(botId) ? (
-          <div className="page-bot__banner">{t("bot.otherThreadBanner")}</div>
-        ) : null}
         <div className="page-bot__timeline">
           <Timeline
             entries={entries}
@@ -325,9 +338,7 @@ export function BotPage() {
           thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}
           onSend={() => {}}
           onSubmit={onSubmit}
-          onNewTopic={() =>
-            chatStore.setState((state) => ({ ...state, topicDivided: true, rows: [] }))
-          }
+          onNewTopic={() => chatStore.setState(startNewTopic)}
           // The context is clear on the gateway's side: pull again so the page shows what it
           // holds now instead of the rows from before.
           onReset={() => {
@@ -348,10 +359,6 @@ export function BotPage() {
       )}
     </section>
   );
-}
-
-function sessionMainKey(botId: string): string {
-  return `agent:${botId}:main`;
 }
 
 /** The session's own model as one `provider/model` reference — the gateway stores the

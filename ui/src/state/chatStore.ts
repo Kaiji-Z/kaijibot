@@ -41,6 +41,9 @@ export type ChatState = {
   kept: Record<string, ChatMessageRow[]>;
   /** The keys of `kept`, least recently kept first; the first leave past the cap. */
   keptOrder: string[];
+  /** Bumped by something outside the page that changed the open conversation on the gateway
+   *  (the info rail's 「清空上下文」): the page pulls the history again when it changes. */
+  reloadAsk: number;
 };
 
 export const EMPTY_CHAT_STATE: ChatState = {
@@ -55,7 +58,19 @@ export const EMPTY_CHAT_STATE: ChatState = {
   topicDivided: false,
   kept: {},
   keptOrder: [],
+  reloadAsk: 0,
 };
+
+/** A successful `sessions.reset {reason:"new"}`: the rows go and a 「新话题」 divider stands at
+ *  the top of the conversation until the next pull or session change. */
+export function startNewTopic(state: ChatState): ChatState {
+  return { ...state, rows: [], topicDivided: true };
+}
+
+/** The open conversation changed elsewhere; the page pulls its history again. */
+export function requestHistoryReload(state: ChatState): ChatState {
+  return { ...state, reloadAsk: state.reloadAsk + 1 };
+}
 
 /** Conversations whose rows are remembered at once. */
 export const MAX_KEPT_HISTORIES = 8;

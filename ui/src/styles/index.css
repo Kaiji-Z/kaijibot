@@ -2035,17 +2035,15 @@ kbd {
   background: var(--danger-text);
 }
 
-.page-bot__banner {
-  align-self: center;
-  width: calc(100% - 32px);
-  max-width: var(--reading-width);
-  margin: 0 0 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--warn-subtle);
-  color: var(--ink);
-  font-size: var(--text-caption);
-  text-align: center;
+/* A session other than the bot's own is named under the bot's name (operator 2026-12-22: the
+   rail's 会话 tab picks, names and opens them); it replaces the old "separate thread" banner. */
+.page-bot__session {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Timeline ──────────────────────────────────────────────────────────────── */
@@ -3391,35 +3389,190 @@ kbd {
   font-size: var(--text-label);
 }
 
-.info-thread {
+/* ── The info rail's 会话 tab (operator 2026-12-22): the sessions under the bot, then the
+   commands used most. One column: a row is a link with its name over its age; the two small
+   acts sit at its end and the questions ask in place. ── */
+
+.info-sessions__new {
+  align-self: flex-start;
+  margin-bottom: 6px;
+}
+
+.info-sessions {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.info-session {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+}
+
+.info-session.is-current {
+  background: var(--ink-wash);
+}
+
+.info-session__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.info-session__open {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 8px 10px;
+  min-width: 0;
+  padding: 8px 6px 8px 10px;
   border: 0;
-  border-radius: 10px;
   background: transparent;
   color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.info-session:not(.is-current) .info-session__open:hover {
+  background: var(--ink-wash);
+}
+
+.info-session__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--text-label);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info-session__meta {
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+}
+
+.info-session__actions {
+  display: flex;
+  flex: none;
+  gap: 0;
+  margin-right: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--motion-quart);
+}
+
+.info-session__row:hover .info-session__actions,
+.info-session__row:focus-within .info-session__actions {
+  opacity: 1;
+}
+
+/* A pointer that cannot hover (a phone) has no hover to reveal the acts by. */
+@media (hover: none) {
+  .info-session__actions {
+    opacity: 1;
+  }
+}
+
+.info-session__act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.info-session__act:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.info-session__act svg {
+  width: 15px;
+  height: 15px;
+}
+
+.info-session__edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.info-session__input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+}
+
+.info-session__input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+/* A question asked in place: delete this session, clear the context. */
+.info-session__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 6px 6px 10px;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+.info-session__ask--command {
+  margin: 0;
+}
+
+.info-commands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.info-cmd {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
   text-align: left;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--motion-quart);
 }
 
-.info-thread:hover {
+.info-cmd:hover:not(:disabled) {
   background: var(--ink-wash);
 }
 
-.info-thread__name {
-  color: var(--ink-strong);
-  font-size: var(--text-label);
-  font-weight: 500;
+.info-cmd:disabled {
+  color: var(--ink-faint);
+  cursor: default;
 }
 
-.info-thread__key {
-  color: var(--ink-faint);
-  font-size: var(--text-caption);
-  overflow-wrap: anywhere;
+/* The question replaces the button that asked and takes the row's whole width. */
+.info-commands .info-session__ask--command {
+  grid-column: 1 / -1;
 }
 
 /* ── Needs you (§5.5, T3.2): inbox list + attention cards (inbox and home strip share them) ──
