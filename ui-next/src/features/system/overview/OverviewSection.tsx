@@ -111,9 +111,14 @@ export function OverviewSection() {
                   : memory.embeddingOk
                     ? t("system.overview.memoryOk", { provider: memory.provider ?? "—" })
                     : t("system.overview.memoryFail", {
-                        // The gateway's embedding error names every provider it probed; the
-                        // first line is enough for a status row (the full text is in the logs).
-                        error: (memory.embeddingError ?? "").split("\n")[0]?.slice(0, 120) ?? "",
+                        // The gateway's embedding error names every provider it probed AND the
+                        // auth store's path — a status row says what failed, not where the
+                        // state dir is (the full text is in the logs).
+                        error:
+                          (memory.embeddingError ?? "")
+                            .split("\n")[0]
+                            ?.replace(/\/[\w.-]+(?:\/[\w.-]+)+/g, "…")
+                            .slice(0, 120) ?? "",
                       })}
               </span>
             </li>

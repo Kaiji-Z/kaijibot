@@ -257,7 +257,9 @@ export function SettingsPage() {
   return (
     <section className="page-settings" id="settings-page" data-testid="page-settings">
       <header className="page-settings__head">
-        <h1 className="page-settings__title">{t("settings.title")}</h1>
+        {/* The topbar names the tab from 960 px (spec §14.2); the page keeps its heading for
+            the phone and the narrow layout, whose topbar has none. */}
+        {aboutInColumn ? null : <h1 className="page-settings__title">{t("settings.title")}</h1>}
       </header>
 
       <div className="settings-section" id="settings-language" data-testid="settings-language">

@@ -31,6 +31,8 @@ export function InboxPage() {
   const attentionLoaded = stores.attention((state) => state.loaded);
   // Where the selector column stands, it carries the fold of “已处理”; elsewhere the page does.
   const ownFold = !hasSelectorColumn(layout);
+  // The same layouts also have no tab title in the topbar: the page keeps its own heading there.
+  const ownTitle = !hasSelectorColumn(layout);
   const showDone = stores.inbox((state) => state.doneOpen);
   const setDoneOpen = stores.inbox((state) => state.setDoneOpen);
   const [ackError, setAckError] = useState<string | null>(null);
@@ -112,7 +114,9 @@ export function InboxPage() {
   return (
     <section className="page-inbox" data-testid="page-inbox">
       <header className="page-inbox__head">
-        <h1 className="page-inbox__title">{t("inbox.title")}</h1>
+        {/* The tab title stands in the topbar from 960 px (spec §14.2); the page names it again
+            only where the topbar has none (the phone and the narrow layout). */}
+        {ownTitle ? <h1 className="page-inbox__title">{t("inbox.title")}</h1> : null}
         {open.some((item) => NOTICES.has(item.kind)) ? (
           <button
             type="button"
