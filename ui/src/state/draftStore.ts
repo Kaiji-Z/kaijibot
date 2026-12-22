@@ -1,9 +1,9 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
 // What the user has in hand for one conversation (spec §14.4): the words typed, the send mode
-// chosen, the thinking level picked in the box and the @-chosen bot. Keyed by session key, so
-// that one conversation's half-written message never turns up in another's box, and coming back
-// finds it as it was. In memory only — nothing typed is written anywhere.
+// chosen, the thinking level and model picked in the box and the @-chosen bot. Keyed by session
+// key, so that one conversation's half-written message never turns up in another's box, and
+// coming back finds it as it was. In memory only — nothing typed is written anywhere.
 
 export type DraftTarget = { id: string; name: string };
 
@@ -13,6 +13,8 @@ export type ComposerDraft = {
   mode: string;
   /** The thinking level picked in this box for this conversation; null until picked. */
   think: string | null;
+  /** The model picked in this box for this conversation (`provider/model`); null until picked. */
+  model: string | null;
   handoffTo: DraftTarget | null;
 };
 
@@ -20,6 +22,7 @@ export const EMPTY_DRAFT: Readonly<ComposerDraft> = Object.freeze({
   text: "",
   mode: "steer",
   think: null,
+  model: null,
   handoffTo: null,
 });
 

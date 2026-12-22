@@ -27,6 +27,7 @@ describe("the draft store (spec §14.4)", () => {
       text: "one",
       mode: "queue",
       think: null,
+      model: null,
       handoffTo: null,
     });
     expect(draftOf(state, "b").text).toBe("two");

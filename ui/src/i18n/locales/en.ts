@@ -1171,6 +1171,7 @@ export const en: TranslationMap = {
     thinkChip: "Thinking",
     commands: "Commands",
     thinkLevels: "Use one of: {levels}",
+    modelUsage: "Usage: /model <model>, e.g. /model zai/glm-5.1",
     modelChip: "Model",
     modelDefault: "default",
     attach: "Attach an image",

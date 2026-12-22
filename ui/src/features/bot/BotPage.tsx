@@ -47,6 +47,8 @@ export function BotPage() {
     failed: boolean;
     attempt: number;
   } | null>(null);
+  /** How many tail messages this conversation's pull asks for; 「加载更早」 grows it. */
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_LIMIT);
   // On the wide layout the shell's details column carries the info panel (spec §14.1).
   const { railManaged } = useShell();
   const botId = params.id ?? "";
@@ -80,11 +82,11 @@ export function BotPage() {
       try {
         const rows = await fetchChatHistory(connection.request, {
           sessionKey,
-          limit: HISTORY_LIMIT,
+          limit: historyLimit,
           maxChars: HISTORY_MAX_CHARS,
         });
         if (!cancelled) {
-          chatStore.setState((state) => applyChatHistory(state, sessionKey, rows));
+          chatStore.setState((state) => applyChatHistory(state, sessionKey, rows, historyLimit));
           setHistoryTry(null);
         }
       } catch {
@@ -106,7 +108,7 @@ export function BotPage() {
         () => {},
       );
     };
-  }, [sessionKey, stores, chatStore, connected, attempt]);
+  }, [sessionKey, stores, chatStore, connected, attempt, historyLimit]);
   const retryHistory = () =>
     setHistoryTry((prev) => ({
       key: sessionKey,
@@ -253,11 +255,14 @@ export function BotPage() {
   const coordination = stores.coordination((state) => state);
   const defaultBotId = bots.bots.find((entry) => entry.isDefault)?.id ?? null;
   const coordinatorId = coordination.coordinatorAgentId ?? defaultBotId;
+  const botNameOf = (id: string) => bots.bots.find((entry) => entry.id === id)?.name || id;
   const recentHandoffs = coordination.handoffs
     .filter((entry) => entry.fromAgentId === botId)
     .slice(0, 3);
   const openHandoff = (record: import("../../domain/types.ts").HandoffRecord) => {
-    if (record.runId && record.toAgentId !== botId) {
+    // A failed handoff delivered nothing to open; every other record's brief sits in the
+    // receiver's main conversation.
+    if (record.status !== "failed" && record.toAgentId !== botId) {
       appRouter.navigate("bot", { id: record.toAgentId });
     }
   };
@@ -337,7 +342,12 @@ export function BotPage() {
         {recentHandoffs.length > 0 ? (
           <div className="page-bot__handoffs" data-testid="handoff-strip">
             {recentHandoffs.map((entry) => (
-              <SenderHandoffCard key={entry.id} record={entry} onOpen={openHandoff} />
+              <SenderHandoffCard
+                key={entry.id}
+                record={entry}
+                toName={botNameOf(entry.toAgentId)}
+                onOpen={openHandoff}
+              />
             ))}
           </div>
         ) : null}
@@ -362,7 +372,7 @@ export function BotPage() {
             coordinatorId={coordinatorId}
             onHandoff={handoff}
             onCoordinatorHandoff={coordinatorHandoff}
-            onLoadEarlier={() => {}}
+            onLoadEarlier={() => setHistoryLimit((value) => value + 100)}
             onStop={onStop}
             retry={retry}
             onRetry={onRetry}

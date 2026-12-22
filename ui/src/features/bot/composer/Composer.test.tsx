@@ -238,6 +238,35 @@ describe("Composer", () => {
     expect(screen.getByTestId("composer-input").textContent).toBe("/think turbo");
   });
 
+  it("the toolbar slash button opens the whole command list over an empty box", async () => {
+    await boot(false);
+    expect(screen.queryByRole("listbox", { name: "命令面板" })).toBeNull();
+    fireEvent.click(screen.getByTestId("composer-slash"));
+    const options = screen.getAllByRole("option");
+    expect(options.length).toBeGreaterThan(8);
+    // Picking one fills the box with the command and closes the panel.
+    fireEvent.click(options[0]!);
+    expect((screen.getByTestId("composer-input") as HTMLTextAreaElement).value).toMatch(/^\//);
+    expect(screen.queryByRole("listbox", { name: "命令面板" })).toBeNull();
+  });
+
+  it("/model with no argument is refused inline, not sent to the bot", async () => {
+    await boot(false);
+    await typeAndSubmit("/model");
+    expect(screen.getByTestId("composer-error").textContent).toContain("/model");
+    expect(lastFrame("chat.send")).toBeUndefined();
+    expect(lastFrame("sessions.patch")).toBeUndefined();
+    expect((screen.getByTestId("composer-input") as HTMLTextAreaElement).value).toBe("/model");
+  });
+
+  it("/model keeps the picked model on this conversation's chip", async () => {
+    await boot(false);
+    await typeAndSubmit("/model zai/glm-5.1");
+    await waitFor(() => expect(lastFrame("sessions.patch")).toBeDefined());
+    await respondOk("sessions.patch");
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.1");
+  });
+
   it("a pass-through command goes out verbatim as chat.send; the panel lists the table", async () => {
     await boot(false);
     const input = screen.getByTestId("composer-input");

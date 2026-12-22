@@ -1117,6 +1117,7 @@ export const zh_CN: TranslationMap = {
     thinkChip: "思考",
     commands: "命令面板",
     thinkLevels: "可用档位：{levels}",
+    modelUsage: "用法：/model <模型>，例如 /model zai/glm-5.1",
     modelChip: "模型",
     modelDefault: "默认",
     attach: "添加图片",

@@ -282,6 +282,24 @@ describe("handoff cards", () => {
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "h1", runId: "r9" }));
   });
 
+  it("the sender card prefers the receiver's display name and says what was handed over", () => {
+    const onOpen = vi.fn();
+    render(
+      <SenderHandoffCard
+        record={record({ status: "queued", message: "帮我把周报整理成三句话" })}
+        toName="写手"
+        onOpen={onOpen}
+      />,
+    );
+    const card = screen.getByTestId("handoff-card-sender");
+    expect(card.textContent).toContain("写手");
+    expect(card.textContent).not.toContain("writer");
+    expect(card.textContent).toContain("帮我把周报整理成三句话");
+    expect(card.getAttribute("title")).toBe("帮我把周报整理成三句话");
+    fireEvent.click(card);
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "h1" }));
+  });
+
   it("the receiver card names the handing bot and shows the body after the quote", () => {
     const brief = ["【转交】来自 bot「总管」的对话", "原话：先做这个", "", "真正的任务内容"].join(
       "\n",

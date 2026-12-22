@@ -24,7 +24,11 @@ let stores: ReturnType<typeof createAppStores>;
 const MAIN = "agent:main:main";
 const WRITER = "agent:writer:main";
 
-type Frame = { id?: string; method?: string; params?: { sessionKey?: string } };
+type Frame = {
+  id?: string;
+  method?: string;
+  params?: { sessionKey?: string; limit?: number };
+};
 
 function historyFrames(sessionKey: string): Frame[] {
   return sockets
@@ -142,5 +146,21 @@ describe("the bot page's history (spec §14.4)", () => {
     expect(screen.getByText("said before")).toBeTruthy();
     expect(screen.queryByTestId("timeline-loading")).toBeNull();
     await waitFor(() => expect(historyFrames(MAIN)).toHaveLength(2));
+  });
+
+  it("「加载更早」 pulls a larger tail of the same conversation", async () => {
+    await handshake();
+    await answerHistory(MAIN, {
+      ok: true,
+      messages: Array.from({ length: 50 }, (_, index) => said(`m${index}`)),
+    });
+    expect(screen.getByText("m0")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "加载更早" }));
+    await waitFor(() => expect(historyFrames(MAIN)).toHaveLength(2));
+    expect(historyFrames(MAIN)[1]!.params!.limit).toBe(150);
+    // A tail smaller than the ask says there is nothing earlier: the button goes away.
+    await answerHistory(MAIN, { ok: true, messages: [said("only this")] });
+    expect(await screen.findByText("only this")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "加载更早" })).toBeNull();
   });
 });

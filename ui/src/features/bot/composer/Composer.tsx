@@ -111,6 +111,9 @@ export function Composer({
   const text = draft?.text ?? "";
   const mode: ComposerMode = draft && isComposerMode(draft.mode) ? draft.mode : "steer";
   const think = draft?.think ?? thinkingLevel ?? "auto";
+  // What the box last picked with /model for THIS conversation wins over the bot's configured
+  // model — the chip says what the next turn will actually run on.
+  const currentModel = draft?.model ?? model ?? null;
   /** The @-picked bot (§7.4); send becomes 转交给 <B>. */
   const handoffTo = draft?.handoffTo ?? null;
   const [error, setError] = useState<string | null>(null);
@@ -244,8 +247,16 @@ export function Composer({
     });
   };
 
-  const matches = useMemo(() => searchChatCommands(text).slice(0, 8), [text]);
-  const slashActive = panel && text.startsWith("/");
+  // The slash panel (spec §5.6): the input shows the query when it starts with `/`; the toolbar
+  // button opens the same panel over whatever is in the box (an empty box lists every command).
+  const slashQuery = text.startsWith("/") ? text : "";
+  // A typed query narrows the list to the first eight; the toolbar button over an empty box
+  // lists every command (the panel itself scrolls).
+  const matches = useMemo(
+    () => searchChatCommands(slashQuery).slice(0, slashQuery ? 8 : undefined),
+    [slashQuery],
+  );
+  const slashActive = panel;
 
   const effectiveMode: ComposerMode = running ? mode : "send";
 
@@ -264,13 +275,21 @@ export function Composer({
       await abortChat(connection.request, { sessionKey });
       return { kind: "sent" };
     }
-    if (command.name === "model" && rest) {
-      await patchSession(connection.request, { key: sessionKey, model: rest.trim() });
+    if (command.name === "model") {
+      const next = rest.trim();
+      if (!next) {
+        return { kind: "failed", error: t("composer.modelUsage") };
+      }
+      // The page may have moved to another conversation while the gateway answered: the model
+      // lands on the draft it was picked for.
+      const pickedFor = sessionKey;
+      await patchSession(connection.request, { key: pickedFor, model: next });
+      setDraft(pickedFor, { model: next });
       return { kind: "sent" };
     }
-    if (command.name === "think" && rest) {
+    if (command.name === "think") {
       const level = rest.trim().toLowerCase();
-      if (!THINK_LEVELS.includes(level as (typeof THINK_LEVELS)[number])) {
+      if (!level || !THINK_LEVELS.includes(level as (typeof THINK_LEVELS)[number])) {
         return {
           kind: "failed",
           error: t("composer.thinkLevels", { levels: THINK_LEVELS.join("/") }),
@@ -294,6 +313,8 @@ export function Composer({
     }
     setBusy(true);
     setError(null);
+    // The panel has served its purpose once something went out; typing "/" reopens it.
+    setPanel(false);
     // The words belong to the conversation they were typed in; every write below names it, so a
     // send that finishes after the page moved on empties that box, not the new conversation's.
     const key = sessionKey;
@@ -420,6 +441,7 @@ export function Composer({
   const pickCommand = (command: ChatCommand) => {
     setText(`/${command.name} `);
     setPanel(false);
+    inputRef.current?.focus();
   };
 
   const pickMention = (target: HandoffTarget) => {
@@ -461,7 +483,7 @@ export function Composer({
               ) : null}
             </div>
           ) : null}
-          {slashActive ? (
+          {slashActive && mentionQuery === null ? (
             <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
               {matches.map((command) => (
                 <button
@@ -568,10 +590,11 @@ export function Composer({
                 rows={2}
                 placeholder={t("composer.placeholder", { name: botName })}
                 onChange={(event) => {
-                  setText(event.target.value);
-                  if (event.target.value.startsWith("/")) {
-                    setPanel(true);
-                  }
+                  const next = event.target.value;
+                  setText(next);
+                  // Typing "/" opens the panel; anything else closes it (the toolbar button
+                  // opens it over whatever is in the box).
+                  setPanel(next.startsWith("/"));
                 }}
                 onKeyDown={(event) => {
                   // Shift+Enter breaks the line; the Enter that confirms an IME candidate is
@@ -620,10 +643,13 @@ export function Composer({
                   it (baseline screenshot 390, S4). */}
               <span
                 className="composer__chip composer__chip--static"
-                title={model ?? t("composer.modelDefault")}
+                title={currentModel ?? t("composer.modelDefault")}
+                data-testid="composer-model-chip"
               >
                 {t("composer.modelChip")}:
-                <span className="composer__chip__value">{model ?? t("composer.modelDefault")}</span>
+                <span className="composer__chip__value">
+                  {currentModel ?? t("composer.modelDefault")}
+                </span>
               </span>
               <button
                 type="button"

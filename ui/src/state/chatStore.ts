@@ -127,6 +127,7 @@ export function applyChatHistory(
   state: ChatState,
   sessionKey: string,
   rows: ChatMessageRow[],
+  limit = 50,
 ): ChatState {
   const oldest = rows.length > 0 ? (rows[0]?.timestamp ?? null) : null;
   return keepHistory(
@@ -135,7 +136,7 @@ export function applyChatHistory(
       sessionKey,
       rows,
       loading: false,
-      hasMore: rows.length >= 50,
+      hasMore: rows.length >= limit,
       oldestAt: oldest,
       topicDivided: false,
       // The pull is what the gateway has; a send still in flight is not its business.

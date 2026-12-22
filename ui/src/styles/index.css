@@ -4182,6 +4182,16 @@ kbd {
   font-weight: 500;
 }
 
+/* What was handed over, truncated — several cards to the same bot must tell apart at a glance. */
+.handoff-card__note {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
 /* The receiver's card: what arrived from the other bot, in an accent tint. */
 .handoff-card--receiver {
   align-self: stretch;
