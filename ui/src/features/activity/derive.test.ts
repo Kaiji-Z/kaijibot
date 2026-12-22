@@ -172,8 +172,17 @@ describe("wallRowsOf", () => {
       reply("```\nfirst\n```", T + 10),
       reply("\n\n  第二种：先说话  ", T + 20),
       reply("```\n```\n", T + 30),
+      // Seen live 2026-12-22: a bot's reply led with bold, and the row (and the board card
+      // under it) showed the marks.
+      reply("**结论：9.9 更大。**", T + 40),
     ]);
-    expect(rows.map((row) => row.object)).toEqual(["# 标题", "first", "第二种：先说话", "```"]);
+    expect(rows.map((row) => row.object)).toEqual([
+      "标题",
+      "first",
+      "第二种：先说话",
+      "```",
+      "结论：9.9 更大。",
+    ]);
     // The details column keeps the whole text either way.
     expect(rows[0]?.text).toBe("# 标题\n\n```bash\nls -1 | head -5\n```");
   });

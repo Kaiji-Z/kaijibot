@@ -1,3 +1,5 @@
+import { plainMarks } from "./lead-line.ts";
+import { ENVELOPE_MARK_RE, stripGatewayEnvelope } from "./timeline.ts";
 import type { SessionRow } from "./types.ts";
 
 // The sessions a bot's page lists in its info rail (operator 2026-12-22: a bot is the center of
@@ -28,14 +30,18 @@ function dashboardPrefix(botId: string): string {
 
 /** The first line of a message preview as plain words, cut to a title's length. A preview is a
  *  message as written (markdown and all: "**结论：9.9 更大。**" was a bot's line seen live),
- *  so the marks a title cannot carry come off. */
+ *  so the marks a title cannot carry come off. The gateway writes the preview of a message it
+ *  wrapped for the agent with that wrapper in front (a board card read 「Sender (untrusted
+ *  metadata):」, live 2026-12-22): the words alone are the title. */
 function previewTitle(preview: string | undefined): string | undefined {
-  const line = preview
-    ?.split("\n")
-    .find((part) => part.trim() !== "")
-    ?.replace(/^#+\s*/, "")
-    .replace(/\*\*|__|`/g, "")
-    .trim();
+  const first = stripGatewayEnvelope(preview ?? "")
+    .split("\n")
+    .find((part) => part.trim() !== "");
+  // A preview the wrapper fills whole (the message beyond it was cut off) names nothing.
+  if (first === undefined || ENVELOPE_MARK_RE.test(first)) {
+    return undefined;
+  }
+  const line = plainMarks(first);
   if (!line) {
     return undefined;
   }

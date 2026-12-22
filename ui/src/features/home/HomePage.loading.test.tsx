@@ -92,6 +92,10 @@ describe("a card before the sessions are in", () => {
     expect(previewLine("```python\nimport os\n```\n\n结果如下")).toBe("import os\n结果如下");
     expect(previewLine('```\n{"a":1}\n```')).toBe('{"a":1}');
     expect(previewLine("好的，完成了")).toBe("好的，完成了");
+    // The words as said, not as marked (a bot's row read 「**结论：9.9 更大。**」, live
+    // 2026-12-22).
+    expect(previewLine("**结论：9.9 更大。**")).toBe("结论：9.9 更大。");
+    expect(previewLine("改了 [README](x) 和 `ui/src/app.ts`")).toBe("改了 README 和 ui/src/app.ts");
   });
 });
 

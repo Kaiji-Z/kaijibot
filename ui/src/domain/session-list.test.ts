@@ -134,6 +134,21 @@ describe("sessionTitleOf", () => {
       "结论：9.9 更大。",
     );
     expect(sessionTitleOf({ lastMessagePreview: "## 改动说明\n正文" }, "x")).toBe("改动说明");
+    // The gateway's wrapper comes off a preview it wrote for a wrapped message (live
+    // 2026-12-22: a board card was titled 「Sender (untrusted metadata):」).
+    expect(
+      sessionTitleOf(
+        {
+          lastMessagePreview:
+            'Sender (untrusted metadata):\n```json\n{\n  "label": "operator",\n  "id": "operator"\n}\n```\n\n[Tue 2026-12-22 23:30 GMT+8] 用 exec 工具运行 echo board-check',
+        },
+        "x",
+      ),
+    ).toBe("用 exec 工具运行 echo board-check");
+    // A preview that is only the wrapper names nothing.
+    expect(sessionTitleOf({ lastMessagePreview: "Sender (untrusted metadata):" }, "fallback")).toBe(
+      "fallback",
+    );
     // A long first line is cut to a title's length.
     expect(sessionTitleOf({ lastMessagePreview: "x".repeat(80) }, "x")).toBe(`${"x".repeat(60)}…`);
   });

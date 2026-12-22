@@ -1,4 +1,4 @@
-import { leadLineOf } from "../../domain/lead-line.ts";
+import { leadLineOf, plainMarks } from "../../domain/lead-line.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { textOfContent } from "../../domain/timeline.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
@@ -222,11 +222,15 @@ export function wallRowsOf(entries: readonly ActivityEntry[]): WallRow[] {
       const message = payload.message as { content?: unknown } | undefined;
       const text = textOfContent(message?.content).slice(0, TEXT_CAP);
       if (state === "final") {
+        // The words as said: a reply is markdown, and the row (and a board card under it) reads
+        // 「结论」 rather than 「**结论**」. A line that is only marks (a bare fence) keeps
+        // what it was rather than saying nothing.
+        const lead = leadLineOf(text);
         rows.push({
           ...base,
           category: "message",
           verbKey: "activity.verbReply",
-          object: excerpt(leadLineOf(text)),
+          object: excerpt(plainMarks(lead) || lead),
           outcome: "done",
           text: text || undefined,
         });

@@ -5,7 +5,7 @@ import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { Sheet } from "../../components/Sheet.tsx";
 import { deriveBotStatus, formatDuration, sortBots } from "../../domain/bot-status.ts";
-import { spokenLines } from "../../domain/lead-line.ts";
+import { plainMarks, spokenLines } from "../../domain/lead-line.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
 import { stripGatewayEnvelope } from "../../domain/timeline.ts";
@@ -84,7 +84,8 @@ export function previewLine(text: string): string {
   // timestamp before the words (recorded 2026-12-22: a bot's row read 「Sender (untrusted
   // metadata): ```json …」). The words alone are the preview, and no fence or blank line takes
   // one of its two lines (a card used to read 「```」 where the reply's first sentence was).
-  const plain = spokenLines(stripGatewayEnvelope(text)).join("\n");
+  // The words as said, not as marked (2026-12-22: 「**结论：9.9 更大。**」 on a bot's row).
+  const plain = spokenLines(stripGatewayEnvelope(text)).map(plainMarks).join("\n");
   return plain.length > PREVIEW_MAX_CHARS ? `${plain.slice(0, PREVIEW_MAX_CHARS)}…` : plain;
 }
 
