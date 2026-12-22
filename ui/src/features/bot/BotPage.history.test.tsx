@@ -128,6 +128,11 @@ describe("the bot page's history (spec §14.4)", () => {
     await answerHistory(MAIN, { ok: true, messages: [said("second time")] });
     expect(await screen.findByText("second time")).toBeTruthy();
     expect(screen.queryByTestId("timeline-loading")).toBeNull();
+    // The success ends the retry: no third pull follows it. Nulling the retry record used to
+    // drop the attempt count back to zero and run the pull's effect again — a second pull and a
+    // resubscribe right after the first (review 2026-12-23).
+    await act(async () => {});
+    expect(historyFrames(MAIN)).toHaveLength(2);
   });
 
   it("going back to a conversation shows its last rows before the gateway answers", async () => {

@@ -76,11 +76,18 @@ export function InfoPanel({
         ))}
       </div>
       {tab === "overview" ? (
-        <OverviewTab botId={botId} bot={bot} runs={runs} connected={connected} />
+        <OverviewTab key={botId} botId={botId} bot={bot} runs={runs} connected={connected} />
       ) : null}
-      {tab === "coordination" ? <CoordinationTab botId={botId} /> : null}
-      {tab === "sessions" ? <SessionsTab botId={botId} sessionKey={sessionKey} /> : null}
-      {tab === "usage" ? <UsageTab sessionKey={sessionKey} connected={connected} /> : null}
+      {tab === "coordination" ? <CoordinationTab key={botId} botId={botId} /> : null}
+      {tab === "sessions" ? (
+        // Keyed by bot: the tab's error, note and confirms used to carry over to the next bot
+        // the rail showed — 「上下文已压缩」 of one bot under another's sessions (review
+        // 2026-12-23).
+        <SessionsTab key={botId} botId={botId} sessionKey={sessionKey} />
+      ) : null}
+      {tab === "usage" ? (
+        <UsageTab key={sessionKey} sessionKey={sessionKey} connected={connected} />
+      ) : null}
     </div>
   );
 }

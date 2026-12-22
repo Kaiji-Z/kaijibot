@@ -96,7 +96,10 @@ export function nextOverrideLists(
       : true;
   if (enabled) {
     deny.delete(normalized);
-    if (!base) {
+    // Not when the entry's allow list already admits it — 「Enable all」 leaves `allow: ["*"]`,
+    // and allow beside alsoAllow is a combination the gateway's config validator refuses, so
+    // the save came back as a validation error (review 2026-12-23).
+    if (!base && !matchesOverrideList(toolId, overrides.allow)) {
       alsoAllow.add(normalized);
     }
   } else {

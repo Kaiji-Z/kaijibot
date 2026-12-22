@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { en } from "../i18n/locales/en.ts";
+import { zh_CN } from "../i18n/locales/zh-CN.ts";
 import { CHAT_COMMANDS } from "./chat-commands.ts";
 
 // §9.13 mechanical check 2: the UI's command table keys equal buildBuiltinChatCommands()'s
@@ -53,10 +55,24 @@ describe("chat-commands-parity (§9.13)", () => {
     expect(actual).toEqual(expected);
   });
 
-  it("every UI command has a description and a category", () => {
+  it("every UI command names a description of its own and a category", () => {
     for (const command of CHAT_COMMANDS) {
-      expect(command.desc.trim().length, `/${command.name} desc`).toBeGreaterThan(3);
+      expect(command.descKey, `/${command.name} desc`).toBe(`composer.cmd.${command.name}`);
       expect(command.category, `/${command.name} category`).toBeTruthy();
+    }
+  });
+
+  it("the panel's description of every command exists in both languages", () => {
+    // The panel shows `t(command.descKey)`, and `t()` hands back the key itself when a
+    // translation is missing — the words would read `composer.cmd.help`.
+    type Locale = { composer?: { cmd?: Record<string, string> } };
+    const english = (en as Locale).composer?.cmd ?? {};
+    const chinese = (zh_CN as Locale).composer?.cmd ?? {};
+    expect(Object.keys(english).toSorted()).toEqual(CHAT_COMMANDS.map((c) => c.name).toSorted());
+    expect(Object.keys(chinese).toSorted()).toEqual(CHAT_COMMANDS.map((c) => c.name).toSorted());
+    for (const command of CHAT_COMMANDS) {
+      expect(english[command.name]?.trim().length, `/${command.name} en`).toBeGreaterThan(3);
+      expect(chinese[command.name]?.trim().length, `/${command.name} zh`).toBeGreaterThan(3);
     }
   });
 });

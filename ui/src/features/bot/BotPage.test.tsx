@@ -357,3 +357,44 @@ describe("BotPage session title", () => {
     });
   });
 });
+
+describe("BotPage conversation state", () => {
+  it("a side conversation is not 「running」 because the bot's own conversation is", async () => {
+    // Review 2026-12-23: the composer's mode, the stop bar and the question card read the BOT's
+    // state — every conversation of it. With the bot's own conversation busy, a side
+    // conversation's composer went into steer mode: each message left as sessions.steer into an
+    // idle session.
+    await handshake();
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:dashboard:s1" });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("page-session-title")).toBeTruthy();
+    });
+    act(() => {
+      stores.bots.setState((state) => ({
+        ...state,
+        rows: {
+          ...state.rows,
+          "agent:main:main": {
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: 9_000,
+            status: "running",
+            startedAt: 9_000,
+          },
+        },
+      }));
+    });
+    // The header chip says how the bot is doing…
+    await waitFor(() => {
+      expect(document.querySelector(".page-bot__status")?.getAttribute("data-state")).toBe(
+        "working",
+      );
+    });
+    // …and this conversation's own composer sends a new message: no steer/queue chips, no bar
+    // offering another conversation's stop.
+    expect(document.querySelector(".composer__modes")).toBeNull();
+    expect(screen.queryByTestId("current-step-bar")).toBeNull();
+  });
+});

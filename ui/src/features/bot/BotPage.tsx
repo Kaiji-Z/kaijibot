@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
-import { deriveBotStatus, sessionBusy } from "../../domain/bot-status.ts";
+import { deriveBotStatus, deriveSessionStatus, sessionBusy } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { sessionMainKey, sessionTitleOf } from "../../domain/session-list.ts";
 import type { SessionRow } from "../../domain/types.ts";
@@ -91,7 +91,10 @@ export function BotPage() {
         });
         if (!cancelled) {
           chatStore.setState((state) => applyChatHistory(state, sessionKey, rows, historyLimit));
-          setHistoryTry(null);
+          // The record stays with the attempt it had: nulling it dropped the derived `attempt`
+          // back to 0, and this effect ran again — a second pull and a resubscribe right after
+          // the first (review 2026-12-23).
+          setHistoryTry({ key: sessionKey, failed: false, attempt });
         }
       } catch {
         if (!cancelled) {
@@ -135,20 +138,35 @@ export function BotPage() {
 
   // Attention items are selected at the top level (a hook) and consumed by the selectors below.
   const attentionItems = stores.attention((state) => state.items);
-  const run = useMemo(() => {
-    const rows = Object.values(bots.rows).filter((entry) => botIdOfSessionKey(entry.key) === botId);
-    const runs = Object.values(bots.runs).filter((entry) => entry.botId === botId);
-    const attention = attentionItems.filter((item) => item.agentId === botId);
-    return deriveBotStatus(
-      { bot: bot ?? { id: botId, name: botId }, rows, runs, attention },
-      Date.now(),
-    );
-  }, [bots.rows, bots.runs, botId, bot, attentionItems]);
+  const activity = useMemo(
+    () => ({
+      bot: bot ?? { id: botId, name: botId },
+      rows: Object.values(bots.rows).filter((entry) => botIdOfSessionKey(entry.key) === botId),
+      runs: Object.values(bots.runs).filter((entry) => entry.botId === botId),
+      attention: attentionItems.filter((item) => item.agentId === botId),
+    }),
+    [bots.rows, bots.runs, botId, bot, attentionItems],
+  );
+  // The header chip says how the BOT is doing — every conversation of it.
+  const run = useMemo(() => deriveBotStatus(activity, Date.now()), [activity]);
+  // The open conversation's own state. The composer's mode, the stop bar and the question card
+  // read the bot-wide state until 2026-12-23: with the bot's own conversation busy, a side
+  // conversation's composer went into steer mode — every message left as `sessions.steer` into
+  // an idle session, and the bar offered a stop for a turn that was not this one's.
+  const sessionRun = useMemo(
+    () => deriveSessionStatus(activity, sessionKey, Date.now()),
+    [activity, sessionKey],
+  );
 
-  // The bot's own open question (§8.8): the same card as the inbox, answered in place.
+  // The conversation's own open question (§8.8): the same card as the inbox, answered in place.
+  // A question another conversation of this bot asked is that one's to answer.
   const openQuestion = stores.attention((state) =>
     state.items.find(
-      (item) => item.kind === "question" && item.status === "open" && item.agentId === botId,
+      (item) =>
+        item.kind === "question" &&
+        item.status === "open" &&
+        item.agentId === botId &&
+        (!item.sessionKey || item.sessionKey === sessionKey),
     ),
   );
 
@@ -210,7 +228,7 @@ export function BotPage() {
       .toSorted((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
     return candidates.at(-1) ?? null;
   }, [chatState.sessionKey, bots.runs]);
-  const midJoinWorking = run.state === "working" && run.sessionKey === chatState.sessionKey;
+  const midJoinWorking = sessionRun.state === "working";
   // A block that is running says so itself, with its own line and its own stop. The step bar
   // is for what has no block to speak for it: a run the page joined mid-flight, before any
   // row of it has landed — and, always, a run that waits for the user.
@@ -219,7 +237,7 @@ export function BotPage() {
     [entries],
   );
   const barMode: "working" | "waiting" | null =
-    run.state === "waiting"
+    sessionRun.state === "waiting"
       ? "waiting"
       : (activeRun || midJoinWorking) && !hasRunningBlock
         ? "working"
@@ -332,7 +350,7 @@ export function BotPage() {
         <Composer
           sessionKey={sessionKey}
           botName={bot?.name ?? botId}
-          running={run.state === "working" || run.state === "waiting"}
+          running={sessionRun.state === "working" || sessionRun.state === "waiting"}
           model={sessionModel}
           defaultModel={bot?.model?.primary}
           thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
 import { appRouter } from "../../../app/router.ts";
 import { formatDuration } from "../../../domain/bot-status.ts";
+import { plainMarks } from "../../../domain/lead-line.ts";
 import { stepCategory } from "../../../domain/run-steps.ts";
 import { stepLineText, stepTextForStep, toolTextOf } from "../../../domain/step-text.ts";
 import type { StepView, ThinkingPart, ToolPart, WorkPart } from "../../../domain/types.ts";
@@ -57,7 +58,9 @@ export function WorkParts({
             return (
               <div key={key} className="run-step run-step--text" data-testid="run-text">
                 <span className="run-step__icon" aria-hidden="true" />
-                <div className="run-step__said">{part.text}</div>
+                {/* A remark between tools is one step line, not a bubble: it shows its words, with
+                    the markdown marks off — `**this**` and `[that](url)` used to read raw. */}
+                <div className="run-step__said">{plainMarks(part.text)}</div>
               </div>
             );
           default:

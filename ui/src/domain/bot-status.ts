@@ -81,6 +81,32 @@ export function sessionBusy(row: SessionRow | undefined, runs: readonly RunView[
   return !staleRunning(row, runs);
 }
 
+/**
+ * The state of ONE conversation of a bot: the bot state machine run over that session's own row,
+ * runs and open items. A page shows one conversation; reading the bot-wide state for it meant
+ * that, with the bot's own conversation busy, a side conversation's composer went into steer
+ * mode and sent `sessions.steer` into an idle session (review 2026-12-23).
+ */
+export function deriveSessionStatus(
+  activity: BotActivity,
+  sessionKey: string,
+  now: number,
+): BotStatus {
+  return deriveBotStatus(
+    {
+      ...activity,
+      rows: activity.rows.filter((row) => row.key === sessionKey),
+      runs: activity.runs.filter((run) => run.sessionKey === sessionKey),
+      // An item that names no conversation is the bot's as a whole and any conversation of it
+      // may show it; one that names a conversation belongs to that one alone.
+      attention: activity.attention.filter(
+        (item) => !item.sessionKey || item.sessionKey === sessionKey,
+      ),
+    },
+    now,
+  );
+}
+
 export function deriveBotStatus(activity: BotActivity, now: number): BotStatus {
   const { rows, runs, attention } = activity;
 

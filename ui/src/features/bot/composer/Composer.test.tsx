@@ -463,6 +463,46 @@ describe("Composer", () => {
     expect(lastFrame("chat.send")!.params!.message).toBe("/export-session");
   });
 
+  it("a local command typed in capitals is still that command", async () => {
+    // The lookup used to be exact: `/Reset` missed, and left as chat text (review 2026-12-23).
+    await boot(false);
+    await typeAndSubmit("/Reset");
+    expect(lastFrame("chat.send")).toBeUndefined();
+    expect(screen.getByTestId("composer-reset-confirm")).toBeTruthy();
+  });
+
+  it("the panel's descriptions follow the page's language", async () => {
+    // The table carried Chinese literals only, and the English UI showed Chinese command help.
+    await boot(false);
+    const input = screen.getByTestId("composer-input");
+    fireEvent.change(input, { target: { value: "/exp" } });
+    expect(screen.getByRole("option").textContent).toContain("导出这段对话");
+    await act(async () => {
+      await i18n.setLocale("en");
+    });
+    expect(screen.getByRole("option").textContent).toContain("Export this conversation");
+  });
+
+  it("a refused catalog is asked for again when the chip is opened again", async () => {
+    // One refusal used to close the picker for the page's lifetime: the error stayed and
+    // nothing asked again (review 2026-12-23).
+    await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(countFrames("models.list")).toBe(1));
+    await respondFailed("models.list", "catalog unavailable");
+    await waitFor(() =>
+      expect(screen.getByTestId("model-picker").textContent).toContain("模型列表加载失败"),
+    );
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(countFrames("models.list")).toBe(2));
+    await respond("models.list", {
+      models: [{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
+    });
+    expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeTruthy();
+    expect(screen.getByTestId("model-picker").textContent).not.toContain("模型列表加载失败");
+  });
+
   it("a failed send keeps the text and shows the error", async () => {
     await boot(false);
     const input = screen.getByTestId("composer-input");

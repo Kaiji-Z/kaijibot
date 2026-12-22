@@ -107,6 +107,30 @@ describe("Composer attachments", () => {
     // The preview chips clear when the gateway answers (the send promise is still pending here).
   });
 
+  it("a pass-through command carries the picked image too, and the remove button is named", async () => {
+    // The slash branch used to leave before the attachments were read, and its send cleared the
+    // picker: the image vanished without a word. The remove button's name was English in both
+    // languages (review 2026-12-23).
+    const input = screen.getByTestId("composer-input");
+    const attach = screen.getByTestId("composer-attach");
+    const fileInput = attach.parentElement?.querySelector("input[type='file']") as HTMLInputElement;
+    const file = new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" });
+    Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
+    fireEvent.change(fileInput);
+    await waitFor(() => expect(screen.getByTestId("composer-attachments")).toBeDefined());
+    expect(screen.getByRole("button", { name: "移除 shot.png" })).toBeDefined();
+    fireEvent.change(input, { target: { value: "/btw 这张图里是什么" } });
+    fireEvent.submit(input.closest("form")!);
+    await act(async () => {});
+    const sent = sockets
+      .last()
+      .sentFrames()
+      .filter((frame) => (frame as { method?: string }).method === "chat.send")
+      .at(-1) as { params?: Record<string, unknown> } | undefined;
+    expect(sent!.params!.message).toBe("/btw 这张图里是什么");
+    expect(sent!.params!.attachments).toHaveLength(1);
+  });
+
   it("the attach and mic buttons sit left of the input with names for the 48px hit area", () => {
     const row = screen.getByTestId("composer-input").closest(".composer__input-row")!;
     const children = [...row.children].map(

@@ -282,7 +282,11 @@ export function Composer({
   // A typed query narrows the list to the first eight; the toolbar button over an empty box
   // lists every command (the panel itself scrolls).
   const matches = useMemo(
-    () => searchChatCommands(slashQuery).slice(0, slashQuery ? 8 : undefined),
+    () =>
+      searchChatCommands(slashQuery, (command) => t(command.descKey)).slice(
+        0,
+        slashQuery ? 8 : undefined,
+      ),
     [slashQuery],
   );
   const slashActive = panel;
@@ -359,9 +363,12 @@ export function Composer({
     [modelCatalog, modelKeep],
   );
   const openModelPicker = () => {
-    setModelOpen((open) => !open);
+    const opening = !modelOpen;
+    setModelOpen(opening);
     setPanel(false);
-    if (modelCatalog === null && modelFailed === null) {
+    // Every OPEN retries a failed pull: one refusal used to close the picker for the page's
+    // lifetime — the error stayed and nothing asked again (review 2026-12-23).
+    if (opening && modelCatalog === null) {
       setModelFailed(null);
       const runningOn = [currentModel, defaultModel]
         .map((ref) => providerOfRef(ref))
@@ -478,9 +485,15 @@ export function Composer({
       announce("sent", sendId, known.runId ? runIdOf(answer, sendId) : null, known.steer);
     };
     try {
+      // Only chat.send carries attachments (sessions.steer/send have no field).
+      const apiAttachments = buildApiAttachments(attachments);
       if (raw.startsWith("/")) {
         const [name, ...restParts] = raw.slice(1).split(/\s+/);
-        const command = searchChatCommands(name ?? "").find((entry) => entry.name === (name ?? ""));
+        // Typed in any case: `/Reset` is `/reset`. The lookup used to be exact, so a capitalized
+        // local command missed and left as chat text (review 2026-12-23).
+        const command = searchChatCommands(name ?? "").find(
+          (entry) => entry.name === (name ?? "").toLowerCase(),
+        );
         const rest = restParts.join(" ");
         if (command?.local) {
           const outcome = await applyLocal(command, rest);
@@ -499,19 +512,24 @@ export function Composer({
           }
           return;
         }
-        // Pass-through: the gateway's executor runs it.
+        // Pass-through: the gateway's executor runs it — through chat.send, the one request
+        // that carries attachments. A picked image used to vanish from here without a word.
         await dispatch(
           (idempotencyKey) =>
-            sendChat(connection.request, { sessionKey, message: raw, idempotencyKey }),
+            sendChat(connection.request, {
+              sessionKey,
+              message: raw,
+              idempotencyKey,
+              ...(apiAttachments ? { attachments: apiAttachments } : {}),
+            }),
           { runId: true, steer: false },
         );
         setDraft(key, { text: "" });
         onSend(raw);
         return;
       }
-      const apiAttachments = buildApiAttachments(attachments);
-      // Only chat.send carries attachments (sessions.steer/send have no field): steer/queue
-      // with a picked image would lose it, so it refuses and keeps the draft intact.
+      // Steer or queue with a picked image would lose it, so it refuses and keeps the draft
+      // intact.
       if (apiAttachments && effectiveMode !== "send") {
         setError(t("composer.attachmentsSendOnly"));
         return;
@@ -578,7 +596,7 @@ export function Composer({
                   onClick={() => pickCommand(command)}
                 >
                   <span className="composer__command-name">/{command.name}</span>
-                  <span className="composer__command-desc">{command.desc}</span>
+                  <span className="composer__command-desc">{t(command.descKey)}</span>
                 </button>
               ))}
               {matches.length === 0 ? (
@@ -665,7 +683,7 @@ export function Composer({
                     <img src={attachment.dataUrl} alt={attachment.name} />
                     <button
                       type="button"
-                      aria-label={`remove ${attachment.name}`}
+                      aria-label={t("composer.removeAttachment", { name: attachment.name })}
                       onClick={() =>
                         setAttachments((current) =>
                           current.filter((entry) => entry.id !== attachment.id),

@@ -1,4 +1,5 @@
 import { handoffBodyText, handoffFromName, isHandoffBriefText } from "../../domain/handoff.ts";
+import { toSanitizedMarkdownHtml } from "../../gateway/markdown.ts";
 import { useI18n } from "../../i18n/index.ts";
 
 // The receiver's card for a 【转交】/[Handoff] message: 来自 <A> 的转交 over the brief's body.
@@ -12,14 +13,15 @@ export function isHandoffTimelineMessage(text: string): boolean {
 export function ReceiverHandoffCard({ text }: { text: string }) {
   const { t } = useI18n();
   const fromName = handoffFromName(text);
-  const body = handoffBodyText(text);
+  // The brief is markdown, as every bubble's text is: rendered raw its marks showed.
+  const body = toSanitizedMarkdownHtml(handoffBodyText(text));
   return (
     <div className="handoff-card handoff-card--receiver" data-testid="handoff-card-receiver">
       <p className="handoff-card__from">
         {t("handoff.fromCard", { name: fromName ?? t("handoff.otherBot") })}
       </p>
       <div className="bubble bubble--assistant">
-        <div className="bubble__markdown">{body}</div>
+        <div className="bubble__markdown" dangerouslySetInnerHTML={{ __html: body }} />
       </div>
     </div>
   );
