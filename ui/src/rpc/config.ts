@@ -89,7 +89,10 @@ export async function fetchConfigFormSnapshot(
     exists: payload.exists === true,
     raw: typeof payload.raw === "string" ? payload.raw : null,
     hash: typeof payload.hash === "string" ? payload.hash : undefined,
-    config: asRecord(payload.config ?? payload.parsed),
+    // `resolved` is the file as its author wrote it — includes and ${ENV} substituted, runtime
+    // defaults NOT filled in. `config` is the runtime-shaped one; shown in the form it made
+    // defaults and resolved env values look like things the user had set (review 2026-12-23).
+    config: asRecord(payload.resolved ?? payload.config ?? payload.parsed),
     valid: typeof payload.valid === "boolean" ? payload.valid : null,
     issues: Array.isArray(payload.issues)
       ? payload.issues
@@ -115,20 +118,33 @@ export async function fetchConfigSchema(request: GatewayRequest): Promise<Config
   };
 }
 
+/** What `config.set` / `config.apply` answer when the write is of a kind that restarts the
+ *  gateway: `restart` names the restart it scheduled. A write of any other kind answers without
+ *  it (src/gateway/server-methods/config.ts) — then `restart` is null. */
+export type ConfigWriteResult = { restart: { delayMs?: number; reason?: string } | null };
+
+function writeResultOf(value: unknown): ConfigWriteResult {
+  const restart = asRecord(value)?.restart;
+  return {
+    restart:
+      restart && typeof restart === "object" ? (restart as ConfigWriteResult["restart"]) : null,
+  };
+}
+
 /** config.set — write the raw config text (JSON5) under the baseHash guard. */
 export function setConfigRaw(
   request: GatewayRequest,
   params: { raw: string; baseHash: string },
-): Promise<unknown> {
-  return request("config.set", params);
+): Promise<ConfigWriteResult> {
+  return request("config.set", params).then(writeResultOf);
 }
 
 /** config.apply — write AND deliver the config to a session (restart sentinel flow). */
 export function applyConfigRaw(
   request: GatewayRequest,
   params: { raw: string; baseHash: string; sessionKey?: string },
-): Promise<unknown> {
-  return request("config.apply", params);
+): Promise<ConfigWriteResult> {
+  return request("config.apply", params).then(writeResultOf);
 }
 
 /** update.run — the gateway's own update flow (build + install + restart handoff). */

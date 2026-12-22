@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -83,18 +83,31 @@ export function HistorySection() {
     load();
   }, [connected, request]);
 
+  /** Only the answer for the session picked last may land: a slow transcript for a session picked
+   *  before it used to arrive on top and render under the newer selection (review 2026-12-23). */
+  const pickTokenRef = useRef(0);
+
   const openSession = (key: string) => {
     if (selected === key) {
       return;
     }
+    const token = ++pickTokenRef.current;
     setSelected(key);
     setMessages([]);
     setCheckpoints(null);
     setConfirming(null);
     setResult(null);
     fetchSessionMessages(request, key)
-      .then(setMessages)
-      .catch(() => setMessages([]));
+      .then((rows) => {
+        if (pickTokenRef.current === token) {
+          setMessages(rows);
+        }
+      })
+      .catch(() => {
+        if (pickTokenRef.current === token) {
+          setMessages([]);
+        }
+      });
   };
 
   const loadCheckpoints = (key: string) => {
@@ -103,11 +116,24 @@ export function HistorySection() {
       setConfirming(null);
       return;
     }
+    const token = ++pickTokenRef.current;
     setCpLoading(true);
     fetchCompactionCheckpoints(request, key)
-      .then(setCheckpoints)
-      .catch((cause: unknown) => setError(shortError(cause)))
-      .finally(() => setCpLoading(false));
+      .then((next) => {
+        if (pickTokenRef.current === token) {
+          setCheckpoints(next);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (pickTokenRef.current === token) {
+          setError(shortError(cause));
+        }
+      })
+      .finally(() => {
+        if (pickTokenRef.current === token) {
+          setCpLoading(false);
+        }
+      });
   };
 
   const filtered = useMemo(() => {

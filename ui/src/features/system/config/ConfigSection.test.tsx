@@ -180,6 +180,69 @@ describe("ConfigSection", () => {
     expect(screen.getByTestId("cfg-error").textContent).toContain("51%");
   });
 
+  it("a config file the gateway cannot parse is shown as such, and nothing is saved over it", async () => {
+    // `config.get` answers an empty config for a broken file. Loaded as editable state, that
+    // emptiness saved fine — `config.set` checks the incoming text, not the file it replaces —
+    // and one click on the empty-looking form wrote a minimal config over the user's whole file
+    // (review 2026-12-23).
+    const broken = responders();
+    broken["config.get"] = () => ({
+      path: "/home/x/.kaijibot/kaijibot.json",
+      exists: true,
+      valid: false,
+      hash: HASH,
+      config: {},
+      issues: [{ path: "agents.defaults.model", message: "Expected a string" }],
+    });
+    rig = await SystemRig.start(broken);
+    render(<ConfigSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("cfg-file-broken")).toBeDefined();
+    });
+    expect(screen.getByTestId("cfg-file-broken").textContent).toContain("kaijibot.json");
+    expect(screen.getByTestId("cfg-issues").textContent).toContain("Expected a string");
+    expect(screen.queryByTestId("cfg-tree")).toBeNull();
+    expect((screen.getByTestId("cfg-save") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("cfg-apply") as HTMLButtonElement).disabled).toBe(true);
+    expect(rig.sentMethods()).not.toContain("config.set");
+  });
+
+  it("a save re-syncs the form from what the gateway holds and says when a restart follows", async () => {
+    const withRestart = responders();
+    withRestart["config.set"] = () => {
+      // The gateway ends up holding more than the form sent (another writer, a normalization).
+      configValue = { ...configValue, agent: { message: "hi from the gateway" } };
+      return { ok: true, restart: { delayMs: 300, reason: "config.patch" } };
+    };
+    rig = await SystemRig.start(withRestart);
+    render(<ConfigSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("cfg-quick-cognitive.enabled")).toBeDefined();
+    });
+    fireEvent.click(
+      screen.getByTestId("cfg-quick-cognitive.enabled").querySelector("input") as HTMLElement,
+    );
+    await waitFor(() => {
+      expect((screen.getByTestId("cfg-save") as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId("cfg-save"));
+    await waitAnswered(() => {
+      expect(rig.sentMethods()).toContain("config.set");
+    });
+    // The strip said 「No changes」 while the tree kept the typed values (the reload after a
+    // save was skipped by the stale dirty flag). This field's long help makes it a textarea.
+    await waitAnswered(() => {
+      const control = screen
+        .getByTestId("cfg-agent.message")
+        .querySelector("input, textarea") as HTMLInputElement | null;
+      expect(control?.value).toBe("hi from the gateway");
+    });
+    expect(screen.getByTestId("cfg-dirty-strip").textContent).toContain("No changes");
+    expect(screen.getByTestId("cfg-restart-note").textContent).toContain("restarts on its own");
+  });
+
   it("filters the tree with the search box", async () => {
     rig = await SystemRig.start(responders());
     render(<ConfigSection />);

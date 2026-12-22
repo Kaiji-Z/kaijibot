@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -29,15 +29,17 @@ function relative(ms: number | undefined): string {
   if (typeof ms !== "number" || ms <= 0) {
     return "—";
   }
-  const delta = ms - Date.now();
-  const minutes = Math.round(delta / 60_000);
-  if (Math.abs(minutes) < 1) {
+  const minutes = Math.round((ms - Date.now()) / 60_000);
+  // A time in the past keeps its sign: 「-12m」 is a run that was due, 「12m」 one to come.
+  const size = Math.abs(minutes);
+  const sign = minutes < 0 ? "-" : "";
+  if (size < 1) {
     return "now";
   }
-  if (Math.abs(minutes) < 120) {
-    return `${minutes}m`;
+  if (size < 120) {
+    return `${sign}${size}m`;
   }
-  return `${Math.round(minutes / 60)}h`;
+  return `${sign}${Math.round(size / 60)}h`;
 }
 
 type Filter = "all" | "enabled" | "disabled";
@@ -65,6 +67,7 @@ export function CronSection() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState<CronJob | null>(null);
+  const listTokenRef = useRef(0);
 
   const shortError = (cause: unknown) =>
     String(cause)
@@ -74,6 +77,10 @@ export function CronSection() {
   const loadJobs = (nextFilter: Filter, nextQuery: string, offset?: number) => {
     setLoading(true);
     setError(null);
+    // Only the newest list request may land: two quick filter clicks used to let the slower
+    // answer win, and the list showed jobs of a filter that was no longer active (review
+    // 2026-12-23).
+    const token = ++listTokenRef.current;
     fetchCronJobs(request, {
       enabled: nextFilter,
       query: nextQuery.trim() || undefined,
@@ -81,12 +88,23 @@ export function CronSection() {
       limit: 50,
     })
       .then((page) => {
+        if (listTokenRef.current !== token) {
+          return;
+        }
         setJobs(offset ? (prev) => [...prev, ...page.jobs] : page.jobs);
         setHasMore(page.hasMore);
         setNextOffset(page.nextOffset);
       })
-      .catch((cause: unknown) => setError(shortError(cause)))
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        if (listTokenRef.current === token) {
+          setError(shortError(cause));
+        }
+      })
+      .finally(() => {
+        if (listTokenRef.current === token) {
+          setLoading(false);
+        }
+      });
   };
 
   useEffect(() => {

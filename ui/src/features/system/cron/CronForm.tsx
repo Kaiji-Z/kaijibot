@@ -234,9 +234,14 @@ export function buildCronJobBody(form: CronFormState): {
             expr: form.cronExpr.trim(),
             ...(form.cronTz.trim() ? { tz: form.cronTz.trim() } : {}),
           };
-  if (form.scheduleKind === "cron" && !form.scheduleExact && form.staggerAmount.trim()) {
-    const staggerMs = Number(form.staggerAmount) * (form.staggerUnit === "minutes" ? 60_000 : 1000);
-    if (staggerMs > 0) {
+  if (form.scheduleKind === "cron") {
+    // 精确时机 goes out as an explicit 0: a patch without `staggerMs` means 「keep the job's」
+    // to the gateway, so checking the box on an existing job changed nothing (review
+    // 2026-12-23).
+    const staggerMs = form.scheduleExact
+      ? 0
+      : Number(form.staggerAmount) * (form.staggerUnit === "minutes" ? 60_000 : 1000);
+    if (form.scheduleExact || staggerMs > 0) {
       schedule.staggerMs = staggerMs;
     }
   }
@@ -251,32 +256,35 @@ export function buildCronJobBody(form: CronFormState): {
           ...(form.timeoutSeconds.trim() ? { timeoutSeconds: Number(form.timeoutSeconds) } : {}),
           ...(form.lightContext ? { lightContext: true } : {}),
         };
-  const delivery: Record<string, unknown> | null =
+  // A cleared field goes out as the empty value, not as an absent key: the gateway's update is a
+  // per-key merge that keeps whatever the patch does not name. Omitting a blank description,
+  // session key or delivery target used to leave the saved one in place while the form showed
+  // the blank (review 2026-12-23). `payload.model` / `thinking` / `timeoutSeconds` and a failure
+  // alert back on 「inherit」 cannot be cleared this way — the gateway merges those from non-empty
+  // values only.
+  const delivery: Record<string, unknown> =
     form.deliveryMode === "none"
       ? { mode: "none" }
       : form.deliveryMode === "announce"
         ? {
             mode: "announce",
             channel: form.deliveryChannel.trim() || "last",
-            ...(form.deliveryTo.trim() ? { to: form.deliveryTo.trim() } : {}),
-            ...(form.deliveryAccountId.trim() ? { accountId: form.deliveryAccountId.trim() } : {}),
+            to: form.deliveryTo.trim(),
+            accountId: form.deliveryAccountId.trim(),
           }
-        : {
-            mode: "webhook",
-            ...(form.deliveryTo.trim() ? { to: form.deliveryTo.trim() } : {}),
-          };
+        : { mode: "webhook", to: form.deliveryTo.trim() };
   const failureAlert: Record<string, unknown> | false | undefined =
     form.failureAlertMode === "disabled"
       ? false
       : form.failureAlertMode === "custom"
         ? {
             after: form.failureAlertAfter.trim() ? Number(form.failureAlertAfter) : 2,
-            ...(form.failureAlertTo.trim() ? { to: form.failureAlertTo.trim() } : {}),
+            to: form.failureAlertTo.trim(),
           }
         : undefined;
   const job: Record<string, unknown> = {
     name: form.name.trim(),
-    ...(form.description.trim() ? { description: form.description.trim() } : {}),
+    description: form.description.trim(),
     ...(form.clearAgent
       ? { agentId: null }
       : form.agentId.trim()
@@ -290,7 +298,7 @@ export function buildCronJobBody(form: CronFormState): {
     payload,
     delivery,
     ...(failureAlert !== undefined ? { failureAlert } : {}),
-    ...(form.sessionKey.trim() ? { sessionKey: form.sessionKey.trim() } : {}),
+    sessionKey: form.sessionKey.trim() || null,
   };
   return { job, errors };
 }

@@ -400,7 +400,20 @@ export function ConfigSection() {
       .replace(/^Error:\s*/, "")
       .slice(0, 300);
 
-  const load = () => {
+  /** Set when the last write asks the gateway to restart; cleared by the next one. */
+  const [restartNote, setRestartNote] = useState(false);
+  /** The gateway answers a config file it cannot parse with an EMPTY config (`config: {}`,
+   *  `raw: null`, `valid: false`, src/config/redact-snapshot.ts). Loaded as editable state, that
+   *  emptiness saved fine — `config.set` guards the incoming text, not the file it replaces — and
+   *  one click wrote a minimal config over the user's whole file (review 2026-12-23). */
+  const fileBroken = snapshot?.valid === false;
+
+  /** `resync` replaces the form with what the gateway holds — after a write. Without it a dirty
+   *  form is left alone (a refresh must not wipe what the user is typing); called right after a
+   *  save from the render that had it dirty, the load kept the typed values instead of the
+   *  stored ones (review 2026-12-23). The reload button goes through `load`: a click handler
+   *  would hand this the event, and any event reads as 「resync」. */
+  const loadFrom = (resync: boolean) => {
     setLoading(true);
     setError(null);
     Promise.all([fetchConfigFormSnapshot(request), fetchConfigSchema(request)])
@@ -410,13 +423,14 @@ export function ConfigSection() {
         setHints(hintListOf(nextSchema.uiHints));
         const analysis = analyzeConfigSchema(nextSchema.schema);
         setUnsupported(analysis.unsupportedPaths);
-        if (!form.dirty) {
+        if (resync || !form.dirty) {
           setForm({ form: cloneConfigObject(nextSnapshot.config), dirty: false });
         }
       })
       .catch((cause: unknown) => setError(shortError(cause)))
       .finally(() => setLoading(false));
   };
+  const load = () => loadFrom(false);
 
   useEffect(() => {
     if (!connected) {
@@ -462,32 +476,42 @@ export function ConfigSection() {
   }, [form.form, schema]);
 
   const save = () => {
+    if (fileBroken) {
+      return;
+    }
     if (!snapshot?.hash) {
       setError(t("config.form.noHash"));
       return;
     }
     setSaving(true);
     setError(null);
+    setRestartNote(false);
     setConfigRaw(request, { raw: serialized, baseHash: snapshot.hash })
-      .then(() => {
+      .then((result) => {
         setForm((prev) => ({ ...prev, dirty: false }));
-        load();
+        loadFrom(true);
+        setRestartNote(result.restart !== null);
       })
       .catch((cause: unknown) => setError(shortError(cause)))
       .finally(() => setSaving(false));
   };
 
   const apply = () => {
+    if (fileBroken) {
+      return;
+    }
     if (!snapshot?.hash) {
       setError(t("config.form.noHash"));
       return;
     }
     setApplying(true);
     setError(null);
+    setRestartNote(false);
     applyConfigRaw(request, { raw: serialized, baseHash: snapshot.hash })
-      .then(() => {
+      .then((result) => {
         setForm((prev) => ({ ...prev, dirty: false }));
-        load();
+        loadFrom(true);
+        setRestartNote(result.restart !== null);
       })
       .catch((cause: unknown) => setError(shortError(cause)))
       .finally(() => setApplying(false));
@@ -652,15 +676,33 @@ export function ConfigSection() {
         </div>
       ) : null}
 
+      {fileBroken ? (
+        <div className="cfg-issues" data-testid="cfg-file-broken" role="alert">
+          <p className="cfg-analyze__title">{t("config.form.fileBrokenTitle")}</p>
+          <p className="cfg-help">{t("config.form.fileBrokenHint")}</p>
+          <p className="cfg-help">
+            {snapshot?.path
+              ? t("config.form.fileBrokenPath", { path: snapshot.path })
+              : t("config.form.fileBrokenNoPath")}
+          </p>
+        </div>
+      ) : null}
+
       {error ? (
         <p className="cfg-error" data-testid="cfg-error">
           {error}
         </p>
       ) : null}
 
+      {restartNote ? (
+        <p className="cfg-help" data-testid="cfg-restart-note" role="status">
+          {t("config.form.restartScheduled")}
+        </p>
+      ) : null}
+
       {loading && !snapshot ? <p className="cfg-loading">{t("system.loading")}</p> : null}
 
-      {schema ? (
+      {schema && !fileBroken ? (
         <div className="cfg-tree" data-testid="cfg-tree">
           <SchemaNodeView
             schema={schema}
@@ -718,7 +760,7 @@ export function ConfigSection() {
           variant="primary"
           data-testid="cfg-save"
           onClick={save}
-          disabled={saving || !form.dirty}
+          disabled={saving || !form.dirty || fileBroken}
         >
           {t("config.form.save")}
         </Button>
@@ -726,7 +768,7 @@ export function ConfigSection() {
           size="sm"
           data-testid="cfg-apply"
           onClick={apply}
-          disabled={applying || !form.dirty}
+          disabled={applying || !form.dirty || fileBroken}
         >
           {t("config.form.apply")}
         </Button>

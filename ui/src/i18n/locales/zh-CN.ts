@@ -899,6 +899,12 @@ export const zh_CN: TranslationMap = {
       clean: "没有修改",
       sensitiveCount: "{count} 个已脱敏值",
       noHash: "缺少配置哈希——请刷新后重试。",
+      fileBrokenTitle: "配置文件无效",
+      fileBrokenHint:
+        "修好之前这个页面不能保存任何东西：对解析不了的文件，网关只给出一份空配置，在这里保存会把这些空内容写回文件。",
+      fileBrokenPath: "按下面列出的几行，用文本编辑器修好 {path}，然后刷新。",
+      fileBrokenNoPath: "按下面列出的几行，用文本编辑器修好配置文件，然后刷新。",
+      restartScheduled: "已保存。网关会自行重启让改动生效；页面会自己重新连上。",
       save: "保存",
       apply: "保存并应用",
       checkUpdate: "检查更新",
@@ -1077,6 +1083,7 @@ export const zh_CN: TranslationMap = {
     confirmDanger: "调用 {method}？它有真实效果。",
     call: "调用",
     badJson: "参数不是合法 JSON：{error}",
+    truncated: "…（已截断，共 {n} 个字符）",
     history: "最近调用（方法 + 参数 + 时间，仅本机）",
   },
   wizard: {

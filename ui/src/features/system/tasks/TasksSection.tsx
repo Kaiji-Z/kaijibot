@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import type { StepTranslator } from "../../../domain/run-steps.ts";
@@ -42,13 +42,32 @@ export function TasksSection() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Only the newest list request may land (the include-finished toggle re-asks), and only the
+   *  detail of the task picked last: a slow answer for a task picked before it used to flip the
+   *  panel back to that one, with no card highlighted (review 2026-12-23). */
+  const listTokenRef = useRef(0);
+  const pickTokenRef = useRef(0);
+
   const load = (finished: boolean) => {
     setLoading(true);
     setError(null);
+    const token = ++listTokenRef.current;
     fetchTasksList(request, finished)
-      .then(setTasks)
-      .catch((cause: unknown) => setError(String(cause).slice(0, 200)))
-      .finally(() => setLoading(false));
+      .then((next) => {
+        if (listTokenRef.current === token) {
+          setTasks(next);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (listTokenRef.current === token) {
+          setError(String(cause).slice(0, 200));
+        }
+      })
+      .finally(() => {
+        if (listTokenRef.current === token) {
+          setLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
@@ -61,10 +80,23 @@ export function TasksSection() {
   const open = (task: TaskSnapshot) => {
     setDetailLoading(true);
     setError(null);
+    const token = ++pickTokenRef.current;
     fetchTaskDetail(request, task.id, task.userId)
-      .then((detail) => setSelected(detail ?? null))
-      .catch((cause: unknown) => setError(String(cause).slice(0, 200)))
-      .finally(() => setDetailLoading(false));
+      .then((detail) => {
+        if (pickTokenRef.current === token) {
+          setSelected(detail ?? null);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (pickTokenRef.current === token) {
+          setError(String(cause).slice(0, 200));
+        }
+      })
+      .finally(() => {
+        if (pickTokenRef.current === token) {
+          setDetailLoading(false);
+        }
+      });
   };
 
   const pill = (status: string, testid?: string) => (

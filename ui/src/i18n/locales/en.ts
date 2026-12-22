@@ -938,6 +938,13 @@ export const en: TranslationMap = {
       clean: "No changes",
       sensitiveCount: "{count} masked values",
       noHash: "Config hash missing — refresh and try again.",
+      fileBrokenTitle: "The config file is invalid",
+      fileBrokenHint:
+        "Nothing can be saved from this page until the file is fixed: for a file it cannot parse the gateway hands out an empty config, and a save here would write that emptiness over it.",
+      fileBrokenPath: "Fix {path} in a text editor by the lines below, then refresh.",
+      fileBrokenNoPath: "Fix the config file in a text editor by the lines below, then refresh.",
+      restartScheduled:
+        "Saved. The gateway restarts on its own to take the change; this page reconnects by itself.",
       save: "Save",
       apply: "Save + apply",
       checkUpdate: "Check update",
@@ -1132,6 +1139,7 @@ export const en: TranslationMap = {
     confirmDanger: "Call {method}? It has real effects.",
     call: "Call",
     badJson: "Params are not valid JSON: {error}",
+    truncated: "… (truncated, {n} characters in all)",
     history: "Recent calls (method + params + time, local only)",
   },
 

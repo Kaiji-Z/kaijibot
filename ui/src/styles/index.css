@@ -8456,6 +8456,15 @@ button.activity-card:hover {
   padding: 8px 12px;
 }
 
+/* A select is as wide as its widest option unless told otherwise: on a phone a long model name
+   pushed the box past its field and the screen edge, and the whole column scrolled sideways
+   (operator report 2026-12-23). A select takes at most its field's width and clips what does not
+   fit; the open menu still shows every word. */
+select {
+  max-width: 100%;
+  min-width: 0;
+}
+
 /* A select keeps its native menu and loses its native chrome: one chevron for every theme,
    with room reserved for it. */
 .page-system select,
