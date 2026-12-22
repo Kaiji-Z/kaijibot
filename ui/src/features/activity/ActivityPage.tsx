@@ -2,19 +2,28 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasDetailsColumn, hasSelectorColumn } from "../../app/breakpoints.ts";
 import { appRouter } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
+import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { formatDuration } from "../../domain/bot-status.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { ActivityBoard, useBoardCards } from "./ActivityBoard.tsx";
 import { ActivityFilters, ActivityViewSwitch, useActivityControls } from "./ActivityNav.tsx";
+import { backfillActivity } from "./backfill.ts";
 import { laneRunsOf, wallRowsOf, type LaneRun, type WallRow } from "./derive.ts";
 
-// The 动态 page (spec §5.8): two views over the rolling connect buffer — the event wall (one row
-// per edge: time, bot, verb, object, duration, outcome) and the swim-lane timeline (one bar per
-// run per bot lane, subagent runs nested inside). The view and the filters live in the address
-// (activity-params.ts): the selector column writes it from 960 px, the page's own header writes
-// it on the phone and the narrow layout. 暂停滚动 (stops the wall's auto-scroll and freezes the
-// timeline clock) and the 「从 hh:mm 连接起」 anchor stay in the header.
+// The 动态 page (spec §5.8) has three views over the rolling buffer (spec §14.3, operator
+// 2026-12-22). The board — the default — puts every conversation that did something in the wall's
+// day in the column of where it stands. The event wall lists one row per edge (time, bot, verb,
+// object, duration, outcome); the swim-lane timeline lays one bar per run per bot lane, subagent
+// runs nested inside. The view and the filters live in the address (activity-params.ts): the
+// selector column writes it from 960 px, the page's own header writes it on the phone and the
+// narrow layout. 暂停滚动 (stops the wall's auto-scroll and freezes the timeline clock) and the
+// 「从 hh:mm 连接起」 anchor stay in the header.
+//
+// What happened before the page connected is not in the buffer; on the first visit (once the
+// sessions are in) the page reads the recent conversations' transcripts into it (backfill.ts), so
+// all three views start further back than the connection.
 
 const WINDOWS: ReadonlyArray<{ ms: number; key: string }> = [
   { ms: 3_600_000, key: "activity.window1h" },
@@ -62,6 +71,7 @@ export function ActivityPage() {
   const { t } = useI18n();
   const stores = useStores();
   const layout = useLayout();
+  const connection = useGatewayConnection();
   const version = useSyncExternalStore(stores.activity.subscribe, stores.activity.version);
   const { current, set, bots } = useActivityControls();
   // Without a selector column the page's header carries the view switch and the filters; where
@@ -76,6 +86,28 @@ export function ActivityPage() {
   const [now, setNow] = useState(() => Date.now());
   const wallRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
+
+  // What happened before the page connected: read once per page, the first time the 动态 tab
+  // is open while the connection is up and the sessions are in (the sessions say which
+  // conversations to read). The read is cut at the page's first hello.
+  const sessionsLoaded = stores.bots((state) => state.sessionsLoaded);
+  const reading = useRef(false);
+  useEffect(() => {
+    if (
+      connection.status !== "connected" ||
+      !sessionsLoaded ||
+      reading.current ||
+      stores.activity.backfilled()
+    ) {
+      return;
+    }
+    reading.current = true;
+    void backfillActivity(stores, connection.request, stores.activity.firstConnectAt()).finally(
+      () => {
+        reading.current = false;
+      },
+    );
+  }, [connection.status, connection.request, sessionsLoaded, stores]);
 
   // The timeline clock ticks once a second while live; pausing freezes it at that moment —
   // running bars stop stretching and screenshots stay stable.
@@ -101,6 +133,8 @@ export function ActivityPage() {
 
   const entries = stores.activity.items();
   const connectAtMs = stores.activity.connectAt();
+  // What the transcripts gave back (the 「含连接前的记录」 of the header).
+  const historyCount = stores.activity.backfillCount();
   const botNameOf = (id: string | null) =>
     (id ? bots.find((bot) => bot.id === id)?.name : undefined) || id || "?";
 
@@ -118,6 +152,9 @@ export function ActivityPage() {
       (current.category === "*" || row.category === current.category),
   );
   const runs = laneRunsOf(entries, now);
+  const cards = useBoardCards(now).filter(
+    (card) => current.bot === "*" || card.botId === current.bot,
+  );
 
   // Lanes in bot-list order first, then bots the list does not know yet.
   const laneIds: Array<string | null> = bots.map((bot) => bot.id);
@@ -162,21 +199,40 @@ export function ActivityPage() {
         <span className="activity-since" data-testid="activity-since">
           {t("activity.since", { time: hhmm(connectAtMs) })}
         </span>
+        {historyCount > 0 ? (
+          <span className="activity-since is-history" data-testid="activity-history">
+            {t("activity.withHistory")}
+          </span>
+        ) : null}
         {ownControls ? <ActivityViewSwitch view={current.view} /> : null}
-        <button
-          type="button"
-          className="activity-pause"
-          aria-pressed={paused}
-          data-testid="activity-pause"
-          onClick={() => setPaused((value) => !value)}
-        >
-          {paused ? t("activity.paused") : t("activity.pause")}
-        </button>
+        {/* Only the wall's scroll and the timeline's clock can be paused; the board has neither. */}
+        {current.view === "board" ? null : (
+          <button
+            type="button"
+            className="activity-pause"
+            aria-pressed={paused}
+            data-testid="activity-pause"
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? t("activity.paused") : t("activity.pause")}
+          </button>
+        )}
       </header>
 
-      {current.view === "wall" ? (
+      {ownControls ? (
+        <ActivityFilters bots={bots} current={current} categories={current.view === "wall"} />
+      ) : null}
+
+      {current.view === "board" ? (
+        <ActivityBoard
+          cards={cards}
+          bots={bots}
+          botFilter={current.bot}
+          now={now}
+          loaded={sessionsLoaded}
+        />
+      ) : current.view === "wall" ? (
         <>
-          {ownControls ? <ActivityFilters bots={bots} current={current} /> : null}
           <div
             className="activity-wall"
             data-testid="activity-wall"

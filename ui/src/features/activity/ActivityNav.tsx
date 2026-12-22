@@ -1,5 +1,6 @@
 import {
   CircleX,
+  Columns3,
   GitBranch,
   Hand,
   Layers,
@@ -26,11 +27,12 @@ import {
 } from "./activity-params.ts";
 import { wallRowsOf, type WallCategory } from "./derive.ts";
 
-// The 动态 tab's selector (spec §14.3): the view, the categories with how many events each has
-// under the bot filter, and the bot filter itself — all of it in the address, so a link, a
-// reload and the back button all land on the same view. The phone and the narrow layout have no
-// selector column: there the page's header carries the same controls (ActivityViewSwitch,
-// ActivityFilters), writing the same address.
+// The 动态 tab's selector (spec §14.3): the view — the board (the default), the event wall, the
+// timeline — the categories (the wall's) with how many events each has under the bot filter, and
+// the bot filter itself; all of it in the address, so a link, a reload and the back button all
+// land on the same view. The phone and the narrow layout have no selector column: there the
+// page's header carries the same controls (ActivityViewSwitch, ActivityFilters), writing the
+// same address.
 
 const CATEGORY_ICONS: Record<WallCategory, LucideIcon> = {
   tool: Wrench,
@@ -78,6 +80,15 @@ export function ActivityViewSwitch({ view }: { view: ActivityView }) {
       <button
         type="button"
         role="tab"
+        aria-selected={view === "board"}
+        data-testid="activity-view-board"
+        onClick={() => set({ view: "board" })}
+      >
+        {t("activity.viewBoard")}
+      </button>
+      <button
+        type="button"
+        role="tab"
         aria-selected={view === "wall"}
         data-testid="activity-view-wall"
         onClick={() => set({ view: "wall" })}
@@ -97,13 +108,16 @@ export function ActivityViewSwitch({ view }: { view: ActivityView }) {
   );
 }
 
-/** The page header's filters (phone and narrow): the bot, then the categories. */
+/** The page header's filters (phone and narrow): the bot, then — on the wall alone — the
+ *  categories. The board and the timeline have no kinds, but every view narrows by bot. */
 export function ActivityFilters({
   bots,
   current,
+  categories = true,
 }: {
   bots: readonly Bot[];
   current: ActivityParams;
+  categories?: boolean;
 }) {
   const { t } = useI18n();
   const { set } = useActivityControls();
@@ -125,27 +139,29 @@ export function ActivityFilters({
           ))}
         </select>
       </span>
-      <div className="activity-filter-cats" role="group">
-        <button
-          type="button"
-          className={current.category === "*" ? "is-active" : ""}
-          data-testid="activity-filter-cat-all"
-          onClick={() => set({ category: "*" })}
-        >
-          {t("activity.catAll")}
-        </button>
-        {WALL_CATEGORIES.map((category) => (
+      {categories ? (
+        <div className="activity-filter-cats" role="group">
           <button
-            key={category}
             type="button"
-            className={current.category === category ? "is-active" : ""}
-            data-testid={`activity-filter-cat-${category}`}
-            onClick={() => set({ category })}
+            className={current.category === "*" ? "is-active" : ""}
+            data-testid="activity-filter-cat-all"
+            onClick={() => set({ category: "*" })}
           >
-            {t(categoryLabelKey(category))}
+            {t("activity.catAll")}
           </button>
-        ))}
-      </div>
+          {WALL_CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={current.category === category ? "is-active" : ""}
+              data-testid={`activity-filter-cat-${category}`}
+              onClick={() => set({ category })}
+            >
+              {t(categoryLabelKey(category))}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -167,6 +183,13 @@ export function ActivityNav() {
       <div className="pane-nav__section">
         <NavSectionTitle title={t("activity.navView")} />
         <NavRow
+          testId="activity-view-board"
+          active={current.view === "board"}
+          onPick={() => set({ view: "board" })}
+          tile={<Columns3 />}
+          name={t("activity.viewBoard")}
+        />
+        <NavRow
           testId="activity-view-wall"
           active={current.view === "wall"}
           onPick={() => set({ view: "wall" })}
@@ -181,31 +204,34 @@ export function ActivityNav() {
           name={t("activity.viewTimeline")}
         />
       </div>
-      <div className="pane-nav__section">
-        <NavSectionTitle title={t("activity.navCategory")} />
-        <NavRow
-          testId="activity-filter-cat-all"
-          active={current.category === "*"}
-          onPick={() => set({ category: "*" })}
-          tile={<Layers />}
-          name={t("activity.catAll")}
-          tail={countOf("*")}
-        />
-        {WALL_CATEGORIES.map((category) => {
-          const Icon = CATEGORY_ICONS[category];
-          return (
-            <NavRow
-              key={category}
-              testId={`activity-filter-cat-${category}`}
-              active={current.category === category}
-              onPick={() => set({ category })}
-              tile={<Icon />}
-              name={t(categoryLabelKey(category))}
-              tail={countOf(category)}
-            />
-          );
-        })}
-      </div>
+      {/* The kinds narrow the wall alone; the board and the timeline have no use for them. */}
+      {current.view === "board" ? null : (
+        <div className="pane-nav__section">
+          <NavSectionTitle title={t("activity.navCategory")} />
+          <NavRow
+            testId="activity-filter-cat-all"
+            active={current.category === "*"}
+            onPick={() => set({ category: "*" })}
+            tile={<Layers />}
+            name={t("activity.catAll")}
+            tail={countOf("*")}
+          />
+          {WALL_CATEGORIES.map((category) => {
+            const Icon = CATEGORY_ICONS[category];
+            return (
+              <NavRow
+                key={category}
+                testId={`activity-filter-cat-${category}`}
+                active={current.category === category}
+                onPick={() => set({ category })}
+                tile={<Icon />}
+                name={t(categoryLabelKey(category))}
+                tail={countOf(category)}
+              />
+            );
+          })}
+        </div>
+      )}
       <div className="pane-nav__section">
         <NavSectionTitle title={t("activity.filterBot")} />
         <span className="select-wrap pane-nav__select">

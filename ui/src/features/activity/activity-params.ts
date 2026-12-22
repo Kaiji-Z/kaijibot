@@ -1,8 +1,9 @@
 import type { WallCategory } from "./derive.ts";
 
 // What the 动态 tab keeps in its address (spec §14.1, §14.3): the view, the category and the bot
-// filter, and the one row or run the details column is about. Default values are left out, so the
-// plain `/activity` is the event wall with everything in it.
+// filter, and the one row or run the details column is about. Default values are left out, so
+// the plain `/activity` is the board (operator 2026-12-22: everything at a glance); the event
+// wall and the swim-lane timeline are the other two views.
 
 export const WALL_CATEGORIES: readonly WallCategory[] = [
   "tool",
@@ -12,7 +13,7 @@ export const WALL_CATEGORIES: readonly WallCategory[] = [
   "error",
 ];
 
-export type ActivityView = "wall" | "timeline";
+export type ActivityView = "board" | "wall" | "timeline";
 
 export type ActivityParams = {
   view: ActivityView;
@@ -31,9 +32,15 @@ function isCategory(value: string): value is WallCategory {
   return (WALL_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** The params of the address, with anything unusable back at its default. */
+/** The params of the address, with anything unusable back at its default. A link that names a
+ *  row but no view is a link from before the board: it lands on the wall, where a row belongs. */
 export function readActivityParams(params: Record<string, string>): ActivityParams {
-  const view: ActivityView = params.view === "timeline" ? "timeline" : "wall";
+  const view: ActivityView =
+    params.view === "timeline" || params.view === "wall"
+      ? params.view
+      : params.view === "board" || !params.row
+        ? "board"
+        : "wall";
   const category = params.cat ?? "";
   return {
     view,
@@ -55,7 +62,7 @@ export function writeActivityParams(
       out[key] = value;
     }
   }
-  if (next.view !== "wall") {
+  if (next.view !== "board") {
     out.view = next.view;
   }
   if (next.category !== "*") {

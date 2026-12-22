@@ -124,4 +124,46 @@ describe("createActivityBuffer", () => {
     expect(buffer.connectAt()).toBe(1_700_000_000_000);
     expect(notified).toBe(1);
   });
+
+  it("the history before the connection comes first and is cut at the wall's day as it is read", () => {
+    const now = Date.now();
+    const buffer = createActivityBuffer();
+    expect(buffer.backfilled()).toBe(false);
+    buffer.push(
+      frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: "live" }),
+      now - 1000,
+    );
+    let notified = 0;
+    buffer.subscribe(() => {
+      notified += 1;
+    });
+    buffer.backfill([
+      {
+        receivedAt: now - 30 * 60 * 60 * 1000,
+        frame: frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: "too-old" }),
+      },
+      {
+        receivedAt: now - 2 * 60 * 60 * 1000,
+        frame: frame("agent", { stream: "lifecycle", data: { phase: "start" }, n: "history" }),
+      },
+    ]);
+    expect(notified).toBe(1);
+    expect(buffer.backfilled()).toBe(true);
+    // What was handed over is counted as it was; what is read is cut at the day.
+    expect(buffer.backfillCount()).toBe(2);
+    expect(buffer.items().map((entry) => (entry.frame.payload as { n: string }).n)).toEqual([
+      "history",
+      "live",
+    ]);
+  });
+
+  it("the first hello stays the first although the anchor moves on a reconnect", () => {
+    const buffer = createActivityBuffer();
+    const beforeHello = buffer.firstConnectAt();
+    buffer.markConnected(1_700_000_000_000);
+    buffer.markConnected(1_700_000_100_000);
+    expect(buffer.connectAt()).toBe(1_700_000_100_000);
+    expect(buffer.firstConnectAt()).toBe(1_700_000_000_000);
+    expect(beforeHello).toBeLessThanOrEqual(Date.now());
+  });
 });

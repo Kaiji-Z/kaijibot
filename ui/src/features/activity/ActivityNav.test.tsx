@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/activity"}
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
@@ -9,6 +10,10 @@ import {
   installFakeLayoutMedia,
   type InstalledFakeLayoutMedia,
 } from "../../test-fixtures/fake-match-media.ts";
+import {
+  installFakeWebSocket,
+  type InstalledFakeWebSocket,
+} from "../../test-fixtures/fake-websocket.ts";
 import { ActivityInspector } from "./ActivityInspector.tsx";
 import { ActivityNav } from "./ActivityNav.tsx";
 import { ActivityPage } from "./ActivityPage.tsx";
@@ -29,6 +34,7 @@ const ev = (event: string, payload: Record<string, unknown>): GatewayFrame =>
 
 let stores: AppStores;
 let layoutMedia: InstalledFakeLayoutMedia;
+let sockets: InstalledFakeWebSocket | null = null;
 
 const address = () => decodeURIComponent(window.location.pathname + window.location.search);
 
@@ -91,6 +97,9 @@ const rowIds = () =>
 
 beforeEach(async () => {
   layoutMedia = installFakeLayoutMedia("wide");
+  // The page asks the connection for its state; its socket stays unopened in these tests.
+  sockets = installFakeWebSocket();
+  configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("en");
   stores = createAppStores();
   stores.bots.getState().agentList({
@@ -105,28 +114,60 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   layoutMedia.restore();
+  if (sockets) {
+    getGatewayConnection().stop();
+    sockets.restore();
+    sockets = null;
+  }
   window.history.replaceState(null, "", "/activity");
 });
 
 describe("ActivityNav — the selector writes the address, the page follows", () => {
-  it("each kind shows how many events it has; a pick narrows the wall and the address says so", () => {
+  it("the plain address is the board; its details column says how full each column is", () => {
     replay();
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:main:main", kind: "direct", updatedAt: T0 + 4100, sessionId: "s1" },
+      { key: "agent:writer:main", kind: "direct", updatedAt: T0 + 7000, sessionId: "s2" },
+    ]);
     renderTab();
     expect(address()).toBe("/activity");
+    expect(screen.getByTestId("activity-board")).toBeTruthy();
+    expect(screen.queryByTestId("activity-wall")).toBeNull();
+    expect(screen.getByTestId("activity-view-board").getAttribute("aria-pressed")).toBe("true");
+    // The kinds narrow the wall alone: they are not offered here.
+    expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
+    // main's run finished, writer's failed.
+    const inspector = screen.getByTestId("inspector-activity");
+    expect(inspector.getAttribute("data-kind")).toBe("board");
+    expect(screen.getByTestId("inspector-activity-count-done").textContent).toBe("1");
+    expect(screen.getByTestId("inspector-activity-count-error").textContent).toBe("1");
+    expect(screen.getByTestId("inspector-activity-count-running").textContent).toBe("0");
+    expect(inspector.textContent).toContain("A card opens its conversation.");
+
+    fireEvent.click(screen.getByTestId("activity-view-wall"));
+    expect(address()).toBe("/activity?view=wall");
+    expect(screen.getByTestId("activity-wall")).toBeTruthy();
+    expect(screen.getByTestId("activity-filter-cat-tool").textContent).toContain("2");
+  });
+
+  it("each kind shows how many events it has; a pick narrows the wall and the address says so", () => {
+    replay();
+    renderTab("/activity?view=wall");
+    expect(address()).toBe("/activity?view=wall");
     expect(screen.getByTestId("activity-filter-cat-tool").textContent).toContain("2");
     expect(screen.getByTestId("activity-filter-cat-message").textContent).toContain("1");
     expect(screen.getByTestId("activity-filter-cat-error").textContent).toContain("1");
     expect(screen.getByTestId("activity-filter-cat-approval").textContent).toContain("0");
 
     fireEvent.click(screen.getByTestId("activity-filter-cat-tool"));
-    expect(address()).toBe("/activity?cat=tool");
+    expect(address()).toBe("/activity?view=wall&cat=tool");
     expect(rowIds()).toHaveLength(2);
     expect(screen.getByTestId("activity-filter-cat-tool").getAttribute("aria-pressed")).toBe(
       "true",
     );
 
     fireEvent.change(screen.getByTestId("activity-filter-bot"), { target: { value: "writer" } });
-    expect(address()).toBe("/activity?cat=tool&bot=writer");
+    expect(address()).toBe("/activity?view=wall&cat=tool&bot=writer");
     expect(rowIds()).toHaveLength(1);
     expect(screen.getAllByTestId("activity-row")[0]!.textContent).toContain("notes.md");
     // The counts follow the bot: main's rows are out.
@@ -138,25 +179,32 @@ describe("ActivityNav — the selector writes the address, the page follows", ()
     expect(screen.getByTestId("activity-timeline")).toBeTruthy();
     expect(screen.getByTestId("activity-view-timeline").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByTestId("activity-view-wall"));
-    expect(address()).toBe("/activity?cat=tool&bot=writer");
+    expect(address()).toBe("/activity?view=wall&cat=tool&bot=writer");
     expect(screen.getByTestId("activity-wall")).toBeTruthy();
   });
 
   it("a link naming a bot the list no longer has filters nothing", () => {
     replay();
-    renderTab("/activity?bot=ghost&cat=tool");
+    renderTab("/activity?view=wall&bot=ghost&cat=tool");
     expect((screen.getByTestId("activity-filter-bot") as HTMLSelectElement).value).toBe("*");
     expect(rowIds()).toHaveLength(2);
     // The next change writes the bot away, not the stale name back.
     fireEvent.click(screen.getByTestId("activity-filter-cat-message"));
-    expect(address()).toBe("/activity?cat=message");
+    expect(address()).toBe("/activity?view=wall&cat=message");
+  });
+
+  it("a link from before the board that names a row lands on the wall", () => {
+    replay();
+    renderTab("/activity?row=w1-0");
+    expect(address()).toBe("/activity?row=w1-0");
+    expect(screen.getByTestId("activity-wall")).toBeTruthy();
   });
 });
 
 describe("ActivityPage with a details column — a picked row", () => {
   it("a row's pick is the address's, and the details column shows what was called and how it went", () => {
     replay();
-    renderTab();
+    renderTab("/activity?view=wall");
     // Nothing picked yet: how many of each kind the buffer holds.
     expect(screen.getByTestId("inspector-activity").getAttribute("data-kind")).toBe("summary");
     expect(screen.getByTestId("inspector-activity-count-tool").textContent).toBe("2");
@@ -165,7 +213,7 @@ describe("ActivityPage with a details column — a picked row", () => {
     const read = screen.getAllByTestId("activity-row")[0]!;
     const readId = read.getAttribute("data-row-id");
     fireEvent.click(read);
-    expect(address()).toBe(`/activity?row=${readId}`);
+    expect(address()).toBe(`/activity?view=wall&row=${readId}`);
     expect(read.getAttribute("aria-pressed")).toBe("true");
     const inspector = screen.getByTestId("inspector-activity");
     expect(inspector.getAttribute("data-kind")).toBe("row");
@@ -187,27 +235,27 @@ describe("ActivityPage with a details column — a picked row", () => {
 
   it("a reply's row carries its whole text; a second click on the picked row puts it back", () => {
     replay();
-    renderTab("/activity?cat=message");
+    renderTab("/activity?view=wall&cat=message");
     const reply = screen.getByTestId("activity-row");
     const replyId = reply.getAttribute("data-row-id");
     fireEvent.click(reply);
     // The filter stays in the address; the pick is added to it.
-    expect(address()).toBe(`/activity?cat=message&row=${replyId}`);
+    expect(address()).toBe(`/activity?view=wall&cat=message&row=${replyId}`);
     expect(screen.getByTestId("inspector-activity-text").textContent).toBe("读完了");
     expect(screen.queryByTestId("inspector-activity-args")).toBeNull();
     fireEvent.click(screen.getByTestId("activity-row"));
-    expect(address()).toBe("/activity?cat=message");
+    expect(address()).toBe("/activity?view=wall&cat=message");
     expect(screen.getByTestId("inspector-activity").getAttribute("data-kind")).toBe("summary");
   });
 
   it("a filter change lets go of the picked row", () => {
     replay();
-    renderTab();
+    renderTab("/activity?view=wall");
     const read = screen.getAllByTestId("activity-row")[0]!;
     fireEvent.click(read);
-    expect(address()).toBe(`/activity?row=${read.getAttribute("data-row-id")}`);
+    expect(address()).toBe(`/activity?view=wall&row=${read.getAttribute("data-row-id")}`);
     fireEvent.click(screen.getByTestId("activity-filter-cat-message"));
-    expect(address()).toBe("/activity?cat=message");
+    expect(address()).toBe("/activity?view=wall&cat=message");
     expect(screen.getByTestId("inspector-activity").getAttribute("data-kind")).toBe("summary");
   });
 
@@ -290,7 +338,7 @@ describe("ActivityPage without a selector column (the phone)", () => {
   it("the page's header keeps the view switch and the filters, writing the same address", () => {
     layoutMedia.set("phone");
     replay();
-    window.history.replaceState(null, "", "/activity");
+    window.history.replaceState(null, "", "/activity?view=wall");
     render(
       <StoresProvider value={stores}>
         <ActivityPage />
@@ -303,13 +351,19 @@ describe("ActivityPage without a selector column (the phone)", () => {
     expect(screen.getAllByTestId("activity-filter-cat-tool")).toHaveLength(1);
 
     fireEvent.click(screen.getByTestId("activity-filter-cat-tool"));
-    expect(address()).toBe("/activity?cat=tool");
+    expect(address()).toBe("/activity?view=wall&cat=tool");
     expect(rowIds()).toHaveLength(2);
     fireEvent.change(screen.getByTestId("activity-filter-bot"), { target: { value: "main" } });
-    expect(address()).toBe("/activity?cat=tool&bot=main");
+    expect(address()).toBe("/activity?view=wall&cat=tool&bot=main");
     expect(rowIds()).toHaveLength(1);
     fireEvent.click(screen.getByTestId("activity-view-timeline"));
     expect(address()).toBe("/activity?view=timeline&cat=tool&bot=main");
     expect(screen.getByTestId("activity-timeline")).toBeTruthy();
+    // The board keeps the bot filter on the phone too; the kinds are the wall's alone.
+    fireEvent.click(screen.getByTestId("activity-view-board"));
+    expect(address()).toBe("/activity?cat=tool&bot=main");
+    expect(screen.getByTestId("activity-board")).toBeTruthy();
+    expect(screen.getByTestId("activity-filter-bot")).toBeTruthy();
+    expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
   });
 });

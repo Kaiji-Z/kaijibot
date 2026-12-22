@@ -6,7 +6,8 @@ import type { AttentionItem, Bot, BotStatus, RunView, SessionRow } from "./types
 // runs and the open "needs you" items. Priority: waiting > working > error > idle; within one
 // state the default bot leads, then the most recently updated.
 
-const WAITING_KINDS: ReadonlySet<AttentionItem["kind"]> = new Set([
+/** The attention items that wait for the user's own decision (the 需要你 of the inbox). */
+export const WAITING_KINDS: ReadonlySet<AttentionItem["kind"]> = new Set([
   "approval.exec",
   "approval.plugin",
   "question",

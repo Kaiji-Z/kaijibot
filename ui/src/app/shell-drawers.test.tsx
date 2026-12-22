@@ -111,7 +111,8 @@ describe("the phone's bottom drawer (spec §14.2)", () => {
   it("a picked wall row opens the details over the page, with the row named in the address", () => {
     media = installFakeLayoutMedia("phone");
     seedRun();
-    window.history.replaceState(null, "", "/activity");
+    // A row is the wall's; the plain 动态 address is the board since 2026-12-22.
+    window.history.replaceState(null, "", "/activity?view=wall");
     bootWith(<ActivityPage />);
     fireEvent.click(screen.getAllByTestId("activity-row")[0]!);
     const sheet = screen.getByTestId("sheet");

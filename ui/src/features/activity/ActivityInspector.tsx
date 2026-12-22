@@ -5,7 +5,9 @@ import { formatDuration } from "../../domain/bot-status.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { categoryLabelKey, WALL_CATEGORIES } from "./activity-params.ts";
+import { useBoardCards } from "./ActivityBoard.tsx";
 import { useActivityControls } from "./ActivityNav.tsx";
+import { BOARD_COLUMNS, BOARD_COLUMN_KEY, columnCount } from "./board.ts";
 import {
   laneRunsOf,
   wallRowsOf,
@@ -15,10 +17,12 @@ import {
   type WallRow,
 } from "./derive.ts";
 
-// The 动态 tab's details column (spec §14.3). On the wall: the picked row — its arguments, its
-// result, the run it belongs to — and a way into that conversation; nothing picked: how many
-// events of each kind the buffer holds under the bot filter. On the timeline: the runs of the
-// buffer to pick from, and the picked run's steps. What is picked is the address's.
+// The 动态 tab's details column (spec §14.3). On the board: how full each column is under the bot
+// filter, and how much of it came from before the connection. On the wall: the picked row — its
+// arguments, its result, the run it belongs to — and a way into that conversation; nothing
+// picked: how many events of each kind the buffer holds under the bot filter. On the timeline:
+// the runs of the buffer to pick from, and the picked run's steps. What is picked is the
+// address's.
 
 /** Longer text is cut here; arguments and replies are read in full well before that. */
 const TEXT_CAP = 4000;
@@ -214,6 +218,34 @@ export function ActivityInspector() {
   const rows = wallRowsOf(entries).filter(
     (row) => current.bot === "*" || row.botId === current.bot,
   );
+  // The board's cards open conversations from the page; the column says how full each one is.
+  const boardCards = useBoardCards(now).filter(
+    (card) => current.bot === "*" || card.botId === current.bot,
+  );
+
+  if (current.view === "board") {
+    return (
+      <div className="inspector" data-testid="inspector-activity" data-kind="board">
+        <h2 className="inspector__title">{t("activity.viewBoard")}</h2>
+        <ul className="inspector__list">
+          {BOARD_COLUMNS.map((column) => (
+            <li key={column}>
+              <span>{t(BOARD_COLUMN_KEY[column])}</span>
+              <span className="inspector__muted" data-testid={`inspector-activity-count-${column}`}>
+                {columnCount(boardCards, column)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {stores.activity.backfillCount() > 0 ? (
+          <p className="inspector__note" data-testid="inspector-activity-history">
+            {t("insp.activityHistory", { n: String(stores.activity.backfillCount()) })}
+          </p>
+        ) : null}
+        <p className="inspector__note">{t("insp.activityPickCard")}</p>
+      </div>
+    );
+  }
 
   if (current.view === "wall") {
     if (!current.row) {

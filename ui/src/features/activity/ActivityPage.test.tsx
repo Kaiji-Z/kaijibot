@@ -1,13 +1,18 @@
-// @vitest-environment-options {"url": "http://127.0.0.1:5174/activity"}
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+// @vitest-environment-options {"url": "http://127.0.0.1:5174/activity?view=wall"}
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
+import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { appRouter } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores } from "../../state/stores.ts";
+import {
+  installFakeWebSocket,
+  type InstalledFakeWebSocket,
+} from "../../test-fixtures/fake-websocket.ts";
 import { ActivityNav } from "./ActivityNav.tsx";
 import { ActivityPage } from "./ActivityPage.tsx";
 
@@ -20,9 +25,23 @@ import { ActivityPage } from "./ActivityPage.tsx";
 // selector column stands beside it and carries the view switch and the filters (the same test
 // ids), all of them in the address; on the phone the page's header carries them itself. The
 // assertions are the ones they were.
+//
+// 2026-12-22 (operator: 动态 like a kanban): the board is the default view — one card per
+// conversation in the column of where it stands — and the page reads what happened before the
+// connection into the buffer. Those tests sit at the end; the wall and the timeline ones start
+// from `?view=wall`.
+
+const WALL_URL = "/activity?view=wall";
 
 // Runs are drawn against a 1-hour window ending at `now`, so fixture times sit ~1 min ago.
 const T0 = Date.now() - 60_000;
+
+const MAIN = "agent:main:main";
+const WRITER = "agent:writer:main";
+
+// The page asks the connection for its state (and the board's history read goes through it), so
+// every test has a connection; its socket stays unopened unless a test opens it.
+let sockets: InstalledFakeWebSocket | null = null;
 
 const ev = (event: string, payload: Record<string, unknown>): GatewayFrame =>
   ({
@@ -101,14 +120,50 @@ function renderPage(stores: ReturnType<typeof createAppStores>) {
   );
 }
 
+const address = () => decodeURIComponent(window.location.pathname + window.location.search);
+
+/** The gateway's handshake on the page's socket, answered the way a gateway does. */
+async function handshake(socket: ReturnType<InstalledFakeWebSocket["last"]>) {
+  socket.open();
+  socket.receive({ type: "event", event: "connect.challenge", payload: { nonce: "n1" } });
+  await waitFor(() => {
+    expect(
+      socket.sentFrames().some((frame) => (frame as { method?: string }).method === "connect"),
+    ).toBe(true);
+  });
+  const connect = socket
+    .sentFrames()
+    .find((frame) => (frame as { method?: string }).method === "connect")!;
+  socket.receive({
+    type: "res",
+    id: (connect as { id: string }).id,
+    ok: true,
+    payload: {
+      type: "hello-ok",
+      protocol: 3,
+      server: { version: "t" },
+      features: { methods: [], events: [] },
+    },
+  });
+  await act(async () => {});
+}
+
 beforeEach(async () => {
+  sockets = installFakeWebSocket();
+  configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("en");
 });
 
 afterEach(() => {
   cleanup();
+  if (sockets) {
+    getGatewayConnection().stop();
+    sockets.restore();
+    sockets = null;
+  }
   vi.restoreAllMocks();
   vi.useRealTimers();
+  window.history.replaceState(null, "", WALL_URL);
 });
 
 describe("ActivityPage — the event wall", () => {
@@ -283,5 +338,264 @@ describe("ActivityPage — the timeline", () => {
       vi.advanceTimersByTime(1100);
     });
     expect(Number(timelineNow())).toBeGreaterThan(Number(frozen));
+  });
+});
+
+/** main's conversation finished a turn; writer's failed one; both rows are in. The runs are
+ *  complete on the wire — a start edge, the work, an end edge — as the gateway sends them. */
+function seedBoard(stores: ReturnType<typeof createAppStores>) {
+  stores.bots.getState().sessionSnapshot([
+    {
+      key: MAIN,
+      kind: "direct",
+      updatedAt: T0 + 3000,
+      sessionId: "s1",
+      totalTokens: 120,
+      lastMessagePreview: "输出是 hi",
+    },
+    { key: WRITER, kind: "direct", updatedAt: T0 + 7000, sessionId: "s2", totalTokens: 30 },
+  ]);
+  stores.dispatch(
+    ev("agent", {
+      runId: "r1",
+      stream: "lifecycle",
+      sessionKey: MAIN,
+      ts: T0 - 100,
+      data: { phase: "start", startedAt: T0 - 100 },
+    }),
+  );
+  replayMainRun(stores);
+  stores.dispatch(
+    ev("agent", {
+      runId: "r1",
+      stream: "lifecycle",
+      sessionKey: MAIN,
+      ts: T0 + 3000,
+      data: { phase: "end", endedAt: T0 + 3000 },
+    }),
+  );
+  stores.dispatch(
+    ev("agent", {
+      runId: "r2",
+      stream: "lifecycle",
+      sessionKey: WRITER,
+      ts: T0 + 5000,
+      data: { phase: "start", startedAt: T0 + 5000 },
+    }),
+  );
+  stores.dispatch(
+    ev("chat", {
+      runId: "r2",
+      sessionKey: WRITER,
+      state: "error",
+      ts: T0 + 7000,
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "出错了" }],
+        timestamp: T0 + 5000,
+        durationMs: 2000,
+        errorMessage: "429",
+      },
+    }),
+  );
+}
+
+const cardOf = (key: string) =>
+  screen.getAllByTestId("activity-card").find((card) => card.getAttribute("data-session") === key);
+
+describe("ActivityPage — the board", () => {
+  it("the plain address is the board: one card per conversation in the column of where it stands", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    seedBoard(stores);
+    renderPage(stores);
+    expect(screen.getByTestId("activity-board").getAttribute("data-loaded")).toBe("true");
+    expect(screen.queryByTestId("activity-wall")).toBeNull();
+    // Nothing to pause on the board: no wall scroll, no timeline clock.
+    expect(screen.queryByTestId("activity-pause")).toBeNull();
+    // This file's room has the selector column: the view is a pressed row there.
+    expect(screen.getByTestId("activity-view-board").getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.getAllByTestId("activity-column").map((column) => column.getAttribute("data-column")),
+    ).toEqual(["running", "waiting", "error", "done"]);
+    const counts = Object.fromEntries(
+      screen
+        .getAllByTestId("activity-column")
+        .map((column) => [
+          column.getAttribute("data-column"),
+          within(column).getByTestId("activity-col-count").textContent,
+        ]),
+    );
+    expect(counts).toEqual({ running: "0", waiting: "0", error: "1", done: "1" });
+
+    // main replied: done, named by what it said last, with what it did last and when.
+    expect(cardOf(MAIN)?.getAttribute("data-column")).toBe("done");
+    expect(cardOf(MAIN)?.textContent).toContain("输出是 hi");
+    expect(cardOf(MAIN)?.textContent).toContain("Replied");
+    expect(cardOf(MAIN)?.textContent).toContain("main");
+    // writer's turn failed.
+    expect(cardOf(WRITER)?.getAttribute("data-column")).toBe("error");
+    // The kinds narrow the wall alone.
+    expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
+
+    fireEvent.change(screen.getByTestId("activity-filter-bot"), { target: { value: "writer" } });
+    expect(cardOf(MAIN)).toBeUndefined();
+    expect(cardOf(WRITER)).toBeTruthy();
+
+    // A card is the way into its conversation.
+    const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
+    fireEvent.click(cardOf(WRITER)!);
+    expect(navigate).toHaveBeenCalledWith("bot", { id: "writer", session: WRITER });
+    // The view switch navigates too: the spy has said its piece.
+    navigate.mockRestore();
+
+    // The view switch leads to the wall, with the bot filter kept.
+    fireEvent.click(screen.getByTestId("activity-view-wall"));
+    expect(screen.getByTestId("activity-wall")).toBeTruthy();
+    expect(screen.queryByTestId("activity-board")).toBeNull();
+    expect(screen.getAllByTestId("activity-row")).toHaveLength(1);
+    expect(address()).toBe("/activity?view=wall&bot=writer");
+  });
+
+  it("an open question moves its conversation to 「等你」", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    seedBoard(stores);
+    stores.attention.setState({
+      loaded: true,
+      items: [
+        {
+          id: "q1",
+          kind: "question",
+          status: "open",
+          createdAt: T0 + 3000,
+          updatedAt: T0 + 3000,
+          agentId: "main",
+          sessionKey: MAIN,
+          detail: {},
+        },
+      ],
+    });
+    renderPage(stores);
+    expect(cardOf(MAIN)?.getAttribute("data-column")).toBe("waiting");
+    expect(cardOf(MAIN)?.textContent).toContain("Waiting for your answer");
+  });
+
+  it("a conversation with nothing to show has no card; one used today that the page never saw has", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    stores.bots.getState().sessionSnapshot([
+      { key: "agent:writer:dashboard:new", kind: "direct", updatedAt: Date.now(), sessionId: "s3" },
+      {
+        key: WRITER,
+        kind: "direct",
+        updatedAt: Date.now() - 3_600_000,
+        sessionId: "s2",
+        totalTokens: 900,
+        lastMessagePreview: "好的",
+      },
+    ]);
+    renderPage(stores);
+    const cards = screen.getAllByTestId("activity-card");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.getAttribute("data-session")).toBe(WRITER);
+    expect(cards[0]!.getAttribute("data-column")).toBe("done");
+  });
+
+  it("the header says when the buffer holds what happened before the connection", () => {
+    const stores = seed();
+    stores.activity.backfill([
+      {
+        receivedAt: T0 - 60_000,
+        frame: ev("chat", {
+          runId: "hist:agent:main:main:0",
+          sessionKey: MAIN,
+          state: "final",
+          ts: T0 - 60_000,
+          message: { role: "assistant", content: [{ type: "text", text: "更早的回复" }] },
+        }),
+      },
+    ]);
+    renderPage(stores);
+    expect(screen.getByTestId("activity-history").textContent).toBe(
+      "Includes what happened before the connection",
+    );
+    expect(
+      screen
+        .getAllByTestId("activity-row")
+        .map((row) => row.textContent)
+        .join(" "),
+    ).toContain("更早的回复");
+  });
+});
+
+describe("ActivityPage — the history before the connection", () => {
+  it("is read once the connection is up and the sessions are in, once per page; a later visit reads nothing more", async () => {
+    const stores = seed();
+    // The page connected ten seconds ago; the session list is already in.
+    const connectedAt = Date.now() - 10_000;
+    stores.activity.markConnected(connectedAt);
+    stores.bots.getState().sessionSnapshot([
+      { key: MAIN, kind: "direct", updatedAt: connectedAt, sessionId: "s1" },
+      // Idle for a week: not read. No transcript to read: not read either.
+      { key: WRITER, kind: "direct", updatedAt: connectedAt - 7 * 86_400_000, sessionId: "s2" },
+      { key: "agent:main:dashboard:new", kind: "direct", updatedAt: connectedAt },
+    ]);
+    renderPage(stores);
+    expect(screen.queryByTestId("activity-history")).toBeNull();
+
+    const socket = sockets!.last();
+    const histories: Array<Record<string, unknown>> = [];
+    const asked = connectedAt - 120_000;
+    socket.onSend = (raw) => {
+      const frame = JSON.parse(raw) as {
+        type?: string;
+        id?: string;
+        method?: string;
+        params?: Record<string, unknown>;
+      };
+      if (frame.type !== "req") {
+        return;
+      }
+      const answer = (payload: unknown) =>
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload });
+      if (frame.method === "chat.history") {
+        histories.push(frame.params ?? {});
+        answer({
+          messages: [
+            { role: "user", content: "读一下", timestamp: asked },
+            {
+              role: "assistant",
+              content: [{ type: "text", text: "更早的回复" }],
+              stopReason: "stop",
+              timestamp: asked + 1000,
+              durationMs: 1000,
+            },
+          ],
+        });
+        return;
+      }
+      answer({});
+    };
+    // Before the hello nothing is asked (a request would be refused as not connected).
+    expect(histories).toEqual([]);
+    await handshake(socket);
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    // Only the conversation touched in the wall's day, its tail, once.
+    expect(histories).toEqual([{ sessionKey: MAIN, limit: 60, maxChars: 20_000 }]);
+    expect(
+      screen
+        .getAllByTestId("activity-row")
+        .map((row) => row.textContent)
+        .join(" "),
+    ).toContain("更早的回复");
+
+    // Leaving the tab and coming back reads nothing more.
+    cleanup();
+    renderPage(stores);
+    await act(async () => {});
+    expect(histories).toHaveLength(1);
   });
 });

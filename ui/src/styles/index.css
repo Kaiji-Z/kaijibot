@@ -4889,15 +4889,18 @@ kbd {
 }
 
 /* ── 动态 /activity (§5.8, T5.1) ───────────────────────────────────────────────
-   Two views over the event buffer on the page surface: the wall lists one row per edge, the
-   swim-lane timeline puts one bar per run on a track per bot. The header carries the connect
-   anchor, the view switch and 暂停滚动; the filters are quiet pills. */
+   Three views over the event buffer on the page surface: the board (one card per conversation
+   in the column of where it stands), the wall (one row per edge) and the swim-lane timeline (one
+   bar per run on a track per bot). The header carries the connect anchor, the view switch and
+   暂停滚动; the filters are quiet pills. The page is also the container the board's columns are
+   laid out against (how much room the shell leaves between its side columns). */
 
 .activity-page {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  container: activity / inline-size;
 }
 
 /* The wall and the timeline read as one centered column; a row should not run across the
@@ -4924,6 +4927,15 @@ kbd {
   color: var(--ink-faint);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
+}
+
+/* 「含连接前的记录」: the history the transcripts gave back is on the wall too. */
+.activity-since.is-history {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-variant-numeric: normal;
 }
 
 /* The view switch: one track, a raised thumb for the selected view. */
@@ -5337,6 +5349,203 @@ button.activity-row {
   }
 }
 
+/* The board: one column per state, its cards newest first. Two columns abreast by default; four
+   where the page is wide enough, one under another where it is not. */
+.activity-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+}
+
+@container activity (min-width: 860px) {
+  .activity-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container activity (max-width: 519px) {
+  .activity-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.activity-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--ink) 4%, transparent);
+}
+
+.activity-col__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.activity-col__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.activity-col.is-running .activity-col__dot {
+  background: var(--accent);
+  animation: activity-pulse 1.6s ease-in-out infinite;
+}
+
+.activity-col.is-waiting .activity-col__dot {
+  background: var(--warn);
+}
+
+.activity-col.is-error .activity-col__dot {
+  background: var(--danger);
+}
+
+.activity-col.is-done .activity-col__dot {
+  background: var(--ok);
+}
+
+.activity-col__name {
+  margin: 0;
+  color: var(--ink-strong);
+  font: 600 var(--text-label)/1.2 var(--font-body);
+}
+
+.activity-col__count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.activity-col__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.activity-col__empty,
+.activity-col__more {
+  margin: 0;
+  padding: 14px 8px 4px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+
+/* A card is one conversation: whose, what it did last, how long ago. A raised tile; a visit is
+   one tap. */
+.activity-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+button.activity-card {
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    box-shadow var(--dur-fast) var(--motion-quart),
+    transform var(--dur-fast) var(--motion-quart);
+}
+
+button.activity-card:hover {
+  background: var(--surface-3);
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-1px);
+}
+
+.activity-card__bot {
+  margin-top: 1px;
+}
+
+.activity-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The name takes the room and is cut; the marks keep theirs. */
+.activity-card__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.activity-card__name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-card__mark {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activity-card__mark.is-stopped {
+  background: var(--warn-subtle);
+  color: var(--warn-text);
+}
+
+.activity-card__line,
+.activity-card__meta {
+  overflow: hidden;
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-card__line {
+  color: var(--ink-muted);
+}
+
+.activity-card__meta {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 599px) {
   .activity-header,
   .activity-filters {
@@ -5346,6 +5555,11 @@ button.activity-row {
 
   .activity-wall,
   .activity-timeline {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .activity-board {
     padding-left: 12px;
     padding-right: 12px;
   }
