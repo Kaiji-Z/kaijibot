@@ -227,10 +227,14 @@ export function AppShell({ children }: AppShellProps) {
       setDrawer(true);
     }
   }, [columnar, sheeted, railOpen, tab, setSheet]);
-  // The window's name says where the user is (tab lists, history, screen readers).
+  // The window's name says where the user is (tab lists, history, screen readers). The name is
+  // built by the render and the effect follows the words: `t` is one stable function, and a
+  // saved language arrives after the first render — keyed on `t`, the window kept the English
+  // name of a Chinese page for good.
+  const windowTitle = `${t(`nav.${tab}`)} · ${t("shell.brand")}`;
   useEffect(() => {
-    document.title = `${t(`nav.${tab}`)} · ${t("shell.brand")}`;
-  }, [tab, t]);
+    document.title = windowTitle;
+  }, [windowTitle]);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
   const scrollLocked = opensAsPage(route.route, route.params);
   const shellInfo = useMemo(

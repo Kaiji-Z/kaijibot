@@ -137,6 +137,24 @@ describe("AppShell", () => {
     expect(document.title).toBe("Needs you · KaijiBot");
   });
 
+  it("the window's name follows a language switch made after the page is up", async () => {
+    // Seen live 2026-12-23: the page read 动态 and the window said 「Activity · KaijiBot」.
+    boot("wide");
+    expect(document.title).toBe("Chats · KaijiBot");
+    await act(async () => {
+      await i18n.setLocale("zh-CN");
+    });
+    expect(document.title).toBe("对话 · KaijiBot");
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "对话",
+    ]);
+    await act(async () => {
+      await i18n.setLocale("en");
+    });
+    expect(document.title).toBe("Chats · KaijiBot");
+  });
+
   it("the phone's top-bar settings button navigates to settings", () => {
     boot("phone");
     fireEvent.click(screen.getByTestId("topbar-settings"));
