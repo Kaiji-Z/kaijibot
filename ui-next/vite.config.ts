@@ -20,7 +20,8 @@ function normalizeBase(input: string): string {
   return `${trimmed}/`;
 }
 
-// The gateway serves this app from any base path, so every asset reference must be relative.
+// This app builds into dist/control-ui — the directory the Gateway serves by default. The
+// gateway serves it from any base path, so every asset reference must be relative.
 // During development the app talks to the isolated throwaway gateway (spec appendix C).
 const DEV_GATEWAY_TARGET = process.env.KAIJIBOT_CONTROL_UI_DEV_GATEWAY ?? "http://127.0.0.1:18796";
 
@@ -32,7 +33,7 @@ export default defineConfig(() => {
     base,
     publicDir: path.resolve(here, "public"),
     build: {
-      outDir: path.resolve(here, "../dist/control-ui-next"),
+      outDir: path.resolve(here, "../dist/control-ui"),
       emptyOutDir: true,
       sourcemap: true,
       chunkSizeWarningLimit: 1024,

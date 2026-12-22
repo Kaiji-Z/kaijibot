@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
-// Control UI app directories this script can drive. `ui` is the default and stays the default
-// until the new app (`ui-next`) replaces it; every existing caller passes no directory.
+// Control UI app directories this script can drive. `ui-next` builds the app the Gateway serves
+// by default (dist/control-ui); the old Lit app (`ui`) stays reachable by passing it explicitly.
 const UI_APP_DIRS = new Set(["ui", "ui-next"]);
 
 const WINDOWS_SHELL_EXTENSIONS = new Set([".cmd", ".bat", ".com"]);
@@ -16,17 +16,19 @@ const WINDOWS_UNSAFE_SHELL_ARG_PATTERN = /[\r\n"&|<>^%!]/;
 
 function usage() {
   // keep this tiny; it's invoked from npm scripts too
-  process.stderr.write("Usage: node scripts/ui.js <install|dev|build|test> [ui-next] [...args]\n");
+  process.stderr.write(
+    "Usage: node scripts/ui.js <install|dev|build|test> [ui|ui-next] [...args]\n",
+  );
 }
 
-// The app directory is optional and comes right after the action: `build ui-next`. Without it
-// everything behaves as before (ui). The action stays first in `rest`.
+// The app directory is optional and comes right after the action: `build ui`. Without it the
+// default app (ui-next) is used. The action stays first in `rest`.
 export function resolveUiAppDir(argv) {
   const [action, second, ...rest] = argv;
   if (second !== undefined && UI_APP_DIRS.has(second)) {
     return { appDir: second, rest: [action, ...rest] };
   }
-  return { appDir: "ui", rest: argv };
+  return { appDir: "ui-next", rest: argv };
 }
 
 function which(cmd) {

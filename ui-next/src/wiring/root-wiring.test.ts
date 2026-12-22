@@ -115,20 +115,21 @@ describe("ui-next lane routing", () => {
 });
 
 describe("scripts/ui.js app directory", () => {
-  it("defaults to ui and takes ui-next as the argument after the action", () => {
+  it("defaults to ui-next and takes ui as the argument after the action", () => {
     const resolved = evalScript<[string, string[]][]>(
       "scripts/ui.js",
       "(m) => [[], ['ui'], ['ui-next'], ['build', 'ui-next'], ['build', 'ui'], ['test'], ['install', 'ui-next', '--frozen-lockfile'], ['dev', '--host']].map((argv) => { const r = m.resolveUiAppDir(argv); return [r.appDir, r.rest]; })",
     );
     expect(resolved).toEqual([
-      ["ui", []],
-      ["ui", ["ui"]],
-      ["ui", ["ui-next"]],
+      ["ui-next", []],
+      // an app-directory name in the action slot is not consumed — the default app stays
+      ["ui-next", ["ui"]],
+      ["ui-next", ["ui-next"]],
       ["ui-next", ["build"]],
       ["ui", ["build"]],
-      ["ui", ["test"]],
+      ["ui-next", ["test"]],
       ["ui-next", ["install", "--frozen-lockfile"]],
-      ["ui", ["dev", "--host"]],
+      ["ui-next", ["dev", "--host"]],
     ]);
   });
 });
@@ -170,13 +171,19 @@ describe("type-aware lint coverage", () => {
 });
 
 describe("build-all steps", () => {
-  it("builds the new Control UI right after the old one", () => {
+  it("builds the Control UI (ui-next) as the single default build", () => {
     const labels = evalScript<string[]>(
       "scripts/build-all.mjs",
       "(m) => m.BUILD_ALL_STEPS.map((step) => step.label)",
     );
     expect(labels.indexOf("build-control-ui")).toBeGreaterThan(-1);
-    expect(labels.indexOf("build-control-ui-next")).toBe(labels.indexOf("build-control-ui") + 1);
-    expect(existsSync(path.join(repoRoot, "scripts/build-control-ui-next.ts"))).toBe(true);
+    expect(labels).not.toContain("build-control-ui-next");
+    expect(existsSync(path.join(repoRoot, "scripts/build-control-ui-next.ts"))).toBe(false);
+    // The default build's source is ui-next and the Gateway-served directory name is unchanged.
+    const source = readFileSync(path.join(repoRoot, "scripts/build-control-ui.ts"), "utf8");
+    expect(source).toContain('path.resolve(repoRoot, "ui-next")');
+    expect(source).toContain('"dist", "control-ui", "index.html"');
+    const viteSource = readFileSync(path.join(repoRoot, "ui-next/vite.config.ts"), "utf8");
+    expect(viteSource).toContain('"../dist/control-ui"');
   });
 });

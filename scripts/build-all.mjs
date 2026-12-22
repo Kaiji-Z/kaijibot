@@ -67,12 +67,6 @@ export const BUILD_ALL_STEPS = [
     kind: "node",
     args: ["--import", "tsx", "scripts/build-control-ui.ts"],
   },
-  // The new Control UI is built next to the old one (dist/control-ui-next) until it replaces it.
-  {
-    label: "build-control-ui-next",
-    kind: "node",
-    args: ["--import", "tsx", "scripts/build-control-ui-next.ts"],
-  },
 ];
 
 function resolveStepEnv(step, env, platform) {
