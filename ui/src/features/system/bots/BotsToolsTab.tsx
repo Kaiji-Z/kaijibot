@@ -23,12 +23,20 @@ import {
 // per-tool toggles that write alsoAllow/deny overrides. Enable All / Disable All / Reload /
 // Save sit in the header, like the old panel.
 
-const FALLBACK_PROFILES: ReadonlyArray<{ id: string; labelKey: string }> = [
-  { id: "minimal", labelKey: "bots.profileMinimal" },
-  { id: "coding", labelKey: "bots.profileCoding" },
-  { id: "messaging", labelKey: "bots.profileMessaging" },
-  { id: "full", labelKey: "bots.profileFull" },
-];
+/** A profile is named in the user's language by its id. The catalog's own labels are the
+ *  gateway's English words (`PROFILE_OPTIONS`, src/agents/tool-catalog.ts); passed to `t()` as
+ *  if they were keys they showed untranslated in the Chinese UI, and the translated names
+ *  above were dead (review 2026-12-23). */
+const PROFILE_LABEL_KEYS: Record<string, string> = {
+  minimal: "bots.profileMinimal",
+  coding: "bots.profileCoding",
+  messaging: "bots.profileMessaging",
+  full: "bots.profileFull",
+};
+
+const FALLBACK_PROFILES: ReadonlyArray<{ id: string; labelKey: string }> = Object.entries(
+  PROFILE_LABEL_KEYS,
+).map(([id, labelKey]) => ({ id, labelKey }));
 
 function overridesOf(context: AgentConfigContext | null): EntryToolOverrides {
   const tools = context?.entry?.tools;
@@ -87,7 +95,11 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
   const groups = catalog.groups ?? [];
   const tools: CatalogTool[] = groups.flatMap((group) => group.tools);
   const profiles = catalog.profiles?.length
-    ? catalog.profiles.map((profile) => ({ id: profile.id, labelKey: profile.label }))
+    ? catalog.profiles.map((profile) => ({
+        id: profile.id,
+        // A profile this build has no name for shows the catalog's own label.
+        labelKey: PROFILE_LABEL_KEYS[profile.id] ?? profile.label,
+      }))
     : FALLBACK_PROFILES.map((profile) => ({ ...profile }));
   const profile =
     overrides.profile ?? (context?.globalTools?.profile as string | undefined) ?? "full";

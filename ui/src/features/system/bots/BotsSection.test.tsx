@@ -231,4 +231,40 @@ describe("BotsSection", () => {
     const entry = raw.agents?.list?.find((candidate) => candidate.id === "main");
     expect(entry?.tools?.deny).toEqual(["browser"]);
   });
+
+  it("the preset buttons are named in the page's language", async () => {
+    // The catalog carries the gateway's English labels (Minimal, Full); passed to the translator
+    // as if they were keys, they showed as they were in the Chinese UI too (review 2026-12-23).
+    await i18n.setLocale("zh-CN");
+    await renderSection();
+    fireEvent.click(screen.getByTestId("bots-tab-tools"));
+    await rig.settle();
+    expect(screen.getByTestId("bots-tools-preset-minimal").textContent).toBe("最小");
+    expect(screen.getByTestId("bots-tools-preset-full").textContent).toBe("完整");
+  });
+
+  it("Enable all, then a tool switched off and on again, saves no allow beside alsoAllow", async () => {
+    await renderSection();
+    fireEvent.click(screen.getByTestId("bots-tab-tools"));
+    await rig.settle();
+    // Under the minimal profile the browser tool is not in the base set, so switching it back on
+    // reaches for alsoAllow — beside the 「allow everything」 list Enable all left behind. The
+    // gateway's validator refuses the two together, and the save came back as an error.
+    fireEvent.click(screen.getByTestId("bots-tools-preset-minimal"));
+    fireEvent.click(screen.getByTestId("bots-tools-enable-all"));
+    fireEvent.click(screen.getByTestId("bots-tool-toggle-browser"));
+    fireEvent.click(screen.getByTestId("bots-tool-toggle-browser"));
+    fireEvent.click(screen.getByTestId("bots-tools-save"));
+    await waitAnswered(() => {
+      expect(rig.sentMethods()).toContain("config.patch");
+    });
+    const raw = JSON.parse(String(rig.frames("config.patch").at(-1)?.params?.raw)) as {
+      agents?: {
+        list?: Array<{ id?: string; tools?: { allow?: string[]; alsoAllow?: string[] | null } }>;
+      };
+    };
+    const entry = raw.agents?.list?.find((candidate) => candidate.id === "main");
+    expect(entry?.tools?.allow).toEqual(["*"]);
+    expect(entry?.tools?.alsoAllow ?? []).toEqual([]);
+  });
 });

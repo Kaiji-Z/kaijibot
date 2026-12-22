@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Sheet } from "../../../components/Sheet.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -75,18 +75,49 @@ export function BotsSection() {
     });
   };
 
+  /** Only the context of the bot still selected may land: a slow answer for the previous bot
+   *  used to become this one's overview — and the base the edit confirm compares a workspace
+   *  change against, so a real change could go unsent (review 2026-12-23). */
+  const contextTokenRef = useRef(0);
+  const contextForRef = useRef<string | null>(null);
+
   const reloadContext = (agentId: string | null) => {
+    const token = ++contextTokenRef.current;
     if (!agentId) {
+      contextForRef.current = null;
       setContext(null);
       setIdentity(null);
       return;
     }
+    if (contextForRef.current !== agentId) {
+      // Another bot: the previous one's model and skills must not stand under this one's name
+      // while the answer is on its way.
+      contextForRef.current = agentId;
+      setContext(null);
+      setIdentity(null);
+    }
     fetchAgentConfigContext(request, agentId)
-      .then(setContext)
-      .catch((cause: unknown) => setLoadError(String(cause).slice(0, 200)));
+      .then((next) => {
+        if (contextTokenRef.current === token) {
+          setContext(next);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (contextTokenRef.current === token) {
+          setLoadError(String(cause).slice(0, 200));
+        }
+      });
     fetchAgentIdentity(request, agentId)
-      .then(setIdentity)
-      .catch(() => setIdentity(null));
+      .then((next) => {
+        if (contextTokenRef.current === token) {
+          setIdentity(next);
+        }
+      })
+      .catch(() => {
+        if (contextTokenRef.current === token) {
+          setIdentity(null);
+        }
+      });
   };
 
   useEffect(() => {
@@ -314,7 +345,12 @@ export function BotsSection() {
             />
           ) : null}
           {tab === "files" ? <BotsFilesTab agentId={selectedAgent.id} /> : null}
-          {tab === "tools" ? <BotsToolsTab agentId={selectedAgent.id} /> : null}
+          {tab === "tools" ? (
+            // Keyed by bot: the tab keeps its override lists in state, and the instance used to
+            // be reused across bots — a slow answer for the previous bot became this one's lists,
+            // and a save then wrote them onto the wrong bot (review 2026-12-23).
+            <BotsToolsTab key={selectedAgent.id} agentId={selectedAgent.id} />
+          ) : null}
         </div>
       ) : null}
 
