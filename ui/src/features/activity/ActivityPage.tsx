@@ -44,6 +44,9 @@ function hhmmss(ms: number): string {
   return `${h}:${m}:${s}`;
 }
 
+/** Waits before the history read is tried again after every conversation refused it. */
+const BACKFILL_RETRY_MS: ReadonlyArray<number> = [3_000, 10_000, 30_000];
+
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** One wall event's cells: time, the bot's tile, the verb, what it touched, how long, how it went. */
@@ -92,22 +95,52 @@ export function ActivityPage() {
   // conversations to read). The read is cut at the page's first hello.
   const sessionsLoaded = stores.bots((state) => state.sessionsLoaded);
   const reading = useRef(false);
+  /** How many times a read that got nothing (every conversation refused) has been tried again. */
+  const [backfillTry, setBackfillTry] = useState(0);
   useEffect(() => {
+    if (connection.status !== "connected") {
+      // A new connection starts the count over.
+      if (backfillTry !== 0) {
+        setBackfillTry(0);
+      }
+      return;
+    }
     if (
-      connection.status !== "connected" ||
       !sessionsLoaded ||
       reading.current ||
-      stores.activity.backfilled()
+      stores.activity.backfilled() ||
+      backfillTry > BACKFILL_RETRY_MS.length
     ) {
       return;
     }
     reading.current = true;
-    void backfillActivity(stores, connection.request, stores.activity.firstConnectAt()).finally(
-      () => {
+    let timer: number | undefined;
+    let left = false;
+    void backfillActivity(stores, connection.request, stores.activity.firstConnectAt())
+      // The flag comes back first: a retry that fires at once must find the read closed.
+      .finally(() => {
         reading.current = false;
-      },
-    );
-  }, [connection.status, connection.request, sessionsLoaded, stores]);
+      })
+      .then((result) => {
+        if (left) {
+          return;
+        }
+        // Every conversation refused is not 「nothing happened before the connection」: asked
+        // again, later, a few times. Nothing else re-runs this effect while the connection
+        // stays up, so one burst of refusals right after the hello meant the history chip never
+        // appeared (review 2026-12-23).
+        const refusedAll = result.sessions > 0 && result.failed === result.sessions;
+        const wait = BACKFILL_RETRY_MS[backfillTry];
+        if (refusedAll && wait !== undefined) {
+          timer = window.setTimeout(() => setBackfillTry((value) => value + 1), wait);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      left = true;
+      window.clearTimeout(timer);
+    };
+  }, [connection.status, connection.request, sessionsLoaded, stores, backfillTry]);
 
   // The timeline clock ticks once a second while live; pausing freezes it at that moment —
   // running bars stop stretching and screenshots stay stable.

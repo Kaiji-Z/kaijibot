@@ -29,6 +29,8 @@ export type PullResult = {
 
 const EMPTY_ATTENTION: AttentionState = { items: [], loaded: false };
 const EMPTY_COORDINATION: CoordinationState = { rooms: [], loaded: false };
+/** How long after a hello whose pull was partly refused the refused queries are asked again. */
+export const FAILED_PULL_RETRY_MS = 1_500;
 
 function itemsFromListPayload(payload: unknown): AttentionItem[] {
   const items = asObject(payload)?.items;
@@ -46,11 +48,18 @@ export type InitialSyncDeps = {
   coordinationCapable: boolean;
 };
 
-export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult> {
+export async function runInitialSync(
+  deps: InitialSyncDeps,
+  /** Run only these queries (the ones an earlier pull recorded as failed). */
+  only?: ReadonlySet<string>,
+): Promise<PullResult> {
   const { request, stores } = deps;
   const pulled: string[] = [];
   const failed: { method: string; error: string }[] = [];
   const step = async (method: string, run: () => Promise<void>) => {
+    if (only && !only.has(method)) {
+      return;
+    }
     try {
       await run();
       pulled.push(method);
@@ -79,7 +88,7 @@ export async function runInitialSync(deps: InitialSyncDeps): Promise<PullResult>
         applyAttentionList(EMPTY_ATTENTION, itemsFromListPayload(payload)),
       );
     });
-  } else {
+  } else if (!only) {
     // No attention method on this gateway: the pull is DONE (an empty list that is final),
     // so the inbox shows its empty state instead of an eternal loading (review finding).
     stores.attention.setState(() => ({ items: [], loaded: true }));
@@ -141,6 +150,21 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
         "[KaijiBot] initial pull incomplete:",
         result.failed.map((entry) => entry.method).join(", "),
       );
+      // The refused queries are asked again, once, a moment later — off the hello's own path,
+      // which ends here. Nothing else re-pulls while the connection stays up, so one refusal at
+      // boot left the inbox on 「loading」 for good (review 2026-12-23).
+      const again = new Set(result.failed.map((entry) => entry.method));
+      setTimeout(() => {
+        void runInitialSync(
+          {
+            request,
+            stores: deps.stores,
+            attentionCapable: methods.includes("attention.list"),
+            coordinationCapable: methods.includes("coordination.get"),
+          },
+          again,
+        ).catch(() => undefined);
+      }, FAILED_PULL_RETRY_MS);
     }
     const redirect = resolveSessionRedirect(deps.hash());
     if (redirect) {

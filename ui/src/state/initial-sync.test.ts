@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyDeepLink, parseDeepLink, resolveSessionRedirect } from "../domain/deep-link.ts";
 import type { GatewayHelloOk } from "../gateway/gateway.ts";
-import { createOnHello, runInitialSync, type InitialSyncDeps } from "./initial-sync.ts";
+import type { GatewayRequest } from "../rpc/agents.ts";
+import {
+  createOnHello,
+  FAILED_PULL_RETRY_MS,
+  runInitialSync,
+  type InitialSyncDeps,
+} from "./initial-sync.ts";
 import { createAppStores, type AppStores } from "./stores.ts";
 
 // The hello pull of spec 9.7, in order, capability-gated, never failing as a whole; and the
@@ -107,6 +113,20 @@ describe("runInitialSync", () => {
       { method: "sessions.list", error: expect.stringContaining("boom") },
     ]);
   });
+
+  it("runs only the named queries when asked (the retry of a refused one)", async () => {
+    const stores = freshStores();
+    const { request, calls } = fakeRequest({
+      "sessions.list": { sessions: [{ key: "agent:main:main", kind: "direct", updatedAt: 1 }] },
+    });
+    const result = await runInitialSync(
+      { request, stores, attentionCapable: true, coordinationCapable: true },
+      new Set(["sessions.list"]),
+    );
+    expect(calls.map((call) => call.method)).toEqual(["sessions.list"]);
+    expect(result).toEqual({ pulled: ["sessions.list"], failed: [] });
+    expect(stores.bots.getState().rows["agent:main:main"]?.key).toBe("agent:main:main");
+  });
 });
 
 describe("createOnHello", () => {
@@ -147,6 +167,70 @@ describe("createOnHello", () => {
         options: { replace: true },
       },
     ]);
+  });
+
+  it("asks a refused query again a moment later — only that query, and not after a clean pull", async () => {
+    // One refusal at boot left the inbox on 「loading」 for good: nothing re-pulled while the
+    // connection stayed up (review 2026-12-23).
+    vi.useFakeTimers();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stores = freshStores();
+      const calls: string[] = [];
+      let refusedOnce = false;
+      const request = vi.fn(async (method: string): Promise<unknown> => {
+        calls.push(method);
+        if (method === "agents.list") {
+          return { defaultId: "main", agents: [{ id: "main" }] };
+        }
+        if (method === "sessions.list") {
+          return { sessions: [] };
+        }
+        if (method === "attention.list" && !refusedOnce) {
+          refusedOnce = true;
+          throw new Error("not ready");
+        }
+        return {};
+      });
+      const onHello = createOnHello({
+        stores,
+        navigate: () => {},
+        hash: () => "",
+        request: request as GatewayRequest,
+      });
+      const hello: GatewayHelloOk = {
+        ...HELLO,
+        features: { methods: [...(HELLO.features?.methods ?? []), "attention.list"], events: [] },
+      };
+
+      await onHello(hello);
+      expect(calls).toEqual([
+        "agents.list",
+        "sessions.list",
+        "sessions.subscribe",
+        "attention.list",
+      ]);
+      expect(stores.attention.getState().loaded).toBe(false);
+      expect(warned).toHaveBeenCalledWith("[KaijiBot] initial pull incomplete:", "attention.list");
+
+      await vi.advanceTimersByTimeAsync(FAILED_PULL_RETRY_MS);
+      expect(calls.slice(4)).toEqual(["attention.list"]);
+      expect(stores.attention.getState().loaded).toBe(true);
+
+      // A pull with nothing refused asks nothing more.
+      const before = calls.length;
+      await onHello(hello);
+      await vi.advanceTimersByTimeAsync(FAILED_PULL_RETRY_MS * 2);
+      expect(calls.slice(before)).toEqual([
+        "agents.list",
+        "sessions.list",
+        "sessions.subscribe",
+        "attention.list",
+      ]);
+    } finally {
+      warned.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 

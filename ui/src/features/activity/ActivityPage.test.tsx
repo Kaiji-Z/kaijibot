@@ -598,4 +598,142 @@ describe("ActivityPage — the history before the connection", () => {
     await act(async () => {});
     expect(histories).toHaveLength(1);
   });
+
+  /** Answers every chat.history with a refusal, and remembers the asks. */
+  function refuseHistory(
+    socket: ReturnType<InstalledFakeWebSocket["last"]>,
+    refuseUntil: number,
+  ): Array<Record<string, unknown>> {
+    const histories: Array<Record<string, unknown>> = [];
+    const connectedAt = Date.now() - 10_000;
+    socket.onSend = (raw) => {
+      const frame = JSON.parse(raw) as {
+        type?: string;
+        id?: string;
+        method?: string;
+        params?: Record<string, unknown>;
+      };
+      if (frame.type !== "req" || frame.method !== "chat.history") {
+        return;
+      }
+      histories.push(frame.params ?? {});
+      if (histories.length <= refuseUntil) {
+        socket.receive({
+          type: "res",
+          id: frame.id ?? "",
+          ok: false,
+          error: { code: "UNAVAILABLE", message: "not ready" },
+        });
+        return;
+      }
+      socket.receive({
+        type: "res",
+        id: frame.id ?? "",
+        ok: true,
+        payload: {
+          messages: [
+            { role: "user", content: "读一下", timestamp: connectedAt - 120_000 },
+            {
+              role: "assistant",
+              content: [{ type: "text", text: "更早的回复" }],
+              stopReason: "stop",
+              timestamp: connectedAt - 119_000,
+              durationMs: 1000,
+            },
+          ],
+        },
+      });
+    };
+    return histories;
+  }
+
+  /** The page's retry waits are seconds long: those timers are held instead of run (their
+   *  lengths kept) and the test fires each one inside an act, so the read it starts settles
+   *  there; every other timer (the clock's tick, the connection's) stays real. */
+  const RETRY_WAITS: ReadonlySet<number> = new Set([3_000, 10_000, 30_000]);
+  function holdRetryWaits(): Array<{ ms: number; fire: () => void }> {
+    const held: Array<{ ms: number; fire: () => void }> = [];
+    const realSetTimeout = window.setTimeout;
+    vi.spyOn(window, "setTimeout").mockImplementation(((handler: () => void, ms?: number) => {
+      if (ms !== undefined && RETRY_WAITS.has(ms)) {
+        held.push({ ms, fire: handler });
+        return 0;
+      }
+      return realSetTimeout(handler, ms);
+    }) as typeof window.setTimeout);
+    return held;
+  }
+
+  it("a read that every conversation refused is asked again, later, until one comes back", async () => {
+    // Nothing else re-ran the read while the connection stayed up, so one burst of refusals
+    // right after the hello meant the history chip never appeared (review 2026-12-23).
+    const stores = seed();
+    const connectedAt = Date.now() - 10_000;
+    stores.activity.markConnected(connectedAt);
+    stores.bots
+      .getState()
+      .sessionSnapshot([{ key: MAIN, kind: "direct", updatedAt: connectedAt, sessionId: "s1" }]);
+    renderPage(stores);
+    // Refused twice, answered the third time.
+    const histories = refuseHistory(sockets!.last(), 2);
+    const held = holdRetryWaits();
+    await handshake(sockets!.last());
+
+    // The first read is refused: no history chip yet, and a wait before asking again.
+    await waitFor(() => {
+      expect(histories).toHaveLength(1);
+      expect(held).toHaveLength(1);
+    });
+    expect(screen.queryByTestId("activity-history")).toBeNull();
+    await act(async () => {
+      held[0]!.fire();
+    });
+    await waitFor(() => {
+      expect(histories).toHaveLength(2);
+      expect(held).toHaveLength(2);
+    });
+    await act(async () => {
+      held[1]!.fire();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    expect(held.map((entry) => entry.ms)).toEqual([3_000, 10_000]);
+    expect(histories).toHaveLength(3);
+    // Answered once: nothing more is asked.
+    await act(async () => {});
+    expect(histories).toHaveLength(3);
+    expect(held).toHaveLength(2);
+  });
+
+  it("a read refused every time is asked a few times, then no more", async () => {
+    const stores = seed();
+    const connectedAt = Date.now() - 10_000;
+    stores.activity.markConnected(connectedAt);
+    stores.bots
+      .getState()
+      .sessionSnapshot([{ key: MAIN, kind: "direct", updatedAt: connectedAt, sessionId: "s1" }]);
+    renderPage(stores);
+    const histories = refuseHistory(sockets!.last(), Number.MAX_SAFE_INTEGER);
+    const held = holdRetryWaits();
+    await handshake(sockets!.last());
+    await waitFor(() => {
+      expect(histories).toHaveLength(1);
+      expect(held).toHaveLength(1);
+    });
+    for (const index of [0, 1, 2]) {
+      await act(async () => {
+        held[index]!.fire();
+      });
+      await waitFor(() => {
+        expect(histories).toHaveLength(index + 2);
+      });
+    }
+    // Three retries after the first read, their waits growing, and then it is left alone.
+    expect(held.map((entry) => entry.ms)).toEqual([3_000, 10_000, 30_000]);
+    await act(async () => {});
+    expect(histories).toHaveLength(4);
+    expect(held).toHaveLength(3);
+    expect(screen.queryByTestId("activity-history")).toBeNull();
+  });
 });

@@ -70,17 +70,33 @@ export function InboxPage() {
   }, [target, connection]);
 
   // Scroll the target card into view once it is on the page; unfold the done group for it.
+  const scrolledForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!targetId || !attentionLoaded) {
+    if (!targetId) {
+      // Picked again later, it is looked for again.
+      scrolledForRef.current = null;
+      return;
+    }
+    if (!attentionLoaded) {
       return;
     }
     if (targetIsDone) {
       setDoneOpen(true);
     }
-    // The card may arrive with a later attention pull; retry on the next render pass.
+    // The card may arrive with a later attention pull, so the scroll waits until it exists —
+    // and runs ONCE per target. This effect re-runs on every attention change, and each new
+    // event (an approval elsewhere, an ack from another tab) used to pull the reader back to
+    // the card (review 2026-12-23).
+    if (scrolledForRef.current === targetId) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       const element = document.getElementById(`attention-${targetId}`);
-      element?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!element) {
+        return;
+      }
+      scrolledForRef.current = targetId;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 150);
     return () => window.clearTimeout(timer);
   }, [targetId, targetIsDone, attentionLoaded, items, setDoneOpen]);

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import { appRouter } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
@@ -204,5 +205,50 @@ describe("InboxPage", () => {
     });
     fireEvent.click(screen.getByTestId("inbox-done-toggle"));
     expect(screen.getByTestId("inbox-done-list").children.length).toBe(1);
+  });
+
+  it("a deep-linked card is scrolled to once; later attention events leave the reader where they are", async () => {
+    // The scroll effect ran again on every attention change, so each new event (an approval
+    // elsewhere, an ack from another tab) pulled the reader back to the card (review 2026-12-23).
+    seed([item("approval.exec:ap1", "approval.exec"), item("approval.exec:ap2", "approval.exec")]);
+    await boot();
+    act(() => {
+      appRouter.navigate("inbox", { item: "approval.exec:ap2" });
+    });
+    const card = document.getElementById("attention-approval.exec:ap2");
+    expect(card).not.toBeNull();
+    // jsdom has no scrolling: the card itself is asked, and the test counts the asks.
+    const scroll = vi.fn();
+    (card as HTMLElement).scrollIntoView = scroll;
+    await waitFor(() => {
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
+    expect(scroll.mock.calls[0]?.[0]).toEqual({ block: "center", behavior: "smooth" });
+
+    const event: GatewayFrame = {
+      type: "event",
+      event: "attention.changed",
+      payload: { reason: "added", item: item("run.error:r9", "run.error") },
+    };
+    act(() => {
+      stores.dispatch(event);
+    });
+    // Well past the 150 ms the scroll waits for the card.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 260));
+    });
+    expect(screen.getByTestId("inbox-open").children.length).toBe(3);
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    // Picked again later (another notification tapped), it is looked for again.
+    act(() => {
+      appRouter.navigate("inbox", {});
+    });
+    act(() => {
+      appRouter.navigate("inbox", { item: "approval.exec:ap2" });
+    });
+    await waitFor(() => {
+      expect(scroll).toHaveBeenCalledTimes(2);
+    });
   });
 });
