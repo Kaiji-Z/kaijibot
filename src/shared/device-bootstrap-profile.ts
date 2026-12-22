@@ -26,7 +26,7 @@ export const PAIRING_SETUP_BOOTSTRAP_PROFILE: DeviceBootstrapProfile = {
 
 /**
  * Operator scopes the Android Launcher connects with — exactly the Control UI set
- * (CONTROL_UI_OPERATOR_SCOPES in ui/src/ui/gateway.ts). Only `kaijibot qr --full-scopes`
+ * (CONTROL_UI_OPERATOR_SCOPES in ui/src/gateway/gateway.ts). Only `kaijibot qr --full-scopes`
  * issues a bootstrap token with this profile, so the launcher can be approved for
  * operator.admin + operator.pairing; the in-app Control UI refuses to connect with less.
  * The silent node handoff stays bounded either way (see boundBootstrapProfileForHandoff).

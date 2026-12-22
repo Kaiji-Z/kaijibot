@@ -64,11 +64,8 @@ const DEFAULT_PROVIDER = "openai";
 const DEFAULT_PI_PACKAGE_VERSION = "0.58.3";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-// Which Control UI app the command works on: `ui` (the default, unchanged) or `ui-next` (the
-// new app while it coexists with the old one). `--app` sets it before anything reads a path.
-const CONTROL_UI_APP_DIRS = ["ui", "ui-next"] as const;
-type ControlUiAppDir = (typeof CONTROL_UI_APP_DIRS)[number];
-let appDir: ControlUiAppDir = "ui";
+// The Control UI app directory the command works on.
+const appDir = "ui";
 const SOURCE_LOCALE = "en";
 const MAX_BATCH_ITEMS = 20;
 const DEFAULT_BATCH_CHAR_BUDGET = 2_000;
@@ -117,19 +114,11 @@ function usage(): never {
   console.error(
     [
       "Usage:",
-      "  node --import tsx scripts/control-ui-i18n.ts check [--app ui|ui-next]",
-      "  node --import tsx scripts/control-ui-i18n.ts sync [--write] [--locale <code>] [--force] [--app ui|ui-next]",
+      "  node --import tsx scripts/control-ui-i18n.ts check",
+      "  node --import tsx scripts/control-ui-i18n.ts sync [--write] [--locale <code>] [--force]",
     ].join("\n"),
   );
   process.exit(2);
-}
-
-function resolveAppDir(value: string | undefined): ControlUiAppDir {
-  const normalized = value?.trim();
-  if (normalized === "ui" || normalized === "ui-next") {
-    return normalized;
-  }
-  usage();
 }
 
 function localesDir(): string {
@@ -157,10 +146,6 @@ function parseArgs(argv: string[]) {
   for (let index = 0; index < rest.length; index += 1) {
     const part = rest[index];
     switch (part) {
-      case "--app":
-        appDir = resolveAppDir(rest[index + 1]);
-        index += 1;
-        break;
       case "--locale":
         localeFilter = rest[index + 1] ?? null;
         index += 1;

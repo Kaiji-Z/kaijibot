@@ -763,40 +763,6 @@ importers:
 
   ui:
     dependencies:
-      '@create-markdown/preview':
-        specifier: ^2.0.0
-        version: 2.0.0(shiki@3.23.0)
-      '@noble/ed25519':
-        specifier: 3.0.1
-        version: 3.0.1
-      dompurify:
-        specifier: ^3.5.0
-        version: 3.5.1
-      lit:
-        specifier: ^3.3.2
-        version: 3.3.2
-      marked:
-        specifier: ^17.0.5
-        version: 17.0.5
-    devDependencies:
-      '@vitest/browser-playwright':
-        specifier: 4.1.12
-        version: 4.1.12(playwright@1.59.1)(vite@8.3.8(@types/node@25.5.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))(vitest@4.1.12)
-      jsdom:
-        specifier: ^29.0.1
-        version: 29.0.1(@noble/hashes@2.0.1)
-      playwright:
-        specifier: ^1.59.1
-        version: 1.59.1
-      vite:
-        specifier: 8.3.8
-        version: 8.3.8(@types/node@25.5.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0)
-      vitest:
-        specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@25.5.2)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.9(@vitest/browser@4.1.12)(vitest@4.1.12))(jsdom@29.0.1(@noble/hashes@2.0.1))(vite@8.3.8(@types/node@25.5.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
-
-  ui-next:
-    dependencies:
       '@noble/ed25519':
         specifier: 3.0.1
         version: 3.0.1

@@ -1,5 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,45 +20,35 @@ function normalizeBase(input: string): string {
   return `${trimmed}/`;
 }
 
+// This app builds into dist/control-ui — the directory the Gateway serves by default. The
+// gateway serves it from any base path, so every asset reference must be relative.
+// During development the app talks to the isolated throwaway gateway (spec appendix C).
+const DEV_GATEWAY_TARGET = process.env.KAIJIBOT_CONTROL_UI_DEV_GATEWAY ?? "http://127.0.0.1:18796";
+
 export default defineConfig(() => {
   const envBase = process.env.KAIJIBOT_CONTROL_UI_BASE_PATH?.trim();
   const base = envBase ? normalizeBase(envBase) : "./";
+  const proxyRule = { target: DEV_GATEWAY_TARGET, changeOrigin: false };
   return {
     base,
     publicDir: path.resolve(here, "public"),
-    optimizeDeps: {
-      include: ["lit/directives/repeat.js"],
-    },
     build: {
       outDir: path.resolve(here, "../dist/control-ui"),
       emptyOutDir: true,
       sourcemap: true,
       chunkSizeWarningLimit: 1024,
-      rollupOptions: {
-        external: ["node:fs", "node:path", "node:os", "node:crypto"],
-      },
     },
     server: {
       host: true,
-      port: 5173,
+      port: 5174,
       strictPort: true,
-    },
-    plugins: [
-      {
-        name: "control-ui-dev-stubs",
-        configureServer(server) {
-          server.middlewares.use("/__kaijibot/control-ui-config.json", (_req, res) => {
-            res.setHeader("Content-Type", "application/json");
-            res.end(
-              JSON.stringify({
-                basePath: "/",
-                assistantName: "",
-                assistantAvatar: "",
-              }),
-            );
-          });
-        },
+      proxy: {
+        "/api": proxyRule,
+        "/avatar": proxyRule,
+        "/__kaijibot": proxyRule,
+        "/ws": { ...proxyRule, ws: true },
       },
-    ],
+    },
+    plugins: [react(), tailwindcss()],
   };
 });

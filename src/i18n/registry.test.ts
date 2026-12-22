@@ -60,11 +60,12 @@ describe("ui i18n locale registry", () => {
     const ptBR = await loadLazyLocaleTranslation("pt-BR");
     const zhCN = await loadLazyLocaleTranslation("zh-CN");
 
-    expect(getNestedTranslation(de, "common", "health")).toBe("Status");
-    expect(getNestedTranslation(es, "common", "health")).toBe("Estado");
-    expect(getNestedTranslation(es, "languages", "de")).toBe("Deutsch (Alemán)");
-    expect(getNestedTranslation(ptBR, "languages", "es")).toBe("Español (Espanhol)");
-    expect(getNestedTranslation(zhCN, "common", "health")).toBe("\u5065\u5eb7\u72b6\u51b5");
+    expect(getNestedTranslation(de, "nav", "home")).toBe("Chats");
+    expect(getNestedTranslation(es, "nav", "home")).toBe("Chats");
+    expect(getNestedTranslation(ptBR, "nav", "home")).toBe("Conversas");
+    expect(getNestedTranslation(ptBR, "languages", "es")).toBe("Español (Spanish)");
+    expect(getNestedTranslation(zhCN, "nav", "home")).toBe("\u5bf9\u8bdd");
+    expect(getNestedTranslation(zhCN, "nav", "inbox")).toBe("\u9700\u8981\u4f60");
     expect(await loadLazyLocaleTranslation("en")).toBeNull();
   });
 });

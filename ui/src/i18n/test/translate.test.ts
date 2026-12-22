@@ -1,6 +1,8 @@
+// @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createStorageMock } from "../../test-helpers/storage.ts";
-import * as translate from "../lib/translate.ts";
+import { installFakeStorage, type InstalledStorage } from "../../test-fixtures/fake-storage.ts";
+import { i18n, resolveNavigatorLocale, t, useI18n } from "../index.ts";
 import { de } from "../locales/de.ts";
 import { en } from "../locales/en.ts";
 import { es } from "../locales/es.ts";
@@ -15,124 +17,127 @@ import { uk } from "../locales/uk.ts";
 import { zh_CN } from "../locales/zh-CN.ts";
 import { zh_TW } from "../locales/zh-TW.ts";
 
-describe("i18n", () => {
-  function flatten(value: Record<string, string | Record<string, unknown>>, prefix = ""): string[] {
-    return Object.entries(value).flatMap(([key, nested]) => {
-      const fullKey = prefix ? `${prefix}.${key}` : key;
-      if (typeof nested === "string") {
-        return [fullKey];
-      }
-      return flatten(nested as Record<string, string | Record<string, unknown>>, fullKey);
-    });
-  }
+// The consistency check of spec 9.8, done the way ui/src/i18n/test/translate.test.ts does it:
+// every locale, flattened, has exactly the keys of `en`.
 
-  beforeEach(async () => {
-    vi.stubGlobal("localStorage", createStorageMock());
-    vi.stubGlobal("navigator", { language: "en-US" } as Navigator);
-    localStorage.clear();
-    await translate.i18n.setLocale("en");
-  });
+type Nested = { [key: string]: string | Nested };
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("should return the key if translation is missing", () => {
-    expect(translate.t("non.existent.key")).toBe("non.existent.key");
-  });
-
-  it("should return the correct English translation", () => {
-    expect(translate.t("common.health")).toBe("Health");
-  });
-
-  it("should replace parameters correctly", () => {
-    expect(translate.t("overview.stats.cronNext", { time: "10:00" })).toBe("Next wake 10:00");
-  });
-
-  it("should fallback to English if key is missing in another locale", async () => {
-    // We haven't registered other locales in the test environment yet,
-    // but the logic should fallback to 'en' map which is always there.
-    await translate.i18n.setLocale("zh-CN");
-    // Since we don't mock the import, it might fail to load zh-CN,
-    // but let's assume it falls back to English for now.
-    expect(translate.t("common.health")).toBeDefined();
-  });
-
-  it("loads translations even when setting the same locale again", async () => {
-    const internal = translate.i18n as unknown as {
-      locale: string;
-      translations: Record<string, unknown>;
-    };
-    internal.locale = "zh-CN";
-    delete internal.translations["zh-CN"];
-
-    await translate.i18n.setLocale("zh-CN");
-    expect(translate.t("common.health")).toBe("健康状况");
-  });
-
-  it("loads saved non-English locale on startup", async () => {
-    vi.resetModules();
-    vi.stubGlobal("localStorage", createStorageMock());
-    vi.stubGlobal("navigator", { language: "en-US" } as Navigator);
-    localStorage.setItem("kaijibot.i18n.locale", "zh-CN");
-    const fresh = await import("../lib/translate.ts");
-    await vi.waitFor(() => {
-      expect(fresh.i18n.getLocale()).toBe("zh-CN");
-    });
-    expect(fresh.i18n.getLocale()).toBe("zh-CN");
-    expect(fresh.t("common.health")).toBe("健康状况");
-  });
-
-  it("skips node localStorage accessors that warn without a storage file", async () => {
-    vi.resetModules();
-    vi.unstubAllGlobals();
-    vi.stubGlobal("navigator", { language: "en-US" } as Navigator);
-    const warningSpy = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
-
-    const fresh = await import("../lib/translate.ts");
-
-    expect(fresh.i18n.getLocale()).toBe("en");
-    expect(warningSpy).not.toHaveBeenCalledWith(
-      "`--localstorage-file` was provided without a valid path",
-      expect.anything(),
-      expect.anything(),
-    );
-  });
-
-  it("keeps the version label available in shipped locales", () => {
-    expect((de.common as { version?: string }).version).toBeTruthy();
-    expect((es.common as { version?: string }).version).toBeTruthy();
-    expect((fr.common as { version?: string }).version).toBeTruthy();
-    expect((id.common as { version?: string }).version).toBeTruthy();
-    expect((ja_JP.common as { version?: string }).version).toBeTruthy();
-    expect((ko.common as { version?: string }).version).toBeTruthy();
-    expect((pl.common as { version?: string }).version).toBeTruthy();
-    expect((pt_BR.common as { version?: string }).version).toBeTruthy();
-    expect((tr.common as { version?: string }).version).toBeTruthy();
-    expect((uk.common as { version?: string }).version).toBeTruthy();
-    expect((zh_CN.common as { version?: string }).version).toBeTruthy();
-    expect((zh_TW.common as { version?: string }).version).toBeTruthy();
-  });
-
-  it("keeps shipped locales structurally aligned with English", () => {
-    const englishKeys = flatten(en);
-    for (const [locale, value] of Object.entries({
-      de,
-      es,
-      fr,
-      id,
-      ja_JP,
-      ko,
-      pl,
-      pt_BR,
-      tr,
-      uk,
-      zh_CN,
-      zh_TW,
-    })) {
-      expect(flatten(value as Record<string, string | Record<string, unknown>>), locale).toEqual(
-        englishKeys,
-      );
+function flatten(value: Nested, prefix = ""): string[] {
+  return Object.entries(value).flatMap(([key, nested]) => {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+    if (typeof nested === "string") {
+      return [fullKey];
     }
+    return flatten(nested, fullKey);
+  });
+}
+
+const OTHER_LOCALES: Record<string, Nested> = {
+  de,
+  es,
+  fr,
+  id,
+  ja_JP,
+  ko,
+  pl,
+  pt_BR,
+  tr,
+  uk,
+  zh_CN,
+  zh_TW,
+};
+
+let local: InstalledStorage;
+
+beforeEach(async () => {
+  local = installFakeStorage("localStorage");
+  await i18n.setLocale("en");
+});
+
+afterEach(() => {
+  local.restore();
+});
+
+describe("i18n", () => {
+  it("returns the key when a translation is missing", () => {
+    expect(t("non.existent.key")).toBe("non.existent.key");
+  });
+
+  it("translates and fills in parameters", () => {
+    // The first tab is 对话 / Chats since the 2026-12-21 redesign (spec §14.3); it used to be
+    // 首页 / Home.
+    expect(t("nav.home")).toBe("Chats");
+    expect(t("connection.retryIn", { seconds: "4" })).toBe("4s");
+    expect(t("connection.retryIn", {})).toBe("{seconds}s");
+  });
+
+  it("uses the Chinese words for zh-CN and falls back to English for a missing key", async () => {
+    await i18n.setLocale("zh-CN");
+    expect(t("nav.inbox")).toBe("需要你");
+    expect(t("connection.lost")).toBe("连接中断");
+    expect(t("connection.restarting")).toBe("网关正在重启");
+    expect(t("non.existent.key")).toBe("non.existent.key");
+  });
+
+  it("keeps every locale on exactly the keys of English", () => {
+    const englishKeys = flatten(en);
+    expect(englishKeys.length).toBeGreaterThan(20);
+    for (const [locale, value] of Object.entries(OTHER_LOCALES)) {
+      expect(flatten(value), locale).toEqual(englishKeys);
+    }
+  });
+
+  it("names every supported language in every locale", () => {
+    const languageKeys = Object.keys(en.languages as Nested).toSorted();
+    expect(languageKeys).toEqual([
+      "de",
+      "en",
+      "es",
+      "fr",
+      "id",
+      "jaJP",
+      "ko",
+      "pl",
+      "ptBR",
+      "tr",
+      "uk",
+      "zhCN",
+      "zhTW",
+    ]);
+    for (const [locale, value] of Object.entries(OTHER_LOCALES)) {
+      expect(Object.keys(value.languages as Nested).toSorted(), locale).toEqual(languageKeys);
+    }
+  });
+
+  it("remembers the locale under the old key", async () => {
+    await i18n.setLocale("zh-CN");
+    expect(local.storage.getItem("kaijibot.i18n.locale")).toBe("zh-CN");
+  });
+
+  it("resolves the browser language like the old UI", () => {
+    expect(resolveNavigatorLocale("zh-CN")).toBe("zh-CN");
+    expect(resolveNavigatorLocale("zh-HK")).toBe("zh-TW");
+    expect(resolveNavigatorLocale("pt-BR")).toBe("pt-BR");
+    expect(resolveNavigatorLocale("en-US")).toBe("en");
+    expect(resolveNavigatorLocale("")).toBe("en");
+  });
+
+  it("useI18n() re-renders when the locale changes", async () => {
+    const rendered = renderHook(() => useI18n());
+    expect(rendered.result.current.locale).toBe("en");
+    expect(rendered.result.current.t("nav.settings")).toBe("Settings");
+    await act(async () => {
+      await rendered.result.current.setLocale("zh-CN");
+    });
+    expect(rendered.result.current.locale).toBe("zh-CN");
+    expect(rendered.result.current.t("nav.settings")).toBe("设置");
+  });
+
+  it("loads a saved non-English locale on startup", async () => {
+    vi.resetModules();
+    local.storage.setItem("kaijibot.i18n.locale", "zh-CN");
+    const fresh = await import("../lib/translate.ts");
+    await vi.waitFor(() => expect(fresh.i18n.getLocale()).toBe("zh-CN"));
+    expect(fresh.t("nav.activity")).toBe("动态");
   });
 });

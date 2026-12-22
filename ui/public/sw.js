@@ -1,8 +1,10 @@
+// Copied from ui/public/sw.js at 9753371c8e. One deliberate difference: the cache name is
+// `kaijibot-shell-v3` so that the two apps never share cached assets during the transition.
 // KaijiBot Control UI — App Shell Service Worker
 // Strategy: cache static assets (cache-first), network-first for navigations
 // with cached index.html fallback. API and websocket requests are never intercepted.
 
-const CACHE_VERSION = "kaijibot-shell-v2";
+const CACHE_VERSION = "kaijibot-shell-v3";
 const APP_SHELL = ["./", "./manifest.webmanifest"];
 
 // --- Install: precache minimal shell ---

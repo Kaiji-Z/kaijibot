@@ -28,6 +28,6 @@
       "@kaijibot/*": ["./extensions/*"]
     }
   },
-  "include": ["src/**/*", "ui/**/*", "ui-next/**/*", "extensions/**/*", "packages/**/*"],
+  "include": ["src/**/*", "ui/**/*", "extensions/**/*", "packages/**/*"],
   "exclude": ["node_modules", "dist"]
 }

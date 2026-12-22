@@ -9,7 +9,7 @@ title: "Control UI"
 
 # Control UI (browser)
 
-The Control UI is a **Vite + React + Tailwind** single-page app served by the Gateway from `dist/control-ui` (built from `ui-next/`):
+The Control UI is a **Vite + React + Tailwind** single-page app served by the Gateway from `dist/control-ui` (built from `ui/`):
 
 - default: `http://<host>:18789/`
 - optional prefix: set `gateway.controlUi.basePath` (e.g. `/kaijibot`)
@@ -121,12 +121,11 @@ Recommended: use HTTPS via Tailscale Serve, or open `http://127.0.0.1:18789/` on
 
 ## Building and developing
 
-The Gateway serves static files from `dist/control-ui`, built from `ui-next/`:
+The Gateway serves static files from `dist/control-ui`, built from `ui/`:
 
 ```bash
-pnpm ui:build      # builds the Control UI (ui-next) into dist/control-ui; auto-installs deps on first run
+pnpm ui:build      # builds the Control UI into dist/control-ui; auto-installs deps on first run
 pnpm ui:dev        # dev server on http://127.0.0.1:5174
-pnpm ui-next:build # same build target, explicit app name
 ```
 
 Optional absolute base (fixed asset URLs): `KAIJIBOT_CONTROL_UI_BASE_PATH=/kaijibot/ pnpm ui:build`.
@@ -144,9 +143,9 @@ Notes:
 - When `gatewayUrl` is set, the UI does not fall back to config or environment credentials; missing explicit credentials is an error.
 - Non-loopback deployments must set `gateway.controlUi.allowedOrigins` explicitly (full origins). `["*"]` is only for tightly controlled local testing.
 
-## Old UI
+## Rolling back to an older build
 
-The previous Lit-based UI still exists under `ui/` but is no longer built by default. To roll the Gateway back to an old build, point `gateway.controlUi.root` at a directory containing one — no rebuild needed:
+To roll the Gateway back to an older build of the Control UI, point `gateway.controlUi.root` at a directory containing one — no rebuild needed:
 
 ```json5
 {
@@ -156,7 +155,7 @@ The previous Lit-based UI still exists under `ui/` but is no longer built by def
 }
 ```
 
-Remove `root` to go back to the default. Pairing, the `#token=` hand-off and the WebSocket protocol are the same for both.
+Remove `root` to go back to the default (`dist/control-ui`). Pairing, the `#token=` hand-off and the WebSocket protocol are unchanged between builds.
 
 ## Related
 

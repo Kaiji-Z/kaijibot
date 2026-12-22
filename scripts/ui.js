@@ -7,28 +7,15 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
-// Control UI app directories this script can drive. `ui-next` builds the app the Gateway serves
-// by default (dist/control-ui); the old Lit app (`ui`) stays reachable by passing it explicitly.
-const UI_APP_DIRS = new Set(["ui", "ui-next"]);
+// The Control UI app lives in ui/ and builds into dist/control-ui.
+const UI_DIR = path.join(repoRoot, "ui");
 
 const WINDOWS_SHELL_EXTENSIONS = new Set([".cmd", ".bat", ".com"]);
 const WINDOWS_UNSAFE_SHELL_ARG_PATTERN = /[\r\n"&|<>^%!]/;
 
 function usage() {
   // keep this tiny; it's invoked from npm scripts too
-  process.stderr.write(
-    "Usage: node scripts/ui.js <install|dev|build|test> [ui|ui-next] [...args]\n",
-  );
-}
-
-// The app directory is optional and comes right after the action: `build ui`. Without it the
-// default app (ui-next) is used. The action stays first in `rest`.
-export function resolveUiAppDir(argv) {
-  const [action, second, ...rest] = argv;
-  if (second !== undefined && UI_APP_DIRS.has(second)) {
-    return { appDir: second, rest: [action, ...rest] };
-  }
-  return { appDir: "ui-next", rest: argv };
+  process.stderr.write("Usage: node scripts/ui.js <install|dev|build|test> [...args]\n");
 }
 
 function which(cmd) {
@@ -141,20 +128,12 @@ function runSync(cmd, args, envOverride, cwd) {
   }
 }
 
-function depsInstalled(kind, appDir, cwd) {
+function depsInstalled(kind, cwd) {
   try {
     const require = createRequire(path.join(cwd, "package.json"));
     require.resolve("vite");
-    if (appDir === "ui-next") {
-      require.resolve("react");
-      require.resolve("@vitejs/plugin-react");
-    } else {
-      require.resolve("dompurify");
-      if (kind === "test") {
-        require.resolve("@vitest/browser-playwright");
-        require.resolve("playwright");
-      }
-    }
+    require.resolve("react");
+    require.resolve("@vitejs/plugin-react");
     if (kind === "test") {
       require.resolve("vitest");
     }
@@ -181,9 +160,8 @@ function resolveScriptAction(action) {
 }
 
 export function main(argv = process.argv.slice(2)) {
-  const { appDir, rest } = resolveUiAppDir(argv);
-  const uiDir = path.join(repoRoot, appDir);
-  const [action, ...actionArgs] = rest;
+  const uiDir = UI_DIR;
+  const [action, ...actionArgs] = argv;
   if (!action) {
     usage();
     process.exit(2);
@@ -206,7 +184,7 @@ export function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  if (!depsInstalled(action === "test" ? "test" : "build", appDir, uiDir)) {
+  if (!depsInstalled(action === "test" ? "test" : "build", uiDir)) {
     const installEnv = process.env;
     const installArgs = ["install"];
     runSync(runner.cmd, installArgs, installEnv, uiDir);

@@ -57,7 +57,7 @@ write_config() {
     "auth": { "mode": "token", "token": "$TOKEN" },
     "controlUi": {
       "enabled": true,
-      "root": "$REPO/dist/control-ui-next",
+      "root": "$REPO/dist/control-ui",
       "allowedOrigins": [
         "http://127.0.0.1:$GATEWAY_PORT",
         "http://127.0.0.1:$FORWARDER_PORT",
@@ -267,8 +267,8 @@ if (filter) console.log("matched " + filter + ": " + matched);
 
 case "$cmd" in
   up)
-    if [ ! -f "$REPO/dist/control-ui-next/index.html" ]; then
-      echo "SMOKE_UP_FAILED: $REPO/dist/control-ui-next/index.html is missing - build the new Control UI first (corepack pnpm build)"
+    if [ ! -f "$REPO/dist/control-ui/index.html" ]; then
+      echo "SMOKE_UP_FAILED: $REPO/dist/control-ui/index.html is missing - build the Control UI first (corepack pnpm build)"
       exit 1
     fi
     bash "$0" down > /dev/null 2>&1

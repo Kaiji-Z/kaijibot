@@ -296,11 +296,11 @@ describe("test-projects args", () => {
   });
 
   it("routes control ui targets to the ui config", () => {
-    expect(buildVitestRunPlans(["ui/src/ui/views/chat.test.ts"])).toEqual([
+    expect(buildVitestRunPlans(["ui/src/app/router.test.ts"])).toEqual([
       {
         config: "vitest/vitest.ui.config.ts",
         forwardedArgs: [],
-        includePatterns: ["ui/src/ui/views/chat.test.ts"],
+        includePatterns: ["ui/src/app/router.test.ts"],
         watchMode: false,
       },
     ]);
@@ -322,7 +322,7 @@ describe("test-projects args", () => {
       {
         config: "vitest/vitest.ui.config.ts",
         forwardedArgs: [],
-        includePatterns: ["ui/**/*.test.ts"],
+        includePatterns: ["ui/**/*.test.{ts,tsx}"],
         watchMode: false,
       },
     ]);
@@ -520,11 +520,11 @@ describe("test-projects args", () => {
   });
 
   it("routes ui targets to the ui config", () => {
-    expect(buildVitestRunPlans(["ui/src/ui/views/channels.test.ts"])).toEqual([
+    expect(buildVitestRunPlans(["ui/src/app/router.test.ts"])).toEqual([
       {
         config: "vitest/vitest.ui.config.ts",
         forwardedArgs: [],
-        includePatterns: ["ui/src/ui/views/channels.test.ts"],
+        includePatterns: ["ui/src/app/router.test.ts"],
         watchMode: false,
       },
     ]);
@@ -680,7 +680,7 @@ describe("test-projects lane integrity", () => {
     ["tasks", "src/tasks/task-executor-boundary.test.ts"],
     ["tooling", "src/scripts/canvas-a2ui-copy.test.ts"],
     ["tui", "src/tui/commands.test.ts"],
-    ["ui", "ui/src/ui/app-chat.test.ts"],
+    ["ui", "ui/src/app/router.test.ts"],
     ["utils", "src/utils/cjk-chars.test.ts"],
     ["wizard", "src/wizard/clack-prompter.test.ts"],
   ])("routes $kind targets to a lane config that exists on disk", (_kind, target) => {

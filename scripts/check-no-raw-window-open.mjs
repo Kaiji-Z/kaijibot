@@ -4,7 +4,6 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
-  collectTypeScriptFiles,
   isTestLikeTypeScriptFile,
   resolveRepoRoot,
   runAsScript,
@@ -12,14 +11,9 @@ import {
   unwrapExpression,
 } from "./lib/ts-guard-utils.mjs";
 
-// The old Control UI (Lit, .ts only) and the new one (React, .ts and .tsx) live next to each
-// other until the new app replaces the old one.
-const SCAN_ROOTS = [
-  { dirParts: ["ui", "src", "ui"], helper: "ui/src/ui/open-external-url.ts" },
-  { dirParts: ["ui-next", "src"], helper: "ui-next/src/open-external-url.ts" },
-];
-const OLD_SKIPPED_TEST_SUFFIXES = [".browser.test.ts", ".node.test.ts"];
-const NEW_SKIPPED_TEST_SUFFIXES = [...OLD_SKIPPED_TEST_SUFFIXES, ".test.tsx"];
+// The Control UI is a React app: sources are .ts and .tsx under ui/src.
+const SCAN_ROOTS = [{ dirParts: ["ui", "src"], helper: "ui/src/open-external-url.ts" }];
+const SKIPPED_TEST_SUFFIXES = [".browser.test.ts", ".node.test.ts", ".test.tsx"];
 const REACT_SOURCE_SUFFIXES = [".ts", ".tsx", ".mts", ".cts"];
 
 export function resolveScanDirs(repoRoot) {
@@ -83,7 +77,7 @@ async function collectReactSourceFiles(dir) {
     if (
       !entry.isFile() ||
       !REACT_SOURCE_SUFFIXES.some((suffix) => entry.name.endsWith(suffix)) ||
-      isTestLikeTypeScriptFile(entryPath, { extraTestSuffixes: NEW_SKIPPED_TEST_SUFFIXES })
+      isTestLikeTypeScriptFile(entryPath, { extraTestSuffixes: SKIPPED_TEST_SUFFIXES })
     ) {
       continue;
     }
@@ -94,17 +88,11 @@ async function collectReactSourceFiles(dir) {
 
 /** Every `file:line` that calls window.open / globalThis.open outside the safe helpers. */
 export async function collectViolations(repoRoot = resolveRepoRoot(import.meta.url)) {
-  const [oldSourceDir, newSourceDir] = resolveScanDirs(repoRoot);
+  const [sourceDir] = resolveScanDirs(repoRoot);
   const allowedCallsites = new Set(
     SCAN_ROOTS.map((root) => path.join(repoRoot, ...root.helper.split("/"))),
   );
-  const files = [
-    ...(await collectTypeScriptFiles(oldSourceDir, {
-      extraTestSuffixes: OLD_SKIPPED_TEST_SUFFIXES,
-      ignoreMissing: true,
-    })),
-    ...(await collectReactSourceFiles(newSourceDir)),
-  ];
+  const files = await collectReactSourceFiles(sourceDir);
   const violations = [];
 
   for (const filePath of files) {
@@ -131,9 +119,7 @@ export async function main() {
   for (const violation of violations) {
     console.error(`- ${violation}`);
   }
-  console.error(
-    "Use openExternalUrlSafe(...) from ui/src/ui/open-external-url.ts (or ui-next/src/open-external-url.ts) instead.",
-  );
+  console.error("Use openExternalUrlSafe(...) from ui/src/open-external-url.ts instead.");
   process.exit(1);
 }
 

@@ -1,3 +1,4 @@
+// src/i18n/lib/types.ts at 9753371c8e.
 export type TranslationMap = { [key: string]: string | TranslationMap };
 
 export type Locale =

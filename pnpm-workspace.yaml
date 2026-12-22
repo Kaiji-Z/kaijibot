@@ -1,7 +1,6 @@
 packages:
   - .
   - ui
-  - ui-next
   - packages/*
   - extensions/*
 

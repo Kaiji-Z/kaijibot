@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test for the Android launcher, run in Git Bash ON WINDOWS (needs the Android SDK, a JDK 17
 # and WSL). It builds the debug APK from this tree with its JVM unit tests, brings up an isolated
-# throwaway gateway in WSL (serving the NEW Control UI, dist/control-ui-next), and walks the
+# throwaway gateway in WSL (serving the Control UI, dist/control-ui), and walks the
 # eleven smoke steps P1–P11 on an emulator.
 #
 #   bash scripts/launcher-smoke.sh              build the APK, then run P1–P11

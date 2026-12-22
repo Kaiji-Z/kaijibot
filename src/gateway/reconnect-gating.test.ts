@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type GatewayErrorInfo, isNonRecoverableAuthError } from "../../ui/src/ui/gateway.ts";
+import { type GatewayErrorInfo, isNonRecoverableAuthError } from "../../ui/src/gateway/gateway.ts";
 import { ConnectErrorDetailCodes } from "./protocol/connect-error-details.js";
 
 function makeError(detailCode: string): GatewayErrorInfo {

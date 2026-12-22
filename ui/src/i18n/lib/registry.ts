@@ -1,3 +1,4 @@
+// src/i18n/lib/registry.ts at 9753371c8e.
 import type { Locale, TranslationMap } from "./types.ts";
 
 type LazyLocale = Exclude<Locale, "en">;

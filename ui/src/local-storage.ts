@@ -1,3 +1,4 @@
+// Copied from ui/src/local-storage.ts at 9753371c8e.
 function isStorage(value: unknown): value is Storage {
   return (
     Boolean(value) &&

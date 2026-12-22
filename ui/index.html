@@ -3,13 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>KaijiBot Control</title>
+    <title>KaijiBot</title>
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#00d4aa" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <!-- The two startup scripts are copied verbatim from ui/index.html (spec 9.1). The gateway
+         computes the CSP hash of every inline script in the served page (src/gateway/
+         control-ui-csp.ts), so the content must stay static. -->
     <script>
       (function () {
         var THEMES = { "ink-jade": 1, "rice-paper": 1, glaze: 1 };
@@ -77,7 +80,6 @@
         setTimeout(setAppHeight, 100);
         setTimeout(setAppHeight, 300);
         setTimeout(setAppHeight, 800);
-        customElements.whenDefined("kaijibot-app").then(setAppHeight);
       })();
     </script>
     <script>
@@ -86,41 +88,10 @@
           navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {});
         });
       }
-      customElements.whenDefined("kaijibot-app").then(function () {
-        var el = document.getElementById("initial-loader");
-        if (el) el.remove();
-      });
     </script>
-    <style>
-      #initial-loader {
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #06080f;
-      }
-      .initial-loader__spinner {
-        width: 32px;
-        height: 32px;
-        border: 3px solid #1c2030;
-        border-top-color: #00d4aa;
-        border-radius: 50%;
-        animation: initial-spin 0.7s linear infinite;
-      }
-      @keyframes initial-spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-    </style>
   </head>
   <body>
-    <div id="initial-loader">
-      <div class="initial-loader__spinner"></div>
-    </div>
-    <kaijibot-app></kaijibot-app>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

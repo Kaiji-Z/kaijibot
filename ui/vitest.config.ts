@@ -1,52 +1,15 @@
-import { playwright } from "@vitest/browser-playwright";
-import { defineConfig, defineProject } from "vitest/config";
+import { defineConfig } from "vitest/config";
 import { jsdomOptimizedDeps, resolveDefaultVitestPool } from "../vitest/vitest.shared.config.ts";
 
-const sharedUiTestConfig = {
-  isolate: true,
-  pool: resolveDefaultVitestPool(),
-} as const;
-
+// In-package test run (`pnpm --dir ui test`). The repo-root lane is
+// vitest/vitest.ui.config.ts (`pnpm test ui/src`); both collect the same files. No
+// browser lane on purpose: it needs Playwright binaries that the isolated test HOME cannot see.
 export default defineConfig({
   test: {
-    ...sharedUiTestConfig,
-    projects: [
-      defineProject({
-        test: {
-          ...sharedUiTestConfig,
-          deps: jsdomOptimizedDeps,
-          name: "unit",
-          include: ["src/**/*.test.ts"],
-          exclude: ["src/**/*.browser.test.ts", "src/**/*.node.test.ts"],
-          environment: "jsdom",
-          setupFiles: ["./src/test-helpers/lit-warnings.setup.ts"],
-        },
-      }),
-      defineProject({
-        test: {
-          ...sharedUiTestConfig,
-          deps: jsdomOptimizedDeps,
-          name: "unit-node",
-          include: ["src/**/*.node.test.ts"],
-          environment: "jsdom",
-          setupFiles: ["./src/test-helpers/lit-warnings.setup.ts"],
-        },
-      }),
-      defineProject({
-        test: {
-          ...sharedUiTestConfig,
-          name: "browser",
-          include: ["src/**/*.browser.test.ts"],
-          setupFiles: ["./src/test-helpers/lit-warnings.setup.ts"],
-          browser: {
-            enabled: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium", name: "chromium" }],
-            headless: true,
-            ui: false,
-          },
-        },
-      }),
-    ],
+    isolate: true,
+    pool: resolveDefaultVitestPool(),
+    deps: jsdomOptimizedDeps,
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

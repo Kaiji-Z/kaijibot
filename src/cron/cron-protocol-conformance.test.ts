@@ -39,7 +39,7 @@ function extractConstUnionValues(schema: SchemaLike): string[] {
   );
 }
 
-const UI_FILES = ["ui/src/ui/types.ts", "ui/src/ui/ui-types.ts", "ui/src/ui/views/cron.ts"];
+const UI_FILES = ["ui/src/features/system/cron/CronForm.tsx"];
 
 const SWIFT_MODEL_CANDIDATES = [`${MACOS_APP_SOURCES_DIR}/CronModels.swift`];
 const SWIFT_STATUS_CANDIDATES = [`${MACOS_APP_SOURCES_DIR}/GatewayConnection.swift`];
@@ -54,9 +54,7 @@ async function resolveSwiftFiles(cwd: string, candidates: string[]): Promise<str
       // ignore missing path
     }
   }
-  if (matches.length === 0) {
-    throw new Error(`Missing Swift cron definition. Tried: ${candidates.join(", ")}`);
-  }
+  // KaijiBot ships no macOS app; the Swift assertions only apply when its sources exist.
   return matches;
 }
 
@@ -87,16 +85,18 @@ describe("cron protocol conformance", () => {
 
   it("cron status shape matches gateway fields in UI + Swift", async () => {
     const cwd = process.cwd();
-    const uiTypes = await fs.readFile(path.join(cwd, "ui/src/ui/types.ts"), "utf-8");
-    expect(uiTypes.includes("export type CronStatus")).toBe(true);
+    const uiTypes = await fs.readFile(path.join(cwd, "ui/src/rpc/system-data.ts"), "utf-8");
+    expect(uiTypes.includes("export type CronStatusResult")).toBe(true);
     expect(uiTypes.includes("jobs:")).toBe(true);
     expect(uiTypes.includes("jobCount")).toBe(false);
 
     const [swiftRelPath] = await resolveSwiftFiles(cwd, SWIFT_STATUS_CANDIDATES);
-    const swiftPath = path.join(cwd, swiftRelPath);
-    const swift = await fs.readFile(swiftPath, "utf-8");
-    expect(swift.includes("struct CronSchedulerStatus")).toBe(true);
-    expect(swift.includes("let jobs:")).toBe(true);
+    if (swiftRelPath) {
+      const swiftPath = path.join(cwd, swiftRelPath);
+      const swift = await fs.readFile(swiftPath, "utf-8");
+      expect(swift.includes("struct CronSchedulerStatus")).toBe(true);
+      expect(swift.includes("let jobs:")).toBe(true);
+    }
   });
 
   it("cron job state schema keeps the full failover reason set", () => {

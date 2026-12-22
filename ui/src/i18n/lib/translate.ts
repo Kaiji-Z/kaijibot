@@ -1,3 +1,4 @@
+// src/i18n/lib/translate.ts at 9753371c8e.
 import { getSafeLocalStorage } from "../../local-storage.ts";
 import { en } from "../locales/en.ts";
 import {

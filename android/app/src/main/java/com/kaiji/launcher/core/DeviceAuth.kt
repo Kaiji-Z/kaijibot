@@ -15,7 +15,7 @@ object DeviceAuth {
     const val DEVICE_FAMILY = "android"
     private const val SIGNATURE_BYTES = 64
 
-    /** Exactly what the Control UI asks for (ui/src/ui/gateway.ts CONTROL_UI_OPERATOR_SCOPES). */
+    /** Exactly what the Control UI asks for (ui/src/gateway/gateway.ts CONTROL_UI_OPERATOR_SCOPES). */
     val OPERATOR_SCOPES: List<String> = listOf(
         "operator.admin",
         "operator.read",

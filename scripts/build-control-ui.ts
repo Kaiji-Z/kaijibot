@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-// Builds the Control UI (ui-next) into dist/control-ui — the directory the Gateway serves by
+// Builds the Control UI (ui/) into dist/control-ui — the directory the Gateway serves by
 // default; prepack and the update check both read from it.
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const viteBin = path.resolve(repoRoot, "node_modules", ".bin", "vite");
 const result = spawnSync(process.execPath, [viteBin, "build"], {
-  cwd: path.resolve(repoRoot, "ui-next"),
+  cwd: path.resolve(repoRoot, "ui"),
   stdio: "inherit",
   env: process.env,
 });
