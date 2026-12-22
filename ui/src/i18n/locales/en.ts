@@ -1,24 +1,14 @@
 import type { TranslationMap } from "../lib/types.ts";
 
-// The source locale (spec 9.8). scripts/control-ui-i18n.ts derives the other
-// eleven locale files from it and zh-CN.ts is written by hand. Before adding a key, look it up in
-// spec appendix A: one meaning, one key.
+// The source locale (spec 9.8). English and Chinese are the only two languages (operator
+// decision 2026-12-22); zh-CN.ts is written by hand, and scripts/control-ui-i18n.ts checks that
+// the two stay on the same keys. Before adding a key, look it up in spec appendix A: one
+// meaning, one key.
 
 export const en: TranslationMap = {
   languages: {
     en: "English",
     zhCN: "简体中文 (Simplified Chinese)",
-    zhTW: "繁體中文 (Traditional Chinese)",
-    ptBR: "Português (Brazilian Portuguese)",
-    de: "Deutsch (German)",
-    es: "Español (Spanish)",
-    jaJP: "日本語 (Japanese)",
-    ko: "한국어 (Korean)",
-    fr: "Français (French)",
-    tr: "Türkçe (Turkish)",
-    uk: "Українська (Ukrainian)",
-    id: "Bahasa Indonesia (Indonesian)",
-    pl: "Polski (Polish)",
   },
   nav: {
     home: "Chats",

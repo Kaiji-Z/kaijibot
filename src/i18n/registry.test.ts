@@ -19,53 +19,30 @@ function getNestedTranslation(map: TranslationMap | null, ...path: string[]): st
 }
 
 describe("ui i18n locale registry", () => {
-  it("lists supported locales", () => {
-    expect(SUPPORTED_LOCALES).toEqual([
-      "en",
-      "zh-CN",
-      "zh-TW",
-      "pt-BR",
-      "de",
-      "es",
-      "ja-JP",
-      "ko",
-      "fr",
-      "tr",
-      "uk",
-      "id",
-      "pl",
-    ]);
+  it("lists supported locales (English and Chinese only)", () => {
+    expect(SUPPORTED_LOCALES).toEqual(["en", "zh-CN"]);
     expect(DEFAULT_LOCALE).toBe("en");
   });
 
   it("resolves browser locale fallbacks", () => {
-    expect(resolveNavigatorLocale("de-DE")).toBe("de");
-    expect(resolveNavigatorLocale("es-ES")).toBe("es");
-    expect(resolveNavigatorLocale("es-MX")).toBe("es");
-    expect(resolveNavigatorLocale("pt-PT")).toBe("pt-BR");
-    expect(resolveNavigatorLocale("zh-HK")).toBe("zh-TW");
+    expect(resolveNavigatorLocale("zh-CN")).toBe("zh-CN");
+    expect(resolveNavigatorLocale("zh")).toBe("zh-CN");
+    // No Traditional Chinese locale: every Chinese browser language gets the Chinese words.
+    expect(resolveNavigatorLocale("zh-HK")).toBe("zh-CN");
+    expect(resolveNavigatorLocale("zh-TW")).toBe("zh-CN");
+    expect(resolveNavigatorLocale("zh-Hant")).toBe("zh-CN");
     expect(resolveNavigatorLocale("en-US")).toBe("en");
-    expect(resolveNavigatorLocale("ja-JP")).toBe("ja-JP");
-    expect(resolveNavigatorLocale("ko-KR")).toBe("ko");
-    expect(resolveNavigatorLocale("fr-CA")).toBe("fr");
-    expect(resolveNavigatorLocale("tr-TR")).toBe("tr");
-    expect(resolveNavigatorLocale("uk-UA")).toBe("uk");
-    expect(resolveNavigatorLocale("id-ID")).toBe("id");
-    expect(resolveNavigatorLocale("pl-PL")).toBe("pl");
+    expect(resolveNavigatorLocale("de-DE")).toBe("en");
+    expect(resolveNavigatorLocale("ja-JP")).toBe("en");
+    expect(resolveNavigatorLocale("")).toBe("en");
   });
 
   it("loads lazy locale translations from the registry", async () => {
-    const de = await loadLazyLocaleTranslation("de");
-    const es = await loadLazyLocaleTranslation("es");
-    const ptBR = await loadLazyLocaleTranslation("pt-BR");
     const zhCN = await loadLazyLocaleTranslation("zh-CN");
 
-    expect(getNestedTranslation(de, "nav", "home")).toBe("Chats");
-    expect(getNestedTranslation(es, "nav", "home")).toBe("Chats");
-    expect(getNestedTranslation(ptBR, "nav", "home")).toBe("Conversas");
-    expect(getNestedTranslation(ptBR, "languages", "es")).toBe("Español (Spanish)");
-    expect(getNestedTranslation(zhCN, "nav", "home")).toBe("\u5bf9\u8bdd");
-    expect(getNestedTranslation(zhCN, "nav", "inbox")).toBe("\u9700\u8981\u4f60");
+    expect(getNestedTranslation(zhCN, "nav", "home")).toBe("对话");
+    expect(getNestedTranslation(zhCN, "nav", "inbox")).toBe("需要你");
+    expect(getNestedTranslation(zhCN, "languages", "zhCN")).toBe("简体中文");
     expect(await loadLazyLocaleTranslation("en")).toBeNull();
   });
 });

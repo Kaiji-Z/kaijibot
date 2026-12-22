@@ -82,19 +82,10 @@ const ENV_PI_PACKAGE_VERSION = "KAIJIBOT_CONTROL_UI_I18N_PI_PACKAGE_VERSION";
 const ENV_BATCH_CHAR_BUDGET = "KAIJIBOT_CONTROL_UI_I18N_BATCH_CHAR_BUDGET";
 const ENV_PROMPT_TIMEOUT = "KAIJIBOT_CONTROL_UI_I18N_PROMPT_TIMEOUT";
 
+// English and Chinese only (operator decision 2026-12-22); a new language is one entry here,
+// one in ui/src/i18n/lib/{types,registry}.ts and one line in each `languages` block.
 const LOCALE_ENTRIES: readonly LocaleEntry[] = [
   { locale: "zh-CN", fileName: "zh-CN.ts", exportName: "zh_CN", languageKey: "zhCN" },
-  { locale: "zh-TW", fileName: "zh-TW.ts", exportName: "zh_TW", languageKey: "zhTW" },
-  { locale: "pt-BR", fileName: "pt-BR.ts", exportName: "pt_BR", languageKey: "ptBR" },
-  { locale: "de", fileName: "de.ts", exportName: "de", languageKey: "de" },
-  { locale: "es", fileName: "es.ts", exportName: "es", languageKey: "es" },
-  { locale: "ja-JP", fileName: "ja-JP.ts", exportName: "ja_JP", languageKey: "jaJP" },
-  { locale: "ko", fileName: "ko.ts", exportName: "ko", languageKey: "ko" },
-  { locale: "fr", fileName: "fr.ts", exportName: "fr", languageKey: "fr" },
-  { locale: "tr", fileName: "tr.ts", exportName: "tr", languageKey: "tr" },
-  { locale: "uk", fileName: "uk.ts", exportName: "uk", languageKey: "uk" },
-  { locale: "id", fileName: "id.ts", exportName: "id", languageKey: "id" },
-  { locale: "pl", fileName: "pl.ts", exportName: "pl", languageKey: "pl" },
 ];
 
 const DEFAULT_GLOSSARY: readonly GlossaryEntry[] = [
@@ -179,28 +170,6 @@ function prettyLanguageLabel(locale: string): string {
       return "English";
     case "zh-CN":
       return "Simplified Chinese";
-    case "zh-TW":
-      return "Traditional Chinese";
-    case "pt-BR":
-      return "Brazilian Portuguese";
-    case "ja-JP":
-      return "Japanese";
-    case "ko":
-      return "Korean";
-    case "fr":
-      return "French";
-    case "tr":
-      return "Turkish";
-    case "uk":
-      return "Ukrainian";
-    case "id":
-      return "Indonesian";
-    case "pl":
-      return "Polish";
-    case "de":
-      return "German";
-    case "es":
-      return "Spanish";
     default:
       return locale;
   }

@@ -3,22 +3,12 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeStorage, type InstalledStorage } from "../../test-fixtures/fake-storage.ts";
 import { i18n, resolveNavigatorLocale, t, useI18n } from "../index.ts";
-import { de } from "../locales/de.ts";
 import { en } from "../locales/en.ts";
-import { es } from "../locales/es.ts";
-import { fr } from "../locales/fr.ts";
-import { id } from "../locales/id.ts";
-import { ja_JP } from "../locales/ja-JP.ts";
-import { ko } from "../locales/ko.ts";
-import { pl } from "../locales/pl.ts";
-import { pt_BR } from "../locales/pt-BR.ts";
-import { tr } from "../locales/tr.ts";
-import { uk } from "../locales/uk.ts";
 import { zh_CN } from "../locales/zh-CN.ts";
-import { zh_TW } from "../locales/zh-TW.ts";
 
 // The consistency check of spec 9.8, done the way ui/src/i18n/test/translate.test.ts does it:
-// every locale, flattened, has exactly the keys of `en`.
+// every locale, flattened, has exactly the keys of `en`. English and Chinese are the only two
+// languages (operator decision 2026-12-22).
 
 type Nested = { [key: string]: string | Nested };
 
@@ -33,18 +23,7 @@ function flatten(value: Nested, prefix = ""): string[] {
 }
 
 const OTHER_LOCALES: Record<string, Nested> = {
-  de,
-  es,
-  fr,
-  id,
-  ja_JP,
-  ko,
-  pl,
-  pt_BR,
-  tr,
-  uk,
   zh_CN,
-  zh_TW,
 };
 
 let local: InstalledStorage;
@@ -89,21 +68,7 @@ describe("i18n", () => {
 
   it("names every supported language in every locale", () => {
     const languageKeys = Object.keys(en.languages as Nested).toSorted();
-    expect(languageKeys).toEqual([
-      "de",
-      "en",
-      "es",
-      "fr",
-      "id",
-      "jaJP",
-      "ko",
-      "pl",
-      "ptBR",
-      "tr",
-      "uk",
-      "zhCN",
-      "zhTW",
-    ]);
+    expect(languageKeys).toEqual(["en", "zhCN"]);
     for (const [locale, value] of Object.entries(OTHER_LOCALES)) {
       expect(Object.keys(value.languages as Nested).toSorted(), locale).toEqual(languageKeys);
     }
@@ -116,9 +81,11 @@ describe("i18n", () => {
 
   it("resolves the browser language like the old UI", () => {
     expect(resolveNavigatorLocale("zh-CN")).toBe("zh-CN");
-    expect(resolveNavigatorLocale("zh-HK")).toBe("zh-TW");
-    expect(resolveNavigatorLocale("pt-BR")).toBe("pt-BR");
+    // No Traditional Chinese locale: every Chinese browser language gets the Chinese words.
+    expect(resolveNavigatorLocale("zh-HK")).toBe("zh-CN");
+    expect(resolveNavigatorLocale("zh-TW")).toBe("zh-CN");
     expect(resolveNavigatorLocale("en-US")).toBe("en");
+    expect(resolveNavigatorLocale("pt-BR")).toBe("en");
     expect(resolveNavigatorLocale("")).toBe("en");
   });
 
@@ -139,5 +106,14 @@ describe("i18n", () => {
     const fresh = await import("../lib/translate.ts");
     await vi.waitFor(() => expect(fresh.i18n.getLocale()).toBe("zh-CN"));
     expect(fresh.t("nav.activity")).toBe("动态");
+  });
+
+  it("a saved language that is no longer offered falls back to the browser's", async () => {
+    // Someone who picked one of the retired locales keeps its code in storage.
+    vi.resetModules();
+    local.storage.setItem("kaijibot.i18n.locale", "de");
+    const fresh = await import("../lib/translate.ts");
+    await vi.waitFor(() => expect(fresh.i18n.getLocale()).toBe("en"));
+    expect(fresh.t("nav.activity")).toBe("Activity");
   });
 });

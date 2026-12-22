@@ -5,17 +5,6 @@ export const zh_CN: TranslationMap = {
   languages: {
     en: "英语",
     zhCN: "简体中文",
-    zhTW: "繁體中文",
-    ptBR: "葡萄牙语（巴西）",
-    de: "德语",
-    es: "西班牙语",
-    jaJP: "日语",
-    ko: "韩语",
-    fr: "法语",
-    tr: "土耳其语",
-    uk: "乌克兰语",
-    id: "印尼语",
-    pl: "波兰语",
   },
   nav: {
     home: "对话",
