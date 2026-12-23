@@ -13,6 +13,8 @@ import {
 } from "../../infra/device-pairing.js";
 import { normalizeDeviceAuthScopes } from "../../shared/device-auth.js";
 import { resolveMissingRequestedScope } from "../../shared/operator-scope-compat.js";
+import { normalizeOptionalString } from "../../shared/string-coerce.js";
+import { resolveDeviceDisplayName } from "../device-display-name.js";
 import {
   ErrorCodes,
   errorShape,
@@ -40,14 +42,23 @@ type DeviceManagementAuthz = {
   normalizedTargetDeviceId: string;
 };
 
+/** A record that never got a display name is answered under a readable label, not as a bare id. */
+function withDeviceDisplayName<T extends Record<string, unknown>>(record: T): T {
+  if (normalizeOptionalString(record.displayName)) {
+    return record;
+  }
+  const label = resolveDeviceDisplayName({ clientId: record.clientId, platform: record.platform });
+  return label ? { ...record, displayName: label } : record;
+}
+
 function redactPairedDevice(
   device: { tokens?: Record<string, DeviceAuthToken> } & Record<string, unknown>,
 ) {
   const { tokens, approvedScopes: _approvedScopes, ...rest } = device;
-  return {
+  return withDeviceDisplayName({
     ...rest,
     tokens: summarizeDeviceTokens(tokens),
-  };
+  });
 }
 
 function logDeviceTokenRotationDenied(params: {
@@ -131,7 +142,7 @@ export const deviceHandlers: GatewayRequestHandlers = {
     respond(
       true,
       {
-        pending: list.pending,
+        pending: list.pending.map((request) => withDeviceDisplayName(request)),
         paired: list.paired.map((device) => redactPairedDevice(device)),
       },
       undefined,

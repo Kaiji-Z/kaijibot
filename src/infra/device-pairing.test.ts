@@ -16,6 +16,7 @@ import {
   requestDevicePairing,
   revokeDeviceToken,
   rotateDeviceToken,
+  updatePairedDeviceMetadata,
   verifyDeviceToken,
   type PairedDevice,
   type RotateDeviceTokenResult,
@@ -910,5 +911,43 @@ describe("device pairing tokens", () => {
     await expect(clearDevicePairing("device-1", baseDir)).resolves.toBe(true);
     await expect(getPairedDevice("device-1", baseDir)).resolves.toBeNull();
     await expect(clearDevicePairing("device-1", baseDir)).resolves.toBe(false);
+  });
+
+  // The browser Control UI and the CLI connect without a display name. Their reconnect used to
+  // spread that `undefined` over the stored record and blank the name the device was paired with.
+  test("a reconnect that sends no name keeps the name the device was paired with", async () => {
+    const baseDir = await makeDevicePairingDir();
+    const request = await requestDevicePairing(
+      {
+        deviceId: "device-1",
+        publicKey: "public-key-1",
+        displayName: "phone-a",
+        role: "operator",
+        scopes: ["operator.read"],
+      },
+      baseDir,
+    );
+    await approveDevicePairing(
+      request.request.requestId,
+      { callerScopes: ["operator.read"] },
+      baseDir,
+    );
+
+    await updatePairedDeviceMetadata(
+      "device-1",
+      { displayName: undefined, clientId: "cli", clientMode: "cli", platform: "linux" },
+      baseDir,
+    );
+
+    await expect(getPairedDevice("device-1", baseDir)).resolves.toMatchObject({
+      displayName: "phone-a",
+      clientId: "cli",
+      platform: "linux",
+    });
+
+    await updatePairedDeviceMetadata("device-1", { displayName: "phone-b" }, baseDir);
+    await expect(getPairedDevice("device-1", baseDir)).resolves.toMatchObject({
+      displayName: "phone-b",
+    });
   });
 });

@@ -137,6 +137,9 @@ type SelectedConnectAuth = {
 
 export const CONTROL_UI_OPERATOR_ROLE = "operator";
 
+/** The name this client is paired under: what the gateway's devices list shows for it. */
+export const CONTROL_UI_DISPLAY_NAME = "KaijiBot Control UI";
+
 export const CONTROL_UI_OPERATOR_SCOPES = [
   "operator.admin",
   "operator.read",
@@ -165,6 +168,8 @@ export type GatewayConnectClientInfo = {
   platform: string;
   mode: GatewayClientMode;
   instanceId?: string;
+  /** What the devices list calls this client once it is paired. */
+  displayName?: string;
 };
 
 export type GatewayConnectParams = {
@@ -379,6 +384,8 @@ export class GatewayBrowserClient {
       platform: this.opts.platform ?? navigator.platform ?? "web",
       mode: this.opts.mode ?? GATEWAY_CLIENT_MODES.WEBCHAT,
       instanceId: this.opts.instanceId,
+      // The gateway lists paired devices by this name; without one the list shows the device id.
+      displayName: CONTROL_UI_DISPLAY_NAME,
     };
   }
 

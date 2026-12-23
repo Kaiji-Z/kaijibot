@@ -10,6 +10,7 @@ import {
 import { loadDeviceAuthToken, storeDeviceAuthToken } from "./device-auth.ts";
 import { loadOrCreateDeviceIdentity } from "./device-identity.ts";
 import {
+  CONTROL_UI_DISPLAY_NAME,
   CONTROL_UI_OPERATOR_SCOPES,
   GatewayBrowserClient,
   GatewayRequestError,
@@ -116,6 +117,8 @@ describe("GatewayBrowserClient (copied from the old UI)", () => {
     // `platform` is whatever the browser reports (Launcher contract: no deviceFamily claim).
     expect(params.client.platform).toBe(navigator.platform ?? "web");
     expect("deviceFamily" in params.client).toBe(false);
+    // Paired under this name: without one the gateway's devices list shows a device id.
+    expect(params.client.displayName).toBe(CONTROL_UI_DISPLAY_NAME);
     expect(params.role).toBe("operator");
     expect(params.scopes).toEqual([...CONTROL_UI_OPERATOR_SCOPES]);
     expect(params.minProtocol).toBe(3);

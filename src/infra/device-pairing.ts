@@ -743,6 +743,9 @@ export async function updatePairedDeviceMetadata(
       role: patch.role ?? existing.role,
       roles,
       scopes,
+      // A client that sends no name on reconnect (the Control UI, the CLI) must not blank the
+      // one it was paired with.
+      displayName: patch.displayName ?? existing.displayName,
     };
     await persistState(state, baseDir);
   });

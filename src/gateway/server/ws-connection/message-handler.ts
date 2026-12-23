@@ -57,6 +57,7 @@ import {
   mintCanvasCapabilityToken,
 } from "../../canvas-capability.js";
 import { normalizeDeviceMetadataForAuth } from "../../device-auth.js";
+import { resolveDeviceDisplayName } from "../../device-display-name.js";
 import { ADMIN_SCOPE } from "../../method-scopes.js";
 import {
   isLocalishHost,
@@ -802,8 +803,16 @@ export function attachGatewayWsMessageHandler(params: {
               `security audit: device access upgrade requested reason=${reason} device=${device.id} ip=${reportedClientIp ?? "unknown-ip"} auth=${authMethod} roleFrom=${formatAuditList(currentRoles)} roleTo=${role} scopesFrom=${formatAuditList(currentScopes)} scopesTo=${formatAuditList(scopes)} client=${connectParams.client.id} conn=${connId}`,
             );
           };
+          // A client that sends no name (the browser Control UI, the CLI) is recorded under a
+          // readable label instead of showing up as a device id; its own name wins when it has one.
+          const clientDisplayName =
+            connectParams.client.displayName ??
+            resolveDeviceDisplayName({
+              clientId: connectParams.client.id,
+              platform: connectParams.client.platform,
+            });
           const clientPairingMetadata = {
-            displayName: connectParams.client.displayName,
+            displayName: clientDisplayName,
             platform: connectParams.client.platform,
             deviceFamily: connectParams.client.deviceFamily,
             clientId: connectParams.client.id,
@@ -813,7 +822,7 @@ export function attachGatewayWsMessageHandler(params: {
             remoteIp: reportedClientIp,
           };
           const clientAccessMetadata = {
-            displayName: connectParams.client.displayName,
+            displayName: clientDisplayName,
             clientId: connectParams.client.id,
             clientMode: connectParams.client.mode,
             role,
