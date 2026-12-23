@@ -27,4 +27,13 @@ describe("gateway role policy", () => {
     expect(isRoleAuthorizedForMethod("operator", "node.pending.drain")).toBe(false);
     expect(isRoleAuthorizedForMethod("operator", "node.event")).toBe(false);
   });
+
+  // The skill bin list is read on both sides: exec nodes auto-allow against it, the console reads
+  // it. It is the only method both roles may call.
+  test("lets both roles read the skill bin list, and nothing else crosses over", () => {
+    expect(isRoleAuthorizedForMethod("operator", "skills.bins")).toBe(true);
+    expect(isRoleAuthorizedForMethod("node", "skills.bins")).toBe(true);
+    expect(isRoleAuthorizedForMethod("node", "skills.status")).toBe(false);
+    expect(isRoleAuthorizedForMethod("operator", "node.pending.pull")).toBe(false);
+  });
 });

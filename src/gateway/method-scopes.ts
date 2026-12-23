@@ -36,8 +36,11 @@ const NODE_ROLE_METHODS = new Set([
   "node.canvas.capability.refresh",
   "node.pending.pull",
   "node.pending.ack",
-  "skills.bins",
 ]);
+
+// Read on both sides: exec nodes auto-allow against the skill bin list, the console reads it.
+// Operator callers still need the scope it is listed under below.
+const SHARED_ROLE_METHODS = new Set(["skills.bins"]);
 
 const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
   [APPROVALS_SCOPE]: [
@@ -80,7 +83,6 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "cognitive.corrections.users",
     "health",
     "doctor.memory.status",
-    "doctor.memory.dreamDiary",
     "logs.tail",
     "channels.status",
     "status",
@@ -96,6 +98,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "skills.status",
     "skills.search",
     "skills.detail",
+    "skills.bins",
     "voicewake.get",
     "sessions.list",
     "sessions.get",
@@ -157,8 +160,6 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "sessions.steer",
     "sessions.abort",
     "sessions.compaction.branch",
-    "doctor.memory.backfillDreamDiary",
-    "doctor.memory.resetDreamDiary",
     "doctor.memory.resetGroundedShortTerm",
     "push.test",
     "node.pending.enqueue",
@@ -233,6 +234,10 @@ export function isWriteMethod(method: string): boolean {
 
 export function isNodeRoleMethod(method: string): boolean {
   return NODE_ROLE_METHODS.has(method);
+}
+
+export function isSharedRoleMethod(method: string): boolean {
+  return SHARED_ROLE_METHODS.has(method);
 }
 
 export function isAdminOnlyMethod(method: string): boolean {

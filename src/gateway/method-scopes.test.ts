@@ -206,6 +206,27 @@ describe.skipIf(process.env.CI)("CLI default operator scopes", () => {
   });
 });
 
+// skills.bins answers a read-only list (the executables skills require, merged across agents). An
+// operator.read holder already sees the same names per skill through skills.status, so the read
+// scope is enough; it used to be node-only and the console got 「unauthorized role: operator」.
+describe("skills.bins authorization", () => {
+  it("is a read method for operators", () => {
+    expect(resolveLeastPrivilegeOperatorScopesForMethod("skills.bins")).toEqual(["operator.read"]);
+    expect(authorizeOperatorScopesForMethod("skills.bins", ["operator.read"])).toEqual({
+      allowed: true,
+    });
+    expect(authorizeOperatorScopesForMethod("skills.bins", ["operator.pairing"])).toEqual({
+      allowed: false,
+      missingScope: "operator.read",
+    });
+  });
+
+  it("stays open to the node role", () => {
+    expect(isRoleAuthorizedForMethod("node", "skills.bins")).toBe(true);
+    expect(isRoleAuthorizedForMethod("operator", "skills.bins")).toBe(true);
+  });
+});
+
 // Stopping the gateway is as privileged as updating it: only an operator with the admin scope.
 describe("gateway.stop authorization", () => {
   it("requires the admin scope", () => {
