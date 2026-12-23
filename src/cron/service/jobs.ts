@@ -620,7 +620,10 @@ export function applyJobPatch(
     job.delivery = mergeCronDelivery(job.delivery, patch.delivery);
   }
   if ("failureAlert" in patch) {
-    job.failureAlert = mergeCronFailureAlert(job.failureAlert, patch.failureAlert);
+    job.failureAlert =
+      patch.failureAlert === null
+        ? undefined
+        : mergeCronFailureAlert(job.failureAlert, patch.failureAlert);
   }
   if (
     job.sessionTarget === "main" &&
@@ -670,7 +673,10 @@ function mergeCronPayload(existing: CronPayload, patch: CronPayloadPatch): CronP
   if (typeof patch.message === "string") {
     next.message = patch.message;
   }
-  if (typeof patch.model === "string") {
+  // An update is a per-key merge: an absent key keeps the saved value, `null` takes it off.
+  if (patch.model === null) {
+    delete next.model;
+  } else if (typeof patch.model === "string") {
     next.model = patch.model;
   }
   if (Array.isArray(patch.fallbacks)) {
@@ -681,10 +687,14 @@ function mergeCronPayload(existing: CronPayload, patch: CronPayloadPatch): CronP
   } else if (patch.toolsAllow === null) {
     delete next.toolsAllow;
   }
-  if (typeof patch.thinking === "string") {
+  if (patch.thinking === null) {
+    delete next.thinking;
+  } else if (typeof patch.thinking === "string") {
     next.thinking = patch.thinking;
   }
-  if (typeof patch.timeoutSeconds === "number") {
+  if (patch.timeoutSeconds === null) {
+    delete next.timeoutSeconds;
+  } else if (typeof patch.timeoutSeconds === "number") {
     next.timeoutSeconds = patch.timeoutSeconds;
   }
   if (typeof patch.lightContext === "boolean") {
@@ -711,11 +721,11 @@ function buildPayloadFromPatch(patch: CronPayloadPatch): CronPayload {
   return {
     kind: "agentTurn",
     message: patch.message,
-    model: patch.model,
+    model: patch.model ?? undefined,
     fallbacks: patch.fallbacks,
     toolsAllow: Array.isArray(patch.toolsAllow) ? patch.toolsAllow : undefined,
-    thinking: patch.thinking,
-    timeoutSeconds: patch.timeoutSeconds,
+    thinking: patch.thinking ?? undefined,
+    timeoutSeconds: patch.timeoutSeconds ?? undefined,
     lightContext: patch.lightContext,
     allowUnsafeExternalContent: patch.allowUnsafeExternalContent,
   };

@@ -125,4 +125,32 @@ describe("cron protocol validators", () => {
       }),
     ).toBe(false);
   });
+
+  it("lets a patch clear saved overrides with null; a whole job still refuses null", () => {
+    // cron.update is a per-key merge. `null` on the agent-turn overrides clears the saved value
+    // and `null` on failureAlert goes back to 「inherit」 (`false` turns alerts off).
+    expect(
+      validateCronUpdateParams({
+        id: "job-1",
+        patch: {
+          payload: { kind: "agentTurn", model: null, thinking: null, timeoutSeconds: null },
+          failureAlert: null,
+        },
+      }),
+    ).toBe(true);
+    expect(
+      validateCronUpdateParams({
+        jobId: "job-1",
+        patch: { payload: { kind: "agentTurn", model: "zai/glm-5.3-flash", timeoutSeconds: 120 } },
+      }),
+    ).toBe(true);
+    expect(
+      validateCronAddParams({
+        ...minimalAddParams,
+        sessionTarget: "isolated",
+        payload: { kind: "agentTurn", message: "tick", model: null },
+      }),
+    ).toBe(false);
+    expect(validateCronAddParams({ ...minimalAddParams, failureAlert: null })).toBe(false);
+  });
 });

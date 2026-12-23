@@ -108,7 +108,13 @@ type CronAgentTurnPayload = {
 
 type CronAgentTurnPayloadPatch = {
   kind: "agentTurn";
-} & Partial<Omit<CronAgentTurnPayloadFields, "toolsAllow">> & {
+} & Partial<
+  Omit<CronAgentTurnPayloadFields, "toolsAllow" | "model" | "thinking" | "timeoutSeconds">
+> & {
+    /** `null` clears the saved value (an update is a per-key merge; an absent key keeps it). */
+    model?: string | null;
+    thinking?: string | null;
+    timeoutSeconds?: number | null;
     toolsAllow?: string[] | null;
   };
 export type CronJobState = {
@@ -157,8 +163,12 @@ export type CronJobCreate = Omit<CronJob, "id" | "createdAtMs" | "updatedAtMs" |
   state?: Partial<CronJobState>;
 };
 
-export type CronJobPatch = Partial<Omit<CronJob, "id" | "createdAtMs" | "state" | "payload">> & {
+export type CronJobPatch = Partial<
+  Omit<CronJob, "id" | "createdAtMs" | "state" | "payload" | "failureAlert">
+> & {
   payload?: CronPayloadPatch;
   delivery?: CronDeliveryPatch;
+  /** `null` goes back to 「inherit」; `false` turns alerts off; an absent key keeps the setting. */
+  failureAlert?: CronFailureAlert | false | null;
   state?: Partial<CronJobState>;
 };

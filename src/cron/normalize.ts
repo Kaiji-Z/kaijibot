@@ -21,6 +21,11 @@ type UnknownRecord = Record<string, unknown>;
 
 type NormalizeOptions = {
   applyDefaults?: boolean;
+  /**
+   * A patch keeps a literal `null` on the agent-turn overrides: the update is a per-key merge,
+   * and `null` is how a caller says 「clear the saved value」. A whole job has no 「clear」.
+   */
+  keepClears?: boolean;
   /** Session context for resolving "current" sessionTarget or auto-binding when not specified */
   sessionContext?: { sessionKey?: string };
 };
@@ -36,10 +41,13 @@ function hasTrimmedStringValue(value: unknown) {
 function hasAgentTurnPayloadHint(payload: UnknownRecord) {
   return (
     hasTrimmedStringValue(payload.model) ||
+    payload.model === null ||
     normalizeTrimmedStringArray(payload.fallbacks) !== undefined ||
     normalizeTrimmedStringArray(payload.toolsAllow, { allowNull: true }) !== undefined ||
     hasTrimmedStringValue(payload.thinking) ||
+    payload.thinking === null ||
     typeof payload.timeoutSeconds === "number" ||
+    payload.timeoutSeconds === null ||
     typeof payload.lightContext === "boolean" ||
     typeof payload.allowUnsafeExternalContent === "boolean"
   );
@@ -144,7 +152,7 @@ function coerceSchedule(schedule: UnknownRecord) {
   return next;
 }
 
-function coercePayload(payload: UnknownRecord) {
+function coercePayload(payload: UnknownRecord, options?: { keepClears?: boolean }): UnknownRecord {
   const next: UnknownRecord = { ...payload };
   const kindRaw = normalizeLowercaseStringOrEmpty(next.kind);
   if (kindRaw === "agentturn") {
@@ -178,30 +186,28 @@ function coercePayload(payload: UnknownRecord) {
       next.text = trimmed;
     }
   }
-  if ("model" in next) {
-    const model = parseOptionalField(TrimmedNonEmptyStringFieldSchema, next.model);
-    if (model !== undefined) {
-      next.model = model;
-    } else {
-      delete next.model;
+  const coerceOverride = (
+    field: "model" | "thinking" | "timeoutSeconds",
+    parse: (value: unknown) => unknown,
+  ) => {
+    if (!(field in next)) {
+      return;
     }
-  }
-  if ("thinking" in next) {
-    const thinking = parseOptionalField(TrimmedNonEmptyStringFieldSchema, next.thinking);
-    if (thinking !== undefined) {
-      next.thinking = thinking;
-    } else {
-      delete next.thinking;
+    if (options?.keepClears === true && next[field] === null) {
+      return;
     }
-  }
-  if ("timeoutSeconds" in next) {
-    const timeoutSeconds = parseOptionalField(TimeoutSecondsFieldSchema, next.timeoutSeconds);
-    if (timeoutSeconds !== undefined) {
-      next.timeoutSeconds = timeoutSeconds;
+    const value = parse(next[field]);
+    if (value !== undefined) {
+      next[field] = value;
     } else {
-      delete next.timeoutSeconds;
+      delete next[field];
     }
-  }
+  };
+  coerceOverride("model", (value) => parseOptionalField(TrimmedNonEmptyStringFieldSchema, value));
+  coerceOverride("thinking", (value) =>
+    parseOptionalField(TrimmedNonEmptyStringFieldSchema, value),
+  );
+  coerceOverride("timeoutSeconds", (value) => parseOptionalField(TimeoutSecondsFieldSchema, value));
   if ("fallbacks" in next) {
     const fallbacks = normalizeTrimmedStringArray(next.fallbacks);
     if (fallbacks !== undefined) {
@@ -485,7 +491,7 @@ export function normalizeCronJobInput(
   }
 
   if (isRecord(base.payload)) {
-    next.payload = coercePayload(base.payload);
+    next.payload = coercePayload(base.payload, { keepClears: options.keepClears });
   }
 
   if (isRecord(base.delivery)) {
@@ -615,6 +621,7 @@ export function normalizeCronJobPatch(
 ): CronJobPatch | null {
   return normalizeCronJobInput(raw, {
     applyDefaults: false,
+    keepClears: true,
     ...options,
   }) as CronJobPatch | null;
 }

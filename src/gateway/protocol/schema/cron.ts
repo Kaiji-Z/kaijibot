@@ -1,15 +1,29 @@
 import { Type, type TSchema } from "typebox";
 import { NonEmptyString } from "./primitives.js";
 
-function cronAgentTurnPayloadSchema(params: { message: TSchema; toolsAllow: TSchema }) {
+function cronAgentTurnPayloadSchema(params: {
+  message: TSchema;
+  toolsAllow: TSchema;
+  /**
+   * The patch form also takes `null` on the overrides (model / thinking / timeoutSeconds): an
+   * update is a per-key merge, and `null` clears the saved value.
+   */
+  clearable?: boolean;
+}) {
+  const text = params.clearable
+    ? Type.Optional(Type.Union([Type.String(), Type.Null()]))
+    : Type.Optional(Type.String());
+  const timeoutSeconds = params.clearable
+    ? Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]))
+    : Type.Optional(Type.Integer({ minimum: 0 }));
   return Type.Object(
     {
       kind: Type.Literal("agentTurn"),
       message: params.message,
-      model: Type.Optional(Type.String()),
+      model: text,
       fallbacks: Type.Optional(Type.Array(Type.String())),
-      thinking: Type.Optional(Type.String()),
-      timeoutSeconds: Type.Optional(Type.Integer({ minimum: 0 })),
+      thinking: text,
+      timeoutSeconds,
       allowUnsafeExternalContent: Type.Optional(Type.Boolean()),
       lightContext: Type.Optional(Type.Boolean()),
       toolsAllow: Type.Optional(params.toolsAllow),
@@ -152,6 +166,7 @@ export const CronPayloadPatchSchema = Type.Union([
   cronAgentTurnPayloadSchema({
     message: Type.Optional(NonEmptyString),
     toolsAllow: Type.Union([Type.Array(Type.String()), Type.Null()]),
+    clearable: true,
   }),
 ]);
 
@@ -307,7 +322,10 @@ export const CronJobPatchSchema = Type.Object(
     wakeMode: Type.Optional(CronWakeModeSchema),
     payload: Type.Optional(CronPayloadPatchSchema),
     delivery: Type.Optional(CronDeliveryPatchSchema),
-    failureAlert: Type.Optional(Type.Union([Type.Literal(false), CronFailureAlertSchema])),
+    // `null` goes back to 「inherit」; `false` turns alerts off; an absent key keeps the setting.
+    failureAlert: Type.Optional(
+      Type.Union([Type.Literal(false), Type.Null(), CronFailureAlertSchema]),
+    ),
     state: Type.Optional(Type.Partial(CronJobStateSchema)),
   },
   { additionalProperties: false },

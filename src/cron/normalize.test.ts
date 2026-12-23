@@ -756,6 +756,41 @@ describe("normalizeCronJobPatch", () => {
     expect(payload.toolsAllow).toBeNull();
     expect(validateCronUpdateParams({ id: "job-1", patch: normalized })).toBe(true);
   });
+
+  it("preserves null model, thinking, timeoutSeconds and failureAlert so patches can clear them", () => {
+    // The update is a per-key merge: a key the patch does not name keeps its value. `null` is how
+    // a form says 「this field is blank now」 for the overrides it used to be unable to clear
+    // (Control UI review, 2026-12-23); for failureAlert it means back to 「inherit」.
+    const normalized = normalizeCronJobPatch({
+      payload: {
+        kind: "agentTurn",
+        message: "tick",
+        model: null,
+        thinking: null,
+        timeoutSeconds: null,
+      },
+      failureAlert: null,
+    }) as unknown as Record<string, unknown>;
+    expect(normalized.payload).toMatchObject({
+      kind: "agentTurn",
+      message: "tick",
+      model: null,
+      thinking: null,
+      timeoutSeconds: null,
+    });
+    expect(normalized.failureAlert).toBeNull();
+    expect(validateCronUpdateParams({ id: "job-1", patch: normalized })).toBe(true);
+
+    // A whole job (cron.add) has no 「clear」: the null is dropped there, as before.
+    const created = normalizeCronJobCreate({
+      name: "n",
+      schedule: { kind: "every", everyMs: 60_000 },
+      sessionTarget: "isolated",
+      wakeMode: "now",
+      payload: { kind: "agentTurn", message: "tick", model: null },
+    }) as unknown as { payload: Record<string, unknown> };
+    expect(created.payload.model).toBeUndefined();
+  });
   it("does not infer agentTurn kind for delivery-only legacy hints", () => {
     const normalized = normalizeCronJobPatch({
       payload: {

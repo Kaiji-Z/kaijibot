@@ -213,7 +213,10 @@ export function validateCronForm(form: CronFormState): CronFormFieldErrors {
 }
 
 /** Builds the cron.add / cron.update patch body from the form. */
-export function buildCronJobBody(form: CronFormState): {
+export function buildCronJobBody(
+  form: CronFormState,
+  options?: { mode?: "create" | "update" },
+): {
   job: Record<string, unknown>;
   errors: CronFormFieldErrors;
 } {
@@ -221,6 +224,19 @@ export function buildCronJobBody(form: CronFormState): {
   if (Object.keys(errors).length > 0) {
     return { job: {}, errors };
   }
+  // An update is a per-key merge on the gateway: a field the body leaves out keeps its saved
+  // value. So on an update a blank override goes out as `null`, which takes it off; a new job
+  // has nothing to clear and the blank is simply left out.
+  const blank = options?.mode === "update" ? null : undefined;
+  const override = (
+    key: string,
+    value: string | number | boolean | undefined,
+  ): Record<string, unknown> =>
+    value === undefined && blank === undefined
+      ? {}
+      : { [key]: value === undefined ? blank : value };
+  // A ticked box is `true`; on an update an unticked one goes out as `false`, which takes it off.
+  const lightContext = form.lightContext ? true : options?.mode === "update" ? false : undefined;
   const schedule: Record<string, unknown> =
     form.scheduleKind === "every"
       ? {
@@ -251,17 +267,17 @@ export function buildCronJobBody(form: CronFormState): {
       : {
           kind: "agentTurn",
           message: form.payloadText,
-          ...(form.payloadModel.trim() ? { model: form.payloadModel.trim() } : {}),
-          ...(form.payloadThinking.trim() ? { thinking: form.payloadThinking.trim() } : {}),
-          ...(form.timeoutSeconds.trim() ? { timeoutSeconds: Number(form.timeoutSeconds) } : {}),
-          ...(form.lightContext ? { lightContext: true } : {}),
+          ...override("model", form.payloadModel.trim() || undefined),
+          ...override("thinking", form.payloadThinking.trim() || undefined),
+          ...override(
+            "timeoutSeconds",
+            form.timeoutSeconds.trim() ? Number(form.timeoutSeconds) : undefined,
+          ),
+          ...override("lightContext", lightContext),
         };
-  // A cleared field goes out as the empty value, not as an absent key: the gateway's update is a
-  // per-key merge that keeps whatever the patch does not name. Omitting a blank description,
-  // session key or delivery target used to leave the saved one in place while the form showed
-  // the blank (review 2026-12-23). `payload.model` / `thinking` / `timeoutSeconds` and a failure
-  // alert back on 「inherit」 cannot be cleared this way — the gateway merges those from non-empty
-  // values only.
+  // A cleared field goes out as the empty value, not as an absent key (see `blank` above):
+  // omitting a blank description, session key or delivery target used to leave the saved one in
+  // place while the form showed the blank (review 2026-12-23).
   const delivery: Record<string, unknown> =
     form.deliveryMode === "none"
       ? { mode: "none" }
@@ -273,7 +289,9 @@ export function buildCronJobBody(form: CronFormState): {
             accountId: form.deliveryAccountId.trim(),
           }
         : { mode: "webhook", to: form.deliveryTo.trim() };
-  const failureAlert: Record<string, unknown> | false | undefined =
+  // 「inherit」 says 「back to the gateway default」 on an update (null); a new job has nothing
+  // to go back from.
+  const failureAlert: Record<string, unknown> | false | null | undefined =
     form.failureAlertMode === "disabled"
       ? false
       : form.failureAlertMode === "custom"
@@ -281,7 +299,7 @@ export function buildCronJobBody(form: CronFormState): {
             after: form.failureAlertAfter.trim() ? Number(form.failureAlertAfter) : 2,
             to: form.failureAlertTo.trim(),
           }
-        : undefined;
+        : blank;
   const job: Record<string, unknown> = {
     name: form.name.trim(),
     description: form.description.trim(),

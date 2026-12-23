@@ -185,13 +185,14 @@ export function CronSection() {
   };
 
   const submitForm = (form: CronFormState) => {
-    const { job, errors } = buildCronJobBody(form);
+    const target = editing?.job && !editing.clone ? editing.job : null;
+    // An update says 「cleared」 with null; a new job leaves the blank out.
+    const { job, errors } = buildCronJobBody(form, { mode: target ? "update" : "create" });
     if (Object.keys(errors).length > 0) {
       return;
     }
     setSubmitting(true);
     setFormError(null);
-    const target = editing?.job && !editing.clone ? editing.job : null;
     const call = target ? updateCronJob(request, target.id, job) : addCronJob(request, job);
     call
       .then(() => {
