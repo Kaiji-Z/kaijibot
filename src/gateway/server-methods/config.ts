@@ -63,6 +63,28 @@ type ConfigOpenCommand = {
   args: string[];
 };
 
+/**
+ * A file the gateway cannot parse is read as an EMPTY config. A write built from what such a
+ * snapshot holds would put that emptiness over the user's file, so every write refuses while
+ * the file is broken — it is repaired by hand first. Answers the refusal itself; returns whether
+ * the caller has to stop.
+ */
+function refuseBrokenConfig(
+  snapshot: Awaited<ReturnType<typeof readConfigFileSnapshot>>,
+  verb: "setting" | "patching" | "applying",
+  respond: RespondFn,
+): boolean {
+  if (snapshot.valid) {
+    return false;
+  }
+  respond(
+    false,
+    undefined,
+    errorShape(ErrorCodes.INVALID_REQUEST, `invalid config; fix before ${verb}`),
+  );
+  return true;
+}
+
 function requireConfigBaseHash(
   params: unknown,
   snapshot: Awaited<ReturnType<typeof readConfigFileSnapshot>>,
@@ -442,6 +464,9 @@ export const configHandlers: GatewayRequestHandlers = {
     if (!requireConfigBaseHash(params, snapshot, respond)) {
       return;
     }
+    if (refuseBrokenConfig(snapshot, "setting", respond)) {
+      return;
+    }
     const parsed = parseValidateConfigFromRawOrRespond(params, "config.set", snapshot, respond);
     if (!parsed) {
       return;
@@ -469,12 +494,7 @@ export const configHandlers: GatewayRequestHandlers = {
     if (!requireConfigBaseHash(params, snapshot, respond)) {
       return;
     }
-    if (!snapshot.valid) {
-      respond(
-        false,
-        undefined,
-        errorShape(ErrorCodes.INVALID_REQUEST, "invalid config; fix before patching"),
-      );
+    if (refuseBrokenConfig(snapshot, "patching", respond)) {
       return;
     }
     const rawValue = (params as { raw?: unknown }).raw;
@@ -625,6 +645,9 @@ export const configHandlers: GatewayRequestHandlers = {
     }
     const { snapshot, writeOptions } = await readConfigFileSnapshotForWrite();
     if (!requireConfigBaseHash(params, snapshot, respond)) {
+      return;
+    }
+    if (refuseBrokenConfig(snapshot, "applying", respond)) {
       return;
     }
     const parsed = parseValidateConfigFromRawOrRespond(params, "config.apply", snapshot, respond);
