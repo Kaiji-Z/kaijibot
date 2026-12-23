@@ -43,6 +43,8 @@ export type ChatAbortOps = {
   agentRunSeq: Map<string, number>;
   broadcast: (event: string, payload: unknown, opts?: { dropIfSlow?: boolean }) => void;
   nodeSendToSession: (sessionKey: string, event: string, payload: unknown) => void;
+  /** Settles the aborted run's session row; the engine's own end is not guaranteed to come. */
+  settleSession?: (runId: string, sessionKey: string) => void;
 };
 
 function broadcastChatAborted(
@@ -100,6 +102,8 @@ export function abortChatRunById(
   ops.chatDeltaLastBroadcastLen.delete(runId);
   const removed = ops.removeChatRun(runId, runId, sessionKey);
   broadcastChatAborted(ops, { runId, sessionKey, stopReason, partialText });
+  // The row settles here, not when the engine's end comes: a run killed mid-call may never send it.
+  ops.settleSession?.(runId, sessionKey);
   ops.agentRunSeq.delete(runId);
   if (removed?.clientRunId) {
     ops.agentRunSeq.delete(removed.clientRunId);

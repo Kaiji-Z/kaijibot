@@ -27,6 +27,7 @@ vi.mock("./server-chat.load-gateway-session-row.runtime.js", () => ({
 import { loadConfig } from "../config/config.js";
 import { resolveHeartbeatVisibility } from "../infra/heartbeat-visibility.js";
 import {
+  createAbortedRunSessionSettler,
   createAgentEventHandler,
   createChatRunState,
   createSessionEventSubscriberRegistry,
@@ -68,6 +69,11 @@ describe("agent event handler", () => {
     const chatRunState = createChatRunState();
     const toolEventRecipients = createToolEventRecipientRegistry();
     const sessionEventSubscribers = createSessionEventSubscriberRegistry();
+    const abortedRunSettler = createAbortedRunSessionSettler({
+      broadcastToConnIds,
+      sessionEventSubscribers,
+      chatRunState,
+    });
 
     const handler = createAgentEventHandler({
       broadcast,
@@ -81,10 +87,12 @@ describe("agent event handler", () => {
       sessionEventSubscribers,
       lifecycleErrorRetryGraceMs: params?.lifecycleErrorRetryGraceMs,
       isChatSendRunActive: params?.isChatSendRunActive,
+      abortedRunSettler,
     });
 
     return {
       nowSpy,
+      abortedRunSettler,
       broadcast,
       broadcastToConnIds,
       nodeSendToSession,
@@ -1501,5 +1509,136 @@ describe("agent event handler", () => {
       message?: unknown;
     };
     expect(finalPayload.message).toBeUndefined();
+  });
+
+  // A run killed in the middle of a tool call does not always get the engine's own lifecycle end,
+  // so its session row stayed 「running」 until something else touched it. The abort now settles
+  // the row itself, and whatever the engine still says about that run cannot move it again.
+  describe("an aborted run settles its own session row", () => {
+    type SessionChangedFrame = {
+      sessionKey?: string;
+      phase?: string;
+      runId?: string;
+      status?: string;
+    };
+
+    function sessionChangedFrames(
+      broadcastToConnIds: ReturnType<typeof vi.fn>,
+    ): SessionChangedFrame[] {
+      return broadcastToConnIds.mock.calls
+        .filter(([event]) => event === "sessions.changed")
+        .map(([, payload]) => payload as SessionChangedFrame);
+    }
+
+    function emitLifecycle(
+      handler: ReturnType<typeof createHarness>["handler"],
+      frame: { runId: string; seq: number; ts: number; phase: string; stopReason?: string },
+    ) {
+      handler({
+        runId: frame.runId,
+        seq: frame.seq,
+        stream: "lifecycle",
+        ts: frame.ts,
+        sessionKey: "session-1",
+        data: { phase: frame.phase, ...(frame.stopReason ? { stopReason: frame.stopReason } : {}) },
+      });
+    }
+
+    it("settles the moment the run is aborted, without waiting for the engine", () => {
+      const harness = createHarness({ now: 5_000 });
+      harness.sessionEventSubscribers.subscribe("conn-1");
+      emitLifecycle(harness.handler, { runId: "run-1", seq: 1, ts: 4_000, phase: "start" });
+
+      harness.abortedRunSettler.settle("run-1", "session-1");
+
+      expect(persistGatewaySessionLifecycleEventMock).toHaveBeenLastCalledWith({
+        sessionKey: "session-1",
+        event: expect.objectContaining({
+          runId: "run-1",
+          stream: "lifecycle",
+          data: expect.objectContaining({ phase: "end", stopReason: "aborted", endedAt: 5_000 }),
+        }),
+      });
+      expect(sessionChangedFrames(harness.broadcastToConnIds).at(-1)).toEqual(
+        expect.objectContaining({
+          sessionKey: "session-1",
+          phase: "end",
+          runId: "run-1",
+          status: "killed",
+        }),
+      );
+    });
+
+    it("is left alone by the engine's late end for that run, which sends no chat final either", () => {
+      const harness = createHarness({ now: 5_000 });
+      harness.sessionEventSubscribers.subscribe("conn-1");
+      harness.chatRunState.registry.add("run-1", {
+        sessionKey: "session-1",
+        clientRunId: "client-1",
+      });
+      emitLifecycle(harness.handler, { runId: "run-1", seq: 1, ts: 4_000, phase: "start" });
+      // What abortChatRunById does: mark, settle, forget the chat link.
+      harness.chatRunState.abortedRuns.set("run-1", 5_000);
+      harness.abortedRunSettler.settle("run-1", "session-1");
+      harness.chatRunState.registry.remove("run-1", "client-1", "session-1");
+      const persistCalls = persistGatewaySessionLifecycleEventMock.mock.calls.length;
+      const sessionFrames = sessionChangedFrames(harness.broadcastToConnIds).length;
+
+      emitLifecycle(harness.handler, {
+        runId: "run-1",
+        seq: 3,
+        ts: 9_000,
+        phase: "end",
+        stopReason: "aborted",
+      });
+
+      expect(persistGatewaySessionLifecycleEventMock.mock.calls.length).toBe(persistCalls);
+      expect(sessionChangedFrames(harness.broadcastToConnIds).length).toBe(sessionFrames);
+      expect(harness.broadcast.mock.calls.filter(([event]) => event === "chat")).toEqual([]);
+    });
+
+    it("lets a run that only starts after the abort settle its own row", () => {
+      const harness = createHarness({ now: 5_000 });
+      harness.sessionEventSubscribers.subscribe("conn-1");
+      // Aborted before its start arrived.
+      harness.chatRunState.abortedRuns.set("run-1", 5_000);
+      harness.abortedRunSettler.settle("run-1", "session-1");
+
+      emitLifecycle(harness.handler, { runId: "run-1", seq: 1, ts: 6_000, phase: "start" });
+      emitLifecycle(harness.handler, {
+        runId: "run-1",
+        seq: 2,
+        ts: 7_000,
+        phase: "end",
+        stopReason: "aborted",
+      });
+
+      const frames = sessionChangedFrames(harness.broadcastToConnIds);
+      expect(frames.map((frame) => frame.phase)).toEqual(["end", "start", "end"]);
+      expect(frames.at(-1)).toEqual(expect.objectContaining({ runId: "run-1", status: "killed" }));
+    });
+
+    it("leaves a newer run's row alone when the old run's end arrives late", () => {
+      const harness = createHarness({ now: 5_000 });
+      harness.sessionEventSubscribers.subscribe("conn-1");
+      emitLifecycle(harness.handler, { runId: "run-1", seq: 1, ts: 4_000, phase: "start" });
+      harness.chatRunState.abortedRuns.set("run-1", 5_000);
+      harness.abortedRunSettler.settle("run-1", "session-1");
+      emitLifecycle(harness.handler, { runId: "run-2", seq: 1, ts: 5_500, phase: "start" });
+      const sessionFrames = sessionChangedFrames(harness.broadcastToConnIds).length;
+
+      emitLifecycle(harness.handler, {
+        runId: "run-1",
+        seq: 3,
+        ts: 9_000,
+        phase: "end",
+        stopReason: "aborted",
+      });
+
+      expect(sessionChangedFrames(harness.broadcastToConnIds).length).toBe(sessionFrames);
+      expect(sessionChangedFrames(harness.broadcastToConnIds).at(-1)).toEqual(
+        expect.objectContaining({ runId: "run-2", phase: "start" }),
+      );
+    });
   });
 });

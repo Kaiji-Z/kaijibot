@@ -113,6 +113,7 @@ import { startGatewayModelPricingRefresh } from "./model-pricing-cache.js";
 import { NodeRegistry } from "./node-registry.js";
 import { createChannelManager } from "./server-channels.js";
 import {
+  createAbortedRunSessionSettler,
   createAgentEventHandler,
   createSessionEventSubscriberRegistry,
   createSessionMessageSubscriberRegistry,
@@ -152,7 +153,9 @@ import {
   getHealthVersion,
   getPresenceVersion,
   incrementPresenceVersion,
+  markGatewayBooted,
   refreshGatewayHealthSnapshot,
+  setGatewayBooting,
 } from "./server/health-state.js";
 import { resolveHookClientIpConfig } from "./server/hooks.js";
 import { createReadinessChecker } from "./server/readiness.js";
@@ -1159,6 +1162,11 @@ export async function startGatewayServer(
   const nodeSubscriptions = createNodeSubscriptionManager();
   const sessionEventSubscribers = createSessionEventSubscriberRegistry();
   const sessionMessageSubscribers = createSessionMessageSubscriberRegistry();
+  const abortedRunSettler = createAbortedRunSessionSettler({
+    broadcastToConnIds,
+    sessionEventSubscribers,
+    chatRunState,
+  });
   const nodeSendEvent = (opts: { nodeId: string; event: string; payloadJSON?: string | null }) => {
     const payload = safeParseJson(opts.payloadJSON ?? null);
     nodeRegistry.sendEvent(opts.nodeId, opts.event, payload);
@@ -1257,6 +1265,7 @@ export async function startGatewayServer(
           removeChatRun,
           agentRunSeq,
           nodeSendToSession,
+          settleAbortedRunSession: abortedRunSettler.settle,
           ...(typeof cfgAtStart.media?.ttlHours === "number"
             ? { mediaCleanupTtlMs: resolveMediaCleanupTtlMs(cfgAtStart.media.ttlHours) }
             : {}),
@@ -1277,6 +1286,7 @@ export async function startGatewayServer(
             toolEventRecipients,
             sessionEventSubscribers,
             isChatSendRunActive: (runId) => chatAbortControllers.has(runId),
+            abortedRunSettler,
           }),
         );
 
@@ -2675,6 +2685,7 @@ export async function startGatewayServer(
       chatDeltaLastBroadcastLen: chatRunState.deltaLastBroadcastLen,
       addChatRun,
       removeChatRun,
+      settleAbortedRunSession: abortedRunSettler.settle,
       subscribeSessionEvents: sessionEventSubscribers.subscribe,
       unsubscribeSessionEvents: sessionEventSubscribers.unsubscribe,
       subscribeSessionMessageEvents: sessionMessageSubscribers.subscribe,
@@ -2789,6 +2800,12 @@ export async function startGatewayServer(
         logChannels,
       }));
       unavailableGatewayMethods.delete("chat.history");
+      // Clients may hold a snapshot that says 「booting」: replace it now, not at the next tick.
+      void markGatewayBooted().catch((err) =>
+        log.error(`boot health refresh failed: ${String(err)}`),
+      );
+    } else {
+      setGatewayBooting(false);
     }
 
     // Run gateway_start plugin hook (fire-and-forget)

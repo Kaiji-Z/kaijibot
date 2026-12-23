@@ -133,6 +133,76 @@ export type ChatRunEntry = {
   clientRunId: string;
 };
 
+/** The session row as the session's subscribers see it after `evt`, or as it is now. */
+function buildSessionEventSnapshot(sessionKey: string, evt?: AgentEventPayload) {
+  const row = loadGatewaySessionRow(sessionKey);
+  const lifecyclePatch = evt
+    ? deriveGatewaySessionLifecycleSnapshot({
+        session: row
+          ? {
+              updatedAt: row.updatedAt ?? undefined,
+              status: row.status,
+              startedAt: row.startedAt,
+              endedAt: row.endedAt,
+              runtimeMs: row.runtimeMs,
+              abortedLastRun: row.abortedLastRun,
+            }
+          : undefined,
+        event: evt,
+      })
+    : {};
+  const session = row ? { ...row, ...lifecyclePatch } : undefined;
+  const snapshotSource = session ?? lifecyclePatch;
+  return {
+    ...(session ? { session } : {}),
+    updatedAt: snapshotSource.updatedAt,
+    sessionId: row?.sessionId,
+    kind: row?.kind,
+    channel: row?.channel,
+    subject: row?.subject,
+    groupChannel: row?.groupChannel,
+    space: row?.space,
+    chatType: row?.chatType,
+    origin: row?.origin,
+    spawnedBy: row?.spawnedBy,
+    spawnedWorkspaceDir: row?.spawnedWorkspaceDir,
+    forkedFromParent: row?.forkedFromParent,
+    spawnDepth: row?.spawnDepth,
+    subagentRole: row?.subagentRole,
+    subagentControlScope: row?.subagentControlScope,
+    label: row?.label,
+    displayName: row?.displayName,
+    deliveryContext: row?.deliveryContext,
+    parentSessionKey: row?.parentSessionKey,
+    childSessions: row?.childSessions,
+    thinkingLevel: row?.thinkingLevel,
+    fastMode: row?.fastMode,
+    verboseLevel: row?.verboseLevel,
+    reasoningLevel: row?.reasoningLevel,
+    elevatedLevel: row?.elevatedLevel,
+    sendPolicy: row?.sendPolicy,
+    systemSent: row?.systemSent,
+    inputTokens: row?.inputTokens,
+    outputTokens: row?.outputTokens,
+    lastChannel: row?.lastChannel,
+    lastTo: row?.lastTo,
+    lastAccountId: row?.lastAccountId,
+    lastThreadId: row?.lastThreadId,
+    totalTokens: row?.totalTokens,
+    totalTokensFresh: row?.totalTokensFresh,
+    contextTokens: row?.contextTokens,
+    estimatedCostUsd: row?.estimatedCostUsd,
+    responseUsage: row?.responseUsage,
+    modelProvider: row?.modelProvider,
+    model: row?.model,
+    status: snapshotSource.status,
+    startedAt: snapshotSource.startedAt,
+    endedAt: snapshotSource.endedAt,
+    runtimeMs: snapshotSource.runtimeMs,
+    abortedLastRun: snapshotSource.abortedLastRun,
+  };
+}
+
 export type ChatRunRegistry = {
   add: (sessionId: string, entry: ChatRunEntry) => void;
   peek: (sessionId: string) => ChatRunEntry | undefined;
@@ -201,6 +271,8 @@ export type ChatRunState = {
   /** Length of text at the time of the last broadcast, used to avoid duplicate flushes. */
   deltaLastBroadcastLen: Map<string, number>;
   abortedRuns: Map<string, number>;
+  /** Runs whose session row the abort itself settled (runId → settled at). */
+  abortedSessionSettledRuns: Map<string, number>;
   clear: () => void;
 };
 
@@ -211,6 +283,7 @@ export function createChatRunState(): ChatRunState {
   const deltaSentAt = new Map<string, number>();
   const deltaLastBroadcastLen = new Map<string, number>();
   const abortedRuns = new Map<string, number>();
+  const abortedSessionSettledRuns = new Map<string, number>();
 
   const clear = () => {
     registry.clear();
@@ -219,6 +292,7 @@ export function createChatRunState(): ChatRunState {
     deltaSentAt.clear();
     deltaLastBroadcastLen.clear();
     abortedRuns.clear();
+    abortedSessionSettledRuns.clear();
   };
 
   return {
@@ -228,6 +302,7 @@ export function createChatRunState(): ChatRunState {
     deltaSentAt,
     deltaLastBroadcastLen,
     abortedRuns,
+    abortedSessionSettledRuns,
     clear,
   };
 }
@@ -437,6 +512,69 @@ export type ChatEventBroadcast = (
 
 export type NodeSendToSession = (sessionKey: string, event: string, payload: unknown) => void;
 
+/**
+ * Settles the session row of an aborted run.
+ *
+ * The abort used to leave the row 「running」 until the engine's own lifecycle end arrived, and a
+ * run killed in the middle of a tool call does not always send one. The abort now writes the row
+ * itself (killed, at once). Whatever the engine still says about that run afterwards must not
+ * move the row again: by then it may belong to a newer run in the same session.
+ */
+export type AbortedRunSessionSettler = {
+  /** Writes the row as killed for this run and tells the session's subscribers. */
+  settle: (runId: string, sessionKey: string) => void;
+  /** True while the row was settled by the abort and the run has not started again since. */
+  isSettled: (runId: string) => boolean;
+  /** The run started after all (it was aborted before its start arrived): its end settles it. */
+  forget: (runId: string) => void;
+};
+
+export function createAbortedRunSessionSettler(params: {
+  broadcastToConnIds: AgentEventHandlerOptions["broadcastToConnIds"];
+  sessionEventSubscribers: SessionEventSubscriberRegistry;
+  chatRunState: ChatRunState;
+}): AbortedRunSessionSettler {
+  const { broadcastToConnIds, sessionEventSubscribers, chatRunState } = params;
+
+  const isSettled = (runId: string) => chatRunState.abortedSessionSettledRuns.has(runId);
+
+  const forget = (runId: string) => {
+    chatRunState.abortedSessionSettledRuns.delete(runId);
+  };
+
+  const settle = (runId: string, sessionKey: string) => {
+    const endedAt = Date.now();
+    const event: AgentEventPayload = {
+      runId,
+      seq: 0,
+      stream: "lifecycle",
+      ts: endedAt,
+      sessionKey,
+      data: { phase: "end", stopReason: "aborted", endedAt },
+    };
+    chatRunState.abortedSessionSettledRuns.set(runId, endedAt);
+    void persistGatewaySessionLifecycleEvent({ sessionKey, event }).catch(() => undefined);
+    const sessionEventConnIds = sessionEventSubscribers.getAll();
+    if (sessionEventConnIds.size === 0) {
+      return;
+    }
+    broadcastToConnIds(
+      "sessions.changed",
+      {
+        sessionKey,
+        phase: "end",
+        runId,
+        ts: endedAt,
+        ...buildSessionEventSnapshot(sessionKey, event),
+      },
+      sessionEventConnIds,
+      { dropIfSlow: true },
+    );
+  };
+
+  return { settle, isSettled, forget };
+}
+
 export type AgentEventHandlerOptions = {
   broadcast: ChatEventBroadcast;
   broadcastToConnIds: (
@@ -454,6 +592,7 @@ export type AgentEventHandlerOptions = {
   sessionEventSubscribers: SessionEventSubscriberRegistry;
   lifecycleErrorRetryGraceMs?: number;
   isChatSendRunActive?: (runId: string) => boolean;
+  abortedRunSettler?: AbortedRunSessionSettler;
 };
 
 export function createAgentEventHandler({
@@ -468,6 +607,7 @@ export function createAgentEventHandler({
   sessionEventSubscribers,
   lifecycleErrorRetryGraceMs = AGENT_LIFECYCLE_ERROR_RETRY_GRACE_MS,
   isChatSendRunActive = () => false,
+  abortedRunSettler,
 }: AgentEventHandlerOptions) {
   const pendingTerminalLifecycleErrors = new Map<string, NodeJS.Timeout>();
 
@@ -485,75 +625,6 @@ export function createAgentEventHandler({
     }
     clearTimeout(pending);
     pendingTerminalLifecycleErrors.delete(runId);
-  };
-
-  const buildSessionEventSnapshot = (sessionKey: string, evt?: AgentEventPayload) => {
-    const row = loadGatewaySessionRow(sessionKey);
-    const lifecyclePatch = evt
-      ? deriveGatewaySessionLifecycleSnapshot({
-          session: row
-            ? {
-                updatedAt: row.updatedAt ?? undefined,
-                status: row.status,
-                startedAt: row.startedAt,
-                endedAt: row.endedAt,
-                runtimeMs: row.runtimeMs,
-                abortedLastRun: row.abortedLastRun,
-              }
-            : undefined,
-          event: evt,
-        })
-      : {};
-    const session = row ? { ...row, ...lifecyclePatch } : undefined;
-    const snapshotSource = session ?? lifecyclePatch;
-    return {
-      ...(session ? { session } : {}),
-      updatedAt: snapshotSource.updatedAt,
-      sessionId: row?.sessionId,
-      kind: row?.kind,
-      channel: row?.channel,
-      subject: row?.subject,
-      groupChannel: row?.groupChannel,
-      space: row?.space,
-      chatType: row?.chatType,
-      origin: row?.origin,
-      spawnedBy: row?.spawnedBy,
-      spawnedWorkspaceDir: row?.spawnedWorkspaceDir,
-      forkedFromParent: row?.forkedFromParent,
-      spawnDepth: row?.spawnDepth,
-      subagentRole: row?.subagentRole,
-      subagentControlScope: row?.subagentControlScope,
-      label: row?.label,
-      displayName: row?.displayName,
-      deliveryContext: row?.deliveryContext,
-      parentSessionKey: row?.parentSessionKey,
-      childSessions: row?.childSessions,
-      thinkingLevel: row?.thinkingLevel,
-      fastMode: row?.fastMode,
-      verboseLevel: row?.verboseLevel,
-      reasoningLevel: row?.reasoningLevel,
-      elevatedLevel: row?.elevatedLevel,
-      sendPolicy: row?.sendPolicy,
-      systemSent: row?.systemSent,
-      inputTokens: row?.inputTokens,
-      outputTokens: row?.outputTokens,
-      lastChannel: row?.lastChannel,
-      lastTo: row?.lastTo,
-      lastAccountId: row?.lastAccountId,
-      lastThreadId: row?.lastThreadId,
-      totalTokens: row?.totalTokens,
-      totalTokensFresh: row?.totalTokensFresh,
-      contextTokens: row?.contextTokens,
-      estimatedCostUsd: row?.estimatedCostUsd,
-      responseUsage: row?.responseUsage,
-      modelProvider: row?.modelProvider,
-      model: row?.model,
-      status: snapshotSource.status,
-      startedAt: snapshotSource.startedAt,
-      endedAt: snapshotSource.endedAt,
-      runtimeMs: snapshotSource.runtimeMs,
-      abortedLastRun: snapshotSource.abortedLastRun,
-    };
   };
 
   const finalizeLifecycleEvent = (
@@ -578,6 +649,8 @@ export function createAgentEventHandler({
     const eventRunId = chatLink?.clientRunId ?? evt.runId;
     const isAborted =
       chatRunState.abortedRuns.has(clientRunId) || chatRunState.abortedRuns.has(evt.runId);
+    // The abort already settled this run's row; by now the row may belong to a newer run.
+    const settledByAbort = isAborted && (abortedRunSettler?.isSettled(evt.runId) ?? false);
 
     if (isControlUiVisible && sessionKey) {
       if (!isAborted) {
@@ -626,7 +699,7 @@ export function createAgentEventHandler({
     agentRunSeq.delete(evt.runId);
     agentRunSeq.delete(clientRunId);
 
-    if (sessionKey) {
+    if (sessionKey && !settledByAbort) {
       void persistGatewaySessionLifecycleEvent({ sessionKey, event: evt }).catch(() => undefined);
       const sessionEventConnIds = sessionEventSubscribers.getAll();
       if (sessionEventConnIds.size > 0) {
@@ -980,6 +1053,8 @@ export function createAgentEventHandler({
     }
 
     if (sessionKey && lifecyclePhase === "start") {
+      // A start the abort ran ahead of: this run's own end has to settle its row after all.
+      abortedRunSettler?.forget(evt.runId);
       void persistGatewaySessionLifecycleEvent({ sessionKey, event: evt }).catch(() => undefined);
       const sessionEventConnIds = sessionEventSubscribers.getAll();
       if (sessionEventConnIds.size > 0) {

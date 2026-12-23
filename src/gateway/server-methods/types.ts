@@ -80,6 +80,8 @@ export type GatewayRequestContext = {
     clientRunId: string,
     sessionKey?: string,
   ) => { sessionKey: string; clientRunId: string } | undefined;
+  /** Settles an aborted run's session row when the engine's own end cannot be waited for. */
+  settleAbortedRunSession?: (runId: string, sessionKey: string) => void;
   subscribeSessionEvents: (connId: string) => void;
   unsubscribeSessionEvents: (connId: string) => void;
   subscribeSessionMessageEvents: (connId: string, sessionKey: string) => void;

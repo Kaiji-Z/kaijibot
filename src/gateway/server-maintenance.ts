@@ -28,7 +28,10 @@ export function startGatewayMaintenanceTimers(params: {
   logHealth: { error: (msg: string) => void };
   dedupe: Map<string, DedupeEntry>;
   chatAbortControllers: Map<string, ChatAbortControllerEntry>;
-  chatRunState: { abortedRuns: Map<string, number> };
+  chatRunState: {
+    abortedRuns: Map<string, number>;
+    abortedSessionSettledRuns?: Map<string, number>;
+  };
   chatRunBuffers: Map<string, string>;
   chatDeltaSentAt: Map<string, number>;
   chatDeltaLastBroadcastLen: Map<string, number>;
@@ -39,6 +42,7 @@ export function startGatewayMaintenanceTimers(params: {
   ) => ChatRunEntry | undefined;
   agentRunSeq: Map<string, number>;
   nodeSendToSession: (sessionKey: string, event: string, payload: unknown) => void;
+  settleAbortedRunSession?: (runId: string, sessionKey: string) => void;
   mediaCleanupTtlMs?: number;
 }): {
   tickInterval: ReturnType<typeof setInterval>;
@@ -118,6 +122,7 @@ export function startGatewayMaintenanceTimers(params: {
           agentRunSeq: params.agentRunSeq,
           broadcast: params.broadcast,
           nodeSendToSession: params.nodeSendToSession,
+          settleSession: params.settleAbortedRunSession,
         },
         { runId, sessionKey: entry.sessionKey, stopReason: "timeout" },
       );
@@ -132,6 +137,13 @@ export function startGatewayMaintenanceTimers(params: {
       params.chatRunBuffers.delete(runId);
       params.chatDeltaSentAt.delete(runId);
       params.chatDeltaLastBroadcastLen.delete(runId);
+    }
+    // The settled marks outlive abortedRuns (a late end takes the run out of that map), so
+    // they are swept on their own clock.
+    for (const [runId, settledAt] of params.chatRunState.abortedSessionSettledRuns ?? []) {
+      if (now - settledAt > ABORTED_RUN_TTL_MS) {
+        params.chatRunState.abortedSessionSettledRuns?.delete(runId);
+      }
     }
 
     // Sweep stale buffers for runs that were never explicitly aborted.

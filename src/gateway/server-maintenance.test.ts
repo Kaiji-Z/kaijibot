@@ -36,7 +36,7 @@ function createMaintenanceTimerDeps() {
     logHealth: { error: () => {} },
     dedupe: new Map(),
     chatAbortControllers: new Map(),
-    chatRunState: { abortedRuns: new Map() },
+    chatRunState: { abortedRuns: new Map(), abortedSessionSettledRuns: new Map() },
     chatRunBuffers: new Map(),
     chatDeltaSentAt: new Map(),
     chatDeltaLastBroadcastLen: new Map(),
@@ -200,6 +200,48 @@ describe("startGatewayMaintenanceTimers", () => {
     expect(deps.chatRunBuffers.has(runId)).toBe(false);
     expect(deps.chatDeltaSentAt.has(runId)).toBe(false);
     expect(deps.chatDeltaLastBroadcastLen.has(runId)).toBe(false);
+
+    stopMaintenanceTimers(timers);
+  });
+
+  it("sweeps the settled-by-abort marks on the same clock as the aborted runs", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-22T00:00:00Z"));
+    const { startGatewayMaintenanceTimers } = await import("./server-maintenance.js");
+    const deps = createMaintenanceTimerDeps();
+    const aged = "run-settled-aged";
+    const fresh = "run-settled-fresh";
+    deps.chatRunState.abortedSessionSettledRuns.set(aged, Date.now() - ABORTED_RUN_TTL_MS - 1);
+    deps.chatRunState.abortedSessionSettledRuns.set(fresh, Date.now());
+
+    const timers = startGatewayMaintenanceTimers(deps);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(deps.chatRunState.abortedSessionSettledRuns.has(aged)).toBe(false);
+    expect(deps.chatRunState.abortedSessionSettledRuns.has(fresh)).toBe(true);
+
+    stopMaintenanceTimers(timers);
+  });
+
+  // A run the sweep aborts on timeout gets the same treatment as one the user stopped.
+  it("settles the session row of a run it aborts on timeout", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-22T00:00:00Z"));
+    const { startGatewayMaintenanceTimers } = await import("./server-maintenance.js");
+    const deps = createMaintenanceTimerDeps();
+    const runId = "run-timed-out";
+    deps.chatAbortControllers.set(runId, {
+      ...createActiveRun("main"),
+      expiresAtMs: Date.now() - 1,
+    });
+    const settleAbortedRunSession = vi.fn();
+
+    const timers = startGatewayMaintenanceTimers({ ...deps, settleAbortedRunSession });
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(settleAbortedRunSession).toHaveBeenCalledWith({ runId, sessionKey: "main" });
 
     stopMaintenanceTimers(timers);
   });

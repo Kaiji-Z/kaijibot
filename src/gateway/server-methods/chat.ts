@@ -1093,6 +1093,7 @@ function createChatAbortOps(context: GatewayRequestContext): ChatAbortOps {
     agentRunSeq: context.agentRunSeq,
     broadcast: context.broadcast,
     nodeSendToSession: context.nodeSendToSession,
+    settleSession: context.settleAbortedRunSession,
   };
 }
 

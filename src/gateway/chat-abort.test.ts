@@ -140,4 +140,21 @@ describe("abortChatRunById", () => {
       }),
     );
   });
+
+  // A run killed mid-call does not always get the engine's own lifecycle end, so its session row
+  // stayed 「running」 until something else touched it. The abort settles the row itself.
+  it("settles the session row once the run is aborted, after the aborted chat frame", () => {
+    const runId = "run-1";
+    const sessionKey = "main";
+    const ops = createOps({ runId, entry: createActiveEntry(sessionKey) });
+    const settleSession = vi.fn();
+    ops.settleSession = settleSession;
+
+    const result = abortChatRunById(ops, { runId, sessionKey });
+
+    expect(result).toEqual({ aborted: true });
+    expect(settleSession).toHaveBeenCalledTimes(1);
+    expect(settleSession).toHaveBeenCalledWith(runId, sessionKey);
+    expect(ops.chatAbortedRuns.has(runId)).toBe(true);
+  });
 });
