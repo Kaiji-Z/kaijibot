@@ -33,8 +33,11 @@
 #
 # How the phone reaches the gateway: a tiny TCP relay on the emulator's own loopback
 # (scripts/launcher-smoke-relay.sh) forwards 18799 and 18798 to the emulator's host alias. `adb
-# reverse` is not used: it resets idle connections after about 11 s. The host alias itself cannot
-# serve the page because it is not a secure context, and the page needs one to make its identity.
+# reverse` is not used: it resets idle connections after about 11 s, and a mapping another tool
+# left on the emulator holds the relay's ports (measured 2026-12-24: the relay got EADDRINUSE on
+# both and P7 failed), so every mapping is dropped before the relay starts. The host alias itself
+# cannot serve the page because it is not a secure context, and the page needs one to make its
+# identity.
 #
 # Only the first screen is exported. Every other screen is reached through the debug route of the
 # first screen (`--es debugScreen local|remote|gateway`): the app is stopped first and started with
@@ -500,7 +503,12 @@ echo "$up_out" | sed 's/^/  /'
 WSL_UP=1
 printf '%s\n' "$up_out" | grep -q "gateway GET /api/status -> 200" || { echo "ISOLATED_GATEWAY_DOWN (the WSL side did not report \"gateway GET /api/status -> 200\"; see its lines above — is something else listening on 18798 or 18799?)"; exit 2; }
 bash "$SCRIPT_DIR/launcher-smoke-relay.sh" build | tail -1 | sed 's/^/  /'
-bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up | sed 's/^/  /'
+# A reverse tunnel left on this emulator by another tool holds the relay's ports: drop them all.
+adb reverse --remove-all > /dev/null 2>&1
+relay_out=$(bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up 2>&1)
+relay_rc=$?
+printf '%s\n' "$relay_out" | sed 's/^/  /'
+[ "$relay_rc" = 0 ] || { echo "RELAY_DOWN (the relay is not listening on 18799 and 18798; see its lines above)"; exit 2; }
 RELAY_UP=1
 
 # ---------------------------------------------------------------- P1 first screen
@@ -697,8 +705,10 @@ injected=$(wsl inject p7)
 echo "$injected" | sed 's/^/  /'
 p7_text=$(printf '%s\n' "$injected" | sed -n 's/^TEXT=//p')
 p7_session=$(printf '%s\n' "$injected" | sed -n 's/^SESSION_KEY=//p')
-bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up | sed 's/^/  /'
-RELAY_UP=1
+relay_out=$(bash "$SCRIPT_DIR/launcher-smoke-relay.sh" up 2>&1)
+relay_rc=$?
+printf '%s\n' "$relay_out" | sed 's/^/  /'
+if [ "$relay_rc" = 0 ]; then RELAY_UP=1; else echo "  the relay did not come back (see its lines above)"; rc=1; fi
 waitfor "NATIVE_HELLO" 90 || rc=1
 waitfor "CATCHUP count=1" 20 || rc=1
 waitfor "NOTIFY session=$p7_session" 20 || rc=1

@@ -11,6 +11,10 @@
 #   bash scripts/launcher-smoke-relay.sh down    stop it on the device
 #   bash scripts/launcher-smoke-relay.sh status  list its listening ports on the device
 #
+# `up` exits 2 when the relay is not listening on every port. One way that happens: a reverse
+# tunnel left on the device (`adb reverse`) holds the ports (measured 2026-12-24 — EADDRINUSE on
+# both).
+#
 # RELAY_PORTS is a flat list of `<device loopback port> <host port>` pairs, all forwarded to
 # RELAY_TARGET_HOST; the defaults serve the isolated gateway (18799) and the forwarder that looks
 # like a remote gateway (18798).
@@ -41,6 +45,28 @@ relay_args() {
 
 relay_pids() {
   "$ADB" shell ps -A -o PID,ARGS 2>/dev/null | tr -d '\r' | awk -v m="$MAIN" 'index($0, m) && $0 !~ /ps -A/ { print $1 }'
+}
+
+relay_log() { "$ADB" shell cat "$DEVICE_LOG" 2>/dev/null | tr -d '\r'; }
+
+# Every listen port has its line in the relay's own log (the log is removed before each start).
+relay_ready() {
+  local log i
+  log=$(relay_log)
+  for ((i = 0; i < ${#PORTS[@]}; i += 2)); do
+    printf '%s\n' "$log" | grep -q "\[relay\] listening 127.0.0.1:${PORTS[i]} " || return 1
+  done
+  return 0
+}
+
+# Stop the relay and wait until it is gone: a killed JVM holds its ports for a moment longer.
+relay_stop() {
+  local n=0 pid
+  for pid in $(relay_pids); do "$ADB" shell kill "$pid" >/dev/null 2>&1; done
+  until [ -z "$(relay_pids)" ] || [ "$n" -ge 20 ]; do
+    sleep 1
+    n=$((n + 1))
+  done
 }
 
 case "$cmd" in
@@ -160,22 +186,27 @@ JAVA
   up)
     JAR="$WORK/out/kb-launcher-relay.jar"
     [ -f "$JAR" ] || { echo "not built: run build first" >&2; exit 2; }
-    relay_pids | while read -r pid; do "$ADB" shell kill "$pid" >/dev/null 2>&1; done
-    sleep 1
+    relay_stop
+    "$ADB" shell rm -f "$DEVICE_LOG"
     "$ADB" push "$JAR" "$DEVICE_JAR" | tail -1
     ARGS=$(relay_args)
     printf '#!/system/bin/sh\nsetsid nohup env CLASSPATH=%s app_process /system/bin %s %s > %s 2>&1 < /dev/null &\n' \
       "$DEVICE_JAR" "$MAIN" "$ARGS" "$DEVICE_LOG" > "$WORK/start.sh"
     "$ADB" push "$WORK/start.sh" /data/local/tmp/kb-launcher-relay-start.sh | tail -1
     "$ADB" shell sh /data/local/tmp/kb-launcher-relay-start.sh
-    sleep 2
+    # The JVM takes a moment on a short host: wait for every port to listen, or for one to give up.
+    n=0
+    until relay_ready || relay_log | grep -q '\[relay\] port .* failed' || [ "$n" -ge 20 ]; do
+      sleep 1
+      n=$((n + 1))
+    done
     echo "relay pids: $(relay_pids | tr '\n' ' ')"
-    "$ADB" shell cat "$DEVICE_LOG" | tr -d '\r' | head -4
+    relay_log | head -4
+    relay_ready || { echo "RELAY_DOWN (see the relay's lines above; \`adb reverse --list\` shows a tunnel that holds its ports)" >&2; exit 2; }
     ;;
 
   down)
-    for pid in $(relay_pids); do "$ADB" shell kill "$pid" >/dev/null 2>&1; done
-    sleep 1
+    relay_stop
     echo "relay pids left: $(relay_pids | tr '\n' ' ')"
     ;;
 
