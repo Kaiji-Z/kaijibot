@@ -211,6 +211,15 @@ dumpxml() {
 # The dump is one long line: split it into node elements before looking anything up.
 node_with_id() { dumpxml | grep -oE '<node [^>]*>' | grep -F "resource-id=\"$PKG:id/$1\""; }
 
+# id_bounds <view id>: where the view with that resource id lies on the screen, as "x1 y1 x2 y2" of
+# the part that is visible (nothing when it is not on screen).
+id_bounds() {
+  local bounds
+  bounds=$(node_with_id "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
+  [ -n "$bounds" ] || return 1
+  printf '%s\n' "${bounds//[^0-9]/ }"
+}
+
 # tapid <view id> [seconds to wait]: tap the centre of the first view with that resource id once it
 # is on screen; counts the tap. A view can trail its screen's log line by a moment on a cold
 # emulator, so the default wait is 10 seconds.
@@ -522,6 +531,20 @@ waitfor "HOME local=" 25 || rc=1
 lines | grep -qF "HOME local=termux_missing remote=tailscale_missing" || { echo "  unexpected HOME line: $(lines | grep -m1 'HOME ')"; rc=1; }
 for text in "KaijiBot 安装在哪里" "本机" "远端"; do
   hastext "$text" 5 || { echo "  text missing: $text"; rc=1; }
+done
+# Both answer cards stand inside the screen with the page's margin beside them. A first-screen
+# column wider than the phone still shows every text, so only the bounds tell.
+read -r w h <<< "$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -1)"
+density=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | head -1)
+margin=""
+[ -n "$density" ] && margin=$(( 20 * density / 320 )) # half of the page's padding, 20dp
+for id in localButton remoteButton; do
+  bounds=$(id_bounds "$id") || continue # a card below the fold on a short screen is not judged
+  read -r x1 y1 x2 y2 <<< "$bounds"
+  { [ -n "$x2" ] && [ -n "$w" ] && [ -n "$margin" ]; } || continue
+  if [ "$x1" -lt "$margin" ] || [ "$x2" -gt $(( w - margin )) ]; then
+    echo "  $id touches the screen's edge: [$x1,$y1][$x2,$y2] on ${w}x${h}"; rc=1
+  fi
 done
 [ "$rc" = 0 ] || echo "  first screen shows: $(screen_texts)"
 record P1 "first screen" "$rc"
