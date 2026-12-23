@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ASCII logo on the first screen: one width in every orientation, so a turn of the phone
+         does not turn it into a wall (the narrowest phones leave exactly this much beside the
+         page's margins). -->
+    <dimen name="home_logo_width">280dp</dimen>
+</resources>

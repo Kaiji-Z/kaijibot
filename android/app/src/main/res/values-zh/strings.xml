@@ -6,6 +6,7 @@
 
     <!-- 首页：一个问题，两个固定答案 -->
     <string name="home_title">KaijiBot 安装在哪里？</string>
+    <string name="home_tagline">Think. Learn. Reach out.</string>
     <string name="home_local_name">本机</string>
     <string name="home_local_sub">这台手机</string>
     <string name="home_remote_name">远端</string>

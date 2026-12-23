@@ -9,6 +9,7 @@
 
     <!-- Home: one question, two answers -->
     <string name="home_title">Where is KaijiBot installed?</string>
+    <string name="home_tagline">Think. Learn. Reach out.</string>
     <string name="home_local_name">On this phone</string>
     <string name="home_local_sub">Runs in Termux</string>
     <string name="home_remote_name">On a computer</string>
