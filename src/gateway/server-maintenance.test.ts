@@ -231,17 +231,18 @@ describe("startGatewayMaintenanceTimers", () => {
     const { startGatewayMaintenanceTimers } = await import("./server-maintenance.js");
     const deps = createMaintenanceTimerDeps();
     const runId = "run-timed-out";
-    deps.chatAbortControllers.set(runId, {
-      ...createActiveRun("main"),
-      expiresAtMs: Date.now() - 1,
-    });
+    const entry = { ...createActiveRun("main"), expiresAtMs: Date.now() - 1 };
+    deps.chatAbortControllers.set(runId, entry);
     const settleAbortedRunSession = vi.fn();
 
     const timers = startGatewayMaintenanceTimers({ ...deps, settleAbortedRunSession });
 
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(settleAbortedRunSession).toHaveBeenCalledWith({ runId, sessionKey: "main" });
+    expect(entry.controller.signal.aborted).toBe(true);
+    expect(deps.chatAbortControllers.has(runId)).toBe(false);
+    expect(settleAbortedRunSession).toHaveBeenCalledTimes(1);
+    expect(settleAbortedRunSession).toHaveBeenCalledWith(runId, "main");
 
     stopMaintenanceTimers(timers);
   });
