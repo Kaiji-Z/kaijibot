@@ -297,6 +297,97 @@ describe("attention registry generation rules", () => {
     expect(registry.get("run.error:r5")?.status).toBe("resolved");
   });
 
+  it("a session row that was running before the error does not resolve it", () => {
+    // Live 2026-12-23: a run failed 30 ms after it started. The session entry keeps 「running」
+    // until the error's retry grace is over, so the row a new subscriber is replayed — and the
+    // mirrors of the failed run itself — still said running, and each one resolved the error
+    // that had just been raised (7 of 9 runs lost their notice).
+    const { registry, changes } = makeRegistry();
+    registry.observe("agent", lifecycle("r8", "start", { startedAt: 1_000_000 }));
+    registry.observe("agent", {
+      runId: "r8",
+      stream: "lifecycle",
+      data: { phase: "error", error: { message: "no key" }, endedAt: 1_000_030 },
+      sessionKey: "agent:main:main",
+      seq: 2,
+      ts: 1_000_030,
+    });
+    expect(registry.get("run.error:r8")?.status).toBe("open");
+    const staleRow = {
+      sessionKey: "agent:main:main",
+      phase: "message",
+      ts: 1_015_000,
+      status: "running",
+      startedAt: 1_000_000,
+      session: { key: "agent:main:main", status: "running", startedAt: 1_000_000 },
+    };
+    registry.observe("sessions.changed", staleRow);
+    registry.observe("sessions.changed", { ...staleRow, ts: 1_030_000 });
+    expect(registry.get("run.error:r8")?.status).toBe("open");
+    expect(changes.at(-1)?.reason).toBe("added");
+    // A row that says running but not since when proves nothing either.
+    registry.observe("sessions.changed", {
+      sessionKey: "agent:main:main",
+      phase: "message",
+      ts: 1_040_000,
+      status: "running",
+    });
+    expect(registry.get("run.error:r8")?.status).toBe("open");
+  });
+
+  it("an earlier error is resolved by a run that starts after it, whether or not anyone watches the session", () => {
+    // 「Back to running」 used to ride on sessions.changed, which is only sent when a client
+    // subscribes — with nobody watching, an error that the retry healed stayed open for good.
+    const { registry } = makeRegistry();
+    registry.observe("agent", lifecycle("r10", "start", { startedAt: 1_000_000 }));
+    registry.observe("agent", {
+      runId: "r10",
+      stream: "lifecycle",
+      data: { phase: "error", error: { message: "x" } },
+      sessionKey: "agent:main:main",
+      seq: 2,
+      ts: 1_000_100,
+    });
+    registry.observe("agent", lifecycle("r10", "start", { startedAt: 1_002_000 }));
+    expect(registry.get("run.error:r10")?.status).toBe("resolved");
+    registry.observe("agent", lifecycle("r10", "end"));
+    expect(registry.list("all").map((item) => item.id)).toEqual(["run.error:r10"]);
+    expect(registry.get("run.error:r10")?.status).toBe("resolved");
+  });
+
+  it("a retried run reports its final failure again", () => {
+    // Live 2026-12-22: a 429 was retried under one run id. The retry's start resolved the first
+    // error and the final failure was folded as 「already ended」 — nothing was left to tell.
+    const { registry, changes } = makeRegistry();
+    registry.observe("agent", lifecycle("r11", "start", { startedAt: 1_000_000 }));
+    registry.observe("agent", lifecycle("r11", "error", { error: { message: "429 (1/4)" } }));
+    expect(registry.get("run.error:r11")?.status).toBe("open");
+    // The gateway announces the retry the way it announces any start: the lifecycle frame first,
+    // then the session row to whoever subscribes to the session.
+    registry.observe("agent", {
+      ...lifecycle("r11", "start", { startedAt: 1_002_000 }),
+      ts: 1_002_000,
+    });
+    registry.observe("sessions.changed", {
+      sessionKey: "agent:main:main",
+      phase: "start",
+      runId: "r11",
+      ts: 1_002_000,
+      startedAt: 1_002_000,
+      status: "running",
+    });
+    // The retry makes the first failure stale.
+    expect(registry.get("run.error:r11")?.status).toBe("resolved");
+    registry.observe("agent", {
+      ...lifecycle("r11", "error", { error: { message: "429 (4/4)" } }),
+      ts: 1_006_000,
+    });
+    const item = registry.get("run.error:r11");
+    expect(item?.status).toBe("open");
+    expect(item?.detail).toMatchObject({ errorMessage: "429 (4/4)" });
+    expect(changes.at(-1)?.reason).toBe("updated");
+  });
+
   it("fires onRunEnded subscribers once per run", () => {
     const { registry } = makeRegistry();
     const ended: RunEndedInfo[] = [];

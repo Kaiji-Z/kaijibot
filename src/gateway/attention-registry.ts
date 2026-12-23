@@ -170,6 +170,32 @@ export function createAttentionRegistry(deps?: {
     return sessionKey ? (parseAgentSessionKey(sessionKey)?.agentId ?? undefined) : undefined;
   }
 
+  function finiteTimestamp(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Back to running on a session ⇒ that session's unhandled run.error is stale: resolve it.
+   * Only errors raised BEFORE the run in question started count. The status alone proved
+   * nothing: the session entry keeps 「running」 until the error's retry grace is over, so the
+   * row a new subscriber is replayed — and the mirrors of the failed run itself — still said
+   * running, and each one resolved the error that had just been raised (7 of 9 failed runs on
+   * a scratch gateway, 2026-12-23, lost their notice within a second).
+   */
+  function resolveStaleErrors(sessionKey: string, runningSince: number): void {
+    for (const [errorRunId, errorSessionKey] of errorRunSessions) {
+      if (errorSessionKey !== sessionKey) {
+        continue;
+      }
+      const error = items.get(`run.error:${errorRunId}`);
+      if (!error || error.createdAtMs >= runningSince) {
+        continue;
+      }
+      markResolved(`run.error:${errorRunId}`);
+      errorRunSessions.delete(errorRunId);
+    }
+  }
+
   function finishRun(
     runId: string,
     outcome: "done" | "failed" | "aborted",
@@ -265,9 +291,21 @@ export function createAttentionRegistry(deps?: {
       track.sessionKey = sessionKey;
     }
     if (phase === "start") {
-      track.startedAt =
+      const startedAt =
         typeof data.startedAt === "number" ? data.startedAt : (track.startedAt ?? ts);
+      track.startedAt = startedAt;
       runs.set(p.runId, track);
+      // A run that starts again under its own id is a retry. Its next ending is folded again:
+      // the retry's start makes the first failure stale, and the final failure has to reach
+      // 「needs you」 — it used to be dropped as 「already ended」 (a 429 retried four times,
+      // 2026-12-22, left no notice at all).
+      endedRuns.delete(p.runId);
+      // Here rather than on sessions.changed, which only travels while a client subscribes to
+      // the session: with nobody watching, an error the retry healed stayed open for good.
+      const runSessionKey = track.sessionKey;
+      if (runSessionKey) {
+        resolveStaleErrors(runSessionKey, startedAt);
+      }
       for (const cb of runStartedCbs) {
         try {
           cb({ runId: p.runId, ...(sessionKey !== undefined ? { sessionKey } : {}) });
@@ -392,6 +430,8 @@ export function createAttentionRegistry(deps?: {
       phase?: unknown;
       status?: unknown;
       ts?: unknown;
+      startedAt?: unknown;
+      session?: unknown;
     };
     const sessionKey = textOf(p.sessionKey);
     if (!sessionKey) {
@@ -414,15 +454,18 @@ export function createAttentionRegistry(deps?: {
         orphan.sessionKey = sessionKey;
       }
     }
-    // Back to running on a session ⇒ that session's unhandled run.error is stale: resolve it.
-    // Running now covers the first observation of a session too: no prior non-running row
-    // exists yet, but the stale run.error still predates this run.
     if (running) {
-      for (const [errorRunId, errorSessionKey] of errorRunSessions) {
-        if (errorSessionKey === sessionKey) {
-          markResolved(`run.error:${errorRunId}`);
-          errorRunSessions.delete(errorRunId);
-        }
+      const row = (typeof p.session === "object" && p.session !== null ? p.session : {}) as {
+        startedAt?: unknown;
+      };
+      const runningSince =
+        finiteTimestamp(p.startedAt) ??
+        finiteTimestamp(row.startedAt) ??
+        // A start row with no start time is dated by the frame itself; a mirror that says
+        // 「running」 but not since when proves nothing (see resolveStaleErrors).
+        (phase === "start" ? finiteTimestamp(p.ts) : undefined);
+      if (runningSince !== undefined) {
+        resolveStaleErrors(sessionKey, runningSince);
       }
     }
   }
