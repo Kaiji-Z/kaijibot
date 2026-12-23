@@ -7,6 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { AsciiLogo } from "../components/AsciiLogo.tsx";
 import { cn } from "../components/cn.ts";
 import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { Sheet } from "../components/Sheet.tsx";
@@ -271,7 +272,11 @@ export function AppShell({ children }: AppShellProps) {
         {compact ? null : (
           <div className={cn("side-col", rail && "side-col--rail")}>
             <nav className="side-nav" aria-label={t("shell.tabs")}>
-              <div className="side-nav__brand">{t("shell.brand")}</div>
+              {/* The name in ASCII art, where the old Control UI's sidebar had it; the icon rail
+                  has room for its first letter alone. */}
+              <div className="side-nav__brand">
+                <AsciiLogo mark={rail} />
+              </div>
               <div className="side-nav__items">
                 {SIDE_ITEMS.map((item) => (
                   <NavButton key={item.route} item={item} current={tab} />
@@ -316,7 +321,9 @@ export function AppShell({ children }: AppShellProps) {
                     <span>{t("nav.home")}</span>
                   </button>
                 ) : compact ? (
-                  <span className="app-topbar__brand">{t("shell.brand")}</span>
+                  <span className="app-topbar__brand">
+                    <AsciiLogo />
+                  </span>
                 ) : null}
               </>
             ) : (

@@ -170,12 +170,22 @@ kbd {
   mask-image: linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%);
 }
 
+/* The name in ASCII art (AsciiLogo.tsx): shapes that take the accent, as accent text would. */
+.ascii-logo {
+  display: block;
+  flex-shrink: 0;
+  color: var(--accent-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .app-topbar__brand {
   margin-right: auto;
-  color: var(--ink-strong);
-  font-size: var(--text-lead);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  line-height: 0;
+}
+
+.app-topbar__brand .ascii-logo {
+  height: 15px;
 }
 
 /* Phone: the four-tab bar has no settings tab; the top bar carries the entry. */
@@ -378,15 +388,19 @@ kbd {
 }
 
 .side-nav__brand {
-  padding: 8px 16px 12px;
-  color: var(--ink-strong);
-  font-size: var(--text-caption);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  padding: 10px 16px 12px;
+  line-height: 0;
+}
+
+.side-nav__brand .ascii-logo {
+  height: 30px;
 }
 
 .side-col--rail .side-nav__brand {
-  padding: 8px 0 12px;
+  justify-content: center;
+  padding: 10px 0 12px;
 }
 
 .side-nav__items {

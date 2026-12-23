@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { asciiLogoGeometry, KAIJIBOT_ASCII } from "../components/ascii-logo.ts";
 import { InboxPage } from "../features/inbox/InboxPage.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { SystemPage } from "../features/system/SystemPage.tsx";
@@ -178,6 +179,27 @@ describe("AppShell", () => {
     expect(screen.getByTestId("connection-label")).toBeTruthy();
     expect(document.querySelector(".tab-bar")).toBeNull();
     expect(screen.queryByTestId("topbar-settings")).toBeNull();
+  });
+
+  it("the name stands in ASCII art where the old sidebar had it: whole in the nav, its first letter in the rail, small on the phone", () => {
+    boot("medium");
+    const name = screen.getByRole("img", { name: "KaijiBot" });
+    expect(name.getAttribute("viewBox")).toBe(`0 0 ${asciiLogoGeometry(KAIJIBOT_ASCII).width} 6`);
+    expect(name.closest(".side-nav__brand")).toBeTruthy();
+    expect(screen.queryByText("KaijiBot")).toBeNull();
+
+    cleanup();
+    boot("narrow");
+    const mark = screen.getByRole("img", { name: "KaijiBot" });
+    expect(mark.getAttribute("viewBox")).toBe("0 0 4.8 6");
+    expect(mark.closest(".side-col--rail .side-nav__brand")).toBeTruthy();
+
+    cleanup();
+    boot("phone");
+    // The phone has no side nav; its top bar carries the name (until a conversation page does).
+    expect(
+      screen.getByRole("img", { name: "KaijiBot" }).closest(".app-topbar__brand"),
+    ).toBeTruthy();
   });
 
   it("the page has one top heading and the window is named after the tab, on every layout", () => {
