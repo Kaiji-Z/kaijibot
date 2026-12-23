@@ -1,283 +1,468 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  常用操作: the commands a Termux install is managed with, each one tap away from Termux, in
+  grouped cards of hairline rows. The commands themselves are set from HelpActivity, which is
+  their only source.
+-->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_atmosphere"
-    android:fillViewport="true">
+    android:background="?android:attr/windowBackground">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="52dp"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="32dp">
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="24dp">
 
-        <LinearLayout
+        <include
+            layout="@layout/view_header"
             android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/KaijiCaption"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="2dp">
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="8dp"
+            android:text="@string/help_subtitle" />
 
-            <ImageButton
-                android:id="@+id/backButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_chevron_left"
-                android:contentDescription="返回" />
+        <TextView
+            style="@style/KaijiSectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/help_section_gateway" />
+        <LinearLayout style="@style/KaijiSectionCard">
+            <LinearLayout
+                android:id="@+id/cmdStatus"
+                style="@style/KaijiHelpRow">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="常用操作"
-                android:textColor="@color/ink_1"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_status"
+                    android:tint="@color/ink_muted" />
 
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_status" />
+
+                    <TextView
+                        android:id="@+id/cmdStatusCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdStart"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_play"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_start" />
+
+                    <TextView
+                        android:id="@+id/cmdStartCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdRestart"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_restart"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_restart" />
+
+                    <TextView
+                        android:id="@+id/cmdRestartCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdStop"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_stop"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_stop" />
+
+                    <TextView
+                        android:id="@+id/cmdStopCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdLog"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_log"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_log" />
+
+                    <TextView
+                        android:id="@+id/cmdLogCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <TextView
+            style="@style/KaijiSectionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="4dp"
-            android:text="点击行复制命令，自动跳转 Termux"
-            android:textColor="@color/ink_2"
-            android:textSize="12sp" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:layout_marginBottom="8dp"
-            android:fontFamily="monospace" android:text="# gateway"
-            android:textColor="@color/accent_muted" android:textSize="11sp" />
-
-        <LinearLayout android:id="@+id/cmdStatus"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_status" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="查看运行状态" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="kaijibot gateway status"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdStart"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@null" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_play" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="启动网关（后台运行）" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text=". ~/.kaijibot/start-gateway.sh"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdRestart"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@null" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_restart" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="重启网关" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="kaijibot gateway restart"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdStop"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@null" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_stop" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="停止网关" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="kaijibot gateway stop"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdLog"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@null" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_log" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="查看运行日志" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="tail -50 ~/.kaijibot/gateway.log"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:layout_marginBottom="8dp"
-            android:fontFamily="monospace" android:text="# maintenance"
-            android:textColor="@color/accent_muted" android:textSize="11sp" />
-
-        <LinearLayout android:id="@+id/cmdUpdate"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_download" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="更新到最新版" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="kaijibot update"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdOnboard"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_settings" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="重新配置" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:text="kaijibot onboard"
-                    android:textColor="@color/accent_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
-            </LinearLayout>
-        </LinearLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:layout_marginBottom="8dp"
-            android:fontFamily="monospace" android:text="# system"
-            android:textColor="@color/accent_muted" android:textSize="11sp" />
-
-        <LinearLayout android:id="@+id/cmdBattery"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_battery" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="电池优化白名单" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="防止系统杀后台进程" android:textColor="@color/ink_3" android:textSize="12sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/cmdBoot"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_power" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="开机自启动" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="安装 Termux:Boot 即可" android:textColor="@color/ink_3" android:textSize="12sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Third-party notices: the two bundled installers, shipped unmodified -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:layout_marginBottom="4dp"
-            android:fontFamily="monospace" android:text="# third-party"
-            android:textColor="@color/accent_muted" android:textSize="11sp" />
-
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="24dp"
             android:layout_marginBottom="8dp"
-            android:text="@string/third_party_desc"
-            android:textColor="@color/ink_2" android:textSize="12sp" />
+            android:text="@string/help_section_maintenance" />
+        <LinearLayout style="@style/KaijiSectionCard">
+            <LinearLayout
+                android:id="@+id/cmdUpdate"
+                style="@style/KaijiHelpRow">
 
-        <LinearLayout android:id="@+id/pkgTermux"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_status" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/third_party_termux_name" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:id="@+id/termuxVersion"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:textColor="@color/accent_muted" android:textSize="11sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/third_party_termux_note" android:textColor="@color/ink_3" android:textSize="11sp" />
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_download"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_update" />
+
+                    <TextView
+                        android:id="@+id/cmdUpdateCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdOnboard"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_settings"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_onboard" />
+
+                    <TextView
+                        android:id="@+id/cmdOnboardCommand"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/pkgTailscale"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="52dp" android:orientation="horizontal" android:gravity="center_vertical"
-            android:background="@drawable/bg_card" android:padding="14dp" android:layout_marginBottom="4dp"
-            android:foreground="?attr/selectableItemBackground"
-            android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:src="@drawable/ic_power" android:layout_marginEnd="12dp" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/third_party_tailscale_name" android:textColor="@color/ink_1" android:textSize="14sp" />
-                <TextView android:id="@+id/tailscaleVersion"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:textColor="@color/accent_muted" android:textSize="11sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/third_party_tailscale_note" android:textColor="@color/ink_3" android:textSize="11sp" />
+        <TextView
+            style="@style/KaijiSectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/help_section_system" />
+        <LinearLayout style="@style/KaijiSectionCard">
+            <LinearLayout
+                android:id="@+id/cmdBattery"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_battery"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_battery" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/help_battery_note" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/cmdBoot"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_boot" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/help_boot_note" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/KaijiSectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/third_party_title" />
+        <TextView
+            style="@style/KaijiCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/third_party_desc" />
+
+        <LinearLayout style="@style/KaijiSectionCard">
+            <LinearLayout
+                android:id="@+id/pkgTermux"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_terminal"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/third_party_termux_name" />
+
+                    <TextView
+                        android:id="@+id/termuxVersion"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:textColor="@color/ink_faint" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/third_party_termux_note" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/pkgTailscale"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_server"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/third_party_tailscale_name" />
+
+                    <TextView
+                        android:id="@+id/tailscaleVersion"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:textColor="@color/ink_faint" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/third_party_tailscale_note" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

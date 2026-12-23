@@ -1,131 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- One status line, one sentence, one primary button (anchored at the bottom, under the thumb). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_atmosphere"
-    android:fillViewport="true">
+    android:background="?android:attr/windowBackground"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <include
+        layout="@layout/view_header"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingTop="52dp"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="32dp">
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="2dp">
-
-            <ImageButton
-                android:id="@+id/backButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_chevron_left"
-                android:contentDescription="@string/back" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/local_title"
-                android:textColor="@color/ink_1"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="16dp"
-            android:fontFamily="monospace"
-            android:text="@string/detecting"
-            android:textColor="@color/accent"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/descText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="20dp"
-            android:lineSpacingExtra="3dp"
-            android:textColor="@color/ink_2"
-            android:textSize="14sp" />
-
-        <!-- Terminal block: shown when the gateway is not running yet -->
-        <LinearLayout
-            android:id="@+id/commandBlock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="@drawable/bg_terminal"
-            android:padding="16dp"
-            android:layout_marginBottom="20dp"
-            android:visibility="gone">
+            android:padding="24dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:text="@string/local_cmd_hint"
-                android:textColor="@color/ink_3"
-                android:textSize="11sp"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:id="@+id/installCmd"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:textColor="@color/accent"
-                android:textSize="12sp"
-                android:lineSpacingExtra="2dp"
-                android:textIsSelectable="true" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/statusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_dot"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/statusText"
+                    style="@style/KaijiLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/ink_strong" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/descText"
+                style="@style/KaijiBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="4dp" />
+
+            <!-- The command to run in Termux; the primary button copies it. -->
+            <LinearLayout
+                android:id="@+id/commandBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_code"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/KaijiCaption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="@string/local_cmd_hint"
+                    android:textColor="@color/ink_faint" />
+
+                <TextView
+                    android:id="@+id/commandText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/accent_text"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/hintText"
+                style="@style/KaijiCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:visibility="gone" />
         </LinearLayout>
+    </ScrollView>
 
-        <!-- The one primary button; what it does follows the detected state -->
-        <FrameLayout
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="20dp">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/actionButton"
+            style="@style/KaijiButtonPrimary"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_button_glow" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/actionButton"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                app:backgroundTint="@color/accent"
-                app:rippleColor="#33FFFFFF"
-                android:textColor="@color/bg_void"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:elevation="6dp"
-                app:strokeWidth="0dp" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/hintText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:fontFamily="monospace"
-            android:text="@string/local_hint_started"
-            android:textColor="@color/ink_3"
-            android:textSize="12sp"
-            android:visibility="gone" />
-    </LinearLayout>
-</ScrollView>
+            android:layout_height="wrap_content" />
+    </FrameLayout>
+</LinearLayout>

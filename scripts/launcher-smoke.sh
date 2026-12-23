@@ -2,10 +2,10 @@
 # Smoke test for the Android launcher, run in Git Bash ON WINDOWS (needs the Android SDK, a JDK 17
 # and WSL). It builds the debug APK from this tree with its JVM unit tests, brings up an isolated
 # throwaway gateway in WSL (serving the Control UI, dist/control-ui), and walks the
-# eleven smoke steps P1–P11 on an emulator.
+# twelve smoke steps P1–P12 on an emulator.
 #
-#   bash scripts/launcher-smoke.sh              build the APK, then run P1–P11
-#   bash scripts/launcher-smoke.sh --no-build   run P1–P11 with the APK already in the scratch dir
+#   bash scripts/launcher-smoke.sh              build the APK, then run P1–P12
+#   bash scripts/launcher-smoke.sh --no-build   run P1–P12 with the APK already in the scratch dir
 #
 # Test language (spec §11): the app's locale is pinned to zh-CN after every `pm clear`
 # (`pin_locale`), so the page's i18n and every text assertion are zh-CN regardless of the
@@ -19,13 +19,15 @@
 #                                     phone or tablet image; TV and watch images are skipped)
 #   LAUNCHER_SMOKE_MIN_FREE_MB        Free host memory an emulator start needs, in MB (default 2500);
 #                                     0 starts it on a host that is short of memory too
+#   LAUNCHER_SMOKE_SHOTS              a directory (Windows path) to save a screenshot in at the
+#                                     points marked `shot`; unset saves nothing
 #
 # P1 and P8 expect an emulator image without Termux and Tailscale; the script removes both if an
 # earlier run left them behind. A running emulator is reused and left running; one this script
 # starts is stopped at the end.
 #
 # Output: one `PASS <id> <name> [taps=<n>]` or `FAIL <id> <name> <reason>` line per step and a final
-# `real-home-new-files=<n>`. Exit status 0 only when all eleven pass and n is 0. Nothing here touches
+# `real-home-new-files=<n>`. Exit status 0 only when all twelve pass and n is 0. Nothing here touches
 # the production gateway, the real ~/.kaijibot, or ports 18789 / 18995: the isolated gateway listens
 # on 18799, the forwarder that looks like a remote gateway on 18798, and both are stopped at the end.
 #
@@ -94,6 +96,78 @@ waitfor() {
   done
   echo "  timeout waiting for log line: $1"
   return 1
+}
+
+# gateway_pages <expected>: how many GatewayActivity instances are alive. A notification's deep
+# link used to start a second one on top of the open page (one more live WebView and connection
+# per tap); the CLEAR_TOP intent makes the open page take the link instead. One instance is one
+# `* Hist` ActivityRecord in its task (the component shows on several other dumpsys lines).
+gateway_pages() {
+  local n
+  n=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
+    | grep -cE '^\s*\* Hist +#[0-9]+: ActivityRecord\{[^}]* com\.kaiji\.launcher/\.GatewayActivity ')
+  [ "$n" = "$1" ] || { echo "  $n GatewayActivity instances alive (expected $1)"; return 1; }
+}
+
+one_gateway_page() { gateway_pages 1; }
+
+# node_with_text <text>: the first node on the window in front carrying exactly this text.
+node_with_text() { dumpxml | grep -oE '<node [^>]*>' | grep -F "text=\"$1\""; }
+
+# tap_text <text> [seconds to wait]: tap the centre of the first view with exactly this text
+# (a dialog's button); counts the tap.
+tap_text() {
+  local bounds="" nums x1 y1 x2 y2 deadline=$(( $(date +%s) + ${2:-8} ))
+  while :; do
+    bounds=$(node_with_text "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
+    [ -n "$bounds" ] && break
+    [ "$(date +%s)" -lt "$deadline" ] || { echo "  no view with the text \"$1\" on screen; screen shows: $(screen_texts)"; return 1; }
+    sleep 1
+  done
+  nums=${bounds//[^0-9]/ }
+  read -r x1 y1 x2 y2 <<< "$nums"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+  TAPS=$((TAPS + 1))
+}
+
+# shot <name>: a screenshot of the emulator, only when LAUNCHER_SMOKE_SHOTS names a directory.
+shot() {
+  local tries=0
+  [ -n "${LAUNCHER_SMOKE_SHOTS:-}" ] || return 0
+  # dumpxml answers "Wait" should the memory-starved System UI dialog cover the screen.
+  while dumpxml | grep -q "System UI isn't responding"; do
+    tries=$((tries + 1)); [ "$tries" -lt 4 ] || break
+    sleep 3
+  done
+  sleep 2
+  adb exec-out screencap -p > "$LAUNCHER_SMOKE_SHOTS/$1.png"
+}
+
+# theme_mode: what the system's dark-mode switch says ("yes" = night, "no" = day).
+theme_mode() { adb shell cmd uimode night 2>/dev/null | tr -d '\r' | sed -n 's/^Night mode: //p'; }
+
+# page_mode: what the Control UI page under the forwarder prefix sees in prefers-color-scheme.
+page_mode() {
+  page 'matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"' "$FORWARDER_URL" \
+    | sed -n 's/^RESULT //p' | tr -d '"\r'
+}
+
+# scroll_down: drag the content up by half a screen.
+scroll_down() {
+  local size w h
+  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+  read -r w h <<< "$size"
+  adb shell input swipe $(( w / 2 )) $(( h * 3 / 4 )) $(( w / 2 )) $(( h / 4 )) 300
+  sleep 1
+}
+
+# scroll_up: drag the content down by half a screen.
+scroll_up() {
+  local size w h
+  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+  read -r w h <<< "$size"
+  adb shell input swipe $(( w / 2 )) $(( h / 4 )) $(( w / 2 )) $(( h * 3 / 4 )) 300
+  sleep 1
 }
 
 # raw_dump: the view tree of the window in front, or nothing when the dump cannot reach an idle
@@ -220,10 +294,9 @@ tapnotif() {
 }
 
 # page <js expression> [url prefix]: evaluate in the Control UI page through DevTools (debuggable
-# builds only); prints one `RESULT <JSON string>` line per matching page (a notification deep
-# link can stack a second GatewayActivity on top of the previous one). The prefix narrows the
-# pages (the remote forwarder by default, the local one for P10); callers assert over every
-# line, so the DevTools listing order does not matter.
+# builds only); prints one `RESULT <JSON string>` line per matching page — one page per gateway
+# (one_gateway_page), so normally exactly one. The prefix narrows the pages (the remote
+# forwarder by default, the local one for P10); callers assert over every line.
 page() {
   local pid prefix="${2:-$FORWARDER_URL}"
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
@@ -337,9 +410,8 @@ if (targets.length === 0) {
   console.log("RESULT NO_PAGE_TARGET");
   process.exit(2);
 }
-// A notification deep link starts a second GatewayActivity on top of the previous one, so more
-// than one page may match the prefix; evaluate on every one of them and print a RESULT line per
-// target. The caller asserts over all lines, so the listing order does not matter.
+// One gateway has one page. A listing that ever holds more than one match is still evaluated on
+// every one of them, so a regression shows up as a duplicate RESULT line instead of a silent miss.
 let answered = 0;
 for (const target of targets) {
   const value = await new Promise((resolve) => {
@@ -370,6 +442,13 @@ if (answered === 0) {
 }
 JS
 
+# Every step talks to one device, an emulator. With a phone plugged in beside it a bare adb
+# command fails with "more than one device" (and the app must never reach that phone), so the
+# emulator's serial is pinned here and every adb call in this script follows it.
+running_emulator() { adb devices 2>/dev/null | tr -d '\r' | sed -n 's/^\(emulator-[0-9]*\)[[:space:]].*/\1/p' | head -1; }
+EMU_SERIAL="$(running_emulator)"
+[ -z "$EMU_SERIAL" ] || export ANDROID_SERIAL="$EMU_SERIAL"
+
 if ! adb get-state >/dev/null 2>&1 || [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
   AVD="${LAUNCHER_SMOKE_AVD:-$(pick_avd)}"
   [ -n "$AVD" ] || { echo "no emulator running and no phone or tablet AVD found"; exit 2; }
@@ -389,8 +468,13 @@ if ! adb get-state >/dev/null 2>&1 || [ "$(adb shell getprop sys.boot_completed 
     sleep 3
   done
 fi
+if [ -z "$EMU_SERIAL" ]; then
+  EMU_SERIAL="$(running_emulator)"
+  [ -n "$EMU_SERIAL" ] || { echo "the emulator that was started is not listed"; exit 2; }
+  export ANDROID_SERIAL="$EMU_SERIAL"
+fi
 [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { echo "emulator did not boot"; exit 2; }
-echo "device: $(adb devices | tr -d '\r' | sed -n '2p')"
+echo "device: $EMU_SERIAL ($(adb shell getprop ro.build.version.release 2>/dev/null | tr -d '\r'))"
 
 # The steps need an image without Termux and Tailscale (P1 and P8 expect both missing); a
 # previous run may have left them behind. Tailscale is installed between P3 and P4 and removed again.
@@ -441,6 +525,7 @@ rc=0
 adb logcat -c
 route local --es localUrl "$GATEWAY_URL" --ez skipLocalChecks true > /dev/null
 waitfor "LOCAL_STATE state=ready" 25 || rc=1
+shot p2-local-ready
 tapid actionButton || rc=1
 waitfor "LOCAL_ACTION OPEN_KAIJIBOT" 10 || rc=1
 waitfor "WEB_LOAD url=$GATEWAY_URL/" 30 || rc=1
@@ -474,6 +559,7 @@ if [ -z "$setup_code" ]; then
 else
   route remote --es setupCode "$setup_code" --ez skipTailscaleCheck true > /dev/null
   waitfor "PAIR_WAIT requestId=" 30 || rc=1
+  shot p3-pairing-waiting
   request_id=$(lines | grep -m1 "PAIR_WAIT requestId=" | sed -E 's/.*requestId=//' | tr -d '\r')
   [ -n "$request_id" ] || rc=1
   echo "  approval: $(wsl approve "$request_id" | tr '\n' ' ')"
@@ -509,6 +595,8 @@ before=$(wsl paired | sed -n 's/^paired devices: //p')
 adb logcat -c
 adb shell am start --activity-clear-top -n "$PKG/.MainActivity" | tr -d '\r' | tail -1
 waitfor "HOME local=" 25 || rc=1
+# A saved gateway that answers: the remote answer is ready and carries its open button.
+shot p4-home-remote-ready
 tapid remoteButton || rc=1
 row=""
 for _ in $(seq 1 15); do
@@ -520,8 +608,26 @@ if [ -z "$row" ]; then
   echo "  no gateway row on the remote page: $(screen_texts)"
   rc=1
 fi
+# Unpairing costs a new QR scan on the computer, so the button asks first; cancel keeps the
+# gateway. The confirming tap is exercised in P12, on a gateway nobody has paired.
+tapid removeButton || rc=1
+hastext "解除配对？" 8 || { echo "  unpair did not ask first: $(screen_texts)"; rc=1; }
+shot p4-unpair-dialog
+tap_text "取消" 8 || rc=1
+sleep 1
+node_with_id gatewayHost | grep -q . || { echo "  the gateway row did not survive cancelling the unpair"; rc=1; }
 tapid gatewayHost || rc=1
 waitfor "WEB_LOAD url=$FORWARDER_URL/" 40 || rc=1
+one_gateway_page || rc=1
+# Back from a remote page leaves in one press: the seed page it was opened through is history,
+# not a page the user saw. Then the page is reopened for the steps that follow.
+adb shell input keyevent KEYCODE_BACK
+sleep 3
+focus | grep -q "com.kaiji.launcher.RemoteActivity" || { echo "  back from the gateway page did not return to the remote screen: $(focus)"; rc=1; }
+gateway_pages 0 || rc=1
+tapid gatewayHost || rc=1
+waitfor "WEB_LOAD url=$FORWARDER_URL/" 40 || rc=1
+sleep 3
 after=$(wsl paired | sed -n 's/^paired devices: //p')
 echo "  paired devices: $before before, $after after"
 [ -n "$before" ] && [ "$before" = "$after" ] || rc=1
@@ -566,6 +672,8 @@ lines | grep -F "OPEN_DEEPLINK profile=" | grep -qF "session=$p6_session" || { e
 waitfor "WEB_LOAD url=$FORWARDER_URL/" 30 || rc=1
 sleep 5
 focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
+# P4's page is still in the task: the notification's link reloads that one page.
+one_gateway_page || rc=1
 encoded=$(printf '%s' "$p6_session" | sed 's/:/%3A/g')
 href=$(page 'location.href' | sed -n 's/^RESULT //p')
 echo "  page href: $href"
@@ -659,6 +767,24 @@ else
   # The home cards: the bot's name and its status word (zh-CN, spec §11).
   hastext "main" 8 || { echo "  the bot's name is not on screen: $(screen_texts)"; rc=1; }
   hastext "空闲" 5 || hastext "在干活" 5 || { echo "  no status word on screen: $(screen_texts)"; rc=1; }
+  # The shell follows the system's dark mode, and so must the page inside it (the Control UI
+  # defaults to the system mode). Read what the page sees, flip the system switch, read again.
+  before_mode=$(theme_mode)
+  echo "  system night=$before_mode, the page sees: $(page_mode)"
+  adb shell cmd uimode night yes
+  sleep 5
+  seen=$(page_mode)
+  echo "  system night=$(theme_mode), the page sees: $seen"
+  shot p9-control-ui-night
+  [ "$seen" = "dark" ] || { echo "  the page did not follow the system into dark mode"; rc=1; }
+  adb shell cmd uimode night no
+  sleep 5
+  seen=$(page_mode)
+  echo "  system night=$(theme_mode), the page sees: $seen"
+  shot p9-control-ui-day
+  [ "$seen" = "light" ] || { echo "  the page did not follow the system back into light mode"; rc=1; }
+  adb shell cmd uimode night "${before_mode:-no}"
+  sleep 3
   record P9 "paired home" "$rc"
 fi
 
@@ -680,6 +806,7 @@ focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway pa
 href=$(page 'location.href' "$GATEWAY_URL" | sed -n 's/^RESULT //p')
 echo "  page href: $href"
 printf '%s' "$href" | grep -qi "bot" || { echo "  the deep link did not open the bot page"; rc=1; }
+one_gateway_page || rc=1
 encoded=$(printf '%s' "$p10_session" | sed 's/:/%3A/g')
 printf '%s' "$href" | grep -qF "session=$encoded" || { echo "  the address does not carry the session"; rc=1; }
 hastext "说句话" 10 || { echo "  the composer placeholder is not on screen: $(screen_texts)"; rc=1; }
@@ -707,14 +834,77 @@ sleep 8
 focus | grep -q "com.kaiji.launcher.GatewayActivity" || { echo "  the gateway page is not in front: $(focus)"; rc=1; }
 href=$(page 'location.href' "$GATEWAY_URL" | sed -n 's/^RESULT //p')
 echo "  page href: $href"
+one_gateway_page || rc=1
 p11_encoded=$(printf '%s' "$p11_session" | sed 's/:/%3A/g')
 printf '%s' "$href" | grep -qF "session=$p11_encoded" || { echo "  the deep link did not land in the notified conversation"; rc=1; }
 [ "$(notifcount "$p11_text")" = "0" ] || { echo "  the notification was not cancelled: $(notifcount "$p11_text")"; rc=1; }
 record P11 "background message notification" "$rc"
 
+# ---------------------------------------------------------------- P12 an unreachable gateway
+
+echo "=== P12 an unreachable gateway: listed, removable, and the manual form stays open ==="
+rc=0
+# From a cleared app (P9 paired a gateway again): with the Tailscale check skipped and no
+# gateway saved, the remote screen offers the manual entry.
+adb shell pm clear "$PKG" | tr -d '\r' > /dev/null
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+pin_locale
+# The address arrives as a debug extra: a Chinese IME turns typed punctuation full-width.
+route remote --ez skipTailscaleCheck true --es debugAddress "https://127.0.0.1:18797" > /dev/null
+waitfor "REMOTE_STATE state=no_gateway" 25 || rc=1
+# The three things to do on the computer opened by themselves: the first time the app has no
+# gateway to open.
+hastext "收起：远端电脑上要做的三件事" 5 || { echo "  the three steps did not open by themselves: $(screen_texts)"; rc=1; }
+tapid manualToggleButton || rc=1
+scroll_down
+tapid manualConnect || rc=1
+# Nothing answers on that port: the page fails, and going back leaves the remote screen with a
+# gateway it cannot reach — a state that re-detects every 3 seconds.
+waitfor "WEB_FAIL url=https://127.0.0.1:18797" 30 || rc=1
+sleep 1
+shot p12-page-unreachable
+adb shell input keyevent KEYCODE_BACK
+waitfor "REMOTE_STATE state=gateway_unreachable" 25 || rc=1
+row=""
+for _ in $(seq 1 10); do
+  sleep 1
+  row=$(node_with_id gatewayHost)
+  [ -n "$row" ] && break
+done
+[ -n "$row" ] || { echo "  the unreachable gateway is not listed: $(screen_texts)"; rc=1; }
+# A row that does not answer says so: looking like the others would read as connected.
+node_with_id gatewaySub | grep -q 'text="连不上"' || { echo "  the unreachable gateway's row does not say so: $(screen_texts)"; rc=1; }
+shot p12-unreachable-list
+# The form and the three steps stay as the user left them. Both were open when the user left for
+# the page; neither the change of state on the way back nor the re-detects every 3 seconds takes
+# them back.
+tapid manualAddress || rc=1
+sleep 9
+shot p12-manual-form-still-open
+if ! dumpxml | grep -oE '<node [^>]*>' | grep -F "$PKG:id/manualAddress" | grep -q .; then
+  echo "  the manual form closed itself while the page kept re-detecting: $(screen_texts)"
+  rc=1
+fi
+hastext "收起：手动输入地址" 5 || { echo "  the manual toggle does not read as expanded"; rc=1; }
+scroll_up
+hastext "收起：远端电脑上要做的三件事" 5 || { echo "  the change of state closed the three steps: $(screen_texts)"; rc=1; }
+# An entry that no longer answers is exactly the one the user must be able to remove. It was
+# never paired, so the question is the plain removal.
+tapid removeButton || rc=1
+hastext "删除这个网关？" 8 || { echo "  remove did not ask first: $(screen_texts)"; rc=1; }
+shot p12-remove-dialog
+tap_text "删除" 8 || rc=1
+sleep 2
+if node_with_id gatewayHost | grep -q .; then
+  echo "  the gateway is still listed after confirming its removal"
+  rc=1
+fi
+waitfor "REMOTE_STATE state=no_gateway" 20 || rc=1
+record P12 "unreachable gateway" "$rc"
+
 # ---------------------------------------------------------------- verdict
 
 home=$(wsl homecheck | sed -n 's/^real-home-new-files=//p')
 echo "real-home-new-files=${home:-unknown}"
-if [ "$PASSED" = "11" ] && [ "$home" = "0" ]; then exit 0; fi
+if [ "$PASSED" = "12" ] && [ "$home" = "0" ]; then exit 0; fi
 exit 1

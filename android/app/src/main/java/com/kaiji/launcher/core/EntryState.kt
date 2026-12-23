@@ -77,6 +77,35 @@ object RemoteEntry {
     )
 
     val RETURNING_ACTIONS: List<RemoteAction> = listOf(RemoteAction.OPEN_GATEWAY)
+
+    /**
+     * Whether the screen opens "the three things to do on the computer" by itself when it renders
+     * [state]: only the first time the user has no gateway to open. Nothing else moves the
+     * foldouts. The unreachable state re-detects every 3 seconds, and a re-render that closed the
+     * manual form would keep snapping it shut under the user's thumbs — so neither a re-detect
+     * nor a change of state is a reason to take back what the user opened.
+     */
+    fun opensHelp(state: RemoteState, helpNeverShown: Boolean): Boolean =
+        state == RemoteState.NO_GATEWAY && helpNeverShown
+
+    /** What a saved gateway's row says under its name. */
+    enum class RowNote { NONE, OPENED_LAST, UNPAIRED, UNREACHABLE }
+
+    /**
+     * A row says what the user is most likely to need to know about that gateway: one that does
+     * not answer says so (a row that looks like the others reads as connected), one that was
+     * never paired says where pairing happens, and otherwise the one opened last says so.
+     */
+    fun rowNote(paired: Boolean, reachable: Boolean, openedLast: Boolean): RowNote = when {
+        !reachable -> RowNote.UNREACHABLE
+        !paired -> RowNote.UNPAIRED
+        openedLast -> RowNote.OPENED_LAST
+        else -> RowNote.NONE
+    }
+
+    /** The saved gateways are listed whenever there are any: an unreachable one is exactly the
+     *  entry the user needs to be able to remove. */
+    fun listsGateways(saved: Int): Boolean = saved > 0
 }
 
 object TapBudget {
@@ -85,4 +114,28 @@ object TapBudget {
     const val RETURNING_MAX_TAPS = 2
 
     fun freshInstallTaps(actions: List<*>): Int = 1 + actions.size
+}
+
+/** The state dot beside a first-screen answer: ready, waiting (unreachable) or neutral. */
+enum class StateDot { READY, WAITING, NEUTRAL }
+
+/** How the first screen shows each answer. Pure: the activity renders what this decides. */
+object HomeEntry {
+    /**
+     * A ready answer opens the Control UI from the first screen itself — one tap for a phone
+     * that is already set up — while the tile still leads into its guide. Exactly the states
+     * whose own guide action is an open.
+     */
+    fun opensDirectly(local: LocalState): Boolean = local.action == LocalAction.OPEN_KAIJIBOT
+
+    fun opensDirectly(remote: RemoteState): Boolean = remote.action == RemoteAction.OPEN_GATEWAY
+
+    /** 本机 is either running or waiting for the user; only 远端 can be waiting on the network. */
+    fun localDot(state: LocalState): StateDot = if (state == LocalState.READY) StateDot.READY else StateDot.NEUTRAL
+
+    fun remoteDot(state: RemoteState): StateDot = when (state) {
+        RemoteState.READY -> StateDot.READY
+        RemoteState.GATEWAY_UNREACHABLE -> StateDot.WAITING
+        RemoteState.TAILSCALE_MISSING, RemoteState.NO_GATEWAY -> StateDot.NEUTRAL
+    }
 }

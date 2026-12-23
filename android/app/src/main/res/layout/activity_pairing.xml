@@ -1,136 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_atmosphere"
-    android:fillViewport="true">
+    android:background="?android:attr/windowBackground"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <include
+        layout="@layout/view_header"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingTop="52dp"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="32dp">
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="2dp">
-
-            <ImageButton
-                android:id="@+id/backButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_chevron_left"
-                android:contentDescription="@string/back" />
-
-            <TextView
-                android:id="@+id/titleText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:textColor="@color/ink_1"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="16dp"
-            android:lineSpacingExtra="4dp"
-            android:textColor="@color/ink_1"
-            android:textSize="16sp" />
-
-        <!-- The command to run on the remote computer, one tap to copy -->
-        <LinearLayout
-            android:id="@+id/commandBlock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="@drawable/bg_terminal"
-            android:padding="16dp"
-            android:layout_marginTop="20dp"
-            android:visibility="gone">
+            android:padding="24dp">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:text="@string/pairing_command_hint"
-                android:textColor="@color/ink_3"
-                android:textSize="11sp"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:id="@+id/commandText"
+                android:id="@+id/statusText"
+                style="@style/KaijiLead"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:textColor="@color/accent"
-                android:textSize="13sp"
-                android:textIsSelectable="true" />
+                android:lineSpacingExtra="4dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/copyButton"
+            <!-- The approval command to run on the computer, one tap to copy. -->
+            <LinearLayout
+                android:id="@+id/commandBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_code"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/KaijiCaption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="@string/pairing_command_hint"
+                    android:textColor="@color/ink_faint" />
+
+                <TextView
+                    android:id="@+id/commandText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/accent_text"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/copyButton"
+                    style="@style/KaijiButtonQuiet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/copy" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/hintText"
+                style="@style/KaijiCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/openTailscaleButton"
+                style="@style/KaijiButtonQuiet"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/remote_action_open_tailscale"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/rescanButton"
+                style="@style/KaijiButtonQuiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                app:backgroundTint="@color/bg_surface"
-                app:rippleColor="@color/accent_dim"
-                app:strokeColor="@color/line"
-                app:strokeWidth="1dp"
-                app:cornerRadius="10dp"
-                android:text="@string/copy"
-                android:textColor="@color/accent"
-                android:textSize="13sp" />
+                android:text="@string/pairing_rescan"
+                android:visibility="gone" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/hintText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="12dp"
-            android:textColor="@color/ink_3"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/openTailscaleButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="20dp"
-            app:backgroundTint="@color/bg_surface"
-            app:rippleColor="@color/accent_dim"
-            app:strokeColor="@color/line"
-            app:strokeWidth="1dp"
-            app:cornerRadius="12dp"
-            android:text="@string/remote_action_open_tailscale"
-            android:textColor="@color/accent"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/rescanButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="20dp"
-            app:backgroundTint="@color/bg_surface"
-            app:rippleColor="@color/accent_dim"
-            app:strokeColor="@color/line"
-            app:strokeWidth="1dp"
-            app:cornerRadius="12dp"
-            android:text="@string/pairing_rescan"
-            android:textColor="@color/accent"
-            android:textSize="14sp"
-            android:visibility="gone" />
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</LinearLayout>

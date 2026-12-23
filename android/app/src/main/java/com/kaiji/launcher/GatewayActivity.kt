@@ -64,6 +64,9 @@ class GatewayActivity : AppCompatActivity() {
         ): Intent =
             Intent(context, GatewayActivity::class.java)
                 .putExtra(EXTRA_PROFILE_ID, profileId)
+                // One page per app: a gateway that is already open takes the intent (onNewIntent)
+                // instead of a second WebView stacking on top of the first.
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .apply {
                     if (sessionKey != null) {
                         putExtra(EXTRA_SESSION_KEY, sessionKey)
@@ -122,6 +125,8 @@ class GatewayActivity : AppCompatActivity() {
         requestedAttentionId = intent.getStringExtra(EXTRA_ATTENTION_ID)
         setContentView(R.layout.activity_gateway)
         webView = findViewById(R.id.webView)
+        // The page paints in the theme's own ground, not in a white flash before it loads.
+        webView.setBackgroundColor(ContextCompat.getColor(this, R.color.surface0))
         progress = findViewById(R.id.progress)
         failurePanel = findViewById(R.id.failurePanel)
         findViewById<View>(R.id.retryButton).setOnClickListener { load() }
@@ -134,8 +139,10 @@ class GatewayActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    // Back is the page's own back; past its first page it leaves to the previous screen.
-                    if (webView.canGoBack()) {
+                    // Back is the page's own back; past its first page it leaves to the previous
+                    // screen. The seed page a remote gateway opens through is never a page the user
+                    // saw, so it does not count as one (pageCanGoBack).
+                    if (pageCanGoBack()) {
                         webView.goBack()
                     } else {
                         isEnabled = false
@@ -145,6 +152,16 @@ class GatewayActivity : AppCompatActivity() {
             },
         )
         load()
+    }
+
+    /**
+     * A notification's deep link arrives here when a page is already open. The new intent decides
+     * everything — the gateway, the conversation, the item — so the page is built again from it.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 
     override fun onResume() {
@@ -171,6 +188,20 @@ class GatewayActivity : AppCompatActivity() {
         pendingMicrophone = null
         webView.destroy()
         super.onDestroy()
+    }
+
+    /**
+     * Whether the page has an earlier entry of its own to go back to. The seed page a remote
+     * gateway is opened through sits in the WebView's history right before the real page; back
+     * from the real page's first entry leaves instead of landing on that blank page.
+     */
+    private fun pageCanGoBack(): Boolean {
+        if (!webView.canGoBack()) {
+            return false
+        }
+        val history = webView.copyBackForwardList()
+        val previous = history.getItemAtIndex(history.currentIndex - 1)?.url ?: return true
+        return !GatewayLinks.isSeedDocument(profile.pageUrl, previous)
     }
 
     /** Android 13+ asks for notification permission the first time a gateway page opens. */
@@ -360,10 +391,8 @@ class GatewayActivity : AppCompatActivity() {
     private fun showFailure() {
         LauncherLog.event("WEB_FAIL", "url" to GatewayLinks.logSafe(profile.pageUrl))
         progress.visibility = View.INVISIBLE
-        findViewById<View>(R.id.failureText).also { view ->
-            (view as android.widget.TextView).text =
-                if (isLocal) getString(R.string.gateway_fail_local) else getString(R.string.gateway_fail_remote, profile.host)
-        }
+        findViewById<android.widget.TextView>(R.id.failureText).text =
+            if (isLocal) getString(R.string.gateway_fail_local) else getString(R.string.gateway_fail_remote, profile.host)
         failurePanel.visibility = View.VISIBLE
     }
 

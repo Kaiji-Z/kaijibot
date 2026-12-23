@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ink Jade (墨玉), dark mode: the Control UI's ink-jade dark block. See values/colors.xml. -->
+<resources>
+    <color name="surface0">#06080F</color>
+    <color name="surface1">#0E1219</color>
+    <color name="surface2">#171C28</color>
+    <color name="surface3">#1E2535</color>
+
+    <color name="ink">#E6E4E0</color>
+    <color name="ink_strong">#FFFFFF</color>
+    <color name="ink_muted">#B0B3BB</color>
+    <color name="ink_faint">#8A8D96</color>
+    <color name="line">#1C2030</color>
+    <color name="line_strong">#2A3045</color>
+
+    <color name="accent">#00D4AA</color>
+    <color name="on_accent">#06080F</color>
+    <color name="accent_text">#00D4AA</color>
+    <color name="accent_edge">#00785F</color>
+
+    <color name="ok_text">#34D399</color>
+    <color name="warn_text">#FBBF24</color>
+    <color name="danger_text">#F06060</color>
+    <color name="danger_subtle">#18F06060</color>
+
+    <color name="ink_wash">#12E6E4E0</color>
+    <color name="ink_wash_strong">#21E6E4E0</color>
+    <!-- The background of the launcher icon: the same in both modes. -->
+    <color name="ic_background">#06080F</color>
+</resources>

@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
@@ -21,6 +22,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanIntentResult
 import com.journeyapps.barcodescanner.ScanOptions
 import com.kaiji.launcher.core.GatewayProfile
+import com.kaiji.launcher.core.HomeEntry
 import com.kaiji.launcher.core.ManualEntry
 import com.kaiji.launcher.core.ProfileCodec
 import com.kaiji.launcher.core.RemoteEntry
@@ -42,13 +44,22 @@ class RemoteActivity : AppCompatActivity() {
 
         /** Debug builds only: skip the Tailscale check (the emulator cannot install it). */
         const val EXTRA_SKIP_TAILSCALE_CHECK = "skipTailscaleCheck"
+
+        /**
+         * Debug builds only: the manual foldout opens with this address already typed. The smoke
+         * cannot type one — a Chinese IME turns the punctuation full-width.
+         */
+        const val EXTRA_DEBUG_ADDRESS = "debugAddress"
         const val COMMAND_SERVE = "kaijibot gateway --tailscale serve"
         const val COMMAND_QR = "kaijibot qr --full-scopes"
         private const val HELP_SEEN_KEY = "remoteHelpSeen"
+        private const val STATE_MANUAL_EXPANDED = "manualExpanded"
+        private const val STATE_HELP_EXPANDED = "helpExpanded"
         private const val RETRY_DELAY_MS = 3_000L
     }
 
     private lateinit var store: ProfileStore
+    private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var descText: TextView
     private lateinit var primaryButton: Button
@@ -61,6 +72,7 @@ class RemoteActivity : AppCompatActivity() {
     private lateinit var manualAddress: EditText
     private lateinit var manualToken: EditText
     private lateinit var gatewayList: LinearLayout
+    private lateinit var gatewayListTitle: View
     private val detector = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val retryRunnable = Runnable { detect() }
@@ -86,6 +98,7 @@ class RemoteActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_remote)
         store = ProfileStore(this)
+        statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         descText = findViewById(R.id.descText)
         primaryButton = findViewById(R.id.primaryButton)
@@ -98,22 +111,32 @@ class RemoteActivity : AppCompatActivity() {
         manualAddress = findViewById(R.id.manualAddress)
         manualToken = findViewById(R.id.manualToken)
         gatewayList = findViewById(R.id.gatewayList)
+        gatewayListTitle = findViewById(R.id.gatewayListTitle)
+        findViewById<TextView>(R.id.titleText).setText(R.string.remote_title)
+        // The foldout shows the same commands its copy buttons copy.
+        findViewById<TextView>(R.id.serveCommand).text = COMMAND_SERVE
+        findViewById<TextView>(R.id.qrCommand).text = COMMAND_QR
 
         findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         primaryButton.setOnClickListener { performPrimary() }
         openTailscaleButton.setOnClickListener { openTailscale() }
         scanButton.setOnClickListener { scan() }
         helpToggleButton.setOnClickListener { setHelpExpanded(helpFoldout.visibility != View.VISIBLE) }
-        manualToggleButton.setOnClickListener {
-            manualFoldout.visibility = if (manualFoldout.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
+        manualToggleButton.setOnClickListener { setManualExpanded(manualFoldout.visibility != View.VISIBLE) }
         findViewById<Button>(R.id.copyServe).setOnClickListener { copyToClipboard("KaijiBot", COMMAND_SERVE) }
         findViewById<Button>(R.id.copyQr).setOnClickListener { copyToClipboard("KaijiBot", COMMAND_QR) }
         findViewById<Button>(R.id.manualConnect).setOnClickListener { connectManual() }
 
+        // A turn of the phone builds this screen again; the foldouts come back as the user left them.
+        savedInstanceState?.let { saved ->
+            setManualExpanded(saved.getBoolean(STATE_MANUAL_EXPANDED, false))
+            setHelpExpanded(saved.getBoolean(STATE_HELP_EXPANDED, false))
+        }
+
         if (DebugBuild.allowed(this)) {
             skipTailscaleCheck = intent.getBooleanExtra(EXTRA_SKIP_TAILSCALE_CHECK, false)
             intent.getStringExtra(EXTRA_SETUP_CODE)?.let { raw -> handleScanned(raw) }
+            intent.getStringExtra(EXTRA_DEBUG_ADDRESS)?.let { manualAddress.setText(it) }
         }
     }
 
@@ -131,6 +154,12 @@ class RemoteActivity : AppCompatActivity() {
     override fun onDestroy() {
         detector.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_MANUAL_EXPANDED, manualFoldout.visibility == View.VISIBLE)
+        outState.putBoolean(STATE_HELP_EXPANDED, helpFoldout.visibility == View.VISIBLE)
     }
 
     /** Detects Tailscale and the saved gateways; `GATEWAY_UNREACHABLE` re-runs this every 3 seconds. */
@@ -156,15 +185,22 @@ class RemoteActivity : AppCompatActivity() {
     }
 
     private fun render(next: RemoteState, gateways: List<GatewayProfile>, reachableNow: List<GatewayProfile>, updateAvailable: Boolean) {
+        statusDot.showStateDot(HomeEntry.remoteDot(next))
         state = next
         reachable = reachableNow
         LauncherLog.event("REMOTE_STATE", "state" to next.name.lowercase(Locale.ROOT), "reachable" to reachableNow.size)
         gatewayList.removeAllViews()
-        gateways.forEach { gatewayList.addView(gatewayRow(it, it.id == reachableNow.firstOrNull()?.id)) }
-
-        val firstTime = !getPreferences(MODE_PRIVATE).getBoolean(HELP_SEEN_KEY, false)
-        gatewayList.visibility = if (next == RemoteState.READY) View.VISIBLE else View.GONE
-        manualFoldout.visibility = View.GONE
+        gateways.forEach { gatewayList.addView(gatewayRow(it, reachableNow)) }
+        // Saved gateways are listed whenever there are any, reachable or not: an entry that no
+        // longer answers is exactly the one the user needs to be able to remove.
+        val listGateways = RemoteEntry.listsGateways(gateways.size)
+        gatewayListTitle.visibility = if (listGateways) View.VISIBLE else View.GONE
+        gatewayList.visibility = if (listGateways) View.VISIBLE else View.GONE
+        // The three steps open by themselves once; nothing else moves the foldouts
+        // (see RemoteEntry.opensHelp).
+        if (RemoteEntry.opensHelp(next, helpNeverShown())) {
+            setHelpExpanded(true)
+        }
         when (next) {
             RemoteState.TAILSCALE_MISSING -> {
                 statusText.text = getString(R.string.remote_status_tailscale_missing)
@@ -173,8 +209,10 @@ class RemoteActivity : AppCompatActivity() {
                 openTailscaleButton.visibility = View.GONE
                 scanButton.visibility = View.GONE
                 helpToggleButton.visibility = View.GONE
-                helpFoldout.visibility = View.GONE
                 manualToggleButton.visibility = View.GONE
+                // Nothing can be reached without Tailscale: both foldouts are put away.
+                setHelpExpanded(false)
+                setManualExpanded(false)
             }
 
             RemoteState.NO_GATEWAY -> {
@@ -185,8 +223,6 @@ class RemoteActivity : AppCompatActivity() {
                 scanButton.visibility = View.GONE
                 helpToggleButton.visibility = View.VISIBLE
                 manualToggleButton.visibility = View.VISIBLE
-                // The three things to do on the remote computer are shown open the first time only.
-                setHelpExpanded(firstTime)
             }
 
             RemoteState.GATEWAY_UNREACHABLE -> {
@@ -198,8 +234,7 @@ class RemoteActivity : AppCompatActivity() {
                 scanButton.visibility = View.VISIBLE
                 helpToggleButton.visibility = View.VISIBLE
                 manualToggleButton.visibility = View.VISIBLE
-                setHelpExpanded(false)
-                // Retrying by itself; the list appears as soon as a gateway answers.
+                // Retrying by itself: the primary button opens a gateway as soon as one answers.
                 mainHandler.removeCallbacks(retryRunnable)
                 mainHandler.postDelayed(retryRunnable, RETRY_DELAY_MS)
             }
@@ -213,9 +248,16 @@ class RemoteActivity : AppCompatActivity() {
                 scanButton.visibility = View.VISIBLE
                 helpToggleButton.visibility = View.VISIBLE
                 manualToggleButton.visibility = View.VISIBLE
-                setHelpExpanded(false)
             }
         }
+    }
+
+    private fun helpNeverShown(): Boolean = !getPreferences(MODE_PRIVATE).getBoolean(HELP_SEEN_KEY, false)
+
+    /** The toggle names what it does: open the form, or put it away. */
+    private fun setManualExpanded(expanded: Boolean) {
+        manualFoldout.visibility = if (expanded) View.VISIBLE else View.GONE
+        manualToggleButton.setText(if (expanded) R.string.remote_manual_hide else R.string.remote_manual_show)
     }
 
     private fun setHelpExpanded(expanded: Boolean) {
@@ -226,13 +268,20 @@ class RemoteActivity : AppCompatActivity() {
         }
     }
 
-    private fun gatewayRow(profile: GatewayProfile, mostRecent: Boolean): View {
+    private fun gatewayRow(profile: GatewayProfile, reachableNow: List<GatewayProfile>): View {
         val row = LayoutInflater.from(this).inflate(R.layout.item_gateway, gatewayList, false)
+        val openedLast = profile.id == reachableNow.firstOrNull()?.id
+        val note = RemoteEntry.rowNote(
+            paired = profile.isPaired,
+            reachable = reachableNow.any { it.id == profile.id },
+            openedLast = openedLast,
+        )
         row.findViewById<TextView>(R.id.gatewayHost).text = profile.host
-        row.findViewById<TextView>(R.id.gatewaySub).text = when {
-            !profile.isPaired -> getString(R.string.remote_row_unpaired)
-            mostRecent -> getString(R.string.remote_row_recent)
-            else -> ""
+        row.findViewById<TextView>(R.id.gatewaySub).text = when (note) {
+            RemoteEntry.RowNote.UNREACHABLE -> getString(R.string.remote_row_unreachable)
+            RemoteEntry.RowNote.UNPAIRED -> getString(R.string.remote_row_unpaired)
+            RemoteEntry.RowNote.OPENED_LAST -> getString(R.string.remote_row_recent)
+            RemoteEntry.RowNote.NONE -> ""
         }
         val notifySwitch = row.findViewById<SwitchCompat>(R.id.notifySwitch)
         notifySwitch.visibility = if (profile.isPaired) View.VISIBLE else View.GONE
@@ -243,15 +292,26 @@ class RemoteActivity : AppCompatActivity() {
         }
         val removeButton = row.findViewById<Button>(R.id.removeButton)
         removeButton.setText(if (profile.isPaired) R.string.remote_row_unpair else R.string.remote_row_remove)
-        removeButton.setOnClickListener {
-            store.remove(profile.id)
-            detect()
-        }
+        removeButton.setOnClickListener { confirmRemove(profile, paired = profile.isPaired) }
         row.setOnClickListener {
             LauncherLog.action("REMOTE_ACTION", "OPEN_GATEWAY")
             GatewayActivity.open(this, profile.id)
         }
         return row
+    }
+
+    /** Unpairing costs a new QR scan on the computer, so it is never one mis-tap away. */
+    private fun confirmRemove(profile: GatewayProfile, paired: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle(if (paired) R.string.remote_unpair_title else R.string.remote_remove_title)
+            .setMessage(if (paired) R.string.remote_unpair_message else R.string.remote_remove_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(if (paired) R.string.remote_row_unpair else R.string.remote_row_remove) { _, _ ->
+                LauncherLog.action("REMOTE_ACTION", if (paired) "UNPAIR" else "REMOVE")
+                store.remove(profile.id)
+                detect()
+            }
+            .show()
     }
 
     private fun performPrimary() {

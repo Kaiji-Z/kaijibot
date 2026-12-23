@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Control UI's design layer (ui/src/styles/design.css) on Android: six type tiers, one
+  primary button with depth (it goes down when pressed), and everything else flat and quiet.
+-->
+<resources>
+    <style name="KaijiCaption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/ink_muted</item>
+    </style>
+
+    <style name="KaijiLabel">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="KaijiBody">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="KaijiLead">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/ink_strong</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="KaijiTitle">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/ink_strong</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="KaijiHero">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">@color/ink_strong</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- The only button with depth: the accent fill over a 3dp darker edge. -->
+    <style name="KaijiButtonPrimary" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:stateListAnimator">@animator/press_down</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- The quiet button: a tint of ink, for everything that is not the primary action. -->
+    <style name="KaijiButtonQuiet" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/bg_button_quiet</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ink_strong</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- A text button that tints when pointed at. -->
+    <!-- A bare label to tap (a foldout's toggle): no pill, so its text sits on the column like
+         the body text above it. -->
+    <style name="KaijiButtonText" parent="KaijiButtonQuiet">
+        <item name="android:background">@drawable/bg_button_text</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <!-- A destructive secondary action: the quiet button in red. -->
+    <style name="KaijiButtonDanger" parent="KaijiButtonQuiet">
+        <item name="android:background">@drawable/bg_button_danger</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textColor">@color/danger_text</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- A section is a raised card of rows separated by a hairline. -->
+    <style name="KaijiSectionCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:clipToOutline">true</item>
+    </style>
+
+    <style name="KaijiSectionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/ink_muted</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="KaijiHelpRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="KaijiRowTitle">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ink_strong</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="KaijiRowCommand">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/accent_text</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="KaijiHairline">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:background">@drawable/bg_hairline</item>
+    </style>
+</resources>

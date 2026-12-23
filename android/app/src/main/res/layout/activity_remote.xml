@@ -1,310 +1,361 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!--
+  The page shows the next step for what it detects with one primary button; everything that
+  needs typing or explaining sits in two foldouts below, and the saved gateways come first
+  once one answers.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_atmosphere"
-    android:fillViewport="true">
+    android:background="?android:attr/windowBackground"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <include
+        layout="@layout/view_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/statusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_dot"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/statusText"
+                    style="@style/KaijiLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/ink_strong" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/descText"
+                style="@style/KaijiBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="4dp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/openTailscaleButton"
+                style="@style/KaijiButtonQuiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/remote_action_open_tailscale"
+                android:layout_marginTop="20dp"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/scanButton"
+                style="@style/KaijiButtonQuiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/remote_action_add_gateway"
+                android:layout_marginTop="10dp"
+                android:visibility="gone" />
+
+            <!-- Saved gateways -->
+            <TextView
+                android:id="@+id/gatewayListTitle"
+                style="@style/KaijiSectionTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="24dp"
+                android:text="@string/remote_saved_gateways"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/gatewayList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
+            <!-- The three things to do on the computer -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/helpToggleButton"
+                style="@style/KaijiButtonText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/remote_help_show"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/helpFoldout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="20dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="1" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/KaijiRowTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/remote_help_step_1" />
+
+                        <TextView
+                            style="@style/KaijiCaption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/remote_help_step_1_note" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="20dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="2" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/KaijiRowTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/remote_help_step_2" />
+
+                        <TextView
+                            style="@style/KaijiCaption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/remote_help_step_2_note" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/serveCommand"
+                                style="@style/KaijiRowCommand"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_code"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:padding="12dp" />
+
+                            <androidx.appcompat.widget.AppCompatButton
+                                android:id="@+id/copyServe"
+                                style="@style/KaijiButtonQuiet"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:minWidth="0dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/copy" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="20dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="3" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/KaijiRowTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/remote_help_step_3" />
+
+                        <TextView
+                            style="@style/KaijiCaption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/remote_help_step_3_note" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/qrCommand"
+                                style="@style/KaijiRowCommand"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_code"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:padding="12dp" />
+
+                            <androidx.appcompat.widget.AppCompatButton
+                                android:id="@+id/copyQr"
+                                style="@style/KaijiButtonQuiet"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:minWidth="0dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/copy" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- An address by hand -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/manualToggleButton"
+                style="@style/KaijiButtonText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/remote_manual_show"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/manualFoldout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/manualAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:hint="@string/remote_manual_address_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:minHeight="48dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/ink_faint"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/manualToken"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="@string/remote_manual_token_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword"
+                    android:minHeight="48dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/ink_faint"
+                    android:textSize="14sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/manualConnect"
+                    style="@style/KaijiButtonQuiet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/remote_manual_connect" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingTop="52dp"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="32dp">
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="20dp">
 
-        <LinearLayout
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/primaryButton"
+            style="@style/KaijiButtonPrimary"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="2dp">
-
-            <ImageButton
-                android:id="@+id/backButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_chevron_left"
-                android:contentDescription="@string/back" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/remote_title"
-                android:textColor="@color/ink_1"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="16dp"
-            android:fontFamily="monospace"
-            android:text="@string/detecting"
-            android:textColor="@color/accent"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/descText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="20dp"
-            android:lineSpacingExtra="3dp"
-            android:textColor="@color/ink_2"
-            android:textSize="14sp" />
-
-        <!-- The one primary button -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_button_glow" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/primaryButton"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                app:backgroundTint="@color/accent"
-                app:rippleColor="#33FFFFFF"
-                android:textColor="@color/bg_void"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:elevation="6dp"
-                app:strokeWidth="0dp" />
-        </FrameLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/openTailscaleButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="12dp"
-            app:backgroundTint="@color/bg_surface"
-            app:rippleColor="@color/accent_dim"
-            app:strokeColor="@color/line"
-            app:strokeWidth="1dp"
-            app:cornerRadius="12dp"
-            android:text="@string/remote_action_open_tailscale"
-            android:textColor="@color/accent"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/scanButton"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginTop="4dp"
-            android:text="@string/remote_action_add_gateway"
-            android:textColor="@color/accent"
-            android:textSize="13sp"
-            app:rippleColor="@color/accent_dim"
-            android:visibility="gone" />
-
-        <!-- Foldout: the three things to do on the remote computer (open the first time only) -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/helpToggleButton"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:fontFamily="monospace"
-            android:gravity="start|center_vertical"
-            android:text="@string/remote_help_show"
-            android:textColor="@color/ink_2"
-            android:textSize="13sp"
-            app:rippleColor="@color/accent_dim" />
-
-        <LinearLayout
-            android:id="@+id/helpFoldout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_section_container"
-            android:padding="14dp"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/remote_help_step_1"
-                android:textColor="@color/ink_1"
-                android:textSize="14sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="12dp"
-                android:text="@string/remote_help_step_1_note"
-                android:textColor="@color/ink_3"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/remote_help_step_2"
-                android:textColor="@color/ink_1"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="4dp">
-
-                <TextView
-                    android:id="@+id/cmdServe"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:text="kaijibot gateway --tailscale serve"
-                    android:textColor="@color/accent_muted"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/copyServe"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/copy"
-                    android:textColor="@color/accent"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="@string/remote_help_step_2_note"
-                android:textColor="@color/ink_3"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/remote_help_step_3"
-                android:textColor="@color/ink_1"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="4dp">
-
-                <TextView
-                    android:id="@+id/cmdQr"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:text="kaijibot qr --full-scopes"
-                    android:textColor="@color/accent_muted"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/copyQr"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/copy"
-                    android:textColor="@color/accent"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/remote_help_step_3_note"
-                android:textColor="@color/ink_3"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Foldout: advanced, typed by hand (off the main path) -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/manualToggleButton"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:gravity="start|center_vertical"
-            android:text="@string/remote_manual_show"
-            android:textColor="@color/ink_3"
-            android:textSize="13sp"
-            app:rippleColor="@color/accent_dim" />
-
-        <LinearLayout
-            android:id="@+id/manualFoldout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_section_container"
-            android:padding="14dp"
-            android:visibility="gone">
-
-            <EditText
-                android:id="@+id/manualAddress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/remote_manual_address_hint"
-                android:inputType="textUri"
-                android:imeOptions="actionNext"
-                android:textColor="@color/ink_1"
-                android:textColorHint="@color/ink_3"
-                android:textSize="13sp" />
-
-            <EditText
-                android:id="@+id/manualToken"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/remote_manual_token_hint"
-                android:inputType="textPassword"
-                android:textColor="@color/ink_1"
-                android:textColorHint="@color/ink_3"
-                android:textSize="13sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/manualConnect"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_gravity="end"
-                android:layout_marginTop="8dp"
-                app:backgroundTint="@color/bg_surface"
-                app:rippleColor="@color/accent_dim"
-                app:strokeColor="@color/line"
-                app:strokeWidth="1dp"
-                app:cornerRadius="12dp"
-                android:text="@string/remote_manual_connect"
-                android:textColor="@color/accent"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <!-- The saved gateways; tapping a row opens it -->
-        <LinearLayout
-            android:id="@+id/gatewayList"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="20dp"
-            android:visibility="gone" />
-    </LinearLayout>
-</ScrollView>
+            android:layout_height="wrap_content" />
+    </FrameLayout>
+</LinearLayout>

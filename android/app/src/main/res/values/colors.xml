@@ -1,23 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ink Jade (墨玉), light mode: the Control UI's own tokens (ui/src/styles/themes.css, the
+  ink-jade light block) plus the values its design.css derives with color-mix, resolved to hex
+  by oklab mixing. The native screens and the page in the WebView then share one palette.
+  values-night/colors.xml holds the dark half; every name exists in both files.
+-->
 <resources>
-    <color name="ic_background">#06080F</color>
+    <!-- Surfaces: one perceptible step between tiers. -->
+    <color name="surface0">#F0F2F5</color>
+    <color name="surface1">#F7F8FA</color>
+    <color name="surface2">#FFFFFF</color>
+    <color name="surface3">#E2E5EA</color>
 
-    <!-- Ink Jade (墨玉) dark theme tokens from Control UI -->
-    <color name="bg_void">#06080F</color>
-    <color name="bg_surface">#0E1219</color>
-    <color name="bg_raised">#171C28</color>
-    <color name="bg_inset">#03050A</color>
-    <color name="ink_1">#E6E4E0</color>
-    <color name="ink_2">#8A8D96</color>
-    <color name="ink_3">#6B6D75</color>
+    <!-- Ink. -->
+    <color name="ink">#1A1A2F</color>
+    <color name="ink_strong">#000000</color>
+    <color name="ink_muted">#4A4C5E</color>
+    <color name="ink_faint">#6B6D80</color>
+    <color name="line">#DDDFE5</color>
+    <color name="line_strong">#CDCED6</color>
+
+    <!-- Accent. In light mode a pale accent cannot carry text (about 2:1), so accent-as-text
+         drops in lightness and the ink on the fill is dark, exactly as design.css does. -->
     <color name="accent">#00D4AA</color>
-    <color name="accent_hover">#00EABC</color>
-    <color name="accent_dim">#8000D4AA</color>
-    <color name="accent_muted">#8000D4AA</color>
-    <color name="accent_subtle">#1800D4AA</color>
-    <color name="accent_glow">#2000D4AA</color>
-    <color name="accent_2">#F5A623</color>
-    <color name="line">#1C2030</color>
-    <color name="line_soft">#131720</color>
-    <color name="pill_bg">#20E6E4E0</color>
-    <color name="pill_border">#33FFFFFF</color>
+    <color name="on_accent">#000000</color>
+    <color name="accent_text">#005643</color>
+    <color name="accent_edge">#00785F</color>
+
+    <!-- State colors as text on their own tint. -->
+    <color name="ok_text">#0C7030</color>
+    <color name="warn_text">#7B4102</color>
+    <color name="danger_text">#A91B1B</color>
+    <color name="danger_subtle">#18DC2626</color>
+
+    <!-- The ink tint of a quiet control: ink at 7%, and its pointed-at 13%. -->
+    <color name="ink_wash">#121A1A2F</color>
+    <color name="ink_wash_strong">#211A1A2F</color>
+    <!-- The background of the launcher icon: the same in both modes. -->
+    <color name="ic_background">#06080F</color>
 </resources>

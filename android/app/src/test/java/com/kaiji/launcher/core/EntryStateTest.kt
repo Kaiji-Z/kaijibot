@@ -1,9 +1,41 @@
 package com.kaiji.launcher.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EntryStateTest {
+    // ---- the 远端 foldouts ----
+
+    @Test
+    fun theThreeStepsOpenByThemselvesOnceAndOnlyWhenThereIsNoGateway() {
+        assertTrue(RemoteEntry.opensHelp(RemoteState.NO_GATEWAY, helpNeverShown = true))
+        for (state in RemoteState.entries) {
+            assertFalse(state.name, RemoteEntry.opensHelp(state, helpNeverShown = false))
+        }
+        assertFalse(RemoteEntry.opensHelp(RemoteState.TAILSCALE_MISSING, helpNeverShown = true))
+        assertFalse(RemoteEntry.opensHelp(RemoteState.GATEWAY_UNREACHABLE, helpNeverShown = true))
+        assertFalse(RemoteEntry.opensHelp(RemoteState.READY, helpNeverShown = true))
+    }
+
+    // ---- the saved gateways ----
+
+    @Test
+    fun aGatewayThatDoesNotAnswerSaysSo() {
+        assertEquals(RemoteEntry.RowNote.UNREACHABLE, RemoteEntry.rowNote(paired = true, reachable = false, openedLast = true))
+        assertEquals(RemoteEntry.RowNote.UNREACHABLE, RemoteEntry.rowNote(paired = false, reachable = false, openedLast = false))
+        assertEquals(RemoteEntry.RowNote.UNPAIRED, RemoteEntry.rowNote(paired = false, reachable = true, openedLast = false))
+        assertEquals(RemoteEntry.RowNote.OPENED_LAST, RemoteEntry.rowNote(paired = true, reachable = true, openedLast = true))
+        assertEquals(RemoteEntry.RowNote.NONE, RemoteEntry.rowNote(paired = true, reachable = true, openedLast = false))
+    }
+
+    @Test
+    fun savedGatewaysAreListedWhetherOrNotOneAnswers() {
+        assertFalse(RemoteEntry.listsGateways(0))
+        assertTrue(RemoteEntry.listsGateways(1))
+    }
+
     // ---- 本机 ----
 
     @Test

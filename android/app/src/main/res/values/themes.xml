@@ -1,11 +1,37 @@
-<resources>
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One DayNight theme. The WebView's prefers-color-scheme follows the app's day/night mode, and
+  the Control UI defaults to the system mode, so the shell and the page always agree.
+  values-night/ is the same theme with dark flags: a style is replaced whole by its qualified
+  variant, so nothing may be defined in only one of the two.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.KaijiBot" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/accent</item>
-        <item name="colorOnPrimary">@color/bg_void</item>
-        <item name="colorSurface">@color/bg_surface</item>
-        <item name="colorOnSurface">@color/ink_1</item>
-        <item name="android:statusBarColor">@color/bg_void</item>
-        <item name="android:navigationBarColor">@color/bg_void</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorPrimary">@color/accent_text</item>
+        <item name="colorOnPrimary">@color/surface2</item>
+        <item name="colorSecondary">@color/accent_text</item>
+        <item name="colorSurface">@color/surface0</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSurfaceVariant">@color/surface3</item>
+        <item name="colorOnSurfaceVariant">@color/ink_muted</item>
+        <item name="colorOutline">@color/line_strong</item>
+        <item name="android:windowBackground">@color/surface0</item>
+        <item name="android:statusBarColor">@color/surface0</item>
+        <item name="android:navigationBarColor">@color/surface0</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- API 27+; older systems ignore the attribute. -->
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Kaiji.Dialog</item>
+    </style>
+
+    <!-- A dialog is a raised card: surface-2, no border. -->
+    <style name="ThemeOverlay.Kaiji.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:windowMinWidthMajor">280dp</item>
+        <item name="android:windowMinWidthMinor">280dp</item>
+        <item name="colorPrimary">@color/accent_text</item>
+        <item name="colorSurface">@color/surface2</item>
+        <item name="colorOnSurface">@color/ink</item>
     </style>
 </resources>

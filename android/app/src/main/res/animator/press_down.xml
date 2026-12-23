@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The primary button goes down 2dp while pressed; the background thins its edge to 1dp. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <objectAnimator
+            android:propertyName="translationY"
+            android:duration="80"
+            android:valueTo="2dp"
+            android:valueType="floatType" />
+    </item>
+    <item>
+        <objectAnimator
+            android:propertyName="translationY"
+            android:duration="150"
+            android:valueTo="0dp"
+            android:valueType="floatType" />
+    </item>
+</selector>

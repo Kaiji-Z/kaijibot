@@ -6,6 +6,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.kaiji.launcher.core.GatewayLinks
+import com.kaiji.launcher.core.HomeEntry
 import com.kaiji.launcher.core.LocalAction
 import com.kaiji.launcher.core.LocalEntry
 import com.kaiji.launcher.core.LocalState
@@ -28,6 +29,7 @@ class LocalActivity : AppCompatActivity() {
         const val INSTALL_CMD = "curl -fsSL https://gitee.com/kaiji1126/kaijibot/raw/main/scripts/install-termux.sh | bash"
     }
 
+    private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var descText: TextView
     private lateinit var commandBlock: View
@@ -46,11 +48,14 @@ class LocalActivity : AppCompatActivity() {
             LocalProbe.debugPageUrl(intent.getStringExtra(EXTRA_LOCAL_URL))?.let { pageUrl = it }
         }
         setContentView(R.layout.activity_local)
+        statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         descText = findViewById(R.id.descText)
         commandBlock = findViewById(R.id.commandBlock)
         hintText = findViewById(R.id.hintText)
         actionButton = findViewById(R.id.actionButton)
+        findViewById<TextView>(R.id.titleText).setText(R.string.local_title)
+        findViewById<TextView>(R.id.commandText).text = INSTALL_CMD
         findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         actionButton.setOnClickListener { perform(state.action) }
     }
@@ -89,6 +94,7 @@ class LocalActivity : AppCompatActivity() {
 
     private fun render(next: LocalState) {
         state = next
+        statusDot.showStateDot(HomeEntry.localDot(next))
         LauncherLog.event("LOCAL_STATE", "state" to next.name.lowercase(Locale.ROOT), "url" to GatewayLinks.logSafe(pageUrl))
         commandBlock.visibility = if (next == LocalState.GATEWAY_DOWN) View.VISIBLE else View.GONE
         hintText.visibility = if (next == LocalState.GATEWAY_DOWN) View.VISIBLE else View.GONE

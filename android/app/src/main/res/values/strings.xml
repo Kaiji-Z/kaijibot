@@ -1,105 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English, the default table: every other language falls back to it. The Chinese table is
+  values-zh/strings.xml; the two must name the same strings.
+-->
 <resources>
     <string name="app_name">KaijiBot</string>
-    <string name="back">返回</string>
+    <string name="back">Back</string>
 
-    <!-- First screen: one question, two fixed answers -->
-    <string name="home_title">KaijiBot 安装在哪里？</string>
-    <string name="home_local_button">本机 · 这台手机</string>
-    <string name="home_remote_button">远端 · 电脑或服务器</string>
-    <string name="home_help">~ /帮助</string>
-    <string name="detecting">正在检测…</string>
-    <string name="local_status_termux_missing">未安装 Termux</string>
-    <string name="local_status_gateway_down">Termux 已安装，网关未运行</string>
-    <string name="local_status_ready">KaijiBot 正在运行</string>
-    <string name="remote_status_tailscale_missing">未安装 Tailscale</string>
-    <string name="remote_status_no_gateway">还没有连接网关</string>
-    <string name="remote_status_unreachable">网关连不上，请先打开 Tailscale</string>
-    <string name="remote_status_ready">已连接：%1$s</string>
+    <!-- Home: one question, two answers -->
+    <string name="home_title">Where is KaijiBot installed?</string>
+    <string name="home_local_name">On this phone</string>
+    <string name="home_local_sub">Runs in Termux</string>
+    <string name="home_remote_name">On a computer</string>
+    <string name="home_remote_sub">Reached over Tailscale</string>
+    <string name="home_open">Open</string>
+    <string name="home_open_local_desc">Open KaijiBot on this phone</string>
+    <string name="home_open_remote_desc">Open %1$s</string>
+    <string name="home_help">Help</string>
+    <string name="detecting">Checking…</string>
+
+    <string name="local_status_termux_missing">Termux is not installed</string>
+    <string name="local_status_gateway_down">Termux is installed, the gateway is not running</string>
+    <string name="local_status_ready">KaijiBot is running</string>
+    <string name="remote_status_tailscale_missing">Tailscale is not installed</string>
+    <string name="remote_status_no_gateway">No gateway connected yet</string>
+    <string name="remote_status_unreachable">Gateway unreachable. Open Tailscale first.</string>
+    <string name="remote_status_ready">Connected: %1$s</string>
 
     <!-- 本机 -->
-    <string name="local_title">本机 · 这台手机</string>
-    <string name="local_desc_termux_missing">安装包已内置，不需要联网。</string>
-    <string name="local_desc_gateway_down">把下面的命令粘贴到 Termux 执行（只需一次）。</string>
-    <string name="local_desc_ready">KaijiBot 就装在这台手机上。</string>
-    <string name="local_action_install_termux">安装 Termux</string>
-    <string name="local_action_copy_and_open">复制命令并打开 Termux</string>
-    <string name="local_action_open">打开 KaijiBot</string>
-    <string name="local_cmd_hint">// 粘贴到 Termux 执行</string>
-    <string name="local_hint_started">已经装过？在 Termux 里执行 . ~/.kaijibot/start-gateway.sh</string>
-    <string name="local_command_copied">命令已复制，在 Termux 里粘贴执行</string>
-    <string name="local_termux_missing">没有找到 Termux，请先安装</string>
+    <string name="local_title">On this phone</string>
+    <string name="local_desc_termux_missing">The installer is bundled. Nothing to download.</string>
+    <string name="local_desc_gateway_down">Paste the command below into Termux and run it (once).</string>
+    <string name="local_desc_ready">KaijiBot lives on this phone.</string>
+    <string name="local_action_install_termux">Install Termux</string>
+    <string name="local_action_copy_and_open">Copy command and open Termux</string>
+    <string name="local_action_open">Open KaijiBot</string>
+    <string name="local_cmd_hint">Paste into Termux and run</string>
+    <string name="local_command_copied">Command copied. Paste it in Termux.</string>
+    <string name="local_termux_missing">Termux not found. Install it first.</string>
 
     <!-- 远端 -->
-    <string name="remote_title">远端 · 电脑或服务器</string>
-    <string name="remote_desc_tailscale_missing">远端 KaijiBot 通过 Tailscale 连接。安装包已内置，不需要联网。</string>
-    <string name="remote_desc_no_gateway">在远端电脑上出二维码，用这里扫一扫。扫码后要在电脑上批准一次。</string>
-    <string name="remote_desc_unreachable">连不上 %1$s。请打开 Tailscale，登录并保持连接。连上后会自动继续。</string>
-    <string name="remote_desc_ready">点一个网关进入。</string>
-    <string name="remote_action_install_tailscale">安装 Tailscale</string>
-    <string name="remote_action_update_tailscale">更新 Tailscale</string>
-    <string name="remote_action_scan">扫描二维码</string>
-    <string name="remote_action_open_tailscale">打开 Tailscale</string>
-    <string name="remote_action_add_gateway">添加网关（扫码）</string>
-    <string name="remote_action_open_gateway">打开 %1$s</string>
-    <string name="remote_tailscale_missing">没有找到 Tailscale，请先安装</string>
-    <string name="remote_help_show">远端电脑上要做的三件事</string>
-    <string name="remote_help_hide">收起：远端电脑上要做的三件事</string>
-    <string name="remote_help_step_1">在远端电脑上安装并登录 Tailscale</string>
-    <string name="remote_help_step_1_note">用和手机相同的账号登录</string>
-    <string name="remote_help_step_2">让 KaijiBot 通过 Tailscale 提供访问</string>
-    <string name="remote_help_step_2_note">已配置 gateway.tailscale.mode 为 serve 的，重启网关即可</string>
-    <string name="remote_help_step_3">出二维码，用本 App 扫</string>
-    <string name="remote_help_step_3_note">扫码后要在电脑上批准一次</string>
-    <string name="remote_manual_show">手动输入地址</string>
-    <string name="remote_manual_hide">收起：手动输入地址</string>
-    <string name="remote_manual_address_hint">https://机器名.tailnet.ts.net</string>
-    <string name="remote_manual_token_hint">访问令牌（可选）</string>
-    <string name="remote_manual_connect">连接</string>
-    <string name="manual_address_invalid">请输入 https:// 或 wss:// 开头的网关地址</string>
-    <string name="remote_row_recent">最近打开</string>
-    <string name="remote_row_unpaired">未配对 · 在页面里完成配对后才有通知</string>
-    <string name="remote_row_unpair">解除配对</string>
-    <string name="remote_row_remove">删除</string>
-    <string name="remote_row_notify">通知</string>
-    <string name="copy">复制</string>
-    <string name="scan_prompt">对准电脑上的二维码</string>
-    <string name="scan_no_camera">这台设备没有可用的相机</string>
-    <string name="scan_camera_denied">需要相机权限才能扫码</string>
-    <string name="scan_not_kaijibot">这不是 KaijiBot 的二维码</string>
+    <string name="remote_title">On a computer</string>
+    <string name="remote_desc_tailscale_missing">A remote KaijiBot is reached over Tailscale. The installer is bundled. Nothing to download.</string>
+    <string name="remote_desc_no_gateway">Show the QR code on the computer, then scan it here. Approve the request once on the computer.</string>
+    <string name="remote_desc_unreachable">Cannot reach %1$s. Open Tailscale, sign in and stay connected. This continues by itself.</string>
+    <string name="remote_desc_ready">Tap a gateway to open it.</string>
+    <string name="remote_action_install_tailscale">Install Tailscale</string>
+    <string name="remote_action_update_tailscale">Update Tailscale</string>
+    <string name="remote_action_scan">Scan QR code</string>
+    <string name="remote_action_open_tailscale">Open Tailscale</string>
+    <string name="remote_action_add_gateway">Add a gateway (scan)</string>
+    <string name="remote_action_open_gateway">Open %1$s</string>
+    <string name="remote_tailscale_missing">Tailscale not found. Install it first.</string>
+    <string name="remote_saved_gateways">Saved gateways</string>
+    <string name="remote_help_show">The three things to do on the computer</string>
+    <string name="remote_help_hide">Hide: the three things to do on the computer</string>
+    <string name="remote_help_step_1">Install Tailscale on the computer and sign in</string>
+    <string name="remote_help_step_1_note">Use the same account as on this phone</string>
+    <string name="remote_help_step_2">Let KaijiBot serve over Tailscale</string>
+    <string name="remote_help_step_2_note">Already on gateway.tailscale.mode serve? Restarting the gateway is enough</string>
+    <string name="remote_help_step_3">Show the QR code and scan it with this app</string>
+    <string name="remote_help_step_3_note">Approve the request once on the computer</string>
+    <string name="remote_manual_show">Enter an address by hand</string>
+    <string name="remote_manual_hide">Hide: enter an address by hand</string>
+    <string name="remote_manual_address_hint">https://machine.tailnet.ts.net</string>
+    <string name="remote_manual_token_hint">Access token (optional)</string>
+    <string name="remote_manual_connect">Connect</string>
+    <string name="manual_address_invalid">Enter a gateway address that starts with https:// or wss://</string>
+    <string name="remote_row_recent">Opened last</string>
+    <string name="remote_row_unreachable">Not answering</string>
+    <string name="remote_row_unpaired">Not paired. Notifications start after pairing inside the page.</string>
+    <string name="remote_row_unpair">Unpair</string>
+    <string name="remote_row_remove">Remove</string>
+    <string name="remote_row_notify">Notifications</string>
+    <string name="remote_unpair_title">Unpair this gateway?</string>
+    <string name="remote_unpair_message">To connect again you will have to scan a new QR code on the computer. Notifications from it stop too.</string>
+    <string name="remote_remove_title">Remove this gateway?</string>
+    <string name="remote_remove_message">It only leaves this list.</string>
+    <string name="cancel">Cancel</string>
 
-    <!-- 等待批准 -->
-    <string name="pairing_title">连接 %1$s</string>
-    <string name="pairing_connecting">正在连接 %1$s…</string>
-    <string name="pairing_waiting">已连上 %1$s，等待远端批准。</string>
-    <string name="pairing_command_hint">// 在远端电脑上执行</string>
-    <string name="pairing_hint">在远端电脑上执行。二维码 10 分钟内有效。</string>
-    <string name="pairing_unreachable">连不上 %1$s。请打开 Tailscale，登录并保持连接。连上后会自动继续。</string>
-    <string name="pairing_invalid">二维码无效：可能已过期，或出码时没有带 --full-scopes。请在电脑上重新运行 kaijibot qr --full-scopes，再重新扫描。</string>
-    <string name="pairing_timeout">等待超时。二维码 10 分钟内有效，请在电脑上重新出码，再重新扫描。</string>
-    <string name="pairing_refused">网关拒绝了连接（%1$s）。请重新扫描。</string>
-    <string name="pairing_identity_unavailable">设备身份不可用</string>
-    <string name="pairing_rescan">重新扫描</string>
+    <string name="copy">Copy</string>
+    <string name="scan_prompt">Point at the QR code on the computer</string>
+    <string name="scan_no_camera">This device has no usable camera</string>
+    <string name="scan_camera_denied">Camera permission is needed to scan</string>
+    <string name="scan_not_kaijibot">That is not a KaijiBot QR code</string>
 
-    <!-- 页内 Control UI -->
-    <string name="gateway_missing">找不到这个网关的记录</string>
-    <string name="gateway_no_browser">没有可以打开链接的浏览器</string>
-    <string name="gateway_fail_title">打不开页面</string>
-    <string name="gateway_fail_local">KaijiBot 没有应答。请确认 Termux 里的网关已经启动，然后重试。</string>
-    <string name="gateway_fail_remote">打不开 %1$s。请确认 Tailscale 已连接、远端的 KaijiBot 正在运行，然后重试。</string>
-    <string name="gateway_retry">重试</string>
+    <string name="pairing_title">Connect to %1$s</string>
+    <string name="pairing_connecting">Connecting to %1$s…</string>
+    <string name="pairing_waiting">Connected to %1$s. Waiting for approval on the computer.</string>
+    <string name="pairing_command_hint">Run on the computer</string>
+    <string name="pairing_unreachable">Cannot reach %1$s. Open Tailscale, sign in and stay connected. This continues by itself.</string>
+    <string name="pairing_invalid">Invalid QR code: it may have expired, or was made without --full-scopes. Run kaijibot qr --full-scopes on the computer and scan again.</string>
+    <string name="pairing_timeout">Timed out. The QR code is valid for 10 minutes. Show a new one on the computer and scan again.</string>
+    <string name="pairing_refused">The gateway refused the connection (%1$s). Scan again.</string>
+    <string name="pairing_identity_unavailable">Device identity unavailable</string>
+    <string name="pairing_rescan">Scan again</string>
 
-    <!-- 通知服务 -->
-    <string name="channel_messages">新消息</string>
-    <string name="channel_service">后台监听</string>
-    <string name="service_notification_title">KaijiBot 正在监听</string>
-    <string name="service_notification_text">退到后台时，新消息会以系统通知提醒</string>
-    <string name="service_notification_stop">停止</string>
-    <string name="gateway_label_local">本机</string>
+    <string name="gateway_missing">This gateway is not on the list</string>
+    <string name="gateway_no_browser">No browser available to open the link</string>
+    <string name="gateway_fail_title">Cannot open the page</string>
+    <string name="gateway_fail_local">KaijiBot did not answer. Check that the gateway is running in Termux, then retry.</string>
+    <string name="gateway_fail_remote">Cannot open %1$s. Check that Tailscale is connected and KaijiBot is running on the computer, then retry.</string>
+    <string name="gateway_retry">Retry</string>
+
+    <string name="channel_messages">New messages</string>
+    <string name="channel_service">Background listening</string>
+    <string name="service_notification_title">KaijiBot is listening</string>
+    <string name="service_notification_text">New messages arrive as system notifications while in the background</string>
+    <string name="service_notification_stop">Stop</string>
+    <string name="gateway_label_local">This phone</string>
     <string name="client_display_name">KaijiBot Launcher</string>
 
-    <!-- 帮助：第三方组件 -->
-    <string name="third_party_title">第三方组件</string>
-    <string name="third_party_desc">为了不联网也能装好，本 App 内置了下面两个安装包。它们保持官方原样，没有改动。</string>
+    <!-- 常用操作 -->
+    <string name="help_title">Common tasks</string>
+    <string name="help_subtitle">Tap a row to copy its command and open Termux</string>
+    <string name="help_section_gateway">Gateway</string>
+    <string name="help_section_maintenance">Maintenance</string>
+    <string name="help_section_system">System</string>
+    <string name="help_status">Check the status</string>
+    <string name="help_start">Start the gateway (background)</string>
+    <string name="help_restart">Restart the gateway</string>
+    <string name="help_stop">Stop the gateway</string>
+    <string name="help_log">View the log</string>
+    <string name="help_update">Update to the latest version</string>
+    <string name="help_onboard">Set up again</string>
+    <string name="help_battery">Battery optimization whitelist</string>
+    <string name="help_battery_note">Keeps Android from killing the background process</string>
+    <string name="help_boot">Start on boot</string>
+    <string name="help_boot_note">Needs the Termux:Boot app</string>
+    <string name="help_copied">Copied: %1$s</string>
+    <string name="help_battery_fail">Could not open the battery settings</string>
+    <string name="help_browser_fail">Could not open a browser</string>
+    <string name="help_boot_browser_fail">Could not open a browser. The command is copied.</string>
+
+    <string name="third_party_title">Third-party components</string>
+    <string name="third_party_desc">These two installers are bundled so the setup works offline. They are shipped unmodified.</string>
     <string name="third_party_termux_name">Termux</string>
     <string name="third_party_termux_note">GPL-3.0 · github.com/termux/termux-app</string>
     <string name="third_party_tailscale_name">Tailscale</string>

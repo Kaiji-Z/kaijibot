@@ -1,6 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/accent" />
-    <corners android:radius="12dp" />
-</shape>
+<!--
+  The primary button: the accent fill lying on a 3dp darker edge. Pressed, the fill covers all
+  but 1dp of the edge while press_down.xml moves the button down 2dp, so it reads as pushed in.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ink_wash">
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <layer-list>
+                    <item>
+                        <shape android:shape="rectangle">
+                            <solid android:color="@color/accent_edge" />
+                            <corners android:radius="14dp" />
+                        </shape>
+                    </item>
+                    <item android:bottom="1dp">
+                        <shape android:shape="rectangle">
+                            <solid android:color="@color/accent" />
+                            <corners android:radius="14dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <item>
+                        <shape android:shape="rectangle">
+                            <solid android:color="@color/accent_edge" />
+                            <corners android:radius="14dp" />
+                        </shape>
+                    </item>
+                    <item android:bottom="3dp">
+                        <shape android:shape="rectangle">
+                            <solid android:color="@color/accent" />
+                            <corners android:radius="14dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/white" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</ripple>
