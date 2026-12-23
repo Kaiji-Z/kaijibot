@@ -1,5 +1,6 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
+import { onAgentEvent } from "../infra/agent-events.js";
 import {
   THINKING_TAG_CASES,
   createStubSessionHarness,
@@ -151,6 +152,47 @@ describe("subscribeEmbeddedPiSession", () => {
         { type: "thinking", thinking: "Because it helps" },
         { type: "text", text: "Final answer" },
       ]);
+    },
+  );
+
+  // The thinking event used to be tied to the chat channel's own stream callback: a Control UI
+  // session (which has none) never saw the reasoning live (gateway follow-up #4).
+  it.each(THINKING_TAG_CASES)(
+    "streams <%s> reasoning as thinking events with no channel callback",
+    async ({ open, close }) => {
+      const { session, emit } = createStubSessionHarness();
+      const thinking: string[] = [];
+      const unsubscribe = onAgentEvent((event) => {
+        if (event.runId === "run" && event.stream === "thinking") {
+          thinking.push(String(event.data.text));
+        }
+      });
+
+      try {
+        subscribeEmbeddedPiSession({
+          session,
+          runId: "run",
+          onBlockReply: vi.fn(),
+          blockReplyBreak: "message_end",
+          reasoningMode: "stream",
+        });
+
+        emitAssistantTextDelta(emit, `${open}\nBecause`);
+        emitAssistantTextDelta(emit, ` it helps\n${close}\n\nFinal answer`);
+        emit({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            content: [
+              { type: "text", text: `${open}\nBecause it helps\n${close}\n\nFinal answer` },
+            ],
+          } as AssistantMessage,
+        });
+      } finally {
+        unsubscribe();
+      }
+
+      expect(thinking.at(-1)).toBe("Reasoning:\n_Because it helps_");
     },
   );
 

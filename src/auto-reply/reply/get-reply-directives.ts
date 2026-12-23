@@ -23,7 +23,11 @@ import {
   resolveConfiguredDirectiveAliases,
 } from "./get-reply-directive-aliases.js";
 import { applyInlineDirectiveOverrides } from "./get-reply-directives-apply.js";
-import { clearExecInlineDirectives, clearInlineDirectives } from "./get-reply-directives-utils.js";
+import {
+  clearExecInlineDirectives,
+  clearInlineDirectives,
+  resolveUnsetReasoningLevel,
+} from "./get-reply-directives-utils.js";
 import { type ReplyExecOverrides, resolveReplyExecOverrides } from "./get-reply-exec-overrides.js";
 import { shouldUseReplyFastTestRuntime } from "./get-reply-fast-path.js";
 import { defaultGroupActivation, resolveGroupRequireMention } from "./groups.js";
@@ -472,6 +476,12 @@ export async function resolveReplyDirectives(params: {
   const thinkingActive = resolvedThinkLevelWithDefault !== "off";
   if (!reasoningExplicitlySet && resolvedReasoningLevel === "off" && !thinkingActive) {
     resolvedReasoningLevel = await modelState.resolveDefaultReasoningLevel();
+  }
+  // A Control UI session with nothing set streams its reasoning for the page to show live
+  // (gateway follow-up #4); an explicit directive, session or agent setting always wins.
+  const unsetReasoningLevel = resolveUnsetReasoningLevel({ sessionCtx });
+  if (!reasoningExplicitlySet && unsetReasoningLevel !== null) {
+    resolvedReasoningLevel = unsetReasoningLevel;
   }
 
   let contextTokens = useFastReplyRuntime

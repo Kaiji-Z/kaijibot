@@ -87,9 +87,10 @@ Turns that are not user turns (heartbeats, proactive deliveries, cron jobs, sub-
 - Directive-only message toggles whether thinking blocks are shown in replies.
 - When enabled, reasoning is sent as a **separate message** prefixed with `Reasoning:`.
 - `stream` (Telegram only): streams reasoning into the Telegram draft bubble while the reply is generating, then sends the final answer without reasoning.
+- `stream` (Control UI, since 2026-12-23): a session on the gateway's internal `webchat` channel — the Control UI, the webchat bridge, the OpenAI-compatible HTTP endpoint — that has no level from a directive, the session or the agent resolves to `stream`. The page shows the thinking while the turn runs and the final text carries no reasoning block. Set `KAIJIBOT_CONTROL_UI_REASONING_LEGACY=1` to give those sessions the model default again.
 - Alias: `/reason`.
 - Send `/reasoning` (or `/reasoning:`) with no argument to see the current reasoning level.
-- Resolution order: inline directive, then session override, then per-agent default (`agents.list[].reasoningDefault`), then fallback (`off`).
+- Resolution order: inline directive, then session override, then per-agent default (`agents.list[].reasoningDefault`), then fallback (`off`; `stream` for an unset Control UI session).
 
 ## Related
 
