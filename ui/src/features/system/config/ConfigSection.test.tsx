@@ -203,9 +203,22 @@ describe("ConfigSection", () => {
     expect(screen.getByTestId("cfg-file-broken").textContent).toContain("kaijibot.json");
     expect(screen.getByTestId("cfg-issues").textContent).toContain("Expected a string");
     expect(screen.queryByTestId("cfg-tree")).toBeNull();
+    // The quick fields read that emptiness too — their ticks would be defaults, not what the
+    // user set — so they wait with the tree (seen live on the gateway 2026-12-23).
+    expect(screen.queryByTestId("cfg-quick")).toBeNull();
     expect((screen.getByTestId("cfg-save") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("cfg-apply") as HTMLButtonElement).disabled).toBe(true);
     expect(rig.sentMethods()).not.toContain("config.set");
+
+    // The file fixed, one refresh brings the form back.
+    broken["config.get"] = responders()["config.get"];
+    fireEvent.click(screen.getByTestId("cfg-reload"));
+    await waitFor(async () => {
+      await rig.answerAll();
+      expect(screen.queryByTestId("cfg-file-broken")).toBeNull();
+    });
+    expect(screen.getByTestId("cfg-quick")).toBeDefined();
+    expect(screen.getByTestId("cfg-tree")).toBeDefined();
   });
 
   it("a save re-syncs the form from what the gateway holds and says when a restart follows", async () => {

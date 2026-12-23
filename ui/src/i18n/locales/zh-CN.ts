@@ -239,6 +239,7 @@ export const zh_CN: TranslationMap = {
     logs: {
       lineCount: "{count} 行",
       empty: "没有日志。",
+      raw: "原始行（照文件原样）",
     },
   },
   settings: {
@@ -902,8 +903,8 @@ export const zh_CN: TranslationMap = {
       fileBrokenTitle: "配置文件无效",
       fileBrokenHint:
         "修好之前这个页面不能保存任何东西：对解析不了的文件，网关只给出一份空配置，在这里保存会把这些空内容写回文件。",
-      fileBrokenPath: "按下面列出的几行，用文本编辑器修好 {path}，然后刷新。",
-      fileBrokenNoPath: "按下面列出的几行，用文本编辑器修好配置文件，然后刷新。",
+      fileBrokenPath: "按上面列出的出错行，用文本编辑器修好 {path}，然后刷新。",
+      fileBrokenNoPath: "按上面列出的出错行，用文本编辑器修好配置文件，然后刷新。",
       restartScheduled: "已保存。网关会自行重启让改动生效；页面会自己重新连上。",
       save: "保存",
       apply: "保存并应用",

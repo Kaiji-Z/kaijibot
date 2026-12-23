@@ -264,6 +264,7 @@ export const en: TranslationMap = {
     logs: {
       lineCount: "{count} lines",
       empty: "No log lines.",
+      raw: "Raw lines (as the file holds them)",
     },
   },
   settings: {
@@ -941,8 +942,9 @@ export const en: TranslationMap = {
       fileBrokenTitle: "The config file is invalid",
       fileBrokenHint:
         "Nothing can be saved from this page until the file is fixed: for a file it cannot parse the gateway hands out an empty config, and a save here would write that emptiness over it.",
-      fileBrokenPath: "Fix {path} in a text editor by the lines below, then refresh.",
-      fileBrokenNoPath: "Fix the config file in a text editor by the lines below, then refresh.",
+      fileBrokenPath: "Fix {path} in a text editor by the error lines above, then refresh.",
+      fileBrokenNoPath:
+        "Fix the config file in a text editor by the error lines above, then refresh.",
       restartScheduled:
         "Saved. The gateway restarts on its own to take the change; this page reconnects by itself.",
       save: "Save",

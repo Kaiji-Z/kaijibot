@@ -583,7 +583,9 @@ export function ConfigSection() {
         </Button>
       </div>
 
-      {showQuick ? (
+      {/* The quick fields read an empty config while the file is broken (their ticks would be
+          defaults, not what the user set), so they wait with the tree until the file is fixed. */}
+      {showQuick && !fileBroken ? (
         <div className="cfg-quick" data-testid="cfg-quick">
           {QUICK_FIELDS.map((entry) => {
             const raw = getValueAtPath(form.form, entry.path);
@@ -646,7 +648,7 @@ export function ConfigSection() {
         </div>
       ) : null}
 
-      {showAnalyze ? (
+      {showAnalyze && !fileBroken ? (
         <div className="cfg-analyze" data-testid="cfg-analyze-panel">
           <p className="cfg-analyze__title">
             {t("config.form.analyzeTitle")}
