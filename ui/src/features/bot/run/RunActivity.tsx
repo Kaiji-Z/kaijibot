@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { formatStepSummary, summarizeRun } from "../../../domain/run-steps.ts";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
@@ -9,6 +9,7 @@ import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
+import { useStoresOptional } from "../../../state/stores-context.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
 import { WorkParts } from "./WorkParts.tsx";
 
@@ -24,6 +25,8 @@ import { WorkParts } from "./WorkParts.tsx";
 // not read (another thread of the bot) still lists its steps.
 
 type RunEntry = TimelineEntry & { kind: "activity" };
+
+const NO_SUBSCRIBE = () => () => {};
 
 /** The latest moment a part ended: where the next thought begins. */
 function lastEndOf(parts: WorkPart[]): number | undefined {
@@ -66,6 +69,15 @@ export function RunActivity({
   const state = block?.state ?? run.state;
   const running = state === "running";
   const queued = block?.queued === true;
+
+  // The gateway says through its health snapshot whether it is still starting (gateway follow-up
+  // #1): a turn queued meanwhile says so instead of only 「waiting to start」. Rendered outside
+  // the app's stores, there is no word either way.
+  const stores = useStoresOptional();
+  const gatewayBooting = useSyncExternalStore(
+    stores ? stores.boot.subscribe : NO_SUBSCRIBE,
+    () => stores?.boot.getState().booting === true,
+  );
 
   // Open while the turn runs and folded once it is over, unless the reader says otherwise.
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -191,7 +203,13 @@ export function RunActivity({
   );
   const line = [
     speaker,
-    queued ? t("work.queued") : running ? t("work.processing") : t("work.done"),
+    queued
+      ? gatewayBooting
+        ? t("work.queuedWhileBooting")
+        : t("work.queued")
+      : running
+        ? t("work.processing")
+        : t("work.done"),
     elapsed !== null ? formatDuration(elapsed, t) : null,
     total !== null ? formatDuration(total, t) : null,
     running ? null : summary || null,

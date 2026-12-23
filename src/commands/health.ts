@@ -56,6 +56,11 @@ export type HealthSummary = {
   ok: true;
   ts: number;
   durationMs: number;
+  /**
+   * Gateway only: true while the gateway's startup sequence is still running. Requests are
+   * answered, but a turn sent now waits for it. Absent from snapshots built outside a gateway.
+   */
+  booting?: boolean;
   channels: Record<string, ChannelHealthSummary>;
   channelOrder: string[];
   channelLabels: Record<string, string>;

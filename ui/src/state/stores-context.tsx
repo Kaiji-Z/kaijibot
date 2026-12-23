@@ -18,3 +18,11 @@ export function useStores(): AppStores {
   }
   return stores;
 }
+
+/**
+ * The stores when there are any, null otherwise — for a leaf that reads one store as a bonus
+ * and must still render on its own (outside the app, in a page's own test).
+ */
+export function useStoresOptional(): AppStores | null {
+  return useContext(StoresContext);
+}

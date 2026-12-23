@@ -420,6 +420,7 @@ export const zh_CN: TranslationMap = {
   work: {
     processing: "正在处理",
     queued: "已发送 · 等待开始",
+    queuedWhileBooting: "已发送 · 网关还在启动",
     retrying: "第 {n} 次重试 · 上一次：{error}",
     retryingBare: "第 {n} 次重试",
     done: "处理",

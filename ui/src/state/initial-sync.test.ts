@@ -169,6 +169,29 @@ describe("createOnHello", () => {
     ]);
   });
 
+  // The gateway answers before its startup sequence is over and a turn sent then waits; hello's
+  // cached health is where a client first learns whether that is the case (gateway follow-up #1).
+  it("takes the gateway's 「still starting」 from hello's snapshot", async () => {
+    const stores = freshStores();
+    const { request } = fakeRequest({
+      "agents.list": { defaultId: "main", agents: [{ id: "main" }] },
+      "sessions.list": { sessions: [] },
+      "sessions.subscribe": { subscribed: true },
+    });
+    const onHello = createOnHello({
+      stores,
+      navigate: () => {},
+      hash: () => "",
+      request,
+    });
+
+    await onHello({ ...HELLO, snapshot: { health: { booting: true } } });
+    expect(stores.boot.getState()).toEqual({ booting: true });
+
+    await onHello({ ...HELLO, snapshot: { health: { booting: false } } });
+    expect(stores.boot.getState()).toEqual({ booting: false });
+  });
+
   it("asks a refused query again a moment later — only that query, and not after a clean pull", async () => {
     // One refusal at boot left the inbox on 「loading」 for good: nothing re-pulled while the
     // connection stayed up (review 2026-12-23).

@@ -13,6 +13,30 @@ let healthVersion = 1;
 let healthCache: HealthSummary | null = null;
 let healthRefresh: Promise<HealthSummary> | null = null;
 let broadcastHealthUpdate: ((snap: HealthSummary) => void) | null = null;
+// True from process start until the gateway's startup sequence is done: the snapshot tells
+// clients that a turn sent now waits. The gateway flips it where the last boot-only refusal ends.
+let gatewayBooting = true;
+
+export function isGatewayBooting(): boolean {
+  return gatewayBooting;
+}
+
+export function setGatewayBooting(value: boolean): void {
+  gatewayBooting = value;
+}
+
+/**
+ * The startup sequence is over. The next snapshot says so, and it is pushed now rather than at
+ * the next periodic refresh: a refresh already in the air lands first, so the last word the
+ * clients hear is 「booted」.
+ */
+export async function markGatewayBooted(): Promise<HealthSummary> {
+  setGatewayBooting(false);
+  if (healthRefresh) {
+    await healthRefresh.catch(() => undefined);
+  }
+  return refreshGatewayHealthSnapshot({ probe: false });
+}
 
 export function buildGatewaySnapshot(opts?: { includeSensitive?: boolean }): Snapshot {
   const cfg = loadConfig();
@@ -72,7 +96,10 @@ export function setBroadcastHealthUpdate(fn: ((snap: HealthSummary) => void) | n
 export async function refreshGatewayHealthSnapshot(opts?: { probe?: boolean }) {
   if (!healthRefresh) {
     healthRefresh = (async () => {
-      const snap = await getHealthSnapshot({ probe: opts?.probe });
+      const snap: HealthSummary = {
+        ...(await getHealthSnapshot({ probe: opts?.probe })),
+        booting: gatewayBooting,
+      };
       healthCache = snap;
       healthVersion += 1;
       if (broadcastHealthUpdate) {

@@ -57,6 +57,8 @@ describe("gateway server health/presence", () => {
       const status = await statusP;
       const presence = await presenceP;
       expect(health.ok).toBe(true);
+      // The gateway is up by the time a client connects: the snapshot says it is not still booting.
+      expect((health.payload as { booting?: unknown } | undefined)?.booting).toBe(false);
       expect(status.ok).toBe(true);
       expect(presence.ok).toBe(true);
       expect(Array.isArray(presence.payload)).toBe(true);

@@ -446,6 +446,7 @@ export const en: TranslationMap = {
   work: {
     processing: "Working on it",
     queued: "Sent · waiting to start",
+    queuedWhileBooting: "Sent · the gateway is still starting",
     retrying: "Retry {n} · last attempt: {error}",
     retryingBare: "Retry {n}",
     done: "Worked",

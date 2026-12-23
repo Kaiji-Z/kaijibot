@@ -8,6 +8,7 @@ import {
   EMPTY_ATTENTION_STATE,
   type AttentionState,
 } from "./attentionStore.ts";
+import { applyBootFrame, EMPTY_BOOT_STATE, type BootState } from "./bootStore.ts";
 import { createBotsStore, type BotsStore } from "./botsStore.ts";
 import {
   applyChatFrame,
@@ -37,6 +38,8 @@ export type AppStores = {
   coordination: UseBoundStore<StoreApi<CoordinationState>>;
   /** The latest gateway presence snapshot (the 概览 presence count). */
   presence: UseBoundStore<StoreApi<PresenceState>>;
+  /** Whether the gateway is still starting; a queued turn says so while it is. */
+  boot: UseBoundStore<StoreApi<BootState>>;
   /** The inbox's view state (the fold of 「已处理」), shared by its selector column and its page. */
   inbox: UseBoundStore<StoreApi<InboxStore>>;
   /** What the user has in hand, per conversation (spec §14.4). */
@@ -54,6 +57,7 @@ export function createAppStores(): AppStores {
   const attention = create<AttentionState>()(() => EMPTY_ATTENTION_STATE);
   const coordination = create<CoordinationState>()(() => EMPTY_COORDINATION_STATE);
   const presence = create<PresenceState>()(() => EMPTY_PRESENCE_STATE);
+  const boot = create<BootState>()(() => EMPTY_BOOT_STATE);
   const inbox = createInboxStore();
   const drafts = createDraftStore();
   const activity = createActivityBuffer();
@@ -67,6 +71,7 @@ export function createAppStores(): AppStores {
     attention.setState((state) => applyAttentionFrame(state, frame));
     coordination.setState((state) => applyCoordinationFrame(state, frame));
     presence.setState((state) => applyPresenceFrame(state, frame));
+    boot.setState((state) => applyBootFrame(state, frame));
     activity.push(frame);
   };
   gatewayEventBus.on(CONNECTION_GAP_EVENT, () => {
@@ -80,6 +85,7 @@ export function createAppStores(): AppStores {
     attention,
     coordination,
     presence,
+    boot,
     inbox,
     drafts,
     activity,
@@ -93,4 +99,4 @@ export function createAppStores(): AppStores {
   };
 }
 
-export type { AttentionState, CoordinationState, ChatState, InboxState, PresenceState };
+export type { AttentionState, BootState, CoordinationState, ChatState, InboxState, PresenceState };

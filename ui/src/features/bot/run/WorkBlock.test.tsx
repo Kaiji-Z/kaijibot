@@ -270,6 +270,20 @@ describe("a turn's work block (spec §14.5)", () => {
     expect(screen.queryByTestId("block-stop")).toBeNull();
   });
 
+  // The gateway answers before its startup sequence is over and a turn sent then waits; its
+  // health snapshot says so, and the queued line reads it (gateway follow-up #1).
+  it("a message queued while the gateway is still starting says that, and stops saying it once the boot ends", () => {
+    freezeClock(T0 + 2000);
+    const stores = createAppStores();
+    stores.boot.setState({ booting: true });
+    const block = blockOf("running", [], { startedAt: T0, queued: true });
+    renderWithStores(<RunActivity entry={entryOf(block)} onStop={vi.fn()} />, stores);
+    expect(screen.getByTestId("activity-toggle").textContent).toBe("已发送 · 网关还在启动 · 2 秒");
+
+    act(() => stores.dispatch({ type: "event", event: "health", payload: { booting: false } }));
+    expect(screen.getByTestId("activity-toggle").textContent).toBe("已发送 · 等待开始 · 2 秒");
+  });
+
   it("something the bot said on the way is a row of the block, before the tool it precedes", () => {
     freezeClock(READ_END + 3000);
     const said: WorkPart = { kind: "text", text: "我先看一下 AGENTS.md。", live: false };

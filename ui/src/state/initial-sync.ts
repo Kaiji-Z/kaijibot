@@ -8,6 +8,7 @@ import { fetchAgents } from "../rpc/agents.ts";
 import { mapAttentionItem } from "../rpc/attention.ts";
 import { fetchSessions, subscribeSessionChanges } from "../rpc/sessions.ts";
 import { applyAttentionList, type AttentionState } from "./attentionStore.ts";
+import { bootingFromHelloSnapshot } from "./bootStore.ts";
 import {
   applyCoordinationSnapshot,
   type CoordinationGetPayload,
@@ -108,7 +109,7 @@ export async function runInitialSync(
 export type OnHello = (hello: GatewayHelloOk) => Promise<void>;
 
 export type OnHelloDeps = {
-  stores: Pick<AppStores, "bots" | "attention" | "coordination" | "activity">;
+  stores: Pick<AppStores, "bots" | "attention" | "coordination" | "activity" | "boot">;
   navigate: (
     route: "bot",
     params: { session: string; id?: string },
@@ -129,6 +130,9 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
     // The activity buffer's 「从 hh:mm 连接起」 anchor moves to each hello (reconnects included);
     // events collected before it stay in the buffer.
     deps.stores.activity.markConnected();
+    // Hello's snapshot carries the cached health, which says whether the gateway is still
+    // starting; a queued turn shows it until the `health` events say otherwise.
+    deps.stores.boot.setState({ booting: bootingFromHelloSnapshot(hello.snapshot) });
     const methods = hello.features?.methods ?? [];
     const request: GatewayRequest =
       deps.request ??
