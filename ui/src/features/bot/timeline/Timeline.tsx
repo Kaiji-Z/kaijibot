@@ -1,5 +1,5 @@
 import { ArrowDown, Clock } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import {
   type TimelineEntry,
@@ -165,6 +165,21 @@ export function Timeline({
     );
   const streamShown = folded ? "" : liveText;
 
+  // A row keeps its element when earlier rows land above it — the 「加载更早」 anchor holds that
+  // element — so a key says what the row is, never where it stands in the list.
+  const rowKeys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return visible.map((entry) => {
+      const base =
+        entry.kind === "message" ? (entry.messageId ?? `m-${entry.role}-${entry.at}`) : entry.runId;
+      // Two rows that are the same thing to the last detail (one run named twice): the later
+      // one is told apart by its order, which never changes among equals.
+      const before = seen.get(base) ?? 0;
+      seen.set(base, before + 1);
+      return before === 0 ? base : `${base}#${before}`;
+    });
+  }, [visible]);
+
   // Follow the bottom unless the USER scrolled away. A scroll event alone is not the user: when
   // a run starts, the step bar and the composer's mode row appear and shrink the viewport, which
   // opens a gap without anyone touching the wheel. Only a wheel, a touch, the scrollbar or a
@@ -172,6 +187,10 @@ export function Timeline({
   const userHoldsScroll = useRef(false);
   /** Where this conversation was left, until its rows are on screen to scroll to (spec §14.4). */
   const restoreTop = useRef<number | null>(null);
+
+  /** The row 「加载更早」 was pressed on — the first one in view — and where it stands in the
+   *  viewport, plus how many rows there were: the rows that land above leave it exactly there. */
+  const earlierAnchor = useRef<{ row: Element; top: number; rows: number } | null>(null);
 
   const measure = () => {
     const viewport = viewportRef.current;
@@ -186,6 +205,12 @@ export function Timeline({
     followRef.current = nearBottom || !userHoldsScroll.current;
     setAway(!followRef.current);
     markScroll(sessionKey, { top: viewport.scrollTop, atBottom: followRef.current });
+    // While a pull for earlier rows is out, the reader may go on reading: where the anchored
+    // row is NOW is where it stays.
+    const anchor = earlierAnchor.current;
+    if (anchor && anchor.row.isConnected) {
+      anchor.top = anchor.row.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    }
   };
 
   const handScrollToUser = () => {
@@ -257,6 +282,58 @@ export function Timeline({
     viewport.scrollTop = viewport.scrollHeight;
   };
 
+  const loadEarlier = () => {
+    const viewport = viewportRef.current;
+    const timeline = viewport?.firstElementChild;
+    if (viewport && timeline) {
+      const top = viewport.getBoundingClientRect().top;
+      // The first row in view under the button (the button itself sits at the very top).
+      const row = Array.from(timeline.children).find(
+        (child) =>
+          !child.classList.contains("timeline__earlier") &&
+          child.getBoundingClientRect().bottom > top + 2,
+      );
+      if (row) {
+        earlierAnchor.current = {
+          row,
+          top: row.getBoundingClientRect().top - top,
+          rows: timeline.children.length,
+        };
+      }
+    }
+    // Asking for what came before the top of the page is reading THERE, not at the end. A
+    // wheel, a touch or a key hands the position to the reader; the position this click was
+    // made from may have been reached another way (a focus scroll), and the rows that land
+    // pulled such a reader to the bottom (review 2026-12-23, seen live).
+    userHoldsScroll.current = true;
+    followRef.current = false;
+    setAway(true);
+    onLoadEarlier();
+  };
+
+  useLayoutEffect(() => {
+    const anchor = earlierAnchor.current;
+    const viewport = viewportRef.current;
+    if (!anchor) {
+      return;
+    }
+    if (!viewport) {
+      earlierAnchor.current = null;
+      return;
+    }
+    // The pull landed (rows were added) or the row is gone (another conversation): put the row
+    // back where it was, once, before the browser paints.
+    const rows = viewport.firstElementChild?.children.length ?? 0;
+    if (rows === anchor.rows && anchor.row.isConnected) {
+      return;
+    }
+    earlierAnchor.current = null;
+    if (anchor.row.isConnected) {
+      viewport.scrollTop +=
+        anchor.row.getBoundingClientRect().top - viewport.getBoundingClientRect().top - anchor.top;
+    }
+  }, [visible]);
+
   // Offered with a refused pull, where nothing or only the last visit's rows are on screen.
   const tryAgain = onRetryHistory ? (
     <button type="button" className="btn" onClick={onRetryHistory}>
@@ -293,7 +370,13 @@ export function Timeline({
           ) : null}
           {hasMore ? (
             <div className="timeline__earlier">
-              <button type="button" className="btn" disabled={loading} onClick={onLoadEarlier}>
+              <button
+                type="button"
+                className="btn"
+                disabled={loading}
+                data-testid="timeline-load-earlier"
+                onClick={loadEarlier}
+              >
                 {t("timeline.loadEarlier")}
               </button>
             </div>
@@ -333,16 +416,13 @@ export function Timeline({
               // The brief landed in B's session as the user turn, so the card replaces the
               // marker message regardless of its role.
               isHandoffTimelineMessage(entry.text) ? (
-                <ReceiverHandoffCard
-                  key={entry.messageId ?? `${entry.at}-${index}`}
-                  text={entry.text}
-                />
+                <ReceiverHandoffCard key={rowKeys[index]} text={entry.text} />
               ) : (
-                <MessageBubble key={entry.messageId ?? `${entry.at}-${index}`} entry={entry} />
+                <MessageBubble key={rowKeys[index]} entry={entry} />
               )
             ) : (
               <RunActivity
-                key={entry.runId}
+                key={rowKeys[index]}
                 entry={entry}
                 retry={retry}
                 onRetry={onRetry}

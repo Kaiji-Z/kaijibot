@@ -1,6 +1,6 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
 import { buildTimeline, stripGatewayEnvelope } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
@@ -278,5 +278,119 @@ describe("Timeline", () => {
     fireEvent.click(jump);
     expect(viewport.scrollTop).toBe(2000);
     expect(screen.queryByTestId("scroll-to-bottom")).toBeNull();
+  });
+
+  it("「加载更早」 leaves the first row in view where it was, however the reader got there", () => {
+    // Seen live 2026-12-23: the position was handed to the reader only by a wheel, a touch or a
+    // key. Reached another way (a focus scroll), the rows that landed above pulled the reader to
+    // the bottom. The click itself says 「I am reading here」.
+    const ROW = 100;
+    const turns = (from: number, to: number): TimelineEntry[] =>
+      Array.from({ length: to - from + 1 }, (_, index) =>
+        entry("user", `turn ${from + index}`, { at: from + index }),
+      );
+    const onLoadEarlier = vi.fn();
+    const props = { ...base, hasMore: true, onLoadEarlier };
+    const view = render(<Timeline entries={turns(5, 9)} sessionKey="agent:main:main" {...props} />);
+    const viewport = screen.getByTestId("timeline-viewport");
+    const timeline = screen.getByTestId("timeline");
+    const rect = (top: number, height: number): DOMRect =>
+      ({
+        top,
+        bottom: top + height,
+        left: 0,
+        right: 300,
+        width: 300,
+        height,
+        x: 0,
+        y: top,
+      }) as DOMRect;
+    Object.defineProperty(viewport, "scrollHeight", {
+      get: () => timeline.children.length * ROW,
+      configurable: true,
+    });
+    Object.defineProperty(viewport, "clientHeight", { value: ROW, configurable: true });
+    viewport.getBoundingClientRect = () => rect(0, ROW);
+    // jsdom lays nothing out: every row is ROW high, in the order it stands at the moment.
+    const place = () => {
+      for (const row of Array.from(timeline.children)) {
+        row.getBoundingClientRect = () =>
+          rect(
+            ROW * Array.prototype.indexOf.call(timeline.children, row) - viewport.scrollTop,
+            ROW,
+          );
+      }
+    };
+    const rowOf = (text: string): Element =>
+      Array.from(timeline.children).find((row) => row.textContent?.trim() === text)!;
+    place();
+    // 「turn 7」 fills the top of the viewport (children: the button, then turn 5, 6, 7 …). No
+    // wheel, no key brought the reader here.
+    viewport.scrollTop = 3 * ROW - 10;
+    fireEvent.scroll(viewport);
+
+    fireEvent.click(screen.getByTestId("timeline-load-earlier"));
+    expect(onLoadEarlier).toHaveBeenCalledTimes(1);
+    // Not at the end any more: the way back is offered.
+    expect(screen.getByTestId("scroll-to-bottom")).toBeTruthy();
+
+    view.rerender(<Timeline entries={turns(1, 9)} sessionKey="agent:main:main" {...props} />);
+    place();
+    // turn 7 is the eighth child now; it went on standing 10 px under the viewport's top edge.
+    expect(viewport.scrollTop).toBe(7 * ROW - 10);
+    expect(rowOf("turn 7").getBoundingClientRect().top).toBe(10);
+    // The four rows that landed are above it, in order.
+    expect(rowOf("turn 1").getBoundingClientRect().top).toBe(-590);
+  });
+
+  it("a reader who goes on scrolling while the pull is out keeps where they went", () => {
+    const ROW = 100;
+    const turns = (from: number, to: number): TimelineEntry[] =>
+      Array.from({ length: to - from + 1 }, (_, index) =>
+        entry("user", `turn ${from + index}`, { at: from + index }),
+      );
+    const props = { ...base, hasMore: true, onLoadEarlier: () => {} };
+    const view = render(<Timeline entries={turns(5, 9)} sessionKey="agent:main:main" {...props} />);
+    const viewport = screen.getByTestId("timeline-viewport");
+    const timeline = screen.getByTestId("timeline");
+    const rect = (top: number, height: number): DOMRect =>
+      ({
+        top,
+        bottom: top + height,
+        left: 0,
+        right: 300,
+        width: 300,
+        height,
+        x: 0,
+        y: top,
+      }) as DOMRect;
+    Object.defineProperty(viewport, "scrollHeight", {
+      get: () => timeline.children.length * ROW,
+      configurable: true,
+    });
+    Object.defineProperty(viewport, "clientHeight", { value: ROW, configurable: true });
+    viewport.getBoundingClientRect = () => rect(0, ROW);
+    const place = () => {
+      for (const row of Array.from(timeline.children)) {
+        row.getBoundingClientRect = () =>
+          rect(
+            ROW * Array.prototype.indexOf.call(timeline.children, row) - viewport.scrollTop,
+            ROW,
+          );
+      }
+    };
+    const rowOf = (text: string): Element =>
+      Array.from(timeline.children).find((row) => row.textContent?.trim() === text)!;
+    place();
+    viewport.scrollTop = 3 * ROW - 10;
+    fireEvent.click(screen.getByTestId("timeline-load-earlier"));
+    // While the pull is out the reader moves on: 「turn 7」 is half scrolled past.
+    viewport.scrollTop = 3 * ROW + 50;
+    fireEvent.scroll(viewport);
+
+    view.rerender(<Timeline entries={turns(1, 9)} sessionKey="agent:main:main" {...props} />);
+    place();
+    expect(viewport.scrollTop).toBe(7 * ROW + 50);
+    expect(rowOf("turn 7").getBoundingClientRect().top).toBe(-50);
   });
 });
