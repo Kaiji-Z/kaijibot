@@ -38,6 +38,8 @@ import {
   errorShape,
   formatValidationErrors,
   validateSessionsUsageParams,
+  validateUsageCostParams,
+  validateUsageStatusParams,
 } from "../protocol/index.js";
 import {
   listAgentsForGateway,
@@ -45,6 +47,7 @@ import {
   loadSessionEntry,
 } from "../session-utils.js";
 import type { GatewayRequestHandlers, RespondFn } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 const COST_USAGE_CACHE_TTL_MS = 30_000;
 const COST_USAGE_CACHE_MAX = 256;
@@ -386,18 +389,24 @@ export const __test = {
 export type { SessionUsageEntry, SessionsUsageAggregates, SessionsUsageResult };
 
 export const usageHandlers: GatewayRequestHandlers = {
-  "usage.status": async ({ respond }) => {
+  "usage.status": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateUsageStatusParams, "usage.status", respond)) {
+      return;
+    }
     const summary = await loadProviderUsageSummary();
     respond(true, summary, undefined);
   },
   "usage.cost": async ({ respond, params }) => {
+    if (!assertValidParams(params, validateUsageCostParams, "usage.cost", respond)) {
+      return;
+    }
     const config = loadConfig();
     const { startMs, endMs } = parseDateRange({
-      startDate: params?.startDate,
-      endDate: params?.endDate,
-      days: params?.days,
-      mode: params?.mode,
-      utcOffset: params?.utcOffset,
+      startDate: params.startDate,
+      endDate: params.endDate,
+      days: params.days,
+      mode: params.mode,
+      utcOffset: params.utcOffset,
     });
     const summary = await loadCostUsageSummaryCached({ startMs, endMs, config });
     respond(true, summary, undefined);

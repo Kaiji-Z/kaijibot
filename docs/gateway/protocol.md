@@ -159,6 +159,12 @@ roles still need scopes under their own role prefix.
 
 Side-effecting methods require **idempotency keys** (see schema).
 
+Every method checks `params` against its schema before it runs (since
+2026-12-23; 37 methods used to read them unchecked). A request that does not
+match is answered with `INVALID_REQUEST` and `invalid <method> params: <field>`.
+The schemas are closed: a key a method does not read is refused rather than
+ignored. `params` may be omitted, which is the same as `{}`.
+
 ## Roles + scopes
 
 ### Roles
@@ -225,7 +231,11 @@ implemented in `src/gateway/server-methods/*.ts`.
 
 ### System and identity
 
-- `health` returns the cached or freshly probed gateway health snapshot.
+- `health` returns the cached or freshly probed gateway health snapshot. Its `booting` field is
+  `true` while the gateway's startup sequence is still running (requests are answered, but a
+  turn sent then waits for it) and `false` once it is done. The `health` event and hello's
+  `snapshot.health` carry the same field, and the gateway pushes a fresh snapshot the moment the
+  boot ends.
 - `status` returns the `/status`-style gateway summary; sensitive fields are
   included only for admin-scoped operator clients.
 - `gateway.identity.get` returns the gateway device identity used by relay and
@@ -292,6 +302,10 @@ implemented in `src/gateway/server-methods/*.ts`.
 - `config.set` writes a validated config payload.
 - `config.patch` merges a partial config update.
 - `config.apply` validates + replaces the full config payload.
+- All three config writes refuse with `INVALID_REQUEST` (`invalid config; fix
+before setting` / `patching` / `applying`) while the file on disk does not
+  parse: `config.get` answers such a file as an empty config, and a write built
+  from it would erase the user's file.
 - `config.schema` returns the live config schema payload used by Control UI and
   CLI tooling: schema, `uiHints`, version, and generation metadata, including
   plugin + channel schema metadata when the runtime can load it. The schema
@@ -350,7 +364,8 @@ implemented in `src/gateway/server-methods/*.ts`.
 - `sessions.patch` updates session metadata/overrides.
 - `sessions.reset`, `sessions.delete`, and `sessions.compact` perform session
   maintenance.
-- `sessions.get` returns the full stored session row.
+- `sessions.get` returns a session's stored messages (`{messages}`) for `key`
+  (or its older name `sessionKey`), the newest `limit` of them (200 by default).
 - chat execution still uses `chat.history`, `chat.send`, `chat.abort`, and
   `chat.inject`.
 - `chat.history` is display-normalized for UI clients: inline directive tags are
@@ -406,6 +421,11 @@ implemented in `src/gateway/server-methods/*.ts`.
   - `wake` schedules an immediate or next-heartbeat wake text injection
   - `cron.list`, `cron.status`, `cron.add`, `cron.update`, `cron.remove`,
     `cron.run`, `cron.runs`
+  - `cron.update` is a per-key merge: a key the patch leaves out keeps its
+    saved value. In a patch, `null` on `payload.model`, `payload.thinking`,
+    `payload.timeoutSeconds` or `payload.toolsAllow` clears the saved value, and
+    `null` on `failureAlert` goes back to 「inherit」 (`false` turns alerts off).
+    `cron.add` takes no `null` there.
 - skills/tools: `skills.*`, `tools.catalog`, `tools.effective`
 
 ### Common event families
@@ -433,7 +453,8 @@ implemented in `src/gateway/server-methods/*.ts`.
 ### Node helper methods
 
 - Nodes may call `skills.bins` to fetch the current list of skill executables
-  for auto-allow checks.
+  for auto-allow checks. Operators may call it too (`operator.read`): the same
+  read-only list, merged across every agent workspace, as `{ bins: string[] }`.
 
 ### Operator helper methods
 

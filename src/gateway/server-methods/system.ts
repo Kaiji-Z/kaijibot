@@ -12,12 +12,24 @@ import {
   normalizeOptionalString,
   readStringValue,
 } from "../../shared/string-coerce.js";
-import { ErrorCodes, errorShape } from "../protocol/index.js";
+import {
+  ErrorCodes,
+  errorShape,
+  validateGatewayIdentityGetParams,
+  validateLastHeartbeatParams,
+  validateSetHeartbeatsParams,
+} from "../protocol/index.js";
 import { broadcastPresenceSnapshot } from "../server/presence-events.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 export const systemHandlers: GatewayRequestHandlers = {
-  "gateway.identity.get": ({ respond }) => {
+  "gateway.identity.get": ({ params, respond }) => {
+    if (
+      !assertValidParams(params, validateGatewayIdentityGetParams, "gateway.identity.get", respond)
+    ) {
+      return;
+    }
     const identity = loadOrCreateDeviceIdentity();
     respond(
       true,
@@ -28,22 +40,17 @@ export const systemHandlers: GatewayRequestHandlers = {
       undefined,
     );
   },
-  "last-heartbeat": ({ respond }) => {
+  "last-heartbeat": ({ params, respond }) => {
+    if (!assertValidParams(params, validateLastHeartbeatParams, "last-heartbeat", respond)) {
+      return;
+    }
     respond(true, getLastHeartbeatEvent(), undefined);
   },
   "set-heartbeats": ({ params, respond }) => {
-    const enabled = params.enabled;
-    if (typeof enabled !== "boolean") {
-      respond(
-        false,
-        undefined,
-        errorShape(
-          ErrorCodes.INVALID_REQUEST,
-          "invalid set-heartbeats params: enabled (boolean) required",
-        ),
-      );
+    if (!assertValidParams(params, validateSetHeartbeatsParams, "set-heartbeats", respond)) {
       return;
     }
+    const enabled = params.enabled;
     setHeartbeatsEnabled(enabled);
     respond(true, { ok: true, enabled }, undefined);
   },

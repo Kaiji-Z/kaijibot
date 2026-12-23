@@ -50,6 +50,7 @@ import {
   validateSessionsCompactionRestoreParams,
   validateSessionsCreateParams,
   validateSessionsDeleteParams,
+  validateSessionsGetParams,
   validateSessionsListParams,
   validateSessionsMessagesSubscribeParams,
   validateSessionsMessagesUnsubscribeParams,
@@ -58,6 +59,8 @@ import {
   validateSessionsResetParams,
   validateSessionsResolveParams,
   validateSessionsSendParams,
+  validateSessionsSubscribeParams,
+  validateSessionsUnsubscribeParams,
 } from "../protocol/index.js";
 import {
   getSessionCompactionCheckpoint,
@@ -569,14 +572,24 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     });
     respond(true, result, undefined);
   },
-  "sessions.subscribe": ({ client, context, respond }) => {
+  "sessions.subscribe": ({ params, client, context, respond }) => {
+    if (
+      !assertValidParams(params, validateSessionsSubscribeParams, "sessions.subscribe", respond)
+    ) {
+      return;
+    }
     const connId = client?.connId?.trim();
     if (connId) {
       context.subscribeSessionEvents(connId);
     }
     respond(true, { subscribed: Boolean(connId) }, undefined);
   },
-  "sessions.unsubscribe": ({ client, context, respond }) => {
+  "sessions.unsubscribe": ({ params, client, context, respond }) => {
+    if (
+      !assertValidParams(params, validateSessionsUnsubscribeParams, "sessions.unsubscribe", respond)
+    ) {
+      return;
+    }
     const connId = client?.connId?.trim();
     if (connId) {
       context.unsubscribeSessionEvents(connId);
@@ -1442,6 +1455,9 @@ export const sessionsHandlers: GatewayRequestHandlers = {
     }
   },
   "sessions.get": ({ params, respond }) => {
+    if (!assertValidParams(params, validateSessionsGetParams, "sessions.get", respond)) {
+      return;
+    }
     const p = params;
     const key = requireSessionKey(p.key ?? p.sessionKey, respond);
     if (!key) {

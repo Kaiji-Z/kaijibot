@@ -2,11 +2,13 @@ import { isKnownSecretTargetId } from "../../secrets/target-registry.js";
 import {
   ErrorCodes,
   errorShape,
+  validateSecretsReloadParams,
   validateSecretsResolveParams,
   validateSecretsResolveResult,
 } from "../protocol/index.js";
 import type { TypeBoxValidationError } from "../protocol/index.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 function invalidSecretsResolveField(
   errors: TypeBoxValidationError[] | null | undefined,
@@ -43,7 +45,12 @@ export function createSecretsHandlers(params: {
   }>;
 }): GatewayRequestHandlers {
   return {
-    "secrets.reload": async ({ respond }) => {
+    "secrets.reload": async ({ params: requestParams, respond }) => {
+      if (
+        !assertValidParams(requestParams, validateSecretsReloadParams, "secrets.reload", respond)
+      ) {
+        return;
+      }
       try {
         const result = await params.reloadSecrets();
         respond(true, { ok: true, warningCount: result.warningCount });

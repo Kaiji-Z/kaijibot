@@ -4,10 +4,10 @@ import * as protocol from "./index.js";
 
 // The Control UI's console prefills a method's example; one the gateway's own validator refuses
 // fails on the first click (checked against the live gateway 2026-12-23: 19 of the 135 did — a
-// wrong property name, a missing required one). Every example that has a validator is checked
-// with it here, so the two sides cannot drift apart again. The methods without a validator read
-// their params in the handler by hand; they are named below (each example there was read against
-// its handler), and a change to that list is seen.
+// wrong property name, a missing required one). Every example is checked with the gateway's own
+// validator here, so the two sides cannot drift apart again. A method without a validator is
+// reported by name: 37 had none until 2026-12-23. 34 got one; the other three had no handler at
+// all and left the method list.
 
 type Validator = ((data: unknown) => boolean) & { errors: unknown[] | null };
 
@@ -18,45 +18,11 @@ const pascal = (method: string): string =>
     .map((part) => part[0]!.toUpperCase() + part.slice(1))
     .join("");
 
-const NO_VALIDATOR: ReadonlySet<string> = new Set([
-  "agent.identity.get",
-  "cognitive.status",
-  "cognitive.persona.list",
-  "cognitive.persona.detail",
-  "cognitive.insights.list",
-  "cognitive.insights.feedback",
-  "cognitive.evolution.list",
-  "cognitive.evolution.audit",
-  "cognitive.corrections.list",
-  "cognitive.corrections.users",
-  "dialogues.list",
-  "dialogues.get",
-  "doctor.memory.status",
-  "doctor.memory.dreamDiary",
-  "doctor.memory.backfillDreamDiary",
-  "doctor.memory.resetDreamDiary",
-  "doctor.memory.resetGroundedShortTerm",
-  "exec.approval.list",
-  "gateway.identity.get",
-  "health",
-  "last-heartbeat",
-  "plugin.approval.list",
-  "secrets.reload",
-  "sessions.subscribe",
-  "sessions.unsubscribe",
-  "sessions.get",
-  "set-heartbeats",
-  "tts.status",
-  "tts.providers",
-  "tts.enable",
-  "tts.disable",
-  "tts.convert",
-  "tts.setProvider",
-  "usage.status",
-  "usage.cost",
-  "voicewake.get",
-  "voicewake.set",
-]);
+// One validator is not named after its method: the identity read shares the `AgentIdentity`
+// schema of the agent methods, so its validator carries the concept's name.
+const VALIDATOR_NAME_OVERRIDES: Readonly<Record<string, string>> = {
+  "agent.identity.get": "validateAgentIdentityParams",
+};
 
 describe("the Control UI console's example params (ui/src/gateway/method-notes.ts)", () => {
   const examples = Object.entries(METHOD_NOTES).filter(([, note]) => note.exampleParams);
@@ -71,9 +37,10 @@ describe("the Control UI console's example params (ui/src/gateway/method-notes.t
     const unchecked: string[] = [];
     const refused: string[] = [];
     for (const [method, note] of examples) {
-      const validator = (protocol as unknown as Record<string, unknown>)[
-        `validate${pascal(method)}Params`
-      ] as Validator | undefined;
+      const validatorName = VALIDATOR_NAME_OVERRIDES[method] ?? `validate${pascal(method)}Params`;
+      const validator = (protocol as unknown as Record<string, unknown>)[validatorName] as
+        | Validator
+        | undefined;
       if (typeof validator !== "function") {
         unchecked.push(method);
         continue;
@@ -83,7 +50,7 @@ describe("the Control UI console's example params (ui/src/gateway/method-notes.t
       }
     }
     expect(refused).toEqual([]);
-    // A method that lost or gained a validator moves between these two lists on purpose.
-    expect(unchecked.toSorted()).toEqual([...NO_VALIDATOR].toSorted());
+    // Every method has a validator: a new one without one is named here.
+    expect(unchecked).toEqual([]);
   });
 });

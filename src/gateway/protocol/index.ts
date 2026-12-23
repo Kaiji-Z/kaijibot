@@ -333,6 +333,72 @@ import {
   WizardStatusResultSchema,
   type WizardStep,
   WizardStepSchema,
+  type CognitiveStatusParams,
+  CognitiveStatusParamsSchema,
+  type CognitivePersonaListParams,
+  CognitivePersonaListParamsSchema,
+  type CognitivePersonaDetailParams,
+  CognitivePersonaDetailParamsSchema,
+  type CognitiveInsightsListParams,
+  CognitiveInsightsListParamsSchema,
+  type CognitiveInsightsFeedbackParams,
+  CognitiveInsightsFeedbackParamsSchema,
+  type CognitiveEvolutionListParams,
+  CognitiveEvolutionListParamsSchema,
+  type CognitiveEvolutionAuditParams,
+  CognitiveEvolutionAuditParamsSchema,
+  type CognitiveCorrectionsListParams,
+  CognitiveCorrectionsListParamsSchema,
+  type CognitiveCorrectionsUsersParams,
+  CognitiveCorrectionsUsersParamsSchema,
+  type DialoguesListParams,
+  DialoguesListParamsSchema,
+  type DialoguesGetParams,
+  DialoguesGetParamsSchema,
+  type DoctorMemoryStatusParams,
+  DoctorMemoryStatusParamsSchema,
+  type DoctorMemoryResetGroundedShortTermParams,
+  DoctorMemoryResetGroundedShortTermParamsSchema,
+  type ExecApprovalListParams,
+  ExecApprovalListParamsSchema,
+  type PluginApprovalListParams,
+  PluginApprovalListParamsSchema,
+  type SecretsReloadParams,
+  SecretsReloadParamsSchema,
+  type SessionsSubscribeParams,
+  SessionsSubscribeParamsSchema,
+  type SessionsUnsubscribeParams,
+  SessionsUnsubscribeParamsSchema,
+  type SessionsGetParams,
+  SessionsGetParamsSchema,
+  type HealthParams,
+  HealthParamsSchema,
+  type GatewayIdentityGetParams,
+  GatewayIdentityGetParamsSchema,
+  type LastHeartbeatParams,
+  LastHeartbeatParamsSchema,
+  type SetHeartbeatsParams,
+  SetHeartbeatsParamsSchema,
+  type TtsStatusParams,
+  TtsStatusParamsSchema,
+  type TtsProvidersParams,
+  TtsProvidersParamsSchema,
+  type TtsEnableParams,
+  TtsEnableParamsSchema,
+  type TtsDisableParams,
+  TtsDisableParamsSchema,
+  type TtsConvertParams,
+  TtsConvertParamsSchema,
+  type TtsSetProviderParams,
+  TtsSetProviderParamsSchema,
+  type UsageStatusParams,
+  UsageStatusParamsSchema,
+  type UsageCostParams,
+  UsageCostParamsSchema,
+  type VoicewakeGetParams,
+  VoicewakeGetParamsSchema,
+  type VoicewakeSetParams,
+  VoicewakeSetParamsSchema,
 } from "./schema.js";
 
 export const validateConnectParams = compileTypeBoxValidator<ConnectParams>(ConnectParamsSchema);
@@ -551,6 +617,81 @@ export const validateToolsEffectiveParams = compileTypeBoxValidator<ToolsEffecti
 );
 export const validateSkillsBinsParams =
   compileTypeBoxValidator<SkillsBinsParams>(SkillsBinsParamsSchema);
+export const validateCognitiveStatusParams = compileTypeBoxValidator<CognitiveStatusParams>(
+  CognitiveStatusParamsSchema,
+);
+export const validateCognitivePersonaListParams =
+  compileTypeBoxValidator<CognitivePersonaListParams>(CognitivePersonaListParamsSchema);
+export const validateCognitivePersonaDetailParams =
+  compileTypeBoxValidator<CognitivePersonaDetailParams>(CognitivePersonaDetailParamsSchema);
+export const validateCognitiveInsightsListParams =
+  compileTypeBoxValidator<CognitiveInsightsListParams>(CognitiveInsightsListParamsSchema);
+export const validateCognitiveInsightsFeedbackParams =
+  compileTypeBoxValidator<CognitiveInsightsFeedbackParams>(CognitiveInsightsFeedbackParamsSchema);
+export const validateCognitiveEvolutionListParams =
+  compileTypeBoxValidator<CognitiveEvolutionListParams>(CognitiveEvolutionListParamsSchema);
+export const validateCognitiveEvolutionAuditParams =
+  compileTypeBoxValidator<CognitiveEvolutionAuditParams>(CognitiveEvolutionAuditParamsSchema);
+export const validateCognitiveCorrectionsListParams =
+  compileTypeBoxValidator<CognitiveCorrectionsListParams>(CognitiveCorrectionsListParamsSchema);
+export const validateCognitiveCorrectionsUsersParams =
+  compileTypeBoxValidator<CognitiveCorrectionsUsersParams>(CognitiveCorrectionsUsersParamsSchema);
+export const validateDialoguesListParams =
+  compileTypeBoxValidator<DialoguesListParams>(DialoguesListParamsSchema);
+export const validateDialoguesGetParams =
+  compileTypeBoxValidator<DialoguesGetParams>(DialoguesGetParamsSchema);
+export const validateDoctorMemoryStatusParams = compileTypeBoxValidator<DoctorMemoryStatusParams>(
+  DoctorMemoryStatusParamsSchema,
+);
+export const validateDoctorMemoryResetGroundedShortTermParams =
+  compileTypeBoxValidator<DoctorMemoryResetGroundedShortTermParams>(
+    DoctorMemoryResetGroundedShortTermParamsSchema,
+  );
+export const validateExecApprovalListParams = compileTypeBoxValidator<ExecApprovalListParams>(
+  ExecApprovalListParamsSchema,
+);
+export const validatePluginApprovalListParams = compileTypeBoxValidator<PluginApprovalListParams>(
+  PluginApprovalListParamsSchema,
+);
+export const validateSecretsReloadParams =
+  compileTypeBoxValidator<SecretsReloadParams>(SecretsReloadParamsSchema);
+export const validateSessionsSubscribeParams = compileTypeBoxValidator<SessionsSubscribeParams>(
+  SessionsSubscribeParamsSchema,
+);
+export const validateSessionsUnsubscribeParams = compileTypeBoxValidator<SessionsUnsubscribeParams>(
+  SessionsUnsubscribeParamsSchema,
+);
+export const validateSessionsGetParams =
+  compileTypeBoxValidator<SessionsGetParams>(SessionsGetParamsSchema);
+export const validateHealthParams = compileTypeBoxValidator<HealthParams>(HealthParamsSchema);
+export const validateGatewayIdentityGetParams = compileTypeBoxValidator<GatewayIdentityGetParams>(
+  GatewayIdentityGetParamsSchema,
+);
+export const validateLastHeartbeatParams =
+  compileTypeBoxValidator<LastHeartbeatParams>(LastHeartbeatParamsSchema);
+export const validateSetHeartbeatsParams =
+  compileTypeBoxValidator<SetHeartbeatsParams>(SetHeartbeatsParamsSchema);
+export const validateTtsStatusParams =
+  compileTypeBoxValidator<TtsStatusParams>(TtsStatusParamsSchema);
+export const validateTtsProvidersParams =
+  compileTypeBoxValidator<TtsProvidersParams>(TtsProvidersParamsSchema);
+export const validateTtsEnableParams =
+  compileTypeBoxValidator<TtsEnableParams>(TtsEnableParamsSchema);
+export const validateTtsDisableParams =
+  compileTypeBoxValidator<TtsDisableParams>(TtsDisableParamsSchema);
+export const validateTtsConvertParams =
+  compileTypeBoxValidator<TtsConvertParams>(TtsConvertParamsSchema);
+export const validateTtsSetProviderParams = compileTypeBoxValidator<TtsSetProviderParams>(
+  TtsSetProviderParamsSchema,
+);
+export const validateUsageStatusParams =
+  compileTypeBoxValidator<UsageStatusParams>(UsageStatusParamsSchema);
+export const validateUsageCostParams =
+  compileTypeBoxValidator<UsageCostParams>(UsageCostParamsSchema);
+export const validateVoicewakeGetParams =
+  compileTypeBoxValidator<VoicewakeGetParams>(VoicewakeGetParamsSchema);
+export const validateVoicewakeSetParams =
+  compileTypeBoxValidator<VoicewakeSetParams>(VoicewakeSetParamsSchema);
 export const validateSkillsInstallParams =
   compileTypeBoxValidator<SkillsInstallParams>(SkillsInstallParamsSchema);
 export const validateSkillsUpdateParams =
@@ -873,6 +1014,39 @@ export type {
   ToolsEffectiveResult,
   SkillsBinsParams,
   SkillsBinsResult,
+  CognitiveStatusParams,
+  CognitivePersonaListParams,
+  CognitivePersonaDetailParams,
+  CognitiveInsightsListParams,
+  CognitiveInsightsFeedbackParams,
+  CognitiveEvolutionListParams,
+  CognitiveEvolutionAuditParams,
+  CognitiveCorrectionsListParams,
+  CognitiveCorrectionsUsersParams,
+  DialoguesListParams,
+  DialoguesGetParams,
+  DoctorMemoryStatusParams,
+  DoctorMemoryResetGroundedShortTermParams,
+  ExecApprovalListParams,
+  PluginApprovalListParams,
+  SecretsReloadParams,
+  SessionsSubscribeParams,
+  SessionsUnsubscribeParams,
+  SessionsGetParams,
+  HealthParams,
+  GatewayIdentityGetParams,
+  LastHeartbeatParams,
+  SetHeartbeatsParams,
+  TtsStatusParams,
+  TtsProvidersParams,
+  TtsEnableParams,
+  TtsDisableParams,
+  TtsConvertParams,
+  TtsSetProviderParams,
+  UsageStatusParams,
+  UsageCostParams,
+  VoicewakeGetParams,
+  VoicewakeSetParams,
   SkillsSearchParams,
   SkillsSearchResult,
   SkillsDetailParams,

@@ -120,6 +120,23 @@ export const SessionsMessagesUnsubscribeParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** Subscribes this connection to `sessions.changed`; the sessions are not named. */
+export const SessionsSubscribeParamsSchema = Type.Object({}, { additionalProperties: false });
+
+export const SessionsUnsubscribeParamsSchema = Type.Object({}, { additionalProperties: false });
+
+export const SessionsGetParamsSchema = Type.Object(
+  {
+    key: Type.Optional(NonEmptyString),
+    /** The older name of `key`; either one names the session. */
+    sessionKey: Type.Optional(NonEmptyString),
+    /** How many of the newest messages to return. The handler rounds and clamps it (200 by
+     * default), as it did before the params were checked. */
+    limit: Type.Optional(Type.Number()),
+  },
+  { additionalProperties: false },
+);
+
 export const SessionsAbortParamsSchema = Type.Object(
   {
     key: NonEmptyString,

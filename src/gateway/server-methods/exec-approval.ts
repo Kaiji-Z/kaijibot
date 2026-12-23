@@ -23,6 +23,7 @@ import {
   errorShape,
   formatValidationErrors,
   validateExecApprovalGetParams,
+  validateExecApprovalListParams,
   validateExecApprovalRequestParams,
   validateExecApprovalResolveParams,
 } from "../protocol/index.js";
@@ -35,6 +36,7 @@ import {
   resolvePendingApprovalRecord,
 } from "./approval-shared.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 const APPROVAL_ALLOW_ALWAYS_UNAVAILABLE_DETAILS = {
   reason: "APPROVAL_ALLOW_ALWAYS_UNAVAILABLE",
@@ -94,7 +96,12 @@ export function createExecApprovalHandlers(
         undefined,
       );
     },
-    "exec.approval.list": async ({ respond }) => {
+    "exec.approval.list": async ({ params, respond }) => {
+      if (
+        !assertValidParams(params, validateExecApprovalListParams, "exec.approval.list", respond)
+      ) {
+        return;
+      }
       respond(
         true,
         manager.listPendingRecords().map((record) => ({

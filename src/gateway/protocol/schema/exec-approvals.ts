@@ -77,6 +77,9 @@ export const ExecApprovalsNodeGetParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** The pending queue, whole: it takes no filter. */
+export const ExecApprovalListParamsSchema = Type.Object({}, { additionalProperties: false });
+
 export const ExecApprovalsNodeSetParamsSchema = Type.Object(
   {
     nodeId: NonEmptyString,

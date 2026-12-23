@@ -12,6 +12,7 @@ import {
   ErrorCodes,
   errorShape,
   formatValidationErrors,
+  validatePluginApprovalListParams,
   validatePluginApprovalRequestParams,
   validatePluginApprovalResolveParams,
 } from "../protocol/index.js";
@@ -22,13 +23,24 @@ import {
   isApprovalDecision,
 } from "./approval-shared.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 export function createPluginApprovalHandlers(
   manager: ExecApprovalManager<PluginApprovalRequestPayload>,
   opts?: { forwarder?: ExecApprovalForwarder },
 ): GatewayRequestHandlers {
   return {
-    "plugin.approval.list": async ({ respond }) => {
+    "plugin.approval.list": async ({ params, respond }) => {
+      if (
+        !assertValidParams(
+          params,
+          validatePluginApprovalListParams,
+          "plugin.approval.list",
+          respond,
+        )
+      ) {
+        return;
+      }
       respond(
         true,
         manager.listPendingRecords().map((record) => ({

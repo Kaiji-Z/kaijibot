@@ -150,20 +150,20 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: "{}",
   },
   "config.set": {
-    en: "Writes the whole config file — guarded by baseHash.",
-    zh: "写入整个配置文件——以 baseHash 守卫。",
+    en: "Writes the whole config file — guarded by baseHash; refused while the file does not parse.",
+    zh: "写入整个配置文件——以 baseHash 守卫；文件解析不了时拒绝。",
     danger: true,
     exampleParams: '{"raw":"…","baseHash":"…"}',
   },
   "config.apply": {
-    en: "Writes the config AND delivers it to a session.",
-    zh: "写入配置并投递给会话。",
+    en: "Writes the config AND delivers it to a session; refused while the file does not parse.",
+    zh: "写入配置并投递给会话；文件解析不了时拒绝。",
     danger: true,
     exampleParams: '{"raw":"…","baseHash":"…"}',
   },
   "config.patch": {
-    en: "Merge-patches the config (coordination switches, plugin toggles).",
-    zh: "对配置做合并补丁（协调开关、插件启停）。",
+    en: "Merge-patches the config (coordination switches, plugin toggles); refused while the file does not parse.",
+    zh: "对配置做合并补丁（协调开关、插件启停）；文件解析不了时拒绝。",
     danger: true,
     exampleParams: '{"raw":"…","baseHash":"…"}',
   },
@@ -267,23 +267,6 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "doctor.memory.status": {
     en: "Memory/embedding health (概览 subsystem strip).",
     zh: "记忆/向量健康（概览子系统条）。",
-    exampleParams: "{}",
-  },
-  "doctor.memory.dreamDiary": {
-    en: "Reads the memory consolidation diary.",
-    zh: "读取记忆沉淀日记。",
-    exampleParams: "{}",
-  },
-  "doctor.memory.backfillDreamDiary": {
-    en: "Backfills the diary from past sessions (a long LLM job).",
-    zh: "从历史会话补写日记（长时间 LLM 任务）。",
-    danger: true,
-    exampleParams: "{}",
-  },
-  "doctor.memory.resetDreamDiary": {
-    en: "Clears the consolidation diary — data loss.",
-    zh: "清空记忆沉淀日记——数据丢失。",
-    danger: true,
     exampleParams: "{}",
   },
   "doctor.memory.resetGroundedShortTerm": {
@@ -654,8 +637,8 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: '{"slug":"weather"}',
   },
   "skills.bins": {
-    en: "Archived/deleted skill bins.",
-    zh: "已归档/已删除的技能。",
+    en: "Executables that skills require, merged across every agent — the exec auto-allow reference.",
+    zh: "所有 agent 的技能各自声明的依赖可执行文件，合并成一份清单（exec 自动放行的依据）。",
     exampleParams: "{}",
   },
   "skills.install": {
@@ -835,18 +818,6 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
     en: "Single-path schema query; the config form renders the whole tree without it.",
     zh: "单路径 schema 查询；配置表单整树渲染，不需要它。",
   },
-  "doctor.memory.dreamDiary": {
-    en: "Maintenance read over the consolidation diary; low-frequency ops, console with confirm.",
-    zh: "沉淀日记的维护性读取；低频运维，控制台调用。",
-  },
-  "doctor.memory.backfillDreamDiary": {
-    en: "Long LLM backfill job — dangerous and slow; console with confirm.",
-    zh: "长时间 LLM 补写任务——重且慢；控制台调用并确认。",
-  },
-  "doctor.memory.resetDreamDiary": {
-    en: "Destructive diary reset; deliberate ops action, console with confirm.",
-    zh: "破坏性的日记清空；刻意的运维动作，控制台调用并确认。",
-  },
   "doctor.memory.resetGroundedShortTerm": {
     en: "Destructive short-term memory reset; deliberate ops action, console with confirm.",
     zh: "破坏性的短期记忆清空；刻意的运维动作，控制台调用并确认。",
@@ -948,8 +919,8 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
     zh: "单个技能全文；技能页已可列表与搜索，全文读取属低频操作，控制台调用。",
   },
   "skills.bins": {
-    en: "Archived/deleted skill bins; recovery is an ops flow, console only.",
-    zh: "已归档/已删除技能的回收站；恢复属运维流程，仅控制台。",
+    en: "The exec auto-allow reference (executables skills require, merged across agents); nothing on a page operates on it.",
+    zh: "exec 自动放行的依据（各 agent 技能所需可执行文件的合并清单）；页面上没有可操作的对象。",
   },
   "gateway.stop": {
     en: "Stops the gateway — a deliberate ops action from the console, behind the danger confirm.",

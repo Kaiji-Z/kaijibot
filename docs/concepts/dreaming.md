@@ -224,7 +224,6 @@ When enabled, the Gateway **Dreams** tab shows:
 - short-term, grounded, signal, and promoted-today counts
 - next scheduled run timing
 - a distinct grounded Scene lane for staged historical replay entries
-- an expandable Dream Diary reader backed by `doctor.memory.dreamDiary`
 
 ## Related
 

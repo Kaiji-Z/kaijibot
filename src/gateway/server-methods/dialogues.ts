@@ -2,8 +2,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { listAgentIds, resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import { loadConfig } from "../../config/config.js";
-import { ErrorCodes, errorShape } from "../protocol/index.js";
+import {
+  ErrorCodes,
+  errorShape,
+  validateDialoguesGetParams,
+  validateDialoguesListParams,
+} from "../protocol/index.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 /**
  * Dialogues RPC handlers — browse archived conversation markdown files
@@ -100,6 +106,9 @@ function resolveDialoguePath(params: { workspace: string; filename: string }): s
 
 export const dialoguesHandlers: GatewayRequestHandlers = {
   "dialogues.list": async ({ respond, params }) => {
+    if (!assertValidParams(params, validateDialoguesListParams, "dialogues.list", respond)) {
+      return;
+    }
     try {
       const cfg = loadConfig();
       const requestedAgentId =
@@ -125,6 +134,9 @@ export const dialoguesHandlers: GatewayRequestHandlers = {
   },
 
   "dialogues.get": async ({ respond, params }) => {
+    if (!assertValidParams(params, validateDialoguesGetParams, "dialogues.get", respond)) {
+      return;
+    }
     try {
       const agentId =
         typeof params.agentId === "string" && params.agentId.trim()

@@ -1,6 +1,15 @@
 import {
   ErrorCodes,
   errorShape,
+  validateCognitiveCorrectionsListParams,
+  validateCognitiveCorrectionsUsersParams,
+  validateCognitiveEvolutionAuditParams,
+  validateCognitiveEvolutionListParams,
+  validateCognitiveInsightsFeedbackParams,
+  validateCognitiveInsightsListParams,
+  validateCognitivePersonaDetailParams,
+  validateCognitivePersonaListParams,
+  validateCognitiveStatusParams,
   validateTasksGetParams,
   validateTasksListParams,
 } from "../protocol/index.js";
@@ -162,7 +171,10 @@ function requireCognitiveStoreTarget(
 }
 
 export const cognitiveHandlers: GatewayRequestHandlers = {
-  "cognitive.status": async ({ respond }) => {
+  "cognitive.status": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateCognitiveStatusParams, "cognitive.status", respond)) {
+      return;
+    }
     try {
       const { resolveConfigDir } = await import("../../utils.js");
       const configDir = resolveConfigDir();
@@ -174,6 +186,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.persona.list": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitivePersonaListParams,
+        "cognitive.persona.list",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, [], respond);
     if (!target) {
       return;
@@ -231,6 +253,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.persona.detail": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitivePersonaDetailParams,
+        "cognitive.persona.detail",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId", "userId"], respond);
     if (!target?.agentId || !target.userId) {
       return;
@@ -250,6 +282,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.insights.list": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveInsightsListParams,
+        "cognitive.insights.list",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId", "userId"], respond);
     if (!target?.agentId || !target.userId) {
       return;
@@ -270,6 +312,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.insights.feedback": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveInsightsFeedbackParams,
+        "cognitive.insights.feedback",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId", "userId"], respond);
     if (!target?.agentId || !target.userId) {
       return;
@@ -298,6 +350,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.evolution.list": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveEvolutionListParams,
+        "cognitive.evolution.list",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId", "userId"], respond);
     if (!target?.agentId || !target.userId) {
       return;
@@ -317,6 +379,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.evolution.audit": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveEvolutionAuditParams,
+        "cognitive.evolution.audit",
+        respond,
+      )
+    ) {
+      return;
+    }
     try {
       const { resolveConfigDir } = await import("../../utils.js");
       const configDir = resolveConfigDir();
@@ -336,6 +408,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.corrections.list": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveCorrectionsListParams,
+        "cognitive.corrections.list",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId", "userId"], respond);
     if (!target?.agentId || !target.userId) {
       return;
@@ -355,6 +437,16 @@ export const cognitiveHandlers: GatewayRequestHandlers = {
   },
 
   "cognitive.corrections.users": async ({ respond, params }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateCognitiveCorrectionsUsersParams,
+        "cognitive.corrections.users",
+        respond,
+      )
+    ) {
+      return;
+    }
     const target = requireCognitiveStoreTarget(params, ["agentId"], respond);
     if (!target?.agentId) {
       return;

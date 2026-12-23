@@ -20,12 +20,25 @@ import {
   setTtsProvider,
   textToSpeech,
 } from "../../tts/tts.js";
-import { ErrorCodes, errorShape } from "../protocol/index.js";
+import {
+  ErrorCodes,
+  errorShape,
+  validateTtsConvertParams,
+  validateTtsDisableParams,
+  validateTtsEnableParams,
+  validateTtsProvidersParams,
+  validateTtsSetProviderParams,
+  validateTtsStatusParams,
+} from "../protocol/index.js";
 import { formatForLog } from "../ws-log.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 export const ttsHandlers: GatewayRequestHandlers = {
-  "tts.status": async ({ respond }) => {
+  "tts.status": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsStatusParams, "tts.status", respond)) {
+      return;
+    }
     try {
       const cfg = loadConfig();
       const config = resolveTtsConfig(cfg);
@@ -57,7 +70,10 @@ export const ttsHandlers: GatewayRequestHandlers = {
       respond(false, undefined, errorShape(ErrorCodes.UNAVAILABLE, formatForLog(err)));
     }
   },
-  "tts.enable": async ({ respond }) => {
+  "tts.enable": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsEnableParams, "tts.enable", respond)) {
+      return;
+    }
     try {
       const cfg = loadConfig();
       const config = resolveTtsConfig(cfg);
@@ -68,7 +84,10 @@ export const ttsHandlers: GatewayRequestHandlers = {
       respond(false, undefined, errorShape(ErrorCodes.UNAVAILABLE, formatForLog(err)));
     }
   },
-  "tts.disable": async ({ respond }) => {
+  "tts.disable": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsDisableParams, "tts.disable", respond)) {
+      return;
+    }
     try {
       const cfg = loadConfig();
       const config = resolveTtsConfig(cfg);
@@ -80,6 +99,9 @@ export const ttsHandlers: GatewayRequestHandlers = {
     }
   },
   "tts.convert": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsConvertParams, "tts.convert", respond)) {
+      return;
+    }
     const text = normalizeOptionalString(params.text) ?? "";
     if (!text) {
       respond(
@@ -140,6 +162,9 @@ export const ttsHandlers: GatewayRequestHandlers = {
     }
   },
   "tts.setProvider": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsSetProviderParams, "tts.setProvider", respond)) {
+      return;
+    }
     const cfg = loadConfig();
     const provider = canonicalizeSpeechProviderId(
       normalizeOptionalString(params.provider) ?? "",
@@ -165,7 +190,10 @@ export const ttsHandlers: GatewayRequestHandlers = {
       respond(false, undefined, errorShape(ErrorCodes.UNAVAILABLE, formatForLog(err)));
     }
   },
-  "tts.providers": async ({ respond }) => {
+  "tts.providers": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateTtsProvidersParams, "tts.providers", respond)) {
+      return;
+    }
     try {
       const cfg = loadConfig();
       const config = resolveTtsConfig(cfg);

@@ -33,3 +33,6 @@ export const PluginApprovalResolveParamsSchema = Type.Object(
   },
   { additionalProperties: false },
 );
+
+/** The pending queue, whole: it takes no filter. */
+export const PluginApprovalListParamsSchema = Type.Object({}, { additionalProperties: false });

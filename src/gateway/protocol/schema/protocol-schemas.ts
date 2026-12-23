@@ -67,6 +67,17 @@ import {
   WebLoginWaitParamsSchema,
 } from "./channels.js";
 import {
+  CognitiveStatusParamsSchema,
+  CognitivePersonaListParamsSchema,
+  CognitivePersonaDetailParamsSchema,
+  CognitiveInsightsListParamsSchema,
+  CognitiveInsightsFeedbackParamsSchema,
+  CognitiveEvolutionListParamsSchema,
+  CognitiveEvolutionAuditParamsSchema,
+  CognitiveCorrectionsListParamsSchema,
+  CognitiveCorrectionsUsersParamsSchema,
+} from "./cognitive.js";
+import {
   ConfigApplyParamsSchema,
   ConfigGetParamsSchema,
   ConfigPatchParamsSchema,
@@ -99,6 +110,11 @@ import {
   DeviceTokenRevokeParamsSchema,
   DeviceTokenRotateParamsSchema,
 } from "./devices.js";
+import { DialoguesListParamsSchema, DialoguesGetParamsSchema } from "./dialogues.js";
+import {
+  DoctorMemoryStatusParamsSchema,
+  DoctorMemoryResetGroundedShortTermParamsSchema,
+} from "./doctor.js";
 import {
   ExecApprovalsGetParamsSchema,
   ExecApprovalsNodeGetParamsSchema,
@@ -108,6 +124,7 @@ import {
   ExecApprovalGetParamsSchema,
   ExecApprovalRequestParamsSchema,
   ExecApprovalResolveParamsSchema,
+  ExecApprovalListParamsSchema,
 } from "./exec-approvals.js";
 import {
   ConnectParamsSchema,
@@ -151,6 +168,7 @@ import {
 import {
   PluginApprovalRequestParamsSchema,
   PluginApprovalResolveParamsSchema,
+  PluginApprovalListParamsSchema,
 } from "./plugin-approvals.js";
 import { PushTestParamsSchema, PushTestResultSchema } from "./push.js";
 import {
@@ -182,9 +200,28 @@ import {
   SessionsResolveParamsSchema,
   SessionsSendParamsSchema,
   SessionsUsageParamsSchema,
+  SessionsSubscribeParamsSchema,
+  SessionsUnsubscribeParamsSchema,
+  SessionsGetParamsSchema,
 } from "./sessions.js";
 import { PresenceEntrySchema, SnapshotSchema, StateVersionSchema } from "./snapshot.js";
+import {
+  HealthParamsSchema,
+  GatewayIdentityGetParamsSchema,
+  LastHeartbeatParamsSchema,
+  SetHeartbeatsParamsSchema,
+} from "./system.js";
 import { TasksGetParamsSchema, TasksListParamsSchema } from "./tasks.js";
+import {
+  TtsStatusParamsSchema,
+  TtsProvidersParamsSchema,
+  TtsEnableParamsSchema,
+  TtsDisableParamsSchema,
+  TtsConvertParamsSchema,
+  TtsSetProviderParamsSchema,
+} from "./tts.js";
+import { UsageStatusParamsSchema, UsageCostParamsSchema } from "./usage.js";
+import { VoicewakeGetParamsSchema, VoicewakeSetParamsSchema } from "./voicewake.js";
 import {
   WizardCancelParamsSchema,
   WizardNextParamsSchema,
@@ -195,7 +232,6 @@ import {
   WizardStatusResultSchema,
   WizardStepSchema,
 } from "./wizard.js";
-
 export const ProtocolSchemas = {
   ConnectParams: ConnectParamsSchema,
   HelloOk: HelloOkSchema,
@@ -367,6 +403,38 @@ export const ProtocolSchemas = {
   ShutdownEvent: ShutdownEventSchema,
   TasksListParams: TasksListParamsSchema,
   TasksGetParams: TasksGetParamsSchema,
+  CognitiveStatusParams: CognitiveStatusParamsSchema,
+  CognitivePersonaListParams: CognitivePersonaListParamsSchema,
+  CognitivePersonaDetailParams: CognitivePersonaDetailParamsSchema,
+  CognitiveInsightsListParams: CognitiveInsightsListParamsSchema,
+  CognitiveInsightsFeedbackParams: CognitiveInsightsFeedbackParamsSchema,
+  CognitiveEvolutionListParams: CognitiveEvolutionListParamsSchema,
+  CognitiveEvolutionAuditParams: CognitiveEvolutionAuditParamsSchema,
+  CognitiveCorrectionsListParams: CognitiveCorrectionsListParamsSchema,
+  CognitiveCorrectionsUsersParams: CognitiveCorrectionsUsersParamsSchema,
+  DialoguesListParams: DialoguesListParamsSchema,
+  DialoguesGetParams: DialoguesGetParamsSchema,
+  DoctorMemoryStatusParams: DoctorMemoryStatusParamsSchema,
+  DoctorMemoryResetGroundedShortTermParams: DoctorMemoryResetGroundedShortTermParamsSchema,
+  ExecApprovalListParams: ExecApprovalListParamsSchema,
+  PluginApprovalListParams: PluginApprovalListParamsSchema,
+  SessionsSubscribeParams: SessionsSubscribeParamsSchema,
+  SessionsUnsubscribeParams: SessionsUnsubscribeParamsSchema,
+  SessionsGetParams: SessionsGetParamsSchema,
+  HealthParams: HealthParamsSchema,
+  GatewayIdentityGetParams: GatewayIdentityGetParamsSchema,
+  LastHeartbeatParams: LastHeartbeatParamsSchema,
+  SetHeartbeatsParams: SetHeartbeatsParamsSchema,
+  TtsStatusParams: TtsStatusParamsSchema,
+  TtsProvidersParams: TtsProvidersParamsSchema,
+  TtsEnableParams: TtsEnableParamsSchema,
+  TtsDisableParams: TtsDisableParamsSchema,
+  TtsConvertParams: TtsConvertParamsSchema,
+  TtsSetProviderParams: TtsSetProviderParamsSchema,
+  UsageStatusParams: UsageStatusParamsSchema,
+  UsageCostParams: UsageCostParamsSchema,
+  VoicewakeGetParams: VoicewakeGetParamsSchema,
+  VoicewakeSetParams: VoicewakeSetParamsSchema,
 } satisfies Record<string, TSchema>;
 
 export const PROTOCOL_VERSION = 3 as const;

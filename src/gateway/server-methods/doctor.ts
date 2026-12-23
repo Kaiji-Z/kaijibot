@@ -1,9 +1,14 @@
 import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { loadConfig } from "../../config/config.js";
 import { getActiveMemorySearchManager } from "../../plugins/memory-runtime.js";
+import {
+  validateDoctorMemoryResetGroundedShortTermParams,
+  validateDoctorMemoryStatusParams,
+} from "../protocol/index.js";
 import { formatError } from "../server-utils.js";
 import { removeGroundedShortTermCandidates } from "./doctor.memory-core-runtime.js";
 import type { GatewayRequestHandlers } from "./types.js";
+import { assertValidParams } from "./validation.js";
 
 export type DoctorMemoryStatusPayload = {
   agentId: string;
@@ -21,7 +26,12 @@ export type DoctorMemoryDreamActionPayload = {
 };
 
 export const doctorHandlers: GatewayRequestHandlers = {
-  "doctor.memory.status": async ({ respond }) => {
+  "doctor.memory.status": async ({ params, respond }) => {
+    if (
+      !assertValidParams(params, validateDoctorMemoryStatusParams, "doctor.memory.status", respond)
+    ) {
+      return;
+    }
     const cfg = loadConfig();
     const agentId = resolveDefaultAgentId(cfg);
     const { manager, error } = await getActiveMemorySearchManager({
@@ -66,7 +76,17 @@ export const doctorHandlers: GatewayRequestHandlers = {
       await manager.close?.().catch(() => {});
     }
   },
-  "doctor.memory.resetGroundedShortTerm": async ({ respond }) => {
+  "doctor.memory.resetGroundedShortTerm": async ({ params, respond }) => {
+    if (
+      !assertValidParams(
+        params,
+        validateDoctorMemoryResetGroundedShortTermParams,
+        "doctor.memory.resetGroundedShortTerm",
+        respond,
+      )
+    ) {
+      return;
+    }
     const cfg = loadConfig();
     const agentId = resolveDefaultAgentId(cfg);
     const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
