@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
+import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import {
   themeDisplayName,
@@ -257,8 +258,10 @@ export function SettingsPage() {
     <section className="page-settings" id="settings-page" data-testid="page-settings">
       <header className="page-settings__head">
         {/* The topbar names the tab from 960 px (spec §14.2); the page keeps its heading for
-            the phone and the narrow layout, whose topbar has none. */}
-        {aboutInColumn ? null : <h1 className="page-settings__title">{t("settings.title")}</h1>}
+            the phone and the narrow layout, whose topbar has none — there it is the only one. */}
+        {pageHasOwnHeading("settings", layout) ? (
+          <h1 className="page-settings__title">{t("settings.title")}</h1>
+        ) : null}
       </header>
 
       <div className="settings-section" id="settings-language" data-testid="settings-language">

@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, useEffect } from "react";
-import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
+import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useLayout } from "../../app/useLayout.ts";
 import { useI18n } from "../../i18n/index.ts";
@@ -152,12 +152,12 @@ export function SystemPage() {
 
   if (listFirst && !current) {
     // First level: the section list. The heading only where the topbar has no tab title
-    // (spec §14.2: from 960 the topbar names the tab).
+    // (spec §14.2: from 960 the topbar names the tab) — and then it is the page's alone.
     return (
       <section className="page-system" data-testid="page-system">
-        {hasSelectorColumn(layout) ? null : (
+        {pageHasOwnHeading("system", layout) ? (
           <h1 className="page-system__title">{t("system.title")}</h1>
-        )}
+        ) : null}
         <div className="system-section-list" data-testid="system-section-list">
           {SYSTEM_GROUPS.map((group) => (
             <Fragment key={group}>
@@ -187,9 +187,9 @@ export function SystemPage() {
 
   return (
     <section className="page-system" data-testid="page-system">
-      {hasSelectorColumn(layout) ? null : (
+      {pageHasOwnHeading("system", layout) ? (
         <h1 className="page-system__title">{current ? t(current.labelKey) : t("system.title")}</h1>
-      )}
+      ) : null}
       <div className="system-layout" data-layout={layout}>
         <div className="system-content">
           {listFirst && current ? (

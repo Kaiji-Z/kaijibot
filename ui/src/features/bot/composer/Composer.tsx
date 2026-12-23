@@ -732,6 +732,9 @@ export function Composer({
                 value={text}
                 rows={2}
                 placeholder={t("composer.placeholder", { name: botName })}
+                // The placeholder is a hint that goes away as the reader types; the box keeps
+                // its name (accessibility scan 2026-12-23).
+                aria-label={t("composer.placeholder", { name: botName })}
                 onChange={(event) => {
                   const next = event.target.value;
                   setText(next);

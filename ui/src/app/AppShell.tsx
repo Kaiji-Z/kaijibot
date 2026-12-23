@@ -15,7 +15,14 @@ import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
 import { PANE_LIMITS, panePrefsStore, usePanePrefs, type PaneSide } from "./pane-prefs.ts";
-import { PaneInspector, PaneSelector, hasInspector, tabOf, type TabId } from "./panes.tsx";
+import {
+  PaneInspector,
+  PaneSelector,
+  hasInspector,
+  pageHasOwnHeading,
+  tabOf,
+  type TabId,
+} from "./panes.tsx";
 import { appRouter, useRoute, type Route } from "./router.ts";
 import { ShellContext } from "./shell-context.tsx";
 import { useLayout } from "./useLayout.ts";
@@ -258,13 +265,10 @@ export function AppShell({ children }: AppShellProps) {
         <a href="#main" className="skip-link">
           {t("shell.skipToContent")}
         </a>
-        {compact ? (
-          <nav className="tab-bar" aria-label={t("shell.tabs")}>
-            {TAB_ITEMS.map((item) => (
-              <NavButton key={item.route} item={item} current={tab} />
-            ))}
-          </nav>
-        ) : (
+        {/* The wide layouts' nav is the left column, so it comes before the work. The phone's
+            tab bar stands at the bottom of the screen and is drawn after the page (below), where
+            Tab reaches it in the order it is seen. */}
+        {compact ? null : (
           <div className={cn("side-col", rail && "side-col--rail")}>
             <nav className="side-nav" aria-label={t("shell.tabs")}>
               <div className="side-nav__brand">{t("shell.brand")}</div>
@@ -293,9 +297,12 @@ export function AppShell({ children }: AppShellProps) {
             {compact || rail ? (
               // A bot's conversation and the room list open as pages of their own here; a room
               // page brings its own way back (to the room list). The phone and the narrow layout
-              // show no tab title, so the page's heading is said for screen readers only.
+              // show no tab title: the page's heading is said for screen readers only — except
+              // where the page carries a visible one of its own (then that one is THE heading).
               <>
-                <h1 className="visually-hidden">{t(`nav.${tab}`)}</h1>
+                {pageHasOwnHeading(tab, layout) ? null : (
+                  <h1 className="visually-hidden">{t(`nav.${tab}`)}</h1>
+                )}
                 {route.route === "bot" ||
                 (route.route === "room" && route.params.id === undefined) ? (
                   <button
@@ -356,6 +363,14 @@ export function AppShell({ children }: AppShellProps) {
           </header>
           {children}
         </main>
+        {/* The phone's bottom tab bar (spec 5.2), after the page: Tab walks top down. */}
+        {compact ? (
+          <nav className="tab-bar" aria-label={t("shell.tabs")}>
+            {TAB_ITEMS.map((item) => (
+              <NavButton key={item.route} item={item} current={tab} />
+            ))}
+          </nav>
+        ) : null}
         {railOpen ? <PaneResizeHandle side="right" /> : null}
         {railOpen ? (
           <aside className="detail-rail" data-testid="detail-rail">

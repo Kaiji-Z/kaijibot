@@ -14,6 +14,7 @@ import { SystemInspector } from "../features/system/SystemInspector.tsx";
 import { SystemNav } from "../features/system/SystemNav.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
+import { hasSelectorColumn, type LayoutKind } from "./breakpoints.ts";
 import type { Location, Route } from "./router.ts";
 
 // The shell's two side columns (spec §14.1): which tab a route belongs to, what the left
@@ -25,6 +26,19 @@ export type TabId = "home" | "inbox" | "activity" | "system" | "settings";
 /** The tab a route opens under. A bot's conversation and a room are the 对话 tab. */
 export function tabOf(route: Route): TabId {
   return route === "" || route === "bot" || route === "room" ? "home" : route;
+}
+
+/** The tabs whose page carries its own visible heading where the topbar shows no tab title
+ *  (the phone and the narrow layout). */
+const PAGES_WITH_OWN_HEADING: ReadonlySet<TabId> = new Set(["inbox", "system", "settings"]);
+
+/**
+ * Whether the page names itself on this layout. The page shows its heading exactly when this is
+ * true, and the shell's own heading stays out then — one rule for both sides, so a heading walk
+ * never reads the same name twice (accessibility scan 2026-12-23, live at 390 px).
+ */
+export function pageHasOwnHeading(tab: TabId, layout: LayoutKind): boolean {
+  return !hasSelectorColumn(layout) && PAGES_WITH_OWN_HEADING.has(tab);
 }
 
 /** True when the tab has something to say in the details column — every tab has (spec §14.3). */

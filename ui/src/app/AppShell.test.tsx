@@ -1,6 +1,9 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InboxPage } from "../features/inbox/InboxPage.tsx";
+import { SettingsPage } from "../features/settings/SettingsPage.tsx";
+import { SystemPage } from "../features/system/SystemPage.tsx";
 import { i18n } from "../i18n/index.ts";
 import { useConnectionStore } from "../state/connectionStore.ts";
 import { StoresProvider } from "../state/stores-context.tsx";
@@ -101,6 +104,70 @@ describe("AppShell", () => {
     expect(document.querySelector(".side-nav")).toBeNull();
   });
 
+  it("on the phone, Tab walks the page the way it is drawn: the header, the page, then the tab bar", () => {
+    // Keyboard walk 2026-12-23 at 390 px: after the skip link, Tab reached the four tabs of
+    // the bottom bar before the page's own header buttons. The bar is drawn last; it is
+    // reached last. (The wide layouts' nav is the left column and keeps coming first.)
+    const zoneOf = (el: Element): string => {
+      if (el.closest(".skip-link")) {
+        return "skip";
+      }
+      if (el.closest(".tab-bar")) {
+        return "bottom bar";
+      }
+      if (el.closest(".side-col")) {
+        return "side nav";
+      }
+      if (el.closest(".app-topbar")) {
+        return "top bar";
+      }
+      return "page";
+    };
+    const zones = () =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        ),
+      )
+        .map(zoneOf)
+        .filter((zone, index, all) => all[index - 1] !== zone);
+    // The inbox with one notice to handle: the page has buttons of its own.
+    const inbox = () => {
+      const stores = createAppStores();
+      stores.attention.setState({
+        items: [
+          {
+            id: "run.error:r1",
+            kind: "run.error",
+            status: "open",
+            createdAt: 1,
+            updatedAt: 1,
+            agentId: "main",
+            detail: { kind: "run.error", errorMessage: "boom" },
+          },
+        ],
+        loaded: true,
+      });
+      window.history.replaceState(null, "", "/inbox");
+      return render(
+        <StoresProvider value={stores}>
+          <AppShell>{<InboxPage />}</AppShell>
+        </StoresProvider>,
+      );
+    };
+
+    media = installFakeLayoutMedia("phone");
+    const phone = inbox();
+    expect(zones()).toEqual(["skip", "top bar", "page", "bottom bar"]);
+    phone.unmount();
+
+    media.restore();
+    media = installFakeLayoutMedia("medium");
+    const medium = inbox();
+    expect(zones()).toEqual(["skip", "side nav", "top bar", "page"]);
+    medium.unmount();
+  });
+
   it("600 px and up show the left nav bar with five items and a top bar", () => {
     boot("medium");
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
@@ -115,7 +182,7 @@ describe("AppShell", () => {
 
   it("the page has one top heading and the window is named after the tab, on every layout", () => {
     // Accessibility scan 2026-12-23: no page had an h1 (only the placeholder did), and the
-    // window was always 「KaijiBot」.
+    // window was always 「KaijiBot」. (Pages that name themselves: the next test.)
     boot("medium");
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       "Chats",
@@ -128,13 +195,60 @@ describe("AppShell", () => {
     ]);
 
     cleanup();
-    window.history.replaceState(null, "", "/inbox");
+    window.history.replaceState(null, "", "/activity");
     boot("phone");
-    // The phone's top bar shows no tab title; the heading is there for screen readers only.
+    // The phone's top bar shows no tab title; for a page without a heading of its own (the
+    // 动态 page) it is there for screen readers only.
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toBe("Needs you");
+    expect(heading.textContent).toBe("Activity");
     expect(heading.className).toContain("visually-hidden");
-    expect(document.title).toBe("Needs you · KaijiBot");
+    expect(document.title).toBe("Activity · KaijiBot");
+  });
+
+  it("a page that carries its own heading is the only one: the shell's stays out", () => {
+    // Accessibility scan 2026-12-23, live at 390 px: 需要你, 设置 and 系统 each read their name
+    // twice on a heading walk — the shell's screen-reader heading and the page's own.
+    const pages = [
+      { url: "/inbox", title: "Needs you", page: <InboxPage /> },
+      { url: "/settings", title: "Settings", page: <SettingsPage /> },
+      { url: "/system", title: "System", page: <SystemPage /> },
+    ];
+    for (const layout of ["phone", "narrow"] as const) {
+      for (const { url, title, page } of pages) {
+        media.restore();
+        media = installFakeLayoutMedia(layout);
+        window.history.replaceState(null, "", url);
+        const view = render(
+          <StoresProvider value={createAppStores()}>
+            <AppShell>{page}</AppShell>
+          </StoresProvider>,
+        );
+        const headings = screen.getAllByRole("heading", { level: 1 });
+        expect(
+          headings.map((heading) => heading.textContent),
+          `${layout} ${url}`,
+        ).toEqual([title]);
+        expect(headings[0]!.className, `${layout} ${url}`).not.toContain("visually-hidden");
+        expect(document.title, `${layout} ${url}`).toBe(`${title} · KaijiBot`);
+        view.unmount();
+      }
+    }
+    // From 960 px the topbar names the tab and the pages carry no heading: one again.
+    for (const { url, title, page } of pages) {
+      media.restore();
+      media = installFakeLayoutMedia("medium");
+      window.history.replaceState(null, "", url);
+      const view = render(
+        <StoresProvider value={createAppStores()}>
+          <AppShell>{page}</AppShell>
+        </StoresProvider>,
+      );
+      expect(
+        screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent),
+        `medium ${url}`,
+      ).toEqual([title]);
+      view.unmount();
+    }
   });
 
   it("the window's name follows a language switch made after the page is up", async () => {

@@ -1,6 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
+import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -31,8 +32,9 @@ export function InboxPage() {
   const attentionLoaded = stores.attention((state) => state.loaded);
   // Where the selector column stands, it carries the fold of “已处理”; elsewhere the page does.
   const ownFold = !hasSelectorColumn(layout);
-  // The same layouts also have no tab title in the topbar: the page keeps its own heading there.
-  const ownTitle = !hasSelectorColumn(layout);
+  // The same layouts also have no tab title in the topbar: the page keeps its own heading
+  // there, and it is then the only one (the shell's stays out).
+  const ownTitle = pageHasOwnHeading("inbox", layout);
   const showDone = stores.inbox((state) => state.doneOpen);
   const setDoneOpen = stores.inbox((state) => state.setDoneOpen);
   const [ackError, setAckError] = useState<string | null>(null);
