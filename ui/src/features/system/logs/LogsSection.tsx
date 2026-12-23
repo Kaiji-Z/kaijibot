@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { fetchLogTail } from "../../../rpc/logs.ts";
+import { viewLogLine } from "./log-line.ts";
 
-// 系统 › 日志 (§5.9): the gateway log tail, verbatim. `logs.tail` is new UI surface (the old
-// app never called it). Refresh re-reads the newest lines; no live streaming in this card.
+// 系统 › 日志 (§5.9): the gateway log tail. `logs.tail` is new UI surface (the old app never
+// called it). The gateway's log is JSON lines (log-line.ts lays one out for reading); 「原始行」
+// shows the lines as the file holds them. Refresh re-reads the newest lines; no live streaming
+// in this card.
 
 const TAIL_LIMIT = 200;
 
@@ -12,6 +15,7 @@ export function LogsSection() {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const [lines, setLines] = useState<string[]>([]);
+  const [raw, setRaw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -30,6 +34,8 @@ export function LogsSection() {
     }
   }, [connection.status]);
 
+  const views = useMemo(() => lines.map(viewLogLine), [lines]);
+
   return (
     <div className="system-section-body" data-testid="system-logs">
       {error ? (
@@ -47,6 +53,15 @@ export function LogsSection() {
         >
           {t("system.refresh")}
         </button>
+        <label className="system-logs-raw">
+          <input
+            type="checkbox"
+            checked={raw}
+            data-testid="logs-raw"
+            onChange={(event) => setRaw(event.target.checked)}
+          />
+          <span>{t("system.logs.raw")}</span>
+        </label>
         <span className="system-muted" data-testid="logs-count">
           {t("system.logs.lineCount", { count: String(lines.length) })}
         </span>
@@ -57,7 +72,19 @@ export function LogsSection() {
           ? loading
             ? t("system.loading")
             : t("system.logs.empty")
-          : lines.join("\n")}
+          : raw
+            ? lines.join("\n")
+            : views.map((view, index) => (
+                <span
+                  key={index}
+                  className="system-logs__line"
+                  data-level={view.level === null ? undefined : view.level.toLowerCase()}
+                  // The line as the file holds it, one hover (or a focus) away.
+                  title={view.raw}
+                >
+                  {view.text}
+                </span>
+              ))}
       </pre>
     </div>
   );

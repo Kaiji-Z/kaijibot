@@ -4241,6 +4241,27 @@ kbd {
   overflow-y: auto;
 }
 
+/* One laid-out log line (features/system/logs/log-line.ts): its own row, colored by its level. */
+.system-logs__line {
+  display: block;
+}
+
+.system-logs__line[data-level="warn"] {
+  color: var(--warn-text);
+}
+
+.system-logs__line[data-level="error"],
+.system-logs__line[data-level="fatal"] {
+  color: var(--danger-text);
+}
+
+.system-logs-raw {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--text-label);
+}
+
 /* Phone and narrow layout with a section open: the section's body alone, in one column (the
    list of sections is a page of its own there, with a way back). */
 @media (max-width: 959px) {

@@ -34,18 +34,18 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Creates a bot (the 系统 › 机器人 new-bot form).",
     zh: "新建 bot（系统 › 机器人 的新建表单）。",
     danger: true,
-    exampleParams: '{"id":"writer","name":"Writer"}',
+    exampleParams: '{"name":"Writer","workspace":"~/.kaijibot/workspace-writer"}',
   },
   "agents.update": {
     en: "Updates a bot's settings (bot page header and the bot form).",
     zh: "修改 bot 配置（bot 页头部与 bot 表单）。",
-    exampleParams: '{"id":"main","name":"Main"}',
+    exampleParams: '{"agentId":"main","name":"Main"}',
   },
   "agents.delete": {
     en: "Deletes a bot and its sessions — irreversible.",
     zh: "删除 bot 及其会话——不可撤销。",
     danger: true,
-    exampleParams: '{"id":"writer"}',
+    exampleParams: '{"agentId":"writer"}',
   },
   "agents.files.list": {
     en: "Lists a workspace's editable files (bot 修改 tab).",
@@ -55,12 +55,12 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "agents.files.get": {
     en: "Reads one workspace file's content.",
     zh: "读取一个工作区文件的内容。",
-    exampleParams: '{"agentId":"main","path":"AGENTS.md"}',
+    exampleParams: '{"agentId":"main","name":"AGENTS.md"}',
   },
   "agents.files.set": {
     en: "Writes one workspace file (bot 修改 editor save).",
     zh: "写入一个工作区文件（bot › 修改编辑器保存）。",
-    exampleParams: '{"agentId":"main","path":"AGENTS.md","content":"…"}',
+    exampleParams: '{"agentId":"main","name":"AGENTS.md","content":"…"}',
   },
   "attention.list": {
     en: "Lists the 需要你 items (approvals, questions, errors).",
@@ -75,7 +75,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "bots.handoff": {
     en: "Hands a conversation to another bot (retired from the UI 2026-12-22; kept for other clients).",
     zh: "把对话转交给另一个 bot（UI 已于 2026-12-22 退场；为其他客户端保留）。",
-    exampleParams: '{"fromAgent":"main","toAgent":"writer","note":"…"}',
+    exampleParams: '{"fromAgentId":"main","toAgentId":"writer","message":"…"}',
   },
   "channels.status": {
     en: "Channel and account status (系统 › 渠道).",
@@ -117,17 +117,17 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "cognitive.insights.list": {
     en: "Lists generated insights (认知 › 洞察).",
     zh: "列出生成的洞察（认知 › 洞察）。",
-    exampleParams: "{}",
+    exampleParams: '{"agentId":"main","userId":"operator"}',
   },
   "cognitive.insights.feedback": {
     en: "Rates an insight (👍/👎 on the insight card).",
     zh: "给洞察打分（洞察卡的 👍/👎）。",
-    exampleParams: '{"id":"…","rating":"positive"}',
+    exampleParams: '{"agentId":"main","userId":"operator","id":"…","feedback":"positive"}',
   },
   "cognitive.evolution.list": {
     en: "Lists skill-evolution records (认知 › 进化).",
     zh: "列出技能进化记录（认知 › 进化）。",
-    exampleParams: "{}",
+    exampleParams: '{"agentId":"main","userId":"operator"}',
   },
   "cognitive.evolution.audit": {
     en: "Reads the evolution audit log (认知 › 进化 › 审计).",
@@ -137,7 +137,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "cognitive.corrections.list": {
     en: "Lists learned corrections (认知 › 纠错).",
     zh: "列出学到的纠错（认知 › 纠错）。",
-    exampleParams: '{"agentId":"main"}',
+    exampleParams: '{"agentId":"main","userId":"operator"}',
   },
   "cognitive.corrections.users": {
     en: "Lists users that have correction records.",
@@ -198,7 +198,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Creates a scheduled job (the job form).",
     zh: "新建定时任务（任务表单）。",
     exampleParams:
-      '{"name":"brief","schedule":{"kind":"cron","expr":"0 9 * * *"},"payload":{"kind":"agentTurn","message":"…"}}',
+      '{"name":"brief","schedule":{"kind":"cron","expr":"0 9 * * *"},"sessionTarget":"main","wakeMode":"next-heartbeat","payload":{"kind":"agentTurn","message":"…"}}',
   },
   "cron.update": {
     en: "Updates a job (toggle/edit/clone).",
@@ -229,7 +229,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "dialogues.get": {
     en: "One dialogue log file's text.",
     zh: "读取一份对话日志的原文。",
-    exampleParams: '{"agentId":"main","filename":"2026-12-20.md"}',
+    exampleParams: '{"agentId":"main","filename":"2026-12-20-0930.md"}',
   },
   "device.pair.list": {
     en: "Pending + paired control devices (系统 › 设备).",
@@ -256,13 +256,13 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Rotates a device token; the old one stops working.",
     zh: "轮换设备令牌；旧令牌随即失效。",
     danger: true,
-    exampleParams: '{"deviceId":"…"}',
+    exampleParams: '{"deviceId":"…","role":"operator"}',
   },
   "device.token.revoke": {
     en: "Revokes a device token.",
     zh: "吊销设备令牌。",
     danger: true,
-    exampleParams: '{"deviceId":"…"}',
+    exampleParams: '{"deviceId":"…","role":"operator"}',
   },
   "doctor.memory.status": {
     en: "Memory/embedding health (概览 subsystem strip).",
@@ -362,7 +362,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "logs.tail": {
     en: "Tails the gateway log (系统 › 日志).",
     zh: "尾读网关日志（系统 › 日志）。",
-    exampleParams: '{"lines":200}',
+    exampleParams: '{"limit":200}',
   },
   "models.list": {
     en: "Selectable models (model pickers).",
@@ -438,7 +438,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Invokes a command on a node (screen/camera etc.) — runs on the device.",
     zh: "在节点上执行命令（截屏/相机等）——会真的在设备上运行。",
     danger: true,
-    exampleParams: '{"nodeId":"…","command":"screen.capture","params":{}}',
+    exampleParams: '{"nodeId":"…","command":"screen.capture","params":{},"idempotencyKey":"…"}',
   },
   "node.pending.pull": {
     en: "A node pulls its queued commands (transport internal).",
@@ -502,12 +502,12 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "rooms.create": {
     en: "Creates a multi-bot room (房间页 › 新建).",
     zh: "新建多 bot 房间（房间页 › 新建房间）。",
-    exampleParams: '{"name":"发布小组","members":["main","writer"]}',
+    exampleParams: '{"name":"发布小组","memberAgentIds":["main","writer"]}',
   },
   "rooms.patch": {
     en: "Updates a room's members/name (房间 › 管理).",
     zh: "修改房间成员/名字（房间 › 管理）。",
-    exampleParams: '{"roomId":"…","patch":{}}',
+    exampleParams: '{"roomId":"…","addAgentIds":["writer"]}',
   },
   "rooms.delete": {
     en: "Dissolves a room — member sessions stay, the room goes.",
@@ -563,7 +563,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "sessions.preview": {
     en: "A short preview of one session (home page cards).",
     zh: "单个会话的短预览（首页卡片）。",
-    exampleParams: '{"key":"agent:main:main"}',
+    exampleParams: '{"keys":["agent:main:main"],"limit":50}',
   },
   "sessions.compaction.list": {
     en: "A session's compaction checkpoints (历史 › 压缩点).",
@@ -589,7 +589,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "sessions.create": {
     en: "Creates a session (rooms, and the bot page's independent-dialog flows).",
     zh: "创建会话（房间与 bot 页的独立对话流程）。",
-    exampleParams: '{"agentId":"main","kind":"room"}',
+    exampleParams: '{"agentId":"main","label":"research"}',
   },
   "sessions.send": {
     en: "Queues a message into a session (排队 send mode).",
@@ -651,7 +651,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "skills.detail": {
     en: "One skill's body (技能卡 › 详情).",
     zh: "单个技能内容（技能卡 › 详情）。",
-    exampleParams: '{"name":"weather"}',
+    exampleParams: '{"slug":"weather"}',
   },
   "skills.bins": {
     en: "Archived/deleted skill bins.",
@@ -662,13 +662,13 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     en: "Installs a skill from a source.",
     zh: "从来源安装技能。",
     danger: true,
-    exampleParams: '{"source":"…"}',
+    exampleParams: '{"source":"clawhub","slug":"…"}',
   },
   "skills.update": {
     en: "Updates an installed skill.",
     zh: "更新已安装的技能。",
     danger: true,
-    exampleParams: '{"name":"weather"}',
+    exampleParams: '{"skillKey":"weather","enabled":false}',
   },
   status: {
     en: "The status summary (also served at /api/status; the UI reads hello+health instead).",
@@ -719,7 +719,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "tools.effective": {
     en: "The effective tool set for an agent.",
     zh: "一个 agent 生效的工具集。",
-    exampleParams: '{"agentId":"main"}',
+    exampleParams: '{"sessionKey":"agent:main:main"}',
   },
   "tts.status": { en: "TTS state (语音 page).", zh: "TTS 状态（语音页）。", exampleParams: "{}" },
   "tts.providers": {
