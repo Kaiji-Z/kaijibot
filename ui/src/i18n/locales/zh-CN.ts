@@ -1131,7 +1131,6 @@ export const zh_CN: TranslationMap = {
     mic: "语音输入",
     removeAttachment: "移除 {name}",
     attachmentsSendOnly: "附件只能随新消息一起发送：这条先不带附件，或等这轮运行结束后再发。",
-    // 斜杠命令面板里每条命令的一行说明（ui/src/domain/chat-commands.ts）。
     cmd: {
       help: "列出全部命令",
       commands: "列出全部命令",
