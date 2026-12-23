@@ -4,7 +4,8 @@
   「KaijiBot 安装在哪里？」 — and two answers, each showing what was detected for it. A ready
   answer also carries its open button, so a phone that is set up reaches the Control UI in one
   tap; the tile itself still leads into the guide. The page scrolls as a whole: on a short
-  screen every answer stays reachable.
+  screen every answer stays reachable. And the column keeps one width: turned sideways, it stands
+  in the middle instead of stretching across the screen.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -18,9 +19,12 @@
         android:layout_weight="1"
         android:fillViewport="true">
 
-        <LinearLayout
+        <!-- As wide as the phone when it is held upright; never wider than home_column_width, so a
+             wider screen gets the same column in the middle (MaxWidthLinearLayout). -->
+        <com.kaiji.launcher.MaxWidthLinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingStart="20dp"
             android:paddingTop="32dp"
@@ -258,7 +262,7 @@
                         android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
+        </com.kaiji.launcher.MaxWidthLinearLayout>
     </ScrollView>
 
     <androidx.appcompat.widget.AppCompatButton

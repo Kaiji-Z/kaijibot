@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The most the first screen's column is wide (MaxWidthLinearLayout). A phone held upright is
+         narrower than this, so nothing changes there; in landscape (and on a tablet) the page keeps
+         this width in the middle instead of stretching its two answers across the whole screen. -->
+    <dimen name="home_column_width">480dp</dimen>
     <!-- The ASCII logo on the first screen: one width in every orientation, so a turn of the phone
          does not turn it into a wall (the narrowest phones leave exactly this much beside the
          page's margins). -->
