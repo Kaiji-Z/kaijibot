@@ -24,4 +24,26 @@ describe("terminal ansi helpers", () => {
     expect(splitGraphemes("👨‍👩‍👧‍👦")).toEqual(["👨‍👩‍👧‍👦"]);
     expect(visibleWidth("👨‍👩‍👧‍👦")).toBe(2);
   });
+
+  // pi-tui 1.7 draws the editor cursor between two zero-width APC strings; a line that
+  // carries them still has the width of its text.
+  it("ignores the APC strings pi-tui marks the cursor with", () => {
+    // An 8-cell prompt and the editor's 72 cells, padded out to an 80-cell terminal.
+    const padding = " ".repeat(61);
+    const marked = `search: > provider\u001B_pi:fc\u0007 \u001B_pi:/fc\u0007${padding}`;
+
+    expect(stripAnsi(marked)).toBe(`search: > provider ${padding}`);
+    expect(visibleWidth(marked)).toBe(80);
+    expect(sanitizeForLog(`warn\u001B_pi:fc\u0007x\u001B_pi:/fc\u0007`)).toBe("warnx");
+  });
+
+  it("ignores an APC string that a truncated line leaves unterminated", () => {
+    expect(visibleWidth("abc\u001B_pi:fc\u0007x")).toBe(4);
+    expect(stripAnsi("abc\u001B_pi:fc\u0007x")).toBe("abcx");
+  });
+
+  it("ignores the other string sequences a terminal does not print", () => {
+    expect(visibleWidth("a\u001BP0;0;0q\u001B\\b")).toBe(2);
+    expect(stripAnsi("\u001BXhidden\u0007text")).toBe("text");
+  });
 });

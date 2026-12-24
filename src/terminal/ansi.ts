@@ -2,7 +2,12 @@
 const ANSI_CSI_PATTERN = "\\x1b\\[[\\x20-\\x3f]*[\\x40-\\x7e]";
 // OSC-8 hyperlinks: ESC ] 8 ; ; url ST ... ESC ] 8 ; ; ST
 const OSC8_PATTERN = "\\x1b\\]8;;.*?\\x1b\\\\|\\x1b\\]8;;\\x1b\\\\";
+// String sequences a terminal does not print — APC, DCS, SOS, PM: ESC, one of _ P X ^, the
+// string, then BEL or ST. pi-tui marks the editor cursor with APC strings, so a line that
+// carries them keeps the width of its text; a line cut off inside one leaves it unterminated.
+const ANSI_STRING_PATTERN = "\\x1b[_PX^][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\|$)";
 
+const ANSI_STRING_REGEX = new RegExp(ANSI_STRING_PATTERN, "g");
 const ANSI_CSI_REGEX = new RegExp(ANSI_CSI_PATTERN, "g");
 const OSC8_REGEX = new RegExp(OSC8_PATTERN, "g");
 const graphemeSegmenter =
@@ -11,7 +16,7 @@ const graphemeSegmenter =
     : null;
 
 export function stripAnsi(input: string): string {
-  return input.replace(OSC8_REGEX, "").replace(ANSI_CSI_REGEX, "");
+  return input.replace(ANSI_STRING_REGEX, "").replace(OSC8_REGEX, "").replace(ANSI_CSI_REGEX, "");
 }
 
 export function splitGraphemes(input: string): string[] {
