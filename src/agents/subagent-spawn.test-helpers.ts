@@ -37,6 +37,9 @@ export function createSubagentSpawnTestConfig(
     agents: {
       defaults: {
         workspace: workspaceDir,
+        // Spawn resolution requires a configured default model (no vendor
+        // default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
       },
     },
     ...overrides,

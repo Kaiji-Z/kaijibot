@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
-import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "./defaults.js";
+import { MissingAgentModelConfigError } from "./defaults.js";
 import {
   resolveConfiguredSubagentRunTimeoutSeconds,
   resolveSubagentModelAndThinkingPlan,
@@ -16,7 +16,7 @@ function createConfig(overrides?: Record<string, unknown>): KaijiBotConfig {
 describe("subagent spawn model + thinking plan", () => {
   it("includes explicit model overrides in the initial patch", () => {
     const plan = resolveSubagentModelAndThinkingPlan({
-      cfg: createConfig(),
+      cfg: createConfig({ agents: { defaults: { model: { primary: "openai/gpt-4" } } } }),
       targetAgentId: "research",
       modelOverride: "claude-haiku-4-5",
     });
@@ -32,7 +32,7 @@ describe("subagent spawn model + thinking plan", () => {
 
   it("normalizes thinking overrides into the initial patch", () => {
     const plan = resolveSubagentModelAndThinkingPlan({
-      cfg: createConfig(),
+      cfg: createConfig({ agents: { defaults: { model: { primary: "openai/gpt-4" } } } }),
       targetAgentId: "research",
       thinkingOverrideRaw: "high",
     });
@@ -47,7 +47,7 @@ describe("subagent spawn model + thinking plan", () => {
 
   it("rejects invalid thinking levels before any runtime work", () => {
     const plan = resolveSubagentModelAndThinkingPlan({
-      cfg: createConfig(),
+      cfg: createConfig({ agents: { defaults: { model: { primary: "openai/gpt-4" } } } }),
       targetAgentId: "research",
       thinkingOverrideRaw: "banana",
     });
@@ -62,7 +62,12 @@ describe("subagent spawn model + thinking plan", () => {
   it("applies default subagent model from defaults config", () => {
     const plan = resolveSubagentModelAndThinkingPlan({
       cfg: createConfig({
-        agents: { defaults: { subagents: { model: "minimax/MiniMax-M2.7" } } },
+        agents: {
+          defaults: {
+            model: { primary: "openai/gpt-4" },
+            subagents: { model: "minimax/MiniMax-M2.7" },
+          },
+        },
       }),
       targetAgentId: "research",
     });
@@ -73,22 +78,39 @@ describe("subagent spawn model + thinking plan", () => {
     });
   });
 
-  it("falls back to runtime default model when no model config is set", () => {
+  it("throws MissingAgentModelConfigError when no model config is set", () => {
+    // Since 0d7d6d1b there is no vendor default model: resolution must fail loudly instead of
+    // silently producing a bogus ref like "/".
+    expect(() =>
+      resolveSubagentModelAndThinkingPlan({
+        cfg: createConfig(),
+        targetAgentId: "research",
+      }),
+    ).toThrow(MissingAgentModelConfigError);
+  });
+
+  it("honors an explicit model override without a configured default model", () => {
+    // 0d7d6d1b: caller-provided values are trusted — the throw is for turns with nothing to
+    // resolve, not for spawns that carry their own model.
     const plan = resolveSubagentModelAndThinkingPlan({
       cfg: createConfig(),
       targetAgentId: "research",
+      modelOverride: "claude-haiku-4-5",
     });
     expect(plan).toMatchObject({
       status: "ok",
-      resolvedModel: `${DEFAULT_PROVIDER}/${DEFAULT_MODEL}`,
-      initialSessionPatch: { model: `${DEFAULT_PROVIDER}/${DEFAULT_MODEL}` },
+      resolvedModel: "claude-haiku-4-5",
+      initialSessionPatch: { model: "claude-haiku-4-5" },
     });
   });
 
   it("prefers per-agent subagent model over defaults", () => {
     const cfg = createConfig({
       agents: {
-        defaults: { subagents: { model: "minimax/MiniMax-M2.7" } },
+        defaults: {
+          model: { primary: "openai/gpt-4" },
+          subagents: { model: "minimax/MiniMax-M2.7" },
+        },
         list: [{ id: "research", subagents: { model: "opencode/claude" } }],
       },
     });

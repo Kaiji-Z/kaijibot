@@ -547,19 +547,27 @@ export function resolveSubagentSpawnModelSelection(params: {
   agentId: string;
   modelOverride?: unknown;
 }): string {
-  const runtimeDefault = resolveDefaultModelForAgent({
-    cfg: params.cfg,
-    agentId: params.agentId,
-  });
-  return (
-    normalizeModelSelection(params.modelOverride) ??
+  // The runtime default is resolved last and only when needed: since 0d7d6d1b resolving it
+  // with no model configured throws, and a spawn that carries its own model (override or
+  // configured value) must not fail on that.
+  const override = normalizeModelSelection(params.modelOverride);
+  if (override) {
+    return override;
+  }
+  const configured =
     resolveSubagentConfiguredModelSelection({
       cfg: params.cfg,
       agentId: params.agentId,
     }) ??
-    normalizeModelSelection(resolveAgentModelPrimaryValue(params.cfg.agents?.defaults?.model)) ??
-    `${runtimeDefault.provider}/${runtimeDefault.model}`
-  );
+    normalizeModelSelection(resolveAgentModelPrimaryValue(params.cfg.agents?.defaults?.model));
+  if (configured) {
+    return configured;
+  }
+  const runtimeDefault = resolveDefaultModelForAgent({
+    cfg: params.cfg,
+    agentId: params.agentId,
+  });
+  return `${runtimeDefault.provider}/${runtimeDefault.model}`;
 }
 
 export function buildAllowedModelSet(params: {
