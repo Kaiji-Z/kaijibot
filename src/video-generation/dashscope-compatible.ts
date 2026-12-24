@@ -228,7 +228,7 @@ export async function runDashscopeVideoGenerationTask(params: {
         DEFAULT_VIDEO_RESOLUTION_TO_SIZE,
       ),
     },
-    timeoutMs: params.timeoutMs,
+    timeoutMs: params.timeoutMs ?? params.defaultTimeoutMs ?? DEFAULT_VIDEO_GENERATION_TIMEOUT_MS,
     fetchFn: params.fetchFn,
     allowPrivateNetwork: params.allowPrivateNetwork,
     dispatcherPolicy: params.dispatcherPolicy,
