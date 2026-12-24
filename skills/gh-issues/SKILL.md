@@ -99,10 +99,10 @@ CONFIG_PATH="${KAIJIBOT_CONFIG_PATH:-${KAIJIBOT_STATE_DIR:-$HOME/.kaijibot}/kaij
 cat "$CONFIG_PATH" | jq -r '.skills.entries["gh-issues"].apiKey // empty'
 ```
 
-If still empty, check `~/.kaijibot/kaijibot.json`:
+If reading `$CONFIG_PATH` returned nothing, re-check the resolved config path:
 
 ```
-cat ~/.kaijibot/kaijibot.json | jq -r '.skills.entries["gh-issues"].apiKey // empty'
+cat "$CONFIG_PATH" | jq -r '.skills.entries["gh-issues"].apiKey // empty'
 ```
 
 Export as GH_TOKEN for subsequent commands:
@@ -364,7 +364,7 @@ IMPORTANT: Do NOT use the gh CLI — it is not installed. Use curl with the GitH
 
 First, ensure GH_TOKEN is set. Check: `echo $GH_TOKEN`. If empty, read from config:
 CONFIG_PATH="${KAIJIBOT_CONFIG_PATH:-${KAIJIBOT_STATE_DIR:-$HOME/.kaijibot}/kaijibot.json}"
-GH_TOKEN=$(cat "$CONFIG_PATH" 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty') || GH_TOKEN=$(cat ~/.kaijibot/kaijibot.json 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty')
+GH_TOKEN=$(cat "$CONFIG_PATH" 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty')
 
 Use the token in all GitHub API calls:
 curl -s -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" ...
@@ -734,7 +734,7 @@ IMPORTANT: Do NOT use the gh CLI — it is not installed. Use curl with the GitH
 
 First, ensure GH_TOKEN is set. Check: echo $GH_TOKEN. If empty, read from config:
 CONFIG_PATH="${KAIJIBOT_CONFIG_PATH:-${KAIJIBOT_STATE_DIR:-$HOME/.kaijibot}/kaijibot.json}"
-GH_TOKEN=$(cat "$CONFIG_PATH" 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty') || GH_TOKEN=$(cat ~/.kaijibot/kaijibot.json 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty')
+GH_TOKEN=$(cat "$CONFIG_PATH" 2>/dev/null | jq -r '.skills.entries["gh-issues"].apiKey // empty')
 
 <config>
 Repository: {SOURCE_REPO}
