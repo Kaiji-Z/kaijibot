@@ -100,7 +100,7 @@ export function buildQwenVideoGenerationProvider(): VideoGenerationProvider {
         url: `${resolveDashscopeAigcApiBaseUrl(baseUrl)}/api/v1/services/aigc/video-generation/video-synthesis`,
         headers,
         baseUrl: resolveDashscopeAigcApiBaseUrl(baseUrl),
-        timeoutMs: req.timeoutMs,
+        timeoutMs: req.timeoutMs ?? DEFAULT_VIDEO_GENERATION_TIMEOUT_MS,
         fetchFn,
         allowPrivateNetwork,
         dispatcherPolicy,

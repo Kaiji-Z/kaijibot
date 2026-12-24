@@ -1,15 +1,41 @@
 import {
-  getProviderHttpMocks,
-  installProviderHttpMockCleanup,
-} from "kaijibot/plugin-sdk/provider-http-test-mocks";
-import {
   expectDashscopeVideoTaskPoll,
   expectSuccessfulDashscopeVideoResult,
   mockSuccessfulDashscopeVideoTask,
 } from "kaijibot/plugin-sdk/provider-test-contracts";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-const { postJsonRequestMock, fetchWithTimeoutMock } = getProviderHttpMocks();
+const {
+  assertOkOrThrowHttpErrorMock,
+  fetchWithTimeoutMock,
+  postJsonRequestMock,
+  resolveApiKeyForProviderMock,
+  resolveProviderHttpRequestConfigMock,
+} = vi.hoisted(() => ({
+  assertOkOrThrowHttpErrorMock: vi.fn(async () => {}),
+  fetchWithTimeoutMock: vi.fn(),
+  postJsonRequestMock: vi.fn(),
+  resolveApiKeyForProviderMock: vi.fn(async () => ({ apiKey: "provider-key" })),
+  // The shared test helper's config mock returns an empty baseUrl; pass the
+  // requested baseUrl through so provider-side URL resolution stays testable.
+  resolveProviderHttpRequestConfigMock: vi.fn((params: Record<string, unknown>) => ({
+    baseUrl: params.baseUrl ?? params.defaultBaseUrl ?? "",
+    allowPrivateNetwork: false,
+    headers: new Headers(params.defaultHeaders as HeadersInit | undefined),
+    dispatcherPolicy: undefined,
+  })),
+}));
+
+vi.mock("kaijibot/plugin-sdk/provider-auth-runtime", () => ({
+  resolveApiKeyForProvider: resolveApiKeyForProviderMock,
+}));
+
+vi.mock("kaijibot/plugin-sdk/provider-http", () => ({
+  assertOkOrThrowHttpError: assertOkOrThrowHttpErrorMock,
+  fetchWithTimeout: fetchWithTimeoutMock,
+  postJsonRequest: postJsonRequestMock,
+  resolveProviderHttpRequestConfig: resolveProviderHttpRequestConfigMock,
+}));
 
 let buildQwenVideoGenerationProvider: typeof import("./video-generation-provider.js").buildQwenVideoGenerationProvider;
 
@@ -17,7 +43,13 @@ beforeAll(async () => {
   ({ buildQwenVideoGenerationProvider } = await import("./video-generation-provider.js"));
 });
 
-installProviderHttpMockCleanup();
+afterEach(() => {
+  assertOkOrThrowHttpErrorMock.mockClear();
+  fetchWithTimeoutMock.mockReset();
+  postJsonRequestMock.mockReset();
+  resolveApiKeyForProviderMock.mockClear();
+  resolveProviderHttpRequestConfigMock.mockClear();
+});
 
 function expectPostJsonRequest(
   call: unknown,
