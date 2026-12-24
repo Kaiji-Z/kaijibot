@@ -369,7 +369,8 @@ export function registerDefaultAuthTokenSuite(): void {
         device: deviceWithoutNonce,
       });
       expect(res.ok).toBe(false);
-      expect(res.error?.message ?? "").toContain("must have required property 'nonce'");
+      // TypeBox phrases missing-property errors as "must have required properties nonce".
+      expect(res.error?.message ?? "").toContain("required properties nonce");
       await new Promise<void>((resolve) => ws.once("close", () => resolve()));
     });
 

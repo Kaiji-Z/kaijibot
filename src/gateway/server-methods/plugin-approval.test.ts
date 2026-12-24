@@ -178,7 +178,7 @@ describe.skipIf(process.env.CI)("createPluginApprovalHandlers", () => {
               title: "Sensitive action",
               description: "Desc",
               twoPhase: true,
-              turnSourceChannel: "slack",
+              turnSourceChannel: "feishu",
               turnSourceTo: "C123",
             },
             {

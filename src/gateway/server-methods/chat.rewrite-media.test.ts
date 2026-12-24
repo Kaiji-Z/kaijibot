@@ -38,6 +38,26 @@ describe("matchesChatSendUserTurnForMediaRewrite", () => {
     expect(matchesChatSendUserTurnForMediaRewrite(userTurn(persisted), "hello")).toBe(true);
   });
 
+  it("matches a persisted turn carrying the per-turn cognitive context", () => {
+    // Regression: since the prompt-cache split (2026-11-12) the cognitive layer's mode section
+    // rides between the envelope and the stamped words, so the stamp was no longer leading,
+    // the stripped form kept both, and the match that attaches MediaPath failed again.
+    const persisted = [
+      "Sender (untrusted metadata):",
+      "```json",
+      '{"label": "operator", "id": "operator"}',
+      "```",
+      "",
+      "## Current Mode: Hybrid",
+      "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+      "if one naturally emerges from the context.",
+      "Keep insights concise unless the user engages with them.",
+      "",
+      "[Wed 2026-10-28 14:22 UTC] hello",
+    ].join("\n");
+    expect(matchesChatSendUserTurnForMediaRewrite(userTurn(persisted), "hello")).toBe(true);
+  });
+
   it("rejects non-user entries and turns that already carry media fields", () => {
     expect(
       matchesChatSendUserTurnForMediaRewrite(

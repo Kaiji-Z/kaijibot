@@ -1390,7 +1390,7 @@ describe.skipIf(process.env.CI)("exec approval handlers", () => {
           timeoutMs: 60_000,
           id: "approval-chat-route",
           host: "gateway",
-          turnSourceChannel: "slack",
+          turnSourceChannel: "feishu",
           turnSourceTo: "D123",
         },
       });

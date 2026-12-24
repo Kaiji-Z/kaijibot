@@ -224,7 +224,7 @@ describe.skipIf(process.env.CI)("gateway server agent", () => {
     });
   });
 
-  test("agent accepts built-in channel alias (imsg)", async () => {
+  test("agent accepts built-in channel alias (lark)", async () => {
     const registry = createRegistry([
       {
         pluginId: "msteams",
@@ -235,19 +235,18 @@ describe.skipIf(process.env.CI)("gateway server agent", () => {
     setRegistry(registry);
     await writeMainSessionEntry({
       sessionId: "sess-alias",
-      lastChannel: "imessage",
-      lastTo: "chat_id:123",
+      lastChannel: "feishu",
     });
-    const resIMessage = await rpcReq(ws, "agent", {
+    const resLark = await rpcReq(ws, "agent", {
       message: "hi",
       sessionKey: "main",
-      channel: "imsg",
+      channel: "lark",
       deliver: true,
-      idempotencyKey: "idem-agent-imsg",
+      idempotencyKey: "idem-agent-lark",
     });
-    expect(resIMessage.ok).toBe(true);
+    expect(resLark.ok).toBe(true);
 
-    expectAgentRoutingCall({ channel: "imessage", deliver: true, fromEnd: 1 });
+    expectAgentRoutingCall({ channel: "feishu", deliver: true, fromEnd: 1 });
   });
 
   test("agent accepts plugin channel alias (teams)", async () => {

@@ -90,11 +90,11 @@ describe.skipIf(process.env.CI)("gateway config methods", () => {
 
     const nextConfig = structuredClone(current.payload?.config ?? {});
     const channels = (nextConfig.channels ??= {}) as Record<string, unknown>;
-    const telegram = (channels.telegram ??= {}) as Record<string, unknown>;
-    telegram.botToken = { source: "env", provider: "default", id: missingEnvVar };
-    const telegramAccounts = (telegram.accounts ??= {}) as Record<string, unknown>;
-    const defaultTelegramAccount = (telegramAccounts.default ??= {}) as Record<string, unknown>;
-    defaultTelegramAccount.enabled = true;
+    const feishu = (channels.feishu ??= {}) as Record<string, unknown>;
+    feishu.appSecret = { source: "env", provider: "default", id: missingEnvVar };
+    const feishuAccounts = (feishu.accounts ??= {}) as Record<string, unknown>;
+    const defaultFeishuAccount = (feishuAccounts.default ??= {}) as Record<string, unknown>;
+    defaultFeishuAccount.enabled = true;
 
     const res = await rpcReq<{ ok?: boolean; error?: { message?: string } }>(
       requireWs(),
@@ -312,8 +312,8 @@ describe.skipIf(process.env.CI)("gateway config methods", () => {
         {
           raw: JSON.stringify({
             channels: {
-              telegram: {
-                botToken: {
+              feishu: {
+                appSecret: {
                   source: "env",
                   provider: "default",
                   id: missingEnvVar,
@@ -353,11 +353,11 @@ describe.skipIf(process.env.CI)("gateway config.apply", () => {
     expect(typeof current.payload?.hash).toBe("string");
     const nextConfig = structuredClone(current.payload?.config ?? {});
     const channels = (nextConfig.channels ??= {}) as Record<string, unknown>;
-    const telegram = (channels.telegram ??= {}) as Record<string, unknown>;
-    telegram.botToken = { source: "env", provider: "default", id: missingEnvVar };
-    const telegramAccounts = (telegram.accounts ??= {}) as Record<string, unknown>;
-    const defaultTelegramAccount = (telegramAccounts.default ??= {}) as Record<string, unknown>;
-    defaultTelegramAccount.enabled = true;
+    const feishu = (channels.feishu ??= {}) as Record<string, unknown>;
+    feishu.appSecret = { source: "env", provider: "default", id: missingEnvVar };
+    const feishuAccounts = (feishu.accounts ??= {}) as Record<string, unknown>;
+    const defaultFeishuAccount = (feishuAccounts.default ??= {}) as Record<string, unknown>;
+    defaultFeishuAccount.enabled = true;
 
     const res = await sendConfigApply(
       {

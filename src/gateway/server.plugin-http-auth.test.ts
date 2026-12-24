@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { getPluginRuntimeGatewayRequestScope } from "../plugins/runtime/gateway-request-scope.js";
 import { authorizeOperatorScopesForMethod } from "./method-scopes.js";
@@ -69,6 +71,13 @@ function createMattermostCallbackConfig(callbackPath: string) {
     },
   };
 }
+
+// Mattermost is upstream-reference only in KaijiBot: no bundled source, so the auth bypass a
+// channel plugin declares for its callback path cannot be exercised here. The two Mattermost
+// cases below start guarding again as soon as the plugin is bundled.
+const hasBundledMattermost = existsSync(
+  path.join(process.cwd(), "extensions", "mattermost", "kaijibot.plugin.json"),
+);
 
 function createRootMountedControlUiOverrides(handlePluginRequest: PluginRequestHandler) {
   return {
@@ -383,8 +392,7 @@ describe.skipIf(process.env.CI)("gateway plugin HTTP auth boundary", () => {
     expect(writeAllowedResults).toEqual([true]);
   });
 
-  // Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-  test.skipIf(process.env.CI)(
+  test.skipIf(!hasBundledMattermost)(
     "allows unauthenticated Mattermost slash callback routes while keeping other channel routes protected",
     async () => {
       const handlePluginRequest = vi.fn(async (req: IncomingMessage, res: ServerResponse) => {
@@ -428,8 +436,7 @@ describe.skipIf(process.env.CI)("gateway plugin HTTP auth boundary", () => {
     },
   );
 
-  // Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-  test.skipIf(process.env.CI)(
+  test.skipIf(!hasBundledMattermost)(
     "does not bypass auth when mattermost callbackPath points to non-mattermost channel routes",
     async () => {
       const handlePluginRequest = vi.fn(async (req: IncomingMessage, res: ServerResponse) => {

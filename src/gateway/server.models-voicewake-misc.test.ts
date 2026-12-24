@@ -536,8 +536,9 @@ describe.skipIf(process.env.CI)("gateway server misc", () => {
       JSON.stringify(
         {
           channels: {
-            discord: {
-              token: "token-123",
+            feishu: {
+              appId: "cli-test-app",
+              appSecret: "secret-123",
             },
           },
         },
@@ -553,9 +554,10 @@ describe.skipIf(process.env.CI)("gateway server misc", () => {
 
     const updated = JSON.parse(await fs.readFile(configPath, "utf-8")) as Record<string, unknown>;
     const channels = updated.channels as Record<string, unknown> | undefined;
-    const discord = channels?.discord as Record<string, unknown> | undefined;
-    expect(discord).toMatchObject({
-      token: "token-123",
+    const feishu = channels?.feishu as Record<string, unknown> | undefined;
+    expect(feishu).toMatchObject({
+      appId: "cli-test-app",
+      appSecret: "secret-123",
       enabled: true,
     });
   });

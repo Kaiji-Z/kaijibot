@@ -721,7 +721,7 @@ describe.skipIf(process.env.CI)("gateway agent handler", () => {
           agentId: "main",
           sessionKey: "agent:main:main",
           deliver: true,
-          replyChannel: "telegram",
+          replyChannel: "feishu",
           to: "123",
           bestEffortDeliver: false,
           idempotencyKey: "test-strict-delivery",
@@ -915,13 +915,13 @@ describe.skipIf(process.env.CI)("gateway agent handler", () => {
   it("keeps origin messageChannel as webchat while delivery channel uses last session channel", async () => {
     mockMainSessionEntry({
       sessionId: "existing-session-id",
-      lastChannel: "telegram",
+      lastChannel: "feishu",
       lastTo: "12345",
     });
     mocks.updateSessionStore.mockImplementation(async (_path, updater) => {
       const store: Record<string, unknown> = {
         "agent:main:main": buildExistingMainStoreEntry({
-          lastChannel: "telegram",
+          lastChannel: "feishu",
           lastTo: "12345",
         }),
       };
@@ -955,7 +955,7 @@ describe.skipIf(process.env.CI)("gateway agent handler", () => {
       messageChannel?: string;
       runContext?: { messageChannel?: string };
     };
-    expect(callArgs.channel).toBe("telegram");
+    expect(callArgs.channel).toBe("feishu");
     expect(callArgs.messageChannel).toBe("webchat");
     expect(callArgs.runContext?.messageChannel).toBe("webchat");
   });
