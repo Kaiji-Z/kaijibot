@@ -8,7 +8,7 @@ import {
 import { normalizeSecretInput } from "../utils/normalize-secret-input.js";
 import { buildSecretInputSchema } from "./secret-input-schema.js";
 
-export type { SecretInput } from "../config/types.secrets.js";
+export type { SecretInput, SecretRef } from "../config/types.secrets.js";
 export {
   buildSecretInputSchema,
   hasConfiguredSecretInput,
@@ -17,6 +17,7 @@ export {
   normalizeSecretInput,
   normalizeSecretInputString,
 };
+export { resolveSecretInputRef } from "../config/types.secrets.js";
 
 /** Optional version of the shared secret-input schema. */
 export function buildOptionalSecretInputSchema() {

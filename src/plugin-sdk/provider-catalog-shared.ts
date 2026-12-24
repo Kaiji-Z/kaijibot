@@ -141,6 +141,31 @@ export function applyProviderNativeStreamingUsageCompat(params: {
     : params.providerConfig;
 }
 
-export function getCachedLiveCatalogValue<T>(): T | undefined {
-  return undefined;
+const LIVE_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+
+type LiveCatalogCacheEntry = { value: unknown; expiresAtMs: number };
+const liveCatalogCache = new Map<string, LiveCatalogCacheEntry>();
+
+/**
+ * Memoize a live provider-catalog fetch (model lists, pricing, capabilities)
+ * for a short TTL so repeated capability lookups within one session do not
+ * re-hit the provider API. Failed loads are not cached and retry on next call.
+ */
+export async function getCachedLiveCatalogValue<T>(params: {
+  keyParts: readonly unknown[];
+  load: () => Promise<T>;
+  ttlMs?: number;
+}): Promise<T> {
+  const key = JSON.stringify(params.keyParts);
+  const now = Date.now();
+  const hit = liveCatalogCache.get(key);
+  if (hit && hit.expiresAtMs > now) {
+    return hit.value as T;
+  }
+  const value = await params.load();
+  liveCatalogCache.set(key, {
+    value,
+    expiresAtMs: now + (params.ttlMs ?? LIVE_CATALOG_CACHE_TTL_MS),
+  });
+  return value;
 }

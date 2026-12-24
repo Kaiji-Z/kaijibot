@@ -14,7 +14,5 @@ export {
   listRealtimeTranscriptionProviders,
   normalizeRealtimeTranscriptionProviderId,
 } from "../realtime-transcription/provider-registry.js";
-
-export function createRealtimeTranscriptionWebSocketSession(): never {
-  throw new Error("not implemented in this build");
-}
+export { createRealtimeTranscriptionWebSocketSession } from "../realtime-transcription/websocket-session.js";
+export type { RealtimeTranscriptionWebSocketTransport } from "../realtime-transcription/websocket-session.js";
