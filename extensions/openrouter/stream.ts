@@ -63,12 +63,10 @@ function isVerifiedOpenRouterRoute(model: Parameters<StreamFn>[0]): boolean {
   return provider === "openrouter";
 }
 
-function shouldPatchAnthropicOpenRouterPayload(model: Parameters<StreamFn>[0]): boolean {
+function shouldPatchAnthropicOpenRouterModel(model: Parameters<StreamFn>[0]): boolean {
   const api = readString(model.api);
   return (
-    (api === undefined || api === "openai-completions") &&
-    isOpenRouterAnthropicModelId(model.id) &&
-    isVerifiedOpenRouterRoute(model)
+    (api === undefined || api === "openai-completions") && isOpenRouterAnthropicModelId(model.id)
   );
 }
 
@@ -144,6 +142,10 @@ function resolveOpenRouterDeepSeekV4ReasoningEffort(
     case "high":
     case "xhigh":
       return thinkingLevel;
+    case "max":
+      // OpenRouter routes DeepSeek V4 through its unified reasoning ladder,
+      // which tops out at "xhigh".
+      return "xhigh";
     case "adaptive":
       return "medium";
     case "off":
@@ -151,6 +153,48 @@ function resolveOpenRouterDeepSeekV4ReasoningEffort(
       return "high";
   }
   return "high";
+}
+
+type OpenRouterAnthropicReasoningEffort = "minimal" | "low" | "medium" | "high" | "xhigh";
+
+function resolveOpenRouterAnthropicReasoningEffort(
+  thinkingLevel: DeepSeekV4ThinkingLevel,
+): OpenRouterAnthropicReasoningEffort | undefined {
+  // Decide on the raw string: the core ladder has no "max", but a caller may
+  // still pass it, and it collapses onto the ladder's top.
+  const raw: string | undefined = thinkingLevel;
+  if (raw === undefined || raw === "off" || raw === "auto") {
+    return undefined;
+  }
+  if (raw === "adaptive") {
+    return "high";
+  }
+  const effort = raw as OpenRouterAnthropicReasoningEffort;
+  return effort === "minimal" ||
+    effort === "low" ||
+    effort === "medium" ||
+    effort === "high" ||
+    effort === "xhigh"
+    ? effort
+    : "xhigh";
+}
+
+// DeepSeek V4 rejects replayed assistant turns that carry no reasoning field
+// while thinking is enabled. Backfill only trailing plain assistant messages:
+// tool-call turns (OpenAI or Anthropic shape) must stay untouched.
+function backfillTrailingAssistantReasoningContent(payload: Record<string, unknown>): void {
+  const messages = payload.messages;
+  if (!Array.isArray(messages)) {
+    return;
+  }
+  let index = messages.length;
+  while (index > 0 && shouldStripOpenRouterTrailingMessage(messages[index - 1])) {
+    const message = messages[index - 1] as Record<string, unknown>;
+    if (message.reasoning_content === undefined) {
+      message.reasoning_content = "";
+    }
+    index -= 1;
+  }
 }
 
 /**
@@ -220,11 +264,18 @@ function injectOpenRouterRouting(
   );
 }
 
-function createOpenRouterAnthropicPrefillWrapper(baseStreamFn: StreamFn | undefined): StreamFn {
+function createOpenRouterAnthropicPrefillWrapper(
+  baseStreamFn: StreamFn | undefined,
+  thinkingLevel: ProviderWrapStreamFnContext["thinkingLevel"],
+): StreamFn {
+  const effort = resolveOpenRouterAnthropicReasoningEffort(thinkingLevel);
   return createOpenRouterPayloadPatchStreamWrapper(
     baseStreamFn,
-    ({ payload }) => {
-      if (!isOpenRouterReasoningPayloadEnabled(payload)) {
+    ({ payload, model }) => {
+      if (effort !== undefined) {
+        payload.reasoning = { effort };
+      }
+      if (effort === undefined || !isVerifiedOpenRouterRoute(model)) {
         return;
       }
       const stripped = stripTrailingOpenRouterAssistantPrefillMessages(payload);
@@ -235,7 +286,7 @@ function createOpenRouterAnthropicPrefillWrapper(baseStreamFn: StreamFn | undefi
       }
     },
     {
-      shouldPatch: ({ model }) => shouldPatchAnthropicOpenRouterPayload(model),
+      shouldPatch: ({ model }) => shouldPatchAnthropicOpenRouterModel(model),
     },
   );
 }
@@ -263,6 +314,10 @@ export function createOpenRouterDeepSeekV4ThinkingWrapper(
           if (!isOpenRouterReasoningPayloadEnabled(p)) {
             p.reasoning = { enabled: true, exclude: false };
           }
+          if (Array.isArray(p.messages)) {
+            p.thinking = { type: "enabled" };
+            backfillTrailingAssistantReasoningContent(p);
+          }
         }
         return originalOnPayload?.(payload, model);
       },
@@ -283,5 +338,6 @@ export function wrapOpenRouterProviderStream(
     : ctx.streamFn;
   return createOpenRouterAnthropicPrefillWrapper(
     createOpenRouterDeepSeekV4ThinkingWrapper(routedStreamFn, ctx.thinkingLevel),
+    ctx.thinkingLevel,
   );
 }

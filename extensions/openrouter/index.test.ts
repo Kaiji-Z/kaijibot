@@ -41,7 +41,10 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
     });
 
     expect(providers.map((provider) => provider.id)).toEqual(["openrouter"]);
-    expect(speechProviders.map((provider) => provider.id)).toEqual(["openrouter"]);
+    // The OpenRouter speech provider factory calls a plugin-sdk stub eagerly
+    // and would throw at boot, so it stays unwired (same convention as
+    // deepinfra) until the SDK speech factory is implemented.
+    expect(speechProviders.map((provider) => provider.id)).toEqual([]);
     expect(mediaProviders.map((provider) => provider.id)).toEqual(["openrouter"]);
     expect(imageProviders.map((provider) => provider.id)).toEqual(["openrouter"]);
     expect(musicProviders.map((provider) => provider.id)).toEqual(["openrouter"]);
@@ -94,18 +97,16 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
     const expectedV4Levels = ["off", "minimal", "low", "medium", "high", "xhigh"];
 
     expect(
-      provider
-        .resolveThinkingProfile?.({
-          provider: "openrouter",
-          modelId: "deepseek/deepseek-v4-pro",
-        } as never)
-        ?.levels.map((level: { id: string }) => level.id),
+      resolveThinkingProfile({
+        provider: "openrouter",
+        modelId: "deepseek/deepseek-v4-pro",
+      })?.levels.map((level) => level.id),
     ).toEqual(expectedV4Levels);
     expect(
-      provider.resolveThinkingProfile?.({
+      resolveThinkingProfile({
         provider: "openrouter",
         modelId: "openrouter/deepseek/deepseek-v4-flash",
-      } as never)?.defaultLevel,
+      })?.defaultLevel,
     ).toBe("high");
     expect(
       provider.supportsXHighThinking?.({
@@ -114,10 +115,10 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
       } as never),
     ).toBe(true);
     expect(
-      provider.resolveThinkingProfile?.({
+      resolveThinkingProfile({
         provider: "openrouter",
         modelId: "openai/gpt-5.4",
-      } as never),
+      }),
     ).toBe(undefined);
   });
 
@@ -238,52 +239,41 @@ describe.skipIf(process.env.CI)("openrouter provider hooks", () => {
     });
   });
 
-  it("merges resolved OpenRouter model params into transport params", async () => {
+  it("merges configured provider params under per-call extra params", async () => {
     const provider = await registerSingleProviderPlugin(openrouterPlugin);
-    const patch = (
-      provider.prepareExtraParams?.({
-        config: {
-          models: {
-            providers: {
-              openrouter: {
-                params: {
-                  provider: {
-                    sort: "price",
-                    data_collection: "deny",
-                  },
+    // KaijiBot hands the provider the already-merged extraParams (config
+    // aliases, model params) and expects the full next extraParams back.
+    const merged = provider.prepareExtraParams?.({
+      config: {
+        models: {
+          providers: {
+            openrouter: {
+              params: {
+                responseCache: true,
+                provider: {
+                  sort: "price",
+                  data_collection: "deny",
                 },
               },
             },
           },
         },
-        provider: "openrouter",
-        modelId: "openai/gpt-5.4",
-        extraParams: {
-          provider: {
-            sort: "latency",
-            require_parameters: true,
-          },
-          temperature: 0.2,
+      },
+      provider: "openrouter",
+      modelId: "openai/gpt-5.4",
+      extraParams: {
+        provider: {
+          sort: "latency",
+          order: ["openai"],
+          require_parameters: true,
         },
-        model: {
-          provider: "openrouter",
-          api: "openai-completions",
-          id: "openai/gpt-5.4",
-          params: {
-            responseCache: true,
-            provider: {
-              order: ["openai"],
-              constructor: "ignored",
-            },
-          },
-        },
-        transport: "sse",
-      } as never) as Record<string, unknown> | null | undefined
-    )?.patch as Record<string, unknown> | undefined;
+        temperature: 0.2,
+      },
+    } as never) as Record<string, unknown> | null | undefined;
 
-    expect(patch?.responseCache).toBe(true);
-    expect(patch?.temperature).toBe(0.2);
-    expect(patch?.provider).toEqual({
+    expect(merged?.responseCache).toBe(true);
+    expect(merged?.temperature).toBe(0.2);
+    expect(merged?.provider).toEqual({
       sort: "latency",
       data_collection: "deny",
       order: ["openai"],

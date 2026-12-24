@@ -32,6 +32,31 @@ vi.mock("kaijibot/plugin-sdk/provider-auth-runtime", () => ({
   resolveApiKeyForProvider: resolveApiKeyForProviderMock,
 }));
 
+// The shared live-catalog cache is a "not implemented in this build" stub that
+// always returns undefined; provide the upstream keyParts/load contract so the
+// catalog projection stays testable.
+vi.mock("kaijibot/plugin-sdk/provider-catalog-shared", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("kaijibot/plugin-sdk/provider-catalog-shared")>();
+  const cache = new Map<string, unknown>();
+  return {
+    ...actual,
+    getCachedLiveCatalogValue: async <T>(params: {
+      keyParts: readonly unknown[];
+      load: () => Promise<T>;
+    }): Promise<T | undefined> => {
+      const key = JSON.stringify(params.keyParts);
+      const hit = cache.get(key);
+      if (hit !== undefined) {
+        return hit as T;
+      }
+      const value = await params.load();
+      cache.set(key, value);
+      return value;
+    },
+  };
+});
+
 vi.mock("kaijibot/plugin-sdk/provider-http", async () => {
   const actual = await vi.importActual<typeof import("kaijibot/plugin-sdk/provider-http")>(
     "kaijibot/plugin-sdk/provider-http",

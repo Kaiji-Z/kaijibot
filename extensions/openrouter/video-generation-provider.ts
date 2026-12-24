@@ -40,6 +40,10 @@ const SUPPORTED_DURATION_SECONDS = [4, 6, 8] as const;
 const SUPPORTED_DURATIONS_HINT = Symbol.for("kaijibot.videoGeneration.supportedDurations");
 const SUPPORTED_RESOLUTIONS = ["720P", "1080P"] as const;
 
+function resolveVideoFileExtension(mimeType: string): string {
+  return extensionForMime(mimeType) ?? ".mp4";
+}
+
 type OpenRouterVideoResponse = {
   id?: string;
   generation_id?: string | null;
@@ -360,7 +364,7 @@ async function downloadOpenRouterVideo(params: {
     return {
       buffer,
       mimeType,
-      fileName: `video-1.${extensionForMime(mimeType)?.slice(1) ?? "mp4"}`,
+      fileName: `video-1.${resolveVideoFileExtension(mimeType).slice(1)}`,
     };
   } finally {
     await release();
