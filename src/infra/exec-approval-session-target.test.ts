@@ -107,8 +107,7 @@ function buildPluginRequest(
   };
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("exec approval session target", () => {
+describe("exec approval session target", () => {
   type PlaceholderStoreCase = {
     name: string;
     relativeStoreDir: string;
@@ -124,7 +123,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "agent:main:main": {
           sessionId: "main",
           updatedAt: 1,
-          lastChannel: "slack",
+          lastChannel: "feishu",
         },
       });
 
@@ -178,7 +177,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "agent:helper:main": {
           sessionId: "main",
           updatedAt: 1,
-          lastChannel: "discord",
+          lastChannel: "feishu",
           lastTo: "channel:123",
           lastAccountId: " Work ",
           lastThreadId: "55",
@@ -186,7 +185,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
       } as Record<string, Partial<SessionEntry>>,
       request: buildRequest({ sessionKey: "agent:helper:main" }),
       expected: {
-        channel: "discord",
+        channel: "feishu",
         to: "channel:123",
         accountId: "work",
         threadId: "55",
@@ -199,7 +198,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "legacy-main": {
           sessionId: "legacy-main",
           updatedAt: 1,
-          lastChannel: "telegram",
+          lastChannel: "feishu",
           lastTo: "-100123",
           lastThreadId: 77,
         },
@@ -209,7 +208,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         sessionKey: "legacy-main",
       }),
       expected: {
-        channel: "telegram",
+        channel: "feishu",
         to: "-100123",
         accountId: undefined,
         threadId: 77,
@@ -233,7 +232,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "agent:main:main": {
           sessionId: "main",
           updatedAt: 1,
-          lastChannel: "discord",
+          lastChannel: "feishu",
           lastTo: "channel:123",
           lastAccountId: " Work ",
           lastThreadId: "777888999111222333",
@@ -241,7 +240,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
       });
 
       expect(expectResolvedSessionTarget(cfg, baseRequest)).toEqual({
-        channel: "discord",
+        channel: "feishu",
         to: "channel:123",
         accountId: "work",
         threadId: "777888999111222333",
@@ -422,7 +421,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "agent:main:main": {
           sessionId: "main",
           updatedAt: 1,
-          lastChannel: "slack",
+          lastChannel: "feishu",
           lastTo: "channel:C123",
         },
       });
@@ -430,13 +429,13 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
       const target = resolveApprovalRequestOriginTarget({
         cfg,
         request: buildPluginRequest({
-          turnSourceChannel: "slack",
+          turnSourceChannel: "feishu",
           turnSourceTo: "channel:C123",
         }),
-        channel: "slack",
+        channel: "feishu",
         accountId: "default",
         resolveTurnSourceTarget: (request) =>
-          request.request.turnSourceChannel === "slack" && request.request.turnSourceTo
+          request.request.turnSourceChannel === "feishu" && request.request.turnSourceTo
             ? { to: request.request.turnSourceTo }
             : null,
         resolveSessionTarget: (sessionTarget) => ({ to: sessionTarget.to }),
@@ -454,7 +453,7 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
         "agent:main:main": {
           sessionId: "main",
           updatedAt: 1,
-          lastChannel: "slack",
+          lastChannel: "feishu",
           lastTo: "channel:C123",
         },
       });
@@ -462,13 +461,13 @@ describe.skipIf(process.env.CI)("exec approval session target", () => {
       const target = resolveApprovalRequestOriginTarget({
         cfg,
         request: buildPluginRequest({
-          turnSourceChannel: "slack",
+          turnSourceChannel: "feishu",
           turnSourceTo: "channel:C999",
         }),
-        channel: "slack",
+        channel: "feishu",
         accountId: "default",
         resolveTurnSourceTarget: (request) =>
-          request.request.turnSourceChannel === "slack" && request.request.turnSourceTo
+          request.request.turnSourceChannel === "feishu" && request.request.turnSourceTo
             ? { to: request.request.turnSourceTo }
             : null,
         resolveSessionTarget: (sessionTarget) => ({ to: sessionTarget.to }),

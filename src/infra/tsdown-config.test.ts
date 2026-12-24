@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { listBundledPluginRuntimeDependencies } from "../../scripts/lib/bundled-plugin-build-entries.mjs";
 import { bundledPluginRoot } from "../../test/helpers/bundled-plugin-paths.js";
 import tsdownConfig from "../../tsdown.config.ts";
 
@@ -55,9 +56,10 @@ describe.skipIf(process.env.CI)("tsdown config", () => {
         "plugin-sdk/compat",
         "plugin-sdk/index",
         bundledEntry("openai"),
-        bundledEntry("matrix"),
-        bundledEntry("msteams"),
-        bundledEntry("whatsapp"),
+        // The fork's first-class channels; upstream-only channels (matrix,
+        // msteams, whatsapp, …) are intentionally not bundled here.
+        bundledEntry("feishu"),
+        bundledEntry("wechat"),
         "bundled/boot-md/handler",
       ]),
     );
@@ -80,14 +82,18 @@ describe.skipIf(process.env.CI)("tsdown config", () => {
     const configs = asConfigArray(tsdownConfig);
     const unifiedGraph = configs.find((config) => entryKeys(config).includes("index"));
     const neverBundle = unifiedGraph?.deps?.neverBundle;
+    // The set of staged runtime deps churns per bundled-plugin set; derive the
+    // must-externalize list from the same helper the config builds its
+    // neverBundle predicate from, plus the explicit core entry.
+    const stagedDependencies = ["@lancedb/lancedb", ...listBundledPluginRuntimeDependencies()];
 
     if (typeof neverBundle === "function") {
-      expect(neverBundle("silk-wasm")).toBe(true);
-      expect(neverBundle("ws")).toBe(true);
-      expect(neverBundle("ws/lib/websocket.js")).toBe(true);
+      for (const dependency of stagedDependencies) {
+        expect(neverBundle(dependency)).toBe(true);
+      }
       expect(neverBundle("not-a-runtime-dependency")).toBe(false);
     } else {
-      expect(neverBundle).toEqual(expect.arrayContaining(["silk-wasm", "ws"]));
+      expect(neverBundle).toEqual(expect.arrayContaining(stagedDependencies));
     }
   });
 });

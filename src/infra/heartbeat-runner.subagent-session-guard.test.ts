@@ -19,6 +19,10 @@ describe.skipIf(process.env.CI)("runHeartbeatOnce", () => {
             heartbeat: {
               every: "5m",
               target: "whatsapp",
+              // Pin off the isolated-session feature (which would append a
+              // `:heartbeat` suffix to the run key) so this test exercises
+              // exactly the subagent-session guard.
+              isolatedSession: false,
             },
           },
         },

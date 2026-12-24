@@ -45,6 +45,15 @@ function decodeCmdPathArg(value: string): string {
   return withoutQuotes.replace(/\^!/g, "!").replace(/%%/g, "%");
 }
 
+// The restart helper script embeds a restart-log path resolved from the env
+// (HOME/USERPROFILE → state dir). Give each relaunch call a hermetic temp home;
+// only path strings are built from it, nothing is written there.
+function makeRestartEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "kaijibot-restart-home-"));
+  createdTmpDirs.add(home);
+  return { HOME: home, USERPROFILE: home, ...overrides };
+}
+
 afterEach(() => {
   envSnapshot.restore();
   for (const scriptPath of createdScriptPaths) {
@@ -91,7 +100,7 @@ describe.skipIf(process.env.CI)("relaunchGatewayScheduledTask", () => {
       return { unref };
     });
 
-    const result = relaunchGatewayScheduledTask({ KAIJIBOT_PROFILE: "work" });
+    const result = relaunchGatewayScheduledTask(makeRestartEnv({ KAIJIBOT_PROFILE: "work" }));
 
     expect(result).toMatchObject({
       ok: true,
@@ -124,10 +133,12 @@ describe.skipIf(process.env.CI)("relaunchGatewayScheduledTask", () => {
       return { unref: vi.fn() };
     });
 
-    relaunchGatewayScheduledTask({
-      KAIJIBOT_PROFILE: "work",
-      KAIJIBOT_WINDOWS_TASK_NAME: "KaijiBot Gateway (custom)",
-    });
+    relaunchGatewayScheduledTask(
+      makeRestartEnv({
+        KAIJIBOT_PROFILE: "work",
+        KAIJIBOT_WINDOWS_TASK_NAME: "KaijiBot Gateway (custom)",
+      }),
+    );
 
     const scriptPath = [...createdScriptPaths][0];
     const script = fs.readFileSync(scriptPath, "utf8");
@@ -139,7 +150,7 @@ describe.skipIf(process.env.CI)("relaunchGatewayScheduledTask", () => {
       throw new Error("spawn failed");
     });
 
-    const result = relaunchGatewayScheduledTask({ KAIJIBOT_PROFILE: "work" });
+    const result = relaunchGatewayScheduledTask(makeRestartEnv({ KAIJIBOT_PROFILE: "work" }));
 
     expect(result.ok).toBe(false);
     expect(result.method).toBe("schtasks");
@@ -153,7 +164,7 @@ describe.skipIf(process.env.CI)("relaunchGatewayScheduledTask", () => {
     resolvePreferredKaijiBotTmpDirMock.mockReturnValue(metacharTmpDir);
     spawnMock.mockReturnValue({ unref });
 
-    relaunchGatewayScheduledTask({ KAIJIBOT_PROFILE: "work" });
+    relaunchGatewayScheduledTask(makeRestartEnv({ KAIJIBOT_PROFILE: "work" }));
 
     expect(spawnMock).toHaveBeenCalledWith(
       "cmd.exe",
@@ -174,7 +185,7 @@ describe.skipIf(process.env.CI)("relaunchGatewayScheduledTask", () => {
       return { unref: vi.fn() };
     });
 
-    const result = relaunchGatewayScheduledTask({ KAIJIBOT_PROFILE: "work" });
+    const result = relaunchGatewayScheduledTask(makeRestartEnv({ KAIJIBOT_PROFILE: "work" }));
 
     expect(result.ok).toBe(true);
     const scriptPath = [...createdScriptPaths][0];

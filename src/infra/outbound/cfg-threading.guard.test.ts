@@ -62,10 +62,10 @@ function listExtensionFiles(): {
 
 function listHighRiskRuntimeCfgFiles(): string[] {
   return [
-    bundledPluginFile("telegram", "src/action-runtime.ts"),
-    bundledPluginFile("discord", "src/monitor/reply-delivery.ts"),
-    bundledPluginFile("discord", "src/monitor/thread-bindings.discord-api.ts"),
-    bundledPluginFile("discord", "src/monitor/thread-bindings.manager.ts"),
+    bundledPluginFile("feishu", "src/send.ts"),
+    bundledPluginFile("feishu", "src/bot.ts"),
+    bundledPluginFile("wechat", "src/messaging/send.ts"),
+    bundledPluginFile("wechat", "src/monitor/monitor.ts"),
   ];
 }
 
@@ -162,8 +162,7 @@ function extractOutboundBlock(source: string, file: string): string {
   throw new Error(`Unable to parse outbound block in ${file}`);
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("outbound cfg-threading guard", () => {
+describe("outbound cfg-threading guard", () => {
   it("keeps outbound adapter entrypoints free of loadConfig calls", () => {
     const coreAdapterFiles = listCoreOutboundEntryFiles();
     const extensionAdapterFiles = listExtensionFiles().adapterEntrypoints;

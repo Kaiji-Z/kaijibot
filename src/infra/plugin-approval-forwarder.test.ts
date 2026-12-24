@@ -11,8 +11,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const emptyRegistry = createTestRegistry([]);
-
 const PLUGIN_TARGETS_CFG = {
   approvals: {
     plugin: {
@@ -67,9 +65,20 @@ async function flushPendingDelivery(): Promise<void> {
 }
 
 // Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("plugin approval forwarding", () => {
+describe("plugin approval forwarding", () => {
   beforeEach(() => {
-    setActivePluginRegistry(emptyRegistry);
+    // Slack is an upstream-only channel in this fork; register a plain stub so
+    // forward targets on "slack" pass the isDeliverableMessageChannel gate and
+    // exercise the generic fallback payload path (no approval renderer).
+    setActivePluginRegistry(
+      createTestRegistry([
+        {
+          pluginId: "slack",
+          plugin: createChannelTestPluginBase({ id: "slack" as ChannelPlugin["id"] }),
+          source: "test",
+        },
+      ]),
+    );
   });
 
   describe("handlePluginApprovalRequested", () => {

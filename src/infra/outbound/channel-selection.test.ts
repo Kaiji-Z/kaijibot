@@ -52,8 +52,7 @@ async function expectResolvedSelection(
   return await resolveMessageChannelSelection(params);
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("listConfiguredMessageChannels", () => {
+describe("listConfiguredMessageChannels", () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -70,37 +69,37 @@ describe.skipIf(process.env.CI)("listConfiguredMessageChannels", () => {
 
   it.each([
     {
-      plugins: [makePlugin({ id: "not-a-channel" }), makePlugin({ id: "slack", accountIds: [] })],
+      plugins: [makePlugin({ id: "not-a-channel" }), makePlugin({ id: "feishu", accountIds: [] })],
       expected: [],
       expectedErrors: 0,
     },
     {
       plugins: [
         makePlugin({
-          id: "discord",
+          id: "feishu",
           resolveAccount: () => ({ enabled: true }),
         }),
       ],
-      expected: ["discord"],
+      expected: ["feishu"],
       expectedErrors: 0,
     },
     {
       plugins: [
         makePlugin({
-          id: "telegram",
+          id: "wechat",
           accountIds: ["disabled", "enabled"],
           resolveAccount: (accountId) =>
             accountId === "disabled" ? { enabled: false } : { enabled: true },
           isConfigured: (account) => (account as { enabled?: boolean }).enabled === true,
         }),
       ],
-      expected: ["telegram"],
+      expected: ["wechat"],
       expectedErrors: 0,
     },
     {
       plugins: [
         makePlugin({
-          id: "signal",
+          id: "wechat",
           resolveAccount: () => ({ token: "x" }),
           isEnabled: () => false,
           isConfigured: () => true,
@@ -112,7 +111,7 @@ describe.skipIf(process.env.CI)("listConfiguredMessageChannels", () => {
     {
       plugins: [
         makePlugin({
-          id: "discord",
+          id: "feishu",
           resolveAccount: () => {
             throw new Error("boom");
           },
@@ -128,8 +127,7 @@ describe.skipIf(process.env.CI)("listConfiguredMessageChannels", () => {
   });
 });
 
-// Skip on CI: requires upstream-only channels not bundled in KaijiBot
-describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
+describe("resolveMessageChannelSelection", () => {
   beforeEach(() => {
     mocks.listChannelPlugins.mockReset();
     mocks.listChannelPlugins.mockReturnValue([]);
@@ -137,9 +135,9 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
 
   it.each([
     {
-      params: { cfg: {} as never, channel: "telegram" },
+      params: { cfg: {} as never, channel: "feishu" },
       expected: {
-        channel: "telegram",
+        channel: "feishu",
         configured: [],
         source: "explicit",
       },
@@ -147,12 +145,12 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
     {
       setup: () => {
         const isConfigured = vi.fn(async () => true);
-        mocks.listChannelPlugins.mockReturnValue([makePlugin({ id: "slack", isConfigured })]);
+        mocks.listChannelPlugins.mockReturnValue([makePlugin({ id: "wechat", isConfigured })]);
         return { isConfigured };
       },
-      params: { cfg: {} as never, channel: "slack" },
+      params: { cfg: {} as never, channel: "wechat" },
       expected: {
-        channel: "slack",
+        channel: "wechat",
         configured: [],
         source: "explicit",
       },
@@ -161,17 +159,17 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
       },
     },
     {
-      params: { cfg: {} as never, channel: "channel:C123", fallbackChannel: "slack" },
+      params: { cfg: {} as never, channel: "channel:C123", fallbackChannel: "feishu" },
       expected: {
-        channel: "slack",
+        channel: "feishu",
         configured: [],
         source: "tool-context-fallback",
       },
     },
     {
-      params: { cfg: {} as never, fallbackChannel: "signal" },
+      params: { cfg: {} as never, fallbackChannel: "wechat" },
       expected: {
-        channel: "signal",
+        channel: "wechat",
         configured: [],
         source: "tool-context-fallback",
       },
@@ -179,25 +177,25 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
     {
       setup: () => {
         mocks.listChannelPlugins.mockReturnValue([
-          makePlugin({ id: "discord", isConfigured: async () => true }),
+          makePlugin({ id: "feishu", isConfigured: async () => true }),
         ]);
       },
       params: { cfg: {} as never },
       expected: {
-        channel: "discord",
-        configured: ["discord"],
+        channel: "feishu",
+        configured: ["feishu"],
         source: "single-configured",
       },
     },
     {
       setup: () => {
         mocks.resolveOutboundChannelPlugin.mockImplementation(({ channel }: { channel: string }) =>
-          channel === "slack" ? { id: "slack" } : undefined,
+          channel === "feishu" ? { id: "feishu" } : undefined,
         );
       },
-      params: { cfg: {} as never, channel: "discord", fallbackChannel: "slack" },
+      params: { cfg: {} as never, channel: "wechat", fallbackChannel: "feishu" },
       expected: {
-        channel: "slack",
+        channel: "feishu",
         configured: [],
         source: "tool-context-fallback",
       },
@@ -217,8 +215,8 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
       setup: () => {
         mocks.resolveOutboundChannelPlugin.mockReturnValue(undefined);
       },
-      params: { cfg: {} as never, channel: "discord" },
-      expectedMessage: "Channel is unavailable: discord",
+      params: { cfg: {} as never, channel: "feishu" },
+      expectedMessage: "Channel is unavailable: feishu",
     },
     {
       params: { cfg: {} as never },
@@ -227,13 +225,12 @@ describe.skipIf(process.env.CI)("resolveMessageChannelSelection", () => {
     {
       setup: () => {
         mocks.listChannelPlugins.mockReturnValue([
-          makePlugin({ id: "discord", isConfigured: async () => true }),
-          makePlugin({ id: "telegram", isConfigured: async () => true }),
+          makePlugin({ id: "feishu", isConfigured: async () => true }),
+          makePlugin({ id: "wechat", isConfigured: async () => true }),
         ]);
       },
       params: { cfg: {} as never },
-      expectedMessage:
-        "Channel is required when multiple channels are configured: discord, telegram",
+      expectedMessage: "Channel is required when multiple channels are configured: feishu, wechat",
     },
   ])("rejects invalid channel selection for %j", async ({ setup, params, expectedMessage }) => {
     setup?.();

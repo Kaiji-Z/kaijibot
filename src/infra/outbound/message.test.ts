@@ -50,8 +50,7 @@ import { createTestRegistry } from "../../test-utils/channel-plugins.js";
 let sendMessage: typeof import("./message.js").sendMessage;
 let resetOutboundChannelResolutionStateForTest: typeof import("./channel-resolution.js").resetOutboundChannelResolutionStateForTest;
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("sendMessage", () => {
+describe("sendMessage", () => {
   beforeAll(async () => {
     ({ sendMessage } = await import("./message.js"));
     ({ resetOutboundChannelResolutionStateForTest } = await import("./channel-resolution.js"));
@@ -69,13 +68,13 @@ describe.skipIf(process.env.CI)("sendMessage", () => {
       outbound: { deliveryMode: "direct" },
     });
     mocks.resolveOutboundTarget.mockImplementation(({ to }: { to: string }) => ({ ok: true, to }));
-    mocks.deliverOutboundPayloads.mockResolvedValue([{ channel: "mattermost", messageId: "m1" }]);
+    mocks.deliverOutboundPayloads.mockResolvedValue([{ channel: "feishu", messageId: "m1" }]);
   });
 
   it("passes explicit agentId to outbound delivery for scoped media roots", async () => {
     await sendMessage({
       cfg: {},
-      channel: "telegram",
+      channel: "feishu",
       to: "123456",
       content: "hi",
       agentId: "work",
@@ -84,7 +83,7 @@ describe.skipIf(process.env.CI)("sendMessage", () => {
     expect(mocks.deliverOutboundPayloads).toHaveBeenCalledWith(
       expect.objectContaining({
         session: expect.objectContaining({ agentId: "work" }),
-        channel: "telegram",
+        channel: "feishu",
         to: "123456",
       }),
     );
@@ -93,19 +92,19 @@ describe.skipIf(process.env.CI)("sendMessage", () => {
   it("propagates the send idempotency key into mirrored transcript delivery", async () => {
     await sendMessage({
       cfg: {},
-      channel: "telegram",
+      channel: "feishu",
       to: "123456",
       content: "hi",
       idempotencyKey: "idem-send-1",
       mirror: {
-        sessionKey: "agent:main:telegram:dm:123456",
+        sessionKey: "agent:main:feishu:dm:123456",
       },
     });
 
     expect(mocks.deliverOutboundPayloads).toHaveBeenCalledWith(
       expect.objectContaining({
         mirror: expect.objectContaining({
-          sessionKey: "agent:main:telegram:dm:123456",
+          sessionKey: "agent:main:feishu:dm:123456",
           text: "hi",
           idempotencyKey: "idem-send-1",
         }),
@@ -113,24 +112,24 @@ describe.skipIf(process.env.CI)("sendMessage", () => {
     );
   });
 
-  it("recovers telegram plugin resolution so message/send does not fail with Unknown channel: telegram", async () => {
-    const telegramPlugin = {
+  it("recovers the feishu plugin resolution so message/send does not fail with Unknown channel: feishu", async () => {
+    const feishuPlugin = {
       outbound: { deliveryMode: "direct" },
     };
     mocks.getChannelPlugin
       .mockReturnValueOnce(undefined)
-      .mockReturnValueOnce(telegramPlugin)
-      .mockReturnValue(telegramPlugin);
+      .mockReturnValueOnce(feishuPlugin)
+      .mockReturnValue(feishuPlugin);
 
     await expect(
       sendMessage({
-        cfg: { channels: { telegram: { botToken: "test-token" } } },
-        channel: "telegram",
+        cfg: { channels: { feishu: { appId: "test-app", appSecret: "test-secret" } } },
+        channel: "feishu",
         to: "123456",
         content: "hi",
       }),
     ).resolves.toMatchObject({
-      channel: "telegram",
+      channel: "feishu",
       to: "123456",
       via: "direct",
     });

@@ -10,54 +10,58 @@ const getChannelPluginMock = vi.hoisted(() => vi.fn((_channel: unknown) => undef
 vi.mock("../../channels/plugins/index.js", () => ({
   getChannelPlugin: getChannelPluginMock,
 }));
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("formatOutboundDeliverySummary", () => {
+describe("formatOutboundDeliverySummary", () => {
   it.each([
     {
-      channel: "telegram" as const,
+      channel: "feishu" as const,
       result: undefined,
-      expected: "✅ Sent via Telegram. Message ID: unknown",
+      expected: "✅ Sent via Feishu. Message ID: unknown",
     },
     {
-      channel: "imessage" as const,
+      channel: "wechat" as const,
       result: undefined,
-      expected: "✅ Sent via iMessage. Message ID: unknown",
+      expected: "✅ Sent via WeChat. Message ID: unknown",
     },
     {
-      channel: "telegram" as const,
+      channel: "removed-channel" as const,
+      result: undefined,
+      expected: "✅ Sent via removed-channel. Message ID: unknown",
+    },
+    {
+      channel: "feishu" as const,
       result: {
-        channel: "telegram" as const,
+        channel: "feishu" as const,
         messageId: "m1",
         chatId: "c1",
       },
-      expected: "✅ Sent via Telegram. Message ID: m1 (chat c1)",
+      expected: "✅ Sent via Feishu. Message ID: m1 (chat c1)",
     },
     {
-      channel: "discord" as const,
+      channel: "wechat" as const,
       result: {
-        channel: "discord" as const,
+        channel: "wechat" as const,
         messageId: "d1",
         channelId: "chan",
       },
-      expected: "✅ Sent via Discord. Message ID: d1 (channel chan)",
+      expected: "✅ Sent via WeChat. Message ID: d1 (channel chan)",
     },
     {
-      channel: "slack" as const,
+      channel: "feishu" as const,
       result: {
-        channel: "slack" as const,
+        channel: "feishu" as const,
         messageId: "s1",
         roomId: "room-1",
       },
-      expected: "✅ Sent via Slack. Message ID: s1 (room room-1)",
+      expected: "✅ Sent via Feishu. Message ID: s1 (room room-1)",
     },
     {
-      channel: "msteams" as const,
+      channel: "wechat" as const,
       result: {
-        channel: "msteams" as const,
+        channel: "wechat" as const,
         messageId: "t1",
         conversationId: "conv-1",
       },
-      expected: "✅ Sent via Microsoft Teams. Message ID: t1 (conversation conv-1)",
+      expected: "✅ Sent via WeChat. Message ID: t1 (conversation conv-1)",
     },
   ])("formats delivery summary for %j", ({ channel, result, expected }) => {
     expect(formatOutboundDeliverySummary(channel, result)).toBe(expected);

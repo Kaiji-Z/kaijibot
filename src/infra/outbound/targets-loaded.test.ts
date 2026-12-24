@@ -10,8 +10,7 @@ vi.mock("../../channels/plugins/index.js", () => ({
   getLoadedChannelPlugin: mocks.getLoadedChannelPlugin,
 }));
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("tryResolveLoadedOutboundTarget", () => {
+describe("tryResolveLoadedOutboundTarget", () => {
   beforeEach(() => {
     mocks.getLoadedChannelPlugin.mockReset();
   });
@@ -19,19 +18,19 @@ describe.skipIf(process.env.CI)("tryResolveLoadedOutboundTarget", () => {
   it("returns undefined when no loaded plugin exists", () => {
     mocks.getLoadedChannelPlugin.mockReturnValue(undefined);
 
-    expect(tryResolveLoadedOutboundTarget({ channel: "telegram", to: "123" })).toBeUndefined();
+    expect(tryResolveLoadedOutboundTarget({ channel: "feishu", to: "123" })).toBeUndefined();
   });
 
   it("uses loaded plugin config defaultTo fallback", () => {
     const cfg: KaijiBotConfig = {
-      channels: { telegram: { defaultTo: "123456789" } },
+      channels: { feishu: { defaultTo: "123456789" } },
     };
     mocks.getLoadedChannelPlugin.mockReturnValue({
-      id: "telegram",
-      meta: { label: "Telegram" },
+      id: "feishu",
+      meta: { label: "Feishu" },
       capabilities: {},
       config: {
-        resolveDefaultTo: ({ cfg }: { cfg: KaijiBotConfig }) => cfg.channels?.telegram?.defaultTo,
+        resolveDefaultTo: ({ cfg }: { cfg: KaijiBotConfig }) => cfg.channels?.feishu?.defaultTo,
       },
       outbound: {},
       messaging: {},
@@ -39,7 +38,7 @@ describe.skipIf(process.env.CI)("tryResolveLoadedOutboundTarget", () => {
 
     expect(
       tryResolveLoadedOutboundTarget({
-        channel: "telegram",
+        channel: "feishu",
         to: "",
         cfg,
         mode: "implicit",

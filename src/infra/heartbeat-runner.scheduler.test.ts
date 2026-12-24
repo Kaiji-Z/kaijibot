@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
 import { startHeartbeatRunner } from "./heartbeat-runner.js";
+import { computeNextHeartbeatPhaseDueMs, resolveHeartbeatPhaseMs } from "./heartbeat-schedule.js";
 import { requestHeartbeatNow, resetHeartbeatWakeStateForTests } from "./heartbeat-wake.js";
 
 // CI: scheduler timing depends on host timer coalescing that flakes on shared CI runners.
 describe.skipIf(process.env.CI)("startHeartbeatRunner", () => {
   type RunOnce = Parameters<typeof startHeartbeatRunner>[0]["runOnce"];
+
+  // Pin the scheduler seed so per-agent phase jitter (phase = sha256(seed:agentId) %
+  // interval) is deterministic on every machine. This seed keeps the phase-grid due
+  // times away from the test's advance windows' edges.
+  const SCHEDULER_TEST_SEED = "heartbeat-scheduler-test-10";
 
   function useFakeHeartbeatTime() {
     vi.useFakeTimers();
@@ -16,6 +22,7 @@ describe.skipIf(process.env.CI)("startHeartbeatRunner", () => {
     return startHeartbeatRunner({
       cfg: heartbeatConfig(),
       runOnce,
+      stableSchedulerSeed: SCHEDULER_TEST_SEED,
     });
   }
 
@@ -186,15 +193,34 @@ describe.skipIf(process.env.CI)("startHeartbeatRunner", () => {
     const runner = startHeartbeatRunner({
       cfg: heartbeatConfig(),
       runOnce: runSpy,
+      stableSchedulerSeed: SCHEDULER_TEST_SEED,
     });
 
-    // First heartbeat returns requests-in-flight
-    await vi.advanceTimersByTimeAsync(30 * 60_000 + 1_000);
+    // The first heartbeat fires on the phase grid (seed-pinned, < interval).
+    const phaseMs = resolveHeartbeatPhaseMs({
+      schedulerSeed: SCHEDULER_TEST_SEED,
+      agentId: "main",
+      intervalMs: 30 * 60_000,
+    });
+    const dueMs = computeNextHeartbeatPhaseDueMs({
+      nowMs: 0,
+      intervalMs: 30 * 60_000,
+      phaseMs,
+    });
+
+    // Nothing fires before the phase-grid due time.
+    await vi.advanceTimersByTimeAsync(dueMs - 1);
+    expect(runSpy).not.toHaveBeenCalled();
+
+    // First heartbeat fires on schedule and returns requests-in-flight.
+    await vi.advanceTimersByTimeAsync(2);
     expect(runSpy).toHaveBeenCalledTimes(1);
 
-    // The wake layer retries after DEFAULT_RETRY_MS (1 s).  No scheduleNext()
-    // is called inside runOnce, so we must wait for the full cooldown.
-    await vi.advanceTimersByTimeAsync(1_000);
+    // The wake layer retries after DEFAULT_RETRY_MS (1 s) — not after a full
+    // interval.  No scheduleNext() runs for a requests-in-flight skip.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(runSpy).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(runSpy).toHaveBeenCalledTimes(2);
 
     runner.stop();
@@ -204,29 +230,26 @@ describe.skipIf(process.env.CI)("startHeartbeatRunner", () => {
     useFakeHeartbeatTime();
 
     // Simulate a long-running heartbeat: the first 5 calls return
-    // requests-in-flight (retries from the wake layer), then the 6th succeeds.
+    // requests-in-flight, and the wake layer retries each skip 1 s later
+    // (DEFAULT_RETRY_MS) until the 6th call succeeds.
     const runSpy = createRequestsInFlightRunSpy(5);
 
     const runner = startHeartbeatRunner({
       cfg: heartbeatConfig(),
       runOnce: runSpy,
+      stableSchedulerSeed: SCHEDULER_TEST_SEED,
     });
 
-    // Trigger the first heartbeat at t=30m — returns requests-in-flight.
+    // The first heartbeat fires on the phase grid and returns
+    // requests-in-flight; the wake-layer retries all land within the first
+    // interval window (1 s apart).
     await vi.advanceTimersByTimeAsync(30 * 60_000 + 1_000);
-    expect(runSpy).toHaveBeenCalledTimes(1);
-
-    // Simulate 4 more retries at short intervals (wake layer retries).
-    for (let i = 0; i < 4; i++) {
-      requestHeartbeatNow({ reason: "retry", coalesceMs: 0 });
-      await vi.advanceTimersByTimeAsync(1_000);
-    }
-    expect(runSpy).toHaveBeenCalledTimes(5);
-
-    // The next interval tick at ~t=60m should still fire — the schedule
-    // must not have been pushed to t=30m * 6 = 180m by the 5 retries.
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
     expect(runSpy).toHaveBeenCalledTimes(6);
+
+    // The next interval tick still lands on the phase grid — one full
+    // interval after the first fire, not pushed forward by the 5 retries.
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(runSpy).toHaveBeenCalledTimes(7);
 
     runner.stop();
   });

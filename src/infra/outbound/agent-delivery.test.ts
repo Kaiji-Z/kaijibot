@@ -86,15 +86,14 @@ function expectDeliveryPlan(params: Parameters<typeof resolveAgentDeliveryPlan>[
   return resolveAgentDeliveryPlan(params);
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("agent delivery helpers", () => {
+describe("agent delivery helpers", () => {
   it.each([
     {
       params: {
         sessionEntry: {
           sessionId: "s1",
           updatedAt: 1,
-          deliveryContext: { channel: "whatsapp", to: "+1555", accountId: "work" },
+          deliveryContext: { channel: "feishu", to: "+1555", accountId: "work" },
         },
         requestedChannel: "last",
         explicitTo: undefined,
@@ -102,7 +101,7 @@ describe.skipIf(process.env.CI)("agent delivery helpers", () => {
         wantsDelivery: true,
       },
       expected: {
-        resolvedChannel: "whatsapp",
+        resolvedChannel: "feishu",
         resolvedTo: "+1555",
         resolvedAccountId: "work",
         deliveryTargetMode: "implicit",
@@ -126,17 +125,17 @@ describe.skipIf(process.env.CI)("agent delivery helpers", () => {
         sessionEntry: {
           sessionId: "s4",
           updatedAt: 4,
-          deliveryContext: { channel: "slack", to: "U_WRONG", accountId: "wrong" },
+          deliveryContext: { channel: "wechat", to: "U_WRONG", accountId: "wrong" },
         },
         requestedChannel: "last",
-        turnSourceChannel: "whatsapp",
+        turnSourceChannel: "feishu",
         turnSourceTo: "+17775550123",
         turnSourceAccountId: "work",
         accountId: undefined,
         wantsDelivery: true,
       },
       expected: {
-        resolvedChannel: "whatsapp",
+        resolvedChannel: "feishu",
         resolvedTo: "+17775550123",
         resolvedAccountId: "work",
       },
@@ -146,15 +145,15 @@ describe.skipIf(process.env.CI)("agent delivery helpers", () => {
         sessionEntry: {
           sessionId: "s5",
           updatedAt: 5,
-          deliveryContext: { channel: "slack", to: "U_WRONG" },
+          deliveryContext: { channel: "wechat", to: "U_WRONG" },
         },
         requestedChannel: "last",
-        turnSourceChannel: "whatsapp",
+        turnSourceChannel: "feishu",
         accountId: undefined,
         wantsDelivery: true,
       },
       expected: {
-        resolvedChannel: "whatsapp",
+        resolvedChannel: "feishu",
         resolvedTo: undefined,
       },
     },
@@ -168,7 +167,7 @@ describe.skipIf(process.env.CI)("agent delivery helpers", () => {
       sessionEntry: {
         sessionId: "s2",
         updatedAt: 2,
-        deliveryContext: { channel: "whatsapp" },
+        deliveryContext: { channel: "feishu" },
       },
       requestedChannel: "last",
       explicitTo: undefined,
@@ -192,7 +191,7 @@ describe.skipIf(process.env.CI)("agent delivery helpers", () => {
       sessionEntry: {
         sessionId: "s3",
         updatedAt: 3,
-        deliveryContext: { channel: "whatsapp", to: "+1555" },
+        deliveryContext: { channel: "feishu", to: "+1555" },
       },
       requestedChannel: "last",
       explicitTo: "+1555",

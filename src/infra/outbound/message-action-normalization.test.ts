@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeMessageActionInput } from "./message-action-normalization.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("normalizeMessageActionInput", () => {
+describe("normalizeMessageActionInput", () => {
   type NormalizeMessageActionInputCase = {
     input: Parameters<typeof normalizeMessageActionInput>[0];
     expectedFields?: Record<string, unknown>;
@@ -61,10 +60,10 @@ describe.skipIf(process.env.CI)("normalizeMessageActionInput", () => {
         },
         toolContext: {
           currentChannelId: "C1",
-          currentChannelProvider: "slack",
+          currentChannelProvider: "feishu",
         },
       },
-      expectedFields: { channel: "slack" },
+      expectedFields: { channel: "feishu" },
     },
     {
       input: {

@@ -185,6 +185,14 @@ const defaultRegistry = createTestRegistry([
     plugin: discordApprovalPlugin,
     source: "test",
   },
+  {
+    // Slack is an upstream-only channel in this fork; register a plain stub so
+    // forward targets on "slack" pass the isDeliverableMessageChannel gate and
+    // exercise the generic fallback payload path (no approval renderer).
+    pluginId: "slack",
+    plugin: createChannelTestPluginBase({ id: "slack" as ChannelPlugin["id"] }),
+    source: "test",
+  },
 ]);
 
 function getFirstDeliveryText(deliver: ReturnType<typeof vi.fn>): string {
@@ -315,8 +323,7 @@ async function expectForwardedApprovalText(params: { command?: string; expectedT
   expect(getFirstDeliveryText(deliver)).toContain(params.expectedText);
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("exec approval forwarder", () => {
+describe("exec approval forwarder", () => {
   beforeEach(() => {
     setActivePluginRegistry(defaultRegistry);
   });

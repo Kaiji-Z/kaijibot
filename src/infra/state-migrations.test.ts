@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
-import { resolveChannelAllowFromPath } from "../pairing/pairing-store.js";
 import { createTrackedTempDirs } from "../test-utils/tracked-temp-dirs.js";
 import { detectLegacyStateMigrations, runLegacyStateMigrations } from "./state-migrations.js";
 
@@ -17,15 +16,6 @@ function createConfig(): KaijiBotConfig {
     session: {
       mainKey: "desk",
     },
-    channels: {
-      telegram: {
-        defaultAccount: "alpha",
-        accounts: {
-          beta: {},
-          alpha: {},
-        },
-      },
-    },
   } as KaijiBotConfig;
 }
 
@@ -36,7 +26,7 @@ function createEnv(stateDir: string): NodeJS.ProcessEnv {
   };
 }
 
-async function createLegacyStateFixture(params?: { includePreKey?: boolean }) {
+async function createLegacyStateFixture() {
   const root = await createTempDir();
   const stateDir = path.join(root, ".kaijibot");
   const env = createEnv(stateDir);
@@ -45,7 +35,6 @@ async function createLegacyStateFixture(params?: { includePreKey?: boolean }) {
   await fs.mkdir(path.join(stateDir, "sessions"), { recursive: true });
   await fs.mkdir(path.join(stateDir, "agents", "worker-1", "sessions"), { recursive: true });
   await fs.mkdir(path.join(stateDir, "agent"), { recursive: true });
-  await fs.mkdir(path.join(stateDir, "credentials"), { recursive: true });
 
   await fs.writeFile(
     path.join(stateDir, "sessions", "sessions.json"),
@@ -66,16 +55,6 @@ async function createLegacyStateFixture(params?: { includePreKey?: boolean }) {
     "utf8",
   );
   await fs.writeFile(path.join(stateDir, "agent", "settings.json"), '{"ok":true}\n', "utf8");
-  await fs.writeFile(path.join(stateDir, "credentials", "creds.json"), '{"auth":true}\n', "utf8");
-  if (params?.includePreKey) {
-    await fs.writeFile(
-      path.join(stateDir, "credentials", "pre-key-1.json"),
-      '{"preKey":true}\n',
-      "utf8",
-    );
-  }
-  await fs.writeFile(path.join(stateDir, "credentials", "oauth.json"), '{"oauth":true}\n', "utf8");
-  await fs.writeFile(resolveChannelAllowFromPath("telegram", env), '["123","456"]\n', "utf8");
 
   return {
     root,
@@ -90,8 +69,13 @@ afterEach(async () => {
 });
 
 // CI: filesystem state-migration fixtures depend on a writable home layout that CI runners do not reproduce.
+//
+// This fork bundles only feishu/wechat channels; no bundled channel plugin implements
+// lifecycle.detectLegacyStateMigrations, so channel legacy-state plans (upstream's
+// telegram allowFrom copies, whatsapp creds moves) are always empty here. These tests
+// cover the core sessions/agent-dir migration and pin that invariant.
 describe.skipIf(process.env.CI)("state migrations", () => {
-  it("detects legacy sessions, agent files, whatsapp auth, and telegram allowFrom copies", async () => {
+  it("detects legacy sessions and agent files; channel legacy state stays with channel plugins", async () => {
     const { root, stateDir, env, cfg } = await createLegacyStateFixture();
 
     const detected = await detectLegacyStateMigrations({
@@ -105,22 +89,17 @@ describe.skipIf(process.env.CI)("state migrations", () => {
     expect(detected.sessions.hasLegacy).toBe(true);
     expect(detected.sessions.legacyKeys).toEqual(["group:123@g.us", "group:legacy-room"]);
     expect(detected.agentDir.hasLegacy).toBe(true);
-    expect(detected.channelPlans.hasLegacy).toBe(true);
-    expect(detected.channelPlans.plans.map((plan) => plan.targetPath)).toEqual([
-      resolveChannelAllowFromPath("telegram", env, "alpha"),
-      path.join(stateDir, "credentials", "whatsapp", "default", "creds.json"),
-    ]);
+    expect(detected.channelPlans.hasLegacy).toBe(false);
+    expect(detected.channelPlans.plans).toEqual([]);
     expect(detected.preview).toEqual([
       `- Sessions: ${path.join(stateDir, "sessions")} → ${path.join(stateDir, "agents", "worker-1", "sessions")}`,
       `- Sessions: canonicalize legacy keys in ${path.join(stateDir, "agents", "worker-1", "sessions", "sessions.json")}`,
       `- Agent dir: ${path.join(stateDir, "agent")} → ${path.join(stateDir, "agents", "worker-1", "agent")}`,
-      `- Telegram pairing allowFrom: ${resolveChannelAllowFromPath("telegram", env)} → ${resolveChannelAllowFromPath("telegram", env, "alpha")}`,
-      `- WhatsApp auth creds.json: ${path.join(stateDir, "credentials", "creds.json")} → ${path.join(stateDir, "credentials", "whatsapp", "default", "creds.json")}`,
     ]);
   });
 
   it("runs legacy state migrations and canonicalizes the merged session store", async () => {
-    const { root, stateDir, env, cfg } = await createLegacyStateFixture({ includePreKey: true });
+    const { root, stateDir, env, cfg } = await createLegacyStateFixture();
 
     const detected = await detectLegacyStateMigrations({
       cfg,
@@ -139,9 +118,6 @@ describe.skipIf(process.env.CI)("state migrations", () => {
       "Canonicalized 2 legacy session key(s)",
       "Moved trace.jsonl → agents/worker-1/sessions",
       "Moved agent file settings.json → agents/worker-1/agent",
-      `Copied Telegram pairing allowFrom → ${resolveChannelAllowFromPath("telegram", env, "alpha")}`,
-      `Moved WhatsApp auth creds.json → ${path.join(stateDir, "credentials", "whatsapp", "default", "creds.json")}`,
-      `Moved WhatsApp auth pre-key-1.json → ${path.join(stateDir, "credentials", "whatsapp", "default", "pre-key-1.json")}`,
     ]);
 
     const mergedStore = JSON.parse(
@@ -151,7 +127,10 @@ describe.skipIf(process.env.CI)("state migrations", () => {
       ),
     ) as Record<string, { sessionId: string }>;
     expect(mergedStore["agent:worker-1:desk"]?.sessionId).toBe("legacy-direct");
-    expect(mergedStore["agent:worker-1:whatsapp:group:123@g.us"]?.sessionId).toBe("group-session");
+    // Without a bundled whatsapp channel surface (upstream provided the
+    // channel-qualified canonicalization), legacy group keys fall back to the
+    // generic `unknown:` channel bucket.
+    expect(mergedStore["agent:worker-1:unknown:group:123@g.us"]?.sessionId).toBe("group-session");
     expect(mergedStore["agent:worker-1:unknown:group:legacy-room"]?.sessionId).toBe(
       "generic-group-session",
     );
@@ -169,26 +148,5 @@ describe.skipIf(process.env.CI)("state migrations", () => {
     await expect(
       fs.readFile(path.join(stateDir, "agents", "worker-1", "agent", "settings.json"), "utf8"),
     ).resolves.toContain('"ok":true');
-    await expect(
-      fs.readFile(path.join(stateDir, "credentials", "whatsapp", "default", "creds.json"), "utf8"),
-    ).resolves.toContain('"auth":true');
-    await expect(
-      fs.readFile(
-        path.join(stateDir, "credentials", "whatsapp", "default", "pre-key-1.json"),
-        "utf8",
-      ),
-    ).resolves.toContain('"preKey":true');
-    await expect(
-      fs.readFile(path.join(stateDir, "credentials", "oauth.json"), "utf8"),
-    ).resolves.toContain('"oauth":true');
-    await expect(
-      fs.readFile(resolveChannelAllowFromPath("telegram", env, "alpha"), "utf8"),
-    ).resolves.toBe('["123","456"]\n');
-    await expect(
-      fs.stat(resolveChannelAllowFromPath("telegram", env, "default")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(
-      fs.stat(resolveChannelAllowFromPath("telegram", env, "beta")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
   });
 });

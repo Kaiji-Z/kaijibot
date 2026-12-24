@@ -17,21 +17,26 @@ function sortUnique(values: string[]): string[] {
   return Array.from(new Set(values)).toSorted((a, b) => a.localeCompare(b));
 }
 
+const generatedSwiftPath = path.join(
+  process.cwd(),
+  "apps/macos/Sources/KaijiBot/HostEnvSecurityPolicy.generated.swift",
+);
+const sanitizerSwiftPath = path.join(
+  process.cwd(),
+  "apps/macos/Sources/KaijiBot/HostEnvSanitizer.swift",
+);
+// Skip on CI or when the macOS Swift sources are absent (this fork does not carry
+// the apps/macos tree the parity check compares against).
+const hasSwiftSources =
+  !process.env.CI && fs.existsSync(generatedSwiftPath) && fs.existsSync(sanitizerSwiftPath);
+
 describe("host env security policy parity", () => {
   // CI: compares against macOS Swift sources (HostEnvSecurityPolicy.generated.swift) absent on Linux CI runners.
-  it.skipIf(process.env.CI)(
+  it.skipIf(!hasSwiftSources)(
     "keeps generated macOS host env policy in sync with shared JSON policy",
     () => {
       const repoRoot = process.cwd();
       const policyPath = path.join(repoRoot, "src/infra/host-env-security-policy.json");
-      const generatedSwiftPath = path.join(
-        repoRoot,
-        "apps/macos/Sources/KaijiBot/HostEnvSecurityPolicy.generated.swift",
-      );
-      const sanitizerSwiftPath = path.join(
-        repoRoot,
-        "apps/macos/Sources/KaijiBot/HostEnvSanitizer.swift",
-      );
 
       const rawPolicy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
       const policy = loadHostEnvSecurityPolicy(rawPolicy);

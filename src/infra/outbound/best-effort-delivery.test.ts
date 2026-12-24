@@ -4,19 +4,18 @@ import {
   shouldDowngradeDeliveryToSessionOnly,
 } from "./best-effort-delivery.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("best-effort delivery helpers", () => {
+describe("best-effort delivery helpers", () => {
   it("resolves external delivery targets only for deliverable channels with to", () => {
     expect(
       resolveExternalBestEffortDeliveryTarget({
-        channel: "discord",
+        channel: "feishu",
         to: "channel:123",
         accountId: "default",
         threadId: "thread-1",
       }),
     ).toEqual({
       deliver: true,
-      channel: "discord",
+      channel: "feishu",
       to: "channel:123",
       accountId: "default",
       threadId: "thread-1",
@@ -41,7 +40,7 @@ describe.skipIf(process.env.CI)("best-effort delivery helpers", () => {
   it("returns session-only when to is missing", () => {
     expect(
       resolveExternalBestEffortDeliveryTarget({
-        channel: "telegram",
+        channel: "wechat",
       }),
     ).toEqual({
       deliver: false,
@@ -73,7 +72,7 @@ describe.skipIf(process.env.CI)("best-effort delivery helpers", () => {
       shouldDowngradeDeliveryToSessionOnly({
         wantsDelivery: true,
         bestEffortDeliver: true,
-        resolvedChannel: "discord",
+        resolvedChannel: "feishu",
       }),
     ).toBe(false);
   });
