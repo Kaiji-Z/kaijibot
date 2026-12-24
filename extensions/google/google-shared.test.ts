@@ -82,9 +82,11 @@ describe.skipIf(process.env.CI)("google-shared convertTools", () => {
 
     expect(params.patternProperties).toEqual({ "^x-": { type: "string" } });
     expect(params.additionalProperties).toBe(false);
-    expect(mode.const).toBe("fast");
+    // pi-ai rewrites JSON Schema `const` to Gemini-compatible `enum` but keeps
+    // the other unsupported keywords intact.
+    expect(mode.enum).toEqual(["fast"]);
     expect(options.anyOf).toEqual([{ type: "string" }, { type: "number" }]);
-    expect(items.const).toBe("item");
+    expect(items.enum).toEqual(["item"]);
     expect(params.required).toEqual(["mode"]);
   });
 
@@ -309,7 +311,10 @@ describe.skipIf(process.env.CI)("google-shared convertMessages", () => {
     } as unknown as Context;
 
     const contents = convertMessages(model, normalizeContext(context));
-    expectConvertedRoles(contents, ["user", "model", "model"]);
+    // pi-ai appends a synthetic user turn with an error functionResponse when a
+    // toolCall turn has no matching tool result; the call still lands in its
+    // own model turn instead of being merged into the previous model turn.
+    expectConvertedRoles(contents, ["user", "model", "model", "user"]);
     const toolCallPart = contents[2].parts?.find(
       (part) => typeof part === "object" && part !== null && "functionCall" in part,
     );

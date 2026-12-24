@@ -49,6 +49,25 @@ export function resolveMistralCompatPatch(model: { id?: string }): {
   };
 }
 
+export type MistralThinkingProfile = {
+  levels: { id: string }[];
+  defaultLevel: string;
+};
+
+// Mistral's reasoning models expose a binary ladder: off maps to no
+// reasoning_effort ("none") and everything else maps to "high", so the
+// user-facing level list is off/high with reasoning off by default.
+const MISTRAL_REASONING_THINKING_PROFILE: MistralThinkingProfile = {
+  levels: [{ id: "off" }, { id: "high" }],
+  defaultLevel: "off",
+};
+
+export function resolveMistralThinkingProfile(modelId: string): MistralThinkingProfile | undefined {
+  return resolveMistralCompatPatch({ id: modelId }).supportsReasoningEffort
+    ? MISTRAL_REASONING_THINKING_PROFILE
+    : undefined;
+}
+
 function compatMatchesResolved(
   compat: Record<string, unknown> | undefined,
   modelId: string | undefined,

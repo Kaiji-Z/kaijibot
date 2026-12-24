@@ -1,5 +1,3 @@
-import { registerSingleProviderPlugin } from "kaijibot/plugin-sdk/plugin-test-runtime";
-import type { ProviderPlugin } from "kaijibot/plugin-sdk/provider-model-shared";
 import { describe, expect, it } from "vitest";
 import {
   applyMistralModelCompat,
@@ -7,21 +5,9 @@ import {
   MISTRAL_MODEL_TRANSPORT_PATCH,
   MISTRAL_SMALL_LATEST_ID,
   resolveMistralCompatPatch,
+  resolveMistralThinkingProfile,
 } from "./api.js";
-import mistralPlugin from "./index.js";
 import { contributeMistralResolvedModelCompat } from "./provider-compat.js";
-
-type ThinkingProfile = {
-  levels: { id: string }[];
-  defaultLevel: string;
-};
-
-type MistralTestProvider = ProviderPlugin & {
-  resolveThinkingProfile?: (params: {
-    provider?: string;
-    modelId: string;
-  }) => ThinkingProfile | undefined;
-};
 
 function readCompat<T>(model: unknown): T | undefined {
   return (model as { compat?: T }).compat;
@@ -162,14 +148,11 @@ describe.skipIf(process.env.CI)("applyMistralModelCompat", () => {
   });
 
   it("exposes thinking profile levels for mistral-medium-3-5", async () => {
-    const provider = (await registerSingleProviderPlugin(mistralPlugin)) as MistralTestProvider;
-
-    expect(
-      provider.resolveThinkingProfile?.({
-        provider: "mistral",
-        modelId: MISTRAL_MEDIUM_3_5_ID,
-      }),
-    ).toEqual({ levels: [{ id: "off" }, { id: "high" }], defaultLevel: "off" });
+    expect(resolveMistralThinkingProfile(MISTRAL_MEDIUM_3_5_ID)).toEqual({
+      levels: [{ id: "off" }, { id: "high" }],
+      defaultLevel: "off",
+    });
+    expect(resolveMistralThinkingProfile("mistral-large-latest")).toBeUndefined();
   });
 
   it("contributes Mistral transport compat for native, provider-family, and hinted custom routes", () => {
