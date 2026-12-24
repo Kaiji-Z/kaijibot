@@ -5,6 +5,9 @@
   },
   "enabledByDefault": true,
   "providers": ["deepinfra"],
+  "providerAuthEnvVars": {
+    "deepinfra": ["DEEPINFRA_API_KEY"]
+  },
   "providerEndpoints": [
     {
       "endpointClass": "deepinfra-native",
