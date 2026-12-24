@@ -1,11 +1,9 @@
-// @ts-nocheck
 import { extensionForMime } from "kaijibot/plugin-sdk/media-mime";
 import { isProviderApiKeyConfigured } from "kaijibot/plugin-sdk/provider-auth";
 import { resolveApiKeyForProvider } from "kaijibot/plugin-sdk/provider-auth-runtime";
 import {
   assertOkOrThrowHttpError,
   createProviderOperationDeadline,
-  createProviderOperationTimeoutResolver,
   fetchProviderDownloadResponse,
   pollProviderOperationJson,
   postJsonRequest,
@@ -63,6 +61,10 @@ function stripTrailingSlash(value: string): string {
 
 function toDataUrl(buffer: Buffer, mimeType: string): string {
   return `data:${mimeType};base64,${buffer.toString("base64")}`;
+}
+
+function resolveVideoFileExtension(mimeType: string): string {
+  return extensionForMime(mimeType) ?? ".mp4";
 }
 
 function extractTogetherVideoUrl(payload: TogetherVideoResponse): string | undefined {
@@ -128,7 +130,7 @@ async function downloadTogetherVideo(params: {
   return {
     buffer: Buffer.from(arrayBuffer),
     mimeType,
-    fileName: `video-1.${extensionForMime(mimeType)?.slice(1) ?? "mp4"}`,
+    fileName: `video-1.${resolveVideoFileExtension(mimeType).slice(1)}`,
   };
 }
 
@@ -259,7 +261,7 @@ export function buildTogetherVideoGenerationProvider(): VideoGenerationProvider 
         }
         const video = await downloadTogetherVideo({
           url: videoUrl,
-          timeoutMs: createProviderOperationTimeoutResolver({
+          timeoutMs: resolveProviderOperationTimeoutMs({
             deadline,
             defaultTimeoutMs: DEFAULT_TIMEOUT_MS,
           }),
