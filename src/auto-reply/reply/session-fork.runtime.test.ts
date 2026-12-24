@@ -50,6 +50,20 @@ function forkParent() {
   });
 }
 
+/**
+ * The parent file a fork's header points at. The store keeps the parent's real path, and macOS
+ * keeps its temp dir behind a symlink (`/var` → `/private/var`), so it is read back resolved.
+ */
+function pointedAt(manager: SessionManager): string {
+  const parent = manager.getHeader()?.parentSession;
+  if (!parent) {
+    throw new Error("the fork's header names no parent session");
+  }
+  return fs.realpathSync(parent);
+}
+
+const realParentFile = (): string => fs.realpathSync(parentFile);
+
 describe("forkSessionFromParentRuntime", () => {
   it("branches an existing transcript and leaves the parent untouched", () => {
     const parent = SessionManager.open(parentFile);
@@ -67,8 +81,8 @@ describe("forkSessionFromParentRuntime", () => {
       type: "session",
       version: 3,
       id: fork?.sessionId,
-      parentSession: parentFile,
     });
+    expect(pointedAt(branched)).toBe(realParentFile());
     expect(branched.getEntries()).toEqual(parent.getEntries());
     expect(branched.buildSessionContext()).toEqual(parent.buildSessionContext());
     expect(fs.readFileSync(parentFile, "utf8")).toBe(parentBefore);
@@ -99,8 +113,8 @@ describe("forkSessionFromParentRuntime", () => {
       version: 3,
       id: fork?.sessionId,
       cwd: sessionsDir,
-      parentSession: parentFile,
     });
+    expect(pointedAt(empty)).toBe(realParentFile());
     expect(empty.getEntries()).toEqual([]);
   });
 });

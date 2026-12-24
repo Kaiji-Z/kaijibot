@@ -699,6 +699,51 @@ example
     expect(logs?.[0]?.content).toBe("hello there");
   });
 
+  it("shows a stored user turn as its words and leaves a reply's own headings in the log", async () => {
+    const root = await makeSessionCostRoot("logs-per-turn-context");
+    const sessionsDir = path.join(root, "agents", "main", "sessions");
+    await fs.mkdir(sessionsDir, { recursive: true });
+    const sessionFile = path.join(sessionsDir, "sess-per-turn.jsonl");
+    // A user's turn as the transcript stores it for the model (session file 2026-11-28): the
+    // sender envelope, the per-turn context, then the stamped words.
+    const storedTurn = [
+      "Sender (untrusted metadata):",
+      "```json",
+      '{"label":"operator","id":"operator"}',
+      "```",
+      "",
+      "## Current Mode: Hybrid",
+      "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+      "if one naturally emerges from the context.",
+      "Keep insights concise unless the user engages with them.",
+      "",
+      "[Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗",
+    ].join("\n");
+    const reply = "## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。";
+    await fs.writeFile(
+      sessionFile,
+      [
+        JSON.stringify({
+          type: "message",
+          timestamp: "2026-12-24T12:22:00.000Z",
+          message: { role: "user", content: storedTurn },
+        }),
+        JSON.stringify({
+          type: "message",
+          timestamp: "2026-12-24T12:22:20.000Z",
+          message: { role: "assistant", content: reply },
+        }),
+      ].join("\n"),
+      "utf-8",
+    );
+
+    const logs = await loadSessionLogs({ sessionFile });
+    expect(logs?.map((log) => [log.role, log.content])).toEqual([
+      ["user", "你的系统环境适合你工作吗"],
+      ["assistant", reply],
+    ]);
+  });
+
   it("preserves totals and cumulative values when downsampling timeseries", async () => {
     const root = await makeSessionCostRoot("timeseries-downsample");
     const sessionsDir = path.join(root, "agents", "main", "sessions");

@@ -1,0 +1,145 @@
+/**
+ * The context KaijiBot writes in front of the user's words in the turn it stores for the model
+ * (`withContextPrefix` in `auto-reply/reply/get-reply-run.ts`). The cognitive layer's mode
+ * section rides there on every turn, with the corrections it picked for the message; under
+ * `agents.defaults.loop.stableSystemPrompt` the sections that change from turn to turn follow
+ * the mode (the user's profile, interaction guidance, the handshake, skill evolution, the
+ * first-turn onboarding), and a bare reset carries its recalled memory in front of the prompt
+ * it sends instead.
+ *
+ * That text is for the model. A person reading the conversation — the Control UI, the TUI, the
+ * CLI — must see only what the user typed, so the surfaces that show a stored turn take the
+ * context back off with `stripPerTurnContext`.
+ *
+ * The turn is cut at a paragraph that opens with a heading from the list and again at the
+ * first paragraph after it that opens with anything else. The mode section is what tells the
+ * context from the user's words: a turn that carries context always carries the mode, so the
+ * cut needs no guess about where a section with blank lines of its own ends. A heading of the
+ * user's own — their notes, a document they pasted — stands without the mode behind it and
+ * stays. `per-turn-context.test.ts` builds the real sections and holds the list to them.
+ */
+
+const RECALLED_HEADING = "## Recalled Context";
+
+const MODE_HEADINGS = [
+  "## Current Mode: Task Execution",
+  "## Current Mode: Thinking Partner",
+  "## Current Mode: Hybrid",
+  "## Current Mode: Proactive",
+] as const;
+
+const OTHER_HEADINGS = [
+  RECALLED_HEADING,
+  "## Known Corrections",
+  "## User Cognitive Profile",
+  "## Interaction Guidance",
+  "## Continuity Handshake",
+  "## Skill Evolution",
+  "## Soul Preset Selection",
+] as const;
+
+/** Every heading a section of the per-turn context opens with. */
+export const PER_TURN_CONTEXT_HEADINGS: readonly string[] = [...OTHER_HEADINGS, ...MODE_HEADINGS];
+
+function isBlank(line: string | undefined): boolean {
+  return line?.trim() === "";
+}
+
+/** The heading a paragraph opens with at `index`, or null when the line opens none. */
+function headingAt(lines: string[], index: number): string | null {
+  const line = lines[index];
+  if (line === undefined || (index > 0 && !isBlank(lines[index - 1]))) {
+    return null;
+  }
+  const heading = line.trim();
+  return PER_TURN_CONTEXT_HEADINGS.includes(heading) ? heading : null;
+}
+
+function isModeHeading(heading: string): boolean {
+  return (MODE_HEADINGS as readonly string[]).includes(heading);
+}
+
+/** The first blank line after the section that opens at `headingIndex`. */
+function sectionEnd(lines: string[], headingIndex: number): number {
+  let index = headingIndex + 1;
+  while (index < lines.length && !isBlank(lines[index])) {
+    index += 1;
+  }
+  return index;
+}
+
+function skipBlank(lines: string[], from: number): number {
+  let index = from;
+  while (index < lines.length && isBlank(lines[index])) {
+    index += 1;
+  }
+  return index;
+}
+
+/** Where the recalled memory ends: the rule that closes it, or the end of the turn. */
+function recalledEnd(lines: string[], from: number): number {
+  for (let index = from; index < lines.length; index += 1) {
+    if (lines[index]?.trim() === "---") {
+      return index + 1;
+    }
+  }
+  return lines.length;
+}
+
+/**
+ * Removes the per-turn context from `text`, leaving what stood in front of it and the user's
+ * words after it. Returns the same string when no context rides in front.
+ */
+export function stripPerTurnContext(text: string): string {
+  if (!text.startsWith("## ") && !text.includes("\n## ")) {
+    return text;
+  }
+  const lines = text.split("\n");
+
+  let start = -1;
+  for (let index = 0; index < lines.length && start === -1; index += 1) {
+    if (headingAt(lines, index) !== null) {
+      start = index;
+    }
+  }
+  if (start === -1) {
+    return text;
+  }
+
+  let modeIndex = -1;
+  for (let index = start; index < lines.length && modeIndex === -1; index += 1) {
+    const heading = headingAt(lines, index);
+    if (heading !== null && isModeHeading(heading)) {
+      modeIndex = index;
+    }
+  }
+
+  let end: number;
+  if (modeIndex === -1) {
+    // Only the recalled memory travels without the mode (a bare reset sends its own prompt).
+    if (lines[start]?.trim() !== RECALLED_HEADING) {
+      return text;
+    }
+    end = skipBlank(lines, recalledEnd(lines, start + 1));
+  } else {
+    // Everything up to the mode is the model's: the recalled memory, the corrections picked
+    // for this message.
+    end = skipBlank(lines, sectionEnd(lines, modeIndex));
+    for (let heading = headingAt(lines, end); heading !== null; heading = headingAt(lines, end)) {
+      end = skipBlank(lines, sectionEnd(lines, end));
+    }
+  }
+
+  const before = lines.slice(0, start);
+  while (before.length > 0 && isBlank(before[before.length - 1])) {
+    before.pop();
+  }
+  const after = lines.slice(end);
+  if (before.length === 0) {
+    return after.join("\n");
+  }
+  if (after.length === 0) {
+    return before.join("\n");
+  }
+  return [...before, "", ...after].join("\n");
+}

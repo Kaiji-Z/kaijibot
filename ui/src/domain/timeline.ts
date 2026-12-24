@@ -1,3 +1,4 @@
+import { stripPerTurnContext } from "../../../src/shared/per-turn-context.js";
 import { asObject } from "../gateway/frames.ts";
 import type { AgentEventPayload } from "../gateway/frames.ts";
 import type { ChatMessageRow } from "../rpc/chat.ts";
@@ -166,6 +167,36 @@ export function stripGatewayEnvelope(text: string): string {
   return stripped === text ? text : stripped.replace(/^\s+/, "");
 }
 
+/**
+ * What the user typed, read off the gateway's stored row of their turn. Between the envelope
+ * and the stamped words rides the per-turn context — the cognitive layer's mode section on
+ * every turn since the prompt-cache split, with the corrections picked for the message
+ * (seen on a phone as the user's own message, 2026-12-24). It is the model's, not the user's:
+ * it comes off with the envelope, so the row reads as the words the user sent and a retry
+ * re-sends them.
+ */
+export function stripUserTurn(text: string): string {
+  const withoutContext = stripPerTurnContext(text.replace(ENVELOPE_RE, ""));
+  const stripped = withoutContext.replace(TIMESTAMP_RE, "");
+  // Only envelope-carrying texts get trimmed (clean text passes through byte-for-byte).
+  return stripped === text ? text : stripped.replace(/^\s+/, "");
+}
+
+/** A row's words by role: a user's turn carries the per-turn context, a reply never does. */
+export function stripRowText(row: ChatMessageRow): string {
+  const text = textOfContent(row.content);
+  return row.role === "user" ? stripUserTurn(text) : stripGatewayEnvelope(text);
+}
+
+/**
+ * A message preview of a row whose role the page does not know. The transcript envelope marks
+ * a user's stored turn; anything else is read as a reply, its own headings included — a reply
+ * may quote a "## Current Mode" paragraph and is the bot's words all the same.
+ */
+export function stripPreview(text: string): string {
+  return ENVELOPE_MARK_RE.test(text) ? stripUserTurn(text) : stripGatewayEnvelope(text);
+}
+
 export { ENVELOPE_MARK_RE };
 
 function messageKey(row: { messageId?: string; timestamp?: number; role?: string }): string {
@@ -327,9 +358,7 @@ function isRepeatedUserMirror(entries: TimelineEntry[], text: string): boolean {
 
 /** The rows that are conversation (see `isSyntheticTurn`): what both timelines are built of. */
 function conversationRows(rows: ChatMessageRow[]): ChatMessageRow[] {
-  return rows.filter(
-    (row) => !isSyntheticTurn(row.role ?? "", stripGatewayEnvelope(textOfContent(row.content))),
-  );
+  return rows.filter((row) => !isSyntheticTurn(row.role ?? "", stripRowText(row)));
 }
 
 export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
@@ -390,7 +419,7 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     const role = row.role;
     const at = row.timestamp ?? 0;
     const rawText = textOfContent(row.content);
-    const text = stripGatewayEnvelope(rawText);
+    const text = stripRowText(row);
 
     // Assistant rows that belong to a run come after the run's activity block; user rows and
     // orphan rows just take their place in time order.
@@ -581,9 +610,7 @@ export function mergeRoomHistories(sources: RoomSource[]): RoomMessageEntry[] {
       const rawText = textOfContent(row.content);
       // The brief line is the gateway's routing note, not the user's words (§8.5).
       const text =
-        role === "user"
-          ? stripGatewayEnvelope(stripRoomBrief(rawText))
-          : stripGatewayEnvelope(rawText);
+        role === "user" ? stripUserTurn(stripRoomBrief(rawText)) : stripGatewayEnvelope(rawText);
       entries.push({
         kind: "message",
         role,

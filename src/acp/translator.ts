@@ -27,6 +27,7 @@ import type {
   ToolKind,
 } from "@agentclientprotocol/sdk";
 import { PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
+import { stripInboundMetadata } from "../auto-reply/reply/strip-inbound-meta.js";
 import { listThinkingLevels } from "../auto-reply/thinking.js";
 import type { GatewayClient } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
@@ -304,12 +305,17 @@ function extractReplayChunks(message: GatewayTranscriptMessage): ReplayChunk[] {
   if (role !== "user" && role !== "assistant") {
     return [];
   }
+  // A stored user turn keeps the model's copy of the message — the gateway sender block, the
+  // per-turn cognitive context, a stamp — in front of what the user typed. The client shows
+  // the words; an assistant message is the agent's own text and replays as it is.
+  const shownText = (text: string): string => (role === "user" ? stripInboundMetadata(text) : text);
   if (typeof message.content === "string") {
-    return message.content.length > 0
+    const text = shownText(message.content);
+    return text.length > 0
       ? [
           {
             sessionUpdate: role === "user" ? "user_message_chunk" : "agent_message_chunk",
-            text: message.content,
+            text,
           },
         ]
       : [];
@@ -324,11 +330,14 @@ function extractReplayChunks(message: GatewayTranscriptMessage): ReplayChunk[] {
       continue;
     }
     const typedBlock = block as GatewayChatContentBlock;
-    if (typedBlock.type === "text" && typeof typedBlock.text === "string" && typedBlock.text) {
-      replayChunks.push({
-        sessionUpdate: role === "user" ? "user_message_chunk" : "agent_message_chunk",
-        text: typedBlock.text,
-      });
+    if (typedBlock.type === "text" && typeof typedBlock.text === "string") {
+      const text = shownText(typedBlock.text);
+      if (text) {
+        replayChunks.push({
+          sessionUpdate: role === "user" ? "user_message_chunk" : "agent_message_chunk",
+          text,
+        });
+      }
       continue;
     }
     if (

@@ -6,7 +6,7 @@ import { extractAssistantVisibleText } from "../shared/chat-message-content.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 import { stripInlineDirectiveTagsForDisplay } from "../utils/directive-tags.js";
 import { extractToolCallNames, hasToolCall } from "../utils/transcript-tools.js";
-import { stripEnvelope } from "./chat-sanitize.js";
+import { stripEnvelopeFromMessage } from "./chat-sanitize.js";
 import {
   resolveSessionTranscriptCandidates,
   archiveFileOnDisk,
@@ -362,6 +362,17 @@ function extractTextFromContent(content: TranscriptMessage["content"]): string |
   return null;
 }
 
+/**
+ * What a person reads of a stored message. The transcript keeps the model's copy of a turn: in
+ * front of a user's words stand the sender envelope, the per-turn context and the stamp (session
+ * file 2026-11-28), and none of it is something the user said. A reply is the bot's own text —
+ * a heading of that context it quotes stays.
+ */
+function shownTextOf(role: string | undefined, text: string): string {
+  const shown = stripEnvelopeFromMessage({ role, content: text }) as { content?: unknown };
+  return typeof shown.content === "string" ? shown.content : text;
+}
+
 function readTranscriptHeadChunk(fd: number, maxBytes = 8192): string | null {
   const buf = Buffer.alloc(maxBytes);
   const bytesRead = fs.readSync(fd, buf, 0, buf.length, 0);
@@ -391,7 +402,7 @@ function extractFirstUserMessageFromTranscriptChunk(
       }
       const text = extractTextFromContent(msg.content);
       if (text) {
-        return text;
+        return shownTextOf(msg.role, text);
       }
     } catch {
       // skip malformed lines
@@ -472,7 +483,7 @@ function readLastMessagePreviewFromOpenTranscript(params: {
       }
       const text = extractTextFromContent(msg.content);
       if (text) {
-        return text;
+        return shownTextOf(msg.role, text);
       }
     } catch {
       // skip malformed
@@ -800,12 +811,10 @@ function buildPreviewItems(
     if (!text) {
       continue;
     }
-    let trimmed = text.trim();
+    // A user's stored turn shows its words; the envelope and the per-turn context come off.
+    let trimmed = shownTextOf(role, text).trim();
     if (!trimmed) {
       continue;
-    }
-    if (role === "user") {
-      trimmed = stripEnvelope(trimmed);
     }
     trimmed = truncatePreviewText(trimmed, maxChars);
     items.push({ role, text: trimmed });

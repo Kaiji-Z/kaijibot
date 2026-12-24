@@ -90,4 +90,24 @@ describe("stripEnvelopeFromMessage", () => {
     const result = stripEnvelopeFromMessage(input) as { content?: string };
     expect(result.content).toBe("hello");
   });
+
+  test("takes the per-turn cognitive context off a user turn", () => {
+    // A Control UI turn as the transcript stores it for the model (session file, 2026-11-28).
+    const input = {
+      role: "user",
+      content:
+        'Sender (untrusted metadata):\n```json\n{"label":"operator"}\n```\n\n## Current Mode: Hybrid\nExecute the task first, then offer a brief relevant insight (1-2 sentences)\nif one naturally emerges from the context.\nKeep insights concise unless the user engages with them.\n\n[Sat 2026-11-28 12:22 GMT+8] 帮我看看这个报错',
+    };
+    const result = stripEnvelopeFromMessage(input) as { content?: string };
+    expect(result.content).toBe("帮我看看这个报错");
+  });
+
+  test("leaves the headings of an assistant reply alone", () => {
+    const input = {
+      role: "assistant",
+      content: "## Current Mode: Hybrid\n这一段是我回复的开头。\n\n后面还有。",
+    };
+    const result = stripEnvelopeFromMessage(input) as { content?: string };
+    expect(result.content).toBe(input.content);
+  });
 });

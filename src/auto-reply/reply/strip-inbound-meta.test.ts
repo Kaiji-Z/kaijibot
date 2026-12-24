@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { extractInboundSenderLabel, stripInboundMetadata } from "./strip-inbound-meta.js";
+import {
+  extractInboundSenderLabel,
+  stripInboundMetadata,
+  stripLeadingInboundMetadata,
+} from "./strip-inbound-meta.js";
 
 const CONV_BLOCK = `Conversation info (untrusted metadata):
 \`\`\`json
@@ -163,6 +167,44 @@ Hello`;
 
 [Thu 2026-03-12 07:00 UTC] what time is it?`;
     expect(stripInboundMetadata(input)).toBe("what time is it?");
+  });
+});
+
+describe("per-turn cognitive context", () => {
+  const MODE_SECTION = [
+    "## Current Mode: Hybrid",
+    "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+    "if one naturally emerges from the context.",
+    "Keep insights concise unless the user engages with them.",
+  ].join("\n");
+
+  // A Control UI turn as the transcript stores it for the model (session file, 2026-11-28):
+  // the sender envelope, the mode section of that turn, then the stamped words the user typed.
+  // The UI showed all three as what the user said.
+  const STAMPED = "[Sat 2026-11-28 12:22 GMT+8] 帮我看看这个报错";
+  const STORED_TURN = [SENDER_BLOCK, MODE_SECTION, STAMPED].join("\n\n");
+
+  it("strips the turn down to the user's words", () => {
+    expect(stripInboundMetadata(STORED_TURN)).toBe("帮我看看这个报错");
+  });
+
+  it("strips the context and the stamp when the turn carries no envelope", () => {
+    expect(stripInboundMetadata([MODE_SECTION, STAMPED].join("\n\n"))).toBe("帮我看看这个报错");
+  });
+
+  it("keeps the context on a row that is asked to keep it", () => {
+    expect(stripInboundMetadata(STORED_TURN, { perTurnContext: false })).toBe(
+      [MODE_SECTION, STAMPED].join("\n\n"),
+    );
+  });
+
+  it("keeps the user's own headings", () => {
+    const text = "## 我的笔记\n今天做了什么";
+    expect(stripInboundMetadata(text)).toBe(text);
+  });
+
+  it("takes the context off a leading-blocks strip too", () => {
+    expect(stripLeadingInboundMetadata(STORED_TURN)).toBe(STAMPED);
   });
 });
 

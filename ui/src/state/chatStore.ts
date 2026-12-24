@@ -2,7 +2,7 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import {
   mergeMessageRow,
   normalizeForCompare,
-  stripGatewayEnvelope,
+  stripUserTurn,
   textOfContent,
   type TimelineEntry,
 } from "../domain/timeline.ts";
@@ -258,7 +258,7 @@ export function applySessionMessage(state: ChatState, payload: SessionMessagePay
     // send — by arrival, not by clock (a phone's clock is not the gateway's, and the same words
     // may have been sent a minute ago). The optimistic bubble steps aside for it instead of
     // showing the message twice.
-    const text = stripGatewayEnvelope(textOfContent(message.content));
+    const text = stripUserTurn(textOfContent(message.content));
     if (normalizeForCompare(text) === normalizeForCompare(pendingTurn.text)) {
       pendingTurn = { ...pendingTurn, echoed: true };
     }

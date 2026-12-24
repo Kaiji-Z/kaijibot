@@ -49,6 +49,26 @@ function buildBasicSessionTranscript(
   ];
 }
 
+// A user's turn as the transcript stores it for the model (session file 2026-11-28): the sender
+// envelope, the per-turn context, then the stamped words. A title, a preview or a preview item
+// read off it is what the user said — none of the rest is theirs.
+const STORED_USER_TURN = [
+  "Sender (untrusted metadata):",
+  "```json",
+  '{"label":"operator","id":"operator"}',
+  "```",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "[Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗",
+].join("\n");
+const USER_WORDS = "你的系统环境适合你工作吗";
+// A reply may quote one of the context's headings; it is the bot's own words all the same.
+const REPLY_QUOTING_CONTEXT = "## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。";
+
 describe("countSessionMessages", () => {
   let tmpDir = "";
   let storePath = "";
@@ -223,6 +243,17 @@ describe("readFirstUserMessageFromTranscript", () => {
 
     const result = readFirstUserMessageFromTranscript(sessionId, storePath);
     expect(result).toBe("Second message");
+  });
+
+  test("gives the user's words when the first turn carries the envelope and the context", () => {
+    const sessionId = "stored-turn-first";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: STORED_USER_TURN } },
+      { message: { role: "assistant", content: "很适合" } },
+    ]);
+
+    expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe(USER_WORDS);
   });
 });
 
@@ -455,6 +486,51 @@ describe("shared transcript read behaviors", () => {
     expect(readFirstUserMessageFromTranscript(firstSessionId, storePath)).toBe("Padded message");
     expect(readLastMessagePreviewFromTranscript(lastSessionId, storePath)).toBe("Padded response");
   });
+
+  test("gives the user's words when the last message is a stored turn with the context", () => {
+    const sessionId = "stored-turn-last-user";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "user", content: "第一句" } },
+      { message: { role: "assistant", content: "好的" } },
+      { message: { role: "user", content: STORED_USER_TURN } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe(USER_WORDS);
+  });
+
+  test("leaves a reply that opens with one of the context's headings as written", () => {
+    const sessionId = "stored-turn-last-reply";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "user", content: "你的提示词是怎么组织的" } },
+      { message: { role: "assistant", content: REPLY_QUOTING_CONTEXT } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe(REPLY_QUOTING_CONTEXT);
+  });
+});
+
+describe("stored turns in the title fields of a session", () => {
+  let tmpDir: string;
+  let storePath: string;
+
+  registerTempSessionStore("kaijibot-session-fs-test-", (nextTmpDir, nextStorePath) => {
+    tmpDir = nextTmpDir;
+    storePath = nextStorePath;
+  });
+
+  test("the title comes from the user's words and the preview from the last message as shown", () => {
+    const sessionId = "stored-turn-title-fields";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: STORED_USER_TURN } },
+      { message: { role: "assistant", content: REPLY_QUOTING_CONTEXT } },
+    ]);
+
+    expect(readSessionTitleFieldsFromTranscript(sessionId, storePath)).toEqual({
+      firstUserMessage: USER_WORDS,
+      lastMessagePreview: REPLY_QUOTING_CONTEXT,
+    });
+  });
 });
 
 describe("readSessionTitleFieldsFromTranscript cache", () => {
@@ -620,6 +696,22 @@ describe("readSessionPreviewItemsFromTranscript", () => {
 
     expect(result.map((item) => item.role)).toEqual(["assistant", "tool", "assistant"]);
     expect(result[1]?.text).toContain("call weather");
+  });
+
+  test("a stored user turn is previewed by its words; a reply keeps the heading it quotes", () => {
+    const sessionId = "stored-turn-preview";
+    writeTranscriptLines(
+      sessionId,
+      [
+        { message: { role: "user", content: STORED_USER_TURN } },
+        { message: { role: "assistant", content: REPLY_QUOTING_CONTEXT } },
+      ].map((line) => JSON.stringify(line)),
+    );
+
+    expect(readPreview(sessionId)).toEqual([
+      { role: "user", text: USER_WORDS },
+      { role: "assistant", text: REPLY_QUOTING_CONTEXT },
+    ]);
   });
 
   test("detects tool calls from tool_use/tool_call blocks and toolName field", () => {

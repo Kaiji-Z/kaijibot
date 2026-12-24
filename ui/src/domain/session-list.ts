@@ -1,5 +1,5 @@
 import { plainMarks } from "./lead-line.ts";
-import { ENVELOPE_MARK_RE, stripGatewayEnvelope } from "./timeline.ts";
+import { ENVELOPE_MARK_RE, stripPreview } from "./timeline.ts";
 import type { SessionRow } from "./types.ts";
 
 // The sessions a bot's page lists in its info rail (operator 2026-12-22: a bot is the center of
@@ -32,9 +32,10 @@ function dashboardPrefix(botId: string): string {
  *  message as written (markdown and all: "**结论：9.9 更大。**" was a bot's line seen live),
  *  so the marks a title cannot carry come off. The gateway writes the preview of a message it
  *  wrapped for the agent with that wrapper in front (a board card read 「Sender (untrusted
- *  metadata):」, live 2026-12-22): the words alone are the title. */
+ *  metadata):」, live 2026-12-22): the words alone are the title. The per-turn context a user's
+ *  stored turn carries behind that wrapper comes off with it. */
 function previewTitle(preview: string | undefined): string | undefined {
-  const first = stripGatewayEnvelope(preview ?? "")
+  const first = stripPreview(preview ?? "")
     .split("\n")
     .find((part) => part.trim() !== "");
   // A preview the wrapper fills whole (the message beyond it was cut off) names nothing.

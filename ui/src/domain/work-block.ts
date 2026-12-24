@@ -6,7 +6,8 @@ import {
   ENVELOPE_MARK_RE,
   isSyntheticTurn,
   normalizeForCompare,
-  stripGatewayEnvelope,
+  stripRowText,
+  stripUserTurn,
   textOfContent,
   type BuildTimelineInput,
   type TimelineEntry,
@@ -163,7 +164,7 @@ function workRows(rows: ChatMessageRow[]): ChatMessageRow[] {
     if (role === "toolResult") {
       return true;
     }
-    if (isSyntheticTurn(role, stripGatewayEnvelope(textOfContent(row.content)))) {
+    if (isSyntheticTurn(role, stripRowText(row))) {
       return false;
     }
     if (role !== "assistant") {
@@ -203,7 +204,7 @@ export function turnsOf(rows: ChatMessageRow[]): Turn[] {
   for (const row of workRows(rows)) {
     if (row.role === "user") {
       const raw = textOfContent(row.content);
-      const text = stripGatewayEnvelope(raw);
+      const text = stripUserTurn(raw);
       if (ENVELOPE_MARK_RE.test(raw) && lastUserText === text) {
         continue;
       }
@@ -235,7 +236,7 @@ export function retryTextOf(rows: ChatMessageRow[]): string | null {
   for (let index = kept.length - 1; index >= 0; index -= 1) {
     const row = kept[index];
     if (row.role === "user") {
-      return stripGatewayEnvelope(textOfContent(row.content)).trim() || null;
+      return stripUserTurn(textOfContent(row.content)).trim() || null;
     }
     if (row.role === "toolResult") {
       continue;
@@ -818,7 +819,7 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
         const user = turns[index]?.user;
         if (
           user &&
-          normalizeForCompare(stripGatewayEnvelope(textOfContent(user.content))) ===
+          normalizeForCompare(stripUserTurn(textOfContent(user.content))) ===
             normalizeForCompare(pending.text)
         ) {
           echoedTurn = index;

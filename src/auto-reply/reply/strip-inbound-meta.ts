@@ -10,9 +10,15 @@
  *
  * Also strips the timestamp prefix injected by `injectTimestamp` so UI surfaces
  * do not show AI-facing envelope metadata as user text.
+ *
+ * Also strips the per-turn context that rides between the envelope and the
+ * user's words (`src/shared/per-turn-context.ts`) — the cognitive layer's mode
+ * section and the corrections it picked for the message. The stamp the gateway
+ * put in front of the words follows it, so it is taken off with them.
  */
 
 import { z } from "zod";
+import { stripPerTurnContext } from "../../shared/per-turn-context.js";
 import { safeParseJsonWithSchema } from "../../utils/zod-parse.js";
 
 const LEADING_TIMESTAMP_PREFIX_RE = /^\[[A-Za-z]{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2}[^\]]*\] */;
@@ -109,6 +115,20 @@ function stripTrailingUntrustedContextSuffix(lines: string[]): string[] {
   return lines;
 }
 
+export interface StripInboundMetadataOptions {
+  /**
+   * Also take off the per-turn context that rides in front of the user's words (the default).
+   * Off for a row that cannot carry it: an assistant reply that opens with one of its headings
+   * is the bot's own text.
+   */
+  perTurnContext?: boolean;
+}
+
+/** The per-turn context, then the stamp the gateway put in front of the user's words. */
+function withoutPerTurnContext(text: string): string {
+  return stripPerTurnContext(text).replace(LEADING_TIMESTAMP_PREFIX_RE, "");
+}
+
 /**
  * Remove all injected inbound metadata prefix blocks from `text`.
  *
@@ -124,14 +144,15 @@ function stripTrailingUntrustedContextSuffix(lines: string[]): string[] {
  * Returns the original string reference unchanged when no metadata is present
  * (fast path — zero allocation).
  */
-export function stripInboundMetadata(text: string): string {
+export function stripInboundMetadata(text: string, options?: StripInboundMetadataOptions): string {
   if (!text) {
     return text;
   }
 
+  const keepsPerTurnContext = options?.perTurnContext === false;
   const withoutTimestamp = text.replace(LEADING_TIMESTAMP_PREFIX_RE, "");
   if (!SENTINEL_FAST_RE.test(withoutTimestamp)) {
-    return withoutTimestamp;
+    return keepsPerTurnContext ? withoutTimestamp : withoutPerTurnContext(withoutTimestamp);
   }
 
   const lines = withoutTimestamp.split("\n");
@@ -183,16 +204,20 @@ export function stripInboundMetadata(text: string): string {
     result.push(line);
   }
 
-  return result
-    .join("\n")
-    .replace(/^\n+/, "")
-    .replace(/\n+$/, "")
-    .replace(LEADING_TIMESTAMP_PREFIX_RE, "");
+  const stripped = result.join("\n").replace(/^\n+/, "").replace(/\n+$/, "");
+  return keepsPerTurnContext ? stripped : withoutPerTurnContext(stripped);
 }
 
-export function stripLeadingInboundMetadata(text: string): string {
-  if (!text || !SENTINEL_FAST_RE.test(text)) {
+export function stripLeadingInboundMetadata(
+  text: string,
+  options?: StripInboundMetadataOptions,
+): string {
+  if (!text) {
     return text;
+  }
+  const keepsPerTurnContext = options?.perTurnContext === false;
+  if (!SENTINEL_FAST_RE.test(text)) {
+    return keepsPerTurnContext ? text : stripPerTurnContext(text);
   }
 
   const lines = text.split("\n");
@@ -235,7 +260,8 @@ export function stripLeadingInboundMetadata(text: string): string {
   }
 
   const strippedRemainder = stripTrailingUntrustedContextSuffix(lines.slice(index));
-  return strippedRemainder.join("\n");
+  const joined = strippedRemainder.join("\n");
+  return keepsPerTurnContext ? joined : stripPerTurnContext(joined);
 }
 
 export function extractInboundSenderLabel(text: string): string | null {

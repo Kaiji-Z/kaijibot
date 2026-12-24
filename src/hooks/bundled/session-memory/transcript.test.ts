@@ -94,6 +94,42 @@ function buildJsonl(...lines: string[]): string {
   return lines.join("\n");
 }
 
+// A user's turn as the transcript stores it for the model (session file 2026-11-28): the sender
+// envelope, the per-turn context, then the stamped words.
+const MODE_SECTION = [
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+].join("\n");
+const STORED_TURN = [
+  "Sender (untrusted metadata):",
+  "```json",
+  '{"label":"operator","id":"operator"}',
+  "```",
+  "",
+  MODE_SECTION,
+  "",
+  "[Thu 2026-12-24 20:22 GMT+8] 配置文件在哪",
+].join("\n");
+// A Feishu turn: two metadata blocks, the message id line, then the sender and the words.
+const FEISHU_TURN = [
+  "Conversation info (untrusted metadata):",
+  "```json",
+  '{"message_id":"om_1","sender":"张三"}',
+  "```",
+  "",
+  "Sender (untrusted metadata):",
+  "```json",
+  '{"label":"张三 (ou_abc)","id":"ou_abc","name":"张三"}',
+  "```",
+  "",
+  "[message_id: om_1]",
+  "张三: 帮我查一下天气",
+].join("\n");
+// A reply may quote one of the context's headings; it is the bot's own words all the same.
+const REPLY_QUOTING_CONTEXT = "## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。";
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -386,6 +422,95 @@ describe("preprocessSessionTranscript", () => {
     );
     const result = preprocessSessionTranscript(jsonl);
     expect(result).toContain("[tool: web_search]");
+  });
+});
+
+describe("what a stored turn hands the models that read the transcript", () => {
+  it("gives the user's words, not the envelope and the per-turn context", () => {
+    const jsonl = buildJsonl(userMsg(STORED_TURN), assistantMsg("在 ~/.kaijibot/kaijibot.json"));
+
+    expect(preprocessSessionTranscript(jsonl)).toBe(
+      "user: 配置文件在哪\nassistant: 在 ~/.kaijibot/kaijibot.json",
+    );
+  });
+
+  it("takes the corrections picked for the message with the context", () => {
+    const corrections = [
+      "## Known Corrections",
+      "以下是你过去犯过的错误和正确的做法，请避免重复：",
+      "",
+      "1. [用户问配置文件在哪] 答成了 ~/.openclaw/openclaw.json → 配置在 ~/.kaijibot/kaijibot.json",
+    ].join("\n");
+    const jsonl = buildJsonl(
+      userMsg(
+        [corrections, MODE_SECTION, "[Thu 2026-12-24 20:22 GMT+8] 配置文件在哪"].join("\n\n"),
+      ),
+    );
+
+    expect(preprocessSessionTranscript(jsonl)).toBe("user: 配置文件在哪");
+  });
+
+  it("leaves the reset prompt of a /new turn without the mode section in front of it", () => {
+    const reset =
+      "A new session was started via /new or /reset. Run your Session Startup sequence.";
+    const jsonl = buildJsonl(userMsg([MODE_SECTION, reset].join("\n\n")));
+
+    expect(preprocessSessionTranscript(jsonl)).toBe(`user: ${reset}`);
+  });
+
+  it("keeps a Feishu turn as it was: the sender stays, the envelope goes", () => {
+    expect(preprocessSessionTranscript(buildJsonl(userMsg(FEISHU_TURN)))).toBe(
+      "user: 张三: 帮我查一下天气",
+    );
+  });
+
+  it("takes the sender block and the stamp off a turn that carries no Conversation info block", () => {
+    const stored = [
+      "Sender (untrusted metadata):",
+      "```json",
+      '{"label":"张三","id":"ou_abc"}',
+      "```",
+      "",
+      "[Thu 2026-12-24 20:22 GMT+8] 帮我查一下天气",
+    ].join("\n");
+
+    expect(preprocessSessionTranscript(buildJsonl(userMsg(stored)))).toBe("user: 帮我查一下天气");
+  });
+
+  it("reads a slash command the user typed through the envelope as the command it is", () => {
+    expect(
+      preprocessSessionTranscript(
+        buildJsonl(
+          userMsg(`${MODE_SECTION}\n\n[Thu 2026-12-24 20:22 GMT+8] /new`),
+          userMsg("你好"),
+        ),
+      ),
+    ).toBe("user: 你好");
+  });
+
+  it("leaves a reply's own headings as written", () => {
+    const jsonl = buildJsonl(userMsg(STORED_TURN), assistantMsg(REPLY_QUOTING_CONTEXT));
+
+    expect(preprocessSessionTranscript(jsonl)).toBe(
+      `user: 配置文件在哪\nassistant: ${REPLY_QUOTING_CONTEXT}`,
+    );
+  });
+
+  it("is what the dialogue archive and the consolidation read off the file", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-stored-turn-"));
+    try {
+      const filePath = path.join(dir, "session.jsonl");
+      await fs.writeFile(
+        filePath,
+        buildJsonl(userMsg(STORED_TURN), assistantMsg("在 ~/.kaijibot/kaijibot.json")),
+      );
+
+      expect(await getCleanDialogueContent(filePath)).toBe(
+        "user: 配置文件在哪\nassistant: 在 ~/.kaijibot/kaijibot.json",
+      );
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

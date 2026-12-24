@@ -47,6 +47,28 @@ const finalRow: ChatMessageRow = {
 };
 const recorded = [userRow, callRow, resultRow, finalRow];
 
+// A user's turn as the transcript stores it for the model (session file 2026-11-28): the
+// envelope, the per-turn context — the cognitive layer's mode section, on every turn since the
+// prompt-cache split — then the stamped words.
+const storedTurn: ChatMessageRow = {
+  role: "user",
+  content: [
+    "Sender (untrusted metadata):",
+    "```json",
+    '{"label":"operator","id":"operator"}',
+    "```",
+    "",
+    "## Current Mode: Hybrid",
+    "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+    "if one naturally emerges from the context.",
+    "Keep insights concise unless the user engages with them.",
+    "",
+    "[Sat 2026-11-28 12:22 GMT+8] 请读取工作区根目录下的 AGENTS.md",
+  ].join("\n"),
+  timestamp: 12_000,
+  messageId: "u2",
+};
+
 const running = (over: Partial<RunView> = {}): RunView => ({
   runId: "r1",
   sessionKey: "agent:main:main",
@@ -182,6 +204,19 @@ describe("turnsOf", () => {
     expect(turns).toHaveLength(1);
     expect(turns[0]?.user).toBe(userRow);
     expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", "t1", "a2"]);
+  });
+
+  it("a stored turn with the per-turn context in it is the same message, not a second turn", () => {
+    // It used to read as another bubble: 「Current Mode: Hybrid …」 and then the user's words.
+    const turns = turnsOf([userRow, callRow, storedTurn, resultRow, finalRow]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.user).toBe(userRow);
+    expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", "t1", "a2"]);
+  });
+
+  it("a retry re-sends the words out of such a turn, not the context", () => {
+    const refused: ChatMessageRow = { ...finalRow, content: [], stopReason: "error" };
+    expect(retryTextOf([storedTurn, refused])).toBe("请读取工作区根目录下的 AGENTS.md");
   });
 
   it("rows above the first user row are a turn of their own", () => {

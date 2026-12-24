@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { stripInboundMetadata } from "../../../auto-reply/reply/strip-inbound-meta.js";
 import { writeTextAtomic } from "../../../infra/json-files.js";
 import { hasInterSessionUserProvenance } from "../../../sessions/input-provenance.js";
+import { stripEnvelope } from "../../../shared/chat-envelope.js";
 
 function extractTextMessageContent(content: unknown): string | undefined {
   if (typeof content === "string") {
@@ -37,6 +39,19 @@ export function stripMessageMetadata(text: string): string {
   }
 
   return cleaned.replace(SENDER_ID_PREFIX_RE, "");
+}
+
+/**
+ * The user's words out of a stored turn, for what reads the transcript afterwards: the session
+ * summary and the correction extraction, memory consolidation, the transcript tool, and the
+ * dialogue archive. The transcript keeps the model's copy of a message — Feishu puts two
+ * metadata blocks and a message id line in front of it, the gateway a sender block, and since
+ * the prompt-cache split every turn carries the per-turn context and a stamp there too (session
+ * file 2026-11-28) — and none of that is something the user said. A sender named in what is
+ * left ("张三: …") stays: a group transcript keeps who said what.
+ */
+function storedUserWords(text: string): string {
+  return stripEnvelope(stripInboundMetadata(stripMessageMetadata(text)));
 }
 
 /**
@@ -85,7 +100,7 @@ export function preprocessSessionTranscript(
       continue;
     }
 
-    const text = role === "user" ? stripMessageMetadata(rawText) : rawText;
+    const text = role === "user" ? storedUserWords(rawText) : rawText;
     if (!text || text.startsWith("/")) {
       continue;
     }

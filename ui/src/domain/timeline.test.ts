@@ -9,6 +9,10 @@ import {
   isInternalContextText,
   isSyntheticTurn,
   mergeMessageRow,
+  stripGatewayEnvelope,
+  stripPreview,
+  stripRowText,
+  stripUserTurn,
   textOfContent,
   viewWhileStreaming,
 } from "./timeline.ts";
@@ -32,6 +36,22 @@ const run = (runId: string, startedAt: number): RunView => ({
   steps: [],
   children: [],
 });
+
+// A user's turn as the transcript stores it for the model (session file 2026-11-28): the
+// envelope, the per-turn context, then the stamped words.
+const STORED_TURN = [
+  "Sender (untrusted metadata):",
+  "```json",
+  '{"label":"operator","id":"operator"}',
+  "```",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "[Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗",
+].join("\n");
 
 describe("mergeMessageRow", () => {
   it("merges by messageId and replaces in place; rows without an id merge by role+time", () => {
@@ -270,6 +290,35 @@ describe("buildTimeline", () => {
     ]);
   });
 
+  it("the stored turn of a user message reads as the words once, per-turn context or not", () => {
+    // A user's turn as the transcript stores it for the model (session file 2026-11-28; a phone
+    // showed it 2026-12-24): the envelope, the per-turn context, then the stamped words. The
+    // context used to render as a second user bubble reading 「Current Mode: Hybrid …」.
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 1, messageId: "u1", content: "你的系统环境适合你工作吗" }),
+        assistant("很适合", 300, "a1"),
+        row({ timestamp: 400, messageId: "u2", content: STORED_TURN }),
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? e.text : ""))).toEqual([
+      "你的系统环境适合你工作吗",
+      "很适合",
+    ]);
+  });
+
+  it("a reply that opens with one of the context's headings keeps it", () => {
+    const reply = "## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。";
+    const entries = buildTimeline({
+      rows: [row({ timestamp: 1, messageId: "u1", content: "你好" }), assistant(reply, 300, "a1")],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? e.text : ""))).toEqual(["你好", reply]);
+  });
+
   it("a run without rows still lands as a block; the injected failure marks the row", () => {
     const entries = buildTimeline({
       rows: [],
@@ -360,6 +409,39 @@ describe("collapseAssistantRows", () => {
       finals: {},
     });
     expect(entries.filter((entry) => entry.kind === "message")).toHaveLength(1);
+  });
+});
+
+describe("the words of a stored turn", () => {
+  const WORDS = "你的系统环境适合你工作吗";
+  const quoted = "关于我的提示词：\n\n## Current Mode: Hybrid\n先执行任务……\n\n还有别的。";
+
+  it("a user's turn is its words: the envelope, the per-turn context and the stamp are off", () => {
+    expect(stripUserTurn(STORED_TURN)).toBe(WORDS);
+    expect(stripUserTurn(STORED_TURN.slice(STORED_TURN.indexOf("## ")))).toBe(WORDS);
+    expect(stripRowText(row({ content: STORED_TURN }))).toBe(WORDS);
+  });
+
+  it("the envelope alone still comes off as before", () => {
+    expect(stripUserTurn(STORED_TURN.replace(/## Current Mode[^]*?\n\n(?=\[Thu)/, ""))).toBe(WORDS);
+    expect(stripGatewayEnvelope(STORED_TURN)).toMatch(/^## Current Mode: Hybrid/);
+  });
+
+  it("clean words pass through as written", () => {
+    const text = "  ## 我的笔记\n今天做了什么  ";
+    expect(stripUserTurn(text)).toBe(text);
+    expect(stripPreview(text)).toBe(text);
+  });
+
+  it("a reply keeps a heading of the context it quotes, on the list and in a preview", () => {
+    const reply = `## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。`;
+    expect(stripRowText(row({ role: "assistant", content: reply }))).toBe(reply);
+    expect(stripRowText(row({ role: "assistant", content: quoted }))).toBe(quoted);
+    expect(stripPreview(quoted)).toBe(quoted);
+  });
+
+  it("a preview reads a wrapped user's turn by its words", () => {
+    expect(stripPreview(STORED_TURN)).toBe(WORDS);
   });
 });
 

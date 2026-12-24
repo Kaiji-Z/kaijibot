@@ -8,7 +8,7 @@ import { deriveBotStatus, formatDuration, sortBots } from "../../domain/bot-stat
 import { plainMarks, spokenLines } from "../../domain/lead-line.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
-import { stripGatewayEnvelope } from "../../domain/timeline.ts";
+import { stripPreview } from "../../domain/timeline.ts";
 import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat } from "../../rpc/chat.ts";
@@ -85,7 +85,7 @@ export function previewLine(text: string): string {
   // metadata): ```json …」). The words alone are the preview, and no fence or blank line takes
   // one of its two lines (a card used to read 「```」 where the reply's first sentence was).
   // The words as said, not as marked (2026-12-22: 「**结论：9.9 更大。**」 on a bot's row).
-  const plain = spokenLines(stripGatewayEnvelope(text)).map(plainMarks).join("\n");
+  const plain = spokenLines(stripPreview(text)).map(plainMarks).join("\n");
   return plain.length > PREVIEW_MAX_CHARS ? `${plain.slice(0, PREVIEW_MAX_CHARS)}…` : plain;
 }
 

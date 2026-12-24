@@ -1006,7 +1006,8 @@ export async function loadSessionLogs(params: {
       if (!content) {
         continue;
       }
-      content = stripInboundMetadata(content);
+      // Only a user's turn carries the per-turn context; a reply may quote one of its headings.
+      content = stripInboundMetadata(content, { perTurnContext: role === "user" });
       if (role === "user") {
         content = stripMessageIdHints(stripEnvelope(content)).trim();
       }
