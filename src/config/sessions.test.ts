@@ -143,25 +143,25 @@ describe.skipIf(process.env.CI)("sessions", () => {
     });
   }
 
-  it("builds discord display name with guild+channel slugs", () => {
+  it("builds group display name with space+channel slugs", () => {
     expect(
       buildGroupDisplayName({
-        provider: "discord",
+        provider: "feishu",
         groupChannel: "#general",
         space: "friends-of-kaijibot",
         id: "123",
-        key: "discord:group:123",
+        key: "feishu:group:123",
       }),
-    ).toBe("discord:friends-of-kaijibot#general");
+    ).toBe("feishu:friends-of-kaijibot#general");
   });
 
   const resolveSessionKeyCases = [
     {
       name: "keeps explicit provider when provided in group key",
       scope: "per-sender" as const,
-      ctx: { From: "discord:group:12345", ChatType: "group" },
+      ctx: { From: "feishu:group:12345", ChatType: "group" },
       mainKey: "main",
-      expected: "agent:main:discord:group:12345",
+      expected: "agent:main:feishu:group:12345",
     },
     {
       name: "collapses direct chats to main by default",

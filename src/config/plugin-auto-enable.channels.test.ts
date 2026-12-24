@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { applyPluginAutoEnable } from "./plugin-auto-enable.js";
 import {
   makeApnChannelConfig,
-  makeBluebubblesAndImessageChannels,
   makeIsolatedEnv,
   makeRegistry,
   makeTempDir,
@@ -25,24 +24,11 @@ function applyWithApnChannelConfig(extra?: {
   });
 }
 
-function applyWithBluebubblesImessageConfig(extra?: {
-  plugins?: { entries?: Record<string, { enabled: boolean }>; deny?: string[] };
-}) {
-  return applyPluginAutoEnable({
-    config: {
-      channels: makeBluebubblesAndImessageChannels(),
-      ...(extra?.plugins ? { plugins: extra.plugins } : {}),
-    },
-    env: makeIsolatedEnv(),
-  });
-}
-
 afterEach(() => {
   resetPluginAutoEnableTestState();
 });
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("applyPluginAutoEnable channels", () => {
+describe("applyPluginAutoEnable channels", () => {
   it("uses env-scoped catalog metadata for preferOver auto-enable decisions", () => {
     const stateDir = makeTempDir();
     const catalogPath = path.join(stateDir, "plugins", "catalog.json");
@@ -162,75 +148,10 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable channels", () => {
       );
     });
 
-    // Skip on CI: requires upstream-only channels (bluebubbles/imessage) not bundled in KaijiBot
-    it.skipIf(process.env.CI)(
-      "prefers bluebubbles: skips imessage auto-configure when both are configured",
-      () => {
-        const result = applyWithBluebubblesImessageConfig();
-
-        expect(result.config.channels?.bluebubbles?.enabled).toBe(true);
-        expect(result.config.plugins?.entries?.imessage?.enabled).toBeUndefined();
-        expect(result.changes.join("\n")).toContain(
-          "BlueBubbles configured, enabled automatically.",
-        );
-        expect(result.changes.join("\n")).not.toContain(
-          "iMessage configured, enabled automatically.",
-        );
-      },
-    );
-
-    // Skip on CI: requires upstream-only channels (bluebubbles/imessage) not bundled in KaijiBot
-    it.skipIf(process.env.CI)(
-      "keeps imessage enabled if already explicitly enabled (non-destructive)",
-      () => {
-        const result = applyWithBluebubblesImessageConfig({
-          plugins: { entries: { imessage: { enabled: true } } },
-        });
-
-        expect(result.config.channels?.bluebubbles?.enabled).toBe(true);
-        expect(result.config.plugins?.entries?.imessage?.enabled).toBe(true);
-      },
-    );
-
-    // Skip on CI: requires upstream-only channels (bluebubbles/imessage) not bundled in KaijiBot
-    it.skipIf(process.env.CI)(
-      "allows imessage auto-configure when bluebubbles is explicitly disabled",
-      () => {
-        const result = applyWithBluebubblesImessageConfig({
-          plugins: { entries: { bluebubbles: { enabled: false } } },
-        });
-
-        expect(result.config.plugins?.entries?.bluebubbles?.enabled).toBe(false);
-        expect(result.config.channels?.imessage?.enabled).toBe(true);
-        expect(result.changes.join("\n")).toContain("iMessage configured, enabled automatically.");
-      },
-    );
-
-    // Skip on CI: requires upstream-only channels (bluebubbles/imessage) not bundled in KaijiBot
-    it.skipIf(process.env.CI)(
-      "allows imessage auto-configure when bluebubbles is in deny list",
-      () => {
-        const result = applyWithBluebubblesImessageConfig({
-          plugins: { deny: ["bluebubbles"] },
-        });
-
-        expect(result.config.plugins?.entries?.bluebubbles).toBeUndefined();
-        expect(result.config.channels?.imessage?.enabled).toBe(true);
-      },
-    );
-
-    // Skip on CI: requires upstream-only channels (imessage) not bundled in KaijiBot
-    it.skipIf(process.env.CI)("auto-enables imessage when only imessage is configured", () => {
-      const result = applyPluginAutoEnable({
-        config: {
-          channels: { imessage: { cliPath: "/usr/local/bin/imsg" } },
-        },
-        env: makeIsolatedEnv(),
-      });
-
-      expect(result.config.channels?.imessage?.enabled).toBe(true);
-      expect(result.changes.join("\n")).toContain("iMessage configured, enabled automatically.");
-    });
+    // The bluebubbles/imessage preferOver cases were dropped: those channels are
+    // upstream-reference only (no source in KaijiBot), so the bundled channel
+    // catalog has no preferOver metadata for them. The generic preferOver
+    // behavior is covered by the manifest and catalog cases above.
 
     it("uses the provided env when loading installed plugin manifests", () => {
       const stateDir = makeTempDir();

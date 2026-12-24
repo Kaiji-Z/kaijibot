@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import JSZip from "jszip";
 import * as tar from "tar";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { safePathSegmentHashed } from "../infra/install-safe-path.js";
@@ -43,8 +44,6 @@ vi.mock("./install.runtime.js", async () => {
 });
 
 let suiteFixtureRoot = "";
-const pluginFixturesDir = path.resolve(process.cwd(), "test", "fixtures", "plugins-install");
-const archiveFixturePathCache = new Map<string, string>();
 const dynamicArchiveTemplatePathCache = new Map<string, string>();
 let installPluginFromDirTemplateDir = "";
 let manifestInstallTemplateDir = "";
@@ -112,37 +111,47 @@ async function packToArchive({
   return dest;
 }
 
-function readVoiceCallArchiveBuffer(version: string): Buffer {
-  return fs.readFileSync(path.join(pluginFixturesDir, `voice-call-${version}.tgz`));
-}
-
-function getArchiveFixturePath(params: {
-  cacheKey: string;
+/**
+ * The archive fixtures this suite installs are built at test time instead of
+ * being read from test/fixtures: their content is fully derived from what the
+ * install flow requires (a package.json with kaijibot.extensions plus the
+ * referenced entry file), so nothing depends on committed binaries and the
+ * suite runs identically on CI.
+ */
+async function buildPluginArchiveFixture(params: {
+  format: "tgz" | "zip";
   outName: string;
-  buffer: Buffer;
-}): string {
-  const hit = archiveFixturePathCache.get(params.cacheKey);
-  if (hit) {
-    return hit;
+  packageName: string;
+  version: string;
+}): Promise<string> {
+  const templateDir = suiteTempRootTracker.makeTempDir();
+  const pkgDir = path.join(templateDir, "package");
+  fs.mkdirSync(path.join(pkgDir, "dist"), { recursive: true });
+  const packageJson = JSON.stringify({
+    name: params.packageName,
+    version: params.version,
+    kaijibot: { extensions: ["./dist/index.js"] },
+  });
+  fs.writeFileSync(path.join(pkgDir, "package.json"), packageJson, "utf-8");
+  fs.writeFileSync(path.join(pkgDir, "dist", "index.js"), "export {};", "utf-8");
+  const dest = path.join(ensureSuiteFixtureRoot(), params.outName);
+  if (params.format === "zip") {
+    const zip = new JSZip();
+    zip.file("package/package.json", packageJson);
+    zip.file("package/dist/index.js", "export {};");
+    fs.writeFileSync(dest, await zip.generateAsync({ type: "nodebuffer" }));
+    return dest;
   }
-  const archivePath = path.join(ensureSuiteFixtureRoot(), params.outName);
-  fs.writeFileSync(archivePath, params.buffer);
-  archiveFixturePathCache.set(params.cacheKey, archivePath);
-  return archivePath;
+  return await packToArchive({
+    pkgDir,
+    outDir: ensureSuiteFixtureRoot(),
+    outName: params.outName,
+  });
 }
 
-function readZipperArchiveBuffer(): Buffer {
-  return fs.readFileSync(path.join(pluginFixturesDir, "zipper-0.0.1.zip"));
-}
-
-// CI runners do not ship test/fixtures/plugins-install/*.tgz|zip; dependent describes are skipped on CI.
-const VOICE_CALL_ARCHIVE_V1_BUFFER = process.env.CI
-  ? Buffer.alloc(0)
-  : readVoiceCallArchiveBuffer("0.0.1");
-const VOICE_CALL_ARCHIVE_V2_BUFFER = process.env.CI
-  ? Buffer.alloc(0)
-  : readVoiceCallArchiveBuffer("0.0.2");
-const ZIPPER_ARCHIVE_BUFFER = process.env.CI ? Buffer.alloc(0) : readZipperArchiveBuffer();
+let voiceCallV1ArchivePath = "";
+let voiceCallV2ArchivePath = "";
+let zipperArchivePath = "";
 
 function expectPluginFiles(result: { targetDir: string }, stateDir: string, pluginId: string) {
   expect(result.targetDir).toBe(
@@ -563,6 +572,25 @@ beforeAll(async () => {
       }),
     ),
   );
+
+  voiceCallV1ArchivePath = await buildPluginArchiveFixture({
+    format: "tgz",
+    outName: "voice-call-0.0.1.tgz",
+    packageName: "@kaijibot/voice-call",
+    version: "0.0.1",
+  });
+  voiceCallV2ArchivePath = await buildPluginArchiveFixture({
+    format: "tgz",
+    outName: "voice-call-0.0.2.tgz",
+    packageName: "@kaijibot/voice-call",
+    version: "0.0.2",
+  });
+  zipperArchivePath = await buildPluginArchiveFixture({
+    format: "zip",
+    outName: "zipper-0.0.1.zip",
+    packageName: "@kaijibot/zipper",
+    version: "0.0.1",
+  });
 });
 
 beforeEach(() => {
@@ -572,20 +600,11 @@ beforeEach(() => {
   resolveCompatibilityHostVersionMock.mockReturnValue("2026.3.28-beta.1");
 });
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("installPluginFromArchive", () => {
+describe("installPluginFromArchive", () => {
   it("installs scoped archives, rejects duplicate installs, and allows updates", async () => {
     const stateDir = suiteTempRootTracker.makeTempDir();
-    const archiveV1 = getArchiveFixturePath({
-      cacheKey: "voice-call:0.0.1",
-      outName: "voice-call-0.0.1.tgz",
-      buffer: VOICE_CALL_ARCHIVE_V1_BUFFER,
-    });
-    const archiveV2 = getArchiveFixturePath({
-      cacheKey: "voice-call:0.0.2",
-      outName: "voice-call-0.0.2.tgz",
-      buffer: VOICE_CALL_ARCHIVE_V2_BUFFER,
-    });
+    const archiveV1 = voiceCallV1ArchivePath;
+    const archiveV2 = voiceCallV2ArchivePath;
 
     const extensionsDir = path.join(stateDir, "extensions");
     const first = await installPluginFromArchive({
@@ -620,11 +639,7 @@ describe.skipIf(process.env.CI)("installPluginFromArchive", () => {
 
   it("installs from a zip archive", async () => {
     const stateDir = suiteTempRootTracker.makeTempDir();
-    const archivePath = getArchiveFixturePath({
-      cacheKey: "zipper:0.0.1",
-      outName: "zipper-0.0.1.zip",
-      buffer: ZIPPER_ARCHIVE_BUFFER,
-    });
+    const archivePath = zipperArchivePath;
 
     const extensionsDir = path.join(stateDir, "extensions");
     const result = await installPluginFromArchive({
@@ -1111,7 +1126,7 @@ describe.skipIf(process.env.CI)("installPluginFromArchive", () => {
   });
 });
 
-describe.skipIf(process.env.CI)("installPluginFromDir", () => {
+describe("installPluginFromDir", () => {
   function expectInstalledWithPluginId(
     result: Awaited<ReturnType<typeof installPluginFromDir>>,
     extensionsDir: string,

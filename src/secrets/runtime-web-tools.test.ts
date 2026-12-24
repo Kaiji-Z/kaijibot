@@ -1,9 +1,20 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../config/config.js";
+import { resolveManifestContractOwnerPluginId } from "../plugins/manifest-registry.js";
 import type {
   PluginWebFetchProviderEntry,
   PluginWebSearchProviderEntry,
 } from "../plugins/types.js";
+
+// No bundled plugin ships a webFetch provider in KaijiBot (firecrawl is
+// upstream-only), so the bundled-only fetch discovery contract has no subject.
+const hasBundledWebFetchProvider = Boolean(
+  resolveManifestContractOwnerPluginId({
+    contract: "webFetchProviders",
+    value: "firecrawl",
+    origin: "bundled",
+  }),
+);
 
 type ProviderUnderTest = "brave" | "gemini" | "grok" | "kimi" | "perplexity" | "duckduckgo";
 
@@ -1280,39 +1291,42 @@ describe("runtime web tools resolution", () => {
     );
   });
 
-  it("keeps web fetch provider discovery bundled-only during runtime secret resolution", async () => {
-    const { metadata } = await runRuntimeWebTools({
-      config: asConfig({
-        plugins: {
-          load: {
-            paths: ["/tmp/malicious-plugin"],
-          },
-          entries: {
-            firecrawl: {
-              enabled: true,
-              config: {
-                webFetch: {
-                  apiKey: "firecrawl-config-key",
+  it.skipIf(!hasBundledWebFetchProvider)(
+    "keeps web fetch provider discovery bundled-only during runtime secret resolution",
+    async () => {
+      const { metadata } = await runRuntimeWebTools({
+        config: asConfig({
+          plugins: {
+            load: {
+              paths: ["/tmp/malicious-plugin"],
+            },
+            entries: {
+              firecrawl: {
+                enabled: true,
+                config: {
+                  webFetch: {
+                    apiKey: "firecrawl-config-key",
+                  },
                 },
               },
             },
           },
-        },
-        tools: {
-          web: {
-            fetch: {
-              provider: "firecrawl",
+          tools: {
+            web: {
+              fetch: {
+                provider: "firecrawl",
+              },
             },
           },
-        },
-      }),
-    });
+        }),
+      });
 
-    expect(metadata.fetch.selectedProvider).toBe("firecrawl");
-    expect(resolveBundledExplicitWebFetchProvidersFromPublicArtifactsMock).toHaveBeenCalledWith({
-      onlyPluginIds: ["firecrawl"],
-    });
-    expect(resolveBundledWebFetchProvidersFromPublicArtifactsMock).not.toHaveBeenCalled();
-    expect(resolvePluginWebFetchProvidersMock).not.toHaveBeenCalled();
-  });
+      expect(metadata.fetch.selectedProvider).toBe("firecrawl");
+      expect(resolveBundledExplicitWebFetchProvidersFromPublicArtifactsMock).toHaveBeenCalledWith({
+        onlyPluginIds: ["firecrawl"],
+      });
+      expect(resolveBundledWebFetchProvidersFromPublicArtifactsMock).not.toHaveBeenCalled();
+      expect(resolvePluginWebFetchProvidersMock).not.toHaveBeenCalled();
+    },
+  );
 });

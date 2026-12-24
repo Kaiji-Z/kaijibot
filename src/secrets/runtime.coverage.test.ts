@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AuthProfileStore } from "../agents/auth-profiles.js";
+import { listBundledChannelPluginIds } from "../channels/plugins/bundled-ids.js";
 import type { KaijiBotConfig } from "../config/config.js";
+import { loadPluginManifestRegistry } from "../plugins/manifest-registry.js";
 import type { PluginOrigin } from "../plugins/types.js";
 import { getPath, setPathCreateStrict } from "./path-utils.js";
 import { canonicalizeSecretTargetCoverageId } from "./target-registry-test-helpers.js";
@@ -38,15 +40,36 @@ function loadCoverageRegistryEntries(): SecretRegistryEntry[] {
     "secretref-user-supplied-credentials-matrix.json",
   );
   const matrix = JSON.parse(fs.readFileSync(matrixPath, "utf8")) as SecretRefCredentialMatrix;
-  return matrix.entries.map((entry) => ({
-    id: entry.id,
-    configFile: entry.configFile,
-    pathPattern: entry.path,
-    ...(entry.refPath ? { refPathPattern: entry.refPath } : {}),
-    secretShape: entry.secretShape,
-    expectedResolvedValue: "string",
-    ...(entry.when?.type ? { authProfileType: entry.when.type } : {}),
-  }));
+  // The docs matrix still lists channels and plugins that ship only with
+  // upstream forks (bluebubbles, telegram, brave, firecrawl, …). Their targets
+  // have no registered secret contract in KaijiBot, so the runtime cannot
+  // resolve them — drop those entries and cover every target that is actually
+  // registered here.
+  const bundledChannelIds = new Set(listBundledChannelPluginIds());
+  const bundledPluginIds = new Set(
+    loadPluginManifestRegistry({})
+      .plugins.filter((record) => record.origin === "bundled")
+      .map((record) => record.id),
+  );
+  return matrix.entries
+    .filter((entry) => {
+      if (entry.id.startsWith("channels.")) {
+        return bundledChannelIds.has(entry.id.split(".")[1] ?? "");
+      }
+      if (entry.id.startsWith("plugins.entries.")) {
+        return bundledPluginIds.has(entry.id.split(".")[2] ?? "");
+      }
+      return true;
+    })
+    .map((entry) => ({
+      id: entry.id,
+      configFile: entry.configFile,
+      pathPattern: entry.path,
+      ...(entry.refPath ? { refPathPattern: entry.refPath } : {}),
+      secretShape: entry.secretShape,
+      expectedResolvedValue: "string",
+      ...(entry.when?.type ? { authProfileType: entry.when.type } : {}),
+    }));
 }
 
 const COVERAGE_REGISTRY_ENTRIES = loadCoverageRegistryEntries();
@@ -56,6 +79,10 @@ const COVERAGE_LOADABLE_PLUGIN_ORIGINS =
 const PLUGIN_OWNED_KAIJIBOT_COVERAGE_EXCLUSIONS = new Set([
   "channels.googlechat.accounts.*.serviceAccount",
   "tools.web.fetch.firecrawl.apiKey",
+  // The legacy top-level web search apiKey surface resolves through the
+  // compatibility-owner plugin path (plugins.entries.<owner>.config.webSearch.
+  // apiKey); the legacy key itself is left for the doctor to migrate.
+  "tools.web.search.apiKey",
 ]);
 
 let applyResolvedAssignments: typeof import("./runtime-shared.js").applyResolvedAssignments;

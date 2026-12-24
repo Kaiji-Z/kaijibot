@@ -9,8 +9,7 @@ import {
   writeConfigDocBaselineArtifacts,
 } from "./doc-baseline.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("config doc baseline integration", () => {
+describe("config doc baseline integration", () => {
   let sharedRenderedPromise: Promise<
     Awaited<ReturnType<typeof renderConfigDocBaselineArtifacts>>
   > | null = null;
@@ -47,11 +46,15 @@ describe.skipIf(process.env.CI)("config doc baseline integration", () => {
       kind: "core",
       sensitive: true,
     });
-    expect(byPath.get("channels.telegram.botToken")).toMatchObject({
+    // feishu is the bundled channel in KaijiBot (upstream channels such as
+    // telegram have no source here, so they have no channel metadata).
+    expect(byPath.get("channels.feishu.appSecret")).toMatchObject({
       kind: "channel",
       sensitive: true,
     });
-    expect(byPath.get("plugins.entries.voice-call.config.twilio.authToken")).toMatchObject({
+    // voice-call is an upstream-reference plugin without source here; exa is
+    // the bundled web-search plugin with a sensitive key.
+    expect(byPath.get("plugins.entries.exa.config.webSearch.apiKey")).toMatchObject({
       kind: "plugin",
       sensitive: true,
     });
@@ -76,20 +79,13 @@ describe.skipIf(process.env.CI)("config doc baseline integration", () => {
   it("uses human-readable channel metadata for top-level channel sections", async () => {
     const byPath = await getSharedByPath();
 
-    expect(byPath.get("channels.discord")).toMatchObject({
-      label: "Discord",
-      help: "very well supported right now.",
+    // feishu is the bundled channel in KaijiBot (discord/msteams/matrix are
+    // upstream-reference channels without source here).
+    expect(byPath.get("channels.feishu")).toMatchObject({
+      label: "Feishu",
     });
-    expect(byPath.get("channels.msteams")).toMatchObject({
-      label: "Microsoft Teams",
-      help: "Teams SDK; enterprise support.",
-    });
-    expect(byPath.get("channels.matrix")).toMatchObject({
-      label: "Matrix",
-      help: "open protocol; install the plugin to enable.",
-    });
-    expect(byPath.get("channels.msteams")?.label).not.toContain("@kaijibot/");
-    expect(byPath.get("channels.matrix")?.help).not.toContain("homeserver");
+    expect(byPath.get("channels.feishu")?.label).not.toContain("@kaijibot/");
+    expect(byPath.get("channels.feishu")?.help?.length ?? 0).toBeGreaterThan(0);
   });
 
   it("matches array help hints that still use [] notation", async () => {

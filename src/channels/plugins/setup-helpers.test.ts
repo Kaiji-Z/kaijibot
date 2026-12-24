@@ -6,6 +6,7 @@ import {
   createChannelTestPluginBase,
   createTestRegistry,
 } from "../../test-utils/channel-plugins.js";
+import { getBundledChannelPlugin } from "./bundled.js";
 import {
   applySetupAccountConfigPatch,
   clearSetupPromotionRuntimeModuleCache,
@@ -219,108 +220,115 @@ describe("createPatchedAccountSetupAdapter", () => {
   });
 });
 
-describe("moveSingleAccountChannelSectionToDefaultAccount", () => {
-  it("moves Matrix allowBots into the promoted default account", () => {
-    const next = moveSingleAccountChannelSectionToDefaultAccount({
-      cfg: asConfig({
-        channels: {
-          matrix: {
+// The matrix promotion fixtures mirror the upstream Matrix facade contract
+// (singleAccountKeysToMove incl. allowBots, userId-keyed promotion targets).
+// Matrix ships only with upstream KaijiBot forks — skip while it is not
+// bundled, since the bundled fallback tables no longer carry matrix entries.
+describe.skipIf(!getBundledChannelPlugin("matrix"))(
+  "moveSingleAccountChannelSectionToDefaultAccount",
+  () => {
+    it("moves Matrix allowBots into the promoted default account", () => {
+      const next = moveSingleAccountChannelSectionToDefaultAccount({
+        cfg: asConfig({
+          channels: {
+            matrix: {
+              homeserver: "https://matrix.example.org",
+              userId: "@bot:example.org",
+              accessToken: "token",
+              allowBots: "mentions",
+            },
+          },
+        }),
+        channelKey: "matrix",
+      });
+
+      expect(next.channels?.matrix).toMatchObject({
+        accounts: {
+          default: {
             homeserver: "https://matrix.example.org",
             userId: "@bot:example.org",
             accessToken: "token",
             allowBots: "mentions",
           },
         },
-      }),
-      channelKey: "matrix",
+      });
+      expect(next.channels?.matrix?.allowBots).toBeUndefined();
     });
 
-    expect(next.channels?.matrix).toMatchObject({
-      accounts: {
-        default: {
-          homeserver: "https://matrix.example.org",
-          userId: "@bot:example.org",
-          accessToken: "token",
-          allowBots: "mentions",
-        },
-      },
-    });
-    expect(next.channels?.matrix?.allowBots).toBeUndefined();
-  });
+    it("promotes legacy Matrix keys into the sole named account when defaultAccount is unset", () => {
+      const next = moveSingleAccountChannelSectionToDefaultAccount({
+        cfg: asConfig({
+          channels: {
+            matrix: {
+              homeserver: "https://matrix.example.org",
+              userId: "@bot:example.org",
+              accessToken: "token",
+              accounts: {
+                main: {
+                  enabled: true,
+                },
+              },
+            },
+          },
+        }),
+        channelKey: "matrix",
+      });
 
-  it("promotes legacy Matrix keys into the sole named account when defaultAccount is unset", () => {
-    const next = moveSingleAccountChannelSectionToDefaultAccount({
-      cfg: asConfig({
-        channels: {
-          matrix: {
+      expect(next.channels?.matrix).toMatchObject({
+        accounts: {
+          main: {
+            enabled: true,
             homeserver: "https://matrix.example.org",
             userId: "@bot:example.org",
             accessToken: "token",
-            accounts: {
-              main: {
-                enabled: true,
+          },
+        },
+      });
+      expect(next.channels?.matrix?.accounts?.default).toBeUndefined();
+      expect(next.channels?.matrix?.homeserver).toBeUndefined();
+      expect(next.channels?.matrix?.userId).toBeUndefined();
+      expect(next.channels?.matrix?.accessToken).toBeUndefined();
+    });
+
+    it("promotes legacy Matrix keys into an existing non-canonical default account key", () => {
+      const next = moveSingleAccountChannelSectionToDefaultAccount({
+        cfg: asConfig({
+          channels: {
+            matrix: {
+              defaultAccount: "ops",
+              homeserver: "https://matrix.example.org",
+              userId: "@ops:example.org",
+              accessToken: "token",
+              accounts: {
+                Ops: {
+                  enabled: true,
+                },
               },
             },
           },
-        },
-      }),
-      channelKey: "matrix",
-    });
+        }),
+        channelKey: "matrix",
+      });
 
-    expect(next.channels?.matrix).toMatchObject({
-      accounts: {
-        main: {
-          enabled: true,
-          homeserver: "https://matrix.example.org",
-          userId: "@bot:example.org",
-          accessToken: "token",
-        },
-      },
-    });
-    expect(next.channels?.matrix?.accounts?.default).toBeUndefined();
-    expect(next.channels?.matrix?.homeserver).toBeUndefined();
-    expect(next.channels?.matrix?.userId).toBeUndefined();
-    expect(next.channels?.matrix?.accessToken).toBeUndefined();
-  });
-
-  it("promotes legacy Matrix keys into an existing non-canonical default account key", () => {
-    const next = moveSingleAccountChannelSectionToDefaultAccount({
-      cfg: asConfig({
-        channels: {
-          matrix: {
-            defaultAccount: "ops",
+      expect(next.channels?.matrix).toMatchObject({
+        defaultAccount: "ops",
+        accounts: {
+          Ops: {
+            enabled: true,
             homeserver: "https://matrix.example.org",
             userId: "@ops:example.org",
             accessToken: "token",
-            accounts: {
-              Ops: {
-                enabled: true,
-              },
-            },
           },
         },
-      }),
-      channelKey: "matrix",
+      });
+      expect(next.channels?.matrix?.accounts?.ops).toBeUndefined();
+      expect(next.channels?.matrix?.accounts?.default).toBeUndefined();
+      expect(next.channels?.matrix?.homeserver).toBeUndefined();
+      expect(next.channels?.matrix?.userId).toBeUndefined();
+      expect(next.channels?.matrix?.accessToken).toBeUndefined();
     });
-
-    expect(next.channels?.matrix).toMatchObject({
-      defaultAccount: "ops",
-      accounts: {
-        Ops: {
-          enabled: true,
-          homeserver: "https://matrix.example.org",
-          userId: "@ops:example.org",
-          accessToken: "token",
-        },
-      },
-    });
-    expect(next.channels?.matrix?.accounts?.ops).toBeUndefined();
-    expect(next.channels?.matrix?.accounts?.default).toBeUndefined();
-    expect(next.channels?.matrix?.homeserver).toBeUndefined();
-    expect(next.channels?.matrix?.userId).toBeUndefined();
-    expect(next.channels?.matrix?.accessToken).toBeUndefined();
-  });
-});
+  },
+);
 
 describe("createEnvPatchedAccountSetupAdapter", () => {
   it("rejects env mode for named accounts and requires credentials otherwise", () => {

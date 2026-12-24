@@ -25,11 +25,8 @@ describe("listChannelPlugins", () => {
   it("falls back to bundled channel plugins for direct lookups before registry bootstrap", () => {
     setActivePluginRegistry(createEmptyPluginRegistry());
 
-    expect(getChannelPlugin("googlechat")?.doctor).toMatchObject({
-      dmAllowFromMode: "nestedOnly",
-      groupAllowFromFallbackToAllowFrom: false,
-      warnOnEmptyGroupSenderAllowlist: false,
-    });
+    expect(getChannelPlugin("feishu")?.meta.label).toBe("Feishu");
+    expect(getChannelPlugin("feishu")?.meta.id).toBe("feishu");
   });
 
   it("rebuilds channel lookups when the active registry object changes without a version bump", () => {

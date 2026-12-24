@@ -6,16 +6,16 @@ import {
 
 describe("unsupported SecretRef surface policy metadata", () => {
   it("exposes the canonical unsupported surface patterns", () => {
+    // The canonical list is the core policy patterns plus whatever the bundled
+    // channel security contracts contribute. In KaijiBot no bundled channel
+    // contributes patterns (discord/whatsapp are upstream-only), so the
+    // canonical list is exactly the core set.
     expect(getUnsupportedSecretRefSurfacePatterns()).toEqual([
       "commands.ownerDisplaySecret",
       "hooks.token",
       "hooks.gmail.pushToken",
       "hooks.mappings[].sessionKey",
       "auth-profiles.oauth.*",
-      "channels.discord.threadBindings.webhookToken",
-      "channels.discord.accounts.*.threadBindings.webhookToken",
-      "channels.whatsapp.creds.json",
-      "channels.whatsapp.accounts.*.creds.json",
     ]);
   });
 
@@ -57,16 +57,14 @@ describe("unsupported SecretRef surface policy metadata", () => {
       },
     });
 
+    // Channels without a bundled security contract (discord/whatsapp above) are
+    // ignored by the discovery loop — only the core surfaces produce candidates.
     expect(candidates.map((candidate) => candidate.path).toSorted()).toEqual(
       [
         "commands.ownerDisplaySecret",
         "hooks.token",
         "hooks.gmail.pushToken",
         "hooks.mappings.0.sessionKey",
-        "channels.discord.threadBindings.webhookToken",
-        "channels.discord.accounts.ops.threadBindings.webhookToken",
-        "channels.whatsapp.creds.json",
-        "channels.whatsapp.accounts.ops.creds.json",
       ].toSorted(),
     );
   });

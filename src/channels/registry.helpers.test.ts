@@ -22,23 +22,28 @@ describe("channel registry helpers", () => {
     expect(channels[0]?.id).toBe("feishu");
   });
 
-  it("includes MS Teams in the bundled channel list", () => {
+  it("includes WeChat in the bundled channel list", () => {
     const channels = listChatChannels();
-    expect(channels.some((channel) => channel.id === "msteams")).toBe(true);
+    expect(channels.some((channel) => channel.id === "wechat")).toBe(true);
   });
 
-  it("formats Telegram selection lines without a docs prefix and with website extras", () => {
-    const telegram = listChatChannels().find((channel) => channel.id === "telegram");
-    if (!telegram) {
-      throw new Error("Missing Telegram channel metadata.");
-    }
-    const line = formatChannelSelectionLine(telegram, (path, label) =>
-      [label, path].filter(Boolean).join(":"),
-    );
-    expect(line).not.toContain("Docs:");
-    expect(line).toContain("/channels/telegram");
-    expect(line).toContain("https://example.com");
-  });
+  // Telegram ships only with upstream KaijiBot forks — skip while its channel
+  // metadata (selectionDocsPrefix/selectionExtras styling) is not bundled.
+  it.skipIf(!listChatChannels().some((channel) => channel.id === "telegram"))(
+    "formats Telegram selection lines without a docs prefix and with website extras",
+    () => {
+      const telegram = listChatChannels().find((channel) => channel.id === "telegram");
+      if (!telegram) {
+        throw new Error("Missing Telegram channel metadata.");
+      }
+      const line = formatChannelSelectionLine(telegram, (path, label) =>
+        [label, path].filter(Boolean).join(":"),
+      );
+      expect(line).not.toContain("Docs:");
+      expect(line).toContain("/channels/telegram");
+      expect(line).toContain("https://example.com");
+    },
+  );
 
   it("prefers the pinned channel registry when resolving registered plugin channels", () => {
     const startupRegistry = createEmptyPluginRegistry();

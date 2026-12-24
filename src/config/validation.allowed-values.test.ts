@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateConfigObjectRaw } from "./validation.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("config validation allowed-values metadata", () => {
+describe("config validation allowed-values metadata", () => {
   it("adds allowed values for invalid union paths", () => {
     const result = validateConfigObjectRaw({
       update: { channel: "nightly" },
@@ -19,17 +18,18 @@ describe.skipIf(process.env.CI)("config validation allowed-values metadata", () 
   });
 
   it("keeps native enum messages while attaching allowed values metadata", () => {
+    // feishu is the bundled channel (signal is upstream-reference only here).
     const result = validateConfigObjectRaw({
-      channels: { signal: { dmPolicy: "maybe" } },
+      channels: { feishu: { dmPolicy: "maybe" } },
     });
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      const issue = result.issues.find((entry) => entry.path === "channels.signal.dmPolicy");
+      const issue = result.issues.find((entry) => entry.path === "channels.feishu.dmPolicy");
       expect(issue).toBeDefined();
       expect(issue?.message).toContain("expected one of");
       expect(issue?.message).not.toContain("(allowed:");
-      expect(issue?.allowedValues).toEqual(["pairing", "allowlist", "open", "disabled"]);
+      expect(issue?.allowedValues).toEqual(["open", "pairing", "allowlist"]);
       expect(issue?.allowedValuesHiddenCount).toBe(0);
     }
   });

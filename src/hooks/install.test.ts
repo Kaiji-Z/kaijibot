@@ -1,6 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import JSZip from "jszip";
+import * as tar from "tar";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { expectSingleNpmPackIgnoreScriptsCall } from "../test-utils/exec-assertions.js";
@@ -21,31 +23,6 @@ import * as hookInstallRuntime from "./install.runtime.js";
 const fixtureRoot = path.join(process.cwd(), ".tmp", `kaijibot-hook-install-${randomUUID()}`);
 const sharedArchiveDir = path.join(fixtureRoot, "_archives");
 let tempDirIndex = 0;
-const sharedArchivePathByName = new Map<string, string>();
-
-const fixturesDir = path.resolve(process.cwd(), "test", "fixtures", "hooks-install");
-// CI runners do not ship test/fixtures/hooks-install/*.zip|tar|tgz; dependent describes below are skipped on CI.
-const zipHooksBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "zip-hooks.zip"));
-const zipTraversalBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "zip-traversal.zip"));
-const tarHooksBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "tar-hooks.tar"));
-const tarTraversalBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "tar-traversal.tar"));
-const tarEvilIdBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "tar-evil-id.tar"));
-const tarReservedIdBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "tar-reserved-id.tar"));
-const npmPackHooksBuffer = process.env.CI
-  ? Buffer.alloc(0)
-  : fs.readFileSync(path.join(fixturesDir, "npm-pack-hooks.tgz"));
 
 vi.mock("../process/exec.js", () => ({
   runCommandWithTimeout: vi.fn(),
@@ -69,26 +46,198 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-beforeAll(() => {
+// The archive fixtures are built at test time instead of being read from
+// test/fixtures: their content is fully derived from what the hook install
+// flow validates (package.json with kaijibot.hooks, HOOK.md plus a handler per
+// hook, and the traversal/reserved-id rejection shapes), so nothing depends on
+// committed binaries and the suite runs identically on CI.
+const archiveFixturePathByName = new Map<string, string>();
+const HOOK_PACK_HANDLER = "export default async () => {};\n";
+
+function writeHookMd(params: { dir: string; hookName: string }): void {
+  fs.writeFileSync(
+    path.join(params.dir, "HOOK.md"),
+    [
+      "---",
+      `name: ${params.hookName}`,
+      `description: ${params.hookName} hook`,
+      'metadata: {"kaijibot":{"events":["command:new"]}}',
+      "---",
+      "",
+      `# ${params.hookName} Hook`,
+    ].join("\n"),
+    "utf-8",
+  );
+}
+
+function stageHookPackDir(params: { dirName: string; packName: string; hookName: string }): string {
+  const stagedDir = path.join(fixtureRoot, params.dirName);
+  const hookDir = path.join(stagedDir, "hooks", params.hookName);
+  fs.mkdirSync(hookDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(stagedDir, "package.json"),
+    JSON.stringify({
+      name: params.packName,
+      version: "0.0.1",
+      kaijibot: { hooks: [`./hooks/${params.hookName}`] },
+    }),
+    "utf-8",
+  );
+  writeHookMd({ dir: hookDir, hookName: params.hookName });
+  fs.writeFileSync(path.join(hookDir, "handler.ts"), HOOK_PACK_HANDLER, "utf-8");
+  return stagedDir;
+}
+
+async function packTar(params: {
+  cwd: string;
+  entries: readonly string[];
+  outName: string;
+  gzip?: boolean;
+  onWriteEntry?: (entry: { path: string }) => void;
+}): Promise<string> {
+  const dest = path.join(sharedArchiveDir, params.outName);
+  await tar.c(
+    {
+      file: dest,
+      cwd: params.cwd,
+      ...(params.gzip === true ? { gzip: true } : {}),
+      ...(params.onWriteEntry ? { onWriteEntry: params.onWriteEntry } : {}),
+    },
+    [...params.entries],
+  );
+  return dest;
+}
+
+async function buildZipHookPack(): Promise<string> {
+  const stagedDir = stageHookPackDir({
+    dirName: "zip-hooks-src",
+    packName: "zip-hooks",
+    hookName: "zip-hook",
+  });
+  const zip = new JSZip();
+  for (const relative of ["package.json", "hooks/zip-hook/HOOK.md", "hooks/zip-hook/handler.ts"]) {
+    zip.file(`zip-hooks/${relative}`, fs.readFileSync(path.join(stagedDir, relative)));
+  }
+  const dest = path.join(sharedArchiveDir, "zip-hooks.zip");
+  fs.writeFileSync(dest, await zip.generateAsync({ type: "nodebuffer" }));
+  return dest;
+}
+
+async function buildTarHookPack(): Promise<string> {
+  const stagedDir = stageHookPackDir({
+    dirName: "tar-hooks-src",
+    packName: "tar-hooks",
+    hookName: "tar-hook",
+  });
+  return await packTar({
+    cwd: path.dirname(stagedDir),
+    entries: [path.basename(stagedDir)],
+    outName: "tar-hooks.tar",
+  });
+}
+
+async function buildZipTraversal(): Promise<string> {
+  const zip = new JSZip();
+  zip.file(
+    "zip-hooks/package.json",
+    JSON.stringify({
+      name: "zip-hooks",
+      version: "0.0.1",
+      kaijibot: { hooks: ["./hooks/zip-hook"] },
+    }),
+  );
+  zip.file("../../evil.txt", "escape");
+  const dest = path.join(sharedArchiveDir, "zip-traversal.zip");
+  fs.writeFileSync(dest, await zip.generateAsync({ type: "nodebuffer" }));
+  return dest;
+}
+
+async function buildTarTraversal(): Promise<string> {
+  const stagedDir = path.join(fixtureRoot, "tar-traversal-src");
+  fs.mkdirSync(stagedDir, { recursive: true });
+  fs.writeFileSync(path.join(stagedDir, "payload.txt"), "escape");
+  return await packTar({
+    cwd: stagedDir,
+    entries: ["payload.txt"],
+    outName: "tar-traversal.tar",
+    onWriteEntry: (entry) => {
+      entry.path = "../../evil.txt";
+    },
+  });
+}
+
+async function buildTarWithPackName(params: {
+  packName: string;
+  outName: string;
+}): Promise<string> {
+  const stagedDir = path.join(
+    fixtureRoot,
+    `stage-${params.outName.replaceAll(".", "-")}-${tempDirIndex++}`,
+  );
+  fs.mkdirSync(stagedDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(stagedDir, "package.json"),
+    JSON.stringify({
+      name: params.packName,
+      version: "0.0.1",
+      kaijibot: { hooks: ["./hooks/one-hook"] },
+    }),
+    "utf-8",
+  );
+  return await packTar({
+    cwd: path.dirname(stagedDir),
+    entries: [path.basename(stagedDir)],
+    outName: params.outName,
+  });
+}
+
+async function buildNpmPackTgz(): Promise<string> {
+  const stagedDir = stageHookPackDir({
+    dirName: "npm-pack-hooks-src",
+    packName: "@kaijibot/test-hooks",
+    hookName: "one-hook",
+  });
+  return await packTar({
+    cwd: path.dirname(stagedDir),
+    entries: [path.basename(stagedDir)],
+    outName: "npm-pack-hooks.tgz",
+    gzip: true,
+  });
+}
+
+beforeAll(async () => {
   fs.mkdirSync(fixtureRoot, { recursive: true });
   fs.mkdirSync(sharedArchiveDir, { recursive: true });
+  archiveFixturePathByName.set("zip-hooks.zip", await buildZipHookPack());
+  archiveFixturePathByName.set("tar-hooks.tar", await buildTarHookPack());
+  archiveFixturePathByName.set("zip-traversal.zip", await buildZipTraversal());
+  archiveFixturePathByName.set("tar-traversal.tar", await buildTarTraversal());
+  archiveFixturePathByName.set(
+    "tar-evil-id.tar",
+    await buildTarWithPackName({ packName: "..", outName: "tar-evil-id.tar" }),
+  );
+  archiveFixturePathByName.set(
+    "tar-reserved-id.tar",
+    await buildTarWithPackName({ packName: ".", outName: "tar-reserved-id.tar" }),
+  );
+  archiveFixturePathByName.set("npm-pack-hooks.tgz", await buildNpmPackTgz());
 });
 
-function writeArchiveFixture(params: { fileName: string; contents: Buffer }) {
-  const stateDir = makeTempDir();
-  const archiveHash = createHash("sha256").update(params.contents).digest("hex").slice(0, 12);
-  const archiveKey = `${params.fileName}:${archiveHash}`;
-  let archivePath = sharedArchivePathByName.get(archiveKey);
+function getArchiveFixturePath(archiveName: string): string {
+  const archivePath = archiveFixturePathByName.get(archiveName);
   if (!archivePath) {
-    archivePath = path.join(sharedArchiveDir, `${archiveHash}-${params.fileName}`);
-    fs.writeFileSync(archivePath, params.contents);
-    sharedArchivePathByName.set(archiveKey, archivePath);
+    throw new Error(`archive fixture not built: ${archiveName}`);
   }
-  return {
-    stateDir,
-    archivePath,
+  return archivePath;
+}
+
+async function installArchiveFixture(params: { archiveName: string }) {
+  const stateDir = makeTempDir();
+  const result = await installHooksFromArchive({
+    archivePath: getArchiveFixturePath(params.archiveName),
     hooksDir: path.join(stateDir, "hooks"),
-  };
+  });
+  return { stateDir, result };
 }
 
 function expectInstallFailureContains(
@@ -121,15 +270,6 @@ function writeHookPackManifest(params: {
   );
 }
 
-async function installArchiveFixture(params: { fileName: string; contents: Buffer }) {
-  const fixture = writeArchiveFixture(params);
-  const result = await installHooksFromArchive({
-    archivePath: fixture.archivePath,
-    hooksDir: fixture.hooksDir,
-  });
-  return { fixture, result };
-}
-
 function expectPathInstallFailureContains(
   result: Awaited<ReturnType<typeof installHooksFromPath>>,
   snippet: string,
@@ -141,28 +281,22 @@ function expectPathInstallFailureContains(
   expect(result.error).toContain(snippet);
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("installHooksFromArchive", () => {
+describe("installHooksFromArchive", () => {
   it.each([
     {
       name: "zip",
-      fileName: "hooks.zip",
-      contents: zipHooksBuffer,
+      archiveName: "zip-hooks.zip",
       expectedPackId: "zip-hooks",
       expectedHook: "zip-hook",
     },
     {
       name: "tar",
-      fileName: "hooks.tar",
-      contents: tarHooksBuffer,
+      archiveName: "tar-hooks.tar",
       expectedPackId: "tar-hooks",
       expectedHook: "tar-hook",
     },
   ])("installs hook packs from $name archives", async (tc) => {
-    const { fixture, result } = await installArchiveFixture({
-      fileName: tc.fileName,
-      contents: tc.contents,
-    });
+    const { stateDir, result } = await installArchiveFixture({ archiveName: tc.archiveName });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -170,7 +304,7 @@ describe.skipIf(process.env.CI)("installHooksFromArchive", () => {
     }
     expect(result.hookPackId).toBe(tc.expectedPackId);
     expect(result.hooks).toContain(tc.expectedHook);
-    expect(result.targetDir).toBe(path.join(fixture.stateDir, "hooks", tc.expectedPackId));
+    expect(result.targetDir).toBe(path.join(stateDir, "hooks", tc.expectedPackId));
     expect(fs.existsSync(path.join(result.targetDir, "hooks", tc.expectedHook, "HOOK.md"))).toBe(
       true,
     );
@@ -179,43 +313,35 @@ describe.skipIf(process.env.CI)("installHooksFromArchive", () => {
   it.each([
     {
       name: "zip",
-      fileName: "traversal.zip",
-      contents: zipTraversalBuffer,
+      archiveName: "zip-traversal.zip",
       expectedDetail: "archive entry",
     },
     {
       name: "tar",
-      fileName: "traversal.tar",
-      contents: tarTraversalBuffer,
+      archiveName: "tar-traversal.tar",
       expectedDetail: "escapes destination",
     },
   ])("rejects $name archives with traversal entries", async (tc) => {
-    const { result } = await installArchiveFixture({
-      fileName: tc.fileName,
-      contents: tc.contents,
-    });
+    const { result } = await installArchiveFixture({ archiveName: tc.archiveName });
     expectInstallFailureContains(result, ["failed to extract archive", tc.expectedDetail]);
   });
 
   it.each([
     {
       name: "traversal-like ids",
-      contents: tarEvilIdBuffer,
+      archiveName: "tar-evil-id.tar",
     },
     {
       name: "reserved ids",
-      contents: tarReservedIdBuffer,
+      archiveName: "tar-reserved-id.tar",
     },
   ])("rejects hook packs with $name", async (tc) => {
-    const { result } = await installArchiveFixture({
-      fileName: "hooks.tar",
-      contents: tc.contents,
-    });
+    const { result } = await installArchiveFixture({ archiveName: tc.archiveName });
     expectInstallFailureContains(result, ["reserved path segment"]);
   });
 });
 
-describe.skipIf(process.env.CI)("installHooksFromPath", () => {
+describe("installHooksFromPath", () => {
   it("uses --ignore-scripts for dependency install", async () => {
     const workDir = makeTempDir();
     const stateDir = makeTempDir();
@@ -343,7 +469,7 @@ describe.skipIf(process.env.CI)("installHooksFromPath", () => {
   });
 });
 
-describe.skipIf(process.env.CI)("installHooksFromNpmSpec", () => {
+describe("installHooksFromNpmSpec", () => {
   it("does not expose dangerous force unsafe install through npm-spec archive params", async () => {
     const installFromValidatedNpmSpecArchiveSpy = vi
       .spyOn(hookInstallRuntime, "installFromValidatedNpmSpecArchive")
@@ -388,7 +514,10 @@ describe.skipIf(process.env.CI)("installHooksFromNpmSpec", () => {
     run.mockImplementation(async (argv, opts) => {
       if (argv[0] === "npm" && argv[1] === "pack") {
         packTmpDir = String(typeof opts === "number" ? "" : (opts.cwd ?? ""));
-        fs.writeFileSync(path.join(packTmpDir, packedName), npmPackHooksBuffer);
+        fs.copyFileSync(
+          getArchiveFixturePath("npm-pack-hooks.tgz"),
+          path.join(packTmpDir, packedName),
+        );
         return {
           code: 0,
           stdout: JSON.stringify([

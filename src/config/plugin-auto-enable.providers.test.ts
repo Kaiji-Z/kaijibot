@@ -10,8 +10,7 @@ afterEach(() => {
   resetPluginAutoEnableTestState();
 });
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("applyPluginAutoEnable providers", () => {
+describe("applyPluginAutoEnable providers", () => {
   it("auto-enables provider auth plugins when profiles exist", () => {
     const result = applyPluginAutoEnable({
       config: {
@@ -248,20 +247,8 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable providers", () => {
     expect(result.changes).toContain("acme tool configured, enabled automatically.");
   });
 
-  // Skip on CI: requires upstream-only plugin (acpx) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("auto-enables acpx plugin when ACP is configured", () => {
-    const result = applyPluginAutoEnable({
-      config: {
-        acp: {
-          enabled: true,
-        },
-      },
-      env: makeIsolatedEnv(),
-    });
-
-    expect(result.config.plugins?.entries?.acpx?.enabled).toBe(true);
-    expect(result.changes.join("\n")).toContain("ACP runtime configured, enabled automatically.");
-  });
+  // The "auto-enables acpx" case was dropped: acpx is an upstream-only plugin
+  // and KaijiBot has no bundled ACP plugin to auto-enable.
 
   it("does not auto-enable acpx when a different ACP backend is configured", () => {
     const result = applyPluginAutoEnable({

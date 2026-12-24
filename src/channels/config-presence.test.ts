@@ -8,6 +8,7 @@ import {
   hasPotentialConfiguredChannels,
   listPotentialConfiguredChannelIds,
 } from "./config-presence.js";
+import { listBundledChannelIdsWithPersistedAuthState } from "./plugins/persisted-auth-state.js";
 
 const tempDirs: string[] = [];
 
@@ -61,36 +62,42 @@ describe("config presence", () => {
     const stateDir = makeTempStateDir();
     const env = {
       KAIJIBOT_STATE_DIR: stateDir,
-      MATRIX_ACCESS_TOKEN: "token",
+      FEISHU_APP_ID: "cli_test_app",
     } as NodeJS.ProcessEnv;
 
     expectPotentialConfiguredChannelCase({
       cfg: {},
       env,
-      expectedIds: ["matrix"],
+      expectedIds: ["feishu"],
       expectedConfigured: true,
     });
   });
 
-  it("detects persisted Matrix credentials without config or env", () => {
-    const stateDir = makeTempStateDir();
-    fs.mkdirSync(path.join(stateDir, "credentials", "matrix"), { recursive: true });
-    fs.writeFileSync(
-      path.join(stateDir, "credentials", "matrix", "credentials.json"),
-      JSON.stringify({
-        homeserver: "https://matrix.example.org",
-        userId: "@bot:example.org",
-        accessToken: "token",
-      }),
-      "utf8",
-    );
-    const env = { KAIJIBOT_STATE_DIR: stateDir } as NodeJS.ProcessEnv;
+  // The persisted-credentials detection keys off channel persistedAuthState
+  // metadata — matrix (the fixture below) ships only with upstream KaijiBot
+  // forks, and no bundled channel declares that metadata today.
+  it.skipIf(listBundledChannelIdsWithPersistedAuthState().length === 0)(
+    "detects persisted Matrix credentials without config or env",
+    () => {
+      const stateDir = makeTempStateDir();
+      fs.mkdirSync(path.join(stateDir, "credentials", "matrix"), { recursive: true });
+      fs.writeFileSync(
+        path.join(stateDir, "credentials", "matrix", "credentials.json"),
+        JSON.stringify({
+          homeserver: "https://matrix.example.org",
+          userId: "@bot:example.org",
+          accessToken: "token",
+        }),
+        "utf8",
+      );
+      const env = { KAIJIBOT_STATE_DIR: stateDir } as NodeJS.ProcessEnv;
 
-    expectPotentialConfiguredChannelCase({
-      cfg: {},
-      env,
-      expectedIds: ["matrix"],
-      expectedConfigured: true,
-    });
-  });
+      expectPotentialConfiguredChannelCase({
+        cfg: {},
+        env,
+        expectedIds: ["matrix"],
+        expectedConfigured: true,
+      });
+    },
+  );
 });

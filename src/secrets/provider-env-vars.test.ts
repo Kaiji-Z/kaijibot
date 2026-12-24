@@ -13,10 +13,10 @@ describe("provider env vars", () => {
         "GITHUB_TOKEN",
         "GH_TOKEN",
         "ANTHROPIC_OAUTH_TOKEN",
-        "BRAVE_API_KEY",
-        "DEEPGRAM_API_KEY",
-        "FIRECRAWL_API_KEY",
-        "GROQ_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "EXA_API_KEY",
+        "MOONSHOT_API_KEY",
+        "XAI_API_KEY",
         "PERPLEXITY_API_KEY",
         "OPENROUTER_API_KEY",
         "TAVILY_API_KEY",
@@ -27,10 +27,10 @@ describe("provider env vars", () => {
         "GITHUB_TOKEN",
         "GH_TOKEN",
         "ANTHROPIC_OAUTH_TOKEN",
-        "BRAVE_API_KEY",
-        "DEEPGRAM_API_KEY",
-        "FIRECRAWL_API_KEY",
-        "GROQ_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "EXA_API_KEY",
+        "MOONSHOT_API_KEY",
+        "XAI_API_KEY",
         "PERPLEXITY_API_KEY",
         "OPENROUTER_API_KEY",
         "TAVILY_API_KEY",
@@ -62,6 +62,6 @@ describe("provider env vars", () => {
     expect(getProviderEnvVars("constructor")).toEqual([]);
     expect(getProviderEnvVars("openai")).toEqual(["OPENAI_API_KEY"]);
     expect(getProviderEnvVars("anthropic")).toEqual(["ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]);
-    expect(getProviderEnvVars("fal")).toEqual(["FAL_KEY", "FAL_API_KEY"]);
+    expect(getProviderEnvVars("tavily")).toEqual(["TAVILY_API_KEY"]);
   });
 });

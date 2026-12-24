@@ -18,22 +18,24 @@ afterEach(() => {
   resetPluginAutoEnableTestState();
 });
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("detects typed channel-configured candidates", () => {
+// feishu is the bundled channel in KaijiBot; the original slack/whatsapp/irc
+// cases were upstream-reference channels without source here.
+const FEISHU_CHANNEL_CONFIG = { appId: "cli_test", appSecret: "test-secret" };
+
+describe("applyPluginAutoEnable core", () => {
+  it("detects typed channel-configured candidates", () => {
     const candidates = detectPluginAutoEnableCandidates({
       config: {
-        channels: { slack: { botToken: "x" } },
+        channels: { feishu: { appId: "cli_test", appSecret: "test-secret" } },
       },
       env: makeIsolatedEnv(),
     });
 
     expect(candidates).toEqual([
       {
-        pluginId: "slack",
+        pluginId: "feishu",
         kind: "channel-configured",
-        channelId: "slack",
+        channelId: "feishu",
       },
     ]);
   });
@@ -59,46 +61,40 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
     expect(result.autoEnabledReasons).toEqual({});
   });
 
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)(
-    "auto-enables built-in channels without appending to plugins.allow",
-    () => {
-      const result = applyPluginAutoEnable({
-        config: {
-          channels: { slack: { botToken: "x" } },
-          plugins: { allow: ["telegram"] },
-        },
-        env: makeIsolatedEnv(),
-      });
-
-      expect(result.config.channels?.slack?.enabled).toBe(true);
-      expect(result.config.plugins?.entries?.slack).toBeUndefined();
-      expect(result.config.plugins?.allow).toEqual(["telegram"]);
-      expect(result.autoEnabledReasons).toEqual({
-        slack: ["slack configured"],
-      });
-      expect(result.changes.join("\n")).toContain("Slack configured, enabled automatically.");
-    },
-  );
-
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("does not create plugins.allow when allowlist is unset", () => {
+  it("auto-enables built-in channels without appending to plugins.allow", () => {
     const result = applyPluginAutoEnable({
       config: {
-        channels: { slack: { botToken: "x" } },
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG } },
+        plugins: { allow: ["browser"] },
       },
       env: makeIsolatedEnv(),
     });
 
-    expect(result.config.channels?.slack?.enabled).toBe(true);
+    expect(result.config.channels?.feishu?.enabled).toBe(true);
+    expect(result.config.plugins?.entries?.feishu).toBeUndefined();
+    expect(result.config.plugins?.allow).toEqual(["browser"]);
+    expect(result.autoEnabledReasons).toEqual({
+      feishu: ["feishu configured"],
+    });
+    expect(result.changes.join("\n")).toContain("Feishu configured, enabled automatically.");
+  });
+
+  it("does not create plugins.allow when allowlist is unset", () => {
+    const result = applyPluginAutoEnable({
+      config: {
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG } },
+      },
+      env: makeIsolatedEnv(),
+    });
+
+    expect(result.config.channels?.feishu?.enabled).toBe(true);
     expect(result.config.plugins?.allow).toBeUndefined();
   });
 
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("stores auto-enable reasons in a null-prototype dictionary", () => {
+  it("stores auto-enable reasons in a null-prototype dictionary", () => {
     const result = applyPluginAutoEnable({
       config: {
-        channels: { slack: { botToken: "x" } },
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG } },
       },
       env: makeIsolatedEnv(),
     });
@@ -186,29 +182,9 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
     expect(result.changes).toEqual([]);
   });
 
-  it("auto-enables bundled firecrawl when plugin-owned webFetch config exists", () => {
-    const result = applyPluginAutoEnable({
-      config: {
-        plugins: {
-          allow: ["telegram"],
-          entries: {
-            firecrawl: {
-              config: {
-                webFetch: {
-                  apiKey: "firecrawl-key",
-                },
-              },
-            },
-          },
-        },
-      },
-      env: makeIsolatedEnv(),
-    });
-
-    expect(result.config.plugins?.entries?.firecrawl?.enabled).toBe(true);
-    expect(result.config.plugins?.allow).toEqual(["telegram", "firecrawl"]);
-    expect(result.changes).toContain("firecrawl web fetch configured, enabled automatically.");
-  });
+  // The "auto-enables bundled firecrawl" case was dropped: firecrawl is an
+  // upstream-only plugin and no bundled extension declares the webFetchProviders
+  // contract in KaijiBot, so there is no bundled owner to auto-enable here.
 
   it("skips auto-enable work for configs without channel or plugin-owned surfaces", () => {
     const result = applyPluginAutoEnable({
@@ -259,106 +235,86 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
     expect(result.changes).toEqual([]);
   });
 
-  // Skip on CI: requires upstream-only channels (whatsapp) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("keeps auto-enabled WhatsApp config schema-valid", () => {
+  it("keeps auto-enabled built-in channel config schema-valid", () => {
     const result = applyPluginAutoEnable({
       config: {
         channels: {
-          whatsapp: {
-            allowFrom: ["+15555550123"],
-          },
+          feishu: { ...FEISHU_CHANNEL_CONFIG },
         },
       },
       env: makeIsolatedEnv(),
     });
 
-    expect(result.config.channels?.whatsapp?.enabled).toBe(true);
+    expect(result.config.channels?.feishu?.enabled).toBe(true);
     expect(validateConfigObject(result.config).ok).toBe(true);
   });
 
-  // Skip on CI: requires upstream-only channels (whatsapp) not bundled in KaijiBot
-  it.skipIf(process.env.CI)(
-    "does not append built-in WhatsApp to plugins.allow during auto-enable",
-    () => {
-      const result = applyPluginAutoEnable({
-        config: {
-          channels: {
-            whatsapp: {
-              allowFrom: ["+15555550123"],
-            },
-          },
-          plugins: {
-            allow: ["telegram"],
-          },
-        },
-        env: makeIsolatedEnv(),
-      });
-
-      expect(result.config.channels?.whatsapp?.enabled).toBe(true);
-      expect(result.config.plugins?.allow).toEqual(["telegram"]);
-      expect(validateConfigObject(result.config).ok).toBe(true);
-    },
-  );
-
-  // Skip on CI: requires upstream-only channels (whatsapp) not bundled in KaijiBot
-  it.skipIf(process.env.CI)(
-    "does not re-emit built-in auto-enable changes when rerun with plugins.allow set",
-    () => {
-      const first = applyPluginAutoEnable({
-        config: {
-          channels: {
-            whatsapp: {
-              allowFrom: ["+15555550123"],
-            },
-          },
-          plugins: {
-            allow: ["telegram"],
-          },
-        },
-        env: makeIsolatedEnv(),
-      });
-
-      const second = applyPluginAutoEnable({
-        config: first.config,
-        env: makeIsolatedEnv(),
-      });
-
-      expect(first.changes).toHaveLength(1);
-      expect(second.changes).toEqual([]);
-      expect(second.config).toEqual(first.config);
-    },
-  );
-
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("respects explicit disable", () => {
+  it("does not append built-in channels to plugins.allow during auto-enable", () => {
     const result = applyPluginAutoEnable({
       config: {
-        channels: { slack: { botToken: "x" } },
-        plugins: { entries: { slack: { enabled: false } } },
+        channels: {
+          feishu: { ...FEISHU_CHANNEL_CONFIG },
+        },
+        plugins: {
+          allow: ["browser"],
+        },
       },
       env: makeIsolatedEnv(),
     });
 
-    expect(result.config.plugins?.entries?.slack?.enabled).toBe(false);
+    expect(result.config.channels?.feishu?.enabled).toBe(true);
+    expect(result.config.plugins?.allow).toEqual(["browser"]);
+    expect(validateConfigObject(result.config).ok).toBe(true);
+  });
+
+  it("does not re-emit built-in auto-enable changes when rerun with plugins.allow set", () => {
+    const first = applyPluginAutoEnable({
+      config: {
+        channels: {
+          feishu: { ...FEISHU_CHANNEL_CONFIG },
+        },
+        plugins: {
+          allow: ["browser"],
+        },
+      },
+      env: makeIsolatedEnv(),
+    });
+
+    const second = applyPluginAutoEnable({
+      config: first.config,
+      env: makeIsolatedEnv(),
+    });
+
+    expect(first.changes).toHaveLength(1);
+    expect(second.changes).toEqual([]);
+    expect(second.config).toEqual(first.config);
+  });
+
+  it("respects explicit disable", () => {
+    const result = applyPluginAutoEnable({
+      config: {
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG } },
+        plugins: { entries: { feishu: { enabled: false } } },
+      },
+      env: makeIsolatedEnv(),
+    });
+
+    expect(result.config.plugins?.entries?.feishu?.enabled).toBe(false);
     expect(result.changes).toEqual([]);
   });
 
-  // Skip on CI: requires upstream-only channels (slack) not bundled in KaijiBot
-  it.skipIf(process.env.CI)(
-    "respects built-in channel explicit disable via channels.<id>.enabled",
-    () => {
-      const result = applyPluginAutoEnable({
-        config: {
-          channels: { slack: { botToken: "x", enabled: false } },
-        },
-        env: makeIsolatedEnv(),
-      });
+  it("respects built-in channel explicit disable via channels.<id>.enabled", () => {
+    const result = applyPluginAutoEnable({
+      config: {
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG, enabled: false } },
+      },
+      env: makeIsolatedEnv(),
+    });
 
-      expect(result.config.channels?.slack?.enabled).toBe(false);
-      expect(result.config.plugins?.entries?.slack).toBeUndefined();
-      expect(result.changes).toEqual([]);
-    },
-  );
+    expect(result.config.channels?.feishu?.enabled).toBe(false);
+    expect(result.config.plugins?.entries?.feishu).toBeUndefined();
+    expect(result.changes).toEqual([]);
+  });
 
   it("does not auto-enable plugin channels when only enabled=false is set", () => {
     const result = applyPluginAutoEnable({
@@ -373,20 +329,10 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
     expect(result.changes).toEqual([]);
   });
 
-  // Skip on CI: requires upstream-only channels (irc) not bundled in KaijiBot
-  it.skipIf(process.env.CI)("auto-enables irc when configured via env", () => {
-    const result = applyPluginAutoEnable({
-      config: {},
-      env: {
-        ...makeIsolatedEnv(),
-        IRC_HOST: "irc.libera.chat",
-        IRC_NICK: "kaijibot-bot",
-      },
-    });
-
-    expect(result.config.channels?.irc?.enabled).toBe(true);
-    expect(result.changes.join("\n")).toContain("IRC configured, enabled automatically.");
-  });
+  // The "auto-enables irc via env" case was dropped: env-only channel detection
+  // relies on the channel's configuredState checker, which upstream-only
+  // channels (irc) declared; the bundled feishu/wechat channels have no
+  // env-only configuredState checker in KaijiBot.
 
   it("uses the provided env when loading plugin manifests automatically", () => {
     const stateDir = makeTempDir();
@@ -416,13 +362,13 @@ describe.skipIf(process.env.CI)("applyPluginAutoEnable core", () => {
   it("skips when plugins are globally disabled", () => {
     const result = applyPluginAutoEnable({
       config: {
-        channels: { slack: { botToken: "x" } },
+        channels: { feishu: { ...FEISHU_CHANNEL_CONFIG } },
         plugins: { enabled: false },
       },
       env: makeIsolatedEnv(),
     });
 
-    expect(result.config.plugins?.entries?.slack?.enabled).toBeUndefined();
+    expect(result.config.plugins?.entries?.feishu?.enabled).toBeUndefined();
     expect(result.changes).toEqual([]);
   });
 });

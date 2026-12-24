@@ -43,8 +43,8 @@ describe("message-channel", () => {
   });
 
   it("normalizes gateway message channels and rejects unknown values", () => {
-    expect(resolveGatewayMessageChannel("discord")).toBe("discord");
-    expect(resolveGatewayMessageChannel(" imsg ")).toBe("imessage");
+    expect(resolveGatewayMessageChannel("feishu")).toBe("feishu");
+    expect(resolveGatewayMessageChannel(" lark ")).toBe("feishu");
     expect(resolveGatewayMessageChannel("web")).toBeUndefined();
     expect(resolveGatewayMessageChannel("nope")).toBeUndefined();
   });
@@ -59,8 +59,9 @@ describe("message-channel", () => {
   });
 
   it("reads markdown capability from channel metadata", () => {
-    expect(isMarkdownCapableMessageChannel("telegram")).toBe(true);
-    expect(isMarkdownCapableMessageChannel("whatsapp")).toBe(false);
+    expect(isMarkdownCapableMessageChannel("webchat")).toBe(true);
+    expect(isMarkdownCapableMessageChannel("feishu")).toBe(false);
+    expect(isMarkdownCapableMessageChannel("wechat")).toBe(false);
     setActivePluginRegistry(
       createTestRegistry([
         { pluginId: "demo-markdown-channel", plugin: demoMarkdownPlugin, source: "test" },

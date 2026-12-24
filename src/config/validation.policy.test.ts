@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateConfigObjectRaw } from "./validation.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("config validation SecretRef policy guards", () => {
+describe("config validation SecretRef policy guards", () => {
   it("surfaces a policy error for hooks.token SecretRef objects", () => {
     const result = validateConfigObjectRaw({
       hooks: {
@@ -59,53 +58,21 @@ describe.skipIf(process.env.CI)("config validation SecretRef policy guards", () 
     expect(result.ok).toBe(true);
   });
 
-  it("replaces derived unrecognized-key errors with policy guidance for discord thread binding webhookToken", () => {
-    const result = validateConfigObjectRaw({
-      channels: {
-        discord: {
-          threadBindings: {
-            webhookToken: {
-              source: "env",
-              provider: "default",
-              id: "DISCORD_THREAD_BINDING_WEBHOOK_TOKEN",
-            },
-          },
-        },
-      },
-    });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      const policyIssue = result.issues.find(
-        (entry) => entry.path === "channels.discord.threadBindings.webhookToken",
-      );
-      expect(policyIssue).toBeDefined();
-      expect(policyIssue?.message).toContain(
-        "SecretRef objects are not supported at channels.discord.threadBindings.webhookToken",
-      );
-      expect(
-        result.issues.some(
-          (entry) =>
-            entry.path === "channels.discord.threadBindings" &&
-            entry.message.includes('Unrecognized key: "webhookToken"'),
-        ),
-      ).toBe(false);
-    }
-  });
+  // The "replaces derived unrecognized-key errors with policy guidance" case
+  // was dropped: it relied on the upstream discord channel's SecretRef
+  // security contract (threadBindings.webhookToken). No bundled KaijiBot
+  // channel exposes collectUnsupportedSecretRefConfigCandidates, so the
+  // unrecognized-key replacement branch has no carried surface to exercise.
 
   it("preserves unrelated unknown-key errors when policy and typos coexist", () => {
     const result = validateConfigObjectRaw({
-      channels: {
-        discord: {
-          threadBindings: {
-            webhookToken: {
-              source: "env",
-              provider: "default",
-              id: "DISCORD_THREAD_BINDING_WEBHOOK_TOKEN",
-            },
-            webhookTokne: "typo",
-          },
+      hooks: {
+        token: {
+          source: "env",
+          provider: "default",
+          id: "HOOK_TOKEN",
         },
+        tokens: "typo",
       },
     });
 
@@ -114,16 +81,12 @@ describe.skipIf(process.env.CI)("config validation SecretRef policy guards", () 
       expect(
         result.issues.some(
           (entry) =>
-            entry.path === "channels.discord.threadBindings.webhookToken" &&
+            entry.path === "hooks.token" &&
             entry.message.includes("SecretRef objects are not supported"),
         ),
       ).toBe(true);
       expect(
-        result.issues.some(
-          (entry) =>
-            entry.path === "channels.discord.threadBindings" &&
-            entry.message.includes("webhookTokne"),
-        ),
+        result.issues.some((entry) => entry.path === "hooks" && entry.message.includes("tokens")),
       ).toBe(true);
     }
   });

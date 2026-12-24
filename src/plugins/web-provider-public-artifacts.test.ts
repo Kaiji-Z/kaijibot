@@ -5,8 +5,15 @@ import {
   hasBundledWebSearchProviderPublicArtifact,
 } from "./web-provider-public-artifacts.explicit.js";
 
-// CI: enumerates bundled web provider artifacts whose plugin source is absent on CI.
-describe.skipIf(process.env.CI)("web provider public artifacts", () => {
+// The Firecrawl plugin (extensions/firecrawl) declares `webFetchProviders`, so the guarded
+// branch below runs; if the last bundled web-fetch provider is ever dropped again, the
+// skipIf goes dormant until one returns.
+const bundledWebFetchProviderIds = resolveManifestContractPluginIds({
+  contract: "webFetchProviders",
+  origin: "bundled",
+});
+
+describe("web provider public artifacts", () => {
   it("has a public artifact for every bundled web search provider declared in manifests", () => {
     const pluginIds = resolveManifestContractPluginIds({
       contract: "webSearchProviders",
@@ -19,15 +26,13 @@ describe.skipIf(process.env.CI)("web provider public artifacts", () => {
     }
   });
 
-  it("has a public artifact for every bundled web fetch provider declared in manifests", () => {
-    const pluginIds = resolveManifestContractPluginIds({
-      contract: "webFetchProviders",
-      origin: "bundled",
-    });
-
-    expect(pluginIds).not.toHaveLength(0);
-    for (const pluginId of pluginIds) {
-      expect(hasBundledWebFetchProviderPublicArtifact(pluginId)).toBe(true);
-    }
-  });
+  it.skipIf(bundledWebFetchProviderIds.length === 0)(
+    "has a public artifact for every bundled web fetch provider declared in manifests",
+    () => {
+      expect(bundledWebFetchProviderIds).not.toHaveLength(0);
+      for (const pluginId of bundledWebFetchProviderIds) {
+        expect(hasBundledWebFetchProviderPublicArtifact(pluginId)).toBe(true);
+      }
+    },
+  );
 });

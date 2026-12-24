@@ -23,8 +23,8 @@ describe("secrets configure plan helpers", () => {
         },
       },
       channels: {
-        telegram: {
-          botToken: "token", // pragma: allowlist secret
+        feishu: {
+          appSecret: "token", // pragma: allowlist secret
         },
       },
     } as KaijiBotConfig;
@@ -32,7 +32,7 @@ describe("secrets configure plan helpers", () => {
     const candidates = buildConfigureCandidates(config);
     const paths = candidates.map((entry) => entry.path);
     expect(paths).toContain(TALK_TEST_PROVIDER_API_KEY_PATH);
-    expect(paths).toContain("channels.telegram.botToken");
+    expect(paths).toContain("channels.feishu.appSecret");
   });
 
   it("collects provider upserts and deletes", () => {

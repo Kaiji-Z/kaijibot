@@ -5,6 +5,7 @@ import {
   TALK_TEST_PROVIDER_API_KEY_PATH,
   TALK_TEST_PROVIDER_ID,
 } from "../test-utils/talk-test-provider.js";
+import { getSecretTargetRegistry } from "./target-registry-data.js";
 
 function runTargetRegistrySnippet<T>(source: string): T {
   const childEnv = { ...process.env };
@@ -53,7 +54,14 @@ process.stdout.write(JSON.stringify(result));`,
     expect(targets[0]?.path).toBe(TALK_TEST_PROVIDER_API_KEY_PATH);
   });
 
-  it("resolves config targets by exact path including sibling ref metadata", () => {
+  // The sibling-ref metadata this test exercises (channels.<id>.serviceAccount /
+  // accessToken pairs) shipped with the upstream matrix/googlechat channel
+  // contracts — no bundled kaijibot.json target carries a refPath today.
+  it.skipIf(
+    !getSecretTargetRegistry().some(
+      (entry) => entry.configFile === "kaijibot.json" && Boolean(entry.refPathPattern),
+    ),
+  )("resolves config targets by exact path including sibling ref metadata", () => {
     const target = runTargetRegistrySnippet<{
       entry?: { id?: string };
       refPathSegments?: string[];

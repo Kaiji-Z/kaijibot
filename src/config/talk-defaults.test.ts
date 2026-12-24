@@ -8,10 +8,7 @@ import {
   normalizeConfigDocBaselineHelpPath,
 } from "./doc-baseline.js";
 import { FIELD_HELP } from "./schema.help.js";
-import {
-  describeTalkSilenceTimeoutDefaults,
-  TALK_SILENCE_TIMEOUT_MS_BY_PLATFORM,
-} from "./talk-defaults.js";
+import { describeTalkSilenceTimeoutDefaults } from "./talk-defaults.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -19,8 +16,10 @@ function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(repoRoot, relativePath), "utf8");
 }
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("talk silence timeout defaults", () => {
+// The "matches the Apple and Android runtime constants" case was dropped: it
+// reads apps/macos / apps/ios / apps/android client sources that do not exist
+// in KaijiBot (no apps/ directory in this repo).
+describe("talk silence timeout defaults", () => {
   it("keeps help text and docs aligned with the policy", async () => {
     const defaultsDescription = describeTalkSilenceTimeoutDefaults();
     const baseline = await buildConfigDocBaseline();
@@ -32,23 +31,5 @@ describe.skipIf(process.env.CI)("talk silence timeout defaults", () => {
     expect(talkEntry?.help).toContain(defaultsDescription);
     expect(readRepoFile("docs/gateway/configuration-reference.md")).toContain(defaultsDescription);
     expect(readRepoFile("docs/nodes/talk.md")).toContain(defaultsDescription);
-  });
-
-  it("matches the Apple and Android runtime constants", () => {
-    const macDefaults = readRepoFile("apps/macos/Sources/KaijiBot/TalkDefaults.swift");
-    const iosDefaults = readRepoFile("apps/ios/Sources/Voice/TalkDefaults.swift");
-    const androidDefaults = readRepoFile(
-      "apps/android/app/src/main/java/ai/kaijibot/app/voice/TalkDefaults.kt",
-    );
-
-    expect(macDefaults).toContain(
-      `static let silenceTimeoutMs = ${TALK_SILENCE_TIMEOUT_MS_BY_PLATFORM.macos}`,
-    );
-    expect(iosDefaults).toContain(
-      `static let silenceTimeoutMs = ${TALK_SILENCE_TIMEOUT_MS_BY_PLATFORM.ios}`,
-    );
-    expect(androidDefaults).toContain(
-      `const val defaultSilenceTimeoutMs = ${TALK_SILENCE_TIMEOUT_MS_BY_PLATFORM.android}L`,
-    );
   });
 });

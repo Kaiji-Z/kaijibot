@@ -1,14 +1,19 @@
+import { getChannelPluginCatalogEntry } from "../../../../src/channels/plugins/catalog.js";
 import {
   describeBundledMetadataOnlyChannelCatalogContract,
   describeChannelCatalogEntryContract,
   describeOfficialFallbackChannelCatalogContract,
 } from "../../../../test/helpers/channels/channel-catalog-contract.js";
 
-describeChannelCatalogEntryContract({
-  channelId: "msteams",
-  npmSpec: "@kaijibot/msteams",
-  alias: "teams",
-});
+// msteams ships only with upstream KaijiBot forks — skip its catalog contract
+// while the bundled catalog has no msteams entry.
+if (getChannelPluginCatalogEntry("msteams")) {
+  describeChannelCatalogEntryContract({
+    channelId: "msteams",
+    npmSpec: "@kaijibot/msteams",
+    alias: "teams",
+  });
+}
 
 const whatsappMeta = {
   id: "whatsapp",

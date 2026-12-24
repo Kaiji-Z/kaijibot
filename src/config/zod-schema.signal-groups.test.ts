@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { validateConfigObject } from "./config.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("signal groups schema", () => {
-  it("accepts top-level Signal groups overrides", () => {
+// Renamed from "signal groups": signal is an upstream-reference channel without
+// source in KaijiBot; feishu is the bundled channel whose groups schema guards
+// the same per-group override + strict-entry behavior.
+describe("bundled channel groups schema", () => {
+  it("accepts top-level feishu groups overrides", () => {
     const res = validateConfigObject({
       channels: {
-        signal: {
+        feishu: {
+          dmPolicy: "open",
+          allowFrom: ["*"],
           groups: {
             "*": {
               requireMention: false,
             },
-            "+1234567890": {
+            ou_1234567890: {
               requireMention: true,
             },
           },
@@ -22,10 +26,12 @@ describe.skipIf(process.env.CI)("signal groups schema", () => {
     expect(res.ok).toBe(true);
   });
 
-  it("accepts per-account Signal groups overrides", () => {
+  it("accepts per-account feishu groups overrides", () => {
     const res = validateConfigObject({
       channels: {
-        signal: {
+        feishu: {
+          dmPolicy: "open",
+          allowFrom: ["*"],
           accounts: {
             primary: {
               groups: {
@@ -42,10 +48,12 @@ describe.skipIf(process.env.CI)("signal groups schema", () => {
     expect(res.ok).toBe(true);
   });
 
-  it("rejects unknown keys in Signal groups entries", () => {
+  it("rejects unknown keys in feishu groups entries", () => {
     const res = validateConfigObject({
       channels: {
-        signal: {
+        feishu: {
+          dmPolicy: "open",
+          allowFrom: ["*"],
           groups: {
             "*": {
               requireMention: false,
@@ -58,7 +66,7 @@ describe.skipIf(process.env.CI)("signal groups schema", () => {
 
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.issues.some((issue) => issue.path.startsWith("channels.signal.groups"))).toBe(
+      expect(res.issues.some((issue) => issue.path.startsWith("channels.feishu.groups"))).toBe(
         true,
       );
     }

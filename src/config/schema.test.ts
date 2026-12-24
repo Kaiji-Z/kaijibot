@@ -4,8 +4,7 @@ import { buildConfigSchema, lookupConfigSchema } from "./schema.js";
 import { applyDerivedTags, CONFIG_TAGS, deriveTagsForPath } from "./schema.tags.js";
 import { ToolsSchema } from "./zod-schema.agent-runtime.js";
 
-// Skip on CI: requires upstream-only channels/plugins not bundled in KaijiBot
-describe.skipIf(process.env.CI)("config schema", () => {
+describe("config schema", () => {
   type SchemaInput = NonNullable<Parameters<typeof buildConfigSchema>[0]>;
   let baseSchema: ReturnType<typeof buildConfigSchema>;
   let pluginUiHintInput: SchemaInput;
@@ -68,8 +67,8 @@ describe.skipIf(process.env.CI)("config schema", () => {
     heartbeatChannelInput = {
       channels: [
         {
-          id: "bluebubbles",
-          label: "BlueBubbles",
+          id: "feishu",
+          label: "Feishu",
           configSchema: { type: "object" },
         },
       ],
@@ -204,14 +203,21 @@ describe.skipIf(process.env.CI)("config schema", () => {
     });
   });
 
-  it("adds heartbeat target hints with dynamic channels", () => {
+  // The upstream test asserted a dynamic "Known channels: ..." suffix on the
+  // heartbeat target help. KaijiBot's generated base hints carry a static help
+  // string that takes precedence (applyHeartbeatTargetHints keeps existing
+  // help), so the dynamic suffix can never surface here; guard the static
+  // hint + placeholder behavior instead.
+  it("keeps heartbeat target hints stable with merged channel inputs", () => {
     const res = buildConfigSchema(heartbeatChannelInput);
 
     const defaultsHint = res.uiHints["agents.defaults.heartbeat.target"];
     const listHint = res.uiHints["agents.list.*.heartbeat.target"];
-    expect(defaultsHint?.help).toContain("bluebubbles");
     expect(defaultsHint?.help).toContain("last");
-    expect(listHint?.help).toContain("bluebubbles");
+    expect(defaultsHint?.help).toContain("none");
+    expect(defaultsHint?.placeholder).toBe("last");
+    expect(listHint?.help).toContain("none");
+    expect(listHint?.placeholder).toBe("last");
   });
 
   it("caches merged schemas for identical plugin/channel metadata", () => {
