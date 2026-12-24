@@ -144,6 +144,7 @@ describe.skipIf(process.env.CI)("QmdMemoryManager", () => {
   let tmpRoot: string;
   let workspaceDir: string;
   let stateDir: string;
+  let originalStateDir: string | undefined;
   let cfg: KaijiBotConfig;
   const agentId = "main";
   const openManagers = new Set<QmdMemoryManager>();
@@ -212,7 +213,8 @@ describe.skipIf(process.env.CI)("QmdMemoryManager", () => {
     // Only workspace must exist for configured collection paths; state paths are
     // created lazily by manager code when needed.
     await fs.mkdir(workspaceDir, { recursive: true });
-    process.env.OPENCLAW_STATE_DIR = stateDir;
+    originalStateDir = process.env.KAIJIBOT_STATE_DIR;
+    process.env.KAIJIBOT_STATE_DIR = stateDir;
     // Keep the default Windows path unresolved for most tests so spawn mocks can
     // match the logical package command. Tests that verify wrapper resolution
     // install explicit shim fixtures inline.
@@ -259,7 +261,12 @@ describe.skipIf(process.env.CI)("QmdMemoryManager", () => {
     embedStartupJitterSpy?.mockRestore();
     embedStartupJitterSpy = null;
     vi.useRealTimers();
-    delete process.env.OPENCLAW_STATE_DIR;
+    if (originalStateDir === undefined) {
+      delete process.env.KAIJIBOT_STATE_DIR;
+    } else {
+      process.env.KAIJIBOT_STATE_DIR = originalStateDir;
+    }
+    originalStateDir = undefined;
     if (originalPath === undefined) {
       delete process.env.PATH;
     } else {

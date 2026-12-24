@@ -75,6 +75,7 @@ describe.skipIf(process.env.CI)("buildMemoryFlushPlan", () => {
             ...cfg.agents?.defaults,
             compaction: {
               memoryFlush: {
+                enabled: true,
                 prompt: "Store durable notes in memory/YYYY-MM-DD.md",
               },
             },
@@ -101,6 +102,7 @@ describe.skipIf(process.env.CI)("buildMemoryFlushPlan", () => {
             ...cfg.agents?.defaults,
             compaction: {
               memoryFlush: {
+                enabled: true,
                 prompt: "Store notes.\nCurrent time: already present",
               },
             },
@@ -114,8 +116,16 @@ describe.skipIf(process.env.CI)("buildMemoryFlushPlan", () => {
     expect((plan?.prompt.match(/Current time:/g) ?? []).length).toBe(1);
   });
 
-  it("defaults to safe prompts and gating values", () => {
-    const plan = buildMemoryFlushPlan();
+  it("is default-off and defaults to safe prompts and gating values when enabled", () => {
+    expect(buildMemoryFlushPlan()).toBeNull();
+
+    const plan = buildMemoryFlushPlan({
+      cfg: {
+        agents: {
+          defaults: { compaction: { memoryFlush: { enabled: true } } },
+        },
+      },
+    });
     expect(plan).not.toBeNull();
     expect(plan?.softThresholdTokens).toBe(DEFAULT_MEMORY_FLUSH_SOFT_TOKENS);
     expect(plan?.forceFlushTranscriptBytes).toBe(DEFAULT_MEMORY_FLUSH_FORCE_TRANSCRIPT_BYTES);
@@ -144,6 +154,7 @@ describe.skipIf(process.env.CI)("buildMemoryFlushPlan", () => {
             compaction: {
               reserveTokensFloor: Number.NaN,
               memoryFlush: {
+                enabled: true,
                 softThresholdTokens: -100,
               },
             },
@@ -164,6 +175,7 @@ describe.skipIf(process.env.CI)("buildMemoryFlushPlan", () => {
           defaults: {
             compaction: {
               memoryFlush: {
+                enabled: true,
                 forceFlushTranscriptBytes: "3mb",
               },
             },
