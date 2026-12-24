@@ -1110,6 +1110,8 @@
     "protocol:gen": "node --import tsx scripts/protocol-gen.ts",
     "runtime-sidecars:check": "node --import tsx scripts/generate-runtime-sidecar-paths-baseline.ts --check",
     "runtime-sidecars:gen": "node --import tsx scripts/generate-runtime-sidecar-paths-baseline.ts --write",
+    "secrets:matrix": "node --import tsx scripts/generate-secretref-credential-matrix.ts --write",
+    "secrets:matrix:check": "node --import tsx scripts/generate-secretref-credential-matrix.ts --check",
     "stage:bundled-plugin-runtime-deps": "node scripts/stage-bundled-plugin-runtime-deps.mjs",
     "start": "node scripts/run-node.mjs",
     "test": "node scripts/test-projects.mjs",
