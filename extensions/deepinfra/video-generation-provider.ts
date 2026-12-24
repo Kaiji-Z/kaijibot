@@ -62,13 +62,17 @@ function normalizeDeepInfraVideoUrl(url: string): string {
   return new URL(url, "https://api.deepinfra.com").href;
 }
 
+function resolveVideoFileExtension(mimeType: string): string {
+  return extensionForMime(mimeType) ?? ".mp4";
+}
+
 function parseVideoDataUrl(url: string): GeneratedVideoAsset | undefined {
   const match = /^data:([^;,]+);base64,(.+)$/u.exec(url);
   if (!match) {
     return undefined;
   }
   const mimeType = match[1] ?? "video/mp4";
-  const ext = extensionForMime(mimeType)?.slice(1) ?? "mp4";
+  const ext = resolveVideoFileExtension(mimeType).slice(1);
   const canonicalBase64 = canonicalizeBase64(match[2] ?? "");
   if (!canonicalBase64) {
     throw new Error("DeepInfra video response returned malformed data URL base64");

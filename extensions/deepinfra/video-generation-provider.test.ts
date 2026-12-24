@@ -1,18 +1,43 @@
-import {
-  getProviderHttpMocks,
-  installProviderHttpMockCleanup,
-} from "kaijibot/plugin-sdk/provider-http-test-mocks";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-const { postJsonRequestMock, resolveProviderHttpRequestConfigMock } = getProviderHttpMocks();
+const {
+  assertOkOrThrowHttpErrorMock,
+  postJsonRequestMock,
+  resolveApiKeyForProviderMock,
+  resolveProviderHttpRequestConfigMock,
+} = vi.hoisted(() => ({
+  assertOkOrThrowHttpErrorMock: vi.fn(async () => {}),
+  postJsonRequestMock: vi.fn(),
+  resolveApiKeyForProviderMock: vi.fn(async () => ({ apiKey: "provider-key" })),
+  resolveProviderHttpRequestConfigMock: vi.fn((params: Record<string, unknown>) => ({
+    baseUrl: params.baseUrl ?? params.defaultBaseUrl ?? "",
+    allowPrivateNetwork: false,
+    headers: new Headers(params.defaultHeaders as HeadersInit | undefined),
+    dispatcherPolicy: undefined,
+  })),
+}));
+
+vi.mock("kaijibot/plugin-sdk/provider-auth-runtime", () => ({
+  resolveApiKeyForProvider: resolveApiKeyForProviderMock,
+}));
+
+vi.mock("kaijibot/plugin-sdk/provider-http", () => ({
+  assertOkOrThrowHttpError: assertOkOrThrowHttpErrorMock,
+  postJsonRequest: postJsonRequestMock,
+  resolveProviderHttpRequestConfig: resolveProviderHttpRequestConfigMock,
+}));
+
+afterAll(() => {
+  vi.doUnmock("kaijibot/plugin-sdk/provider-auth-runtime");
+  vi.doUnmock("kaijibot/plugin-sdk/provider-http");
+  vi.resetModules();
+});
 
 let buildDeepInfraVideoGenerationProvider: typeof import("./video-generation-provider.js").buildDeepInfraVideoGenerationProvider;
 
 beforeAll(async () => {
   ({ buildDeepInfraVideoGenerationProvider } = await import("./video-generation-provider.js"));
 });
-
-installProviderHttpMockCleanup();
 
 function requireFirstPostJsonRequest(): unknown {
   const [call] = postJsonRequestMock.mock.calls;
@@ -24,6 +49,13 @@ function requireFirstPostJsonRequest(): unknown {
 
 // Skip on CI: video provider not implemented in this build
 describe.skipIf(process.env.CI)("deepinfra video generation provider", () => {
+  afterEach(() => {
+    assertOkOrThrowHttpErrorMock.mockClear();
+    postJsonRequestMock.mockReset();
+    resolveApiKeyForProviderMock.mockClear();
+    resolveProviderHttpRequestConfigMock.mockClear();
+  });
+
   it("creates native text-to-video requests and returns the hosted output URL", async () => {
     const release = vi.fn(async () => {});
     postJsonRequestMock.mockResolvedValue({
