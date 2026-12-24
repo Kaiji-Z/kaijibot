@@ -33,6 +33,51 @@ vi.mock("kaijibot/plugin-sdk/provider-http", () => ({
   resolveProviderHttpRequestConfig: resolveProviderHttpRequestConfigMock,
 }));
 
+// The shared image helpers are not implemented in this build; provide the
+// minimal decoding contract the provider relies on (strict base64, data URLs,
+// and buffer-to-data-URL conversion) so the provider logic stays testable.
+vi.mock("kaijibot/plugin-sdk/image-generation", () => ({
+  generatedImageAssetFromBase64: ({
+    base64,
+    index,
+    mimeType,
+  }: {
+    base64: string;
+    index: number;
+    mimeType?: string;
+  }) => {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(base64)) {
+      return undefined;
+    }
+    const buffer = Buffer.from(base64, "base64");
+    if (buffer.length === 0) {
+      return undefined;
+    }
+    return {
+      buffer,
+      mimeType: mimeType ?? "image/png",
+      fileName: `image-${index + 1}.png`,
+    };
+  },
+  generatedImageAssetFromDataUrl: ({ dataUrl, index }: { dataUrl: string; index: number }) => {
+    const match = /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/u.exec(dataUrl);
+    if (!match) {
+      return undefined;
+    }
+    const buffer = Buffer.from(match[2] ?? "", "base64");
+    if (buffer.length === 0) {
+      return undefined;
+    }
+    return {
+      buffer,
+      mimeType: match[1] ?? "image/png",
+      fileName: `image-${index + 1}.png`,
+    };
+  },
+  toImageDataUrl: (image: { buffer: Buffer; mimeType?: string }): string =>
+    `data:${image.mimeType ?? "image/png"};base64,${image.buffer.toString("base64")}`,
+}));
+
 function requireOpenRouterPostBody(): {
   messages?: Array<{ content?: unknown }>;
 } {
@@ -147,6 +192,7 @@ describe.skipIf(process.env.CI)("openrouter image generation provider", () => {
           },
         },
       },
+      ssrfPolicy: { allowRfc2544BenchmarkRange: true },
     } as unknown as Parameters<typeof provider.generateImage>[0] & {
       ssrfPolicy: { allowRfc2544BenchmarkRange: true };
     });
