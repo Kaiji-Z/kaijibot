@@ -132,6 +132,7 @@ describe("extensionForMime", () => {
     { mime: "audio/mp4", expected: ".m4a" },
     { mime: "video/mp4", expected: ".mp4" },
     { mime: "video/quicktime", expected: ".mov" },
+    { mime: "video/webm", expected: ".webm" },
     { mime: "application/pdf", expected: ".pdf" },
     { mime: "text/plain", expected: ".txt" },
     { mime: "text/markdown", expected: ".md" },
