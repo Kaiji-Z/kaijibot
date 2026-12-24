@@ -5,6 +5,7 @@ import baseConfig, {
   resolveLocalVitestMaxWorkers,
   resolveLocalVitestScheduling,
 } from "../../vitest.config.ts";
+import { resolveVitestIsolation } from "../../vitest/vitest.scoped-config.ts";
 import { parseVitestProcessStats } from "../../vitest/vitest.system-load.ts";
 
 describe("resolveLocalVitestMaxWorkers", () => {
@@ -168,6 +169,21 @@ describe("resolveLocalVitestScheduling", () => {
       fileParallelism: true,
       throttledBySystem: false,
     });
+  });
+});
+
+describe("resolveVitestIsolation", () => {
+  it("isolates local runs: files share a worker, so one file's mocks reach the next", () => {
+    expect(resolveVitestIsolation({})).toBe(true);
+  });
+
+  it("keeps CI isolated whatever the local opt-out says", () => {
+    expect(resolveVitestIsolation({ CI: "true", KAIJIBOT_VITEST_ISOLATE: "0" })).toBe(true);
+  });
+
+  it("lets KAIJIBOT_VITEST_ISOLATE=0 bring back the shared-cache run", () => {
+    expect(resolveVitestIsolation({ KAIJIBOT_VITEST_ISOLATE: "0" })).toBe(false);
+    expect(resolveVitestIsolation({ KAIJIBOT_VITEST_ISOLATE: " false " })).toBe(false);
   });
 });
 

@@ -32,10 +32,19 @@ function relativizeScopedPatterns(values: string[], dir?: string): string[] {
 export function resolveVitestIsolation(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  // CI workers share module state across files without isolation, causing
-  // cross-file pollution (env vars, plugin caches, mocks). Isolate on CI for
-  // determinism; keep non-isolated locally for speed.
-  return env.CI === "true" || env.GITHUB_ACTIONS === "true";
+  // Test files share a worker. Without isolation the first file to import a module bakes its
+  // mocks into that module for every later file in the worker, so a file passes or fails by
+  // what ran before it (measured 2026-12-24: of 187 failing files in a local full run, 107
+  // passed as soon as files were isolated — gateway 83 → 12, infra 37 → 21, extensions
+  // 45 → 25 — and the non-isolated gateway lane hung where the isolated one ends in 54s).
+  if (env.CI === "true" || env.GITHUB_ACTIONS === "true") {
+    return true;
+  }
+  const override = env.KAIJIBOT_VITEST_ISOLATE?.trim().toLowerCase();
+  if (override === "0" || override === "false") {
+    return false;
+  }
+  return true;
 }
 
 const SCOPED_PROJECT_GROUP_ORDER_BY_NAME = new Map(
@@ -149,6 +158,9 @@ export function createScopedVitestConfig(
 ) {
   const base = sharedVitestConfig as Record<string, unknown>;
   const baseTest = sharedVitestConfig.test ?? {};
+  // `sequence` exists at runtime but not on this vitest build's config type; read it once,
+  // cast, so the groupOrder merge below keeps the base sequencing fields.
+  const baseSequence = (baseTest as { sequence?: Record<string, unknown> }).sequence;
   const scopedDir = options?.dir;
   const env = options?.env;
   const includeFromEnv = loadPatternListFromEnv("KAIJIBOT_VITEST_INCLUDE_FILE", env);
@@ -195,7 +207,7 @@ export function createScopedVitestConfig(
         ? {}
         : {
             sequence: {
-              ...baseTest.sequence,
+              ...baseSequence,
               groupOrder: scopedGroupOrder,
             },
           }),
