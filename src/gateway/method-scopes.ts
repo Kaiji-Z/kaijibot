@@ -129,6 +129,11 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "talk.config",
     "agents.files.list",
     "agents.files.get",
+    // Cognitive task audit + dialogue archive browsing (Control UI system panel); read-only.
+    "tasks.list",
+    "tasks.get",
+    "dialogues.list",
+    "dialogues.get",
   ],
   [WRITE_SCOPE]: [
     "send",

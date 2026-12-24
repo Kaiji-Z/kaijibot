@@ -2068,8 +2068,7 @@ export async function startGatewayServer(
           type InsightCategory = import("../cognitive/types.js").InsightCategory;
           type Fragment = import("../cognitive/insight/fragment-types.js").Fragment;
           type CorrectionRecord = import("../cognitive/correction/types.js").CorrectionRecord;
-          type ExtractedItem =
-            import("../../extensions/memory-core/src/consolidation-types.js").ExtractedItem;
+          type ExtractedItem = import("../../extensions/memory-core/index.js").ExtractedItem;
           const { mergeTypedInsights, HALF_LIFE_BY_CATEGORY } =
             await import("../cognitive/persona/curator.js");
 
@@ -2267,12 +2266,10 @@ export async function startGatewayServer(
             // Memory repair — structural repair step after consolidation routing
             repairDeps: {
               repairMemoryStructure: async (workspaceDir: string) => {
-                const { repairMemoryStructure } =
-                  await import("../../extensions/memory-core/src/memory-repair.js");
+                const { repairMemoryStructure, parseMemoryIndex, serializeIndex } =
+                  await import("../../extensions/memory-core/index.js");
                 const nodeFs = await import("node:fs/promises");
                 const path = await import("node:path");
-                const { parseMemoryIndex, serializeIndex } =
-                  await import("../../extensions/memory-core/src/memory-index.js");
 
                 return repairMemoryStructure(workspaceDir, {
                   readRawMemoryIndex: async (wsDir: string) => {
@@ -2415,10 +2412,8 @@ export async function startGatewayServer(
     if (!minimalTestGateway) {
       void (async () => {
         try {
-          const { resolveWikiConfig, resolveEffectiveVaultRoot } =
-            await import("../../extensions/knowledge-wiki/src/config.js");
-          const { runWikiIngestAllAgents } =
-            await import("../../extensions/knowledge-wiki/src/ingest.js");
+          const { resolveWikiConfig, resolveEffectiveVaultRoot, runWikiIngestAllAgents } =
+            await import("../../extensions/knowledge-wiki/index.js");
           const { resolveConsolidationWorkspaces } =
             await import("../memory-host-sdk/consolidation.js");
           const { createStandaloneGenerateText } =
