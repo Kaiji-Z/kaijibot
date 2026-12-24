@@ -428,11 +428,20 @@ describe("acquireSessionWriteLock", () => {
   });
   it("keeps other signal listeners registered", () => {
     const keepAlive = () => {};
-    process.on("SIGINT", keepAlive);
-
-    __testing.handleTerminationSignal("SIGINT");
-
-    expect(process.listeners("SIGINT")).toContain(keepAlive);
-    process.off("SIGINT", keepAlive);
+    // The handler state lives on `process`, so handlers left by other test files in this
+    // worker decide whether the lock handler counts as the only SIGINT listener. When it does,
+    // it re-raises the signal for real — which ended the whole vitest run (measured
+    // 2026-12-24: the agents lane died with exit 130 right after this file). Keep the kill
+    // mock like the sibling tests do.
+    const originalKill = process.kill.bind(process);
+    process.kill = ((_pid: number, _signal?: NodeJS.Signals) => true) as typeof process.kill;
+    try {
+      process.on("SIGINT", keepAlive);
+      __testing.handleTerminationSignal("SIGINT");
+      expect(process.listeners("SIGINT")).toContain(keepAlive);
+    } finally {
+      process.off("SIGINT", keepAlive);
+      process.kill = originalKill;
+    }
   });
 });
