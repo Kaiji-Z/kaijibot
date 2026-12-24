@@ -4,6 +4,7 @@ import { buildProviderReplayFamilyHooks } from "kaijibot/plugin-sdk/provider-mod
 import { applyDeepSeekConfig, DEEPSEEK_DEFAULT_MODEL_REF } from "./onboard.js";
 import { buildDeepSeekProvider } from "./provider-catalog.js";
 import { createDeepSeekV4ThinkingWrapper } from "./stream.js";
+import { inspectDeepSeekToolSchemas, normalizeDeepSeekToolSchemas } from "./tool-schemas.js";
 
 const PROVIDER_ID = "deepseek";
 
@@ -47,6 +48,8 @@ export default defineSingleProviderPluginEntry({
     ...buildProviderReplayFamilyHooks({
       family: "openai-compatible",
     }),
+    normalizeToolSchemas: normalizeDeepSeekToolSchemas,
+    inspectToolSchemas: inspectDeepSeekToolSchemas,
     wrapStreamFn: (ctx) => createDeepSeekV4ThinkingWrapper(ctx.streamFn, ctx.thinkingLevel),
   },
 });
