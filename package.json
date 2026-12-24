@@ -1199,7 +1199,7 @@
     "express": "^5.2.1",
     "file-type": "22.0.0",
     "gaxios": "7.1.4",
-    "hono": "4.13.18",
+    "hono": "4.13.26",
     "https-proxy-agent": "^9.0.0",
     "ipaddr.js": "^2.3.0",
     "jiti": "^2.6.1",
@@ -1270,7 +1270,7 @@
   "pnpm": {
     "overrides": {
       "@anthropic-ai/sdk": "0.129.0",
-      "hono": "4.13.18",
+      "hono": "4.13.26",
       "@hono/node-server": "2.1.7",
       "axios": "1.20.0",
       "defu": "6.1.5",
