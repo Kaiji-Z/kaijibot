@@ -634,6 +634,10 @@ export function createWebFetchTool(options?: {
         return jsonResult({
           ...result,
           text: shaped.text,
+          // The shaping compacts the wrapped text, so the lengths describe that text, not the
+          // one the wrapper produced.
+          length: shaped.totalChars,
+          wrappedLength: shaped.totalChars,
           ...(shaped.spilled
             ? {
                 savedTo: shaped.savedTo,
