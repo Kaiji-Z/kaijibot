@@ -1,0 +1,18 @@
+{
+  "name": "@kaijibot/firecrawl-plugin",
+  "version": "2026.4.20",
+  "private": true,
+  "description": "KaijiBot Firecrawl plugin",
+  "type": "module",
+  "dependencies": {
+    "@sinclair/typebox": "0.34.49"
+  },
+  "devDependencies": {
+    "@kaijibot/plugin-sdk": "workspace:*"
+  },
+  "kaijibot": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
