@@ -5,6 +5,14 @@ import { isAuthorizedBrowserRequest } from "./http-auth.js";
 
 export function installBrowserCommonMiddleware(app: Express) {
   app.use((req, res, next) => {
+    const existing = (req as unknown as { signal?: AbortSignal }).signal;
+    if (existing instanceof AbortSignal) {
+      // Node 26.1+ gives IncomingMessage a native `signal` with only a getter, so the assignment
+      // below throws in strict mode and every request answered 500. The native signal aborts
+      // when the client disconnects, which is what the handlers need.
+      next();
+      return;
+    }
     const ctrl = new AbortController();
     const abort = () => ctrl.abort(new Error("request aborted"));
     req.once("aborted", abort);
