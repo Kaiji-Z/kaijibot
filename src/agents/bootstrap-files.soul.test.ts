@@ -14,7 +14,9 @@ describe("resolveSoulPreset", () => {
     expect(result).toBe("intj");
   });
 
-  it("returns defaults soul when agent has no own preset", () => {
+  // Soul preset inheritance was removed on purpose (3a7c3113 "per-agent only,
+  // no defaults/root fallback") — defaults/root values must be ignored.
+  it("ignores agents.defaults.soul when agent has no own preset", () => {
     const config = {
       agents: {
         defaults: { soul: { preset: "entp" } },
@@ -23,19 +25,19 @@ describe("resolveSoulPreset", () => {
     } as unknown as KaijiBotConfig;
 
     const result = resolveSoulPreset(config, "main");
-    expect(result).toBe("entp");
+    expect(result).toBeUndefined();
   });
 
-  it("falls back to global soul.preset when no per-agent and no defaults", () => {
+  it("ignores global soul.preset when no per-agent preset is set", () => {
     const config = {
       soul: { preset: "infj" },
     } as unknown as KaijiBotConfig;
 
     const result = resolveSoulPreset(config, "main");
-    expect(result).toBe("infj");
+    expect(result).toBeUndefined();
   });
 
-  it("per-agent takes priority over defaults and global", () => {
+  it("per-agent preset wins even when defaults and global soul are present", () => {
     const config = {
       soul: { preset: "infj" },
       agents: {
@@ -48,7 +50,7 @@ describe("resolveSoulPreset", () => {
     expect(result).toBe("intj");
   });
 
-  it("defaults takes priority over global", () => {
+  it("ignores both agents.defaults.soul and global soul.preset for an unlisted agent", () => {
     const config = {
       soul: { preset: "infj" },
       agents: {
@@ -57,7 +59,7 @@ describe("resolveSoulPreset", () => {
     } as unknown as KaijiBotConfig;
 
     const result = resolveSoulPreset(config, "main");
-    expect(result).toBe("entp");
+    expect(result).toBeUndefined();
   });
 
   it("returns undefined when no soul preset anywhere", () => {
@@ -84,7 +86,7 @@ describe("resolveSoulPreset", () => {
     expect(result).toBe("intj");
   });
 
-  it("falls back to global when agentId not in list and no defaults", () => {
+  it("ignores global soul.preset when agentId is not in the list", () => {
     const config = {
       soul: { preset: "infj" },
       agents: {
@@ -93,6 +95,6 @@ describe("resolveSoulPreset", () => {
     } as unknown as KaijiBotConfig;
 
     const result = resolveSoulPreset(config, "main");
-    expect(result).toBe("infj");
+    expect(result).toBeUndefined();
   });
 });

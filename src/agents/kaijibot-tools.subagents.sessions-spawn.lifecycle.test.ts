@@ -146,6 +146,12 @@ describe("kaijibot-tools: subagents (sessions_spawn lifecycle)", () => {
           debounceMs: 0,
         },
       },
+      agents: {
+        defaults: {
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
+      },
     });
     resetSubagentRegistryForTests();
     hookRunnerMocks.runSubagentSpawning.mockClear();

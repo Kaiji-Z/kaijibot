@@ -37,6 +37,8 @@ function setSubagentLimits(subagents: Record<string, unknown>) {
     session: createPerSenderSessionConfig({ store: storeTemplatePath }),
     agents: {
       defaults: {
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
         subagents,
       },
     },
@@ -77,6 +79,12 @@ describe("sessions_spawn depth + child limits", () => {
     );
     configOverride = {
       session: createPerSenderSessionConfig({ store: storeTemplatePath }),
+      agents: {
+        defaults: {
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
+      },
     };
 
     callGatewayMock.mockImplementation(async (opts: unknown) => {
@@ -187,6 +195,7 @@ describe("sessions_spawn depth + child limits", () => {
       session: createPerSenderSessionConfig({ store: storeTemplatePath }),
       agents: {
         defaults: {
+          model: { primary: "openai/gpt-4" },
           subagents: {
             maxSpawnDepth: 2,
             maxChildrenPerAgent: 1,
@@ -220,6 +229,7 @@ describe("sessions_spawn depth + child limits", () => {
       session: createPerSenderSessionConfig({ store: storeTemplatePath }),
       agents: {
         defaults: {
+          model: { primary: "openai/gpt-4" },
           subagents: {
             maxSpawnDepth: 2,
             maxChildrenPerAgent: 2,
@@ -276,6 +286,7 @@ describe("sessions_spawn depth + child limits", () => {
       session: createPerSenderSessionConfig({ store: storeTemplatePath }),
       agents: {
         defaults: {
+          model: { primary: "openai/gpt-4" },
           subagents: {
             maxSpawnDepth: 2,
             maxChildrenPerAgent: 5,

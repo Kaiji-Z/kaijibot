@@ -23,6 +23,8 @@ const hoisted = vi.hoisted(() => ({
     agents: {
       defaults: {
         workspace: "/tmp",
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
       },
     },
   },
@@ -182,6 +184,13 @@ describe("sessions_spawn subagent lifecycle hooks", () => {
       session: {
         mainKey: "main",
         scope: "per-sender",
+      },
+      agents: {
+        defaults: {
+          workspace: "/tmp",
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
       },
     });
     hoisted.callGatewayMock.mockImplementation(async (opts: unknown) => {

@@ -87,6 +87,8 @@ const mocks = vi.hoisted(() => ({
         return { targetIds };
       }
 
+      // Field-agnostic: any SecretRef-shaped value ({source, id}) under the
+      // scoped channel (top level and the selected account only) is a target.
       const maybeCollectSecretPath = (path: string, value: unknown) => {
         if (!value || typeof value !== "object" || Array.isArray(value)) {
           return;
@@ -97,9 +99,12 @@ const mocks = vi.hoisted(() => ({
           allowedPaths.add(path);
         }
       };
-
-      maybeCollectSecretPath(`channels.${scopedChannel}.token`, scopedConfig.token);
-      maybeCollectSecretPath(`channels.${scopedChannel}.botToken`, scopedConfig.botToken);
+      for (const [key, value] of Object.entries(scopedConfig)) {
+        if (key === "accounts") {
+          continue;
+        }
+        maybeCollectSecretPath(`channels.${scopedChannel}.${key}`, value);
+      }
       if (scopedAccountId) {
         const accountRecord =
           scopedConfig.accounts &&
@@ -112,14 +117,12 @@ const mocks = vi.hoisted(() => ({
               >)
             : null;
         if (accountRecord) {
-          maybeCollectSecretPath(
-            `channels.${scopedChannel}.accounts.${scopedAccountId}.token`,
-            accountRecord.token,
-          );
-          maybeCollectSecretPath(
-            `channels.${scopedChannel}.accounts.${scopedAccountId}.botToken`,
-            accountRecord.botToken,
-          );
+          for (const [key, value] of Object.entries(accountRecord)) {
+            maybeCollectSecretPath(
+              `channels.${scopedChannel}.accounts.${scopedAccountId}.${key}`,
+              value,
+            );
+          }
         }
       }
 
@@ -266,14 +269,16 @@ async function executeSend(params: {
 
 describe("message tool secret scoping", () => {
   it("scopes command-time secret resolution to the selected channel/account", async () => {
-    mockSendResult({ channel: "discord", to: "discord:123" });
+    // feishu is a bundled channel; discord/slack are upstream-only and their
+    // secret targets are not registered in this fork.
+    mockSendResult({ channel: "feishu", to: "ou_c123" });
     mocks.loadConfig.mockReturnValue({
       channels: {
-        discord: {
-          token: { source: "env", provider: "default", id: "DISCORD_TOKEN" },
+        feishu: {
+          appSecret: { source: "env", provider: "default", id: "FEISHU_APP_SECRET" },
           accounts: {
-            ops: { token: { source: "env", provider: "default", id: "DISCORD_OPS_TOKEN" } },
-            chat: { token: { source: "env", provider: "default", id: "DISCORD_CHAT_TOKEN" } },
+            ops: { appSecret: { source: "env", provider: "default", id: "FEISHU_OPS_SECRET" } },
+            chat: { appSecret: { source: "env", provider: "default", id: "FEISHU_CHAT_SECRET" } },
           },
         },
         slack: {
@@ -283,7 +288,7 @@ describe("message tool secret scoping", () => {
     });
 
     const tool = createMessageTool({
-      currentChannelProvider: "discord",
+      currentChannelProvider: "feishu",
       agentAccountId: "ops",
       loadConfig: mocks.loadConfig as never,
       resolveCommandSecretRefsViaGateway: mocks.resolveCommandSecretRefsViaGateway as never,
@@ -302,10 +307,10 @@ describe("message tool secret scoping", () => {
     };
     expect(secretResolveCall.targetIds).toBeInstanceOf(Set);
     expect(
-      [...(secretResolveCall.targetIds ?? [])].every((id) => id.startsWith("channels.discord.")),
+      [...(secretResolveCall.targetIds ?? [])].every((id) => id.startsWith("channels.feishu.")),
     ).toBe(true);
     expect(secretResolveCall.allowedPaths).toEqual(
-      new Set(["channels.discord.token", "channels.discord.accounts.ops.token"]),
+      new Set(["channels.feishu.appSecret", "channels.feishu.accounts.ops.appSecret"]),
     );
   });
 });

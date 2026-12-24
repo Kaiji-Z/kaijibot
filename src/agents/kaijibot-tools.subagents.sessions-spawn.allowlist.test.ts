@@ -22,6 +22,8 @@ const hoisted = vi.hoisted(() => ({
     agents: {
       defaults: {
         workspace: "/tmp",
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
       },
     },
   },
@@ -62,7 +64,20 @@ function resolveSandboxRuntimeStatusFromConfig(params: {
 }
 
 function setConfig(next: Record<string, unknown>) {
-  hoisted.configOverride = createSubagentSpawnTestConfig(undefined, next);
+  // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b);
+  // inject one into every fixture regardless of the agents block the test provides.
+  const nextAgents = (next.agents as Record<string, unknown> | undefined) ?? {};
+  const nextDefaults = (nextAgents.defaults as Record<string, unknown> | undefined) ?? {};
+  hoisted.configOverride = createSubagentSpawnTestConfig(undefined, {
+    ...next,
+    agents: {
+      ...nextAgents,
+      defaults: {
+        ...nextDefaults,
+        model: nextDefaults.model ?? { primary: "openai/gpt-4" },
+      },
+    },
+  });
 }
 
 async function spawn(params: {

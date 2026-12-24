@@ -5,13 +5,20 @@
  * loop-layer packages.
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEditTool } from "./edit.js";
 import { withFileMutationQueue } from "./file-mutation-queue.js";
-import { expandPath, resolveReadPath, resolveReadPathAsync, resolveToCwd } from "./path-utils.js";
+import {
+  expandPath,
+  pathExists,
+  resolveReadPath,
+  resolveReadPathAsync,
+  resolveToCwd,
+} from "./path-utils.js";
 import { createReadTool } from "./read.js";
 import { createWriteTool } from "./write.js";
 
@@ -522,10 +529,20 @@ describe("path helpers of the file tools", () => {
       ["Shot 3 PM.png", "Shot 3\u202FPM.png"],
     ];
     for (const [query, onDisk] of found) {
-      expect(resolveReadPath(query, root), `${query} sync`).toBe(path.join(root, onDisk));
-      expect(await resolveReadPathAsync(query, root), `${query} async`).toBe(
-        path.join(root, onDisk),
-      );
+      const expected = path.join(root, onDisk);
+      // On a filesystem that folds Unicode normalization (macOS APFS default)
+      // the query's own spelling already addresses the file, so the resolver
+      // returns it verbatim instead of the on-disk variant spelling. The
+      // returned path must still address the existing file, and its NFC form
+      // must name exactly the file on disk — on a normalization-sensitive
+      // filesystem (Linux) those two assertions together imply the byte-exact
+      // on-disk path.
+      const sync = resolveReadPath(query, root);
+      expect(sync.normalize("NFC"), `${query} sync`).toBe(expected.normalize("NFC"));
+      expect(existsSync(sync), `${query} sync exists`).toBe(true);
+      const asyncFound = await resolveReadPathAsync(query, root);
+      expect(asyncFound.normalize("NFC"), `${query} async`).toBe(expected.normalize("NFC"));
+      expect(await pathExists(asyncFound), `${query} async exists`).toBe(true);
     }
     const missing = path.join(root, "missing.txt");
     expect(resolveReadPath("missing.txt", root)).toBe(missing);

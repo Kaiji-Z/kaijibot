@@ -113,7 +113,15 @@ describe("spawnSubagentDirect filename validation", () => {
     workspaceDirOverride = fs.mkdtempSync(
       path.join(os.tmpdir(), `kaijibot-subagent-attachments-${process.pid}-${Date.now()}-`),
     );
-    configOverride = createSubagentSpawnTestConfig(workspaceDirOverride);
+    configOverride = createSubagentSpawnTestConfig(workspaceDirOverride, {
+      agents: {
+        defaults: {
+          workspace: workspaceDirOverride,
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
+      },
+    });
     ({ resetSubagentRegistryForTests } = await loadSubagentSpawnModuleForTest({
       callGatewayMock,
       loadConfig: () => configOverride,

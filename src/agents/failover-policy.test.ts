@@ -13,6 +13,9 @@ type ReasonCase = {
   preserveTransientProbeSlot: boolean;
 };
 
+// shouldAllowCooldownProbeForReason returns true for every reason since
+// fe8395bc ("always attempt primary model regardless of cooldown state") —
+// the primary model is probed on every user message no matter the failure kind.
 const CASES: ReasonCase[] = [
   {
     reason: "rate_limit",
@@ -40,49 +43,49 @@ const CASES: ReasonCase[] = [
   },
   {
     reason: "model_not_found",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: true,
   },
   {
     reason: "format",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: true,
   },
   {
     reason: "auth",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: true,
   },
   {
     reason: "auth_permanent",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: true,
   },
   {
     reason: "session_expired",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: true,
   },
   {
     reason: "timeout",
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: false,
   },
   {
     reason: null,
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: false,
   },
   {
     reason: undefined,
-    allowCooldownProbe: false,
+    allowCooldownProbe: true,
     useTransientProbeSlot: false,
     preserveTransientProbeSlot: false,
   },

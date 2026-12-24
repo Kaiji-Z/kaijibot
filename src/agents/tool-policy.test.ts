@@ -33,7 +33,7 @@ function createOwnerPolicyTools() {
       execute: async () => ({ content: [], details: {} }) as any,
     },
     {
-      name: "whatsapp_login",
+      name: "mcp_config",
       execute: async () => ({ content: [], details: {} }) as any,
     },
   ] as unknown as AnyAgentTool[];
@@ -56,7 +56,9 @@ describe("tool-policy", () => {
     const coding = resolveToolProfilePolicy("coding");
     expect(coding?.allow).toContain("read");
     expect(coding?.allow).toContain("cron");
-    expect(coding?.allow).not.toContain("gateway");
+    // The gateway control tool ships in the coding profile (tool-catalog.ts)
+    // and is gated for non-owners by applyOwnerOnlyToolPolicy.
+    expect(coding?.allow).toContain("gateway");
     expect(resolveToolProfilePolicy("nope")).toBeUndefined();
   });
 
@@ -76,7 +78,9 @@ describe("tool-policy", () => {
   });
 
   it("identifies owner-only tools", () => {
-    expect(isOwnerOnlyToolName("whatsapp_login")).toBe(true);
+    // whatsapp_login was removed with its upstream-only extension (6b1a8b3d);
+    // mcp_config joined the shared owner-only fallbacks instead.
+    expect(isOwnerOnlyToolName("mcp_config")).toBe(true);
     expect(isOwnerOnlyToolName("cron")).toBe(true);
     expect(isOwnerOnlyToolName("gateway")).toBe(true);
     expect(isOwnerOnlyToolName("nodes")).toBe(true);
@@ -84,7 +88,7 @@ describe("tool-policy", () => {
   });
 
   it("exposes stable approval classes for shared owner-only fallbacks", () => {
-    expect(resolveOwnerOnlyToolApprovalClass("whatsapp_login")).toBe("interactive");
+    expect(resolveOwnerOnlyToolApprovalClass("mcp_config")).toBe("control_plane");
     expect(resolveOwnerOnlyToolApprovalClass("cron")).toBe("control_plane");
     expect(resolveOwnerOnlyToolApprovalClass("gateway")).toBe("control_plane");
     expect(resolveOwnerOnlyToolApprovalClass("nodes")).toBe("exec_capable");
@@ -100,8 +104,8 @@ describe("tool-policy", () => {
     expect(Object.fromEntries(sharedBackstops)).toEqual({
       cron: "control_plane",
       gateway: "control_plane",
+      mcp_config: "control_plane",
       nodes: "exec_capable",
-      whatsapp_login: "interactive",
     });
   });
 
@@ -114,7 +118,7 @@ describe("tool-policy", () => {
   it("keeps owner-only tools for the owner sender", async () => {
     const tools = createOwnerPolicyTools();
     const filtered = applyOwnerOnlyToolPolicy(tools, true);
-    expect(filtered.map((t) => t.name)).toEqual(["read", "cron", "gateway", "whatsapp_login"]);
+    expect(filtered.map((t) => t.name)).toEqual(["read", "cron", "gateway", "mcp_config"]);
   });
 
   it("honors ownerOnly metadata for custom tool names", async () => {

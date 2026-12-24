@@ -14,7 +14,13 @@ const MAIN_SESSION_KEY = "agent:test:main";
 function configureDefaultsWithoutTimeout() {
   setSessionsSpawnConfigOverride({
     session: { mainKey: "main", scope: "per-sender" },
-    agents: { defaults: { subagents: { maxConcurrent: 8 } } },
+    agents: {
+      defaults: {
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
+        subagents: { maxConcurrent: 8 },
+      },
+    },
   });
 }
 

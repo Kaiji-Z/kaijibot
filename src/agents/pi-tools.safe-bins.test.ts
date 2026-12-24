@@ -107,6 +107,9 @@ async function createSafeBinsExecTool(params: {
   }
 
   const cfg: KaijiBotConfig = {
+    // Tool construction resolves inference surfaces (image tool); since
+    // 0d7d6d1b a missing primary model throws MissingAgentModelConfigError.
+    agents: { defaults: { model: { primary: "zai/glm-5-turbo" } } },
     tools: {
       exec: {
         host: "gateway",

@@ -88,7 +88,11 @@ function listen(): { received: () => InternalHookEvent | undefined; done: Promis
 }
 
 const BUDGET_ON = { agents: { defaults: { loop: { contextBudgetTokens: 60_000 } } } };
-const BUDGET_OFF = { agents: { defaults: { loop: {} } } };
+// Since 07633f79 the loop switches default ON (checkpointTool !== false), so
+// "no switches" means both explicitly disabled: budget 0 and checkpoint off.
+const BUDGET_OFF = {
+  agents: { defaults: { loop: { contextBudgetTokens: 0, checkpointTool: false } } },
+};
 const CHECKPOINT_ON = { agents: { defaults: { loop: { checkpointTool: true } } } };
 const COMPLETED: CompactionEndEvent = {
   type: "compaction_end",

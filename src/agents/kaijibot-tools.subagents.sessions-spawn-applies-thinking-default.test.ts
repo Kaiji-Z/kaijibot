@@ -10,7 +10,13 @@ type ThinkingLevel = "high" | "medium" | "low";
 function applyThinkingDefault(thinking: ThinkingLevel) {
   harness.setSessionsSpawnConfigOverride({
     session: { mainKey: "main", scope: "per-sender" },
-    agents: { defaults: { subagents: { thinking } } },
+    agents: {
+      defaults: {
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
+        subagents: { thinking },
+      },
+    },
   });
 }
 

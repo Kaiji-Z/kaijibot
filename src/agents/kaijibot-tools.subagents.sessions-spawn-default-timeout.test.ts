@@ -8,7 +8,13 @@ const MAIN_SESSION_KEY = "agent:test:main";
 function applySubagentTimeoutDefault(seconds: number) {
   sessionsHarness.setSessionsSpawnConfigOverride({
     session: { mainKey: "main", scope: "per-sender" },
-    agents: { defaults: { subagents: { runTimeoutSeconds: seconds } } },
+    agents: {
+      defaults: {
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
+        subagents: { runTimeoutSeconds: seconds },
+      },
+    },
   });
 }
 

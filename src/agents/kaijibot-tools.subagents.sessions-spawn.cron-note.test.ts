@@ -4,6 +4,7 @@ import {
   getCallGatewayMock,
   getSessionsSpawnTool,
   resetSessionsSpawnConfigOverride,
+  setSessionsSpawnConfigOverride,
   setupSessionsSpawnGatewayMock,
 } from "./kaijibot-tools.subagents.sessions-spawn.test-harness.js";
 import { resetSubagentRegistryForTests } from "./subagent-registry.js";
@@ -18,6 +19,15 @@ describe("sessions_spawn: cron isolated session note suppression", () => {
     callGatewayMock.mockReset();
     resetSubagentRegistryForTests();
     resetSessionsSpawnConfigOverride();
+    setSessionsSpawnConfigOverride({
+      session: { mainKey: "main", scope: "per-sender" },
+      agents: {
+        defaults: {
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
+      },
+    });
   });
 
   it("suppresses ACCEPTED_NOTE for cron isolated sessions (mode=run)", async () => {

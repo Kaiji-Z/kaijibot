@@ -38,6 +38,12 @@ describe("sessions_spawn requesterOrigin threading", () => {
         mainKey: "main",
         scope: "per-sender",
       },
+      agents: {
+        defaults: {
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
+      },
     });
 
     callGatewayMock.mockImplementation(async (opts: unknown) => {

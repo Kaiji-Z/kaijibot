@@ -58,27 +58,28 @@ describe("exec approval followup", () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  // Bundled channels only: slack/discord/telegram are upstream-only and not deliverable here.
   it.each([
     {
-      channel: "slack",
-      sessionKey: "agent:main:slack:channel:C123",
-      to: "channel:C123",
+      channel: "feishu",
+      sessionKey: "agent:main:feishu:ou_c123",
+      to: "ou_c123",
       accountId: "default",
-      threadId: "1712419200.1234",
+      threadId: "om_thread1712419200",
     },
     {
-      channel: "discord",
-      sessionKey: "agent:main:discord:channel:123",
-      to: "123",
+      channel: "wechat",
+      sessionKey: "agent:main:wechat:wx_wxid123",
+      to: "wxid123",
       accountId: "default",
-      threadId: "456",
+      threadId: undefined,
     },
     {
-      channel: "telegram",
-      sessionKey: "agent:main:telegram:-100123",
-      to: "-100123",
+      channel: "feishu",
+      sessionKey: "agent:main:feishu:ou_c789",
+      to: "ou_c789",
       accountId: "default",
-      threadId: "789",
+      threadId: "om_thread789",
     },
   ])("uses agent continuation for $channel followups when a session exists", async (target) => {
     await sendExecApprovalFollowup({
@@ -112,19 +113,19 @@ describe("exec approval followup", () => {
   it("falls back to sanitized direct external delivery only when no session exists", async () => {
     await sendExecApprovalFollowup({
       approvalId: "req-no-session",
-      turnSourceChannel: "discord",
-      turnSourceTo: "123",
+      turnSourceChannel: "feishu",
+      turnSourceTo: "ou_c123",
       turnSourceAccountId: "default",
-      turnSourceThreadId: "456",
+      turnSourceThreadId: "om_thread456",
       resultText: "Exec finished (gateway id=req-no-session, session=sess_1, code 0)\nall good",
     });
 
     expect(sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        channel: "discord",
-        to: "123",
+        channel: "feishu",
+        to: "ou_c123",
         accountId: "default",
-        threadId: "456",
+        threadId: "om_thread456",
         content: "all good",
         idempotencyKey: "exec-approval-followup:req-no-session",
       }),
@@ -137,11 +138,11 @@ describe("exec approval followup", () => {
 
     await sendExecApprovalFollowup({
       approvalId: "req-session-resume-failed",
-      sessionKey: "agent:main:discord:channel:123",
-      turnSourceChannel: "discord",
-      turnSourceTo: "123",
+      sessionKey: "agent:main:feishu:ou_c123",
+      turnSourceChannel: "feishu",
+      turnSourceTo: "ou_c123",
       turnSourceAccountId: "default",
-      turnSourceThreadId: "456",
+      turnSourceThreadId: "om_thread456",
       resultText:
         "Exec finished (gateway id=req-session-resume-failed, session=sess_1, code 0)\nall good",
     });
@@ -157,8 +158,8 @@ describe("exec approval followup", () => {
   it("uses a generic summary when a no-session completion has no user-visible output", async () => {
     await sendExecApprovalFollowup({
       approvalId: "req-no-session-empty",
-      turnSourceChannel: "discord",
-      turnSourceTo: "123",
+      turnSourceChannel: "feishu",
+      turnSourceTo: "ou_c123",
       turnSourceAccountId: "default",
       turnSourceThreadId: "456",
       resultText: "Exec finished (gateway id=req-no-session-empty, session=sess_2, code 0)",
@@ -177,11 +178,11 @@ describe("exec approval followup", () => {
 
     await sendExecApprovalFollowup({
       approvalId: "req-denied-resume-failed",
-      sessionKey: "agent:main:telegram:-100123",
-      turnSourceChannel: "telegram",
-      turnSourceTo: "-100123",
+      sessionKey: "agent:main:feishu:ou_c789",
+      turnSourceChannel: "feishu",
+      turnSourceTo: "ou_c789",
       turnSourceAccountId: "default",
-      turnSourceThreadId: "789",
+      turnSourceThreadId: "om_thread789",
       resultText: "Exec denied (gateway id=req-denied-resume-failed, approval-timeout): uname -a",
     });
 

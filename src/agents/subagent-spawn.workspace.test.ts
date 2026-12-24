@@ -46,6 +46,10 @@ vi.mock("../agent-engine/oauth-providers.js", async () => {
 function createConfigOverride(overrides?: Record<string, unknown>) {
   return createSubagentSpawnTestConfig("/tmp/workspace-main", {
     agents: {
+      defaults: {
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
+      },
       list: [
         {
           id: "main",
@@ -119,6 +123,10 @@ describe("spawnSubagentDirect workspace inheritance", () => {
   it("uses the target agent workspace for cross-agent spawns", async () => {
     hoisted.configOverride = createConfigOverride({
       agents: {
+        defaults: {
+          // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+          model: { primary: "openai/gpt-4" },
+        },
         list: [
           {
             id: "main",

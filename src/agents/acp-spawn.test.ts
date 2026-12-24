@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as acpSessionManager from "../acp/control-plane/manager.js";
 import type { AcpInitializeSessionInput } from "../acp/control-plane/manager.types.js";
+import { getBundledChannelPlugin } from "../channels/plugins/bundled.js";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
@@ -553,63 +554,73 @@ describe("spawnAcpDirect", () => {
     expect(transcriptCalls[1]?.threadId).toBe("child-thread");
   });
 
-  it("spawns Matrix thread-bound ACP sessions from top-level room targets", async () => {
-    enableMatrixAcpThreadBindings();
-    hoisted.sessionBindingBindMock.mockImplementationOnce(
-      async (input: {
-        targetSessionKey: string;
-        conversation: { accountId: string; conversationId: string; parentConversationId?: string };
-        metadata?: Record<string, unknown>;
-      }) =>
-        createSessionBinding({
-          targetSessionKey: input.targetSessionKey,
+  // Matrix is an upstream-reference channel in this fork: no bundled plugin exists, so the
+  // matrix-specific room delivery target ("room:!room:example") cannot be resolved. Skip until
+  // a matrix channel plugin is bundled again.
+  it.skipIf(!getBundledChannelPlugin("matrix"))(
+    "spawns Matrix thread-bound ACP sessions from top-level room targets",
+    async () => {
+      enableMatrixAcpThreadBindings();
+      hoisted.sessionBindingBindMock.mockImplementationOnce(
+        async (input: {
+          targetSessionKey: string;
           conversation: {
-            channel: "matrix",
-            accountId: input.conversation.accountId,
-            conversationId: "child-thread",
-            parentConversationId: input.conversation.parentConversationId ?? "!room:example",
-          },
-          metadata: {
-            boundBy:
-              typeof input.metadata?.boundBy === "string" ? input.metadata.boundBy : "system",
-            agentId: "codex",
-            webhookId: "wh-1",
-          },
-        }),
-    );
+            accountId: string;
+            conversationId: string;
+            parentConversationId?: string;
+          };
+          metadata?: Record<string, unknown>;
+        }) =>
+          createSessionBinding({
+            targetSessionKey: input.targetSessionKey,
+            conversation: {
+              channel: "matrix",
+              accountId: input.conversation.accountId,
+              conversationId: "child-thread",
+              parentConversationId: input.conversation.parentConversationId ?? "!room:example",
+            },
+            metadata: {
+              boundBy:
+                typeof input.metadata?.boundBy === "string" ? input.metadata.boundBy : "system",
+              agentId: "codex",
+              webhookId: "wh-1",
+            },
+          }),
+      );
 
-    const result = await spawnAcpDirect(
-      {
-        task: "Investigate flaky tests",
-        agentId: "codex",
-        mode: "session",
-        thread: true,
-      },
-      {
-        agentSessionKey: "agent:main:matrix:channel:!room:example",
-        agentChannel: "matrix",
-        agentAccountId: "default",
-        agentTo: "room:!room:example",
-      },
-    );
-    expect(result.status, JSON.stringify(result)).toBe("accepted");
-    expect(hoisted.sessionBindingBindMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        placement: "child",
-        conversation: expect.objectContaining({
-          channel: "matrix",
-          accountId: "default",
-          conversationId: "!room:example",
+      const result = await spawnAcpDirect(
+        {
+          task: "Investigate flaky tests",
+          agentId: "codex",
+          mode: "session",
+          thread: true,
+        },
+        {
+          agentSessionKey: "agent:main:matrix:channel:!room:example",
+          agentChannel: "matrix",
+          agentAccountId: "default",
+          agentTo: "room:!room:example",
+        },
+      );
+      expect(result.status, JSON.stringify(result)).toBe("accepted");
+      expect(hoisted.sessionBindingBindMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          placement: "child",
+          conversation: expect.objectContaining({
+            channel: "matrix",
+            accountId: "default",
+            conversationId: "!room:example",
+          }),
         }),
-      }),
-    );
-    expectAgentGatewayCall({
-      deliver: true,
-      channel: "matrix",
-      to: "room:!room:example",
-      threadId: "child-thread",
-    });
-  });
+      );
+      expectAgentGatewayCall({
+        deliver: true,
+        channel: "matrix",
+        to: "room:!room:example",
+        threadId: "child-thread",
+      });
+    },
+  );
 
   it("uses the target agent workspace for cross-agent ACP spawns when cwd is omitted", async () => {
     const fixture = await createCrossAgentWorkspaceFixture();

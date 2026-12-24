@@ -25,6 +25,8 @@ function createConfigOverride(overrides?: Record<string, unknown>) {
     agents: {
       defaults: {
         workspace: os.tmpdir(),
+        // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+        model: { primary: "openai/gpt-4" },
       },
       list: [
         {

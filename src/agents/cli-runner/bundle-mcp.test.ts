@@ -5,9 +5,9 @@ import type { KaijiBotConfig } from "../../config/config.js";
 import {
   createBundleMcpTempHarness,
   createBundleProbePlugin,
+  withBundleHomeEnv,
   writeClaudeBundleManifest,
 } from "../../plugins/bundle-mcp.test-support.js";
-import { captureEnv } from "../../test-utils/env.js";
 import { prepareCliBundleMcpConfig } from "./bundle-mcp.js";
 
 const tempHarness = createBundleMcpTempHarness();
@@ -45,48 +45,47 @@ describe("prepareCliBundleMcpConfig", () => {
   });
 
   it("injects a merged --mcp-config overlay for bundle-MCP-enabled backends", async () => {
-    const env = captureEnv(["HOME"]);
-    try {
-      const homeDir = await tempHarness.createTempDir("kaijibot-cli-bundle-mcp-home-");
-      const workspaceDir = await tempHarness.createTempDir("kaijibot-cli-bundle-mcp-workspace-");
-      process.env.HOME = homeDir;
+    // HOME alone is not enough: the test lane sets KAIJIBOT_STATE_DIR, which takes
+    // precedence over HOME when resolving the config dir; withBundleHomeEnv clears it.
+    await withBundleHomeEnv(
+      tempHarness,
+      "kaijibot-cli-bundle-mcp",
+      async ({ homeDir, workspaceDir }) => {
+        const { serverPath } = await createBundleProbePlugin(homeDir);
 
-      const { serverPath } = await createBundleProbePlugin(homeDir);
-
-      const config: KaijiBotConfig = {
-        plugins: {
-          entries: {
-            "bundle-probe": { enabled: true },
+        const config: KaijiBotConfig = {
+          plugins: {
+            entries: {
+              "bundle-probe": { enabled: true },
+            },
           },
-        },
-      };
+        };
 
-      const prepared = await prepareCliBundleMcpConfig({
-        enabled: true,
-        mode: "claude-config-file",
-        backend: {
-          command: "node",
-          args: ["./fake-claude.mjs"],
-        },
-        workspaceDir,
-        config,
-      });
+        const prepared = await prepareCliBundleMcpConfig({
+          enabled: true,
+          mode: "claude-config-file",
+          backend: {
+            command: "node",
+            args: ["./fake-claude.mjs"],
+          },
+          workspaceDir,
+          config,
+        });
 
-      const configFlagIndex = prepared.backend.args?.indexOf("--mcp-config") ?? -1;
-      expect(configFlagIndex).toBeGreaterThanOrEqual(0);
-      expect(prepared.backend.args).toContain("--strict-mcp-config");
-      const generatedConfigPath = prepared.backend.args?.[configFlagIndex + 1];
-      expect(typeof generatedConfigPath).toBe("string");
-      const raw = JSON.parse(await fs.readFile(generatedConfigPath as string, "utf-8")) as {
-        mcpServers?: Record<string, { args?: string[] }>;
-      };
-      expect(raw.mcpServers?.bundleProbe?.args).toEqual([await fs.realpath(serverPath)]);
-      expect(prepared.mcpConfigHash).toMatch(/^[0-9a-f]{64}$/);
+        const configFlagIndex = prepared.backend.args?.indexOf("--mcp-config") ?? -1;
+        expect(configFlagIndex).toBeGreaterThanOrEqual(0);
+        expect(prepared.backend.args).toContain("--strict-mcp-config");
+        const generatedConfigPath = prepared.backend.args?.[configFlagIndex + 1];
+        expect(typeof generatedConfigPath).toBe("string");
+        const raw = JSON.parse(await fs.readFile(generatedConfigPath as string, "utf-8")) as {
+          mcpServers?: Record<string, { args?: string[] }>;
+        };
+        expect(raw.mcpServers?.bundleProbe?.args).toEqual([await fs.realpath(serverPath)]);
+        expect(prepared.mcpConfigHash).toMatch(/^[0-9a-f]{64}$/);
 
-      await prepared.cleanup?.();
-    } finally {
-      env.restore();
-    }
+        await prepared.cleanup?.();
+      },
+    );
   });
 
   it("loads workspace bundle MCP plugins from the configured workspace root", async () => {
@@ -145,57 +144,58 @@ describe("prepareCliBundleMcpConfig", () => {
   });
 
   it("merges loopback overlay config with bundle MCP servers", async () => {
-    const env = captureEnv(["HOME"]);
-    try {
-      const homeDir = await tempHarness.createTempDir("kaijibot-cli-bundle-mcp-home-");
-      const workspaceDir = await tempHarness.createTempDir("kaijibot-cli-bundle-mcp-workspace-");
-      process.env.HOME = homeDir;
+    // HOME alone is not enough: the test lane sets KAIJIBOT_STATE_DIR, which takes
+    // precedence over HOME when resolving the config dir; withBundleHomeEnv clears it.
+    await withBundleHomeEnv(
+      tempHarness,
+      "kaijibot-cli-bundle-mcp",
+      async ({ homeDir, workspaceDir }) => {
+        await createBundleProbePlugin(homeDir);
 
-      await createBundleProbePlugin(homeDir);
-
-      const config: KaijiBotConfig = {
-        plugins: {
-          entries: {
-            "bundle-probe": { enabled: true },
+        const config: KaijiBotConfig = {
+          plugins: {
+            entries: {
+              "bundle-probe": { enabled: true },
+            },
           },
-        },
-      };
+        };
 
-      const prepared = await prepareCliBundleMcpConfig({
-        enabled: true,
-        mode: "claude-config-file",
-        backend: {
-          command: "node",
-          args: ["./fake-claude.mjs"],
-        },
-        workspaceDir,
-        config,
-        additionalConfig: {
-          mcpServers: {
-            kaijibot: {
-              type: "http",
-              url: "http://127.0.0.1:23119/mcp",
-              headers: {
-                Authorization: "Bearer ${KAIJIBOT_MCP_TOKEN}",
+        const prepared = await prepareCliBundleMcpConfig({
+          enabled: true,
+          mode: "claude-config-file",
+          backend: {
+            command: "node",
+            args: ["./fake-claude.mjs"],
+          },
+          workspaceDir,
+          config,
+          additionalConfig: {
+            mcpServers: {
+              kaijibot: {
+                type: "http",
+                url: "http://127.0.0.1:23119/mcp",
+                headers: {
+                  Authorization: "Bearer ${KAIJIBOT_MCP_TOKEN}",
+                },
               },
             },
           },
-        },
-      });
+        });
 
-      const configFlagIndex = prepared.backend.args?.indexOf("--mcp-config") ?? -1;
-      const generatedConfigPath = prepared.backend.args?.[configFlagIndex + 1];
-      const raw = JSON.parse(await fs.readFile(generatedConfigPath as string, "utf-8")) as {
-        mcpServers?: Record<string, { url?: string; headers?: Record<string, string> }>;
-      };
-      expect(Object.keys(raw.mcpServers ?? {}).toSorted()).toEqual(["bundleProbe", "kaijibot"]);
-      expect(raw.mcpServers?.kaijibot?.url).toBe("http://127.0.0.1:23119/mcp");
-      expect(raw.mcpServers?.kaijibot?.headers?.Authorization).toBe("Bearer ${KAIJIBOT_MCP_TOKEN}");
+        const configFlagIndex = prepared.backend.args?.indexOf("--mcp-config") ?? -1;
+        const generatedConfigPath = prepared.backend.args?.[configFlagIndex + 1];
+        const raw = JSON.parse(await fs.readFile(generatedConfigPath as string, "utf-8")) as {
+          mcpServers?: Record<string, { url?: string; headers?: Record<string, string> }>;
+        };
+        expect(Object.keys(raw.mcpServers ?? {}).toSorted()).toEqual(["bundleProbe", "kaijibot"]);
+        expect(raw.mcpServers?.kaijibot?.url).toBe("http://127.0.0.1:23119/mcp");
+        expect(raw.mcpServers?.kaijibot?.headers?.Authorization).toBe(
+          "Bearer ${KAIJIBOT_MCP_TOKEN}",
+        );
 
-      await prepared.cleanup?.();
-    } finally {
-      env.restore();
-    }
+        await prepared.cleanup?.();
+      },
+    );
   });
 
   it("preserves extra env values alongside generated MCP config", async () => {

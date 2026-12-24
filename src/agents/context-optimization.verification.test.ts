@@ -527,16 +527,18 @@ describe("Context Engineering Optimization Verification", () => {
 
   describe("Regression: existing behavior not degraded", () => {
     it("buildCognitiveModePrompt still injects all required sections", () => {
-      const { prompt } = buildCognitiveModePrompt({
+      const { prompt, turnContext } = buildCognitiveModePrompt({
         message: "帮我写代码",
         cognitiveEnabled: true,
         evolutionEnabled: true,
         persona: createDefaultPersona(),
         corrections: [makeCorrection({ mistake: "test", correction: "fix" })],
       });
+      // Prompt-cache stability (7234564b): corrections and the mode section are
+      // per-turn context (turnContext), not part of the cached system prompt.
       expect(prompt).toContain("## Skill Evolution");
-      expect(prompt).toContain("## Known Corrections");
-      expect(prompt).toContain("Current Mode");
+      expect(turnContext).toContain("## Known Corrections");
+      expect(turnContext).toContain("Current Mode");
     });
 
     it("buildCognitiveModePrompt with cognitiveEnabled=false returns empty prompt", () => {

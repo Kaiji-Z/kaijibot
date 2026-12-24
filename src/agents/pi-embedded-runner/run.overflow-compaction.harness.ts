@@ -426,7 +426,9 @@ export async function loadRunOverflowCompactionHarness(): Promise<{
   vi.doMock("../model-auth.js", () => ({
     applyAuthHeaderOverride: vi.fn((model: unknown) => model),
     applyLocalNoAuthHeaderOverride: vi.fn((model: unknown) => model),
-    ensureAuthProfileStore: vi.fn(() => ({})),
+    // AuthProfileStore always carries a `profiles` map; buildCooldownOverride
+    // (quota-aware cooldown) reads it by profileId on the failure path.
+    ensureAuthProfileStore: vi.fn(() => ({ profiles: {} })),
     getApiKeyForModel: mockedGetApiKeyForModel,
     resolveAuthProfileOrder: mockedResolveAuthProfileOrder,
     shouldPreferExplicitConfigApiKeyAuth: mockedShouldPreferExplicitConfigApiKeyAuth,

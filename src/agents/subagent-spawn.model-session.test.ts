@@ -19,7 +19,16 @@ describe("spawnSubagentDirect runtime model persistence", () => {
   beforeEach(async () => {
     ({ resetSubagentRegistryForTests, spawnSubagentDirect } = await loadSubagentSpawnModuleForTest({
       callGatewayMock,
-      loadConfig: () => createSubagentSpawnTestConfig(os.tmpdir()),
+      loadConfig: () =>
+        createSubagentSpawnTestConfig(os.tmpdir(), {
+          agents: {
+            defaults: {
+              workspace: os.tmpdir(),
+              // Spawn resolution requires a configured default model (no vendor default since 0d7d6d1b).
+              model: { primary: "openai/gpt-4" },
+            },
+          },
+        }),
       updateSessionStoreMock,
       pruneLegacyStoreKeysMock,
       workspaceDir: os.tmpdir(),

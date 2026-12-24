@@ -60,11 +60,14 @@ describe("buildBootstrapContextFiles", () => {
     expect(warnings[0]).toContain("limit 200");
   });
   it("keeps content under the default limit", () => {
-    const long = "a".repeat(DEFAULT_BOOTSTRAP_MAX_CHARS - 10);
+    // The default limit is intentionally Infinity (beba02b2: truncation off by
+    // default), so any finite content passes through untruncated.
+    const long = "a".repeat(10_000);
     const files = [makeFile({ content: long })];
     const [result] = buildBootstrapContextFiles(files);
     expect(result?.content).toBe(long);
     expect(result?.content).not.toContain("[...truncated, read AGENTS.md for full content...]");
+    expect(Number.isFinite(DEFAULT_BOOTSTRAP_MAX_CHARS)).toBe(false);
   });
 
   it("keeps total injected bootstrap characters under the new default total cap", () => {

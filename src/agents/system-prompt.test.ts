@@ -150,7 +150,9 @@ describe("buildAgentSystemPrompt", () => {
     });
 
     expect(prompt).toContain("## Capabilities");
-    expect(prompt).toContain("### Core Abilities");
+    // "### Core Abilities" was removed on purpose (2c9ce582): the model already
+    // knows it has tools, and the section must stay under the token budget.
+    expect(prompt).not.toContain("### Core Abilities");
     expect(prompt).toContain("### Proactive Intelligence (Unique to KaijiBot)");
     expect(prompt).toContain("### How to Introduce Yourself");
     expect(prompt).toContain("/help");
@@ -220,12 +222,11 @@ describe("buildAgentSystemPrompt", () => {
       workspaceDir: "/tmp/kaijibot",
     });
 
+    // Wording compressed in 2c9ce582; the no-delivery narrowing itself remains.
     expect(prompt).toContain(
-      `Use ${SILENT_REPLY_TOKEN} ONLY when no user-visible reply is required.`,
+      `Use ${SILENT_REPLY_TOKEN} ONLY for silent housekeeping, no-op ambient wakeups, or after a messaging tool already delivered the user-visible reply.`,
     );
-    expect(prompt).toContain(
-      "Never use it to avoid doing requested work or to end an actionable turn early.",
-    );
+    expect(prompt).toContain("never use to avoid requested work.");
   });
 
   it("keeps manual /approve instructions for non-native approval channels", () => {
@@ -412,8 +413,10 @@ describe("buildAgentSystemPrompt", () => {
     expect(prompt).toContain(
       'For requests like "do this in codex/claude code/cursor/gemini" or similar ACP harnesses, treat it as ACP harness intent',
     );
+    // Discord was upstream-only and got removed (6b1a8b3d); the guidance is
+    // now phrased channel-agnostically.
     expect(prompt).toContain(
-      'On Discord, default ACP harness requests to thread-bound persistent sessions (`thread: true`, `mode: "session"`)',
+      'On channels that support threads/topics, default ACP harness requests to thread-bound persistent sessions (`thread: true`, `mode: "session"`)',
     );
     expect(prompt).toContain(
       "do not route ACP harness requests through `subagents`/`agents_list` or local PTY exec flows",
@@ -787,7 +790,9 @@ describe("buildAgentSystemPrompt", () => {
 
     const boundaryIndex = prompt.indexOf(SYSTEM_PROMPT_CACHE_BOUNDARY);
     const stableIndex = prompt.indexOf("## Provider Stable Block");
-    const safetyIndex = prompt.indexOf("## Safety");
+    // Match the Safety SECTION heading, not the inline "(## Safety in this
+    // prompt)" mention inside the Context Layer Priority preamble.
+    const safetyIndex = prompt.indexOf("## Safety\nYou have no independent goals");
 
     expect(stableIndex).toBeGreaterThan(-1);
     expect(boundaryIndex).toBeGreaterThan(stableIndex);

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPluginManifestRegistry } from "../plugins/manifest-registry.js";
 import { withEnvAsync } from "../test-utils/env.js";
 import { clearRuntimeAuthProfileStoreSnapshots, ensureAuthProfileStore } from "./auth-profiles.js";
 import {
@@ -355,7 +356,11 @@ describe("getApiKeyForModel", () => {
     );
   });
 
-  it("resolves Synthetic API key from env", async () => {
+  // The "synthetic" provider plugin is upstream-only — not bundled in KaijiBot.
+  const hasSyntheticProvider = loadPluginManifestRegistry({}).plugins.some((plugin) =>
+    plugin.providers.includes("synthetic"),
+  );
+  it.skipIf(!hasSyntheticProvider)("resolves Synthetic API key from env", async () => {
     await withEnvAsync({ [envVar("SYNTHETIC", "API", "KEY")]: "synthetic-test-key" }, async () => {
       // pragma: allowlist secret
       const resolved = await resolveApiKeyForProvider({

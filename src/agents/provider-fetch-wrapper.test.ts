@@ -73,7 +73,11 @@ describe("provider-fetch-wrapper", () => {
       const delta = consumeRateLimitResetMs("anthropic");
       expect(delta).not.toBeUndefined();
       expect(delta as number).toBeGreaterThan(0);
-      expect(delta).toBe(Math.max(0, Date.parse(future) - Date.now()));
+      // The product computes `Date.parse(future) - Date.now()` at capture time;
+      // the clock may tick between capture and this assertion, so the captured
+      // instant must be within a few milliseconds of now, not exactly equal.
+      const capturedAt = Date.parse(future) - (delta as number);
+      expect(Math.abs(capturedAt - Date.now())).toBeLessThanOrEqual(5);
     });
 
     it("captures from error responses (429) just like success", async () => {

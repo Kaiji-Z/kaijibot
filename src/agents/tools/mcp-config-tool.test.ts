@@ -185,7 +185,12 @@ describe("createMcpConfigTool", () => {
   });
 
   it("throws on unknown action", async () => {
-    await expect(tool.execute("t13", { action: "delete" })).rejects.toThrow("Unknown action");
+    // Per-action required fields are validated first (AGENTS.md requiredParam
+    // pattern), so an unknown action needs its would-be params to reach the
+    // exhaustive-dispatch guard.
+    await expect(tool.execute("t13", { action: "delete", name: "x" })).rejects.toThrow(
+      "Unknown action",
+    );
   });
 
   it("throws when required params missing for show", async () => {

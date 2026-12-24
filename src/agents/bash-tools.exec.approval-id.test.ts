@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearConfigCache, clearRuntimeConfigSnapshot } from "../config/config.js";
+import { setActivePluginRegistry } from "../plugins/runtime.js";
+import { createChannelTestPluginBase, createTestRegistry } from "../test-utils/channel-plugins.js";
 import { buildSystemRunPreparePayload } from "../test-utils/system-run-prepare-payload.js";
 
 vi.mock("./tools/gateway.js", () => ({
@@ -244,6 +246,8 @@ describe("exec approvals", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    // Tests that register a stub channel plugin must not leak it into other tests.
+    setActivePluginRegistry(createTestRegistry([]));
     clearRuntimeConfigSnapshot();
     clearConfigCache();
     if (previousHome === undefined) {
@@ -795,16 +799,28 @@ describe("exec approvals", () => {
       },
     });
 
+    // The suite runs with KAIJIBOT_DISABLE_BUNDLED_PLUGINS=1, so no bundled channel is
+    // deliverable; register a stub feishu plugin to provide the external delivery route.
+    setActivePluginRegistry(
+      createTestRegistry([
+        {
+          pluginId: "feishu",
+          source: "test",
+          plugin: createChannelTestPluginBase({ id: "feishu", label: "Feishu" }),
+        },
+      ]),
+    );
+
     const tool = createExecTool({
       host: "gateway",
       ask: "always",
       approvalRunningNoticeMs: 0,
-      sessionKey: "agent:main:discord:channel:123",
+      sessionKey: "agent:main:feishu:ou_c123",
       elevated: { enabled: true, allowed: true, defaultLevel: "ask" },
-      messageProvider: "discord",
-      currentChannelId: "123",
+      messageProvider: "feishu",
+      currentChannelId: "ou_c123",
       accountId: "default",
-      currentThreadTs: "456",
+      currentThreadTs: "om_thread456",
     });
 
     const result = await tool.execute("call-gw-followup-discord", {
@@ -816,13 +832,13 @@ describe("exec approvals", () => {
     await expect.poll(() => agentCalls.length, { timeout: 3_000, interval: 20 }).toBe(1);
     expect(agentCalls[0]).toEqual(
       expect.objectContaining({
-        sessionKey: "agent:main:discord:channel:123",
+        sessionKey: "agent:main:feishu:ou_c123",
         deliver: true,
         bestEffortDeliver: true,
-        channel: "discord",
-        to: "123",
+        channel: "feishu",
+        to: "ou_c123",
         accountId: "default",
-        threadId: "456",
+        threadId: "om_thread456",
         idempotencyKey: expect.stringContaining("exec-approval-followup:"),
       }),
     );
@@ -833,9 +849,20 @@ describe("exec approvals", () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
-  it("auto-continues the same Discord session after approval resolves without a second user turn", async () => {
+  it("auto-continues the same Feishu session after approval resolves without a second user turn", async () => {
     const agentCalls: Array<Record<string, unknown>> = [];
-    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-exec-followup-discord-"));
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-exec-followup-feishu-"));
+    // The suite runs with KAIJIBOT_DISABLE_BUNDLED_PLUGINS=1, so no bundled channel is
+    // deliverable; register a stub feishu plugin to provide the external delivery route.
+    setActivePluginRegistry(
+      createTestRegistry([
+        {
+          pluginId: "feishu",
+          source: "test",
+          plugin: createChannelTestPluginBase({ id: "feishu", label: "Feishu" }),
+        },
+      ]),
+    );
     const markerPath = path.join(tempDir, "marker.txt");
     let resolveDecision: ((value: { decision: string }) => void) | undefined;
     const decisionPromise = new Promise<{ decision: string }>((resolve) => {
@@ -860,12 +887,12 @@ describe("exec approvals", () => {
       host: "gateway",
       ask: "always",
       approvalRunningNoticeMs: 0,
-      sessionKey: "agent:main:discord:channel:123",
+      sessionKey: "agent:main:feishu:ou_c123",
       elevated: { enabled: true, allowed: true, defaultLevel: "ask" },
-      messageProvider: "discord",
-      currentChannelId: "123",
+      messageProvider: "feishu",
+      currentChannelId: "ou_c123",
       accountId: "default",
-      currentThreadTs: "456",
+      currentThreadTs: "om_thread456",
     });
 
     const result = await tool.execute("call-gw-followup-discord-delayed", {
@@ -894,13 +921,13 @@ describe("exec approvals", () => {
     await expect.poll(() => agentCalls.length, { timeout: 3_000, interval: 20 }).toBe(1);
     expect(agentCalls[0]).toEqual(
       expect.objectContaining({
-        sessionKey: "agent:main:discord:channel:123",
+        sessionKey: "agent:main:feishu:ou_c123",
         deliver: true,
         bestEffortDeliver: true,
-        channel: "discord",
-        to: "123",
+        channel: "feishu",
+        to: "ou_c123",
         accountId: "default",
-        threadId: "456",
+        threadId: "om_thread456",
       }),
     );
     expect(typeof agentCalls[0]?.message).toBe("string");
