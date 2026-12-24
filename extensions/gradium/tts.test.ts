@@ -60,7 +60,7 @@ describe.skipIf(process.env.CI)("gradium tts diagnostics", () => {
         outputFormat: "wav",
         timeoutMs: 5_000,
       }),
-    ).rejects.toThrow("Gradium API error (401): Invalid API key [request_id=grad_req_123]");
+    ).rejects.toThrow('Gradium API error (HTTP 401): {"message":"Invalid API key"}');
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -79,7 +79,7 @@ describe.skipIf(process.env.CI)("gradium tts diagnostics", () => {
         outputFormat: "wav",
         timeoutMs: 5_000,
       }),
-    ).rejects.toThrow("Gradium API error (503): service unavailable");
+    ).rejects.toThrow("Gradium API error (HTTP 503): service unavailable");
   });
 
   it("caps streamed non-JSON error reads instead of consuming full response bodies", async () => {
@@ -100,7 +100,7 @@ describe.skipIf(process.env.CI)("gradium tts diagnostics", () => {
         outputFormat: "wav",
         timeoutMs: 5_000,
       }),
-    ).rejects.toThrow("Gradium API error (503)");
+    ).rejects.toThrow("Gradium API error (HTTP 503)");
 
     expect(streamed.getReadCount()).toBeLessThan(200);
   });

@@ -99,7 +99,7 @@ describe.skipIf(process.env.CI)("gradium speech provider", () => {
     expect(result.audioBuffer).toEqual(audioData);
   });
 
-  it("uses ulaw_8000 for telephony synthesis", async () => {
+  it("uses ulaw_8000 for telephony synthesis and the configured voice", async () => {
     const audioData = Buffer.from("ulaw-audio-data");
     const fetchMock = vi.fn().mockResolvedValue(new Response(audioData, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -108,18 +108,20 @@ describe.skipIf(process.env.CI)("gradium speech provider", () => {
       throw new Error("Expected Gradium provider synthesizeTelephony");
     }
 
+    // SpeechTelephonySynthesisRequest carries no providerOverrides (the only caller,
+    // speech-core tts.ts, passes text/cfg/providerConfig/timeoutMs): the voice comes
+    // from providerConfig.
     const result = await synthesizeTelephony({
       text: "Telephony test",
       cfg: {} as never,
       providerConfig: { apiKey: "gsk_test123", voiceId: "default-voice" },
-      providerOverrides: { voiceId: "override-voice" },
       timeoutMs: 30_000,
-    } as never);
+    });
 
     const [, init] = firstFetchCall(fetchMock);
     expect(JSON.parse(init.body as string)).toEqual({
       text: "Telephony test",
-      voice_id: "override-voice",
+      voice_id: "default-voice",
       only_audio: true,
       output_format: "ulaw_8000",
       json_config: '{"padding_bonus":0}',
