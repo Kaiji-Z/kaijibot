@@ -8,6 +8,7 @@ import {
   resolveEffectiveVaultRoot,
 } from "./src/config.js";
 import { registerWikiGatewayMethods } from "./src/gateway.js";
+import { runWikiIngestAllAgents } from "./src/ingest.js";
 import { createWikiPromptSectionBuilder } from "./src/prompt-section.js";
 import {
   createWikiIngestTool,
@@ -16,6 +17,10 @@ import {
   createWikiStatusTool,
   type WikiToolContext,
 } from "./src/tool.js";
+
+// The gateway schedules the wiki ingest itself and takes what it needs through the entry:
+// core may not reach into a package's private modules.
+export { resolveEffectiveVaultRoot, resolveWikiConfig, runWikiIngestAllAgents };
 
 export default definePluginEntry({
   id: "knowledge-wiki",

@@ -59,9 +59,9 @@ export async function queryWiki(
     }
   }
 
-  matches.toSorted((a, b) => b.score - a.score);
-  const topMatches = matches.slice(0, maxResults);
-  const suggestedPages = matches.slice(maxResults, maxResults + 3).map((m) => m.title);
+  const sortedMatches = matches.toSorted((a, b) => b.score - a.score);
+  const topMatches = sortedMatches.slice(0, maxResults);
+  const suggestedPages = sortedMatches.slice(maxResults, maxResults + 3).map((m) => m.title);
 
   return { matchedPages: topMatches, suggestedPages };
 }
