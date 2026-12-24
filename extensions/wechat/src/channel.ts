@@ -24,6 +24,7 @@ import {
 } from "./auth/login-qr.js";
 import type { WeixinQrStartResult, WeixinQrWaitResult } from "./auth/login-qr.js";
 import { downloadRemoteImageToTemp } from "./cdn/upload.js";
+import { resolveReplyProgressMessagesEnabled } from "./config/reply-progress.js";
 import {
   getContextToken,
   findAccountIdsByContextToken,
@@ -39,6 +40,13 @@ import {
 } from "./messaging/outbound-hooks.js";
 import { sendWeixinMediaFile } from "./messaging/send-media.js";
 import { sendMessageWeixin, StreamingMarkdownFilter } from "./messaging/send.js";
+import {
+  formatWechatTargetDisplay,
+  inferWechatTargetChatType,
+  looksLikeWechatTarget,
+  normalizeWechatTarget,
+  parseExplicitWechatTarget,
+} from "./targets.js";
 import { logger } from "./util/logger.js";
 
 /** Returns true when mediaUrl refers to a local filesystem path (absolute or relative). */
@@ -222,9 +230,17 @@ export const weixinPlugin: ChannelPlugin<ResolvedWeixinAccount> = {
     },
   },
   messaging: {
+    normalizeTarget: (raw) => normalizeWechatTarget(raw) ?? undefined,
+    parseExplicitTarget: ({ raw }) => parseExplicitWechatTarget(raw),
+    inferTargetChatType: ({ to }) => inferWechatTargetChatType(to),
+    enableInteractiveReplies: ({ cfg }) => resolveReplyProgressMessagesEnabled(cfg),
+    formatTargetDisplay: ({ target, display }) => formatWechatTargetDisplay(target, display),
+    // Weixin is direct-delivery only; core keeps session-key orchestration.
+    resolveOutboundSessionRoute: () => null,
     targetResolver: {
       // Weixin user IDs always end with @im.wechat; treat as direct IDs, skip directory lookup.
-      looksLikeId: (raw) => raw.endsWith("@im.wechat"),
+      looksLikeId: (raw) => looksLikeWechatTarget(raw),
+      hint: "<userId@im.wechat>",
     },
   },
   agentPrompt: {
