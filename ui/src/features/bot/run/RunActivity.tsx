@@ -11,6 +11,7 @@ import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { useStoresOptional } from "../../../state/stores-context.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
+import { thinkingWindow } from "./thinking-window.ts";
 import { WorkParts } from "./WorkParts.tsx";
 
 // A turn's work (spec §14.5): one line that says what the bot did, opening into the parts in
@@ -94,12 +95,18 @@ export function RunActivity({
   }, [running]);
 
   // The delta buffer (§5.11 performance rule): bus frames land here and flush once per
-  // animation frame; the global stores never see a delta.
-  const [live, setLive] = useState<{ thinkingText: string; outputs: Record<string, string> }>(
-    () => ({ thinkingText: "", outputs: {} }),
-  );
+  // animation frame; the global stores never see a delta. The thought keeps its tail only
+  // (thinking-window.ts) and a count of everything that streamed: the row counts the thought,
+  // not the buffer — it used to read 4000 字 from the moment the window filled, and a thought
+  // that went on looked stuck (reported 2026-12-25).
+  const [live, setLive] = useState<{
+    thinkingText: string;
+    thinkingChars: number;
+    outputs: Record<string, string>;
+  }>(() => ({ thinkingText: "", thinkingChars: 0, outputs: {} }));
   const buffer = useRef({
     thinkingText: "",
+    thinkingChars: 0,
     outputs: {} as Record<string, string>,
   });
   const rafRef = useRef<number | null>(null);
@@ -108,7 +115,11 @@ export function RunActivity({
     const flush = () => {
       rafRef.current = null;
       const b = buffer.current;
-      setLive({ thinkingText: b.thinkingText.slice(-4000), outputs: { ...b.outputs } });
+      setLive({
+        thinkingText: thinkingWindow(b.thinkingText),
+        thinkingChars: b.thinkingChars,
+        outputs: { ...b.outputs },
+      });
     };
     const schedule = () => {
       if (rafRef.current === null) {
@@ -128,7 +139,8 @@ export function RunActivity({
               ? data.text
               : "";
         if (delta) {
-          buffer.current.thinkingText += delta;
+          buffer.current.thinkingText = thinkingWindow(buffer.current.thinkingText + delta);
+          buffer.current.thinkingChars += delta.length;
           schedule();
         }
         return;
@@ -299,6 +311,7 @@ export function RunActivity({
             now={now}
             outputs={live.outputs}
             thinkingText={live.thinkingText}
+            thinkingChars={live.thinkingChars}
             botId={run.botId}
           />
         </div>

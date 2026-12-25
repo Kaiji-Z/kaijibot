@@ -3038,6 +3038,14 @@ kbd {
   height: 15px;
 }
 
+/* Says that what opens is the thought's tail (thinking-window.ts), not all of it. */
+.run-thinking__tail {
+  margin: 0;
+  padding: 0 12px 4px 33px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+}
+
 .run-thinking__text {
   margin: 0;
   max-height: 220px;

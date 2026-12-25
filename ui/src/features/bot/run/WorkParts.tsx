@@ -11,6 +11,7 @@ import type { StepView, ThinkingPart, ToolPart, WorkPart } from "../../../domain
 import { useI18n } from "../../../i18n/index.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 import { runAttentionAction } from "../../inbox/attention-actions.ts";
+import { thinkingWindow } from "./thinking-window.ts";
 
 // The rows of a turn's work, in the order they happened (spec §14.5): a thought, something the
 // bot said on the way, a tool — each one line, a tool's with its state and, opened, its input
@@ -32,6 +33,7 @@ export function WorkParts({
   now,
   outputs,
   thinkingText,
+  thinkingChars = 0,
   botId,
 }: {
   parts: WorkPart[];
@@ -39,8 +41,10 @@ export function WorkParts({
   now: number;
   /** Command output so far, by call id — the bus buffer, which the rows do not carry. */
   outputs: Record<string, string>;
-  /** The thought's words as they stream, when a stream brings them. */
+  /** The thought's words as they stream, when a stream brings them: its last window. */
   thinkingText: string;
+  /** How much the thought in progress has streamed altogether — the window is only its tail. */
+  thinkingChars?: number;
   /** The bot doing the work (the spawn-refusal hint names it). */
   botId?: string;
 }) {
@@ -52,7 +56,13 @@ export function WorkParts({
         switch (part.kind) {
           case "thinking":
             return (
-              <ThinkingRow key={key} part={part} now={now} text={part.live ? thinkingText : ""} />
+              <ThinkingRow
+                key={key}
+                part={part}
+                now={now}
+                text={part.live ? thinkingText : ""}
+                streamed={part.live ? thinkingChars : 0}
+              />
             );
           case "text":
             return (
@@ -79,7 +89,17 @@ export function WorkParts({
   );
 }
 
-function ThinkingRow({ part, now, text }: { part: ThinkingPart; now: number; text: string }) {
+function ThinkingRow({
+  part,
+  now,
+  text,
+  streamed,
+}: {
+  part: ThinkingPart;
+  now: number;
+  text: string;
+  streamed: number;
+}) {
   const { t } = useI18n();
   const [show, setShow] = useState(false);
   const { startedAt, endedAt } = part;
@@ -92,7 +112,12 @@ function ThinkingRow({ part, now, text }: { part: ThinkingPart; now: number; tex
     part.live && startedAt !== undefined
       ? ` · ${formatDuration(Math.max(0, now - startedAt), t)}`
       : "";
-  const words = part.text || text;
+  // What opens is a window on the thought (thinking-window.ts); the count is of the whole
+  // thought — of what has streamed so far while it still streams. The count used to be the
+  // window's own length: 「思考中」 read 4000 字 from the moment the window filled.
+  const words = thinkingWindow(part.text || text);
+  const count = part.live ? Math.max(streamed, words.length) : part.text.length;
+  const isTail = count > words.length;
   const row = (
     <>
       <span className="run-step__icon" aria-hidden="true">
@@ -103,7 +128,7 @@ function ThinkingRow({ part, now, text }: { part: ThinkingPart; now: number; tex
         {elapsed}
       </span>
       {words ? (
-        <span className="run-step__meta">{t("work.words", { count: String(words.length) })}</span>
+        <span className="run-step__meta">{t("work.words", { count: String(count) })}</span>
       ) : null}
     </>
   );
@@ -126,9 +151,16 @@ function ThinkingRow({ part, now, text }: { part: ThinkingPart; now: number; tex
         <div className="run-step__row">{row}</div>
       )}
       {show && words ? (
-        <pre className="run-thinking__text" data-testid="run-thinking-text">
-          {words.slice(-4000)}
-        </pre>
+        <>
+          {isTail ? (
+            <p className="run-thinking__tail" data-testid="run-thinking-tail-note">
+              {t("work.wordsTail", { count: String(words.length) })}
+            </p>
+          ) : null}
+          <pre className="run-thinking__text" data-testid="run-thinking-text">
+            {words}
+          </pre>
+        </>
       ) : null}
     </div>
   );

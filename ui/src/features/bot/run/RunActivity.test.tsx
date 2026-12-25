@@ -181,3 +181,36 @@ describe("RunActivity (error.json replay)", () => {
     expect(screen.getByTestId("spawn-refused-open")).toBeDefined();
   });
 });
+
+describe("RunActivity (the thought in progress)", () => {
+  it("counts every character the thought streamed while the page holds only its tail", async () => {
+    // The live buffer keeps a thought's last 4,000 characters (spec §5.11: the buffer stays
+    // bounded). The row's count used to be that buffer's own length, so 「思考中」 read 4000 字
+    // from then on and the thought looked stuck (reported 2026-12-25) while the model went on.
+    const run = replay(toolDoc, "tool");
+    renderWithStores(<RunActivity entry={entryOf({ ...run, state: "running" })} />);
+    act(() => {
+      for (let index = 0; index < 50; index += 1) {
+        gatewayEventBus.emit({
+          type: "event",
+          event: "agent",
+          payload: {
+            runId: run.runId,
+            stream: "thinking",
+            sessionKey: run.sessionKey,
+            ts: index,
+            data: { delta: "想".repeat(100) },
+          },
+        } as GatewayFrame);
+      }
+    });
+    const row = screen.getByTestId("run-thinking");
+    await waitFor(() => {
+      expect(row.textContent).toContain("5000 字");
+    });
+    // What opens is the window, and it says so.
+    fireEvent.click(screen.getByTestId("run-thinking-toggle"));
+    expect(screen.getByTestId("run-thinking-text").textContent).toHaveLength(4000);
+    expect(screen.getByTestId("run-thinking-tail-note").textContent).toContain("4000");
+  });
+});

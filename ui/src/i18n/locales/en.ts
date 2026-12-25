@@ -453,6 +453,7 @@ export const en: TranslationMap = {
     thinkingLive: "Thinking",
     thinkingFor: "Thought for {duration}",
     words: "{count} characters",
+    wordsTail: "Showing the last {count} characters",
     toolRunning: "Running",
     toolFailed: "Failed",
     toolWaiting: "Waiting for your approval",

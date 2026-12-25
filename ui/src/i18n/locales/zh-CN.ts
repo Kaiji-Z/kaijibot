@@ -427,6 +427,7 @@ export const zh_CN: TranslationMap = {
     thinkingLive: "思考中",
     thinkingFor: "想了 {duration}",
     words: "{count} 字",
+    wordsTail: "只显示最后 {count} 字",
     toolRunning: "进行中",
     toolFailed: "失败",
     toolWaiting: "等你批准",
