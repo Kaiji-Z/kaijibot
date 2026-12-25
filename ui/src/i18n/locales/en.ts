@@ -516,6 +516,17 @@ export const en: TranslationMap = {
     usageFailed: "Usage could not be loaded.",
     loading: "Loading…",
     thousand: "{n}k",
+    replyMetaToggle: "Reply info",
+  },
+
+  replyMeta: {
+    thinking: "Thinking",
+    tokens: "Tokens",
+    tokensIn: "in {n}",
+    tokensOut: "out {n}",
+    cacheRead: "cache read {n}",
+    context: "Context",
+    cost: "Cost",
   },
 
   activity: {

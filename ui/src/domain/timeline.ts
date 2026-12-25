@@ -1,7 +1,12 @@
 import { stripPerTurnContext } from "../../../src/shared/per-turn-context.js";
+import {
+  splitDrainedSystemEvents,
+  stripSystemEventTurn,
+} from "../../../src/shared/system-event-turn.js";
 import { asObject } from "../gateway/frames.ts";
 import type { AgentEventPayload } from "../gateway/frames.ts";
 import type { ChatMessageRow } from "../rpc/chat.ts";
+import type { ReplyMeta } from "./reply-meta.ts";
 import { botIdOfSessionKey } from "./run-steps.ts";
 import type { FinalMessage, RunView, WorkBlock } from "./types.ts";
 
@@ -25,6 +30,8 @@ export type TimelineEntry =
       pending?: boolean;
       /** How long the turn took, on the reply of a turn that left no work to show (§14.5). */
       durationMs?: number;
+      /** The reply's metadata line (ⓘ), when the display is on and the rows carry it. */
+      meta?: ReplyMeta;
     }
   | {
       kind: "activity";
@@ -94,14 +101,34 @@ export function isGatewayNoteText(text: string): boolean {
   return GATEWAY_NOTE_LABEL_RE.test(text.trimStart());
 }
 
-/** An assistant turn that is only the gateway's silence token (the old UI hides these, too). */
+/** A reply that is only the gateway's silence token (the old UI hides these, too). */
 const SILENT_REPLY_RE = /^\s*NO_REPLY\s*$/;
+
+/** Whether a stored user turn opens with the gateway's drained `System:` event block. */
+function opensWithEvents(text: string): boolean {
+  return splitDrainedSystemEvents(text).eventsBlock !== "";
+}
+
+/**
+ * What the conversation shows of a stored user turn, read off its raw text: the user's words —
+ * with queued events in front of them or without — or "" when the row is an internal run and
+ * shows nothing.
+ *
+ * Only a row that OPENS with the event block is judged as a run; every other row is a
+ * person's message whatever it says. The envelope stripper runs on what sits BEHIND the
+ * block: it anchors at the start of a text, which the events occupy (review 2026-12-25: the
+ * bubble showed the raw `Sender (untrusted metadata)` block, and the first cut also hid
+ * messages that merely began like a run prompt).
+ */
+export function shownUserTurn(raw: string): string {
+  return opensWithEvents(raw) ? stripSystemEventTurn(raw, stripUserTurn) : stripUserTurn(raw);
+}
 
 /** A turn that is not a message between the user and the bot: context the gateway wrote for the
  *  model (role user), the silence token or a labelled gateway note (role assistant). */
 export function isSyntheticTurn(role: string, text: string): boolean {
   if (role === "user") {
-    return isInternalContextText(text);
+    return isInternalContextText(text) || (opensWithEvents(text) && shownUserTurn(text) === "");
   }
   if (role === "assistant") {
     return SILENT_REPLY_RE.test(text) || isGatewayNoteText(text);
@@ -356,9 +383,55 @@ function isRepeatedUserMirror(entries: TimelineEntry[], text: string): boolean {
   return false;
 }
 
+/** The row with its first text block replaced by `text`; the other blocks (media) stay. */
+function withFirstText(row: ChatMessageRow, text: string): ChatMessageRow {
+  if (Array.isArray(row.content)) {
+    let replaced = false;
+    const content = row.content.map((block) => {
+      const item = asObject(block);
+      if (!replaced && item?.type === "text" && typeof item.text === "string") {
+        replaced = true;
+        return { ...item, text };
+      }
+      return block;
+    });
+    return { ...row, content };
+  }
+  return { ...row, content: text };
+}
+
+/**
+ * A stored user turn as the conversation shows it: the row itself when it is a person's
+ * message, `null` when it is a turn the gateway wrote for the model, and the row with only
+ * the user's words left in it when queued events rode in front of them (see `shownUserTurn`).
+ * The bare-marker rules (`[Subagent Context]`, the old `[Evolution Signal]` prefix shape)
+ * stay ahead of it. chat.history reloads arrive with these rows BLANKED — the gateway keeps
+ * the row's place with its words gone, because the place is where one run ends and the next
+ * begins (work-block turns) — and the live `session.message` mirror arrives verbatim, so the
+ * timeline judges the row itself either way.
+ */
+export function conversationUserRow(row: ChatMessageRow): ChatMessageRow | null {
+  if (row.role !== "user") {
+    return row;
+  }
+  const raw = textOfContent(row.content);
+  const shown = shownUserTurn(raw);
+  // An empty shown text is the gateway's blanked marker (or an empty row): nothing to show.
+  if (!shown || isInternalContextText(shown)) {
+    return null;
+  }
+  if (!opensWithEvents(raw)) {
+    return row;
+  }
+  return withFirstText(row, shown);
+}
+
 /** The rows that are conversation (see `isSyntheticTurn`): what both timelines are built of. */
 function conversationRows(rows: ChatMessageRow[]): ChatMessageRow[] {
-  return rows.filter((row) => !isSyntheticTurn(row.role ?? "", stripRowText(row)));
+  return rows
+    .map(conversationUserRow)
+    .filter((row): row is ChatMessageRow => row !== null)
+    .filter((row) => !isSyntheticTurn(row.role ?? "", stripRowText(row)));
 }
 
 export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {

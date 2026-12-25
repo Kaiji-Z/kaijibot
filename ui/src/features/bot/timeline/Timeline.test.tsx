@@ -124,6 +124,104 @@ describe("Timeline", () => {
     expect(userBubble.querySelector("[data-testid='speak-button']")).toBeNull();
   });
 
+  it("the reply's ⓘ keeps the metadata folded until it is clicked (operator 2026-12-25)", () => {
+    render(
+      <Timeline
+        entries={[
+          entry("assistant", "结论：9.9 更大。", {
+            meta: {
+              provider: "zai",
+              model: "glm-5.4",
+              thinkingLevel: "high",
+              inputTokens: 400,
+              outputTokens: 520,
+              cacheReadTokens: 11200,
+              contextTokens: 11600,
+              contextWindow: 200_000,
+              costUsd: 0.021,
+            },
+          }),
+        ]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    const bubble = screen.getByTestId("assistant-bubble");
+    // The folded line names the model; nothing else shows.
+    expect(bubble.textContent).toContain("zai/glm-5.4");
+    expect(screen.queryByTestId("reply-meta-details")).toBeNull();
+    fireEvent.click(screen.getByTestId("reply-meta-toggle"));
+    const details = screen.getByTestId("reply-meta-details");
+    expect(details.textContent).toContain("high");
+    expect(details.textContent).toContain("11.6k");
+    expect(details.textContent).toContain("200k");
+    expect(details.textContent).toContain("6%");
+    expect(details.textContent).toContain("$0.0210");
+    // The details are a block of the page's own flow AFTER the footer, outside the line the ⓘ
+    // sits on — they cover nothing, and the ⓘ stays where it was to be clicked shut.
+    const footer = bubble.querySelector(".bubble__footer");
+    if (!footer) {
+      throw new Error("expected the reply's footer");
+    }
+    expect(footer.contains(details)).toBe(false);
+    expect(details.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_PRECEDING).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+    expect(screen.getByTestId("reply-meta-toggle").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByTestId("reply-meta-toggle"));
+    expect(screen.queryByTestId("reply-meta-details")).toBeNull();
+  });
+
+  it("a reply whose metadata says nothing shows no metadata line", () => {
+    render(
+      <Timeline
+        entries={[
+          // A reply with words keeps its footer — that one is the read-aloud button's.
+          entry("assistant", "旧回复", { meta: {} }),
+        ]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    const bubble = screen.getByTestId("assistant-bubble");
+    expect(bubble.querySelector(".bubble__footer")).not.toBeNull();
+    expect(bubble.querySelector(".bubble__meta")).toBeNull();
+    expect(screen.queryByTestId("reply-meta-toggle")).toBeNull();
+    cleanup();
+    // With no words either, nothing is left to make a footer for.
+    render(
+      <Timeline
+        entries={[entry("assistant", "", { meta: {} })]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    expect(screen.getByTestId("assistant-bubble").querySelector(".bubble__footer")).toBeNull();
+  });
+
+  it("a reply that knows its spend but not its model shows the ⓘ without a model name", () => {
+    render(
+      <Timeline
+        entries={[entry("assistant", "结论", { meta: { inputTokens: 700, outputTokens: 700 } })]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    expect(screen.getByTestId("reply-meta-toggle")).toBeTruthy();
+    expect(screen.getByTestId("assistant-bubble").querySelector(".bubble__meta-model")).toBeNull();
+  });
+
+  it("a reply whose rows carry no metadata shows no toggle", () => {
+    render(
+      <Timeline
+        entries={[entry("assistant", "你好呀"), entry("user", "谢谢")]}
+        sessionKey="agent:main:main"
+        {...base}
+      />,
+    );
+    expect(screen.queryByTestId("reply-meta-toggle")).toBeNull();
+  });
+
   it("raw HTML in a reply is displayed, not rendered (the old UI's #13937 behavior)", () => {
     const html = toSanitizedMarkdownHtml("<img src=x onerror=alert(1)>hi <b>bold</b>");
     expect(html).not.toContain("<img");

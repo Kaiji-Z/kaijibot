@@ -3,6 +3,7 @@ import type { ChatMessageRow } from "../rpc/chat.ts";
 import {
   buildTimeline,
   collapseAssistantRows,
+  conversationUserRow,
   hideStreamSnapshots,
   isGatewayNoteText,
   isInjectedFailureRow,
@@ -52,6 +53,48 @@ const STORED_TURN = [
   "",
   "[Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗",
 ].join("\n");
+
+// Two rows the engine really wrote, verbatim off a temporary gateway's transcript on
+// 2026-12-25 — a cron reminder turn and the evolution-signal turn of a 3-tool-call turn —
+// with the shape the transcript keeps them in: one text block, not a string. The mode
+// section sits ahead of the prompt, and the evolution prompt came out in English.
+const ENGINE_CRON_REMINDER_TURN = [
+  "System: [2026-12-25 13:12:29 GMT+8] 这是一条端到端验证用的临时提醒。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A scheduled reminder has been triggered. The reminder content is:",
+  "",
+  "这是一条端到端验证用的临时提醒。",
+  "",
+  "Handle this reminder internally. Do not relay it to the user unless explicitly requested.",
+  "Current time: Friday, December 25th, 2026 - 1:12 PM (Asia/Shanghai) / 2026-12-25 05:12 UTC",
+].join("\n");
+const ENGINE_EVOLUTION_SIGNAL_TURN = [
+  "System: [2026-12-25 13:18:18 GMT+8] [Evolution Signal] 刚完成的任务涉及 3 次工具调用（3 种），持续 0 秒。",
+  "System: ",
+  "System: 请根据对话上下文自主判断：这个任务模式是否值得做成可复用技能？",
+  "System: 优先检查已有技能是否能覆盖——如果能，用 patch_skill 改进已有技能。",
+  "System: 如果确实需要新技能，调用 evaluate_skill_evolution 工具生成技能草稿，然后让用户审核。",
+  "System: 如果觉得不值得，忽略即可。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A skill evolution signal has been received (shown in system messages above). Evaluate the signal and call evaluate_skill_evolution if the pattern is worth saving as a reusable skill. Handle this internally.",
+  "Current time: Friday, December 25th, 2026 - 1:18 PM (Asia/Shanghai) / 2026-12-25 05:18 UTC",
+].join("\n");
+const engineRow = (text: string, messageId: string, timestamp: number): ChatMessageRow => ({
+  role: "user",
+  content: [{ type: "text", text }],
+  messageId,
+  timestamp,
+});
 
 describe("mergeMessageRow", () => {
   it("merges by messageId and replaces in place; rows without an id merge by role+time", () => {
@@ -255,6 +298,152 @@ describe("buildTimeline", () => {
     expect(isSyntheticTurn("assistant", "在的")).toBe(false);
     expect(isSyntheticTurn("user", "在吗")).toBe(false);
     expect(isSyntheticTurn("toolResult", "{}")).toBe(true);
+  });
+
+  it("a stored heartbeat turn hides wherever it arrives; the bot's evaluation reply stays", () => {
+    // Live shape (heartbeat-runner → drainFormattedSystemEvents + prependEvents +
+    // appendCronStyleCurrentTimeLine): the events block leads, the run's prompt follows,
+    // the time line ends it. chat.history drops the row on reload, but the live
+    // session.message mirror arrives verbatim — the timeline judges the row itself.
+    const heartbeatTurn = [
+      "System: [2026-07-03 19:50:20 GMT+8] [Evolution Signal] 刚完成的任务涉及 5 次工具调用",
+      "System:",
+      "System: 请根据对话上下文自主判断",
+      "",
+      "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+      "Current time: 2026/07/03 19:50 (Asia/Shanghai)",
+    ].join("\n");
+    // Queued events that rode in front of a real user's words.
+    const mixedTurn = "System: [2026-07-03 19:51 GMT+8] exec finished: pnpm build\n\n混合一行试试";
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1", content: "跑一个复杂任务" }),
+        { role: "assistant", content: "做完了", timestamp: 200, messageId: "a1" },
+        row({ timestamp: 300, messageId: "ctx1", content: heartbeatTurn }),
+        {
+          role: "assistant",
+          content: "我评估了一下——不值得保存",
+          timestamp: 400,
+          messageId: "a2",
+        },
+        row({ timestamp: 500, messageId: "u2", content: mixedTurn }),
+        { role: "assistant", content: "好的", timestamp: 600, messageId: "a3" },
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? [e.role, e.text] : ""))).toEqual([
+      ["user", "跑一个复杂任务"],
+      ["assistant", "做完了"],
+      // The evaluation reply folds into the previous user turn — its bubble stays.
+      ["assistant", "我评估了一下——不值得保存"],
+      ["user", "混合一行试试"],
+      ["assistant", "好的"],
+    ]);
+    expect(isSyntheticTurn("user", heartbeatTurn)).toBe(true);
+    expect(isSyntheticTurn("user", "混合一行试试")).toBe(false);
+  });
+
+  it("the rows the engine really wrote render nothing, and the replies after them stay", () => {
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1", content: "跑一个复杂任务" }),
+        { role: "assistant", content: "做完了", timestamp: 200, messageId: "a1" },
+        engineRow(ENGINE_EVOLUTION_SIGNAL_TURN, "evo1", 300),
+        { role: "assistant", content: "评估：不值得保存", timestamp: 400, messageId: "a2" },
+        engineRow(ENGINE_CRON_REMINDER_TURN, "cron1", 500),
+        { role: "assistant", content: "提醒已处理", timestamp: 600, messageId: "a3" },
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? [e.role, e.text] : ""))).toEqual([
+      ["user", "跑一个复杂任务"],
+      ["assistant", "做完了"],
+      ["assistant", "评估：不值得保存"],
+      ["assistant", "提醒已处理"],
+    ]);
+    for (const stored of [ENGINE_EVOLUTION_SIGNAL_TURN, ENGINE_CRON_REMINDER_TURN]) {
+      expect(conversationUserRow(engineRow(stored, "x", 1)), stored).toBeNull();
+      expect(isSyntheticTurn("user", stored), stored).toBe(true);
+    }
+  });
+
+  it("a stored turn in its real order — events, envelope, per-turn context, stamp, words — reads as the words", () => {
+    // The events stand in front of the WHOLE stored turn. The envelope stripper anchors at
+    // the start of a text, which the events occupy: applied before the split it took nothing
+    // off, and the bubble showed the raw `Sender (untrusted metadata)` block (review
+    // 2026-12-25).
+    const events = "System: [2026-07-03 19:51 GMT+8] exec finished: pnpm build\nSystem: exit 0";
+    const mixedStored = [events, "", STORED_TURN].join("\n");
+    const runStored = [
+      events,
+      "",
+      STORED_TURN.slice(0, STORED_TURN.lastIndexOf("\n[Thu")),
+      "",
+      "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+    ].join("\n");
+
+    const mixedRow = row({ timestamp: 500, messageId: "u2", content: mixedStored });
+    const rewritten = conversationUserRow(mixedRow);
+    expect(rewritten).not.toBeNull();
+    expect(rewritten && stripRowText(rewritten)).toBe("你的系统环境适合你工作吗");
+    expect(rewritten?.messageId).toBe("u2");
+    // The stored row itself is not touched.
+    expect(textOfContent(mixedRow.content)).toBe(mixedStored);
+    // A run prompt behind the envelope hides the row with or without the appended time line.
+    expect(conversationUserRow(row({ content: runStored }))).toBeNull();
+    expect(
+      conversationUserRow(
+        row({ content: `${runStored}\nCurrent time: 2026/07/03 19:52 (Asia/Shanghai)` }),
+      ),
+    ).toBeNull();
+
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1", content: "跑一个后台命令" }),
+        { role: "assistant", content: "做完了", timestamp: 200, messageId: "a1" },
+        mixedRow,
+        row({ timestamp: 600, messageId: "ctx9", content: runStored }),
+        { role: "assistant", content: "我评估了一下——不值得保存", timestamp: 700, messageId: "a2" },
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((e) => (e.kind === "message" ? [e.role, e.text] : ""))).toEqual([
+      ["user", "跑一个后台命令"],
+      ["assistant", "做完了"],
+      ["user", "你的系统环境适合你工作吗"],
+      ["assistant", "我评估了一下——不值得保存"],
+    ]);
+    expect(isSyntheticTurn("user", mixedStored)).toBe(false);
+    expect(isSyntheticTurn("user", runStored)).toBe(true);
+  });
+
+  it("a turn without an event block is a person's message whatever it says", () => {
+    // Review 2026-12-25: the first cut judged every user row by its words and hid these.
+    for (const text of [
+      "Read HEARTBEAT.md if it exists 这句提示词是什么意思",
+      "[Task Step 1/5] 帮我看看这个格式",
+      "[2026-12-25 10:00] 开会提醒",
+      "第一行\nCurrent time: 2026/12/25 11:00 (Asia/Shanghai)",
+      "日志如下：\nSystem: service started\nKernel: ok",
+      "System: 帮我重启一下",
+    ]) {
+      expect(isSyntheticTurn("user", text), text).toBe(false);
+      const kept = conversationUserRow(row({ content: text }));
+      expect(kept, text).not.toBeNull();
+      expect(kept && stripRowText(kept), text).toBe(stripUserTurn(text));
+    }
+  });
+
+  it("the empty user row the gateway blanks for history renders nothing", () => {
+    // chat.history keeps a hidden run's PLACE with its words gone (gateway sanitize); the
+    // work timeline reads the boundary off that empty row, the conversation shows no bubble.
+    const blank = row({ content: [{ type: "text", text: "" }] });
+    expect(conversationUserRow(blank)).toBeNull();
+    const entries = buildTimeline({ rows: [blank], runs: [], finals: {} });
+    expect(entries.filter((e) => e.kind === "message")).toHaveLength(0);
   });
 
   it("the re-persisted user mirror is dropped with the run's block and reply in between", () => {

@@ -66,8 +66,97 @@ const STORED_USER_TURN = [
   "[Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗",
 ].join("\n");
 const USER_WORDS = "你的系统环境适合你工作吗";
+// A heartbeat/evolution turn: the drained `System:` events in front of the run's prompt
+// (drainFormattedSystemEvents + prependEvents), the current-time line appended last.
+const HEARTBEAT_TURN = [
+  "System: [2026-07-03 19:50:20 GMT+8] [Evolution Signal] 刚完成的任务涉及 5 次工具调用",
+  "System:",
+  "System: 请根据对话上下文自主判断",
+  "",
+  "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+  "Current time: 2026/07/03 19:50 (Asia/Shanghai)",
+].join("\n");
+// Queued events that rode in front of a real user's words.
+const MIXED_EVENT_TURN = [
+  "System: [2026-07-03 19:50:20 GMT+8] exec finished: pnpm build",
+  "",
+  "帮我看看这个报错",
+].join("\n");
+// The same rows in the order the transcript really keeps them: the events stand in front of
+// the WHOLE stored turn — envelope, per-turn context, stamp, words. The envelope stripper
+// anchors at the start of a text, which the events occupy, so it has to run on what sits
+// behind the event block (review 2026-12-25: the titles kept the stamp and the envelope).
+const ENVELOPE_LINES = [
+  "Sender (untrusted metadata):",
+  "```json",
+  '{"label":"operator","id":"operator"}',
+  "```",
+];
+const MODE_LINES = [
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+];
+const MIXED_STORED_TURN = [
+  "System: [2026-07-03 19:50:20 GMT+8] exec finished: pnpm build",
+  "System: exit 0",
+  "",
+  ...ENVELOPE_LINES,
+  "",
+  ...MODE_LINES,
+  "",
+  "[Thu 2026-12-24 20:22 GMT+8] 帮我看看这个报错",
+].join("\n");
+// A run prompt behind the envelope. No time line here on purpose: the prompt's opener is
+// what identifies the row, not the line the heartbeat runner appends.
+const HEARTBEAT_STORED_TURN = [
+  "System: [2026-07-03 19:50:20 GMT+8] [Evolution Signal] 刚完成的任务涉及 5 次工具调用",
+  "",
+  ...ENVELOPE_LINES,
+  "",
+  ...MODE_LINES,
+  "",
+  "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+].join("\n");
 // A reply may quote one of the context's headings; it is the bot's own words all the same.
 const REPLY_QUOTING_CONTEXT = "## Current Mode: Hybrid\n这是我回复的第一段。\n\n第二段。";
+// Two rows the engine really wrote, verbatim off a temporary gateway's transcript on
+// 2026-12-25: a cron reminder turn and the evolution-signal turn of a 3-tool-call turn. Both
+// lead with the drained events, carry the mode section ahead of the prompt and end on the
+// appended time line; the evolution prompt came out in English.
+const ENGINE_CRON_REMINDER_TURN = [
+  "System: [2026-12-25 13:12:29 GMT+8] 这是一条端到端验证用的临时提醒。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A scheduled reminder has been triggered. The reminder content is:",
+  "",
+  "这是一条端到端验证用的临时提醒。",
+  "",
+  "Handle this reminder internally. Do not relay it to the user unless explicitly requested.",
+  "Current time: Friday, December 25th, 2026 - 1:12 PM (Asia/Shanghai) / 2026-12-25 05:12 UTC",
+].join("\n");
+const ENGINE_EVOLUTION_SIGNAL_TURN = [
+  "System: [2026-12-25 13:18:18 GMT+8] [Evolution Signal] 刚完成的任务涉及 3 次工具调用（3 种），持续 0 秒。",
+  "System: ",
+  "System: 请根据对话上下文自主判断：这个任务模式是否值得做成可复用技能？",
+  "System: 优先检查已有技能是否能覆盖——如果能，用 patch_skill 改进已有技能。",
+  "System: 如果确实需要新技能，调用 evaluate_skill_evolution 工具生成技能草稿，然后让用户审核。",
+  "System: 如果觉得不值得，忽略即可。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A skill evolution signal has been received (shown in system messages above). Evaluate the signal and call evaluate_skill_evolution if the pattern is worth saving as a reusable skill. Handle this internally.",
+  "Current time: Friday, December 25th, 2026 - 1:18 PM (Asia/Shanghai) / 2026-12-25 05:18 UTC",
+].join("\n");
+// The transcript keeps a user row's words as one text block, not a string.
+const engineRow = (text: string) => ({ role: "user", content: [{ type: "text", text }] });
 
 describe("countSessionMessages", () => {
   let tmpDir = "";
@@ -251,6 +340,52 @@ describe("readFirstUserMessageFromTranscript", () => {
       { type: "session", version: 1, id: sessionId },
       { message: { role: "user", content: STORED_USER_TURN } },
       { message: { role: "assistant", content: "很适合" } },
+    ]);
+
+    expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe(USER_WORDS);
+  });
+
+  test("skips a heartbeat turn to find the first real user message", () => {
+    const sessionId = "stored-turn-first-heartbeat";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: HEARTBEAT_TURN } },
+      { message: { role: "assistant", content: "我评估了一下——不值得" } },
+      { message: { role: "user", content: "重新部署一下网关" } },
+    ]);
+
+    expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe("重新部署一下网关");
+  });
+
+  test("reads a mixed row's own words for the title", () => {
+    const sessionId = "stored-turn-first-mixed";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: MIXED_EVENT_TURN } },
+      { message: { role: "assistant", content: "好的" } },
+    ]);
+
+    expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe("帮我看看这个报错");
+  });
+
+  test("reads only the words of a mixed row in its stored order (events, envelope, context, stamp)", () => {
+    const sessionId = "stored-turn-first-mixed-stored-order";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: MIXED_STORED_TURN } },
+      { message: { role: "assistant", content: "好的" } },
+    ]);
+
+    expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe("帮我看看这个报错");
+  });
+
+  test("skips a heartbeat row whose run prompt sits behind the envelope, time line or not", () => {
+    const sessionId = "stored-turn-first-heartbeat-stored-order";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: { role: "user", content: HEARTBEAT_STORED_TURN } },
+      { message: { role: "assistant", content: "我评估了一下——不值得" } },
+      { message: { role: "user", content: STORED_USER_TURN } },
     ]);
 
     expect(readFirstUserMessageFromTranscript(sessionId, storePath)).toBe(USER_WORDS);
@@ -507,6 +642,61 @@ describe("shared transcript read behaviors", () => {
 
     expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe(REPLY_QUOTING_CONTEXT);
   });
+
+  test("falls back past a heartbeat turn to the last message a person wrote or read", () => {
+    const sessionId = "stored-turn-last-heartbeat";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "user", content: "第一句" } },
+      { message: { role: "assistant", content: "好的" } },
+      { message: { role: "user", content: HEARTBEAT_TURN } },
+      { message: { role: "assistant", content: "我评估了一下——不值得" } },
+      { message: { role: "user", content: HEARTBEAT_TURN } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe("我评估了一下——不值得");
+  });
+
+  test("reads a mixed row's own words for the preview", () => {
+    const sessionId = "stored-turn-last-mixed";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "assistant", content: "上一条回复" } },
+      { message: { role: "user", content: MIXED_EVENT_TURN } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe("帮我看看这个报错");
+  });
+
+  test("previews only the words of a mixed row in its stored order (events, envelope, context, stamp)", () => {
+    const sessionId = "stored-turn-last-mixed-stored-order";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "assistant", content: "上一条回复" } },
+      { message: { role: "user", content: MIXED_STORED_TURN } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe("帮我看看这个报错");
+  });
+
+  test("falls back past a heartbeat row whose run prompt sits behind the envelope, time line or not", () => {
+    const sessionId = "stored-turn-last-heartbeat-stored-order";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "assistant", content: "上一条回复" } },
+      { message: { role: "user", content: HEARTBEAT_STORED_TURN } },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe("上一条回复");
+  });
+
+  test("falls back past the rows the engine wrote for a cron reminder and an evolution signal", () => {
+    const sessionId = "stored-turn-last-engine-rows";
+    writeTranscript(tmpDir, sessionId, [
+      { message: { role: "user", content: "第一句" } },
+      { message: { role: "assistant", content: "好的" } },
+      { message: engineRow(ENGINE_CRON_REMINDER_TURN) },
+      { message: engineRow(ENGINE_EVOLUTION_SIGNAL_TURN) },
+    ]);
+
+    expect(readLastMessagePreviewFromTranscript(sessionId, storePath)).toBe("好的");
+  });
 });
 
 describe("stored turns in the title fields of a session", () => {
@@ -529,6 +719,22 @@ describe("stored turns in the title fields of a session", () => {
     expect(readSessionTitleFieldsFromTranscript(sessionId, storePath)).toEqual({
       firstUserMessage: USER_WORDS,
       lastMessagePreview: REPLY_QUOTING_CONTEXT,
+    });
+  });
+
+  test("a session that opens on a row the engine wrote is titled by the first words a person wrote", () => {
+    const sessionId = "stored-turn-title-engine-rows";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      { message: engineRow(ENGINE_EVOLUTION_SIGNAL_TURN) },
+      { message: { role: "assistant", content: "评估：不值得保存" } },
+      { message: { role: "user", content: "你的系统环境适合你工作吗" } },
+      { message: engineRow(ENGINE_CRON_REMINDER_TURN) },
+    ]);
+
+    expect(readSessionTitleFieldsFromTranscript(sessionId, storePath)).toEqual({
+      firstUserMessage: "你的系统环境适合你工作吗",
+      lastMessagePreview: "你的系统环境适合你工作吗",
     });
   });
 });
@@ -711,6 +917,47 @@ describe("readSessionPreviewItemsFromTranscript", () => {
     expect(readPreview(sessionId)).toEqual([
       { role: "user", text: USER_WORDS },
       { role: "assistant", text: REPLY_QUOTING_CONTEXT },
+    ]);
+  });
+
+  test("a heartbeat turn is no preview item; a mixed row in its stored order previews as the words", () => {
+    // Review 2026-12-25: the preview items only stripped the envelope, so the drained events
+    // and the run prompt of an evolution turn were listed as something the user said.
+    const sessionId = "system-event-turn-preview";
+    writeTranscriptLines(
+      sessionId,
+      [
+        { message: { role: "user", content: "先跑一下构建" } },
+        { message: { role: "user", content: HEARTBEAT_STORED_TURN } },
+        { message: { role: "assistant", content: "我评估了一下——不值得" } },
+        { message: { role: "user", content: MIXED_STORED_TURN } },
+      ].map((line) => JSON.stringify(line)),
+    );
+
+    expect(readPreview(sessionId, 10)).toEqual([
+      { role: "user", text: "先跑一下构建" },
+      { role: "assistant", text: "我评估了一下——不值得" },
+      { role: "user", text: "帮我看看这个报错" },
+    ]);
+  });
+
+  test("rows the engine wrote for a cron reminder and an evolution signal are no preview items", () => {
+    const sessionId = "system-event-turn-preview-engine-rows";
+    writeTranscriptLines(
+      sessionId,
+      [
+        { message: { role: "user", content: "先跑一下构建" } },
+        { message: engineRow(ENGINE_CRON_REMINDER_TURN) },
+        { message: { role: "assistant", content: "提醒已处理" } },
+        { message: engineRow(ENGINE_EVOLUTION_SIGNAL_TURN) },
+        { message: { role: "assistant", content: "评估：不值得保存" } },
+      ].map((line) => JSON.stringify(line)),
+    );
+
+    expect(readPreview(sessionId, 10)).toEqual([
+      { role: "user", text: "先跑一下构建" },
+      { role: "assistant", text: "提醒已处理" },
+      { role: "assistant", text: "评估：不值得保存" },
     ]);
   });
 

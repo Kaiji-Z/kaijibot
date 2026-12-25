@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessageRow } from "../rpc/chat.ts";
 import { formatStepSummary, summarizeRun, type StepTranslator } from "./run-steps.ts";
+import { textOfContent } from "./timeline.ts";
 import type { PendingTurn, RunView, WorkPart } from "./types.ts";
-import { argsTextOf, buildWorkTimeline, retryTextOf, turnsOf, workOfTurn } from "./work-block.ts";
+import {
+  argsTextOf,
+  buildWorkTimeline,
+  callsOfReply,
+  retryTextOf,
+  turnsOf,
+  workOfTurn,
+} from "./work-block.ts";
 
 // Spec §14.5: a turn's work is read off its transcript rows — the same while it runs and after
 // a reload. The rows below are the ones the isolated gateway wrote for a real turn on
@@ -68,6 +76,50 @@ const storedTurn: ChatMessageRow = {
   timestamp: 12_000,
   messageId: "u2",
 };
+
+// Two rows the engine really wrote, verbatim off a temporary gateway's transcript on
+// 2026-12-25: the evolution-signal turn a 3-tool-call turn raised, and a cron reminder turn.
+// The drained `System:` block leads (the bare `System: ` line keeps its trailing space), the
+// mode section sits ahead of the prompt, the appended time line ends the row — and the
+// evolution prompt came out in English.
+const ENGINE_EVOLUTION_SIGNAL_TURN = [
+  "System: [2026-12-25 13:18:18 GMT+8] [Evolution Signal] 刚完成的任务涉及 3 次工具调用（3 种），持续 0 秒。",
+  "System: ",
+  "System: 请根据对话上下文自主判断：这个任务模式是否值得做成可复用技能？",
+  "System: 优先检查已有技能是否能覆盖——如果能，用 patch_skill 改进已有技能。",
+  "System: 如果确实需要新技能，调用 evaluate_skill_evolution 工具生成技能草稿，然后让用户审核。",
+  "System: 如果觉得不值得，忽略即可。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A skill evolution signal has been received (shown in system messages above). Evaluate the signal and call evaluate_skill_evolution if the pattern is worth saving as a reusable skill. Handle this internally.",
+  "Current time: Friday, December 25th, 2026 - 1:18 PM (Asia/Shanghai) / 2026-12-25 05:18 UTC",
+].join("\n");
+const ENGINE_CRON_REMINDER_TURN = [
+  "System: [2026-12-25 13:12:29 GMT+8] 这是一条端到端验证用的临时提醒。",
+  "",
+  "## Current Mode: Hybrid",
+  "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+  "if one naturally emerges from the context.",
+  "Keep insights concise unless the user engages with them.",
+  "",
+  "A scheduled reminder has been triggered. The reminder content is:",
+  "",
+  "这是一条端到端验证用的临时提醒。",
+  "",
+  "Handle this reminder internally. Do not relay it to the user unless explicitly requested.",
+  "Current time: Friday, December 25th, 2026 - 1:12 PM (Asia/Shanghai) / 2026-12-25 05:12 UTC",
+].join("\n");
+const engineRow = (stored: string, messageId: string, timestamp: number): ChatMessageRow => ({
+  role: "user",
+  // The transcript keeps a user row's words as one text block.
+  content: text(stored),
+  messageId,
+  timestamp,
+});
 
 const running = (over: Partial<RunView> = {}): RunView => ({
   runId: "r1",
@@ -229,6 +281,151 @@ describe("turnsOf", () => {
     expect(turns.map((turn) => turn.user?.messageId ?? null)).toEqual([null, "u1"]);
     expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", "t1"]);
   });
+
+  it("a stored heartbeat turn starts a turn with no user row; the replies on either side stay apart", () => {
+    // Live shape: the drained `System:` events lead, the evolution run prompt follows, the
+    // appended current-time line ends the row (heartbeat-runner → drainFormattedSystemEvents
+    // + prependEvents + appendCronStyleCurrentTimeLine). The row is the model's and renders
+    // no bubble — but it is still where one run ends and the next begins (browser
+    // 2026-12-25: joined into the turn before it, the first reply lost its block, its time
+    // and its metadata to the evaluation after it).
+    const heartbeatTurn: ChatMessageRow = {
+      role: "user",
+      content: text(
+        [
+          "System: [2026-07-03 19:50:20 GMT+8] [Evolution Signal] 刚完成的任务涉及 5 次工具调用",
+          "System:",
+          "System: 请根据对话上下文自主判断",
+          "",
+          "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+          "Current time: 2026/07/03 19:50 (Asia/Shanghai)",
+        ].join("\n"),
+      ),
+      timestamp: 1500,
+      messageId: "hb1",
+    };
+    const evaluation: ChatMessageRow = {
+      role: "assistant",
+      content: text("我评估了一下——不值得保存"),
+      timestamp: 1600,
+      messageId: "a9",
+    };
+    // The simplified shape and the two rows the engine really wrote (a cron reminder and an
+    // evolution signal, transcript capture 2026-12-25).
+    const hiddenTurns = [
+      heartbeatTurn,
+      engineRow(ENGINE_EVOLUTION_SIGNAL_TURN, "hb2", 1500),
+      engineRow(ENGINE_CRON_REMINDER_TURN, "hb3", 1500),
+    ];
+    for (const hidden of hiddenTurns) {
+      const turns = turnsOf([userRow, callRow, resultRow, finalRow, hidden, evaluation]);
+      expect(
+        turns.map((turn) => (turn.user ? textOfContent(turn.user.content) : null)),
+        String(hidden.messageId),
+      ).toEqual(["请读取工作区根目录下的 AGENTS.md", null]);
+      expect(
+        turns[0]?.rows.map((row) => row.messageId),
+        String(hidden.messageId),
+      ).toEqual(["a1", "t1", "a2"]);
+      expect(
+        turns[1]?.rows.map((row) => row.messageId),
+        String(hidden.messageId),
+      ).toEqual(["a9"]);
+      // Above the first user row it opens nothing: those rows are the orphan turn's, as before.
+      expect(
+        turnsOf([hidden, evaluation]).map((turn) => turn.user),
+        String(hidden.messageId),
+      ).toEqual([null]);
+    }
+  });
+
+  it("a retry re-sends only the words of a mixed row, not the events in front of them", () => {
+    const mixed: ChatMessageRow = {
+      role: "user",
+      content: text(
+        "System: [2026-07-03 19:51 GMT+8] exec finished: pnpm build\n\n帮我看看这个报错",
+      ),
+      timestamp: 1700,
+    };
+    expect(retryTextOf([userRow, callRow, resultRow, finalRow, mixed])).toBe("帮我看看这个报错");
+  });
+
+  it("a mixed row in its stored order — events, envelope, context, stamp — is one turn of the user's words", () => {
+    const mixedStored: ChatMessageRow = {
+      role: "user",
+      content: [
+        "System: [2026-07-03 19:51 GMT+8] exec finished: pnpm build",
+        "System: exit 0",
+        "",
+        "Sender (untrusted metadata):",
+        "```json",
+        '{"label":"operator","id":"operator"}',
+        "```",
+        "",
+        "## Current Mode: Hybrid",
+        "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+        "",
+        "[Thu 2026-12-24 20:22 GMT+8] 帮我看看这个报错",
+      ].join("\n"),
+      timestamp: 1700,
+      messageId: "u3",
+    };
+    expect(retryTextOf([userRow, finalRow, mixedStored])).toBe("帮我看看这个报错");
+    const turns = turnsOf([userRow, finalRow, mixedStored]);
+    expect(turns.map((turn) => turn.user?.messageId)).toEqual(["u1", "u3"]);
+    expect(turns[1]?.user && textOfContent(turns[1].user.content)).toBe("帮我看看这个报错");
+  });
+});
+
+describe("callsOfReply", () => {
+  const call = (over: Partial<ChatMessageRow>): ChatMessageRow => ({
+    ...callRow,
+    content: [{ type: "toolCall", id: "call_9", name: "read", arguments: {} }],
+    ...over,
+  });
+  const reply = (over: Partial<ChatMessageRow>): ChatMessageRow => ({
+    ...finalRow,
+    content: text("答复"),
+    ...over,
+  });
+  const ids = (rows: ChatMessageRow[]) => rows.map((row) => row.messageId);
+
+  it("a plain reply is its own call", () => {
+    const a = reply({ messageId: "a" });
+    expect(ids(callsOfReply([userRow, a], a))).toEqual(["a"]);
+  });
+
+  it("a reply after a tool loop carries the loop's calls: tools are the same reply still working", () => {
+    const c = call({ messageId: "c" });
+    const a = reply({ messageId: "a" });
+    expect(ids(callsOfReply([userRow, c, resultRow, a], a))).toEqual(["c", "a"]);
+  });
+
+  it("a second reply in the same turn does not inherit the first one's spend", () => {
+    // Seen in the browser 2026-12-25: the evaluation reply after an evolution signal showed
+    // the turn's sum (700 in / 700 out); its own call had been 300 in / 180 out.
+    const first = reply({ messageId: "first" });
+    const second = reply({ messageId: "second" });
+    const rows = [userRow, first, second];
+    expect(ids(callsOfReply(rows, first))).toEqual(["first"]);
+    expect(ids(callsOfReply(rows, second))).toEqual(["second"]);
+  });
+
+  it("a reply with its own tools after an earlier reply starts at those tools", () => {
+    const first = reply({ messageId: "first" });
+    const c = call({ messageId: "c" });
+    const second = reply({ messageId: "second" });
+    expect(ids(callsOfReply([userRow, first, c, resultRow, second], second))).toEqual([
+      "c",
+      "second",
+    ]);
+  });
+
+  it("words alone with no stop reason (a save of a reply) end the reply they belong to", () => {
+    const save = reply({ messageId: undefined, stopReason: undefined, timestamp: 1030 });
+    const a = reply({ messageId: "a" });
+    expect(ids(callsOfReply([userRow, save, a], a))).toEqual(["a"]);
+  });
 });
 
 describe("buildWorkTimeline", () => {
@@ -262,6 +459,404 @@ describe("buildWorkTimeline", () => {
   it("a plain turn is untouched", () => {
     const entries = buildWorkTimeline({ rows: [userRow, finalRow], runs: [], finals: {} });
     expect(entries.map((entry) => entry.kind)).toEqual(["message", "message"]);
+  });
+
+  it("attaches the reply's metadata to the reply entry when the display is on", () => {
+    // The reply row carries the fields the gateway persists per model call (usage since
+    // always, thinkingLevel stamped at persistence). The context window rides beside them.
+    const replyWithMeta: ChatMessageRow = {
+      ...finalRow,
+      provider: "zai",
+      model: "glm-5.4",
+      thinkingLevel: "high",
+      usage: {
+        input: 400,
+        output: 520,
+        cacheRead: 11200,
+        cacheWrite: 0,
+        totalTokens: 12120,
+        cost: { total: 0.021 },
+      },
+    };
+    const withMeta = buildWorkTimeline({
+      rows: [userRow, callRow, resultRow, replyWithMeta],
+      runs: [],
+      finals: {},
+      replyMeta: true,
+      contextTokens: 200_000,
+    });
+    const replyEntry = withMeta.at(-1);
+    expect(replyEntry?.kind === "message" && replyEntry.meta).toMatchObject({
+      model: "glm-5.4",
+      provider: "zai",
+      thinkingLevel: "high",
+      inputTokens: 400,
+      outputTokens: 520,
+      cacheReadTokens: 11200,
+      contextTokens: 11600,
+      contextWindow: 200_000,
+      costUsd: 0.021,
+    });
+  });
+
+  it("attaches no metadata when the display is off (off == pre-change)", () => {
+    const replyWithMeta: ChatMessageRow = {
+      ...finalRow,
+      provider: "zai",
+      model: "glm-5.4",
+      thinkingLevel: "high",
+      usage: { input: 400, output: 520, cacheRead: 11200, cacheWrite: 0, totalTokens: 12120 },
+    };
+    const off = buildWorkTimeline({
+      rows: [userRow, callRow, resultRow, replyWithMeta],
+      runs: [],
+      finals: {},
+    });
+    const replyEntry = off.at(-1);
+    expect(replyEntry?.kind === "message" && replyEntry.meta).toBeUndefined();
+    // Explicitly off behaves the same.
+    const explicitOff = buildWorkTimeline({
+      rows: [userRow, callRow, resultRow, replyWithMeta],
+      runs: [],
+      finals: {},
+      replyMeta: false,
+    });
+    const offEntry = explicitOff.at(-1);
+    expect(offEntry?.kind === "message" && offEntry.meta).toBeUndefined();
+  });
+
+  it("each reply carries its own spend: two replies in one turn are not summed", () => {
+    // The stored turn of an evolution signal opens no turn, so its evaluation reply is a
+    // second bubble under the same user message. Read off the turn as a whole it showed the
+    // sum of both replies (browser, 2026-12-25) — each bubble says what its own calls spent.
+    const firstReply: ChatMessageRow = {
+      ...finalRow,
+      content: text("结论：**9.9 更大**。"),
+      timestamp: 2000,
+      messageId: "a10",
+      durationMs: 8200,
+      provider: "zai",
+      model: "glm-5.4",
+      thinkingLevel: "high",
+      usage: {
+        input: 400,
+        output: 520,
+        cacheRead: 11200,
+        cacheWrite: 0,
+        totalTokens: 12120,
+        cost: { total: 0.021 },
+      },
+    };
+    const signal: ChatMessageRow = {
+      role: "user",
+      content: text(
+        [
+          "System: [2026-07-03 19:50:20 GMT+8] [Evolution Signal] 刚完成的任务涉及 5 次工具调用",
+          "",
+          "你收到了一个技能进化信号（内容在系统消息中）。请根据完整对话上下文自主判断这个任务模式是否值得保存为可复用技能。",
+          "Current time: 2026/07/03 19:50 (Asia/Shanghai)",
+        ].join("\n"),
+      ),
+      timestamp: 2100,
+      messageId: "hb1",
+    };
+    const secondReply: ChatMessageRow = {
+      role: "assistant",
+      content: text("我评估了一下——不值得保存"),
+      stopReason: "stop",
+      timestamp: 2200,
+      messageId: "a11",
+      durationMs: 4100,
+      provider: "zai",
+      model: "glm-5.4",
+      usage: { input: 300, output: 180, cacheRead: 11800, cacheWrite: 0, totalTokens: 12280 },
+    };
+    const entries = buildWorkTimeline({
+      rows: [userRow, firstReply, signal, secondReply],
+      runs: [],
+      finals: {},
+      replyMeta: true,
+      contextTokens: 200_000,
+    });
+    const replies = entries.filter(
+      (entry) => entry.kind === "message" && entry.role === "assistant",
+    );
+    expect(replies.map((entry) => (entry.kind === "message" ? entry.text : ""))).toEqual([
+      "结论：**9.9 更大**。",
+      "我评估了一下——不值得保存",
+    ]);
+    expect(replies[0]?.kind === "message" && replies[0].meta).toMatchObject({
+      inputTokens: 400,
+      outputTokens: 520,
+      cacheReadTokens: 11200,
+      contextTokens: 11600,
+      contextWindow: 200_000,
+      thinkingLevel: "high",
+      costUsd: 0.021,
+    });
+    expect(replies[1]?.kind === "message" && replies[1].meta).toMatchObject({
+      inputTokens: 300,
+      outputTokens: 180,
+      cacheReadTokens: 11800,
+      contextTokens: 12100,
+      contextWindow: 200_000,
+    });
+  });
+
+  it("a reply after a tool loop carries the loop's calls too", () => {
+    const loopCall: ChatMessageRow = {
+      ...callRow,
+      usage: { input: 1000, output: 60, cacheRead: 0, cacheWrite: 0, totalTokens: 1060 },
+    };
+    const replyWithMeta: ChatMessageRow = {
+      ...finalRow,
+      provider: "zai",
+      usage: { input: 400, output: 520, cacheRead: 0, cacheWrite: 0, totalTokens: 920 },
+    };
+    const entries = buildWorkTimeline({
+      rows: [userRow, loopCall, resultRow, replyWithMeta],
+      runs: [],
+      finals: {},
+      replyMeta: true,
+    });
+    const replyEntry = entries.at(-1);
+    // The context is the last call's prompt (input + cacheRead + cacheWrite = 400), not the sum.
+    expect(replyEntry?.kind === "message" && replyEntry.meta).toMatchObject({
+      inputTokens: 1400,
+      outputTokens: 580,
+      contextTokens: 400,
+    });
+  });
+
+  it("a reply whose rows say nothing carries no metadata, footer included", () => {
+    const entries = buildWorkTimeline({
+      rows: [userRow, finalRow],
+      runs: [],
+      finals: {},
+      replyMeta: true,
+    });
+    const replyEntry = entries.at(-1);
+    expect(replyEntry?.kind === "message" && replyEntry.meta).toBeUndefined();
+  });
+
+  // A run the gateway started on its own — an evolution signal, an hour after the turn it
+  // follows — renders no bubble, but it still ends the turn before it: that turn's reply stays
+  // a reply in its own right (its block, its time, its spend), and the evaluation after it is
+  // a turn of its own. (Browser, 2026-12-25: joined into one turn, the first reply was folded
+  // into the block after a reload and shown with no metadata while live, and the evaluation
+  // wore the hour in between as its ⏱.) The row is the one the engine really wrote.
+  const signalTurn: ChatMessageRow = engineRow(ENGINE_EVOLUTION_SIGNAL_TURN, "hb9", 3_600_000);
+  const firstReply: ChatMessageRow = {
+    ...finalRow,
+    content: text("第一次运行的回复"),
+    timestamp: 1048,
+    messageId: "a2",
+    usage: { input: 400, output: 20, cacheRead: 0, cacheWrite: 0, totalTokens: 420 },
+  };
+  const secondCall: ChatMessageRow = {
+    ...callRow,
+    content: [{ type: "toolCall", id: "call_2", name: "read", arguments: { path: "README.md" } }],
+    timestamp: 3_600_100,
+    messageId: "a7",
+    usage: { input: 700, output: 25, cacheRead: 0, cacheWrite: 0, totalTokens: 725 },
+  };
+  const secondResult: ChatMessageRow = {
+    ...resultRow,
+    content: text("# README"),
+    timestamp: 3_600_120,
+    toolCallId: "call_2",
+    messageId: "t2",
+  };
+  const evaluationReply: ChatMessageRow = {
+    role: "assistant",
+    content: text("评估：不值得保存为技能"),
+    stopReason: "stop",
+    timestamp: 3_600_900,
+    messageId: "a9",
+    durationMs: 4100,
+    usage: { input: 800, output: 26, cacheRead: 0, cacheWrite: 0, totalTokens: 826 },
+  };
+  const acrossSignal = [
+    userRow,
+    callRow,
+    resultRow,
+    firstReply,
+    signalTurn,
+    secondCall,
+    secondResult,
+    evaluationReply,
+  ];
+
+  it("a hidden turn splits the timeline after a reload: each side keeps its block, its reply and its spend", () => {
+    const entries = buildWorkTimeline({
+      rows: acrossSignal,
+      runs: [],
+      finals: {},
+      replyMeta: true,
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "message",
+      "activity",
+      "message",
+      "activity",
+      "message",
+    ]);
+    expect(entries[0]).toMatchObject({ role: "user" });
+    expect(
+      entries[1]?.kind === "activity" && entries[1].block?.parts.map((part) => part.kind),
+    ).toEqual(["thinking", "tool"]);
+    expect(entries[2]).toMatchObject({ role: "assistant", text: "第一次运行的回复" });
+    expect(entries[2]?.kind === "message" && entries[2].meta).toMatchObject({
+      inputTokens: 400,
+      outputTokens: 20,
+    });
+    expect(
+      entries[3]?.kind === "activity" && entries[3].block?.parts.map((part) => part.kind),
+    ).toEqual(["thinking", "tool"]);
+    expect(entries[4]).toMatchObject({ role: "assistant", text: "评估：不值得保存为技能" });
+    // The evaluation's spend is its own tool loop and its own call — not the turn's before it.
+    expect(entries[4]?.kind === "message" && entries[4].meta).toMatchObject({
+      inputTokens: 1500,
+      outputTokens: 51,
+    });
+  });
+
+  it("the same after a reload, where the gateway has blanked the hidden turn's words", () => {
+    // chat.history keeps the row's place with its words gone; the work timeline reads the
+    // boundary off the empty user row (browser 2026-12-25: with the row REMOVED the two turns
+    // merged, the first reply was swallowed by the block and lost its spend, and the
+    // evaluation wore the hour in between as its ⏱).
+    const blankedSignal: ChatMessageRow = {
+      role: "user",
+      content: [{ type: "text", text: "" }],
+      timestamp: 3_600_000,
+      messageId: "hb9",
+    };
+    const entries = buildWorkTimeline({
+      rows: [
+        userRow,
+        callRow,
+        resultRow,
+        firstReply,
+        blankedSignal,
+        secondCall,
+        secondResult,
+        evaluationReply,
+      ],
+      runs: [],
+      finals: {},
+      replyMeta: true,
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "message",
+      "activity",
+      "message",
+      "activity",
+      "message",
+    ]);
+    expect(entries[2]).toMatchObject({ role: "assistant", text: "第一次运行的回复" });
+    expect(entries[2]?.kind === "message" && entries[2].meta).toMatchObject({
+      inputTokens: 400,
+      outputTokens: 20,
+    });
+    expect(entries[4]).toMatchObject({ role: "assistant", text: "评估：不值得保存为技能" });
+    expect(entries[4]?.kind === "message" && entries[4].meta).toMatchObject({
+      inputTokens: 1500,
+      outputTokens: 51,
+    });
+    // And the list itself shows no bubble for the blanked row.
+    const messages = entries.filter((entry) => entry.kind === "message");
+    expect(messages.map((entry) => (entry.kind === "message" ? entry.role : ""))).toEqual([
+      "user",
+      "assistant",
+      "assistant",
+    ]);
+  });
+
+  it("the same while the page watches: each run's block lands in the turn it ran in", () => {
+    const first = running({ runId: "r1", startedAt: 1010, state: "done", endedAt: 3350 });
+    const second = running({
+      runId: "r2",
+      startedAt: 3_600_050,
+      state: "done",
+      endedAt: 3_607_000,
+    });
+    const entries = buildWorkTimeline({
+      rows: acrossSignal,
+      runs: [first, second],
+      finals: {
+        r1: {
+          sessionKey: "agent:main:main",
+          runId: "r1",
+          text: "第一次运行的回复",
+          at: 3350,
+          failed: false,
+        },
+        r2: {
+          sessionKey: "agent:main:main",
+          runId: "r2",
+          text: "评估：不值得保存为技能",
+          at: 3_607_000,
+          failed: false,
+        },
+      },
+      replyMeta: true,
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "message",
+      "activity",
+      "message",
+      "activity",
+      "message",
+    ]);
+    expect(entries[1]).toMatchObject({ kind: "activity", runId: "r1" });
+    expect(entries[2]).toMatchObject({
+      kind: "message",
+      role: "assistant",
+      text: "第一次运行的回复",
+    });
+    expect(entries[2]?.kind === "message" && entries[2].meta).toMatchObject({ inputTokens: 400 });
+    expect(entries[3]).toMatchObject({ kind: "activity", runId: "r2" });
+    expect(entries[4]).toMatchObject({
+      kind: "message",
+      role: "assistant",
+      text: "评估：不值得保存为技能",
+    });
+    expect(entries[4]?.kind === "message" && entries[4].meta).toMatchObject({
+      inputTokens: 1500,
+    });
+  });
+
+  it("a reply that only answers after a hidden turn wears its own time, not the hour in between", () => {
+    const plainReply: ChatMessageRow = {
+      ...finalRow,
+      content: text("结论。"),
+      timestamp: 2000,
+      messageId: "b1",
+      durationMs: 8200,
+    };
+    const evaluationOnly: ChatMessageRow = {
+      role: "assistant",
+      content: text("评估：不值得保存"),
+      stopReason: "stop",
+      timestamp: 3_602_000,
+      messageId: "b2",
+      durationMs: 1500,
+    };
+    const entries = buildWorkTimeline({
+      rows: [userRow, plainReply, signalTurn, evaluationOnly],
+      runs: [],
+      finals: {},
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["message", "message", "message"]);
+    expect(entries[1]).toMatchObject({ role: "assistant", text: "结论。", durationMs: 8200 });
+    expect(entries[2]).toMatchObject({ role: "assistant", text: "评估：不值得保存" });
+    expect(entries[2]?.kind === "message" && entries[2].durationMs).toBe(1500);
+  });
+
+  it("a hidden turn and its reply do not bring a retry back: the bot spoke last", () => {
+    expect(retryTextOf([userRow, firstReply, signalTurn])).toBeNull();
+    expect(retryTextOf(acrossSignal)).toBeNull();
   });
 
   it("the run the page watched carries the turn's parts, the tool's exact times, and its own state", () => {

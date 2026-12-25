@@ -2,7 +2,7 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import {
   mergeMessageRow,
   normalizeForCompare,
-  stripUserTurn,
+  shownUserTurn,
   textOfContent,
   type TimelineEntry,
 } from "../domain/timeline.ts";
@@ -257,9 +257,11 @@ export function applySessionMessage(state: ChatState, payload: SessionMessagePay
     // The gateway's own row of the message just sent: the same words, arriving right after the
     // send — by arrival, not by clock (a phone's clock is not the gateway's, and the same words
     // may have been sent a minute ago). The optimistic bubble steps aside for it instead of
-    // showing the message twice.
-    const text = stripUserTurn(textOfContent(message.content));
-    if (normalizeForCompare(text) === normalizeForCompare(pendingTurn.text)) {
+    // showing the message twice. The words are read off the row as the conversation shows
+    // them — behind any queued events that stand in front of the stored turn. A row that is
+    // an internal run (nothing shown) is never the echo.
+    const shown = shownUserTurn(textOfContent(message.content));
+    if (shown && normalizeForCompare(shown) === normalizeForCompare(pendingTurn.text)) {
       pendingTurn = { ...pendingTurn, echoed: true };
     }
   }
@@ -295,7 +297,7 @@ export function createChatStore(): UseBoundStore<StoreApi<ChatState>> {
 export function timelineOf(
   state: ChatState,
   runs: RunView[] = [],
-  extra: { sessionRunning?: boolean } = {},
+  extra: { sessionRunning?: boolean; replyMeta?: boolean; contextTokens?: number } = {},
 ): TimelineEntry[] {
   return buildWorkTimeline({
     rows: state.rows,
@@ -304,5 +306,7 @@ export function timelineOf(
     sessionKey: state.sessionKey,
     sessionRunning: extra.sessionRunning,
     pendingTurn: state.pendingTurn,
+    replyMeta: extra.replyMeta,
+    contextTokens: extra.contextTokens,
   });
 }

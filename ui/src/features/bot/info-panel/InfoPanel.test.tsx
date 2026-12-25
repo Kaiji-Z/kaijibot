@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { displayPrefsStore } from "../../../app/display-prefs.ts";
 import {
   configureGatewayConnection,
   getGatewayConnection,
@@ -170,6 +171,22 @@ describe("InfoPanel", () => {
     expect(screen.getAllByTestId("info-run")).toHaveLength(1);
     expect(screen.getByTestId("info-run").textContent).toContain("Done");
     expect(sentMethods()).toContain("config.get");
+  });
+
+  // The reply-metadata ⓘ line's switch (operator 2026-12-25): on by default, off on a click,
+  // remembered by the display-prefs store. It is the app's switch, as the settings page's are.
+  it("概况's reply-info switch is the app's switch, on by default and off on a click", async () => {
+    displayPrefsStore.reload();
+    render(<InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />);
+    await handshakeAndAnswer();
+    const toggle = screen.getByTestId("info-reply-meta-toggle");
+    expect(toggle.getAttribute("role")).toBe("switch");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(toggle.className).toContain("switch--on");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(toggle.className).not.toContain("switch--on");
+    expect(displayPrefsStore.get()).toEqual({ replyMeta: false });
   });
 
   it("协调 lists this bot's rooms and subtask lanes (T4.5)", () => {

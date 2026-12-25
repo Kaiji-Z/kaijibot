@@ -4,6 +4,7 @@ import { jsonUtf8Bytes } from "../infra/json-utf8-bytes.js";
 import { hasInterSessionUserProvenance } from "../sessions/input-provenance.js";
 import { extractAssistantVisibleText } from "../shared/chat-message-content.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
+import { stripSystemEventTurn } from "../shared/system-event-turn.js";
 import { stripInlineDirectiveTagsForDisplay } from "../utils/directive-tags.js";
 import { extractToolCallNames, hasToolCall } from "../utils/transcript-tools.js";
 import { stripEnvelopeFromMessage } from "./chat-sanitize.js";
@@ -373,6 +374,16 @@ function shownTextOf(role: string | undefined, text: string): string {
   return typeof shown.content === "string" ? shown.content : text;
 }
 
+/**
+ * A person's words out of a stored user turn, or `""` when the row is an internal run
+ * (heartbeat/evolution; see shared/system-event-turn.ts) — not something anyone said. The
+ * envelope stripper runs on what sits BEHIND the event block: it anchors at the start of a
+ * text, which queued events occupy (review 2026-12-25: the stamp and the envelope stayed).
+ */
+function personWordsOfUserTurn(text: string): string {
+  return stripSystemEventTurn(text, (body) => shownTextOf("user", body));
+}
+
 function readTranscriptHeadChunk(fd: number, maxBytes = 8192): string | null {
   const buf = Buffer.alloc(maxBytes);
   const bytesRead = fs.readSync(fd, buf, 0, buf.length, 0);
@@ -402,7 +413,14 @@ function extractFirstUserMessageFromTranscriptChunk(
       }
       const text = extractTextFromContent(msg.content);
       if (text) {
-        return shownTextOf(msg.role, text);
+        // A heartbeat/evolution turn is not something a person said or asked — skip it so
+        // the title comes from a real message (or stays null). A mixed row shows only the
+        // user's words, event block taken off.
+        const personWords = personWordsOfUserTurn(text);
+        if (!personWords) {
+          continue;
+        }
+        return shownTextOf(msg.role, personWords);
       }
     } catch {
       // skip malformed lines
@@ -483,6 +501,15 @@ function readLastMessagePreviewFromOpenTranscript(params: {
       }
       const text = extractTextFromContent(msg.content);
       if (text) {
+        // Skip a user row that is a heartbeat/evolution turn (see readFirstUserMessage…);
+        // a mixed row previews as the user's words alone. A reply never carries events.
+        if (msg.role === "user") {
+          const personWords = personWordsOfUserTurn(text);
+          if (!personWords) {
+            continue;
+          }
+          return shownTextOf(msg.role, personWords);
+        }
         return shownTextOf(msg.role, text);
       }
     } catch {
@@ -811,13 +838,16 @@ function buildPreviewItems(
     if (!text) {
       continue;
     }
-    // A user's stored turn shows its words; the envelope and the per-turn context come off.
-    let trimmed = shownTextOf(role, text).trim();
+    // A user's stored turn shows its words; the envelope and the per-turn context come off. A
+    // heartbeat/evolution turn is nobody's message and is no item at all (it reads empty
+    // here); a mixed row previews as the user's words.
+    const words =
+      role === "user" ? shownTextOf(role, personWordsOfUserTurn(text)) : shownTextOf(role, text);
+    const trimmed = words.trim();
     if (!trimmed) {
       continue;
     }
-    trimmed = truncatePreviewText(trimmed, maxChars);
-    items.push({ role, text: trimmed });
+    items.push({ role, text: truncatePreviewText(trimmed, maxChars) });
   }
 
   if (items.length <= maxItems) {

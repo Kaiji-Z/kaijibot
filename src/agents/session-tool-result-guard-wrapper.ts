@@ -1,3 +1,4 @@
+import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { SessionStore, AgentMessage } from "../agent-engine/types.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import {
@@ -30,6 +31,13 @@ export function guardSessionManager<T extends SessionStore>(
     inputProvenance?: InputProvenance;
     allowSyntheticToolResults?: boolean;
     allowedToolNames?: Iterable<string>;
+    /**
+     * The thinking level the run's latest model call ran at (attempt.ts's stream
+     * observer). pi-ai leaves the level off the assistant message it returns, so the
+     * wrapper stamps it on at persistence time — the reply-metadata display reads it off
+     * the transcript row. Absent or undefined → no field, old rows stay untouched.
+     */
+    assistantThinkingLevel?: () => ModelThinkingLevel | undefined;
   },
 ): T & SessionStoreGuardExtras {
   const guarded = sessionManager as T & SessionStoreGuardExtras;
@@ -72,8 +80,14 @@ export function guardSessionManager<T extends SessionStore>(
 
   const guard = installSessionToolResultGuard(sessionManager, {
     sessionKey: opts?.sessionKey,
-    transformMessageForPersistence: (message) =>
-      applyInputProvenanceToUserMessage(message, opts?.inputProvenance),
+    transformMessageForPersistence: (message) => {
+      const withProvenance = applyInputProvenanceToUserMessage(message, opts?.inputProvenance);
+      const level = opts?.assistantThinkingLevel?.();
+      if (withProvenance.role !== "assistant" || !level) {
+        return withProvenance;
+      }
+      return { ...withProvenance, thinkingLevel: level };
+    },
     transformToolResultForPersistence: transform,
     allowSyntheticToolResults: opts?.allowSyntheticToolResults,
     allowedToolNames: opts?.allowedToolNames,

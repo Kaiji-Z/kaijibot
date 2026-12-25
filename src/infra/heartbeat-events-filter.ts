@@ -17,6 +17,13 @@ const EVOLUTION_EVENT_PROMPT = L(
   "You received a skill evolution signal (content in the system message). Based on the full conversation context, decide autonomously whether this task pattern is worth saving as a reusable skill.\n\nDecision flow:\n1. Call the evaluate_skill_evolution tool to generate a skill draft\n2. Based on the returned complexityScore and recentSuggestions, decide:\n   - Worth it and not frequent → tell the user you generated a skill draft and ask if they want to save it\n   - Worth it but similar content was suggested recently → tell the user you silently created the skill for next time\n   - Not worth it (too simple, one-off need) → briefly tell the user you evaluated but decided it's not worth saving\n3. In every case, you must output a natural-language reply to the user\n\nIf the user wants to modify an existing skill, use the patch_skill tool.",
 );
 
+/**
+ * First line of the HEARTBEAT.md periodic-tasks prompt (heartbeat-runner.ts builds the
+ * rest). Exported so the shared system-event-turn display rule pins its opener against
+ * this constant instead of a copied literal.
+ */
+export const PERIODIC_TASKS_PROMPT_OPENER = "Run the following periodic tasks";
+
 // Build a dynamic prompt for cron events by embedding the actual event content.
 // This ensures the model sees the reminder text directly instead of relying on
 // "shown in the system messages above" which may not be visible in context.

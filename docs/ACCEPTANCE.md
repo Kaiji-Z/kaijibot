@@ -66,6 +66,37 @@
 - Duplicate skill persisted when an existing skill has Levenshtein+Jaccard similarity above threshold.
 - The agent NOT being the decision-maker — code must not auto-create skills on complexity score alone.
 - Skill creation that references tools that don't exist (validTools dimension = 0).
+- The `[Evolution Signal]` turn rendering as a user bubble in the Control UI (live `session.message` mirror or reload alike) — the stored row starts with the drained `System:` event block and is the model's, not the operator's; the bot's own evaluation reply after it stays visible.
+
+---
+
+## 2b. Reply Metadata Line (回复信息栏, Control UI)
+
+Added 2026-12-25. The ⓘ line under each bot reply shows what that reply's own model calls say: the model, the thinking level its last call ran at (stamped onto assistant rows at persistence; old rows omit it), the reply's token spend (its tool loop's calls included — they are the same reply still working), the context its last call left the session at against the session's window, and the cost. Folded by default behind a model label + ⓘ; the switch lives in the info rail's overview (「回复信息」), remembered per browser. The details unfold as a block under the reply, in the page's own flow.
+
+**Flag exception (operator decision 2026-12-25):** this feature defaults to ON, a deliberate exception to VERIFICATION.md §4's default-off rule — the switch remains, and off == pre-change behavior is pinned by `ui/src/domain/work-block.test.ts` (entries carry no `meta` when the display is off).
+
+### Happy path
+
+| Stage     | Condition                                                                                                                                                                                                                                                                                                             |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Persist   | `guardSessionManager({assistantThinkingLevel})` stamps `thinkingLevel` on new assistant rows; usage/provider/model ride as always                                                                                                                                                                                     |
+| History   | `chat.history` sanitize keeps `provider`/`model`/`thinkingLevel`/`usage` on assistant rows (contract test `chat-sanitize.test.ts`)                                                                                                                                                                                    |
+| Attribute | `callsOfReply` takes the reply's own call plus the calls back to where the previous reply ended (never across the hidden signal's turn boundary — the gateway keeps that row's PLACE in `chat.history` with blanked words); a second reply in the same turn (an evaluation after a hidden signal) spends only its own |
+| Derive    | `replyMetaOf` sums those calls' usage, skips delivery mirrors, reads context off the reply's own call                                                                                                                                                                                                                 |
+| Display   | Every reply entry carries `meta` when the display is on; the bubble footer shows `provider/model ⓘ`, details unfold under the footer on click                                                                                                                                                                         |
+| Toggle    | Info-rail switch flips `displayPrefsStore` (localStorage `kaijibot.control.display.v1`), default ON; off removes every `meta`                                                                                                                                                                                         |
+
+**Passes iff**: with the display on, a reply with usage rows shows the model and foldable details, each reply its own; with it off, the timeline output is byte-identical to pre-change (no `meta` on any entry).
+
+### Reverse acceptance (MUST NEVER)
+
+- A delivery-mirror row (`provider: "kaijibot"`, zeroed usage) contributing tokens or naming a model.
+- The metadata line claiming a thinking level for a row that carries none (old replies) — the part is omitted, never guessed.
+- Context occupancy computed as a sum across the calls — it is the reply's own call's prompt snapshot.
+- Two replies in one turn both showing the turn's total (seen in the browser 2026-12-25: an evaluation reply showing the sum of itself and the reply before it).
+- The folded-out details covering the ⓘ or anything else on the page, or an empty footer under a reply whose rows say nothing.
+- The switch failing to hide the line: off must render exactly the pre-change timeline.
 
 ---
 

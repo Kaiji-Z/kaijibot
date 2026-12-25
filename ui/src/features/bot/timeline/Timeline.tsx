@@ -13,6 +13,7 @@ import { useI18n } from "../../../i18n/index.ts";
 import type { ChatMessageRow } from "../../../rpc/chat.ts";
 import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
 import { RunActivity } from "../run/RunActivity.tsx";
+import { hasReplyMeta, ReplyMetaDetails, ReplyMetaLine } from "./ReplyMeta.tsx";
 import { markScroll, recallScroll } from "./scroll-memory.ts";
 import { SpeakButton } from "./SpeakButton.tsx";
 
@@ -485,6 +486,9 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
     entry.durationMs !== undefined && entry.durationMs >= 1000
       ? formatDuration(entry.durationMs, t)
       : "";
+  // The reply's ⓘ (operator 2026-12-25): the details fold out under the footer while it is on.
+  const [metaOpen, setMetaOpen] = useState(false);
+  const meta = entry.role === "assistant" && hasReplyMeta(entry.meta) ? entry.meta : null;
   return (
     <div
       className={`bubble bubble--${entry.role}${failed ? " bubble--failed" : ""}`}
@@ -496,16 +500,26 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
         className="bubble__markdown"
         dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(text) }}
       />
-      {canSpeak || duration ? (
-        <div className="bubble__footer">
-          {canSpeak ? <SpeakButton text={entry.text} /> : null}
-          {duration ? (
-            <span className="bubble__time" data-testid="bubble-time">
-              <Clock aria-hidden="true" />
-              {duration}
-            </span>
-          ) : null}
-        </div>
+      {canSpeak || duration || meta ? (
+        <>
+          <div className="bubble__footer">
+            {canSpeak ? <SpeakButton text={entry.text} /> : null}
+            {duration ? (
+              <span className="bubble__time" data-testid="bubble-time">
+                <Clock aria-hidden="true" />
+                {duration}
+              </span>
+            ) : null}
+            {meta ? (
+              <ReplyMetaLine
+                meta={meta}
+                open={metaOpen}
+                onToggle={() => setMetaOpen((value) => !value)}
+              />
+            ) : null}
+          </div>
+          {meta && metaOpen ? <ReplyMetaDetails meta={meta} /> : null}
+        </>
       ) : null}
     </div>
   );

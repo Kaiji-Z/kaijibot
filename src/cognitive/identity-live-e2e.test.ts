@@ -455,11 +455,15 @@ describe("Phase 1f: insight heartbeat delivery chain", () => {
 
     const result = sanitizeChatHistoryMessages(messages, 10000);
     const userMsgs = result.filter((m) => (m as { role?: string }).role === "user");
-    expect(userMsgs).toHaveLength(1);
-    expect((userMsgs[0] as { content: Array<{ text: string }> }).content[0]!.text).toBe(
+    // The insight row keeps its PLACE in the history with its words gone (an empty user row:
+    // it renders nowhere, but it is the boundary between two runs — see
+    // chat-sanitize.test.ts); only the person's own words remain readable.
+    expect(userMsgs).toHaveLength(2);
+    expect((userMsgs[0] as { content: Array<{ text: string }> }).content[0]!.text).toBe("");
+    expect((userMsgs[1] as { content: Array<{ text: string }> }).content[0]!.text).toBe(
       "帮我查天气",
     );
-    expect(result).toHaveLength(2);
+    expect(result).toHaveLength(3);
   });
 
   it("findSessionKeyForUserId resolves operator session for insight delivery", async () => {

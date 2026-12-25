@@ -853,6 +853,13 @@ export async function runEmbeddedAttempt(
     let sessionManager: GuardedSessionManager | undefined;
     let session: LoopSession | undefined;
     let removeToolResultContextGuard: (() => void) | undefined;
+    // The thinking level the run's latest model call ran at (updated by the stream
+    // observer below). The guarded session store stamps it on every assistant row it
+    // persists, so the transcript row — and the reply-metadata display reading it — says
+    // what the reply was actually produced at (escalation and per-step lowering included).
+    const assistantThinkingLevelRef: { current: ThinkingLevel | undefined } = {
+      current: undefined,
+    };
     try {
       const transcriptPolicy = resolveTranscriptPolicy({
         modelApi: params.model?.api,
@@ -871,6 +878,7 @@ export async function runEmbeddedAttempt(
           inputProvenance: params.inputProvenance,
           allowSyntheticToolResults: false,
           allowedToolNames,
+          assistantThinkingLevel: () => assistantThinkingLevelRef.current,
         });
       } else {
         await repairSessionFileIfNeeded({
@@ -889,6 +897,7 @@ export async function runEmbeddedAttempt(
           inputProvenance: params.inputProvenance,
           allowSyntheticToolResults: transcriptPolicy.allowSyntheticToolResults,
           allowedToolNames,
+          assistantThinkingLevel: () => assistantThinkingLevelRef.current,
         });
         trackSessionManagerAccess(params.sessionFile);
 
@@ -1261,6 +1270,8 @@ export async function runEmbeddedAttempt(
         activeSession.agent.streamFn,
         (level) => {
           finalThinkLevel = level;
+          // The persistence stamp reads this — the next assistant row to land carries it.
+          assistantThinkingLevelRef.current = level;
         },
       );
 

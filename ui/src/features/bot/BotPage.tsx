@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useDisplayPrefs } from "../../app/display-prefs.ts";
 import { useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -179,6 +180,7 @@ export function BotPage() {
   // Subscribing to the chat store: new frames re-render the timeline — history rows and the
   // runs seen live, with each turn's work read off its rows (spec §14.5).
   const chatState = chatStore();
+  const displayPrefs = useDisplayPrefs();
   const entries = useMemo(
     () =>
       timelineOf(chatState, runsFor(chatState.sessionKey, bots.runs), {
@@ -187,8 +189,14 @@ export function BotPage() {
         sessionRunning:
           chatState.sessionKey !== null &&
           sessionBusy(bots.rows[chatState.sessionKey], runsFor(chatState.sessionKey, bots.runs)),
+        // The reply-metadata line (ⓘ) and the context window it shows the reply against
+        // (the session row's contextTokens — the same figure /status reads).
+        replyMeta: displayPrefs.replyMeta,
+        contextTokens: chatState.sessionKey
+          ? bots.rows[chatState.sessionKey]?.contextTokens
+          : undefined,
       }),
-    [chatState, bots.runs, bots.rows],
+    [chatState, bots.runs, bots.rows, displayPrefs.replyMeta],
   );
 
   // After a reload the runs this page watched are gone; when the transcript's last row says the

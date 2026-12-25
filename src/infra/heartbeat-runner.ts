@@ -75,6 +75,7 @@ import {
   isEvolutionSignalEvent,
   isInsightEvent,
   isExecCompletionEvent,
+  PERIODIC_TASKS_PROMPT_OPENER,
 } from "./heartbeat-events-filter.js";
 import { emitHeartbeatEvent, resolveIndicatorType } from "./heartbeat-events.js";
 import { resolveHeartbeatReasonKind } from "./heartbeat-reason.js";
@@ -677,7 +678,7 @@ function resolveHeartbeatRunPrompt(params: {
 
     if (dueTasks.length > 0) {
       const taskList = dueTasks.map((task) => `- ${task.name}: ${task.prompt}`).join("\n");
-      let prompt = `Run the following periodic tasks (only those due based on their intervals):
+      let prompt = `${PERIODIC_TASKS_PROMPT_OPENER} (only those due based on their intervals):
 
 ${taskList}
 

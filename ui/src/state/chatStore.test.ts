@@ -227,6 +227,40 @@ describe("a turn's work and a message just sent", () => {
     expect(timelineOf(state, [run]).map((entry) => entry.kind)).toEqual(["message", "activity"]);
   });
 
+  // Queued events stand in front of the WHOLE stored turn — envelope, per-turn context, stamp —
+  // so the echo is read off what sits behind them (review 2026-12-25: the optimistic bubble
+  // and the gateway's own row both stayed on the list, the row showing the raw envelope).
+  it("the echo of a turn that has queued events in front of it is still the echo", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    state = applySending(state, sent);
+    state = applySent(state, "l1", "r1");
+    state = applySessionMessage(
+      state,
+      mirror({
+        role: "user",
+        timestamp: 5400,
+        messageId: "u9",
+        content: [
+          "System: [2026-12-25 11:00:00 GMT+8] exec finished: pnpm build",
+          "",
+          "Sender (untrusted metadata):",
+          "```json",
+          '{"label":"operator","id":"operator"}',
+          "```",
+          "",
+          "## Current Mode: Hybrid",
+          "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+          "",
+          "[Thu 2026-12-24 20:22 GMT+8] 读一下",
+        ].join("\n"),
+      }).payload as never,
+    );
+    expect(state.pendingTurn).toMatchObject({ runId: "r1", echoed: true });
+    const messages = timelineOf(state).filter((entry) => entry.kind === "message");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ role: "user", text: "读一下" });
+  });
+
   // Live 2026-12-22 (evidence R37): a message whose words had been sent 54 s earlier showed
   // nothing for 4.5 s — the echo was told by "same words within 60 s", so the earlier turn
   // counted. The echo is known by arrival now: the same words right after the send.

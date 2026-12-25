@@ -489,6 +489,16 @@ export const zh_CN: TranslationMap = {
     usageFailed: "用量加载失败。",
     loading: "加载中…",
     thousand: "{n}k",
+    replyMetaToggle: "回复信息",
+  },
+  replyMeta: {
+    thinking: "思考",
+    tokens: "Token",
+    tokensIn: "输入 {n}",
+    tokensOut: "输出 {n}",
+    cacheRead: "缓存读 {n}",
+    context: "上下文",
+    cost: "费用",
   },
   activity: {
     ran: "运行",

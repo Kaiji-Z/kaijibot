@@ -2389,6 +2389,91 @@ kbd {
   height: 13px;
 }
 
+/* The per-reply metadata line (ⓘ): the model stays visible, the details fold away behind
+ * the toggle (operator request 2026-12-25). Muted, so it never competes with the reply. */
+.bubble__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  min-width: 0;
+}
+
+.bubble__meta-model {
+  overflow: hidden;
+  max-width: 180px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bubble__meta-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.bubble__meta-toggle:hover {
+  color: var(--ink-muted);
+  background: var(--hover-soft, rgba(0, 0, 0, 0.06));
+}
+
+.bubble__meta-toggle[aria-expanded="true"] {
+  color: var(--ink-muted);
+}
+
+/* What the ⓘ folded out: one muted line per fact, under the reply's footer and in the page's
+ * own flow — it pushes the conversation down and covers nothing. (The first cut floated it
+ * over the footer with `position: absolute`: it covered the ⓘ itself, so it could not be
+ * clicked shut, and it wrapped into a narrow column.) */
+.bubble__meta-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 30rem;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  background: var(--surface-raised, #fff);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.bubble__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bubble__meta-bar {
+  display: inline-block;
+  overflow: hidden;
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.bubble__meta-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent, #5b7cff);
+}
+
 .bubble__speak {
   display: inline-flex;
   align-items: center;

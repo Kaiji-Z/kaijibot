@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { displayPrefsStore, useDisplayPrefs } from "../../../app/display-prefs.ts";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
 import { formatDuration, formatRelative } from "../../../domain/bot-status.ts";
 import type { RunView } from "../../../domain/types.ts";
@@ -142,6 +143,7 @@ function OverviewTab({
 }) {
   const { t } = useI18n();
   const binding = useChannelBinding(botId, connected);
+  const displayPrefs = useDisplayPrefs();
   const recent = useMemo(
     () => runs.toSorted((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)).slice(0, 5),
     [runs],
@@ -167,6 +169,21 @@ function OverviewTab({
       <div className="info-row">
         <span className="info-row__label">{t("info.subagentCount")}</span>
         <span>{subtasks}</span>
+      </div>
+      <div className="info-row">
+        <span className="info-row__label">{t("info.replyMetaToggle")}</span>
+        <span>
+          {/* The app's switch (the settings page's shape), not a bare checkbox. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={displayPrefs.replyMeta}
+            aria-label={t("info.replyMetaToggle")}
+            className={displayPrefs.replyMeta ? "switch switch--on" : "switch"}
+            onClick={() => displayPrefsStore.setReplyMeta(!displayPrefs.replyMeta)}
+            data-testid="info-reply-meta-toggle"
+          />
+        </span>
       </div>
       <div className="info-section">{t("info.recentRuns")}</div>
       {recent.length === 0 ? (

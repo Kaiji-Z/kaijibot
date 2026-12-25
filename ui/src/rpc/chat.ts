@@ -12,6 +12,10 @@ export type ChatMessageRow = {
   timestamp?: number;
   provider?: string;
   model?: string;
+  /** The model the provider actually answered with, when it differs from `model`. */
+  responseModel?: string;
+  /** The thinking level the reply's last model call ran at (stamped at persistence). */
+  thinkingLevel?: string;
   messageId?: string;
   messageSeq?: number;
   /** `toolUse` while the turn goes on (a tool call follows it); `stop` on the reply. */
@@ -20,6 +24,15 @@ export type ChatMessageRow = {
   durationMs?: number;
   /** Why a call ended in `error` — the provider's own words (recorded 2026-12-22: `429: {…}`). */
   errorMessage?: string;
+  /** Provider-reported usage of that model call (assistant rows; pi-ai shape). */
+  usage?: {
+    input?: number;
+    output?: number;
+    cacheRead?: number;
+    cacheWrite?: number;
+    totalTokens?: number;
+    cost?: { input?: number; output?: number; total?: number };
+  };
   toolCallId?: string;
   toolName?: string;
   isError?: boolean;

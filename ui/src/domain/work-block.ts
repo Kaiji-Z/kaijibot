@@ -1,8 +1,10 @@
 import { asObject } from "../gateway/frames.ts";
 import type { ChatMessageRow } from "../rpc/chat.ts";
+import { replyMetaOf, type ReplyMeta } from "./reply-meta.ts";
 import { botIdOfSessionKey } from "./run-steps.ts";
 import {
   buildTimeline,
+  conversationUserRow,
   ENVELOPE_MARK_RE,
   isSyntheticTurn,
   normalizeForCompare,
@@ -150,58 +152,96 @@ function mergeSaves(earlier: ChatMessageRow, later: ChatMessageRow): ChatMessage
   };
 }
 
+/** A row of the turns' work, or the place where a turn the gateway wrote for the model stood. */
+type WorkItem = { kind: "row"; at: number; row: ChatMessageRow } | { kind: "boundary"; at: number };
+
+const itemAt = (item: WorkItem): number => item.at;
+
 /**
- * The rows a turn's work reads: the conversation plus what tools returned (which the message
- * list leaves out — a tool's result is not something the bot said). Of the assistant rows, an
- * empty placeholder is out, the saves of one streaming reply are one row, and a row without
- * words that carries a tool call or a thought is not empty. A row with only its stop reason
- * stays too: it is how the turn ended — `aborted` when the user stopped it, `error` when the
- * call was refused (recorded 2026-12-22) — and after a reload it is the only trace of that.
+ * The rows a turn's work reads, in time order, with the gateway's own turns marked: the
+ * conversation plus what tools returned (which the message list leaves out — a tool's result
+ * is not something the bot said). Of the assistant rows, an empty placeholder is out, the
+ * saves of one streaming reply are one row, and a row without words that carries a tool call
+ * or a thought is not empty. A row with only its stop reason stays too: it is how the turn
+ * ended — `aborted` when the user stopped it, `error` when the call was refused (recorded
+ * 2026-12-22) — and after a reload it is the only trace of that.
+ *
+ * A user row that shows nothing (`conversationUserRow` → null: an evolution signal, the
+ * follow-up after an async command) is a BOUNDARY. It renders no bubble, but it is where the
+ * run before it ended and the next one began — the heartbeat runner answers it as a turn of
+ * its own — so the reply before it stays that turn's reply (browser 2026-12-25: joined into
+ * one turn, it was folded into the block after a reload and wore the hour in between as ⏱).
  */
-function workRows(rows: ChatMessageRow[]): ChatMessageRow[] {
-  const kept = rows.filter((row) => {
+function workItems(rows: ChatMessageRow[]): WorkItem[] {
+  const items: WorkItem[] = [];
+  for (const source of rows) {
+    const row = conversationUserRow(source);
+    if (row === null) {
+      if (source.role === "user") {
+        items.push({ kind: "boundary", at: source.timestamp ?? 0 });
+      }
+      continue;
+    }
     const role = row.role ?? "";
-    if (role === "toolResult") {
-      return true;
+    const kept =
+      role === "toolResult"
+        ? true
+        : isSyntheticTurn(role, stripRowText(row))
+          ? false
+          : role !== "assistant" ||
+            textOfContent(row.content).trim() !== "" ||
+            contentBlocksOf(row).some((block) => block.type !== "text") ||
+            row.stopReason === "aborted" ||
+            row.stopReason === "error";
+    if (kept) {
+      items.push({ kind: "row", at: row.timestamp ?? 0, row });
     }
-    if (isSyntheticTurn(role, stripRowText(row))) {
-      return false;
-    }
-    if (role !== "assistant") {
-      return true;
-    }
-    return (
-      textOfContent(row.content).trim() !== "" ||
-      contentBlocksOf(row).some((block) => block.type !== "text") ||
-      row.stopReason === "aborted" ||
-      row.stopReason === "error"
-    );
-  });
-  const byTime = kept.toSorted((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
-  const out: ChatMessageRow[] = [];
-  for (const row of byTime) {
+  }
+  const byTime = items.toSorted((a, b) => itemAt(a) - itemAt(b));
+  const out: WorkItem[] = [];
+  for (const item of byTime) {
     const previous = out.at(-1);
     const merged =
-      row.role === "assistant" && previous?.role === "assistant" ? mergeSaves(previous, row) : null;
-    if (merged) {
-      out[out.length - 1] = merged;
+      item.kind === "row" &&
+      item.row.role === "assistant" &&
+      previous?.kind === "row" &&
+      previous.row.role === "assistant"
+        ? mergeSaves(previous.row, item.row)
+        : null;
+    if (merged && previous && previous.kind === "row") {
+      out[out.length - 1] = { kind: "row", at: previous.at, row: merged };
     } else {
-      out.push(row);
+      out.push(item);
     }
   }
   return out;
 }
 
+function workRows(rows: ChatMessageRow[]): ChatMessageRow[] {
+  return workItems(rows).flatMap((item) => (item.kind === "row" ? [item.row] : []));
+}
+
 /**
  * A session's rows split into turns: the user's own row opens one; the copy the gateway
  * re-persists of it seconds later (the same words in the transcript envelope) does not. Rows
- * above the first user row (history is the last 50) are a turn of their own.
+ * above the first user row (history is the last 50) are a turn of their own. A turn the
+ * gateway wrote for the model opens one too, with no user row (see `workItems`).
  */
 export function turnsOf(rows: ChatMessageRow[]): Turn[] {
   const turns: Turn[] = [];
   let orphan: Turn | null = null;
   let lastUserText: string | null = null;
-  for (const row of workRows(rows)) {
+  for (const item of workItems(rows)) {
+    if (item.kind === "boundary") {
+      const last = turns.at(-1);
+      // Only where there is a turn to end: above the first user row the rows are the
+      // orphan's, and two boundaries in a row open one turn, not two.
+      if (last && (last.user !== null || last.rows.length > 0)) {
+        turns.push({ user: null, rows: [] });
+      }
+      continue;
+    }
+    const row = item.row;
     if (row.role === "user") {
       const raw = textOfContent(row.content);
       const text = stripUserTurn(raw);
@@ -247,6 +287,30 @@ export function retryTextOf(rows: ChatMessageRow[]): string | null {
     return null;
   }
   return null;
+}
+
+/**
+ * The model calls behind one reply: the reply's own row and, back from it, every call of the
+ * same reply. A call that made tools is the reply still working; a call that made none is a
+ * reply itself and ends the one before it — whatever answers after it was triggered by
+ * something else (the evaluation of an evolution signal, under the same user message).
+ * `turnRows` are the reply's turn as `turnsOf` kept it; a reply that is not among them has
+ * no calls here. (Read off the turn as a whole, a second reply showed both replies' spend —
+ * browser, 2026-12-25.)
+ */
+export function callsOfReply(turnRows: ChatMessageRow[], reply: ChatMessageRow): ChatMessageRow[] {
+  const calls: ChatMessageRow[] = [];
+  for (let index = turnRows.indexOf(reply); index >= 0; index -= 1) {
+    const row = turnRows[index];
+    if (row?.role !== "assistant") {
+      continue;
+    }
+    if (row !== reply && !contentBlocksOf(row).some((block) => block.type === "toolCall")) {
+      break;
+    }
+    calls.unshift(row);
+  }
+  return calls;
 }
 
 export type TurnWork = {
@@ -536,6 +600,10 @@ export type WorkTimelineInput = BuildTimelineInput & {
   sessionRunning?: boolean;
   /** The message the user just sent, shown before the gateway echoes it (spec §14.5). */
   pendingTurn?: PendingTurn | null;
+  /** The reply-metadata display (ⓘ) is on: each reply entry carries the meta of its own calls. */
+  replyMeta?: boolean;
+  /** The session's context window (SessionRow.contextTokens), shown beside the reply's context. */
+  contextTokens?: number;
 };
 
 type ActivityEntry = Extract<TimelineEntry, { kind: "activity" }>;
@@ -581,6 +649,23 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
     turns.findIndex((turn) => turn.user !== null && isRowOf(entry, turn.user));
   const noTurn = -1;
 
+  /**
+   * The turn a run ran in: the first turn with a row at or after the run's start. A turn the
+   * gateway wrote for the model ends the turn before it, and the run it started belongs to
+   * the next one — wherever the list had the reader's cursor when the block came up. A run
+   * with no start yet (or none its rows follow) is placed by the cursor, as before.
+   */
+  const turnOfRun = (run: RunView): number | undefined => {
+    const startedAt = run.startedAt;
+    if (startedAt === undefined || !(startedAt > 0)) {
+      return undefined;
+    }
+    const index = turns.findIndex((turn) =>
+      turn.rows.some((row) => (row.timestamp ?? 0) >= startedAt),
+    );
+    return index >= 0 ? index : undefined;
+  };
+
   // Pass 1: which turn each run's block runs in, and how many each turn has.
   const runsInTurn = new Map<number, number>();
   const turnOfRunEntry = new Map<ActivityEntry, number>();
@@ -592,7 +677,7 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       }
       continue;
     }
-    const index = cursorTurn;
+    const index = turnOfRun(entry.run) ?? cursorTurn;
     turnOfRunEntry.set(entry, index);
     runsInTurn.set(index, (runsInTurn.get(index) ?? 0) + 1);
   }
@@ -622,6 +707,8 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
   // Pass 2: the list itself.
   const out: TimelineEntry[] = [];
   const turnOfOut: number[] = [];
+  /** The transcript row behind each message entry on the list (the replies' metadata read it). */
+  const rowOfOut: Array<ChatMessageRow | undefined> = [];
   const anchors = new Map<number, number>();
   /** The time a turn took, for the reply of a turn whose block left nothing to show. */
   const durations = new Map<number, number>();
@@ -633,6 +720,7 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       cursorTurn = turnOfUser(entry);
       out.push(entry);
       turnOfOut.push(cursorTurn);
+      rowOfOut.push(cursorTurn >= 0 ? (turns[cursorTurn]?.user ?? undefined) : undefined);
       anchors.set(cursorTurn, out.length);
       continue;
     }
@@ -675,9 +763,11 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       }
       out.push(entry);
       turnOfOut.push(found);
+      rowOfOut.push(row);
       continue;
     }
-    const index = cursorTurn;
+    // The turn pass 1 counted this block in (`turnOfRun`, the cursor only as its fallback).
+    const index = turnOfRun(entry.run) ?? cursorTurn;
     const work = index >= 0 ? workOfRun(index, entry) : null;
     const parts = work ? partsWithRun(work.parts, entry.run) : partsFromRun(entry.run);
     // A turn that only answered leaves no block once it is over — its time goes on the reply
@@ -700,6 +790,9 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
     };
     out.push({ ...entry, block });
     turnOfOut.push(index);
+    // A block has no row behind it; the slot keeps `rowOfOut` aligned with `out` (a reply
+    // after a block once read the next reply's row through the gap).
+    rowOfOut.push(undefined);
   }
 
   const result = [...out];
@@ -777,28 +870,50 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
     }
     result.splice(at, 0, entry);
     turnOfOut.splice(at, 0, index);
+    rowOfOut.splice(at, 0, undefined);
   }
 
   // The time of a turn that left no block goes on its reply. A run this page watched says it;
   // a turn read off the rows (after a reload — runs live in memory only) says it with its
   // reply's own `durationMs` (recorded 2026-12-22 03:33: the footnote vanished on reload).
+  //
+  // The reply-metadata display (ⓘ) goes on every reply, each off its own model calls
+  // (`callsOfReply`) — a turn can hold two replies, and neither spent what the other did.
   result.forEach((entry, position) => {
     const index = turnOfOut[position];
-    if (index === undefined || entry.kind !== "message" || !isReplyOf(entry, works[index])) {
+    if (index === undefined || entry.kind !== "message") {
       return;
     }
     const work = works[index];
-    const fromRows =
-      work &&
-      !work.hasWork &&
-      work.startedAt !== undefined &&
-      work.endedAt !== undefined &&
-      work.endedAt > work.startedAt
-        ? work.endedAt - work.startedAt
-        : undefined;
-    const ms = durations.get(index) ?? fromRows;
-    if (ms !== undefined) {
-      result[position] = { ...entry, durationMs: ms };
+    const isReply = isReplyOf(entry, work);
+    let duration: number | undefined;
+    if (isReply) {
+      const fromRows =
+        work &&
+        !work.hasWork &&
+        work.startedAt !== undefined &&
+        work.endedAt !== undefined &&
+        work.endedAt > work.startedAt
+          ? work.endedAt - work.startedAt
+          : undefined;
+      duration = durations.get(index) ?? fromRows;
+    }
+    let meta: ReplyMeta | undefined;
+    if (input.replyMeta && entry.role === "assistant") {
+      // The reply's entry may be one of its streaming saves (words alone, no id): then the row
+      // behind it is the reply's own, the one that ended the turn.
+      const row = rowOfOut[position] ?? (isReply ? work?.finalRow : undefined);
+      meta = row ? replyMetaOf(callsOfReply(turns[index]?.rows ?? [], row)) : undefined;
+      if (meta) {
+        meta.contextWindow = input.contextTokens;
+      }
+    }
+    if (duration !== undefined || meta !== undefined) {
+      result[position] = {
+        ...entry,
+        ...(duration !== undefined ? { durationMs: duration } : {}),
+        ...(meta ? { meta } : {}),
+      };
     }
   });
 

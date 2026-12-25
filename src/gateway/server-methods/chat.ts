@@ -32,6 +32,7 @@ import {
   normalizeLowercaseStringOrEmpty,
   normalizeOptionalString,
 } from "../../shared/string-coerce.js";
+import { stripSystemEventTurn } from "../../shared/system-event-turn.js";
 import {
   stripInlineDirectiveTagsForDisplay,
   stripInlineDirectiveTagsFromMessageForDisplay,
@@ -777,33 +778,79 @@ function shouldDropSystemHistoryMessage(message: unknown): boolean {
   return true;
 }
 
+/** What a person reads of a user turn's text, by the gateway's own envelope stripper. */
+function shownUserTextOf(text: string): string {
+  const shown = stripEnvelopeFromMessage({ role: "user", content: text }) as {
+    content?: unknown;
+  };
+  return typeof shown.content === "string" ? shown.content : text;
+}
+
 /**
- * Detect user-role messages that are actually system-event injections
- * (heartbeat/evolution turns). These have their body text prepended with
- * "System: [timestamp]" by drainFormattedSystemEvents + prependEvents,
- * and should not be visible in the chat UI.
+ * A heartbeat/evolution turn is stored as ONE user row: the drained `System:` event block
+ * in front of the run's prompt (see shared/system-event-turn.ts). The row is for the
+ * model, not the person reading chat history: blank it when only the run prompt sits
+ * behind the events (the empty row keeps the turn boundary — see
+ * `sanitizeChatHistoryMessages`), and keep just the user's words when real words rode
+ * behind them (the old prefix rule silently swallowed those words on reload).
+ *
+ * The envelope stripper runs on the body BEHIND the event block: it is what takes the
+ * stamp off the user's words, and the strip the handler ran on the whole row leaves that
+ * stamp in place — the events were standing where the stamp is anchored.
  */
-function shouldDropSystemEventUserMessage(message: unknown): boolean {
-  if (!message || typeof message !== "object") {
-    return false;
-  }
-  if ((message as { role?: unknown }).role !== "user") {
-    return false;
-  }
-  const content = (message as { content?: unknown }).content;
-  let text: string;
+function cleanSystemEventUserMessage(message: Record<string, unknown>): {
+  /** The row stays in the history but its words go: see `sanitizeChatHistoryMessages`. */
+  blank: boolean;
+  cleanedText?: string;
+} {
+  const judge = (text: string): { blank: boolean; cleanedText?: string } => {
+    const cleaned = stripSystemEventTurn(text, shownUserTextOf);
+    if (!cleaned) {
+      return { blank: true };
+    }
+    return cleaned === text ? { blank: false } : { blank: false, cleanedText: cleaned };
+  };
+  const content = message.content;
   if (typeof content === "string") {
-    text = content;
-  } else if (Array.isArray(content)) {
+    return judge(content);
+  }
+  if (Array.isArray(content)) {
     const firstText = content.find(
       (b): b is { type: string; text: string } =>
         b && typeof b === "object" && (b as { type?: string }).type === "text",
     );
-    text = firstText?.text ?? "";
-  } else {
-    return false;
+    if (!firstText || typeof firstText.text !== "string") {
+      return { blank: false };
+    }
+    return judge(firstText.text);
   }
-  return text.trimStart().startsWith("System: [");
+  return { blank: false };
+}
+
+/** Rewrites a user row's text with the cleaned words (event block taken off). */
+function withCleanedUserText(message: Record<string, unknown>, cleanedText: string): unknown {
+  const content = message.content;
+  if (typeof content === "string") {
+    return { ...message, content: cleanedText };
+  }
+  if (Array.isArray(content)) {
+    let replaced = false;
+    const next = content.map((block) => {
+      if (
+        !replaced &&
+        block &&
+        typeof block === "object" &&
+        (block as { type?: unknown }).type === "text" &&
+        typeof (block as { text?: unknown }).text === "string"
+      ) {
+        replaced = true;
+        return { ...(block as Record<string, unknown>), text: cleanedText };
+      }
+      return block;
+    });
+    return { ...message, content: next };
+  }
+  return message;
 }
 
 export function sanitizeChatHistoryMessages(messages: unknown[], maxChars: number): unknown[] {
@@ -812,16 +859,28 @@ export function sanitizeChatHistoryMessages(messages: unknown[], maxChars: numbe
   }
   let changed = false;
   const next: unknown[] = [];
-  for (const message of messages) {
+  for (let message of messages) {
     // Drop system-role messages (e.g. leaked prompt fragments) but keep
     // compaction markers which are synthetic dividers, not real messages.
     if (shouldDropSystemHistoryMessage(message)) {
       changed = true;
       continue;
     }
-    if (shouldDropSystemEventUserMessage(message)) {
-      changed = true;
-      continue;
+    if (message && typeof message === "object" && (message as { role?: unknown }).role === "user") {
+      const outcome = cleanSystemEventUserMessage(message as Record<string, unknown>);
+      // A turn the gateway wrote for the model keeps its PLACE in the history with its words
+      // gone (an empty user row): it renders nowhere, but it is still where one run ends and
+      // the next begins — removing it merged the turn before it with the run it started, and
+      // the first reply lost its block, its time and its spend to the evaluation after it
+      // (browser 2026-12-25). Mixed rows keep their words as before.
+      if (outcome.blank) {
+        message = withCleanedUserText(message as Record<string, unknown>, "");
+        changed = true;
+      }
+      if (outcome.cleanedText !== undefined) {
+        message = withCleanedUserText(message as Record<string, unknown>, outcome.cleanedText);
+        changed = true;
+      }
     }
     // Drop raw control-token replies before any maxChars truncation can make
     // an exact token look like partial user-visible text.
