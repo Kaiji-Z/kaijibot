@@ -14,6 +14,7 @@ import { Sheet } from "../components/Sheet.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
+import { connectionWord } from "./connection-label.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
 import { PANE_LIMITS, panePrefsStore, usePanePrefs, type PaneSide } from "./pane-prefs.ts";
 import {
@@ -26,6 +27,7 @@ import {
 } from "./panes.tsx";
 import { appRouter, useRoute, type Route } from "./router.ts";
 import { ShellContext } from "./shell-context.tsx";
+import { useGatewayConnection } from "./useGatewayConnection.ts";
 import { useLayout } from "./useLayout.ts";
 
 // The app shell (spec §14): a left column of tabs with the active tab's selector under them
@@ -174,6 +176,9 @@ export function AppShell({ children }: AppShellProps) {
   const { t } = useI18n();
   const route = useRoute();
   const tab = tabOf(route.route);
+  // The header names the connection word (`lost`, `restarting`, …): a long one makes a narrow
+  // bar give way — the brand and the back button's word stand down (styles/index.css).
+  const word = connectionWord(useGatewayConnection());
   const compact = layout === "phone";
   const rail = layout === "narrow";
   const selectorColumn = hasSelectorColumn(layout);
@@ -298,7 +303,7 @@ export function AppShell({ children }: AppShellProps) {
           data-testid="app-main"
           data-scroll={scrollLocked ? "lock" : undefined}
         >
-          <header className="app-topbar">
+          <header className="app-topbar" data-connection-word={word}>
             {compact || rail ? (
               // A bot's conversation and the room list open as pages of their own here; a room
               // page brings its own way back (to the room list). The phone and the narrow layout
@@ -318,7 +323,7 @@ export function AppShell({ children }: AppShellProps) {
                     onClick={() => appRouter.navigate("")}
                   >
                     <ArrowLeft className="app-topbar__back-icon" aria-hidden />
-                    <span>{t("nav.home")}</span>
+                    <span className="app-topbar__back-word">{t("nav.home")}</span>
                   </button>
                 ) : compact ? (
                   <span className="app-topbar__brand">

@@ -377,6 +377,7 @@ Correction (system prompt injection):
 - Written English: American spelling in code, comments, docs, UI strings.
 - Naming: **KaijiBot** for product headings; `kaijibot` for CLI/package/paths/config keys.
 - Nomenclature: use "plugin" / "plugins" in docs, UI, changelogs.
+- Control UI short labels never wrap (status words, version numbers, chip values, tab labels): the label is `white-space: nowrap` and its flex item `flex: none`; what gives way at narrow widths is decided by a container query on the nearest container (details first, decoration next, ellipsis last). Text left in a shrinkable flex item breaks one character per line on a narrow phone (「已连/接」, 2026-12-25). The header's contract is `ui/src/app/topbar-layout.test.ts`; a new bar, chip or badge gets the same treatment and a check in a real browser at 320–480 px in both locales.
 
 ## Testing Guidelines
 

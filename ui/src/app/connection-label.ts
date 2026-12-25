@@ -29,3 +29,12 @@ export function connectionLabelKey(state: ConnectionLabelState): ConnectionLabel
       return "connection.connecting";
   }
 }
+
+/**
+ * The word's own name (`connected`, `lost`, `restarting`, …): the page header carries it as
+ * `data-connection-word`, which the stylesheet's narrow-bar rules key on — a long word makes
+ * the brand and the back button's word give way (styles/index.css, 「What gives way」).
+ */
+export function connectionWord(state: ConnectionLabelState): string {
+  return connectionLabelKey(state).slice("connection.".length);
+}

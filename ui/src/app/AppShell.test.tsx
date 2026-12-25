@@ -359,6 +359,51 @@ describe("AppShell", () => {
     expect(screen.getByTestId("connection-version").textContent).toBe("v2026.12.17");
   });
 
+  it("the header names the connection word: a long one makes a narrow bar give way", () => {
+    // The stylesheet's container rules key on this attribute (topbar-layout.test.ts): the brand
+    // and the back button's word stand down for a long word on a narrow bar.
+    boot("phone");
+    const word = () =>
+      document.querySelector("header.app-topbar")?.getAttribute("data-connection-word");
+    expect(word()).toBe("connecting");
+    act(() => {
+      useConnectionStore.getState().connected({
+        type: "hello-ok",
+        protocol: 3,
+        server: { version: "2026.12.17" },
+        features: { methods: [], events: [] },
+      });
+    });
+    expect(word()).toBe("connected");
+    act(() => {
+      useConnectionStore.getState().reconnecting({
+        attempt: 1,
+        delayMs: 4000,
+        error: null,
+        errorCode: null,
+      });
+    });
+    expect(word()).toBe("lost");
+    act(() => {
+      useConnectionStore.getState().authFailed({ error: "rejected", errorCode: null });
+    });
+    expect(word()).toBe("authFailed");
+    // A shutdown notice outranks the socket's state, as the word shown does.
+    act(() => {
+      useConnectionStore.getState().connected({
+        type: "hello-ok",
+        protocol: 3,
+        server: { version: "2026.12.17" },
+        features: { methods: [], events: [] },
+      });
+      useConnectionStore
+        .getState()
+        .shutdownAnnounced({ reason: "restart", restartExpectedMs: 1000 });
+    });
+    expect(word()).toBe("restarting");
+    expect(screen.getByTestId("connection-label").textContent).toBe("The gateway is restarting");
+  });
+
   it("the words follow the locale", async () => {
     boot("phone");
     expect(screen.getByTestId("connection-label").textContent).toBe("Connecting");

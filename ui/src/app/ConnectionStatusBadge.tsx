@@ -13,14 +13,25 @@ export function ConnectionStatusBadge() {
 
   return (
     <header className="connection-status" data-connection-status={connection.status}>
-      <span data-testid="connection-label">{label}</span>
+      {/* The class names are a stylesheet contract (「The header's words on a narrow bar」 in
+          styles/index.css, pinned by topbar-layout.test.ts): the word never wraps, and the
+          detail after it gives way before the word does. */}
+      <span data-testid="connection-label" className="connection-status__label">
+        {label}
+      </span>
       {connection.status === "connected" && connection.serverVersion ? (
-        <span data-testid="connection-version" className="opacity-70">
+        <span
+          data-testid="connection-version"
+          className="connection-status__detail connection-status__version opacity-70"
+        >
           v{connection.serverVersion}
         </span>
       ) : null}
       {connection.status === "reconnecting" && connection.nextRetryMs !== null ? (
-        <span data-testid="connection-retry-in" className="opacity-70">
+        <span
+          data-testid="connection-retry-in"
+          className="connection-status__detail connection-status__countdown opacity-70"
+        >
           {t("connection.retryIn", { seconds: String(Math.round(connection.nextRetryMs / 1000)) })}
         </span>
       ) : null}

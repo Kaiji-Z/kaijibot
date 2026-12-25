@@ -62,6 +62,15 @@ describe("ConnectionStatusBadge", () => {
     );
     expect(screen.getByTestId("connection-version").textContent).toBe("v2026.12.17");
     expect(document.querySelector("header")?.dataset.connectionStatus).toBe("connected");
+    // The parts the stylesheet's single-line contract is written against (topbar-layout.test.ts):
+    // the word, and the secondary detail that gives way before it.
+    expect(screen.getByTestId("connection-label").className).toContain("connection-status__label");
+    expect(screen.getByTestId("connection-version").className).toContain(
+      "connection-status__version",
+    );
+    expect(screen.getByTestId("connection-version").className).toContain(
+      "connection-status__detail",
+    );
   });
 
   it("says the connection is lost and offers a retry that connects again", async () => {
@@ -85,6 +94,12 @@ describe("ConnectionStatusBadge", () => {
       expect(screen.getByTestId("connection-label").textContent).toBe("Connection lost"),
     );
     expect(screen.getByTestId("connection-retry-in").textContent).toMatch(/^\d+s$/);
+    expect(screen.getByTestId("connection-retry-in").className).toContain(
+      "connection-status__countdown",
+    );
+    expect(screen.getByTestId("connection-retry-in").className).toContain(
+      "connection-status__detail",
+    );
     expect(sockets.count()).toBe(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

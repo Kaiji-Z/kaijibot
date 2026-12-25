@@ -789,7 +789,12 @@ export function Composer({
                   setModelOpen(false);
                 }}
               >
-                {t("composer.thinkChip")}: {think}
+                {/* Both chips' whole text is one span that ends in an ellipsis when the toolbar
+                    is short (a flex container's own text cannot): on a 320 px phone at the largest
+                    text size 「Model:」 used to spill over the slash button beside it. */}
+                <span className="composer__chip__value">
+                  {t("composer.thinkChip")}: {think}
+                </span>
               </button>
               {/* The model's whole name stays in the title; the line under it can only show so
                   much on a phone, where the chip used to be cut mid-glyph with no way to read
@@ -804,9 +809,8 @@ export function Composer({
                 data-testid="composer-model-chip"
                 onClick={openModelPicker}
               >
-                {t("composer.modelChip")}:
                 <span className="composer__chip__value">
-                  {currentModel ?? t("composer.modelDefault")}
+                  {t("composer.modelChip")}: {currentModel ?? t("composer.modelDefault")}
                 </span>
               </button>
               <button
