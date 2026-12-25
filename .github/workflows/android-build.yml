@@ -67,6 +67,20 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk \
             kaijibot-launcher.apk
 
+      # The cert fingerprint in this log is the record that the released APK carries the fixed
+      # update key — checking it needs no 150 MB download.
+      - name: Verify the release signature
+        env:
+          KAIJIBOT_LAUNCHER_KEYSTORE_BASE64: ${{ secrets.KAIJIBOT_LAUNCHER_KEYSTORE_BASE64 }}
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
+            kaijibot-launcher.apk | tee /tmp/launcher-certs.txt
+          sha256sum kaijibot-launcher.apk
+          if grep -q "CN=Android Debug" /tmp/launcher-certs.txt && [ -n "$KAIJIBOT_LAUNCHER_KEYSTORE_BASE64" ]; then
+            echo "::error::The release APK is debug-signed although the signing secret is configured"
+            exit 1
+          fi
+
       - name: Upload to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
