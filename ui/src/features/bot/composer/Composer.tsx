@@ -10,20 +10,15 @@ import {
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
-import {
-  fetchConfiguredProviders,
-  fetchModelsCatalog,
-  type ModelCatalogEntry,
-} from "../../../rpc/system-data.ts";
 import { draftOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
-import { modelRefOf, providerIdsOf, providerOfRef } from "../../model-config/model-fields.ts";
 import {
   buildApiAttachments,
   blobToBase64Content,
   readAttachmentFile,
   type Attachment,
 } from "./attachments.ts";
+import { ModelPicker, useModelCatalog } from "./ModelPicker.tsx";
 import { VoiceRecorder } from "./recorder.ts";
 
 // The composer (spec 5.6): one text box, three send modes (idle → chat.send, running → 补一句
@@ -78,31 +73,6 @@ function runIdOf(answer: unknown, fallback: string): string {
   return typeof runId === "string" && runId ? runId : fallback;
 }
 
-/** One row of the model picker: the catalog entry plus the `provider/model` it is picked by. */
-type ModelOption = { ref: string; model: ModelCatalogEntry };
-
-/**
- * `models.list` without the full catalog is the bot's model allowlist — but an install without
- * one gets the gateway's whole catalog instead (1,727 models over 46 providers, measured
- * 2026-12-22), which nobody picks from. Past this size the picker keeps only `keep` providers
- * (the ones that hold a key, and the ones the session and the bot run on).
- */
-const WHOLE_CATALOG_FLOOR = 60;
-
-/** The catalog in provider groups, each in the gateway's own order (first appearance). */
-function modelOptionsOf(catalog: ModelCatalogEntry[], keep: readonly string[] = []): ModelOption[] {
-  const shown =
-    keep.length > 0 ? catalog.filter((model) => keep.includes(model.provider ?? "")) : catalog;
-  // A keep list that matches nothing (a provider the catalog does not know) must not empty the
-  // picker.
-  const list = keep.length > 0 && shown.length === 0 ? catalog : shown;
-  return providerIdsOf(list).flatMap((provider) =>
-    list
-      .filter((model) => (model.provider ?? "") === provider)
-      .map((model) => ({ ref: modelRefOf(model), model })),
-  );
-}
-
 export function Composer({
   sessionKey,
   botName,
@@ -153,12 +123,8 @@ export function Composer({
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(false);
   const [thinkOpen, setThinkOpen] = useState(false);
-  /** The model picker's popover; its catalog is fetched the first time it opens. */
+  /** The model picker's popover; what it lists is fetched by useModelCatalog, first open. */
   const [modelOpen, setModelOpen] = useState(false);
-  const [modelCatalog, setModelCatalog] = useState<ModelCatalogEntry[] | null>(null);
-  /** The providers the picker shows when the catalog came back whole (see WHOLE_CATALOG_FLOOR). */
-  const [modelKeep, setModelKeep] = useState<readonly string[]>([]);
-  const [modelFailed, setModelFailed] = useState<string | null>(null);
   /** `/reset` was sent once: the inline confirm is showing until 清空 or 取消. */
   const [resetArmed, setResetArmed] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -355,40 +321,14 @@ export function Composer({
     inputRef.current?.focus();
   };
 
-  // The model picker: the gateway's allowlisted catalog (`models.list`), fetched once per
-  // composer the first time the chip opens. One of them patches the session — the same call
-  // `/model` makes — and 「恢复默认」 clears the session's own model with an explicit null.
-  const modelOptions = useMemo(
-    () => (modelCatalog ? modelOptionsOf(modelCatalog, modelKeep) : []),
-    [modelCatalog, modelKeep],
-  );
+  // The model picker: the gateway's allowed models (`models.list`), grouped by provider and
+  // fetched once per composer the first time the chip opens (ModelPicker.tsx). One of them
+  // patches the session — the same call `/model` makes — and 「恢复默认」 clears the session's
+  // own model with an explicit null.
+  const modelCatalog = useModelCatalog(modelOpen, currentModel, defaultModel);
   const openModelPicker = () => {
-    const opening = !modelOpen;
-    setModelOpen(opening);
+    setModelOpen(!modelOpen);
     setPanel(false);
-    // Every OPEN retries a failed pull: one refusal used to close the picker for the page's
-    // lifetime — the error stayed and nothing asked again (review 2026-12-23).
-    if (opening && modelCatalog === null) {
-      setModelFailed(null);
-      const runningOn = [currentModel, defaultModel]
-        .map((ref) => providerOfRef(ref))
-        .filter((provider) => provider !== "");
-      fetchModelsCatalog(connection.request, false)
-        .then(async (catalog) => {
-          setModelCatalog(catalog);
-          if (catalog.length <= WHOLE_CATALOG_FLOOR) {
-            return;
-          }
-          // The whole catalog came back: keep the providers that hold a key and the ones this
-          // session and the bot run on. Without the status call that is still the latter two,
-          // and a keep list the catalog does not match shows everything (modelOptionsOf).
-          const configured = await fetchConfiguredProviders(connection.request).catch(
-            () => [] as string[],
-          );
-          setModelKeep([...new Set([...runningOn, ...configured])]);
-        })
-        .catch((cause: unknown) => setModelFailed(String(cause).slice(0, 200)));
-    }
   };
   const pickModel = async (ref: string) => {
     // The request names the conversation the pick was made in; the row follows it through
@@ -605,59 +545,13 @@ export function Composer({
             </div>
           ) : null}
           {modelOpen ? (
-            <div
-              className="composer__panel composer__panel--models"
-              role="listbox"
-              aria-label={t("composer.modelPickerLabel")}
-              data-testid="model-picker"
-            >
-              {modelFailed ? (
-                <div className="composer__command" role="alert">
-                  {t("composer.modelLoadFailed", { error: modelFailed })}
-                </div>
-              ) : null}
-              {modelCatalog === null && modelFailed === null ? (
-                <div className="composer__command">{t("info.loading")}</div>
-              ) : null}
-              {modelCatalog !== null && modelOptions.length === 0 ? (
-                <div className="composer__command">{t("composer.modelPickerEmpty")}</div>
-              ) : null}
-              {modelKeep.length > 0 ? (
-                // The whole catalog came back (no model allowlist): say why the list is short.
-                <div className="composer__command">{t("composer.modelPickerNarrowed")}</div>
-              ) : null}
-              {defaultModel && currentModel !== defaultModel ? (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  className="composer__command"
-                  data-testid="model-option-default"
-                  onClick={() => void pickDefaultModel()}
-                >
-                  <span className="composer__command-name">
-                    {t("composer.modelUseDefault", { model: defaultModel })}
-                  </span>
-                </button>
-              ) : null}
-              {modelOptions.map((option) => (
-                <button
-                  key={option.ref}
-                  type="button"
-                  role="option"
-                  aria-selected={option.ref === currentModel}
-                  className={`composer__command${option.ref === currentModel ? " is-selected" : ""}`}
-                  data-testid={`model-option-${option.ref}`}
-                  onClick={() => void pickModel(option.ref)}
-                >
-                  <span className="composer__command-name">
-                    {option.model.name ?? option.model.id}
-                    {option.ref === currentModel ? " ✓" : ""}
-                  </span>
-                  <span className="composer__command-desc">{option.ref}</span>
-                </button>
-              ))}
-            </div>
+            <ModelPicker
+              catalog={modelCatalog}
+              currentModel={currentModel}
+              defaultModel={defaultModel}
+              onPick={(ref) => void pickModel(ref)}
+              onPickDefault={() => void pickDefaultModel()}
+            />
           ) : null}
 
           <div className="composer__card">

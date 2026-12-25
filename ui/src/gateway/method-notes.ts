@@ -363,8 +363,10 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: "{}",
   },
   "auth.storeApiKey": {
-    en: "Saves a provider API key into the auth-profile store and seeds the provider's manifest models (系统 › 模型).",
-    zh: "把 provider 的 API key 存进凭据存储，并把该 provider 清单里的模型写入配置（系统 › 模型）。",
+    // Since 2026-12-25 an empty allowlist stays empty here: the favorites (系统 › 模型) are
+    // starred by hand, and "every model" is the state a page starts from.
+    en: "Saves a provider API key into the auth-profile store. With favorites saved (系统 › 模型) the provider's default model joins them; with none saved, the model picker keeps listing every model.",
+    zh: "把 provider 的 API key 存进凭据存储。已有收藏时，该 provider 的默认模型并入收藏；没有收藏时保持为空，模型选择器继续列出全部模型（系统 › 模型）。",
     exampleParams: '{"provider":"zai","apiKey":"…"}',
     // One click on the example replaces the real credential of that provider with 「…」: it
     // passes the gateway's check (any non-empty string), so the call asks first (review

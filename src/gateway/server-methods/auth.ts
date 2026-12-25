@@ -7,6 +7,7 @@ import { invalidateModelCatalog } from "../../agents/model-catalog.js";
 import { loadConfig } from "../../config/config.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { writeConfigFile } from "../../config/io.js";
+import type { AgentModelEntryConfig } from "../../config/types.agent-defaults.js";
 import type { ModelApi } from "../../config/types.models.js";
 import { resolveBundledPluginsDir } from "../../plugins/bundled-dir.js";
 import type { PluginManifestRegistry } from "../../plugins/manifest-registry.js";
@@ -271,9 +272,10 @@ export function seedProviderModels(
     if (existing?.models?.length) {
       return;
     }
+    const allowlistBefore = cfg.agents?.defaults?.models;
     const patched = applyProviderAuthConfigPatch(cfg, method.applyConfig(cfg));
     try {
-      void writeConfigFile(patched);
+      void writeConfigFile(withoutAPresetEntryInAnEmptyAllowlist(allowlistBefore, patched));
     } catch {
       // Config seeding is best-effort; the API key was already saved.
     }
@@ -281,6 +283,30 @@ export function seedProviderModels(
   }
 
   seedProviderModelsFromManifest(providerId, deps.getManifestRegistry);
+}
+
+/**
+ * An allowlist with no entries means 「every model」; with one, 「that model」. A provider's
+ * preset adds its own default model (for the model's alias), so the first key stored through
+ * the Control UI turned 「every model of every keyed provider」 into that single model, and the
+ * chat's model picker offered nothing else until the entry was removed by hand (2026-12-25).
+ * When nothing was allowlisted before the preset ran, nothing is after: entries come from the
+ * favorites of 系统 › 模型 now. An allowlist that already has entries keeps the preset's
+ * addition — a provider keyed while favorites exist has a selectable model straight away.
+ */
+function withoutAPresetEntryInAnEmptyAllowlist(
+  allowlistBefore: Record<string, AgentModelEntryConfig> | undefined,
+  next: KaijiBotConfig,
+): KaijiBotConfig {
+  if (Object.keys(allowlistBefore ?? {}).length > 0 || !next.agents) {
+    return next;
+  }
+  const defaults = { ...next.agents.defaults };
+  delete defaults.models;
+  if (allowlistBefore) {
+    defaults.models = allowlistBefore;
+  }
+  return { ...next, agents: { ...next.agents, defaults } };
 }
 
 export function seedProviderModelsFromManifest(

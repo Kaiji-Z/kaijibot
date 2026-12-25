@@ -8,9 +8,17 @@ import type { ModelCatalogEntry } from "../../rpc/system-data.ts";
 import { CatalogCard } from "./catalog-card.tsx";
 import { CustomProviderForm } from "./custom-provider-form.tsx";
 import {
+  favoriteChangeOf,
+  favoriteRefsOf,
+  saveFavorites,
+  toggleFavorite,
+  type FavoriteDraft,
+} from "./favorites.ts";
+import { FavoritesCard } from "./FavoritesCard.tsx";
+import {
   customProvidersOf,
   deleteCustomProvider,
-  fetchDefaultModel,
+  defaultModelOf,
   fetchModels,
   fetchProviderAuthOptions,
   saveCustomProvider,
@@ -29,13 +37,16 @@ import { contextSuffix, modelRefOf, modelsOfProvider } from "./model-fields.ts";
 // custom providers (Base URL + protocol + model id) are config entries under
 // models.providers written through the same read-modify-write patch. Selecting a model
 // activates it, like the old UI's model entry did. The catalog listing (T5.2) stays as the
-// card below the manager.
+// card below the manager, and since 2026-12-25 carries the stars of the favorites: the model
+// allowlist (`agents.defaults.models`), which the chat's model picker lists.
 
 type Loaded = {
   providers: ProviderAuthInfo[];
   models: ModelCatalogEntry[];
   defaults: DefaultModelView;
   custom: CustomProviderEntry[];
+  /** The favorites as they are saved: the keys of `agents.defaults.models`. */
+  favorites: string[];
 };
 
 type Selected = { kind: "builtin" | "custom"; id: string } | null;
@@ -54,6 +65,8 @@ export function ModelConfigPanel() {
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The favorites whose star was toggled and not saved yet (see favorites.ts). */
+  const [favoriteDraft, setFavoriteDraft] = useState<FavoriteDraft>(() => new Set<string>());
 
   const reload = async (): Promise<Loaded> => {
     const [providers, models] = await Promise.all([
@@ -63,8 +76,13 @@ export function ModelConfigPanel() {
     const builtinIds = new Set(providers.map((provider) => provider.providerId));
     const snapshot = await fetchConfigSnapshot(request);
     const custom = customProvidersOf(snapshot.resolved, builtinIds);
-    const defaults = await fetchDefaultModel(request);
-    return { providers, models, defaults, custom };
+    return {
+      providers,
+      models,
+      custom,
+      defaults: defaultModelOf(snapshot.resolved),
+      favorites: favoriteRefsOf(snapshot.resolved),
+    };
   };
 
   useEffect(() => {
@@ -104,7 +122,9 @@ export function ModelConfigPanel() {
     };
   }, [connected, request]);
 
-  const run = (action: () => Promise<void>, message?: string) => {
+  /** `settled` runs once the reload has landed — for state that must not flicker while the
+   *  saved values and the page's own draft of them disagree (the favorites' stars). */
+  const run = (action: () => Promise<void>, message?: string, settled?: () => void) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -112,6 +132,7 @@ export function ModelConfigPanel() {
       .then(() => reload())
       .then((next) => {
         setLoaded(next);
+        settled?.();
         if (message) {
           setNotice(message);
         }
@@ -148,6 +169,26 @@ export function ModelConfigPanel() {
 
   const activateModel = (ref: string | null) => {
     run(() => saveDefaultModel(request, ref), t("models.saved"));
+  };
+
+  // A star is not saved as it is clicked: `config.patch` is let through three times a minute,
+  // and a row of stars is more toggles than that. They are held, and saved as one patch.
+  const toggleFavoriteFor = (ref: string) => {
+    setFavoriteDraft((draft) => toggleFavorite(draft, ref));
+  };
+  const saveFavoriteEdits = () => {
+    const change = loaded ? favoriteChangeOf(loaded.favorites, favoriteDraft) : null;
+    if (!change) {
+      return;
+    }
+    // Cleared once the reload has landed, not once the save went through: between the two the
+    // saved list is the old one, and the stars would blink off for as long as the reload takes.
+    // A refused save keeps the stars as they are, to retry.
+    run(
+      () => saveFavorites(request, change),
+      t("models.favoritesSaved"),
+      () => setFavoriteDraft(new Set()),
+    );
   };
 
   const saveKey = (provider: ProviderAuthInfo, apiKey: string, endpoint?: string) => {
@@ -292,7 +333,47 @@ export function ModelConfigPanel() {
             </div>
           </div>
           <p className="ops-row__meta">{t("models.restartNote")}</p>
-          <CatalogCard />
+          <FavoritesCard
+            saved={loaded.favorites}
+            draft={favoriteDraft}
+            catalog={loaded.models}
+            busy={busy}
+            onToggle={toggleFavoriteFor}
+          />
+          <CatalogCard
+            saved={loaded.favorites}
+            draft={favoriteDraft}
+            busy={busy}
+            onToggleFavorite={toggleFavoriteFor}
+          />
+          {favoriteDraft.size > 0 ? (
+            <div className="models-pending" data-testid="models-pending">
+              <span className="models-pending__text">
+                {t("models.pendingChanges", { n: String(favoriteDraft.size) })}
+                <span className="models-pending__hint">{t("models.pendingHint")}</span>
+              </span>
+              {/* The two stay together: on a phone the pair drops to its own line, right-aligned. */}
+              <span className="models-pending__actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="models-pending-discard"
+                  disabled={busy}
+                  onClick={() => setFavoriteDraft(new Set())}
+                >
+                  {t("models.discard")}
+                </Button>
+                <Button
+                  size="sm"
+                  data-testid="models-pending-save"
+                  disabled={busy}
+                  onClick={saveFavoriteEdits}
+                >
+                  {t("models.save")}
+                </Button>
+              </span>
+            </div>
+          ) : null}
         </>
       ) : (
         <p className="system-empty">{error ? "" : t("action.loading")}</p>

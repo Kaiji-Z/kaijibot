@@ -3,7 +3,7 @@ import type { PluginManifestRegistry } from "../../plugins/manifest-registry.js"
 import { createAuthHandlers, seedProviderModelsFromManifest, seedProviderModels } from "./auth.js";
 
 const writeConfigFileMock = vi.fn().mockResolvedValue(undefined);
-const loadConfigMock = vi.fn(() => ({ models: { providers: {} } }));
+const loadConfigMock = vi.fn((): Record<string, unknown> => ({ models: { providers: {} } }));
 
 vi.mock("../../agents/auth-profiles/store.js", () => ({
   loadAuthProfileStoreForSecretsRuntime: vi.fn(() => ({
@@ -628,6 +628,88 @@ describe("createAuthHandlers", () => {
 
       expect(applyConfigMock).not.toHaveBeenCalled();
       expect(writeConfigFileMock).not.toHaveBeenCalled();
+    });
+
+    describe("the model allowlist (the favorites of 系统 › 模型)", () => {
+      /** A preset the way the bundled providers write one (`withAgentModelAliases`): the
+       *  provider's models, the default model, and that model's alias as an entry of
+       *  `agents.defaults.models` — merged into the entries that are already there. */
+      const zaiPreset = vi.fn((cfg: Record<string, unknown>) => ({
+        ...cfg,
+        agents: {
+          ...(cfg.agents as object | undefined),
+          defaults: {
+            ...(cfg.agents as { defaults?: object } | undefined)?.defaults,
+            models: {
+              ...(cfg.agents as { defaults?: { models?: object } } | undefined)?.defaults?.models,
+              "zai/glm-5.3-flash": { alias: "GLM" },
+            },
+            model: { primary: "zai/glm-5.3-flash" },
+          },
+        },
+        models: {
+          providers: { zai: { baseUrl: "https://api.z.ai", models: [{ id: "glm-5.3-flash" }] } },
+        },
+      }));
+      const seedZai = () =>
+        seedProviderModels("zai", {
+          getProviderRegistrations: () =>
+            [
+              {
+                provider: {
+                  id: "zai",
+                  auth: [
+                    {
+                      id: "api-key",
+                      label: "Z.AI API Key",
+                      kind: "api_key" as const,
+                      run: vi.fn(),
+                      applyConfig: zaiPreset,
+                    },
+                  ],
+                },
+              },
+            ] as never,
+        });
+      const writtenDefaults = () =>
+        (
+          writeConfigFileMock.mock.calls[0]?.[0] as
+            | undefined
+            | { agents?: { defaults?: Record<string, unknown> } }
+        )?.agents?.defaults;
+
+      beforeEach(() => {
+        zaiPreset.mockClear();
+      });
+
+      it("stays empty when it was empty: the first key must not narrow every model to one", () => {
+        // No allowlist means 「every model」. The preset's own entry used to land on the first
+        // key stored through the Control UI, and the chat's picker offered that one model alone
+        // (2026-12-25).
+        loadConfigMock.mockReturnValue({
+          agents: { defaults: { model: "zai/glm-5.3-flash" } },
+          models: { providers: {} },
+        });
+        seedZai();
+        expect(writeConfigFileMock).toHaveBeenCalledTimes(1);
+        const defaults = writtenDefaults();
+        expect(Object.keys(defaults?.models ?? {})).toEqual([]);
+        // Everything else the preset wrote still lands: the provider's models, the default model.
+        expect(defaults?.model).toEqual({ primary: "zai/glm-5.3-flash" });
+      });
+
+      it("takes the preset's entry when it already had models", () => {
+        // A provider keyed while favorites exist needs one selectable model straight away.
+        loadConfigMock.mockReturnValue({
+          agents: { defaults: { models: { "zai/glm-5.3": {} } } },
+          models: { providers: {} },
+        });
+        seedZai();
+        expect(writtenDefaults()?.models).toEqual({
+          "zai/glm-5.3": {},
+          "zai/glm-5.3-flash": { alias: "GLM" },
+        });
+      });
     });
   });
 });

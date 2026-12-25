@@ -688,6 +688,18 @@ export const en: TranslationMap = {
     customNameHint: "Letters, digits, - and _ only",
     customCreate: "Create",
     catalogTitle: "Model catalog",
+    catalogSearchPlaceholder: "Search models",
+    favoritesTitle: "Favorite models",
+    favoritesRule:
+      "The chat's model picker lists the models starred here. With none starred, it lists every model of the providers that hold a key.",
+    favoritesEmpty: "No favorites yet. Star models in the catalog below.",
+    favoritesNotInCatalog: "not in the catalog",
+    favoriteAdd: "Star {model}",
+    favoriteRemove: "Unstar {model}",
+    pendingChanges: "Unsaved changes: {n}",
+    pendingHint: "Leaving this page discards them.",
+    discard: "Discard",
+    favoritesSaved: "Favorites saved",
   },
 
   usage: {
@@ -1194,8 +1206,11 @@ export const en: TranslationMap = {
     modelUseDefault: "Back to the default ({model})",
     modelPickerEmpty: "No model to choose from.",
     modelLoadFailed: "Could not load the models: {error}",
-    modelPickerNarrowed:
-      "No model allowlist is set, so only the providers that hold a key and the ones in use are listed.",
+    modelPickerProviders: "Provider",
+    modelPickerFavorites: "{n} favorites",
+    modelPickerNoFavorites:
+      "No favorites yet, so every model of the providers that hold a key is listed.",
+    modelPickerGoStar: "Star favorites in System › Models",
     resetAsk: "Clear this conversation's context?",
     resetYes: "Clear",
     resetCancel: "Cancel",

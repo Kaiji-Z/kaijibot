@@ -78,6 +78,28 @@ function countFrames(method: string): number {
     .filter((frame) => (frame as { method?: string }).method === method).length;
 }
 
+/** Answers what the model picker asks for when it opens: the catalog, the providers that hold
+ *  a key, and the config (for the favorites). `noConfig` refuses the config the way a gateway
+ *  refuses a client without the scope for it. */
+async function answerCatalog(
+  models: unknown[],
+  options: { configured?: string[]; favorites?: string[]; noConfig?: boolean } = {},
+) {
+  await respond("models.list", { models });
+  await respond("auth.listProviderStatus", { providers: options.configured ?? ["zai"] });
+  if (options.noConfig) {
+    await respondFailed("config.get", "forbidden");
+    return;
+  }
+  const favorites = Object.fromEntries((options.favorites ?? []).map((ref) => [ref, {}]));
+  await respond("config.get", {
+    exists: true,
+    valid: true,
+    hash: "h1",
+    resolved: { agents: { defaults: { models: favorites } } },
+  });
+}
+
 const inputValue = () => (screen.getByTestId("composer-input") as HTMLTextAreaElement).value;
 
 beforeEach(async () => {
@@ -338,19 +360,29 @@ describe("Composer", () => {
     fireEvent.click(screen.getByTestId("composer-model-chip"));
     await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
     expect(lastFrame("models.list")!.params).toEqual({ fullCatalog: false });
-    await respond("models.list", {
-      models: [
+    // Beside the catalog the picker asks what tells it how far to cut the list: the providers
+    // that hold a key, and the favorites (read off the config).
+    expect(lastFrame("auth.listProviderStatus")!.params).toEqual({});
+    expect(lastFrame("config.get")!.params).toEqual({});
+    await answerCatalog(
+      [
         { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
         { provider: "zai", id: "glm-5.1", name: "GLM 5.1", reasoning: true },
         { provider: "deepseek", id: "deepseek-chat" },
       ],
-    });
+      { configured: ["zai", "deepseek"] },
+    );
     const current = screen.getByTestId("model-option-zai/glm-5.3-flash");
     expect(current.textContent).toContain("GLM 5.3 Flash");
     expect(current.getAttribute("aria-selected")).toBe("true");
+    // A `//` line set among the JSX children is text, not a comment: one showed in the panel
+    // (320px, 2026-12-25) and no test saw it.
+    expect(screen.getByTestId("model-picker").textContent).not.toContain("//");
     // The session is on the bot's model: there is nothing to go back from yet.
     expect(screen.queryByTestId("model-option-default")).toBeNull();
-
+    // The list is one provider at a time: deepseek is behind its own chip.
+    expect(screen.queryByTestId("model-option-deepseek/deepseek-chat")).toBeNull();
+    fireEvent.click(screen.getByTestId("model-provider-deepseek"));
     fireEvent.click(screen.getByTestId("model-option-deepseek/deepseek-chat"));
     await waitFor(() => expect(lastFrame("sessions.patch")).toBeDefined());
     expect(lastFrame("sessions.patch")!.params).toEqual({
@@ -367,6 +399,13 @@ describe("Composer", () => {
     // Opened again, the session has a model of its own: 恢复默认 clears it with an explicit null.
     const before = countFrames("sessions.patch");
     fireEvent.click(screen.getByTestId("composer-model-chip"));
+    // It opens on the provider the session runs on now, with the session's model selected.
+    expect(screen.getByTestId("model-provider-deepseek").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByTestId("model-option-deepseek/deepseek-chat").getAttribute("aria-selected"),
+    ).toBe("true");
     fireEvent.click(screen.getByTestId("model-option-default"));
     await waitFor(() => expect(countFrames("sessions.patch")).toBe(before + 1));
     expect(lastFrame("sessions.patch")!.params).toEqual({
@@ -380,7 +419,7 @@ describe("Composer", () => {
     expect(countFrames("models.list")).toBe(1);
   });
 
-  it("a catalog without an allowlist (the gateway's whole one) is cut to the providers in use", async () => {
+  it("with no favorite saved the picker lists the keyed providers' models, and says where to star", async () => {
     const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
     fireEvent.click(screen.getByTestId("composer-model-chip"));
     await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
@@ -389,16 +428,114 @@ describe("Composer", () => {
       provider: `vendor-${index}`,
       id: `model-${index}`,
     }));
-    await respond("models.list", {
-      models: [...many, { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
-    });
-    await waitFor(() => expect(lastFrame("auth.listProviderStatus")).toBeDefined());
-    await respond("auth.listProviderStatus", { providers: ["zai", "deepseek"] });
-    // Only the two providers in use and keyed are listed — not 70 vendors nobody can run — and
-    // the list says why it is short.
+    await answerCatalog(
+      [
+        ...many,
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+        { provider: "zai", id: "glm-5.1", name: "GLM 5.1" },
+        { provider: "deepseek", id: "deepseek-chat" },
+      ],
+      { configured: ["zai", "deepseek"] },
+    );
+    // Only the two providers that hold a key are listed — not 70 vendors nobody can run — and
+    // the list says why, with the way to the favorites.
     await waitFor(() => expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined());
     expect(screen.queryByTestId("model-option-vendor-1/model-1")).toBeNull();
-    expect(screen.getByTestId("model-picker").textContent).toContain("没有设置模型白名单");
+    expect(screen.queryByTestId("model-provider-vendor-1")).toBeNull();
+    expect(screen.getByTestId("model-picker").textContent).toContain("还没有收藏模型");
+    // zai is the provider in use: its models are the ones listed; deepseek is a chip away.
+    expect(screen.queryByTestId("model-option-deepseek/deepseek-chat")).toBeNull();
+    expect(screen.getByTestId("model-provider-zai").getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByTestId("model-provider-deepseek"));
+    expect(screen.getByTestId("model-option-deepseek/deepseek-chat")).toBeDefined();
+    expect(screen.queryByTestId("model-option-zai/glm-5.3-flash")).toBeNull();
+    view.unmount();
+  });
+
+  it("with favorites saved the picker lists what the gateway allowed, and cuts nothing itself", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    // A favorite of a provider that lost its key still comes back from the gateway. The
+    // gateway is the one that decides what a session may switch to; the page does not cut.
+    await answerCatalog(
+      [
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+        { provider: "openai", id: "gpt-x", name: "GPT X" },
+        { provider: "vendor-9", id: "model-9" },
+      ],
+      {
+        favorites: ["zai/glm-5.3-flash", "openai/gpt-x", "vendor-9/model-9"],
+        configured: ["zai"],
+      },
+    );
+    await waitFor(() => expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined());
+    expect(screen.getByTestId("model-provider-openai")).toBeDefined();
+    expect(screen.getByTestId("model-provider-vendor-9")).toBeDefined();
+    expect(screen.getByTestId("model-picker").textContent).toContain("已收藏 3 个");
+    expect(screen.queryByTestId("model-picker-go-star")).toBeNull();
+    view.unmount();
+  });
+
+  it("a provider in use is listed and opened on, whether it holds a key or not", async () => {
+    const view = await boot(false, {
+      model: "vendor-4/model-4",
+      defaultModel: "zai/glm-5.3-flash",
+    });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog(
+      [
+        { provider: "vendor-4", id: "model-4" },
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+      ],
+      { configured: ["zai"] },
+    );
+    await waitFor(() => expect(screen.getByTestId("model-option-vendor-4/model-4")).toBeDefined());
+    // zai holds the key and is the bot's default; the session runs on vendor-4, which comes
+    // first and is the provider the picker opens on.
+    expect(screen.queryByTestId("model-option-zai/glm-5.3-flash")).toBeNull();
+    expect(screen.getByTestId("model-provider-vendor-4").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByTestId("model-provider-tabs").firstElementChild?.getAttribute("data-testid"),
+    ).toBe("model-provider-vendor-4");
+    view.unmount();
+  });
+
+  it("a config the page may not read is no reason to show nothing: the list follows its size", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog(
+      [
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+        { provider: "vendor-1", id: "model-1" },
+      ],
+      { configured: ["zai"], noConfig: true },
+    );
+    // Short list, and whether favorites exist is unknown: everything is listed rather than
+    // nothing, the way the picker worked before the favorites.
+    await waitFor(() => expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined());
+    expect(screen.getByTestId("model-provider-vendor-1")).toBeDefined();
+    expect(screen.getByTestId("model-picker").textContent).not.toContain("还没有收藏模型");
+    view.unmount();
+  });
+
+  it("with a single provider there is no chip row, and the way to the favorites opens 系统 › 模型", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      configured: ["zai"],
+    });
+    await waitFor(() => expect(screen.getByTestId("model-picker-go-star")).toBeDefined());
+    expect(screen.queryByTestId("model-provider-tabs")).toBeNull();
+    expect(screen.getByTestId("model-picker").textContent).toContain("去「系统 › 模型」收藏");
+    fireEvent.click(screen.getByTestId("model-picker-go-star"));
+    expect(window.location.pathname + window.location.search).toBe("/system?section=models");
+    window.history.replaceState(null, "", "/");
     view.unmount();
   });
 
@@ -496,10 +633,8 @@ describe("Composer", () => {
     fireEvent.click(screen.getByTestId("composer-model-chip"));
     fireEvent.click(screen.getByTestId("composer-model-chip"));
     await waitFor(() => expect(countFrames("models.list")).toBe(2));
-    await respond("models.list", {
-      models: [{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
-    });
-    expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeTruthy();
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }]);
+    await waitFor(() => expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeTruthy());
     expect(screen.getByTestId("model-picker").textContent).not.toContain("模型列表加载失败");
   });
 

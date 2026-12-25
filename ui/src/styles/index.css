@@ -3398,10 +3398,69 @@ kbd {
   justify-self: end;
 }
 
-/* The model list can be long: the picker scrolls inside a taller popover than the slash panel,
-   and the session's current model is marked. */
+/* The model list can be long: the picker is a taller popover than the slash panel, and the
+   session's current model is marked. The panel itself does not scroll — the models do, between
+   the provider chips and the note, which stay put: the note carries the way to the favorites, and
+   at the bottom of a scrolling panel it was cut off (320px, 2026-12-25). */
 .composer__panel--models {
   max-height: min(50vh, 360px);
+  overflow: hidden;
+}
+.composer__model-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* One provider at a time (2026-12-25): a row of provider chips over the models. The row
+   scrolls sideways and never wraps — wrapped, it would take the models' height away — so every
+   chip keeps its size and its words. */
+.composer__providers {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.composer__provider {
+  flex: none;
+}
+.composer__provider-count {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* What the list is, in a line: the favorites it shows, or — with none saved — every model of
+   the keyed providers, and the way to the page where they are starred. */
+.composer__picker-note {
+  flex: none;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  text-align: left;
+}
+.composer__picker-note--link {
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.composer__picker-note--link:hover {
+  color: var(--ink-strong);
+}
+.composer__picker-note--link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.composer__picker-note-link {
+  margin-left: 4px;
+  color: var(--accent-text);
+  white-space: nowrap;
 }
 
 .composer__command.is-selected {
@@ -6221,18 +6280,158 @@ button.activity-card:hover {
   border-bottom: 1px solid var(--line);
   align-items: baseline;
 }
+/* A row's texts are labels: each stays on one line and is cut with an ellipsis when the row is
+   short of room — never broken inside its word. The name gives way first (ten times the shrink
+   per pixel of its length); the id is cut only once the name is down to its minimum. The factors
+   are whole numbers on purpose: with a fractional one (0.05, measured 2026-12-25) Chromium
+   let a long id keep 550 of 648px and push the star out of the card. Before this the id was
+   `flex: 1` — a zero base clamped to its min-content — and a tight row broke it ("glm-5-" /
+   "air" at 520px). */
 .models-section__name {
   font-size: var(--text-label);
+  flex: 0 10 auto;
   min-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .models-section__id {
   font-size: var(--text-caption);
   color: var(--ink-faint);
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .models-section__meta {
   font-size: var(--text-caption);
   color: var(--ink-faint);
+}
+
+/* The favorites (2026-12-25): the catalog's search beside the full-catalog toggle, and a star
+   on every row — the same button, with a cross, that takes a favorite out of its card. The
+   star never shrinks: a row gives way by its text, never by the control. */
+.models-section__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.models-section__tools .models-mgr__search {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.models-section__meta {
+  flex: none;
+  white-space: nowrap;
+}
+.models-section__star {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  /* The target is larger than the line it sits in; the top and bottom margins give the line
+     its height back. Nothing negative sideways: the button stays inside its row. */
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+.models-section__star:hover:not(:disabled) {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+.models-section__star.is-on {
+  color: var(--accent-text);
+}
+.models-section__star:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.models-section__star:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* On a phone (the layout's own phone range, under 600px) the row is two lines, the star keeping
+   the top right: the name gives its line to it, the id and the meta take the second. */
+@media (max-width: 599px) {
+  .models-section__row {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0;
+  }
+  .models-section__name {
+    flex: 1 1 calc(100% - 42px);
+    min-width: 0;
+  }
+  .models-section__id,
+  .models-section__meta {
+    order: 2;
+  }
+  /* The second line ends under the star's icon, not under the button's edge. */
+  .models-section__meta {
+    margin-right: 8px;
+  }
+  .models-section__star {
+    order: 1;
+    /* Its line is as tall as the button: no margin to reach into the second line with. */
+    margin: 0;
+  }
+}
+
+/* The unsaved favorites: what was starred and not saved yet, held at the foot of the page
+   until it is saved as one patch or dropped. Sticky to the viewport's foot — above the phone's
+   tab bar, which is not part of the page's flow. */
+.models-pending {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+}
+@media (max-width: 599px) {
+  .models-pending {
+    bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+}
+/* One unit: without it a phone's second line took the save button alone, at the left, under a
+   discard button that had stayed at the right of the words (320px, 2026-12-25). */
+.models-pending__actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+.models-pending__text {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+.models-pending__hint {
+  font-size: var(--text-caption);
+  color: var(--ink-faint);
+  white-space: normal;
 }
 
 /* ── 模型配置 (系统 › 模型): the provider manager — a searchable list beside a detail

@@ -254,3 +254,163 @@ describe("ModelConfigPanel", () => {
     expect(screen.queryByTestId("models-provider-my-relay")).toBeNull();
   });
 });
+
+// The favorites (operator 2026-12-25): the model allowlist (`agents.defaults.models`) edited
+// from the catalog. A star is an unsaved change; one save is one minimal merge patch — the
+// gateway lets `config.patch` through three times a minute.
+describe("ModelConfigPanel favorites", () => {
+  const withFavorites = (models: Record<string, unknown>) => {
+    const base = baseConfig();
+    diskConfig = {
+      ...base,
+      agents: { ...base.agents, defaults: { ...base.agents.defaults, models } },
+    };
+  };
+  const favoritesOnDisk = () =>
+    (diskConfig as { agents: { defaults: { models?: Record<string, unknown> } } }).agents.defaults
+      .models;
+
+  it("with no favorite saved the card says so, and every model of the keyed providers carries a star", async () => {
+    await renderPanel();
+    expect(screen.getByTestId("models-favorites-empty").textContent).toBe(
+      "No favorites yet. Star models in the catalog below.",
+    );
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    // The catalog shows the keyed providers only until the full one is asked for.
+    expect(screen.queryByTestId("models-favorite-openai/gpt-x")).toBeNull();
+    expect(screen.queryByTestId("models-pending")).toBeNull();
+  });
+
+  it("stars are held as unsaved changes, and one save writes one patch", async () => {
+    await renderPanel();
+    fireEvent.click(screen.getByTestId("models-favorite-zai/glm-5.1"));
+    expect(screen.getByTestId("models-pending").textContent).toContain("Unsaved changes: 1");
+    fireEvent.click(screen.getByTestId("models-favorite-zai/glm-5.3-flash"));
+    expect(screen.getByTestId("models-pending").textContent).toContain("Unsaved changes: 2");
+    // What the picker will list once saved is shown at once.
+    expect(screen.getByTestId("models-favorites-card").textContent).toContain("GLM 5.1");
+    expect(screen.queryByTestId("models-favorites-empty")).toBeNull();
+    expect(rig.frames("config.patch")).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId("models-pending-save"));
+    // The bar stands until the reload has landed: the stars never blink between the save and
+    // the saved list coming back.
+    await waitAnswered(() => {
+      expect(screen.queryByTestId("models-pending")).toBeNull();
+    });
+    const patches = rig.frames("config.patch");
+    expect(patches).toHaveLength(1);
+    // Only the two changed keys, each with the empty entry: the rest of the config is not in it.
+    expect(JSON.parse(String(patches[0]?.params?.raw))).toEqual({
+      agents: { defaults: { models: { "zai/glm-5.1": {}, "zai/glm-5.3-flash": {} } } },
+    });
+    expect(patches[0]?.params?.baseHash).toBe("h1");
+    expect(screen.getByTestId("models-notice").textContent).toBe("Favorites saved");
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(favoritesOnDisk()).toEqual({ "zai/glm-5.1": {}, "zai/glm-5.3-flash": {} });
+  });
+
+  it("a saved favorite goes by an explicit null, a discarded change sends nothing", async () => {
+    withFavorites({ "zai/glm-5.3-flash": { alias: "GLM" }, "old-model": {} });
+    await renderPanel();
+    expect(
+      screen.getByTestId("models-favorite-zai/glm-5.3-flash").getAttribute("aria-pressed"),
+    ).toBe("true");
+    // An entry the catalog does not know (a bare id) is listed as it is written, and can go.
+    const orphan = screen.getByTestId("models-favorite-row-old-model");
+    expect(orphan.textContent).toContain("old-model");
+    expect(orphan.textContent).toContain("not in the catalog");
+
+    fireEvent.click(screen.getByTestId("models-favorite-remove-old-model"));
+    expect(screen.getByTestId("models-pending").textContent).toContain("Unsaved changes: 1");
+    fireEvent.click(screen.getByTestId("models-pending-discard"));
+    expect(screen.queryByTestId("models-pending")).toBeNull();
+    expect(screen.getByTestId("models-favorite-row-old-model")).toBeDefined();
+    expect(rig.frames("config.patch")).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId("models-favorite-zai/glm-5.3-flash"));
+    fireEvent.click(screen.getByTestId("models-pending-save"));
+    await waitAnswered(() => {
+      expect(favoritesOnDisk()).toEqual({ "old-model": {} });
+    });
+    const patches = rig.frames("config.patch");
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse(String(patches[0]?.params?.raw))).toEqual({
+      agents: { defaults: { models: { "zai/glm-5.3-flash": null } } },
+    });
+    // The entry the patch does not name is what a merge patch leaves alone.
+    await waitAnswered(() => {
+      expect(screen.queryByTestId("models-pending")).toBeNull();
+    });
+    expect(
+      screen.getByTestId("models-favorite-zai/glm-5.3-flash").getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("the last favorite can go too: saved, the list is empty again and every model is back", async () => {
+    withFavorites({ "zai/glm-5.1": {} });
+    await renderPanel();
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByTestId("models-favorite-remove-zai/glm-5.1"));
+    // The card shows what is saved plus the unsaved changes: with the last one taken out, the
+    // empty state stands before the save as after it.
+    expect(screen.getByTestId("models-favorites-empty")).toBeDefined();
+    fireEvent.click(screen.getByTestId("models-pending-save"));
+    await waitAnswered(() => {
+      expect(favoritesOnDisk()).toEqual({});
+    });
+    const patches = rig.frames("config.patch");
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse(String(patches[0]?.params?.raw))).toEqual({
+      agents: { defaults: { models: { "zai/glm-5.1": null } } },
+    });
+    await waitAnswered(() => {
+      expect(screen.queryByTestId("models-pending")).toBeNull();
+    });
+    expect(screen.getByTestId("models-favorites-empty").textContent).toBe(
+      "No favorites yet. Star models in the catalog below.",
+    );
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+
+  it("the catalog search keeps the rows that match", async () => {
+    await renderPanel();
+    fireEvent.change(screen.getByTestId("models-catalog-search"), {
+      target: { value: "glm-5.1" },
+    });
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1")).toBeDefined();
+    expect(screen.queryByTestId("models-favorite-zai/glm-5.3-flash")).toBeNull();
+  });
+
+  it("with favorites saved the catalog still lists every model of the keyed providers", async () => {
+    // `models.list` without the full catalog is the allowlist: asked that way the card would
+    // shrink to the favorites, and nothing could be starred again.
+    withFavorites({ "zai/glm-5.3": {} });
+    const zai = [
+      { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash", contextWindow: 1_000_000 },
+      { provider: "zai", id: "glm-5.3", name: "GLM 5.3" },
+      { provider: "zai", id: "glm-5.1", name: "GLM 5.1", reasoning: true },
+    ];
+    rig = await SystemRig.start({
+      ...responders(),
+      "models.list": (params: Record<string, unknown> | undefined) => ({
+        models: params?.fullCatalog === true ? zai : zai.filter((model) => model.id === "glm-5.3"),
+      }),
+    });
+    render(<ModelConfigPanel />);
+    await rig.settle();
+    expect(screen.getByTestId("models-favorite-zai/glm-5.3").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByTestId("models-favorite-zai/glm-5.3-flash")).toBeDefined();
+    expect(screen.getByTestId("models-favorite-zai/glm-5.1")).toBeDefined();
+  });
+});
