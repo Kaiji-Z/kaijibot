@@ -27,6 +27,8 @@ import androidx.core.content.ContextCompat
 import com.kaiji.launcher.core.GatewayLinks
 import com.kaiji.launcher.core.GatewayProfile
 import com.kaiji.launcher.core.IdentityCodec
+import com.kaiji.launcher.core.PageBack
+import com.kaiji.launcher.core.PageBackAction
 import com.kaiji.launcher.service.NotificationService
 import org.json.JSONObject
 
@@ -135,18 +137,18 @@ class GatewayActivity : AppCompatActivity() {
             LauncherLog.event("OPEN_DEEPLINK", *it)
         }
         configureWebView()
+        // System back follows the page on screen, never the WebView's history (PageBack). The
+        // history used to decide: every tab tapped and every conversation switched added an
+        // entry, so back went back one entry per press for as many presses as taps, and the
+        // screen beneath was out of reach (2026-12-25).
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    // Back is the page's own back; past its first page it leaves to the previous
-                    // screen. The seed page a remote gateway opens through is never a page the user
-                    // saw, so it does not count as one (pageCanGoBack).
-                    if (pageCanGoBack()) {
-                        webView.goBack()
-                    } else {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
+                    when (PageBack.resolve(profile.pageUrl, webView.url, earlierPageUrl())) {
+                        PageBackAction.UP_ONE_PAGE -> webView.goBack()
+                        PageBackAction.OPEN_APP_ROOT -> load()
+                        PageBackAction.LEAVE_PAGE -> leavePage()
                     }
                 }
             },
@@ -190,18 +192,28 @@ class GatewayActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    /**
-     * Whether the page has an earlier entry of its own to go back to. The seed page a remote
-     * gateway is opened through sits in the WebView's history right before the real page; back
-     * from the real page's first entry leaves instead of landing on that blank page.
-     */
-    private fun pageCanGoBack(): Boolean {
+    /** The entry before the page on screen: where 「up one page」 would go. [PageBack] decides
+     *  whether it is worth going to — a page of this app the user saw, not the blank page or the
+     *  seed page. */
+    private fun earlierPageUrl(): String? {
         if (!webView.canGoBack()) {
-            return false
+            return null
         }
         val history = webView.copyBackForwardList()
-        val previous = history.getItemAtIndex(history.currentIndex - 1)?.url ?: return true
-        return !GatewayLinks.isSeedDocument(profile.pageUrl, previous)
+        return history.getItemAtIndex(history.currentIndex - 1)?.url
+    }
+
+    /**
+     * Off the page, to the screen beneath. There is none when this activity is the root of its
+     * task: a notification's deep link starts it that way whenever the app had no task (the user
+     * had left it), and back then went straight to the phone's home screen — the launcher's own
+     * first screen was reachable from everywhere but here (2026-12-25). It is opened in place.
+     */
+    private fun leavePage() {
+        if (isTaskRoot) {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
+        finish()
     }
 
     /** Android 13+ asks for notification permission the first time a gateway page opens. */

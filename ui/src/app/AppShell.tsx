@@ -25,7 +25,7 @@ import {
   tabOf,
   type TabId,
 } from "./panes.tsx";
-import { appRouter, useRoute, type Route } from "./router.ts";
+import { appRouter, opensAsPage, useRoute, type Route } from "./router.ts";
 import { ShellContext } from "./shell-context.tsx";
 import { useGatewayConnection } from "./useGatewayConnection.ts";
 import { useLayout } from "./useLayout.ts";
@@ -164,11 +164,6 @@ function PaneResizeHandle({ side }: { side: PaneSide }) {
 
 /** Everything the pages render lands inside this shell. */
 export type AppShellProps = { children?: React.ReactNode };
-
-/** The routes that open as a page of their own on the phone and the narrow layout. */
-function opensAsPage(route: string, params: Record<string, string>): boolean {
-  return route === "bot" || (route === "room" && params.id !== undefined);
-}
 
 export function AppShell({ children }: AppShellProps) {
   const layout = useLayout();

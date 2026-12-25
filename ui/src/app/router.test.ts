@@ -6,6 +6,7 @@ import {
   baseDir,
   buildRouteUrl,
   createRouter,
+  historyModeFor,
   isRoute,
   resolveLocation,
   useRoute,
@@ -198,5 +199,153 @@ describe("createRouter", () => {
       window.history.back();
     });
     await vi.waitFor(() => expect(rendered.result.current.route).toBe(""));
+  });
+});
+
+// The Launcher's WebView: every tab the user tapped used to add a history entry, and the native
+// back button went back one entry per press while the WebView could — the page had no way out
+// (2026-12-25). Inside an Android app the app's front does not stack: a tab change replaces
+// the address, a page that opens over the front is pushed, and going back up pops it.
+describe("the shell's history (an Android app's WebView)", () => {
+  const WEBVIEW_UA =
+    "Mozilla/5.0 (Linux; Android 14; K Build/UQ1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36";
+  const BROWSER_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+  const address = () => window.location.pathname + window.location.search;
+
+  beforeEach(() => {
+    // Pushing at the current entry drops what lies ahead of it (the earlier tests' back
+    // traversals leave one), so `history.length` is a floor every push can be measured against.
+    window.history.pushState(null, "", "/");
+  });
+
+  it("is chosen by the WebView's own user-agent token, and by nothing else", () => {
+    expect(historyModeFor(WEBVIEW_UA)).toBe("shell");
+    expect(historyModeFor(BROWSER_UA)).toBe("stack");
+    expect(historyModeFor("")).toBe("stack");
+  });
+
+  it("a tab change replaces the address instead of stacking a history entry", () => {
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    const seen: string[] = [];
+    router.subscribe(() => seen.push(router.location.route));
+    router.navigate("inbox");
+    router.navigate("system", { section: "devices" });
+    router.navigate("settings");
+    expect(address()).toBe("/settings");
+    expect(seen).toEqual(["inbox", "system", "settings"]);
+    expect(window.history.length).toBe(before);
+  });
+
+  it("a page that opens over the front is pushed, and going back up pops it", async () => {
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("bot", { id: "main", session: "agent:main:main" });
+    expect(address()).toBe("/bot?id=main&session=agent%3Amain%3Amain");
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state).toMatchObject({ kaijiPage: true });
+    // The page's own back button: the pop comes back as a popstate, in a later task. A pop
+    // never shortens the history; what it leaves is the page's entry ahead of the front.
+    router.navigate("");
+    await vi.waitFor(() => expect(address()).toBe("/"));
+    expect(window.history.state).toBeNull();
+    // The next page opened takes that entry's place: not one entry per conversation opened.
+    router.navigate("bot", { id: "writer" });
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it("a room is a page over the room list; back to the list pops it", async () => {
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("room");
+    expect(window.history.length).toBe(before);
+    router.navigate("room", { id: "r1" });
+    expect(address()).toBe("/room?id=r1");
+    expect(window.history.length).toBe(before + 1);
+    router.navigate("room");
+    await vi.waitFor(() => expect(address()).toBe("/room"));
+    expect(window.history.state).toBeNull();
+    router.navigate("room", { id: "r2" });
+    expect(address()).toBe("/room?id=r2");
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it("another conversation opened inside a page takes the page's place", () => {
+    // The history is one entry per level: switching conversations inside the page must not
+    // leave one entry each, or system back would retrace every conversation the user visited.
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("bot", { id: "main", session: "a1" });
+    router.navigate("bot", { id: "main", session: "a2" });
+    router.navigate("bot", { id: "writer", session: "b1" });
+    router.navigate("room", { id: "r1" });
+    expect(address()).toBe("/room?id=r1");
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state).toMatchObject({ kaijiPage: true, kaijiFrom: "/" });
+  });
+
+  it("a conversation landed on directly never grows a stack under itself", () => {
+    // A notification's deep link is the history's only entry: every conversation switched to
+    // from there has to stay on it, or going up would land on the conversation before.
+    window.history.replaceState(null, "", "/bot?id=main&session=deep-linked");
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("bot", { id: "main", session: "next" });
+    expect(address()).toBe("/bot?id=main&session=next");
+    expect(window.history.length).toBe(before);
+    expect(window.history.state).toBeNull();
+  });
+
+  it("the home arrow of a conversation opened from the inbox takes the page's place", () => {
+    // The entry beneath is the inbox, not the home page: there is nothing to pop to, and the
+    // page's entry must stop counting as a page once it shows the front.
+    const router = createRouter(window, { history: "shell" });
+    router.navigate("inbox");
+    const before = window.history.length;
+    router.navigate("bot", { id: "main" });
+    expect(window.history.state).toMatchObject({ kaijiPage: true, kaijiFrom: "/inbox" });
+    router.navigate("");
+    expect(router.location.route).toBe("");
+    expect(address()).toBe("/");
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state).toBeNull();
+  });
+
+  it("a page's entry keeps its own state beneath the marker", () => {
+    window.history.replaceState({ scroll: 40 }, "", "/");
+    const router = createRouter(window, { history: "shell" });
+    router.navigate("bot", { id: "main" });
+    expect(window.history.state).toMatchObject({ kaijiPage: true, scroll: 40 });
+    router.navigate("inbox");
+    expect(window.history.state).toEqual({ scroll: 40 });
+  });
+
+  it("a page landed on directly (a notification's deep link) has nothing to pop: going up replaces", () => {
+    window.history.replaceState(null, "", "/bot?id=main&session=agent%3Amain%3Amain");
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("");
+    expect(router.location.route).toBe("");
+    expect(address()).toBe("/");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("an explicit replace is kept", () => {
+    const router = createRouter(window, { history: "shell" });
+    const before = window.history.length;
+    router.navigate("bot", { id: "main" }, { replace: true });
+    router.navigate("bot", { id: "writer" }, { replace: true });
+    expect(address()).toBe("/bot?id=writer");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("in a browser the tabs still stack, and back retraces them", () => {
+    const router = createRouter(window);
+    const before = window.history.length;
+    router.navigate("inbox");
+    router.navigate("system");
+    expect(window.history.length).toBe(before + 2);
+    expect(window.history.state).toBeNull();
   });
 });

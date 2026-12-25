@@ -86,6 +86,70 @@ export function carriedHash(hash: string): string {
   return text ? `#${text}` : "";
 }
 
+/**
+ * The routes that open as a page of their own over the app's front (the phone and the narrow
+ * layout): a bot's conversation, and one room. Everything else — the home page, inbox, activity,
+ * system, settings, the room list — is a tab: the front itself.
+ */
+export function opensAsPage(route: Route, params: Record<string, string>): boolean {
+  return route === "bot" || (route === "room" && params.id !== undefined);
+}
+
+/**
+ * How the app writes the browser's history.
+ *
+ * - `stack`: every navigation is an entry and the back button retraces them — what a browser's
+ *   own back button is for.
+ * - `shell`: the app is the whole screen of a host (an Android app's WebView) whose back button
+ *   means 「up」, not 「retrace」. There the history is the app's shape, one entry per level: a
+ *   tab change replaces the address, a conversation opens over the front as one entry, and
+ *   going back to where the page opened from pops it. Written the `stack` way, every tab tapped
+ *   and every conversation switched was another entry, so the host had no way to tell a page
+ *   opened over another one from the third tab the user had tapped: system back retraced them
+ *   all and left the user inside the page (2026-12-25). The host's rule is the page on screen
+ *   (`android/.../core/PageBack.kt`); this keeps what lies beneath it honest.
+ */
+export type HistoryMode = "stack" | "shell";
+
+/** Android's WebView names itself with the `wv` token: `…; wv) AppleWebKit/537.36 …`. */
+export function historyModeFor(userAgent: string): HistoryMode {
+  return /\bwv\b/.test(userAgent) ? "shell" : "stack";
+}
+
+/** What the shell mode writes on an entry that opened over another one: where it opened from. */
+type PageMarker = { kaijiPage: true; kaijiFrom: string };
+
+function pageMarkerOf(state: unknown): PageMarker | null {
+  if (typeof state !== "object" || state === null) {
+    return null;
+  }
+  const record: Record<string, unknown> = { ...(state as Record<string, unknown>) };
+  if (record.kaijiPage !== true) {
+    return null;
+  }
+  return {
+    kaijiPage: true,
+    kaijiFrom: typeof record.kaijiFrom === "string" ? record.kaijiFrom : "",
+  };
+}
+
+/** The entry's own state, without the marker: what a page's entry keeps when it stops being one. */
+function withoutMarker(state: unknown): unknown {
+  if (typeof state !== "object" || state === null) {
+    return state;
+  }
+  const rest: Record<string, unknown> = { ...state };
+  delete rest.kaijiPage;
+  delete rest.kaijiFrom;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+/** An address without its fragment: the part that says which page it is. */
+function pagePart(url: string): string {
+  const hash = url.indexOf("#");
+  return hash < 0 ? url : url.slice(0, hash);
+}
+
 type RouterHost = Pick<Window, "location" | "history" | "addEventListener" | "removeEventListener">;
 
 export type Router = {
@@ -98,7 +162,8 @@ export type Router = {
   ) => void;
 };
 
-export function createRouter(host: RouterHost): Router {
+export function createRouter(host: RouterHost, options: { history?: HistoryMode } = {}): Router {
+  const historyMode = options.history ?? "stack";
   const listeners = new Set<() => void>();
   let cached: { key: string; location: Location } | null = null;
   const location = (): Location => {
@@ -138,18 +203,50 @@ export function createRouter(host: RouterHost): Router {
     navigate(route, params = {}, options = {}) {
       // The directory of the app as this page resolved it (not re-read from a seed address).
       const url = buildRouteUrl(location().dir, route, params) + carriedHash(host.location.hash);
-      const state = host.history.state;
+      const state: unknown = host.history.state;
       if (options.replace) {
+        // The entry stays what it was (a page's entry included); only the address changes.
         host.history.replaceState(state, "", url);
-      } else {
-        host.history.pushState(state, "", url);
+        notify();
+        return;
       }
+      if (historyMode === "shell") {
+        const marker = pageMarkerOf(state);
+        if (opensAsPage(route, params)) {
+          // A page opens over the front as one entry. Over another page — another conversation,
+          // another room — it takes that page's place: the front is still what lies beneath.
+          const overAPage = marker !== null || opensAsPage(location().route, location().params);
+          if (overAPage) {
+            host.history.replaceState(state, "", url);
+          } else {
+            const openedFrom = host.location.pathname + host.location.search;
+            const marked = state !== null && typeof state === "object" ? { ...state } : {};
+            host.history.pushState({ ...marked, kaijiPage: true, kaijiFrom: openedFrom }, "", url);
+          }
+          notify();
+          return;
+        }
+        // A tab is the front. Off a page, back to the very front it opened from, the page's
+        // entry is popped (the pop arrives as a popstate, which notifies). Any other way off a
+        // page — the home arrow of a conversation that opened from the inbox — takes the page's
+        // place: the history says the page's entry is the front now.
+        if (marker !== null && marker.kaijiFrom === pagePart(url)) {
+          host.history.back();
+          return;
+        }
+        host.history.replaceState(marker !== null ? withoutMarker(state) : state, "", url);
+        notify();
+        return;
+      }
+      host.history.pushState(state, "", url);
       notify();
     },
   };
 }
 
-export const appRouter = createRouter(window);
+export const appRouter = createRouter(window, {
+  history: historyModeFor(window.navigator.userAgent),
+});
 
 export function navigate(
   route: Route,
