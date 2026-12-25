@@ -1,6 +1,12 @@
 import type { IncomingMessage } from "node:http";
+import { createServer, type Server, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocketServer, type WebSocket as ServerSocket } from "ws";
+import type { RealtimeTranscriptionSession } from "./provider-types.js";
+import {
+  createRealtimeTranscriptionWebSocketSession,
+  type RealtimeTranscriptionWebSocketSessionParams,
+} from "./websocket-session.js";
 
 // Direct coverage for the shared realtime transcription websocket session: the
 // mistral provider test only covers config/URL normalization, so without this
@@ -12,45 +18,50 @@ const TEST_RECONNECT_DELAY_MS = 20;
 const TEST_MAX_RECONNECT_ATTEMPTS = 2;
 const TEST_CLOSE_TIMEOUT_MS = 60;
 
-type SessionHarness = ReturnType<typeof startSession>;
+type SessionHarness = {
+  audioFrames: Buffer[];
+  errors: Error[];
+  events: string[];
+  onCloseRan: number;
+  session: RealtimeTranscriptionSession;
+};
 
 function startSession(
-  overrides?: Partial<
-    Parameters<typeof createRealtimeTranscriptionWebSocketSession>[0]
-  > & { url?: () => string },
-) {
-  const harness = {
-    audioFrames: [] as Buffer[],
-    errors: [] as Error[],
-    events: [] as string[],
+  overrides?: Partial<RealtimeTranscriptionWebSocketSessionParams<string>>,
+): SessionHarness {
+  // The closures below only run after `connect()`, by which time `harness` is
+  // fully initialized, so they may reference it from inside its own literal.
+  const harness: SessionHarness = {
+    audioFrames: [],
+    errors: [],
+    events: [],
     onCloseRan: 0,
-    session: undefined as never,
+    session: createRealtimeTranscriptionWebSocketSession<string>({
+      providerId: "test-stt",
+      callbacks: {
+        onError: (error) => harness.errors.push(error),
+      },
+      url: () => `ws://127.0.0.1:${serverPort}/realtime`,
+      headers: { Authorization: "Bearer sk-test" },
+      reconnectDelayMs: TEST_RECONNECT_DELAY_MS,
+      maxReconnectAttempts: TEST_MAX_RECONNECT_ATTEMPTS,
+      maxQueuedBytes: 64,
+      sendAudio: (audio) => {
+        harness.audioFrames.push(audio);
+      },
+      onMessage: (event, transport) => {
+        harness.events.push(event);
+        if (event === "ready") {
+          transport.markReady();
+        }
+      },
+      onClose: (transport) => {
+        harness.onCloseRan += 1;
+        transport.sendJson({ type: "flush" });
+      },
+      ...overrides,
+    }),
   };
-  harness.session = createRealtimeTranscriptionWebSocketSession<string>({
-    providerId: "test-stt",
-    callbacks: {
-      onError: (error) => harness.errors.push(error),
-    },
-    url: () => `ws://127.0.0.1:${serverPort}/realtime`,
-    headers: { Authorization: "Bearer sk-test" },
-    reconnectDelayMs: TEST_RECONNECT_DELAY_MS,
-    maxReconnectAttempts: TEST_MAX_RECONNECT_ATTEMPTS,
-    maxQueuedBytes: 64,
-    sendAudio: (audio) => {
-      harness.audioFrames.push(audio);
-    },
-    onMessage: (event, transport) => {
-      harness.events.push(event);
-      if (event === "ready") {
-        transport.markReady();
-      }
-    },
-    onClose: (transport) => {
-      harness.onCloseRan += 1;
-      transport.sendJson({ type: "flush" });
-    },
-    ...overrides,
-  });
   return harness;
 }
 
@@ -81,10 +92,13 @@ let serverPort = 0;
 let lastUpgradeHeaders: IncomingMessage["headers"] | undefined;
 const pendingServerResolvers: Array<(socket: ServerSocket) => void> = [];
 let pendingServerSockets: ServerSocket[] = [];
-let createRealtimeTranscriptionWebSocketSession: typeof import("./websocket-session.js").createRealtimeTranscriptionWebSocketSession;
+// Accepts TCP but never answers the HTTP upgrade, so a client's `open` can
+// never fire: a hermetic stand-in for a hung provider endpoint.
+let holdingServer: Server;
+let holdingServerPort = 0;
+const holdingSockets: Socket[] = [];
 
 beforeAll(async () => {
-  ({ createRealtimeTranscriptionWebSocketSession } = await import("./websocket-session.js"));
   server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
   await new Promise<void>((resolve) => {
     server.on("listening", resolve);
@@ -98,6 +112,15 @@ beforeAll(async () => {
       pendingServerSockets.push(socket);
     }
   });
+
+  holdingServer = createServer((socket) => {
+    holdingSockets.push(socket);
+  });
+  holdingServer.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => {
+    holdingServer.on("listening", resolve);
+  });
+  holdingServerPort = (holdingServer.address() as { port: number }).port;
 });
 
 afterAll(() => {
@@ -105,6 +128,10 @@ afterAll(() => {
     socket.terminate();
   }
   server.close();
+  for (const socket of holdingSockets) {
+    socket.destroy();
+  }
+  holdingServer.close();
 });
 
 describe("createRealtimeTranscriptionWebSocketSession", () => {
@@ -126,11 +153,7 @@ describe("createRealtimeTranscriptionWebSocketSession", () => {
 
     // After readiness audio flows straight through.
     harness.session.sendAudio(Buffer.from("three"));
-    expect(harness.audioFrames.map((frame) => frame.toString())).toEqual([
-      "one",
-      "two",
-      "three",
-    ]);
+    expect(harness.audioFrames.map((frame) => frame.toString())).toEqual(["one", "two", "three"]);
     harness.session.close();
   });
 
@@ -221,14 +244,16 @@ describe("createRealtimeTranscriptionWebSocketSession", () => {
     expect(harness.session.isConnected()).toBe(false);
   });
 
-  it("rejects connect() with the timeout message against a non-routable address", async () => {
+  it("rejects connect() with the timeout message when the upgrade never completes", async () => {
     const harness = startSession({
-      url: () => "ws://10.255.255.1:81/realtime",
+      url: () => `ws://127.0.0.1:${holdingServerPort}/realtime`,
       connectTimeoutMs: 100,
     });
 
-    await expect(harness.session.connect()).rejects.toThrow(/connection timeout/i);
-  }, 10_000);
+    await expect(harness.session.connect()).rejects.toThrow(
+      "test-stt realtime transcription connection timeout",
+    );
+  });
 
   it("reports malformed provider events through onError without invoking onMessage", async () => {
     const harness = startSession();
