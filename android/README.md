@@ -4,6 +4,8 @@
 
 **下载**：[GitHub Release `launcher` tag](https://github.com/Kaiji-Z/kaijibot/releases/tag/launcher) — `kaijibot-launcher.apk`（内置 Termux 与 Tailscale，约 150 MB）
 
+**升级**：APK 用固定的发布密钥签名（CI 从仓库 secrets 取），新版直接覆盖安装，不用卸载旧版；`versionCode` 随主分支提交数递增，App 版本号（设置里的「版本」）就是构建时仓库的版本。例外只有一次：签名密钥启用（2026-12-26）之前装过的旧版是按构建机临时密钥签的，从那一版升上来要卸载一次，之后就一直平滑了。
+
 ## 使用
 
 ### 首屏
@@ -79,11 +81,13 @@
 ```bash
 bash scripts/launcher-bundles.sh fetch   # 下载缺失或过期的内置包并校验
 cd android
-gradle assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk（上限 170 MB）
+gradle assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk（上限 170 MB）
 ```
 
-GitHub Actions 在 `android/**` 或 `scripts/launcher-bundles.sh` 推送到 main 时自动构建：先 `launcher-bundles.sh fetch`，再 `gradle assembleDebug`，产物上传到 `launcher` release tag（`.github/workflows/android-build.yml`）。
+GitHub Actions 在 `android/**` 或 `scripts/launcher-bundles.sh` 推送到 main 时自动构建：先 `launcher-bundles.sh fetch`，再 `gradle assembleRelease`，产物上传到 `launcher` release tag（`.github/workflows/android-build.yml`）。
+
+**签名**：release 用固定密钥签名，密钥不入库——CI 从 secrets `KAIJIBOT_LAUNCHER_KEYSTORE_BASE64` / `KAIJIBOT_LAUNCHER_STORE_PASSWORD` 取，操作员在构建机留有唯一备份。本地构建没有这两个环境变量时，release 自动退回 debug 签名（构建不中断，但那台机器的 debug 密钥装不了别的机器构建的版本）。密钥丢了就只能卸载重装，所以备份要保住。
 
 ## 冒烟测试
 
