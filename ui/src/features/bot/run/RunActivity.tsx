@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { MarkdownView } from "../../../components/MarkdownView.tsx";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { formatStepSummary, summarizeRun } from "../../../domain/run-steps.ts";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
@@ -7,7 +8,6 @@ import type { ToolPart, WorkPart } from "../../../domain/types.ts";
 import { partsFromRun, stepsOfParts } from "../../../domain/work-block.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
-import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { useStoresOptional } from "../../../state/stores-context.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
@@ -319,11 +319,10 @@ export function RunActivity({
 
       {entry.final ? (
         <div className="activity-block__final">
-          <div
-            className="bubble bubble--assistant"
-            data-testid="activity-final"
-            dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(entry.final) }}
-          />
+          {/* The reply reads as any other reply on the page (MarkdownView typesets it). */}
+          <div className="bubble bubble--assistant" data-testid="activity-final">
+            <MarkdownView text={entry.final} />
+          </div>
           <div className="bubble__footer">
             <SpeakButton text={entry.final} />
           </div>

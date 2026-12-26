@@ -422,6 +422,12 @@ export const en: TranslationMap = {
     stale: "This is what was here last time — the newest did not come.",
     tryAgain: "Try again",
   },
+  markdown: {
+    longTail: "The rest of this reply ({chars} characters) is shown as written.",
+    formatRest: "Format the rest",
+    truncated:
+      "This reply is too long to show whole: {total} characters in all, the first {shown} are shown.",
+  },
   run: {
     stopped: "Stopped",
     waitingApproval: "Waiting for you",

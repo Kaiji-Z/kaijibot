@@ -3,11 +3,11 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
 import { appRouter } from "../../../app/router.ts";
+import { MarkdownView } from "../../../components/MarkdownView.tsx";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { stepCategory } from "../../../domain/run-steps.ts";
 import { stepLineText, stepTextForStep, toolTextOf } from "../../../domain/step-text.ts";
 import type { StepView, ThinkingPart, ToolPart, WorkPart } from "../../../domain/types.ts";
-import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 import { runAttentionAction } from "../../inbox/attention-actions.ts";
@@ -72,10 +72,7 @@ export function WorkParts({
                     still what the bot said, in markdown: it streamed as a bold bubble, and the
                     row used to show 「**this**」 and `[that](url)` raw (2026-12-25; found again
                     2026-12-26 with the marks glued to Chinese words, which never came off). */}
-                <div
-                  className="run-step__said bubble__markdown"
-                  dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(part.text) }}
-                />
+                <MarkdownView text={part.text} className="run-step__said bubble__markdown" />
               </div>
             );
           default:

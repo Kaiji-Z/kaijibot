@@ -2439,10 +2439,17 @@ kbd {
   color: var(--ink-muted);
 }
 
-/* While the reply streams, a caret closes the text. */
+/* While the reply streams, a caret closes the text. A reply typeset a block at a time holds its
+   blocks one element deep (components/MarkdownView.tsx); both depths name the same paragraph. */
 .bubble--streaming .bubble__markdown > :is(p, ul, ol, h1, h2, h3, h4, blockquote):last-child::after,
 .bubble--streaming .bubble__markdown > ul:last-child > li:last-child::after,
-.bubble--streaming .bubble__markdown > ol:last-child > li:last-child::after {
+.bubble--streaming .bubble__markdown > ol:last-child > li:last-child::after,
+.bubble--streaming
+  .bubble__markdown
+  > .md-block:last-child
+  > :is(p, ul, ol, h1, h2, h3, h4, blockquote):last-child::after,
+.bubble--streaming .bubble__markdown > .md-block:last-child > ul:last-child > li:last-child::after,
+.bubble--streaming .bubble__markdown > .md-block:last-child > ol:last-child > li:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;
@@ -3117,7 +3124,7 @@ kbd {
   .activity-block__spinner,
   .timeline__typing span,
   .timeline__jump,
-  .bubble--streaming .bubble__markdown::after {
+  .bubble--streaming .bubble__markdown ::after {
     animation: none;
   }
 

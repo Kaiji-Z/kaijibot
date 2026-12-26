@@ -397,6 +397,11 @@ export const zh_CN: TranslationMap = {
     stale: "这是上次的记录，没取到最新的。",
     tryAgain: "重试",
   },
+  markdown: {
+    longTail: "这条回复后面的 {chars} 字按原文显示，没有排版。",
+    formatRest: "排版后面的内容",
+    truncated: "这条回复太长，没法完整显示：共 {total} 字，这里只显示前 {shown} 字。",
+  },
   run: {
     stopped: "已停止",
     waitingApproval: "等你批准",

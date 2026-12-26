@@ -1,10 +1,10 @@
 import { ArrowDown, Clock } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MarkdownView } from "../../../components/MarkdownView.tsx";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { afterRemarks, type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
-import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import type { ChatMessageRow } from "../../../rpc/chat.ts";
 import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
@@ -426,10 +426,9 @@ export function Timeline({
               className="bubble bubble--assistant bubble--streaming"
               data-testid="streaming-bubble"
             >
-              <div
-                className="bubble__markdown"
-                dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(streamShown) }}
-              />
+              {/* Typeset a block at a time: the blocks that are done keep their nodes while the
+                  last one is written (components/MarkdownView.tsx). */}
+              <MarkdownView text={streamShown} live />
             </div>
           ) : null}
           {pending && !streamShown ? (
@@ -485,10 +484,7 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
       data-pending={entry.pending ? "true" : undefined}
       data-testid={entry.role === "user" ? "user-bubble" : "assistant-bubble"}
     >
-      <div
-        className="bubble__markdown"
-        dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(text) }}
-      />
+      <MarkdownView text={text} />
       {canSpeak || duration || meta ? (
         <>
           <div className="bubble__footer">
