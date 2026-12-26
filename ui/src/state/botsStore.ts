@@ -111,6 +111,21 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
     return state;
   }
   const message = payload.message;
+  if (payload.state === "delta") {
+    // A stream the page did not see start — it opened or was reloaded mid-run — names its run
+    // all the same: from its first words the run stands, so the reply's final has a block to
+    // land on and the stop reaches that run (found 2026-12-26: neither happened, and the final
+    // showed only through the streamed frame's copy in the rows). The clock is the first
+    // words', not the turn's. A run the page knows is left alone: this is not a per-delta write.
+    const runId = payload.runId;
+    if (!runId || state.runs[runId]) {
+      return state;
+    }
+    return {
+      ...state,
+      runs: ensureRun(state.runs, runId, sessionKey, message?.timestamp),
+    };
+  }
   if (payload.state === "final" && message) {
     const failed = isInjectedFailure(message);
     const text = textOfContent(message.content);
@@ -133,6 +148,22 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
       next = {
         ...next,
         runs: finishRun(next.runs, payload.runId, message.timestamp, "failed", text.slice(0, 300)),
+      };
+    } else if (payload.runId && !next.runs[payload.runId]) {
+      // The page opened — or was reloaded — while the reply was ending: it saw no start and no
+      // delta, and the lifecycle `end` (which comes first) named a run it did not know. A final
+      // is a run's last word: the run stands as over, and the reply has its place on the list
+      // until the gateway's row of it lands (found 2026-12-26: with streamed frames no longer
+      // landing as rows, nothing showed it until then). A run the page knows is left to its own
+      // lifecycle.
+      next = {
+        ...next,
+        runs: finishRun(
+          ensureRun(next.runs, payload.runId, sessionKey, message.timestamp),
+          payload.runId,
+          message.timestamp,
+          "done",
+        ),
       };
     }
     return next;

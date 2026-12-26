@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessageRow } from "../rpc/chat.ts";
 import {
+  afterRemarks,
   buildTimeline,
   collapseAssistantRows,
   conversationUserRow,
   hideStreamSnapshots,
+  isFinalMirror,
   isGatewayNoteText,
   isInjectedFailureRow,
   isInternalContextText,
@@ -721,5 +723,43 @@ describe("hideStreamSnapshots", () => {
       entries: other,
       streamText: "回答正在",
     });
+  });
+});
+
+// The gateway streams ONE text for a whole run: what the model said before a tool call and the
+// reply after it, glued with nothing between (src/gateway/server-chat.ts,
+// `resolveMergedAssistantText`; its test "preserves pre-tool assistant text when later segments
+// stream as non-prefix snapshots"). The transcript keeps the reply as its own row. Found
+// 2026-12-26: the glued text never matched that row, so the reply stood twice.
+describe("the stream's glued text against the transcript's rows", () => {
+  const REMARK = "我先看一下**配置文件**，再告诉你结论。";
+  const REPLY = "看完了。\n\n**结论**：配置没问题。";
+  const glued = `${REMARK}${REPLY}`;
+
+  it("the reply's row is the final with the words said before it off its head", () => {
+    expect(isFinalMirror(REPLY, glued, [REMARK])).toBe(true);
+    expect(isFinalMirror(" 看完了。 **结论**：配置没问题。 ", glued, [REMARK])).toBe(true);
+    expect(isFinalMirror(REPLY, REPLY)).toBe(true);
+    // What the bot said on the way is a prefix of the final, not the reply.
+    expect(isFinalMirror(REMARK, glued, [REMARK])).toBe(false);
+    // Without the words said before it, a row the final merely ends with is another message.
+    expect(isFinalMirror(REPLY, glued)).toBe(false);
+    expect(isFinalMirror("没问题。", REPLY)).toBe(false);
+  });
+
+  it("the words the block already shows come off the head of the stream, in order", () => {
+    expect(afterRemarks(glued, [REMARK])).toBe(REPLY);
+    // The layout of whitespace is the stream's business; the words are what match.
+    expect(afterRemarks("我先看一下 **配置文件** ，再告诉你结论。\n看完了。", [REMARK])).toBe(
+      "看完了。",
+    );
+    // A remark the stream does not open with is not forced off; the ones before it still are.
+    expect(afterRemarks(glued, ["别的话", REMARK])).toBe(glued);
+    expect(afterRemarks("第一句第二句第三句", ["第一句", "别的", "第三句"])).toBe("第二句第三句");
+    // Nothing to take off.
+    expect(afterRemarks(glued, [])).toBe(glued);
+    // The stream has not reached past the remark yet: nothing is left to show.
+    expect(afterRemarks(REMARK, [REMARK])).toBe("");
+    expect(afterRemarks(REMARK.slice(0, 8), [REMARK])).toBe(REMARK.slice(0, 8));
   });
 });

@@ -52,4 +52,16 @@ describe("plainMarks", () => {
     expect(plainMarks("先说 **重点**，再说别的。")).toBe("先说 重点，再说别的。");
     expect(plainMarks("2 ** 3 ** 4")).toBe("2 ** 3 ** 4");
   });
+
+  it("bold glued to Chinese words comes off too: the opening mark need not follow a space", () => {
+    // Chinese writes no spaces, so 「看一下**配置文件**」 never met the boundary the rule
+    // asked for and a step line showed the asterisks (found 2026-12-26).
+    expect(plainMarks("我先看一下**配置文件**，再告诉你结论。")).toBe(
+      "我先看一下配置文件，再告诉你结论。",
+    );
+    expect(plainMarks("我先看一下**配置文件**再告诉你结论。")).toBe(
+      "我先看一下配置文件再告诉你结论。",
+    );
+    expect(plainMarks("路径是 src/**/file.ts")).toBe("路径是 src/**/file.ts");
+  });
 });

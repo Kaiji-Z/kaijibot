@@ -67,7 +67,13 @@ export function createAppStores(): AppStores {
     // The zustand bound store carries only getState/setState/subscribe; `ingest` is state.
     bots.getState().ingest(frame);
     chat.setState((state) => applyChatFrame(state, frame));
-    chat.setState((state) => applySessionMessage(state, frame.payload as never));
+    // A streamed frame is not a row: only the gateway's own `session.message` lands in the
+    // conversation. A `chat` frame carries a session key and an assistant message too, and let
+    // through here every delta became an id-less row of the conversation (found 2026-12-26) —
+    // the "saves of a streaming message" the timeline was hiding were these.
+    if (frame.event === "session.message") {
+      chat.setState((state) => applySessionMessage(state, frame.payload as never));
+    }
     attention.setState((state) => applyAttentionFrame(state, frame));
     coordination.setState((state) => applyCoordinationFrame(state, frame));
     presence.setState((state) => applyPresenceFrame(state, frame));

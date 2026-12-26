@@ -224,7 +224,12 @@ describe("a turn's work and a message just sent", () => {
     });
     state = applyChatFrame(state, chatFrame("final", "读到了", { runId: "r1" }));
     expect(state.pendingTurn).toBeNull();
-    expect(timelineOf(state, [run]).map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    // The turn is over and only answered: no block. The final is the reply — a message, where
+    // the streamed bubble stood — until the gateway's row of it lands (it used to stand under a
+    // 「处理 · N 秒」 line; 2026-12-26).
+    const answered = timelineOf(state, [run]);
+    expect(answered.map((entry) => entry.kind)).toEqual(["message", "message"]);
+    expect(answered[1]).toMatchObject({ role: "assistant", text: "读到了" });
   });
 
   // Queued events stand in front of the WHOLE stored turn — envelope, per-turn context, stamp —

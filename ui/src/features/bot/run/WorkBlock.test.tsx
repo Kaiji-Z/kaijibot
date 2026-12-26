@@ -293,9 +293,32 @@ describe("a turn's work block (spec §14.5)", () => {
       />,
     );
     expect(testids()).toEqual(["run-text", "run-thinking", "run-step", "run-thinking"]);
-    expect(screen.getByTestId("run-text").textContent).toBe("我先看一下 AGENTS.md。");
+    // The row is markdown now (a paragraph), so the words are the paragraph's own.
+    expect(screen.getByTestId("run-text").textContent?.trim()).toBe("我先看一下 AGENTS.md。");
     // Nothing of the block is a reply: the reply alone stays a message.
     expect(screen.queryByTestId("activity-final")).toBeNull();
+  });
+
+  it("what the bot said on the way is markdown, as it was while it streamed", () => {
+    // The words streamed as a bold bubble; once their row landed the bubble stepped aside for
+    // this row, which showed 「**配置文件**」 with the marks on — glued to Chinese words the
+    // marks never came off, and a link or a list read raw (found 2026-12-26).
+    freezeClock(READ_END + 3000);
+    const said: WorkPart = {
+      kind: "text",
+      text: "我先看一下**配置文件**，要点在[这里](https://example.com/a)：\n\n- 端口\n- 鉴权",
+      live: false,
+    };
+    renderWithStores(
+      <RunActivity
+        entry={entryOf(blockOf("running", [said, thought(), read], { startedAt: T0 }))}
+      />,
+    );
+    const row = screen.getByTestId("run-text");
+    expect(row.textContent).not.toContain("**");
+    expect(row.innerHTML).toContain("<strong>配置文件</strong>");
+    expect(row.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a");
+    expect(row.querySelectorAll("li")).toHaveLength(2);
   });
 
   it("where one timeline shows several bots (a room) the line names the one doing the work", () => {

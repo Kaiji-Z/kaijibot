@@ -139,10 +139,16 @@ export function isSyntheticTurn(role: string, text: string): boolean {
 // ── A run's final text against its persisted mirror ──
 //
 // The `chat final` frame lands first; the gateway persists the same assistant message as its
-// own row seconds later. Both carry the same text, so the block shows the final only until that
+// own row a moment later. Both carry the same text, so the block shows the final only until that
 // row is on screen — a reply renders exactly once, whichever lands first.
+//
+// The stream's text is ONE for the whole run, though: the gateway glues each model call's words
+// to the last (src/gateway/server-chat.ts, `resolveMergedAssistantText`), so what the bot said
+// before a tool call opens the reply that follows it, while the transcript keeps the reply as
+// its own row (found 2026-12-26: the two never matched, and the reply stood twice).
 
 const WHITESPACE_RUN = /\s+/g;
+const WHITESPACE_CHAR = /\s/;
 
 export function normalizeForCompare(text: string): string {
   return text.replace(WHITESPACE_RUN, " ").trim();
@@ -161,9 +167,72 @@ export function finalForRun(
   return final;
 }
 
-/** The persisted row of a final message (same text, whitespace aside). */
-export function isFinalMirror(rowText: string, finalText: string): boolean {
-  return normalizeForCompare(rowText) === normalizeForCompare(finalText);
+/**
+ * Where `head`'s words end inside the start of `text`, whitespace aside: null when `text`
+ * opens with other words, or stops before `head` is said.
+ */
+function afterHeadWords(text: string, head: string): number | null {
+  let atText = 0;
+  let atHead = 0;
+  while (atHead < head.length) {
+    const want = head[atHead];
+    if (want === undefined || WHITESPACE_CHAR.test(want)) {
+      atHead += 1;
+      continue;
+    }
+    const have = text[atText];
+    if (have === undefined) {
+      return null;
+    }
+    if (WHITESPACE_CHAR.test(have)) {
+      atText += 1;
+      continue;
+    }
+    if (have !== want) {
+      return null;
+    }
+    atText += 1;
+    atHead += 1;
+  }
+  return atText;
+}
+
+/**
+ * A run's streamed text once the words the block already shows come off its head. The remarks
+ * — what the bot said before a tool call — are taken off in order, each where the stream opens
+ * with it; the first that does not match ends it, and a stream that has not reached a remark's
+ * end is left whole. Whitespace is laid out differently in the stream and in the rows (the
+ * stream is trimmed and cleaned); the words are what match.
+ */
+export function afterRemarks(text: string, remarks: readonly string[]): string {
+  let rest = text;
+  for (const remark of remarks) {
+    const cut = afterHeadWords(rest, remark);
+    if (cut === null) {
+      break;
+    }
+    rest = cut > 0 ? rest.slice(cut).replace(/^\s+/, "") : rest;
+  }
+  return rest;
+}
+
+/**
+ * The persisted row of a final message: the same words, whitespace aside — or the final with
+ * the words said before the reply off its head. `saidBefore` is what the run said on the way
+ * (its calls that ended on a tool) and its older saves; without it a row the final merely ends
+ * with is another message, not the reply.
+ */
+export function isFinalMirror(
+  rowText: string,
+  finalText: string,
+  saidBefore: readonly string[] = [],
+): boolean {
+  const row = normalizeForCompare(rowText);
+  const final = normalizeForCompare(finalText);
+  if (row === final) {
+    return true;
+  }
+  return saidBefore.length > 0 && normalizeForCompare(afterRemarks(finalText, saidBefore)) === row;
 }
 
 /**
@@ -446,25 +515,42 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
   const rowsByTime = collapseAssistantRows(conversationRows(input.rows));
   // The latest run whose final is known, with the block that carries it. Its rows — snapshots
   // of the final, then the mirror — are judged against that text whether or not the mirror is
-  // already on screen. (A holder, not a `let`: blocks are pushed from a closure.)
-  const open: { final: { block: ActivityEntry; text: string } | null } = { final: null };
+  // already on screen. `said` is what the run said before its reply so far. (A holder, not a
+  // `let`: blocks are pushed from a closure.)
+  const open: {
+    final: { block: ActivityEntry; text: string; said: string[] } | null;
+  } = { final: null };
+
+  // The reply's own row inside a run's window, read in time order: the same words as the final,
+  // or the final with what came before it off its head. What comes before is the run's own —
+  // the words of a call a tool followed, an older save of the reply — and each row met on the
+  // way is taken as said before the next is judged.
+  const mirrorRowOf = (
+    final: string,
+    windowStart: number,
+    windowEnd: number,
+  ): ChatMessageRow | undefined => {
+    const saidBefore: string[] = [];
+    for (const row of rowsByTime) {
+      const at = row.timestamp ?? 0;
+      if (row.role !== "assistant" || at < windowStart || at >= windowEnd) {
+        continue;
+      }
+      const text = stripGatewayEnvelope(textOfContent(row.content));
+      if (isFinalMirror(text, final, saidBefore)) {
+        return row;
+      }
+      if (text && (isFinalSnapshot(text, final) || row.stopReason === "toolUse")) {
+        saidBefore.push(text);
+      }
+    }
+    return undefined;
+  };
 
   const blockFor = (run: RunView, windowEnd: number): ActivityEntry => {
     const final = input.finals[run.runId]?.text;
     const windowStart = run.startedAt ?? 0;
-    const hasMirror = final
-      ? rowsByTime.some((row) => {
-          if (row.role !== "assistant") {
-            return false;
-          }
-          const at = row.timestamp ?? 0;
-          return (
-            at >= windowStart &&
-            at < windowEnd &&
-            isFinalMirror(stripGatewayEnvelope(textOfContent(row.content)), final)
-          );
-        })
-      : false;
+    const hasMirror = final ? mirrorRowOf(final, windowStart, windowEnd) !== undefined : false;
     return {
       kind: "activity",
       runId: run.runId,
@@ -478,7 +564,7 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     const block = blockFor(run, windowEnd);
     entries.push(block);
     const final = input.finals[run.runId]?.text;
-    open.final = final ? { block, text: final } : null;
+    open.final = final ? { block, text: final, said: [] } : null;
   };
 
   for (const row of rowsByTime) {
@@ -520,12 +606,18 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     if (role === "assistant") {
       const current = open.final;
       if (current) {
-        if (isFinalMirror(text, current.text)) {
+        if (isFinalMirror(text, current.text, current.said)) {
           // The persisted mirror: the row stands for the text from here on.
           current.block.final = null;
           open.final = null;
-        } else if (isFinalSnapshot(text, current.text)) {
-          continue;
+        } else {
+          // Said before the reply: a call a tool followed, an older save of the reply.
+          if (text && (isFinalSnapshot(text, current.text) || row.stopReason === "toolUse")) {
+            current.said.push(text);
+          }
+          if (isFinalSnapshot(text, current.text)) {
+            continue;
+          }
         }
       }
     }

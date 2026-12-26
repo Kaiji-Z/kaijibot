@@ -21,12 +21,17 @@ export function leadLineOf(text: string): string {
  * code marks, a link's or an image's target, a heading's or a quote's opening. A preview is a
  * message as written (a bot's line read 「**结论：9.9 更大。**」 on three lists, live
  * 2026-12-22); it should say what was said. The paired marks come off only the way markdown
- * reads them — an opening one after nothing or a space, a closing one before nothing or a
- * punctuation — so a path glob's double asterisks stay whole; single `*` and `_` are words'
- * own and stay. Code fences are not touched here (spokenLines skips them).
+ * reads them — an opening one after nothing, a space or a punctuation, a closing one before
+ * nothing or a punctuation — so a path glob's double asterisks stay whole; single `*` and `_`
+ * are words' own and stay. Chinese writes no spaces: an ideograph is a word's end, on either
+ * side of the mark, or 「看一下**配置文件**再」 kept its marks (found 2026-12-26). Code fences
+ * are not touched here (spokenLines skips them).
  */
-const PAIRED_MARK =
-  /(^|[\s(（【>「"“])(\*\*|__|~~)(?=\S)([\s\S]*?)(?<=\S)\2(?=$|[\s,.;:，。；：、)）】!?！？)」"”])/g;
+const CJK_IDEOGRAPH = "\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF";
+const PAIRED_MARK = new RegExp(
+  `(^|[\\s(（【>「"“${CJK_IDEOGRAPH}])(\\*\\*|__|~~)(?=\\S)([\\s\\S]*?)(?<=\\S)\\2(?=$|[\\s,.;:，。；：、)）】!?！？)」"”${CJK_IDEOGRAPH}])`,
+  "g",
+);
 
 export function plainMarks(text: string): string {
   return text

@@ -1,11 +1,7 @@
 import { ArrowDown, Clock } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../../../domain/bot-status.ts";
-import {
-  type TimelineEntry,
-  normalizeForCompare,
-  viewWhileStreaming,
-} from "../../../domain/timeline.ts";
+import { afterRemarks, type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
@@ -148,23 +144,16 @@ export function Timeline({
   );
   const visible = view.entries;
   const liveText = view.streamText;
-  // Something the bot said between two tools belongs to its block once that row lands (spec
-  // §14.5); the stream that delivered it steps aside for the block's copy — one copy of any
-  // text, whatever lands first.
-  const folded =
-    streamRunId !== null &&
-    liveText !== "" &&
-    visible.some(
-      (entry) =>
-        entry.kind === "activity" &&
-        entry.runId === streamRunId &&
-        entry.block?.parts.some(
-          (part) =>
-            part.kind === "text" &&
-            normalizeForCompare(part.text) === normalizeForCompare(liveText),
-        ),
-    );
-  const streamShown = folded ? "" : liveText;
+  // Something the bot said between tools belongs to its block once that row lands (spec §14.5).
+  // The gateway's stream opens with those words — it glues a run's words together — so they
+  // come off the live text: the block says them, the bubble says what comes after (found
+  // 2026-12-26: the bubble said them a second time, above the reply).
+  const remarks = visible.flatMap((entry) =>
+    entry.kind === "activity" && entry.runId === streamRunId
+      ? (entry.block?.parts ?? []).flatMap((part) => (part.kind === "text" ? [part.text] : []))
+      : [],
+  );
+  const streamShown = afterRemarks(liveText, remarks);
 
   // A row keeps its element when earlier rows land above it — the 「加载更早」 anchor holds that
   // element — so a key says what the row is, never where it stands in the list.

@@ -1056,6 +1056,127 @@ describe("buildWorkTimeline", () => {
     ).toEqual(["message", "activity"]);
   });
 
+  it("a plain answer is a reply from its final on: no block shows before the row lands", () => {
+    // The `chat final` frame first, the gateway's row seconds later (the transcript's mirror
+    // takes its time). The reply used to stand under a 「处理 · N 秒」 line for those seconds
+    // and move when the row came (found 2026-12-26, once streamed frames stopped landing as
+    // rows of their own).
+    const done = running({ state: "done", startedAt: 1000, endedAt: 42_000 });
+    const final = {
+      sessionKey: "agent:main:main",
+      runId: "r1",
+      text: "你好！有什么可以帮你？",
+      at: 41_900,
+      failed: false,
+    };
+    const waiting = buildWorkTimeline({ rows: [userRow], runs: [done], finals: { r1: final } });
+    expect(waiting.map((entry) => entry.kind)).toEqual(["message", "message"]);
+    expect(waiting[1]).toMatchObject({
+      role: "assistant",
+      text: "你好！有什么可以帮你？",
+      durationMs: 41_000,
+    });
+    // The row lands: it is the reply, in the same place.
+    const plain: ChatMessageRow = {
+      ...finalRow,
+      content: text("你好！有什么可以帮你？"),
+      messageId: "a9",
+    };
+    const landed = buildWorkTimeline({
+      rows: [userRow, plain],
+      runs: [done],
+      finals: { r1: final },
+    });
+    expect(landed.map((entry) => entry.kind)).toEqual(["message", "message"]);
+    expect(landed[1]).toMatchObject({
+      role: "assistant",
+      text: "你好！有什么可以帮你？",
+    });
+  });
+
+  it("a run that spoke before its tool call says the reply once", () => {
+    // The gateway streams one text for the whole run — the words before the tool call and the
+    // reply after it, glued with nothing between — while the transcript keeps the reply as its
+    // own row. The glued text never matched that row: the reply stood under the block AND as
+    // the row's message, and its bubble opened with the words the block already shows
+    // (found 2026-12-26).
+    const said: ChatMessageRow = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "我先看一下**配置文件**，再告诉你结论。" },
+        { type: "toolCall", id: "call_1", name: "read", arguments: { path: "kaijibot.json" } },
+      ],
+      stopReason: "toolUse",
+      timestamp: 1016,
+      durationMs: 2290,
+      provider: "zai",
+      messageId: "a0",
+    };
+    const replyText = "看完了。\n\n**结论**：配置没问题。";
+    const reply: ChatMessageRow = { ...finalRow, content: text(replyText) };
+    const glued = `我先看一下**配置文件**，再告诉你结论。${replyText}`;
+    const done = running({ state: "done", startedAt: 1010, endedAt: 1050 });
+    const final = {
+      sessionKey: "agent:main:main",
+      runId: "r1",
+      text: glued,
+      at: 1049,
+      failed: false,
+    };
+
+    // The final landed, the row has not: the reply shows under the block — without the words
+    // the block already says.
+    const waiting = buildWorkTimeline({
+      rows: [userRow, said, resultRow],
+      runs: [done],
+      finals: { r1: final },
+    });
+    expect(waiting.map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    expect(waiting[1]).toMatchObject({ kind: "activity", final: replyText });
+    expect(waiting[1]?.kind === "activity" && waiting[1].block?.parts.map((p) => p.kind)).toEqual([
+      "thinking",
+      "text",
+      "tool",
+    ]);
+    // The row lands: it is the reply, said once, after the block.
+    const landed = buildWorkTimeline({
+      rows: [userRow, said, resultRow, reply],
+      runs: [done],
+      finals: { r1: final },
+    });
+    expect(landed.map((entry) => entry.kind)).toEqual(["message", "activity", "message"]);
+    expect(landed[1]).toMatchObject({ kind: "activity", final: null });
+    expect(landed[2]).toMatchObject({ kind: "message", role: "assistant", text: replyText });
+    expect(
+      landed.filter((entry) => entry.kind === "message" && entry.role === "assistant"),
+    ).toHaveLength(1);
+  });
+
+  it("a run the page joined mid-stream lands in the turn it is answering", () => {
+    // Opened — or reloaded — while the reply was streaming: the run is known from its first
+    // words (state/stores.ts), so its final has a block of its own and the turn keeps one block.
+    const joined = running({ runId: "r9", startedAt: 1030 });
+    const entries = buildWorkTimeline({
+      rows: [userRow, callRow, resultRow],
+      runs: [joined],
+      finals: {
+        r9: {
+          sessionKey: "agent:main:main",
+          runId: "r9",
+          text: "第一行标题是：**# AGENTS.md - Your Workspace**",
+          at: 1049,
+          failed: false,
+        },
+      },
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    expect(entries[1]).toMatchObject({
+      kind: "activity",
+      runId: "r9",
+      final: "第一行标题是：**# AGENTS.md - Your Workspace**",
+    });
+  });
+
   it("after a reload the reply still says its time — off its own row, when no run is left to tell", () => {
     const plain: ChatMessageRow = {
       ...finalRow,
@@ -1280,6 +1401,29 @@ describe("buildWorkTimeline", () => {
     expect(entries.filter((entry) => entry.kind === "message").map((entry) => entry.text)).toEqual([
       "请读取工作区根目录下的 AGENTS.md",
     ]);
+  });
+
+  it("a turn that only answered and ended, its words not echoed yet: no stand-in says 「等待开始」", () => {
+    // The gateway broadcasts a run's end and emits its final right after it (server-chat.ts). In
+    // the moment between the two the send is still pending and its row may not have landed; a
+    // turn that only answered leaves no block once it ended, and the optimistic block came back
+    // for that moment, reading 「等待开始」 over a finished turn (found 2026-12-26).
+    const ended = running({ runId: "r9", state: "done", startedAt: 6000, endedAt: 9000 });
+    const between = buildWorkTimeline({
+      rows: [finalRow],
+      runs: [ended],
+      finals: {},
+      sessionKey: "agent:main:main",
+      pendingTurn: sent(),
+    });
+    expect(between.filter((entry) => entry.kind === "activity")).toEqual([]);
+    // The send's own words stand until the gateway's row of them lands.
+    expect(between.at(-1)).toMatchObject({
+      kind: "message",
+      role: "user",
+      pending: true,
+      text: "请读取工作区根目录下的 AGENTS.md",
+    });
   });
 
   it("once the turn is over, nothing of the send is left on the list", () => {

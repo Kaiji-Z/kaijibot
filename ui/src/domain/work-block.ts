@@ -3,6 +3,7 @@ import type { ChatMessageRow } from "../rpc/chat.ts";
 import { replyMetaOf, type ReplyMeta } from "./reply-meta.ts";
 import { botIdOfSessionKey } from "./run-steps.ts";
 import {
+  afterRemarks,
   buildTimeline,
   conversationUserRow,
   ENVELOPE_MARK_RE,
@@ -712,6 +713,8 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
   const anchors = new Map<number, number>();
   /** The time a turn took, for the reply of a turn whose block left nothing to show. */
   const durations = new Map<number, number>();
+  /** The messages standing in for a reply whose row has not landed yet: the time is theirs too. */
+  const standingIn = new Set<MessageEntry>();
   /** The turns whose reply is on the list already. */
   const replied = new Set<number>();
   cursorTurn = orphanFirst ? 0 : noTurn;
@@ -772,11 +775,28 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
     const parts = work ? partsWithRun(work.parts, entry.run) : partsFromRun(entry.run);
     // A turn that only answered leaves no block once it is over — its time goes on the reply
     // (spec §14.5). A failure keeps the block for its card; an aborted one keeps what was said.
-    if (entry.run.state === "done" && entry.final === null && parts.length === 0) {
+    if (entry.run.state === "done" && parts.length === 0) {
       const startedAt = entry.run.startedAt ?? work?.startedAt;
       const endedAt = entry.run.endedAt ?? work?.endedAt;
       if (index >= 0 && startedAt !== undefined && endedAt !== undefined && endedAt > startedAt) {
         durations.set(index, endedAt - startedAt);
+      }
+      // Until the gateway's row of the reply lands, the final IS the reply: a message where
+      // the streamed bubble stood. Under a block it read 「处理 · N 秒」 for a moment and
+      // moved when the row came (found 2026-12-26, once streamed frames stopped landing as
+      // rows of their own).
+      if (entry.final) {
+        out.push({
+          kind: "message",
+          role: "assistant",
+          text: entry.final,
+          at: endedAt ?? startedAt ?? 0,
+          messageId: null,
+          failed: false,
+        });
+        standingIn.add(out[out.length - 1] as MessageEntry);
+        turnOfOut.push(index);
+        rowOfOut.push(undefined);
       }
       continue;
     }
@@ -788,7 +808,11 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       parts,
       thinkingMs: Math.max(entry.run.thinkingMs ?? 0, thinkingMsOf(parts)),
     };
-    out.push({ ...entry, block });
+    // The stream's final opens with the words the block says as its step lines (the gateway
+    // glues a run's words together): the reply under the block is what comes after them.
+    const remarks = parts.flatMap((part) => (part.kind === "text" ? [part.text] : []));
+    const final = entry.final === null ? null : afterRemarks(entry.final, remarks);
+    out.push({ ...entry, final: final === "" ? null : final, block });
     turnOfOut.push(index);
     // A block has no row behind it; the slot keeps `rowOfOut` aligned with `out` (a reply
     // after a block once read the next reply's row through the gap).
@@ -885,7 +909,9 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       return;
     }
     const work = works[index];
-    const isReply = isReplyOf(entry, work);
+    // A reply standing in for its row is the turn's reply already — its time goes on it now, not
+    // a moment later when the row lands (the footnote used to pop in).
+    const isReply = isReplyOf(entry, work) || standingIn.has(entry);
     let duration: number | undefined;
     if (isReply) {
       const fromRows =
@@ -961,6 +987,12 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       const runId = pending.runId ?? queuedId;
       // A steer joins the turn in progress: its words stand alone, with no turn queued for them.
       if (pending.steer) {
+        return result;
+      }
+      // The run the send started is the page's own and says what is happening. A turn that only
+      // answered leaves no block once it ended, and in the moment between its end and its final
+      // that is no reason for a stand-in to say 「等待开始」 over it (found 2026-12-26).
+      if (pending.runId !== null && input.runs.some((run) => run.runId === pending.runId)) {
         return result;
       }
       const sessionKey = input.sessionKey ?? "";

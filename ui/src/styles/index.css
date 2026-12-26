@@ -2842,8 +2842,22 @@ kbd {
   color: var(--ink-muted);
   font-size: var(--text-label);
   line-height: 1.6;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The row says its words in markdown (`bubble__markdown` typesets them) and keeps the step's
+   own, smaller text; a heading inside a remark is a line like the rest, not a title. */
+.run-step__said.bubble__markdown {
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+
+.run-step__said.bubble__markdown :is(h1, h2, h3, h4) {
+  margin: 0.6em 0 0.2em;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: inherit;
+  font-weight: 600;
 }
 
 .run-step.is-waiting .run-step__icon,
