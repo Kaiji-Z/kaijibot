@@ -27,6 +27,7 @@ import {
 } from "./live-agent-probes.js";
 import { renderCatFacePngBase64 } from "./live-image-probe.js";
 import { startGatewayServer } from "./server.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const LIVE = isLiveTestEnabled();
 const ACP_BIND_LIVE = isTruthyEnvValue(process.env.KAIJIBOT_LIVE_ACP_BIND);
@@ -723,7 +724,7 @@ describeLive("gateway live (ACP bind)", () => {
         clearRuntimeConfigSnapshot();
         await client.stopAndWait({ timeoutMs: 2_000 }).catch(() => {});
         await server.close();
-        await fs.rm(tempRoot, { recursive: true, force: true });
+        await removeTempDir(tempRoot);
         if (previous.configPath === undefined) {
           delete process.env.KAIJIBOT_CONFIG_PATH;
         } else {

@@ -50,6 +50,7 @@ import {
 } from "./live-tool-probe-utils.js";
 import { startGatewayServer } from "./server.js";
 import { loadSessionEntry, readSessionMessages } from "./session-utils.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const ZAI_FALLBACK = isTruthyEnvValue(process.env.KAIJIBOT_LIVE_GATEWAY_ZAI_FALLBACK);
 const REQUIRE_PROFILE_KEYS = isLiveProfileKeyModeEnabled();
@@ -1994,12 +1995,12 @@ async function runGatewayModelSuite(params: GatewayModelSuiteParams) {
     await fs.rm(toolProbePath, { force: true });
     // Give the filesystem a short retry window while agent/runtime teardown
     // releases handles inside these temporary live-test directories.
-    await fs.rm(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await removeTempDir(tempDir);
     if (tempAgentDir) {
-      await fs.rm(tempAgentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      await removeTempDir(tempAgentDir);
     }
     if (tempStateDir) {
-      await fs.rm(tempStateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      await removeTempDir(tempStateDir);
     }
 
     process.env.KAIJIBOT_CONFIG_PATH = previous.configPath;

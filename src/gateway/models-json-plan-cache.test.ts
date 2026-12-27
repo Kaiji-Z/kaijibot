@@ -6,6 +6,7 @@ import { resetModelsJsonReadyCacheForTest } from "../agents/models-config-state.
 import { ensureKaijiBotModelsJson, type ModelsJsonReady } from "../agents/models-config.js";
 import type { ModelsJsonPlan } from "../agents/models-config.plan.js";
 import { resolveWithModelCatalog } from "../agents/models-config.resolve.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 // What a plan costs is provider discovery; the plan itself is a double here, so
 // a test counts plans and decides how long one takes.
@@ -71,7 +72,7 @@ describe("models.json plan cache", () => {
     resetModelsJsonReadyCacheForTest();
     delete process.env[BLOCKING_SWITCH];
     vi.useRealTimers();
-    await fs.rm(agentDir, { recursive: true, force: true });
+    await removeTempDir(agentDir);
   });
 
   it("stays ready after the plan wrote models.json", async () => {

@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { CONTROL_UI_BOOTSTRAP_CONFIG_PATH } from "./control-ui-contract.js";
 import { handleControlUiAvatarRequest, handleControlUiHttpRequest } from "./control-ui.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 import { makeMockHttpResponse } from "./test-http-response.js";
 
 describe("handleControlUiHttpRequest", () => {
@@ -19,7 +20,7 @@ describe("handleControlUiHttpRequest", () => {
       await fs.writeFile(path.join(tmp, "index.html"), params.indexHtml ?? "<html></html>\n");
       return await params.fn(tmp);
     } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
+      await removeTempDir(tmp);
     }
   }
 
@@ -106,7 +107,7 @@ describe("handleControlUiHttpRequest", () => {
       await fs.writeFile(path.join(root, "index.html"), "<html>ok</html>\n");
       return await params.fn({ root, sibling });
     } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
+      await removeTempDir(tmp);
     }
   }
 
@@ -312,7 +313,7 @@ describe("handleControlUiHttpRequest", () => {
       expect(res.statusCode).toBe(200);
       expect(String(end.mock.calls[0]?.[0] ?? "")).toBe("avatar-bytes\n");
     } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
+      await removeTempDir(tmp);
     }
   });
 
@@ -333,8 +334,8 @@ describe("handleControlUiHttpRequest", () => {
 
       expectNotFoundResponse({ handled, res, end });
     } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
-      await fs.rm(outside, { recursive: true, force: true });
+      await removeTempDir(tmp);
+      await removeTempDir(outside);
     }
   });
 
@@ -359,7 +360,7 @@ describe("handleControlUiHttpRequest", () => {
           );
           expectNotFoundResponse({ handled, res, end });
         } finally {
-          await fs.rm(outsideDir, { recursive: true, force: true });
+          await removeTempDir(outsideDir);
         }
       },
     });
@@ -419,7 +420,7 @@ describe("handleControlUiHttpRequest", () => {
           });
           expectNotFoundResponse({ handled, res, end });
         } finally {
-          await fs.rm(outsideDir, { recursive: true, force: true });
+          await removeTempDir(outsideDir);
         }
       },
     });
@@ -442,7 +443,7 @@ describe("handleControlUiHttpRequest", () => {
           });
           expectNotFoundResponse({ handled, res, end });
         } finally {
-          await fs.rm(outsideDir, { recursive: true, force: true });
+          await removeTempDir(outsideDir);
         }
       },
     });

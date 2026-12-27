@@ -17,6 +17,7 @@ import {
   startGatewayWithClient,
 } from "./test-helpers.e2e.js";
 import { installOpenAiResponsesMock } from "./test-helpers.openai-mock.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 import { buildMockOpenAiResponsesProvider } from "./test-openai-responses-model.js";
 
 let writeConfigFile: typeof import("../config/config.js").writeConfigFile;
@@ -310,7 +311,7 @@ module.exports = {
         expect(afterCount).toBe(beforeCount);
       } finally {
         await server.close({ reason: "http tools workspace test complete" });
-        await fs.rm(tempHome, { recursive: true, force: true });
+        await removeTempDir(tempHome);
         envSnapshot.restore();
       }
     },
@@ -444,7 +445,7 @@ module.exports = {
         expect(resToken.ok).toBe(true);
       } finally {
         await server2.close({ reason: "wizard auth verify" });
-        await fs.rm(tempHome, { recursive: true, force: true });
+        await removeTempDir(tempHome);
         envSnapshot.restore();
       }
     },
@@ -510,7 +511,7 @@ module.exports = {
         expect(parsed.plugins?.entries?.discord).toBeUndefined();
       } finally {
         await server.close({ reason: "minimal gateway auto-enable verify" });
-        await fs.rm(tempHome, { recursive: true, force: true });
+        await removeTempDir(tempHome);
         envSnapshot.restore();
       }
     },

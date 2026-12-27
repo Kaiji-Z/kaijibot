@@ -12,6 +12,7 @@ import {
   createGatewaySuiteHarness,
   installGatewayTestHooks,
   onceMessage,
+  removeTempDir,
   rpcReq,
   writeSessionStore,
 } from "./test-helpers.server.js";
@@ -38,9 +39,7 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
-  await Promise.all(
-    cleanupDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })),
-  );
+  await Promise.all(cleanupDirs.splice(0).map((dir) => removeTempDir(dir)));
 });
 
 async function createSessionStoreFile(): Promise<string> {

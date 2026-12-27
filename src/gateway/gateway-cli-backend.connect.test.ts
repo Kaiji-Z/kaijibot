@@ -11,6 +11,7 @@ import {
   getFreeGatewayPort,
 } from "./gateway-cli-backend.live-helpers.js";
 import { startGatewayServer } from "./server.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const GATEWAY_CONNECT_TIMEOUT_MS = 90_000;
 
@@ -89,7 +90,7 @@ describe("gateway cli backend connect", () => {
       } finally {
         await client?.stopAndWait({ timeoutMs: 1_000 }).catch(() => {});
         await server.close({ reason: "gateway connect regression complete" });
-        await fs.rm(tempHome, { recursive: true, force: true });
+        await removeTempDir(tempHome);
         envSnapshot.restore();
       }
     },

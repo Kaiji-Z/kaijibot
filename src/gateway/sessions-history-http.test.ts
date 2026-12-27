@@ -12,6 +12,7 @@ import {
   connectReq,
   createGatewaySuiteHarness,
   installGatewayTestHooks,
+  removeTempDir,
   rpcReq,
   startServerWithClient,
   writeSessionStore,
@@ -24,9 +25,7 @@ const READ_SCOPE_HEADER = { "x-kaijibot-scopes": "operator.read" };
 const cleanupDirs: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(
-    cleanupDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })),
-  );
+  await Promise.all(cleanupDirs.splice(0).map((dir) => removeTempDir(dir)));
 });
 
 async function createSessionStoreFile(): Promise<string> {

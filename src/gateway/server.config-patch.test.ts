@@ -8,6 +8,7 @@ import { __testing as controlPlaneRateLimitTesting } from "./control-plane-rate-
 import {
   connectOk,
   installGatewayTestHooks,
+  removeTempDir,
   rpcReq,
   startServerWithClient,
   testState,
@@ -41,12 +42,12 @@ afterAll(async () => {
   startedServer.ws.close();
   await startedServer.server.close();
   startedServer = null;
-  await fs.rm(sharedTempRoot, { recursive: true, force: true });
+  await removeTempDir(sharedTempRoot);
 });
 
 async function resetTempDir(name: string): Promise<string> {
   const dir = path.join(sharedTempRoot, name);
-  await fs.rm(dir, { recursive: true, force: true });
+  await removeTempDir(dir);
   await fs.mkdir(dir, { recursive: true });
   return dir;
 }

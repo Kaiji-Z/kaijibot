@@ -20,6 +20,7 @@ import {
   embeddedRunMock,
   installGatewayTestHooks,
   piSdkMock,
+  removeTempDir,
   rpcReq,
   startConnectedServerWithClient,
   testState,
@@ -205,7 +206,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await harness.close();
-  await fs.rm(sharedSessionStoreDir, { recursive: true, force: true });
+  await removeTempDir(sharedSessionStoreDir);
 });
 
 const openClient = async (opts?: Parameters<typeof connectOk>[1]) => await harness.openClient(opts);

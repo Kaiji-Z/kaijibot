@@ -14,6 +14,7 @@ import {
   resetModelsJsonReadyCacheForTest,
 } from "../agents/models-config-state.js";
 import { ensureKaijiBotModelsJson } from "../agents/models-config.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 // Provider discovery is what a re-plan costs; loading the provider plugins to
 // run it is not what these tests measure, so it is kept out of the plan.
@@ -63,7 +64,7 @@ describe("models.json plan cache across auth usage bookkeeping", () => {
     } finally {
       resetModelsJsonReadyCacheForTest();
       clearRuntimeAuthProfileStoreSnapshots();
-      await fs.rm(agentDir, { recursive: true, force: true });
+      await removeTempDir(agentDir);
     }
   });
 
@@ -96,7 +97,7 @@ describe("models.json plan cache across auth usage bookkeeping", () => {
     } finally {
       resetModelsJsonReadyCacheForTest();
       clearRuntimeAuthProfileStoreSnapshots();
-      await fs.rm(agentDir, { recursive: true, force: true });
+      await removeTempDir(agentDir);
     }
   });
 });

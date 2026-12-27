@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { withEnvAsync } from "../test-utils/env.js";
-import { connectOk, installGatewayTestHooks, rpcReq } from "./test-helpers.js";
+import { connectOk, installGatewayTestHooks, removeTempDir, rpcReq } from "./test-helpers.js";
 import { withServer } from "./test-with-server.js";
 
 installGatewayTestHooks({ scope: "suite" });
@@ -75,7 +75,7 @@ describe.skipIf(process.env.CI)("gateway skills.status", () => {
         });
       });
     } finally {
-      await fs.rm(skillsDir, { recursive: true, force: true });
+      await removeTempDir(skillsDir);
     }
   });
 });

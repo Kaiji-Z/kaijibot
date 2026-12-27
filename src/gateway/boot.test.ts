@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionScope } from "../config/sessions/types.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const agentCommand = vi.fn();
 
@@ -64,7 +65,7 @@ describe("runBootOnce", () => {
       }
       await run(workspaceDir);
     } finally {
-      await fs.rm(workspaceDir, { recursive: true, force: true });
+      await removeTempDir(workspaceDir);
     }
   };
 

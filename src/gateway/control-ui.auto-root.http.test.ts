@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const { resolveControlUiRootSyncMock, isPackageProvenControlUiRootSyncMock } = vi.hoisted(() => ({
   resolveControlUiRootSyncMock: vi.fn(),
@@ -29,7 +30,7 @@ async function withControlUiRoot<T>(fn: (tmp: string) => Promise<T>) {
     await fs.writeFile(path.join(tmp, "index.html"), "<html>fallback</html>\n");
     return await fn(tmp);
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await removeTempDir(tmp);
   }
 }
 

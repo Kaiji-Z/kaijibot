@@ -10,6 +10,7 @@ import {
   agentCommand,
   connectOk,
   installGatewayTestHooks,
+  removeTempDir,
   rpcReq,
   startServerWithClient,
   testState,
@@ -35,7 +36,7 @@ beforeAll(async () => {
 afterAll(async () => {
   ws.close();
   await server.close();
-  await fs.rm(sharedSessionStoreDir, { recursive: true, force: true });
+  await removeTempDir(sharedSessionStoreDir);
 });
 
 const BASE_IMAGE_PNG =

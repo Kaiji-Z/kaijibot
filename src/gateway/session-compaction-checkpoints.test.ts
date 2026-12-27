@@ -9,11 +9,12 @@ import {
   captureCompactionCheckpointSnapshot,
   cleanupCompactionCheckpointSnapshot,
 } from "./session-compaction-checkpoints.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const tempDirs: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+  await Promise.all(tempDirs.splice(0).map((dir) => removeTempDir(dir)));
 });
 
 describe("session-compaction-checkpoints", () => {

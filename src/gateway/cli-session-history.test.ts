@@ -8,6 +8,7 @@ import {
   readClaudeCliSessionMessages,
   resolveClaudeCliSessionFilePath,
 } from "./cli-session-history.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const ORIGINAL_HOME = process.env.HOME;
 
@@ -108,7 +109,7 @@ async function withClaudeProjectsDir<T>(
     } else {
       process.env.HOME = ORIGINAL_HOME;
     }
-    await fs.rm(root, { recursive: true, force: true });
+    await removeTempDir(root);
   }
 }
 

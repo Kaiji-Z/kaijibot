@@ -2,7 +2,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { installGatewayTestHooks, testState, withGatewayServer } from "./test-helpers.js";
+import {
+  installGatewayTestHooks,
+  removeTempDir,
+  testState,
+  withGatewayServer,
+} from "./test-helpers.js";
 
 installGatewayTestHooks({ scope: "suite" });
 
@@ -25,7 +30,7 @@ async function withGlobalControlUiHardlinkFixture<T>(run: (rootPath: string) => 
 
     return await run(controlUiRoot);
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await removeTempDir(tmp);
   }
 }
 

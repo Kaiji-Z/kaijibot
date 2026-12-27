@@ -18,6 +18,7 @@ import type { GatewayRequestContext, RespondFn } from "./server-methods/types.js
 import { createNodeSubscriptionManager } from "./server-node-subscriptions.js";
 import { formatError, normalizeVoiceWakeTriggers } from "./server-utils.js";
 import type { GatewayWsClient } from "./server/ws-types.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 function makeControlUiResponse() {
   const res = {
@@ -80,7 +81,7 @@ describe("GatewayClient", () => {
       }
       await run(tmp);
     } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
+      await removeTempDir(tmp);
     }
   }
 

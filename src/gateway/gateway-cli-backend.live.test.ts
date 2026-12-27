@@ -30,6 +30,7 @@ import {
 } from "./gateway-cli-backend.live-helpers.js";
 import { startGatewayServer } from "./server.js";
 import { extractPayloadText } from "./test-helpers.agent-results.js";
+import { removeTempDir } from "./test-helpers.temp-dir.js";
 
 const LIVE = isLiveTestEnabled();
 const CLI_LIVE = isTruthyEnvValue(process.env.KAIJIBOT_LIVE_CLI_BACKEND);
@@ -368,7 +369,7 @@ describeLive("gateway live (cli backend)", () => {
         clearRuntimeConfigSnapshot();
         await client.stopAndWait();
         await server.close();
-        await fs.rm(tempDir, { recursive: true, force: true });
+        await removeTempDir(tempDir);
         restoreCliBackendLiveEnv(previousEnv);
         logCliBackendLiveStep("cleanup:done");
       }

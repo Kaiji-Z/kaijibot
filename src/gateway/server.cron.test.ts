@@ -10,6 +10,7 @@ import {
   cronIsolatedRun,
   installGatewayTestHooks,
   onceMessage,
+  removeTempDir,
   rpcReq,
   startServerWithClient,
   testState,
@@ -73,7 +74,7 @@ async function yieldToEventLoop() {
 async function rmTempDir(dir: string) {
   for (let i = 0; i < 100; i += 1) {
     try {
-      await fs.rm(dir, { recursive: true, force: true });
+      await removeTempDir(dir);
       return;
     } catch (err) {
       const code = (err as { code?: unknown } | null)?.code;
@@ -84,7 +85,7 @@ async function rmTempDir(dir: string) {
       throw err;
     }
   }
-  await fs.rm(dir, { recursive: true, force: true });
+  await removeTempDir(dir);
 }
 
 async function waitForCronEvent(
