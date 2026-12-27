@@ -6,8 +6,27 @@ import type { KaijiBotConfig } from "../../config/config.js";
 import { aggregateOnTaskTerminal } from "./aggregate.js";
 import { TaskRunner } from "./runner.js";
 import { createTaskSafely } from "./service.js";
-import { createProductionStepDriver } from "./step-driver.js";
+import { createProductionStepDriver, reportStepOutcome } from "./step-driver.js";
 import { TaskStore } from "./store.js";
+
+/**
+ * A store that answers every call a moment later: a loaded runner, where a tick takes longer
+ * than any fixed sleep.
+ */
+function slowStore(store: TaskStore, delayMs: number): TaskStore {
+  return new Proxy(store, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver) as unknown;
+      if (typeof value !== "function") {
+        return value;
+      }
+      return async (...args: unknown[]) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return (value as (...callArgs: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  }) as TaskStore;
+}
 
 /**
  * M3-R3 — parent aggregation.
@@ -123,6 +142,10 @@ describe("parent aggregation (M3-R3)", () => {
     const heartbeats: Array<{ reason: string }> = [];
     const deliveries: string[] = [];
 
+    // Slow on purpose: the runners' ticks have to work by waiting for what they need, not by
+    // a sleep that happens to be long enough on a fast machine (it was 50 ms, and failed on CI).
+    const runnerStore = slowStore(store, 150);
+
     // Parent + one child via the service (parent parks as blocked).
     const createdParent = await createTaskSafely(
       { store, config: config(), loadPersona: async () => undefined },
@@ -144,7 +167,7 @@ describe("parent aggregation (M3-R3)", () => {
 
     const makeRunner = (agentId: string) =>
       new TaskRunner({
-        store,
+        store: runnerStore,
         runStep: createProductionStepDriver({
           sessionKey: `agent:${agentId}:ou_alice`,
           enqueueSystemEvent: (text, options) => {
@@ -165,51 +188,74 @@ describe("parent aggregation (M3-R3)", () => {
         },
       });
 
-    // Parent's first step reports "not done" → parks blocked via the service
-    // call above; simulate: parent step 1 runs BEFORE the child creation
-    // would have happened in prod. Here the parent is already blocked, so the
-    // runner will not claim it — drive the child instead.
-    const childRunner = makeRunner("researcher");
-    const childTick = childRunner.tick("researcher", "ou_alice");
-    await new Promise((r) => setTimeout(r, 50));
-    // The child's agent turn: report done.
-    const { createTaskStepReportTool } = await import("../../agents/tools/task-tool.js");
-    const report = createTaskStepReportTool();
-    await report.execute("child-report", {
-      taskId: child!.id,
-      stepIndex: 1,
-      summary: "子任务结论：X",
-      done: true,
-    });
-    expect(await childTick).toBe(1);
+    // A step starts waiting for its report right after it enqueues its prompt, so once the
+    // prompt is here a report for that step is delivered.
+    const waitForStepPrompt = async (taskId: string, stepIndex: number) => {
+      const key = `task:${taskId}:${stepIndex}`;
+      const deadline = Date.now() + 5_000;
+      while (!enqueued.some((event) => event.contextKey === key)) {
+        if (Date.now() > deadline) {
+          throw new Error(`step ${key} was not enqueued`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    };
+    const ticks: Array<Promise<number>> = [];
 
-    // Child terminal → aggregation released the parent.
-    const released = await store.get("main", "ou_alice", parent!.id);
-    expect(released?.status).toBe("queued");
-    expect(released?.subtaskResults?.[0]?.result).toBe("子任务结论：X");
+    try {
+      // Parent's first step reports "not done" → parks blocked via the service
+      // call above; simulate: parent step 1 runs BEFORE the child creation
+      // would have happened in prod. Here the parent is already blocked, so the
+      // runner will not claim it — drive the child instead.
+      const childRunner = makeRunner("researcher");
+      const childTick = childRunner.tick("researcher", "ou_alice");
+      ticks.push(childTick);
+      await waitForStepPrompt(child!.id, 1);
+      // The child's agent turn: report done.
+      const { createTaskStepReportTool } = await import("../../agents/tools/task-tool.js");
+      const report = createTaskStepReportTool();
+      await report.execute("child-report", {
+        taskId: child!.id,
+        stepIndex: 1,
+        summary: "子任务结论：X",
+        done: true,
+      });
+      expect(await childTick).toBe(1);
 
-    // Parent resumes; its next step prompt must include the results.
-    const parentRunner = makeRunner("main");
-    const parentTick = parentRunner.tick("main", "ou_alice");
-    await new Promise((r) => setTimeout(r, 50));
-    const stepPrompt = enqueued.find(
-      (e) => e.text.includes("[Task Step") && e.text.includes("需要拆分的任务"),
-    );
-    expect(stepPrompt?.text).toContain("子任务结果");
-    expect(stepPrompt?.text).toContain("子任务结论：X");
-    expect(stepPrompt?.text).toContain("/tmp/ws/");
-    await report.execute("parent-report", {
-      taskId: parent!.id,
-      stepIndex: 1,
-      summary: "汇总：结合子任务结论 X，任务完成",
-      done: true,
-    });
-    expect(await parentTick).toBe(1);
+      // Child terminal → aggregation released the parent.
+      const released = await store.get("main", "ou_alice", parent!.id);
+      expect(released?.status).toBe("queued");
+      expect(released?.subtaskResults?.[0]?.result).toBe("子任务结论：X");
 
-    const final = await store.get("main", "ou_alice", parent!.id);
-    expect(final?.status).toBe("done");
-    expect(final?.result).toContain("汇总");
-    const resultDelivery = deliveries.find((d) => d.includes("需要拆分的任务"));
-    expect(resultDelivery).toContain("汇总");
+      // Parent resumes; its next step prompt must include the results.
+      const parentRunner = makeRunner("main");
+      const parentTick = parentRunner.tick("main", "ou_alice");
+      ticks.push(parentTick);
+      await waitForStepPrompt(parent!.id, 1);
+      const stepPrompt = enqueued.find(
+        (e) => e.text.includes("[Task Step") && e.text.includes("需要拆分的任务"),
+      );
+      expect(stepPrompt?.text).toContain("子任务结果");
+      expect(stepPrompt?.text).toContain("子任务结论：X");
+      expect(stepPrompt?.text).toContain("/tmp/ws/");
+      await report.execute("parent-report", {
+        taskId: parent!.id,
+        stepIndex: 1,
+        summary: "汇总：结合子任务结论 X，任务完成",
+        done: true,
+      });
+      expect(await parentTick).toBe(1);
+
+      const final = await store.get("main", "ou_alice", parent!.id);
+      expect(final?.status).toBe("done");
+      expect(final?.result).toContain("汇总");
+      const resultDelivery = deliveries.find((d) => d.includes("需要拆分的任务"));
+      expect(resultDelivery).toContain("汇总");
+    } finally {
+      // A tick still waiting for its report would write into the directory afterEach removes.
+      reportStepOutcome({ taskId: child!.id, stepIndex: 1, summary: "test over" });
+      reportStepOutcome({ taskId: parent!.id, stepIndex: 1, summary: "test over" });
+      await Promise.allSettled(ticks);
+    }
   });
 });
