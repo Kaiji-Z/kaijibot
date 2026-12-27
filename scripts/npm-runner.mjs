@@ -166,3 +166,27 @@ export function resolveNpmRunner(params = {}) {
     },
   };
 }
+
+/**
+ * The environment for an `npm install` that a script runs inside a staging directory. To npm it
+ * is still a project-scoped install, and it runs in the environment of whichever package manager
+ * started the script: pnpm hands a script every `.npmrc` setting as `npm_config_*`, npm a
+ * shorter list. `global`, `location` and `prefix` would point the nested install at the outer
+ * one. An allow-scripts policy is refused outright — npm counts the environment as a
+ * command-line flag and rejects the flag in a project-scoped install (EALLOWSCRIPTS), whatever
+ * `--ignore-scripts` says (2026-12-27: `pnpm build` could not stage a bundled plugin's runtime
+ * dependencies on a machine whose `~/.npmrc` carried `allow-scripts`). npm matches these keys
+ * case-insensitively, so the policy is removed case-insensitively too.
+ */
+export function createNestedNpmInstallEnv(env = process.env) {
+  const nextEnv = { ...env };
+  delete nextEnv.npm_config_global;
+  delete nextEnv.npm_config_location;
+  delete nextEnv.npm_config_prefix;
+  for (const key of Object.keys(nextEnv)) {
+    if (/^npm_config_allow[-_]scripts$/i.test(key)) {
+      delete nextEnv[key];
+    }
+  }
+  return nextEnv;
+}

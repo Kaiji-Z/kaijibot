@@ -23,7 +23,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveNpmRunner } from "./npm-runner.mjs";
+import { createNestedNpmInstallEnv, resolveNpmRunner } from "./npm-runner.mjs";
 
 export const BUNDLED_PLUGIN_INSTALL_TARGETS = [];
 
@@ -108,14 +108,6 @@ export function discoverBundledPluginRuntimeDeps(params = {}) {
       pluginIds: [...dep.pluginIds].toSorted((a, b) => a.localeCompare(b)),
     }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
-}
-
-export function createNestedNpmInstallEnv(env = process.env) {
-  const nextEnv = { ...env };
-  delete nextEnv.npm_config_global;
-  delete nextEnv.npm_config_location;
-  delete nextEnv.npm_config_prefix;
-  return nextEnv;
 }
 
 /**

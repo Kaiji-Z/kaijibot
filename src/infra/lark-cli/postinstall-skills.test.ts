@@ -6,10 +6,8 @@
  * injection) makes it straightforward to mock all side effects.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  installLarkCliSkills,
-  createNestedNpmInstallEnv,
-} from "../../../scripts/postinstall-bundled-plugins.mjs";
+import { createNestedNpmInstallEnv } from "../../../scripts/npm-runner.mjs";
+import { installLarkCliSkills } from "../../../scripts/postinstall-bundled-plugins.mjs";
 
 function makeParams(overrides: Record<string, unknown> = {}) {
   return {
@@ -154,6 +152,7 @@ describe("installLarkCliSkills (postinstall)", () => {
         PATH: "/usr/bin",
         npm_config_global: "true",
         npm_config_prefix: "/some/prefix",
+        npm_config_allow_scripts: "@anthropic-ai/claude-code,@xai-official/grok",
       },
     });
     happyPathMocks(p);
@@ -167,6 +166,26 @@ describe("installLarkCliSkills (postinstall)", () => {
     const env = opts.env as Record<string, string>;
     expect(env.npm_config_global).toBeUndefined();
     expect(env.npm_config_prefix).toBeUndefined();
+    expect(env.npm_config_allow_scripts).toBeUndefined();
+  });
+
+  it("createNestedNpmInstallEnv drops what ties the nested install to the outer one", () => {
+    const env = createNestedNpmInstallEnv({
+      PATH: "/usr/bin",
+      npm_config_global: "true",
+      npm_config_location: "project",
+      npm_config_prefix: "/some/prefix",
+      npm_config_registry: "https://registry.npmmirror.com/",
+      npm_config_allow_scripts: "@anthropic-ai/claude-code,@xai-official/grok",
+      NPM_CONFIG_ALLOW_SCRIPTS: "some-package",
+      npm_config_allow_scripts_extra: "kept",
+    });
+
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      npm_config_registry: "https://registry.npmmirror.com/",
+      npm_config_allow_scripts_extra: "kept",
+    });
   });
 
   it("sets cwd to homedir (not packageRoot)", () => {

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import semverSatisfies from "semver/functions/satisfies.js";
-import { resolveNpmRunner } from "./npm-runner.mjs";
+import { createNestedNpmInstallEnv, resolveNpmRunner } from "./npm-runner.mjs";
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -244,7 +244,8 @@ function stageInstalledRootRuntimeDeps(params) {
 }
 
 function installPluginRuntimeDeps(params) {
-  const { fingerprint, packageJson, pluginDir, pluginId, repoRoot } = params;
+  // `spawnImpl` stands in for the npm spawn; a test passes one.
+  const { fingerprint, packageJson, pluginDir, pluginId, repoRoot, spawnImpl } = params;
   if (
     repoRoot &&
     stageInstalledRootRuntimeDeps({ fingerprint, packageJson, pluginDir, repoRoot })
@@ -261,7 +262,8 @@ function installPluginRuntimeDeps(params) {
     npmArgs: [
       "install",
       "--omit=dev",
-      "--silent",
+      // Not `silent`: when npm fails, its own account of why goes into the error below.
+      "--loglevel=error",
       "--ignore-scripts",
       "--legacy-peer-deps",
       "--package-lock=false",
@@ -269,18 +271,19 @@ function installPluginRuntimeDeps(params) {
   });
   try {
     writeJson(path.join(tempInstallDir, "package.json"), packageJson);
-    const result = spawnSync(npmRunner.command, npmRunner.args, {
+    const result = (spawnImpl ?? spawnSync)(npmRunner.command, npmRunner.args, {
       cwd: tempInstallDir,
       encoding: "utf8",
-      env: npmRunner.env,
+      env: createNestedNpmInstallEnv(npmRunner.env ?? process.env),
       stdio: "pipe",
       shell: npmRunner.shell,
       windowsVerbatimArguments: npmRunner.windowsVerbatimArguments,
     });
     if (result.status !== 0) {
       const output = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
+      const cause = result.error ? ` (${result.error.message})` : "";
       throw new Error(
-        `failed to stage bundled runtime deps for ${pluginId}: ${output || "npm install failed"}`,
+        `failed to stage bundled runtime deps for ${pluginId}: ${output || `npm install failed${cause}`}`,
       );
     }
 
@@ -349,6 +352,7 @@ export function stageBundledPluginRuntimeDeps(params = {}) {
         pluginDir,
         pluginId,
         repoRoot,
+        spawnImpl: params.spawnImpl,
       },
     });
   }

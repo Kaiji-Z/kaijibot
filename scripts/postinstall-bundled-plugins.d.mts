@@ -13,14 +13,6 @@
 export function installLarkCliSkills(params?: Record<string, unknown>): void;
 
 /**
- * Strip global npm config flags from the environment object to prevent
- * nested npm calls from being affected by the parent's global install context.
- */
-export function createNestedNpmInstallEnv(
-  env?: Record<string, string | undefined>,
-): Record<string, string | undefined>;
-
-/**
  * Discover runtime dependencies declared by the bundled plugin manifests under
  * dist/extensions (one directory per plugin).
  */
