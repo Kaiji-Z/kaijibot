@@ -20,14 +20,30 @@ enum class PageBackAction {
  * The system back button on the Control UI page. The page's own history is not the user's way
  * back: every tab the user taps adds an entry to it, so 「can the WebView go back」 kept the
  * user inside the page for as many presses as taps, with no way out (2026-12-25). What counts
- * is the page on screen: a conversation or a room that opened over the list goes up one step;
- * anything else — the home page, a tab, the room list, a page that failed — leaves to the
- * screen beneath, whatever lies in the history.
+ * is the page on screen: a page that opened over another screen — a conversation, the room
+ * list, a room, a section of the system page — goes up one step; anything else — the home
+ * page, a tab, a page that failed — leaves to the screen beneath, whatever lies in the history.
  *
  * The routes are the page's own (`ui/src/app/router.ts`: seven fixed routes one level deep, and
- * `opensAsPage` — a bot's conversation and one room). Pure, so the rule is unit-tested.
+ * `opensAsPage` — a bot's conversation, the room list, one room and one section of the system
+ * page). The key means the same as the page's own back button: both return to the screen the
+ * page opened from (the operator's navigation rule, 2026-12-27). Pure, so the rule is
+ * unit-tested.
  */
 object PageBack {
+    /**
+     * Asked of the page before the address is looked at: does something lie open on top of the
+     * page — a sheet, a side page, a menu — and did the page just close it? The page's answer
+     * (`ui/src/app/host-back.ts`) is `true` then, and the key stops there: a second press goes
+     * up a page. With a sheet open, the key used to go up a page behind it, or leave, with the
+     * sheet still covering the screen (2026-12-27).
+     */
+    const val ASK_PAGE_SCRIPT: String =
+        "(function(){try{return !!(window.kaijiBack&&window.kaijiBack())}catch(e){return false}})()"
+
+    /** Whether the page's answer to [ASK_PAGE_SCRIPT] says it closed something (`evaluateJavascript` hands back a JSON literal). */
+    fun pageTookTheBack(answer: String?): Boolean = answer == "true"
+
     fun resolve(pageUrl: String, currentUrl: String?, earlierPageUrl: String?): PageBackAction {
         if (!isDetailPage(pageUrl, currentUrl)) {
             return PageBackAction.LEAVE_PAGE
@@ -61,9 +77,11 @@ object PageBack {
 
     /**
      * Whether [url] is a page of the Control UI that opened over another one: a bot's
-     * conversation (`<dir>bot?…`) or one room (`<dir>room?id=…`). The app's front — the home
-     * page, inbox, activity, system, settings and the room list — is not; neither is anything
-     * else: another site, the seed page, no address at all while the page loads.
+     * conversation (`<dir>bot?…`), the room list and one room (`<dir>room`, `<dir>room?id=…`),
+     * or one section of the system page (`<dir>system?section=…`). The app's front — the home
+     * page, inbox, activity, the system page's own list (`<dir>system`), settings — is not;
+     * neither is anything else: another site, the seed page, no address at all while the page
+     * loads.
      */
     fun isDetailPage(pageUrl: String, url: String?): Boolean {
         if (url.isNullOrBlank()) {
@@ -81,7 +99,10 @@ object PageBack {
             return true
         }
         if (path == "${dir}room") {
-            return queryHas(current.rawQuery, "id")
+            return true
+        }
+        if (path == "${dir}system") {
+            return queryHas(current.rawQuery, "section")
         }
         return false
     }

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -50,6 +51,9 @@ class GatewayActivity : AppCompatActivity() {
 
         /** Debug builds only: the on-phone gateway's page URL (the isolated smoke gateway). */
         const val EXTRA_LOCAL_URL = "localUrl"
+
+        /** The name the page's channel is exposed under (`ui/src/app/launcher-bridge.ts`). */
+        const val LAUNCHER_BRIDGE = "KaijiLauncher"
 
         fun open(context: Context, profileId: String, sessionKey: String? = null, localPageUrl: String? = null) {
             context.startActivity(intent(context, profileId, sessionKey, localPageUrl))
@@ -145,10 +149,23 @@ class GatewayActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    when (PageBack.resolve(profile.pageUrl, webView.url, earlierPageUrl())) {
-                        PageBackAction.UP_ONE_PAGE -> webView.goBack()
-                        PageBackAction.OPEN_APP_ROOT -> load()
-                        PageBackAction.LEAVE_PAGE -> leavePage()
+                    // The page closes what lies on top of it first — a sheet, a menu — and the
+                    // answer comes back in a later callback on this thread (PageBack). A second
+                    // press while the first is out waiting is dropped.
+                    if (backPending) {
+                        return
+                    }
+                    backPending = true
+                    webView.evaluateJavascript(PageBack.ASK_PAGE_SCRIPT) { answer ->
+                        backPending = false
+                        if (PageBack.pageTookTheBack(answer)) {
+                            return@evaluateJavascript
+                        }
+                        when (PageBack.resolve(profile.pageUrl, webView.url, earlierPageUrl())) {
+                            PageBackAction.UP_ONE_PAGE -> webView.goBack()
+                            PageBackAction.OPEN_APP_ROOT -> load()
+                            PageBackAction.LEAVE_PAGE -> leavePage()
+                        }
                     }
                 }
             },
@@ -281,11 +298,31 @@ class GatewayActivity : AppCompatActivity() {
         }.start()
     }
 
+    /** A press of the back key is out, waiting for the page's answer (see `handleOnBackPressed`). */
+    private var backPending = false
+
     private fun configureWebView() {
         if (DebugBuild.allowed(this)) {
             // Debuggable builds only: the smoke scripts read page state through the DevTools protocol.
             WebView.setWebContentsDebuggingEnabled(true)
         }
+        // The page's channel to the launcher (`ui/src/app/launcher-bridge.ts`): one method, and
+        // it only leaves the page — the same as the back key on a tab's front page — so the
+        // launcher's own front screen is one press away from the page's top bar. Nothing a
+        // script could read or change. Must stand before the first page loads.
+        webView.addJavascriptInterface(
+            object {
+                @JavascriptInterface
+                fun showHome() {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            leavePage()
+                        }
+                    }
+                }
+            },
+            LAUNCHER_BRIDGE,
+        )
         // The Control UI's service worker must not be the one answering the seed page.
         SeedPage.install()
         val pageScheme = Uri.parse(profile.pageUrl).scheme ?: "https"

@@ -8,7 +8,8 @@ import org.junit.Test
 /**
  * The system back button on the Control UI page. The page's history is not the user's way back:
  * every tab tapped adds an entry, so 「can the WebView go back」 kept the user inside the page
- * for as many presses as taps. What counts is the page on screen.
+ * for as many presses as taps. What counts is the page on screen — and the page is asked first
+ * whether something lies open on top of it.
  */
 class PageBackTest {
     private val page = "https://box.ts.net/"
@@ -24,6 +25,15 @@ class PageBackTest {
             PageBackAction.UP_ONE_PAGE,
             PageBack.resolve(page, "https://box.ts.net/room?id=r1", "https://box.ts.net/"),
         )
+        // The room list is a page over the conversation list, the room one over the list.
+        assertEquals(
+            PageBackAction.UP_ONE_PAGE,
+            PageBack.resolve(page, "https://box.ts.net/room", "https://box.ts.net/"),
+        )
+        assertEquals(
+            PageBackAction.UP_ONE_PAGE,
+            PageBack.resolve(page, "https://box.ts.net/room?id=r1", "https://box.ts.net/room"),
+        )
     }
 
     @Test
@@ -32,6 +42,7 @@ class PageBackTest {
         // back to, but the user still expects back to mean 「the list」, not out of the page.
         assertEquals(PageBackAction.OPEN_APP_ROOT, PageBack.resolve(page, "https://box.ts.net/bot?id=main", null))
         assertEquals(PageBackAction.OPEN_APP_ROOT, PageBack.resolve(page, "https://box.ts.net/room?id=r1", null))
+        assertEquals(PageBackAction.OPEN_APP_ROOT, PageBack.resolve(page, "https://box.ts.net/system?section=devices", null))
     }
 
     @Test
@@ -41,13 +52,35 @@ class PageBackTest {
             "https://box.ts.net/?x=1#token=t",
             "https://box.ts.net/inbox",
             "https://box.ts.net/activity",
-            "https://box.ts.net/system?section=devices",
+            "https://box.ts.net/system",
             "https://box.ts.net/settings",
-            "https://box.ts.net/room",
         )
         for (url in fronts) {
             assertEquals(url, PageBackAction.LEAVE_PAGE, PageBack.resolve(page, url, "https://box.ts.net/inbox"))
             assertFalse(url, PageBack.isDetailPage(page, url))
+        }
+    }
+
+    @Test
+    fun aSystemSectionIsAPageOverTheListOfSections() {
+        // On the phone the System page lists its sections first and opens one over the list
+        // (2026-12-27): the back key left the WebView for the launcher from there, because the
+        // section counted as the app's front.
+        val section = "https://box.ts.net/system?section=devices"
+        assertEquals(PageBackAction.UP_ONE_PAGE, PageBack.resolve(page, section, "https://box.ts.net/system"))
+        // The section's page may have opened over another screen (a room's drawer, a conversation's
+        // model picker): what lies beneath is still a page the user saw.
+        assertEquals(PageBackAction.UP_ONE_PAGE, PageBack.resolve(page, section, "https://box.ts.net/room?id=r1"))
+        assertEquals(PageBackAction.OPEN_APP_ROOT, PageBack.resolve(page, section, "about:blank"))
+    }
+
+    @Test
+    fun theBackKeyClosesWhatThePageHasOpenFirst() {
+        // The page answers `true` when it closed something (a sheet, a menu); anything else —
+        // `false`, no answer, a page that never loaded — goes on to the address.
+        assertTrue(PageBack.pageTookTheBack("true"))
+        for (answer in listOf<String?>("false", "null", "", null, "\"true\"")) {
+            assertFalse(answer, PageBack.pageTookTheBack(answer))
         }
     }
 
@@ -113,6 +146,8 @@ class PageBackTest {
         assertFalse(PageBack.isDetailPage(under, "https://box.ts.net/bot?id=main"))
         assertFalse(PageBack.isDetailPage(under, "https://box.ts.net/kaijibot/bot/"))
         assertFalse(PageBack.isDetailPage(under, "https://box.ts.net/kaijibot/settings"))
+        assertTrue(PageBack.isDetailPage(under, "https://box.ts.net/kaijibot/room"))
+        assertTrue(PageBack.isDetailPage(under, "https://box.ts.net/kaijibot/system?section=devices"))
     }
 
     @Test

@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asciiLogoGeometry, KAIJIBOT_ASCII } from "../components/ascii-logo.ts";
 import { InboxPage } from "../features/inbox/InboxPage.tsx";
@@ -544,7 +544,7 @@ describe("AppShell columns (spec §14)", () => {
     expect(window.location.pathname + window.location.search).toBe("/");
   });
 
-  it("the room list is a page of its own on the narrow layout, with a way back; a room page has none here", () => {
+  it("the room list is a page of its own on the narrow layout, with a way back; so is a room page", () => {
     window.history.replaceState(null, "", "/room");
     boot("narrow", seedConversations);
     fireEvent.click(screen.getByTestId("topbar-back"));
@@ -553,7 +553,206 @@ describe("AppShell columns (spec §14)", () => {
     window.history.replaceState(null, "", "/room?id=r1");
     boot("narrow", seedConversations);
     expect(screen.getByRole("link", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
-    // The room page's own header carries its back (to this list).
-    expect(screen.queryByTestId("topbar-back")).toBeNull();
+    // The room page's back is the top bar's too, and it names the list (the page's own header
+    // used to carry a bare arrow — RoomPage.test.tsx).
+    expect(screen.getByTestId("topbar-back").textContent).toBe("Rooms");
+  });
+
+  it("on the phone and the narrow layout a system section is a page over the list, and the top bar's back returns to it", async () => {
+    // 2026-12-27, a phone in the Android shell: a section opened from the list had a way back
+    // that read as a filter (「全部分区」), and nobody took it for 「back」.
+    for (const layout of ["phone", "narrow"] as const) {
+      media.restore();
+      media = installFakeLayoutMedia(layout);
+      window.history.replaceState(null, "", "/system");
+      const view = render(
+        <StoresProvider value={createAppStores()}>
+          <AppShell>
+            <SystemPage />
+          </AppShell>
+        </StoresProvider>,
+      );
+      expect(screen.getByTestId("system-section-list"), layout).toBeTruthy();
+      expect(screen.queryByTestId("topbar-back"), layout).toBeNull();
+      fireEvent.click(screen.getByTestId("system-section-devices"));
+      expect(window.location.pathname + window.location.search).toBe("/system?section=devices");
+      const back = screen.getByTestId("topbar-back");
+      expect(back.textContent, layout).toBe("System");
+      // One heading (the section's own) and one way back, where a conversation page has its own.
+      expect(
+        screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent),
+        layout,
+      ).toEqual(["Devices"]);
+      fireEvent.click(back);
+      // The entry beneath is popped: the popstate arrives in a later task.
+      await waitFor(() =>
+        expect(window.location.pathname + window.location.search).toBe("/system"),
+      );
+      expect(screen.getByTestId("system-section-list"), layout).toBeTruthy();
+      expect(screen.queryByTestId("topbar-back"), layout).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("a section page scrolls with the page; only a conversation's timeline scrolls inside", () => {
+    // The page rule and the scroll rule parted here: a section is a page for the history, but
+    // its content is taller than the screen and has no scroll of its own.
+    media.restore();
+    media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/system?section=devices");
+    const section = render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell>
+          <SystemPage />
+        </AppShell>
+      </StoresProvider>,
+    );
+    expect(screen.getByTestId("app-main").getAttribute("data-scroll")).toBeNull();
+    section.unmount();
+    window.history.replaceState(null, "", "/bot?id=main");
+    render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    expect(screen.getByTestId("app-main").getAttribute("data-scroll")).toBe("lock");
+  });
+
+  it("from the medium layout up a page inside its own tab has no back in the top bar — the lists stand beside it; one opened from another tab's screen does", async () => {
+    for (const layout of ["medium", "wide"] as const) {
+      media.restore();
+      media = installFakeLayoutMedia(layout);
+      window.history.replaceState(null, "", "/system?section=devices");
+      const view = render(
+        <StoresProvider value={createAppStores()}>
+          <AppShell>
+            <SystemPage />
+          </AppShell>
+        </StoresProvider>,
+      );
+      expect(screen.getByTestId("system-section-devices"), layout).toBeTruthy();
+      expect(screen.queryByTestId("topbar-back"), layout).toBeNull();
+      // The tab's name is still the page's one heading.
+      expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+        "System",
+      ]);
+      view.unmount();
+    }
+    // A section opened over a conversation (the composer's model picker does that): back names
+    // the tab it returns to, and returns to that conversation.
+    media.restore();
+    media = installFakeLayoutMedia("wide");
+    window.history.replaceState(null, "", "/bot?id=main&session=agent%3Amain%3Amain");
+    render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    act(() => {
+      appRouter.navigate("system", { section: "models" });
+    });
+    expect(screen.getByTestId("topbar-back").textContent).toBe("Chats");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("System");
+    fireEvent.click(screen.getByTestId("topbar-back"));
+    await waitFor(() =>
+      expect(window.location.pathname + window.location.search).toBe(
+        "/bot?id=main&session=agent%3Amain%3Amain",
+      ),
+    );
+  });
+
+  it("back returns to the screen the page opened from, and names it: a conversation opened from 「Needs you」", async () => {
+    // The operator's rule (2026-12-27): back goes back to where the user came from, not to a
+    // fixed parent — a conversation opened from the inbox returns there.
+    media.restore();
+    media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/inbox");
+    const view = render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    act(() => {
+      appRouter.navigate("bot", { id: "main" });
+    });
+    expect(screen.getByTestId("topbar-back").textContent).toBe("Needs you");
+    fireEvent.click(screen.getByTestId("topbar-back"));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/inbox"));
+    view.unmount();
+  });
+
+  it("in the launcher the top bar carries the button that leaves for the launcher's own front screen; a browser has none", () => {
+    const bridge = (globalThis as { KaijiLauncher?: { showHome: () => void } }).KaijiLauncher;
+    media.restore();
+    media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/");
+    const view = render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    expect(screen.queryByTestId("topbar-home")).toBeNull();
+    view.unmount();
+    const showHome = vi.fn();
+    (globalThis as { KaijiLauncher?: { showHome: () => void } }).KaijiLauncher = { showHome };
+    try {
+      for (const layout of ["phone", "wide"] as const) {
+        media.restore();
+        media = installFakeLayoutMedia(layout);
+        const inLauncher = render(
+          <StoresProvider value={createAppStores()}>
+            <AppShell />
+          </StoresProvider>,
+        );
+        const home = screen.getByTestId("topbar-home");
+        expect(home.getAttribute("aria-label"), layout).toBe("Launcher home screen");
+        expect(screen.getByTestId("app-topbar").getAttribute("data-launcher"), layout).toBe("true");
+        fireEvent.click(home);
+        inLauncher.unmount();
+      }
+      expect(showHome).toHaveBeenCalledTimes(2);
+    } finally {
+      (globalThis as { KaijiLauncher?: { showHome: () => void } }).KaijiLauncher = bridge;
+    }
+  });
+
+  it("the host's back key closes what lies on top before it goes up a page", () => {
+    // The Android launcher asks the page first (`window.kaijiBack()`): a sheet, a side page or a
+    // menu that is open closes, and only a second press goes back a page (2026-12-27).
+    media.restore();
+    media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/");
+    const view = render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    const kaijiBack = () =>
+      (window as unknown as { kaijiBack?: () => boolean }).kaijiBack?.() ?? null;
+    expect(kaijiBack()).toBe(false);
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("sheet")).toBeTruthy();
+    expect(window.location.pathname).toBe("/");
+    act(() => {
+      expect(kaijiBack()).toBe(true);
+    });
+    expect(screen.queryByTestId("sheet")).toBeNull();
+    expect(kaijiBack()).toBe(false);
+    view.unmount();
+    // The medium layout's details are a side page of the shell's own, not a dialog.
+    media.restore();
+    media = installFakeLayoutMedia("medium");
+    const medium = render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    fireEvent.click(screen.getByTestId("rail-toggle"));
+    expect(screen.getByTestId("detail-sheet")).toBeTruthy();
+    act(() => {
+      expect(kaijiBack()).toBe(true);
+    });
+    expect(screen.queryByTestId("detail-sheet")).toBeNull();
+    medium.unmount();
   });
 });

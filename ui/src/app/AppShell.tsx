@@ -1,4 +1,14 @@
-import { ArrowLeft, Bell, Home, PanelRight, Radio, Settings, Users, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  Home,
+  LayoutGrid,
+  PanelRight,
+  Radio,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -16,6 +26,8 @@ import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
 import { connectionWord } from "./connection-label.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
+import { installHostBack, useHostDismiss } from "./host-back.ts";
+import { launcherBridge } from "./launcher-bridge.ts";
 import { PANE_LIMITS, panePrefsStore, usePanePrefs, type PaneSide } from "./pane-prefs.ts";
 import {
   PaneInspector,
@@ -25,7 +37,7 @@ import {
   tabOf,
   type TabId,
 } from "./panes.tsx";
-import { appRouter, opensAsPage, useRoute, type Route } from "./router.ts";
+import { appRouter, closesPageScroll, useRoute, type BackTarget, type Route } from "./router.ts";
 import { ShellContext } from "./shell-context.tsx";
 import { useGatewayConnection } from "./useGatewayConnection.ts";
 import { useLayout } from "./useLayout.ts";
@@ -33,8 +45,9 @@ import { useLayout } from "./useLayout.ts";
 // The app shell (spec §14): a left column of tabs with the active tab's selector under them
 // (from 960 px; an icon rail from 600; a bottom tab bar on the phone), the work column in the
 // middle, and a details column on the right from 1280 px. A bot's conversation and a room are
-// the 对话 tab; on the phone and the narrow layout they open as pages with a way back. The page
-// header (every width) carries the connection word.
+// the 对话 tab; on the phone and the narrow layout they open as pages. The page header (every
+// width) carries the page's one way back (the operator's navigation rule, 2026-12-27: one
+// button, in one place, returning to the screen the page opened from) and the connection word.
 
 type NavItem = {
   route: Route;
@@ -162,6 +175,25 @@ function PaneResizeHandle({ side }: { side: PaneSide }) {
   );
 }
 
+/** The page's one way back: the arrow, then the name of the tab it returns to (「房间」 for the room list). */
+function TopbarBack({ back }: { back: BackTarget }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="app-topbar__back"
+      aria-label={t("shell.back")}
+      data-testid="topbar-back"
+      onClick={() => appRouter.back()}
+    >
+      <ArrowLeft className="app-topbar__back-icon" aria-hidden />
+      <span className="app-topbar__back-word">
+        {t(back.name === "rooms" ? "nav.rooms" : `nav.${back.name}`)}
+      </span>
+    </button>
+  );
+}
+
 /** Everything the pages render lands inside this shell. */
 export type AppShellProps = { children?: React.ReactNode };
 
@@ -206,6 +238,17 @@ export function AppShell({ children }: AppShellProps) {
   // Esc closes the side page — unless one of the page's own dialogs is open; that takes the key.
   // (The phone's drawer is the Sheet, which takes its own Esc.)
   const sidePageOpen = sheetOpen || drawerOpen;
+  // The host's back key closes what lies on top before it goes up a page (host-back.ts): this
+  // side page is the shell's own; the sheets are a dialog's.
+  useEffect(() => installHostBack(), []);
+  const closeSidePage = () => {
+    if (sheeted) {
+      setSheet(false);
+    } else {
+      setDrawer(false);
+    }
+  };
+  useHostDismiss(sidePageOpen, closeSidePage);
   useEffect(() => {
     if (!sidePageOpen) {
       return;
@@ -244,7 +287,18 @@ export function AppShell({ children }: AppShellProps) {
     document.title = windowTitle;
   }, [windowTitle]);
   // A conversation page (a bot, one room) closes the page scroll: its timeline scrolls inside.
-  const scrollLocked = opensAsPage(route.route, route.params);
+  const scrollLocked = closesPageScroll(route.route, route.params);
+  // The page's one way back. It returns to the screen the page opened from and names that
+  // screen's tab. On the phone and the narrow layout every page has one: the list it came from
+  // is not in view. From 960 px a tab's lists stand beside its pages, so inside a tab there is
+  // nothing to return to — only a page opened from another tab's screen (a section the
+  // composer's model picker opens) keeps the button there.
+  const back = appRouter.backTarget();
+  const backShown =
+    back !== null &&
+    (drawerLayout || (back.overAnother && (back.name === "rooms" ? "home" : back.name) !== tab));
+  // The launcher's own front screen is one press away wherever the launcher hosts the page.
+  const home = launcherBridge();
   const shellInfo = useMemo(
     () => ({ railManaged: columnar || sheeted || drawerLayout, openInspector }),
     [columnar, sheeted, drawerLayout, openInspector],
@@ -298,28 +352,23 @@ export function AppShell({ children }: AppShellProps) {
           data-testid="app-main"
           data-scroll={scrollLocked ? "lock" : undefined}
         >
-          <header className="app-topbar" data-connection-word={word}>
+          <header
+            className="app-topbar"
+            data-connection-word={word}
+            data-launcher={home ? "true" : undefined}
+            data-testid="app-topbar"
+          >
             {compact || rail ? (
-              // A bot's conversation and the room list open as pages of their own here; a room
-              // page brings its own way back (to the room list). The phone and the narrow layout
-              // show no tab title: the page's heading is said for screen readers only — except
-              // where the page carries a visible one of its own (then that one is THE heading).
+              // Every page opens as a page of its own here, and the top bar's button is its way
+              // back. The phone and the narrow layout show no tab title: the page's heading is
+              // said for screen readers only — except where the page carries a visible one of its
+              // own (then that one is THE heading).
               <>
                 {pageHasOwnHeading(tab, layout) ? null : (
                   <h1 className="visually-hidden">{t(`nav.${tab}`)}</h1>
                 )}
-                {route.route === "bot" ||
-                (route.route === "room" && route.params.id === undefined) ? (
-                  <button
-                    type="button"
-                    className="app-topbar__back"
-                    aria-label={t("shell.back")}
-                    data-testid="topbar-back"
-                    onClick={() => appRouter.navigate("")}
-                  >
-                    <ArrowLeft className="app-topbar__back-icon" aria-hidden />
-                    <span className="app-topbar__back-word">{t("nav.home")}</span>
-                  </button>
+                {backShown && back ? (
+                  <TopbarBack back={back} />
                 ) : compact ? (
                   <span className="app-topbar__brand">
                     <AsciiLogo />
@@ -327,7 +376,10 @@ export function AppShell({ children }: AppShellProps) {
                 ) : null}
               </>
             ) : (
-              <h1 className="app-topbar__title">{t(`nav.${tab}`)}</h1>
+              <>
+                {backShown && back ? <TopbarBack back={back} /> : null}
+                <h1 className="app-topbar__title">{t(`nav.${tab}`)}</h1>
+              </>
             )}
             <ConnectionStatusBadge />
             {/* The details' switch: the wide layout's column (open or closed as remembered), the
@@ -352,6 +404,20 @@ export function AppShell({ children }: AppShellProps) {
                 }}
               >
                 <PanelRight className="app-topbar__rail-icon" aria-hidden />
+              </button>
+            ) : null}
+            {/* Inside the launcher, its own front screen (where the gateway is) is one press away
+                from every page and every width; a browser has no such screen and shows nothing. */}
+            {home ? (
+              <button
+                type="button"
+                className="app-topbar__home"
+                aria-label={t("shell.launcherHome")}
+                title={t("shell.launcherHome")}
+                data-testid="topbar-home"
+                onClick={home.showHome}
+              >
+                <LayoutGrid className="app-topbar__home-icon" aria-hidden />
               </button>
             ) : null}
             {/* The phone tab bar carries four tabs (spec 5.2); settings rides in the top bar. */}

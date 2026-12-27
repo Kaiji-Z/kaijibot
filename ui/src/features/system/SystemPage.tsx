@@ -43,7 +43,9 @@ import { WizardSection } from "./wizard/WizardSection.tsx";
 // bots / models / usage / tasks / skills (T5.2), the sections of T5.3–T5.6 and the wizard (T5.8).
 // The page is the section's body. From 960 px the shell's selector column (SystemNav) lists the
 // sections beside it; on the phone and the narrow layout the page lists them first — a title
-// above each group — and opens one as a page with a way back.
+// above each group — and opens one as a page. The way back is the top bar's, the same button on
+// every page (AppShell): the page's own used to read as a filter (「全部分区») and nobody took
+// it for 「back」 (2026-12-27).
 
 function SectionBody({ section }: { section: string | null }) {
   if (section === "overview") {
@@ -129,7 +131,7 @@ export function SystemPage() {
   // stale on back/forward and on a ?section= deep link opened mid-session (review finding).
   const section = route.params.section ?? null;
   // Without a selector column (the phone and the narrow layout) the page lists the sections
-  // first and opens one as a page of its own, with a way back to the list.
+  // first and opens one as a page of its own.
   const listFirst = layout === "phone" || layout === "narrow";
   const current = sectionById(section);
 
@@ -144,10 +146,6 @@ export function SystemPage() {
 
   const openSection = (id: string) => {
     appRouter.navigate("system", { section: id });
-  };
-
-  const closeSection = () => {
-    appRouter.navigate("system", {});
   };
 
   if (listFirst && !current) {
@@ -192,16 +190,6 @@ export function SystemPage() {
       ) : null}
       <div className="system-layout" data-layout={layout}>
         <div className="system-content">
-          {listFirst && current ? (
-            <button
-              type="button"
-              className="btn system-back"
-              data-testid="system-back"
-              onClick={closeSection}
-            >
-              {t("system.back")}
-            </button>
-          ) : null}
           <SectionBody section={section} />
         </div>
       </div>

@@ -135,12 +135,15 @@ describe("SystemPage", () => {
       expect(window.location.search).toContain("section=devices");
     });
     expect(screen.getByTestId("system-devices")).toBeDefined();
-    expect(screen.getByTestId("system-back")).toBeDefined();
+    // The page carries no back of its own: the top bar's button is the way back on every page
+    // (AppShell.test.tsx). The page's own read as a filter (「全部分区」) and nobody took it for
+    // 「back」 (2026-12-27).
+    expect(screen.queryByTestId("system-back")).toBeNull();
   });
 
   // R38 (spec §14.3): the narrow layout has no selector column either, so it takes the phone's
-  // flow — the list first, then the section with a way back.
-  it("the narrow layout lists the sections first too, and opens one with a way back", async () => {
+  // flow — the list first, then the section as a page.
+  it("the narrow layout lists the sections first too, and opens one", async () => {
     layoutMedia.set("narrow");
     window.history.replaceState(window.history.state, "", "/system");
     await boot();
@@ -150,7 +153,10 @@ describe("SystemPage", () => {
       expect(window.location.search).toContain("section=devices");
     });
     expect(screen.getByTestId("system-devices")).toBeDefined();
-    expect(screen.getByTestId("system-back")).toBeDefined();
+    // The page carries no back of its own: the top bar's button is the way back on every page
+    // (AppShell.test.tsx). The page's own read as a filter (「全部分区」) and nobody took it for
+    // 「back」 (2026-12-27).
+    expect(screen.queryByTestId("system-back")).toBeNull();
   });
 
   it("the desktop layout shows the sub-nav and the section content together", async () => {

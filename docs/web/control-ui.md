@@ -37,6 +37,19 @@ The shell is three columns on wide screens — tabs and the open tab's choices o
 
 The selected locale is saved in browser storage; missing keys fall back to English; the Chinese translation is lazy-loaded.
 
+## Navigation
+
+One rule on every width (operator decisions, 2026-12-27). Before it the phone had three kinds of back — the top bar's 「‹ 对话」 on a conversation, a bare arrow in a room's own header, and a 「全部分区」 button on a system section that read as a filter — and the Android back key did something else again.
+
+- **Three levels.** A tab is the front (对话, 需要你, 动态, 系统, 设置) and shows its list; one item of a list — a conversation, the room list, a room, a section of 系统 — opens over it as a page.
+- **One back button.** The top bar's 「‹ name」 is the only way back; no page draws one of its own. It returns to the screen the page opened from and names that screen's tab (「‹ 房间」 for the room list): a conversation opened from 需要你 goes back there, a section the composer's model picker opens goes back to that conversation. A page landed on directly (a notification, a reload) goes to its own list. On the phone and the narrow layout every page has the button; from 960 px a tab's lists stand beside its pages, so there only a page opened from another tab's screen keeps it.
+- **Another page of the same kind takes the page's place** — another conversation, another section, another room — so going back never retraces the ones visited. A page of another kind opens over it: back from that section returns to the room it was opened from.
+- **Tapping a tab shows its list; tapping the open tab again while inside a page returns to the list.**
+- **What covers the page is not a page.** Sheets, the details side page and a header menu close with their own ✕, with Esc, and — inside the launcher — with the back key first: it closes the open one and only a second press goes up a page.
+- **Inside the Android launcher** the back key is the top bar's button (up one level; it leaves the page only from a tab's front), and the launcher's own front screen is one press away from every page: the grid button at the right of the top bar. It exists only there — a browser has no such screen.
+
+Where it lives: `ui/src/app/router.ts` (which routes are pages, what a page's history entry remembers — `kaijiPage`, `kaijiFrom`, `kaijiSteps` — and `back()`), `ui/src/app/AppShell.tsx` (the button, on every layout), `ui/src/app/host-back.ts` (`window.kaijiBack`, what the launcher asks first), `ui/src/app/launcher-bridge.ts` (`KaijiLauncher.showHome`), and `android/app/src/main/java/com/kaiji/launcher/core/PageBack.kt` (the key's rule, by the page's address).
+
 ## Model configuration (系统›模型)
 
 A searchable provider list (runtime plugins ∪ manifest entries) with per-provider detail:

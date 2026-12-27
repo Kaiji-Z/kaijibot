@@ -128,6 +128,20 @@ const NEED = {
 
 const widthOf = (query: string): number => Number(/(\d+(?:\.\d+)?)px/.exec(query)?.[1]);
 
+/**
+ * Inside the Android launcher one button more stands at the right of the bar — the launcher's
+ * own front screen (`.app-topbar__home`, 36 px, shown only there): every bar is 48 px tighter,
+ * the button and its gap, and each threshold moves by as much. The selectors carry
+ * `[data-launcher]`, so a browser's bar gives way where it always did.
+ */
+const LAUNCHER_THRESHOLDS = {
+  version: "width < 445px",
+  countdown: "width < 523px",
+  brandAndBackWord: "width < 502px",
+  brand: "width < 343px",
+} as const;
+const HOME_BUTTON = 36 + 12;
+
 describe("the page header's words stay on one line", () => {
   it("the header is a size container, so what it shows follows its own width", () => {
     const bar = style(".app-topbar");
@@ -167,10 +181,35 @@ describe("the page header's words stay on one line", () => {
     for (const selector of [
       ".app-topbar__rail",
       ".app-topbar__settings",
+      ".app-topbar__home",
       ".app-topbar__brand",
       ".badge-retry",
     ]) {
       expect(style(selector).flex, selector).toBe("none");
+    }
+  });
+
+  it("inside the launcher one button more stands at the right: the same order, every threshold moved by its width", () => {
+    // The launcher's front screen is one press away on every page (the operator's navigation
+    // rule, 2026-12-27), so the bar there has three buttons where a browser has two.
+    expect(hiddenUnder(LAUNCHER_THRESHOLDS.version)).toEqual([
+      ".app-topbar[data-launcher] .connection-status__version",
+    ]);
+    expect(hiddenUnder(LAUNCHER_THRESHOLDS.countdown)).toEqual([
+      ".app-topbar[data-launcher] .connection-status__countdown",
+    ]);
+    const longWord = ["lost", "authFailed", "restarting"].flatMap((word) => [
+      `.app-topbar[data-launcher][data-connection-word="${word}"] .app-topbar__back-word`,
+      `.app-topbar[data-launcher][data-connection-word="${word}"] .app-topbar__brand`,
+    ]);
+    expect(hiddenUnder(LAUNCHER_THRESHOLDS.brandAndBackWord)).toEqual(longWord.toSorted());
+    expect(hiddenUnder(LAUNCHER_THRESHOLDS.brand)).toEqual([
+      ".app-topbar[data-launcher] .app-topbar__brand",
+    ]);
+    // A launcher threshold is never earlier than what the bar needs without the button — and
+    // never later than the button's width past it: the launcher's rules cover the browser's.
+    for (const key of ["version", "countdown", "brandAndBackWord", "brand"] as const) {
+      expect(widthOf(LAUNCHER_THRESHOLDS[key]), key).toBe(widthOf(THRESHOLDS[key]) + HOME_BUTTON);
     }
   });
 
@@ -222,5 +261,13 @@ describe("the page header's words stay on one line", () => {
       expect(afterWord + word).toBeLessThanOrEqual(328);
     }
     expect(backArrowOnly + afterWord + en.lost).toBeLessThanOrEqual(343);
+    // Inside the launcher the same, with its button: every Chinese word on a 360 px phone, and
+    // on a conversation page (375 px) 「连接中断」 too. The English 「Connection lost」 there
+    // ends in an ellipsis, 35 px short — never a second line.
+    for (const word of [NEED.word.zh.lost, NEED.word.zh.restarting]) {
+      expect(afterWord + HOME_BUTTON + word).toBeLessThanOrEqual(328);
+    }
+    expect(afterWord + HOME_BUTTON + en.lost).toBeLessThanOrEqual(343);
+    expect(backArrowOnly + afterWord + HOME_BUTTON + NEED.word.zh.lost).toBeLessThanOrEqual(343);
   });
 });
