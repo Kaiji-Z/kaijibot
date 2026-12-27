@@ -180,6 +180,26 @@ describe("buildTimeline", () => {
     expect(mirror[2]).toMatchObject({ kind: "message", role: "assistant", text: " 回答\n" });
   });
 
+  it("a live mirror that opens with a reply tag is the reply — shown once, without the tag", () => {
+    // The transcript stores a turn raw, with the `[[reply_to_current]]` the system prompt asks
+    // the model to open its reply with; the delivered final and `chat.history` come without it.
+    // The live `session.message` mirror kept its tag (a phone, 2026-12-27): it matched no final,
+    // so the block showed the reply and the row said it again, its copy opening with the tag.
+    const reply = "对，而且更准确地说：IP 和端口都不需要你提供。";
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1" }),
+        assistant("[[reply_to_current]]对，", 300, "s1"),
+        assistant(`[[reply_to_current]]${reply}`, 400, "a1"),
+      ],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", reply) },
+    });
+    expect(kinds(entries)).toEqual(["message", "activity", "message"]);
+    expect(blockAt(entries, 1).final).toBeNull();
+    expect(entries[2]).toMatchObject({ kind: "message", role: "assistant", text: reply });
+  });
+
   it("one run's final never lands on another run's block", () => {
     // Keyed by session, every block of the session showed the latest reply.
     const entries = buildTimeline({
@@ -633,6 +653,19 @@ describe("the words of a stored turn", () => {
 
   it("a preview reads a wrapped user's turn by its words", () => {
     expect(stripPreview(STORED_TURN)).toBe(WORDS);
+  });
+
+  it("a reply's directive tags come off; the stored turn keeps the one the model opened with", () => {
+    const stored = "[[reply_to_current]]对，而且更准确地说。";
+    expect(stripRowText(row({ role: "assistant", content: stored }))).toBe("对，而且更准确地说。");
+    // Anywhere in the reply, in the shapes the system prompt allows; a preview reads it the same.
+    const mid = "好的。[[ reply_to: abc-123 ]] 这是结果 [[audio_as_voice]]";
+    expect(stripRowText(row({ role: "assistant", content: mid }))).toBe("好的。 这是结果 ");
+    expect(stripPreview(mid)).toBe("好的。 这是结果 ");
+    // What a person wrote is their words, tag or no tag.
+    expect(stripRowText(row({ content: "[[reply_to_current]] 是什么意思" }))).toBe(
+      "[[reply_to_current]] 是什么意思",
+    );
   });
 });
 

@@ -263,6 +263,17 @@ export function stripGatewayEnvelope(text: string): string {
   return stripped === text ? text : stripped.replace(/^\s+/, "");
 }
 
+// The directive tags the system prompt has the model open a reply with. The delivered final and
+// `chat.history` come without them; the live `session.message` mirror carries the stored turn raw
+// (seen on a phone 2026-12-27: one answer twice, its second copy opening with the tag).
+const DIRECTIVE_TAG_RE =
+  /\[\[\s*(?:audio_as_voice|reply_to_current|reply_to\s*:\s*[^\]\n]+)\s*\]\]/gi;
+
+/** A reply as the conversation shows it: the gateway's envelope and its directive tags are off. */
+export function stripAssistantTurn(text: string): string {
+  return stripGatewayEnvelope(text).replace(DIRECTIVE_TAG_RE, "");
+}
+
 /**
  * What the user typed, read off the gateway's stored row of their turn. Between the envelope
  * and the stamped words rides the per-turn context — the cognitive layer's mode section on
@@ -278,10 +289,10 @@ export function stripUserTurn(text: string): string {
   return stripped === text ? text : stripped.replace(/^\s+/, "");
 }
 
-/** A row's words by role: a user's turn carries the per-turn context, a reply never does. */
+/** A row's words by role: a user's turn carries the per-turn context, a reply the directive tags. */
 export function stripRowText(row: ChatMessageRow): string {
   const text = textOfContent(row.content);
-  return row.role === "user" ? stripUserTurn(text) : stripGatewayEnvelope(text);
+  return row.role === "user" ? stripUserTurn(text) : stripAssistantTurn(text);
 }
 
 /**
@@ -290,7 +301,7 @@ export function stripRowText(row: ChatMessageRow): string {
  * may quote a "## Current Mode" paragraph and is the bot's words all the same.
  */
 export function stripPreview(text: string): string {
-  return ENVELOPE_MARK_RE.test(text) ? stripUserTurn(text) : stripGatewayEnvelope(text);
+  return ENVELOPE_MARK_RE.test(text) ? stripUserTurn(text) : stripAssistantTurn(text);
 }
 
 export { ENVELOPE_MARK_RE };
@@ -324,7 +335,9 @@ export function mergeMessageRow(rows: ChatMessageRow[], row: ChatMessageRow): Ch
  */
 export function collapseAssistantRows(rows: ChatMessageRow[]): ChatMessageRow[] {
   const byTime = rows.toSorted((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
-  const texts = byTime.map((row) => (row.role === "assistant" ? textOfContent(row.content) : null));
+  const texts = byTime.map((row) =>
+    row.role === "assistant" ? stripAssistantTurn(textOfContent(row.content)) : null,
+  );
   const drop = new Set<number>();
   for (let i = 0; i < byTime.length; i += 1) {
     if (texts[i] === null) {
@@ -536,7 +549,9 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
       if (row.role !== "assistant" || at < windowStart || at >= windowEnd) {
         continue;
       }
-      const text = stripGatewayEnvelope(textOfContent(row.content));
+      // The mirror's words as the conversation shows them: a stored turn keeps the reply tag
+      // the delivered final lost, and the two are the same reply.
+      const text = stripRowText(row);
       if (isFinalMirror(text, final, saidBefore)) {
         return row;
       }
@@ -775,7 +790,7 @@ export function mergeRoomHistories(sources: RoomSource[]): RoomMessageEntry[] {
       const rawText = textOfContent(row.content);
       // The brief line is the gateway's routing note, not the user's words (§8.5).
       const text =
-        role === "user" ? stripUserTurn(stripRoomBrief(rawText)) : stripGatewayEnvelope(rawText);
+        role === "user" ? stripUserTurn(stripRoomBrief(rawText)) : stripAssistantTurn(rawText);
       entries.push({
         kind: "message",
         role,
