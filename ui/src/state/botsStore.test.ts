@@ -228,6 +228,54 @@ describe("a stopped run and the row it left behind", () => {
     ]);
     expect(pulled.runs[`settled:${SESSION}`]).toBeDefined();
   });
+
+  it("a stop the page watched is one ending: the run it saw end stands, with no settled one beside it", () => {
+    // A stop on the live page (browser 2026-12-27): the abort frame ended the run the page had
+    // watched, the session row still said `running` and the transcript's tail was the aborted
+    // row — the two signals the settled ending was made for, on a page that saw no run (after a
+    // reload). Both stood as runs of the turn, and the turn wore two 「已停止」 blocks.
+    let state = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      { key: SESSION, kind: "direct", updatedAt: 7300, status: "running", startedAt: 1000 },
+    ]);
+    state = applyBotsFrame(state, {
+      type: "event",
+      event: "agent",
+      payload: {
+        runId: "r-stop",
+        sessionKey: SESSION,
+        stream: "lifecycle",
+        data: { phase: "start", startedAt: 1000 },
+        ts: 1000,
+      },
+    });
+    state = applyBotsFrame(
+      state,
+      chat("aborted", { role: "assistant", content: "", timestamp: 7100, durationMs: 177 }),
+    );
+    expect(state.runs["r-stop"]).toMatchObject({ state: "aborted", endedAt: 7277 });
+    expect(applySessionSettled(state, SESSION, 7277)).toBe(state);
+    expect(Object.keys(state.runs)).toEqual(["r-stop"]);
+  });
+
+  it("a settled ending steps aside when the page's own run of that turn ends after it", () => {
+    // The other order: the aborted row reached the page before the abort frame did, and the
+    // settled ending was put in first — while the run the page watched still stood as running.
+    let state = applySessionSnapshot(EMPTY_BOTS_STATE, [
+      { key: SESSION, kind: "direct", updatedAt: 7300, status: "running", startedAt: 1000 },
+    ]);
+    state = applyBotsFrame(
+      state,
+      chat("delta", { role: "assistant", content: "说了一", timestamp: 1000 }),
+    );
+    state = applySessionSettled(state, SESSION, 7277);
+    expect(Object.keys(state.runs)).toEqual(["r-stop", `settled:${SESSION}`]);
+    state = applyBotsFrame(
+      state,
+      chat("aborted", { role: "assistant", content: "", timestamp: 7100, durationMs: 177 }),
+    );
+    expect(Object.keys(state.runs)).toEqual(["r-stop"]);
+    expect(state.runs["r-stop"]).toMatchObject({ state: "aborted", endedAt: 7277 });
+  });
 });
 
 // The frames below were captured live on the isolated gateway (2026-12-22, after

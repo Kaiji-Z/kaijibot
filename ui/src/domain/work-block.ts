@@ -224,14 +224,18 @@ function workRows(rows: ChatMessageRow[]): ChatMessageRow[] {
 
 /**
  * A session's rows split into turns: the user's own row opens one; the copy the gateway
- * re-persists of it seconds later (the same words in the transcript envelope) does not. Rows
- * above the first user row (history is the last 50) are a turn of their own. A turn the
- * gateway wrote for the model opens one too, with no user row (see `workItems`).
+ * re-persists of it seconds later (the same words in the transcript envelope) does not — but
+ * only behind the gateway's own echo of the words, a row without the envelope. A stored turn is
+ * never the original: after a reload every row is stored, and two turns with the same words are
+ * two (the second used to be swallowed, 2026-12-27). Rows above the first user row (history is
+ * the last 50) are a turn of their own. A turn the gateway wrote for the model opens one too,
+ * with no user row (see `workItems`).
  */
 export function turnsOf(rows: ChatMessageRow[]): Turn[] {
   const turns: Turn[] = [];
   let orphan: Turn | null = null;
   let lastUserText: string | null = null;
+  let lastUserRowEchoed = false;
   for (const item of workItems(rows)) {
     if (item.kind === "boundary") {
       const last = turns.at(-1);
@@ -246,11 +250,13 @@ export function turnsOf(rows: ChatMessageRow[]): Turn[] {
     if (row.role === "user") {
       const raw = textOfContent(row.content);
       const text = stripUserTurn(raw);
-      if (ENVELOPE_MARK_RE.test(raw) && lastUserText === text) {
+      const enveloped = ENVELOPE_MARK_RE.test(raw);
+      if (enveloped && lastUserRowEchoed && lastUserText === text) {
         continue;
       }
       turns.push({ user: row, rows: [] });
       lastUserText = text;
+      lastUserRowEchoed = !enveloped;
       continue;
     }
     const turn = turns.at(-1);

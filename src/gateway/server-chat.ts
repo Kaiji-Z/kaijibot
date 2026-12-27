@@ -86,25 +86,13 @@ function normalizeHeartbeatChatFinalText(params: {
   return { suppress: false, text: stripped.text };
 }
 
-function appendUniqueSuffix(base: string, suffix: string): string {
-  if (!suffix) {
-    return base;
-  }
-  if (!base) {
-    return suffix;
-  }
-  if (base.endsWith(suffix)) {
-    return base;
-  }
-  const maxOverlap = Math.min(base.length, suffix.length);
-  for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
-    if (base.slice(-overlap) === suffix.slice(0, overlap)) {
-      return base + suffix.slice(overlap);
-    }
-  }
-  return base + suffix;
-}
-
+// The engine reports each model call's text on its own: within a call the cumulative text grows
+// at its end, and a call that follows a tool call starts its text over. A snapshot that does not
+// extend the buffer is therefore a later call, and its delta is that call's new words, appended
+// as written. The delta is never matched against the buffer's tail for a repeat: a mark a model
+// writes twice in a row (`**`, a code fence, a blank line) is two real deltas, and taking the
+// second for a replay of the first dropped it (a phone, 2026-12-27: the fence came through as
+// one backtick and the reply stood twice, its final against its stored row).
 function resolveMergedAssistantText(params: {
   previousText: string;
   nextText: string;
@@ -120,7 +108,7 @@ function resolveMergedAssistantText(params: {
     }
   }
   if (nextDelta) {
-    return appendUniqueSuffix(previousText, nextDelta);
+    return previousText + nextDelta;
   }
   if (nextText) {
     return nextText;

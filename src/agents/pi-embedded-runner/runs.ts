@@ -19,6 +19,10 @@ import { normalizeOptionalString } from "../../shared/string-coerce.js";
 
 export type EmbeddedPiQueueHandle = {
   kind?: "embedded";
+  /** The run's id — the one its `agent` and `chat` events carry. The gateway reads it when the
+   *  run appends a transcript row, so the row's `session.message` mirror can name the run that
+   *  wrote it and the Control UI pairs a reply's final frame with its row by id (2026-12-27). */
+  runId?: string;
   queueMessage: (text: string) => Promise<void>;
   isStreaming: () => boolean;
   isCompacting: () => boolean;
@@ -214,6 +218,24 @@ export function resolveActiveEmbeddedRunSessionId(sessionKey: string): string | 
     resolveActiveReplyRunSessionId(normalizedSessionKey) ??
     ACTIVE_EMBEDDED_RUN_SESSION_IDS_BY_KEY.get(normalizedSessionKey)
   );
+}
+
+/**
+ * The id of the run registered on `sessionKey`, while that run is the one writing the session's
+ * transcript. The gateway names it on every row the run appends (`session.message.runId`);
+ * undefined when no run is on the session or the handle carries no id.
+ */
+export function resolveActiveEmbeddedRunId(sessionKey: string): string | undefined {
+  const normalizedSessionKey = sessionKey.trim();
+  if (!normalizedSessionKey) {
+    return undefined;
+  }
+  const sessionId = ACTIVE_EMBEDDED_RUN_SESSION_IDS_BY_KEY.get(normalizedSessionKey);
+  if (!sessionId) {
+    return undefined;
+  }
+  const runId = ACTIVE_EMBEDDED_RUNS.get(sessionId)?.runId;
+  return typeof runId === "string" && runId ? runId : undefined;
 }
 
 export function getActiveEmbeddedRunCount(): number {

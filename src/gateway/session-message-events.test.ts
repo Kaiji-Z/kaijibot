@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { clearActiveEmbeddedRun, setActiveEmbeddedRun } from "../agents/pi-embedded-runner/runs.js";
 import { appendAssistantMessageToSessionTranscript } from "../config/sessions/transcript.js";
 import { emitSessionLifecycleEvent } from "../sessions/session-lifecycle-events.js";
 import * as transcriptEvents from "../sessions/transcript-events.js";
@@ -334,6 +335,71 @@ describe("session.message websocket events", () => {
         modelProvider: "openai",
         model: "gpt-5.4",
       });
+    });
+  });
+
+  test("names the run that wrote a transcript row on session.message", async () => {
+    // The Control UI pairs a run's `chat` final frame with the row the engine persisted under it
+    // by words alone; a final whose words came through differently stood beside its own row (a
+    // phone, 2026-12-27). The mirror now says which run wrote it — the run registered on the
+    // session — in the id space of the `chat` frames. A row written with no run on the session
+    // carries none, and an aborted run's partial keeps its own: the abort clears the run before
+    // the partial is written.
+    const storePath = await createSessionStoreFile();
+    await writeSessionStore({
+      entries: { main: { sessionId: "sess-main", updatedAt: Date.now() } },
+      storePath,
+    });
+    const transcriptPath = path.join(path.dirname(storePath), "sess-main.jsonl");
+    await fs.writeFile(
+      transcriptPath,
+      JSON.stringify({ type: "session", version: 1, id: "sess-main" }),
+      "utf-8",
+    );
+    const handle = {
+      kind: "embedded" as const,
+      runId: "run-mirror",
+      queueMessage: async () => {},
+      isStreaming: () => true,
+      isCompacting: () => false,
+      abort: () => {},
+    };
+
+    await withOperatorSessionSubscriber(harness, async (ws) => {
+      const mirrorOf = async (messageId: string, message: Record<string, unknown>) => {
+        const next = waitForSessionMessageEvent(ws, "agent:main:main");
+        emitSessionTranscriptUpdate({
+          sessionFile: transcriptPath,
+          sessionKey: "agent:main:main",
+          message,
+          messageId,
+        });
+        return (await next).payload as { runId?: string };
+      };
+
+      setActiveEmbeddedRun("sess-main", handle, "agent:main:main");
+      try {
+        const written = await mirrorOf("msg-written", {
+          role: "assistant",
+          content: [{ type: "text", text: "查到了" }],
+        });
+        expect(written.runId).toBe("run-mirror");
+      } finally {
+        clearActiveEmbeddedRun("sess-main", handle, "agent:main:main");
+      }
+
+      const idle = await mirrorOf("msg-idle", {
+        role: "assistant",
+        content: [{ type: "text", text: "无人运行" }],
+      });
+      expect(idle.runId).toBeUndefined();
+
+      const aborted = await mirrorOf("msg-aborted", {
+        role: "assistant",
+        content: [{ type: "text", text: "说了一半" }],
+        kaijibotAbort: { aborted: true, origin: "rpc", runId: "run-aborted" },
+      });
+      expect(aborted.runId).toBe("run-aborted");
     });
   });
 

@@ -2,7 +2,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CURRENT_SESSION_VERSION } from "../../agent-engine/session-store.js";
+import { CURRENT_SESSION_VERSION, SessionManager } from "../../agent-engine/session-store.js";
+import {
+  clearActiveEmbeddedRun,
+  setActiveEmbeddedRun,
+} from "../../agents/pi-embedded-runner/runs.js";
 import {
   createActiveRun,
   createChatAbortContext,
@@ -10,6 +14,7 @@ import {
 } from "./chat.abort.test-helpers.js";
 
 type TranscriptLine = {
+  type?: string;
   message?: Record<string, unknown>;
 };
 
@@ -238,6 +243,99 @@ describe("chat abort transcript persistence", () => {
         runId: "run-stop-1",
       },
     });
+  });
+
+  // A new session's first reply stopped midway: the transcript file does not exist yet. The
+  // engine writes it as the run ends — its header, the user's turn, its aborted reply. A file
+  // created ahead of that (a bare header + the injected row) made the engine's first flush fail
+  // with EEXIST, a non-empty file is never overwritten, and the user's message of the stopped
+  // turn never reached the transcript (temporary gateway, 2026-12-27).
+  it("leaves a new session's transcript to the engine first, then adds its own row", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-chat-abort-new-"));
+    const sessionId = "sess-new-abort";
+    const transcriptPath = path.join(dir, `${sessionId}.jsonl`);
+    setMockSessionEntry(transcriptPath, sessionId);
+    const runId = "idem-abort-new-1";
+    const respond = vi.fn();
+    const context = createChatAbortContext({
+      chatAbortControllers: new Map([[runId, createActiveRun("main", { sessionId })]]),
+      chatRunBuffers: new Map([[runId, "Partial of a new session"]]),
+      chatDeltaSentAt: new Map([[runId, Date.now()]]),
+      removeChatRun: vi.fn().mockReturnValue({ sessionKey: "main", clientRunId: "client-new-1" }),
+      agentRunSeq: new Map<string, number>([
+        [runId, 1],
+        ["client-new-1", 2],
+      ]),
+      broadcast: vi.fn(),
+      nodeSendToSession: vi.fn(),
+      logGateway: { warn: vi.fn() },
+    });
+    const handle = {
+      kind: "embedded" as const,
+      runId,
+      queueMessage: async () => {},
+      isStreaming: () => true,
+      isCompacting: () => false,
+      abort: () => {},
+    };
+    setActiveEmbeddedRun(sessionId, handle, "main");
+    try {
+      await invokeChatAbortHandler({
+        handler: chatHandlers["chat.abort"],
+        context,
+        request: { sessionKey: "main", runId },
+        respond,
+      });
+
+      const [ok, payload] = respond.mock.calls.at(-1) ?? [];
+      expect(ok).toBe(true);
+      expect(payload).toMatchObject({ aborted: true, runIds: [runId] });
+
+      // The run is still unwinding: the file is the engine's to write.
+      await expect(fs.stat(transcriptPath)).rejects.toMatchObject({ code: "ENOENT" });
+
+      // The engine ends the run: it flushes the header, the user's turn and its aborted reply.
+      const engine = SessionManager.open(transcriptPath);
+      engine.appendMessage({ role: "user", content: "问一句", timestamp: 1 });
+      engine.appendMessage({
+        role: "assistant",
+        content: [{ type: "text", text: "Partial of a new session" }],
+        provider: "lab",
+        api: "openai-completions",
+        model: "lab-model",
+        stopReason: "aborted",
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        timestamp: 2,
+      });
+      clearActiveEmbeddedRun(sessionId, handle, "main");
+
+      await vi.waitFor(async () => {
+        const lines = await readTranscriptLines(transcriptPath);
+        expect(lines.some((line) => line.message?.idempotencyKey === `${runId}:assistant`)).toBe(
+          true,
+        );
+      });
+      const lines = await readTranscriptLines(transcriptPath);
+      expect(lines.map((line) => line.message?.role ?? line.type)).toEqual([
+        "session",
+        "user",
+        "assistant",
+        "assistant",
+      ]);
+      expect(lines.at(-1)?.message).toMatchObject({
+        idempotencyKey: `${runId}:assistant`,
+        kaijibotAbort: { aborted: true, origin: "rpc", runId },
+      });
+    } finally {
+      clearActiveEmbeddedRun(sessionId, handle, "main");
+    }
   });
 
   it("skips run-scoped transcript persistence when partial text is blank", async () => {

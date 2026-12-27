@@ -182,6 +182,7 @@ import {
   shouldWarnOnOrphanedUserRepair,
   shouldInjectHeartbeatPrompt,
 } from "./attempt.prompt-helpers.js";
+import { waitForSessionAbortSettle } from "./attempt.session-abort-settle.js";
 import {
   createYieldAbortedResponse,
   persistSessionsYieldContextMessage,
@@ -1445,6 +1446,8 @@ export async function runEmbeddedAttempt(
       let timedOut = false;
       let idleTimedOut = false;
       let timedOutDuringCompaction = false;
+      /** The session's own abort settle — it finishes writing the aborted reply before it resolves. */
+      let sessionAbortSettle: Promise<void> | undefined;
       const getAbortReason = (signal: AbortSignal): unknown =>
         "reason" in signal ? (signal as { reason?: unknown }).reason : undefined;
       const makeTimeoutAbortReason = (): Error => {
@@ -1490,7 +1493,10 @@ export async function runEmbeddedAttempt(
           runAbortController.abort(reason);
         }
         abortCompaction();
-        void activeSession.abort();
+        // Held onto so the run's end can wait for the session to finish unwinding (and
+        // write the aborted reply) before the run is declared over — see
+        // waitForSessionAbortSettle.
+        sessionAbortSettle ??= activeSession.abort().catch(() => {});
       };
       idleTimeoutTrigger = (error) => {
         idleTimedOut = true;
@@ -1572,6 +1578,8 @@ export async function runEmbeddedAttempt(
         cancel: (reason?: "user_abort" | "restart" | "superseded") => void;
       } = {
         kind: "embedded",
+        // The gateway names this run on every transcript row it writes (session.message.runId).
+        runId: params.runId,
         queueMessage: async (text: string) => {
           await activeSession.steer(text);
         },
@@ -2516,6 +2524,16 @@ export async function runEmbeddedAttempt(
         }
         if (params.replyOperation) {
           params.replyOperation.detachBackend(queueHandle);
+        }
+        // The run is not over for whoever writes to its transcript (the gateway appends
+        // the stopped turn's partial when the run ends) until the session has written
+        // its aborted reply and flushed a new session's file.
+        if (sessionAbortSettle) {
+          await waitForSessionAbortSettle({
+            settlePromise: sessionAbortSettle,
+            runId: params.runId,
+            sessionId: params.sessionId,
+          });
         }
         clearActiveEmbeddedRun(params.sessionId, queueHandle, params.sessionKey);
         params.abortSignal?.removeEventListener?.("abort", onAbort);

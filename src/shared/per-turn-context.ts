@@ -17,6 +17,11 @@
  * cut needs no guess about where a section with blank lines of its own ends. A heading of the
  * user's own — their notes, a document they pasted — stands without the mode behind it and
  * stays. `per-turn-context.test.ts` builds the real sections and holds the list to them.
+ *
+ * One more line is the model's: the note the reply path writes in front of the user's next
+ * words after they stopped a run (`ABORTED_RUN_NOTE`). It stands ahead of everything else in
+ * the turn and is taken off by its own `stripAbortedRunNote` — `stripPerTurnContext` leaves
+ * what stands in front of the context where it is.
  */
 
 const RECALLED_HEADING = "## Recalled Context";
@@ -142,4 +147,28 @@ export function stripPerTurnContext(text: string): string {
     return before.join("\n");
   }
   return [...before, "", ...after].join("\n");
+}
+
+/**
+ * The note the reply path puts in front of the user's next words after they stopped a run —
+ * a steer aborts the run in flight the same way (`applySessionHints` in
+ * `auto-reply/reply/body.ts`). It is for the model, like the context under it, and it stands
+ * ahead of everything else in the turn: the envelope, the context, the words. The strippers
+ * anchor at the start of a text, so a surface that shows the turn takes it off first
+ * (the gateway's `chat.history`, the Control UI; the Control UI showed the whole row as the
+ * user's message, 2026-12-27).
+ */
+export const ABORTED_RUN_NOTE =
+  "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.";
+
+const ABORTED_RUN_NOTE_RE = new RegExp(
+  `^${ABORTED_RUN_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\r?\\n)+`,
+);
+
+/**
+ * Takes the abort note off the front of a stored turn, the blank line after it too. Only the
+ * gateway's own line, whole: words that merely open like it are the user's and stay.
+ */
+export function stripAbortedRunNote(text: string): string {
+  return text.replace(ABORTED_RUN_NOTE_RE, "");
 }

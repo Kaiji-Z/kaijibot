@@ -111,3 +111,66 @@ describe("stripEnvelopeFromMessage", () => {
     expect(result.content).toBe(input.content);
   });
 });
+
+// The user's turn after a stop (or a steer): the reply path writes its abort note ahead of the
+// envelope. The strippers anchor at the start of a turn, so nothing under the note came off and
+// `chat.history` handed the Control UI the whole row, which rendered as the user's own message
+// (temporary gateway, 2026-12-27).
+describe("the abort note on the user's next turn", () => {
+  const NOTE =
+    "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.";
+  const WORDS = "SCENE_FAST 新话题之后完整跑完的一轮";
+  const stored = (between: string): string =>
+    [
+      NOTE,
+      "",
+      "Sender (untrusted metadata):",
+      "```json",
+      '{ "label": "KaijiBot Control UI (operator)", "id": "operator" }',
+      "```",
+      "",
+      ...(between ? [between, ""] : []),
+      `[Sun 2026-12-27 20:25 GMT+8] ${WORDS}`,
+    ].join("\n");
+
+  test("the turn comes back as the user's words, the note, the envelope and the stamp off", () => {
+    const result = stripEnvelopeFromMessage({ role: "user", content: stored("") }) as {
+      content?: string;
+      senderLabel?: string;
+    };
+    expect(result.content).toBe(WORDS);
+    expect(result.senderLabel).toBe("KaijiBot Control UI (operator)");
+  });
+
+  test("with the per-turn context riding under the note, the same words", () => {
+    const context = [
+      "## Current Mode: Hybrid",
+      "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+    ].join("\n");
+    const asText = stripEnvelopeFromMessage({ role: "user", content: stored(context) }) as {
+      content?: string;
+    };
+    expect(asText.content).toBe(WORDS);
+    // The transcript keeps a user row's words as one text block.
+    const asBlock = stripEnvelopeFromMessage({
+      role: "user",
+      content: [{ type: "text", text: stored(context) }],
+    }) as { content?: Array<{ type: string; text?: string }> };
+    expect(asBlock.content?.[0]?.text).toBe(WORDS);
+  });
+
+  test("a `text` field is read the same way", () => {
+    const result = stripEnvelopeFromMessage({ role: "user", text: stored("") }) as {
+      text?: string;
+    };
+    expect(result.text).toBe(WORDS);
+  });
+
+  test("is the gateway's own line on a user's turn: a reply that opens with it keeps its words", () => {
+    const reply = `${NOTE}\n\n上一轮我说到一半，接着说。`;
+    const result = stripEnvelopeFromMessage({ role: "assistant", content: reply }) as {
+      content?: string;
+    };
+    expect(result.content).toBe(reply);
+  });
+});

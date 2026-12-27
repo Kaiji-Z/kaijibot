@@ -3,6 +3,7 @@ import path from "node:path";
 import { CURRENT_SESSION_VERSION, SessionManager } from "../../agent-engine/session-store.js";
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
 import { resolveUserTurnThinkingDefault } from "../../agents/model-selection.js";
+import { waitForEmbeddedPiRunEnd } from "../../agents/pi-embedded-runner/runs.js";
 import { rewriteTranscriptEntriesInSessionFile } from "../../agents/pi-embedded-runner/transcript-rewrite.js";
 import { resolveAgentTimeoutMs } from "../../agents/timeout.js";
 import {
@@ -1118,8 +1119,7 @@ function persistAbortedPartials(params: {
     return;
   }
   const { storePath, entry } = loadSessionEntry(params.sessionKey);
-  for (const snapshot of params.snapshots) {
-    const sessionId = entry?.sessionId ?? snapshot.sessionId ?? snapshot.runId;
+  const append = (snapshot: AbortedPartialSnapshot, sessionId: string) => {
     const appended = appendAssistantTranscriptMessage({
       message: snapshot.text,
       sessionId,
@@ -1138,6 +1138,25 @@ function persistAbortedPartials(params: {
         `chat.abort transcript append failed: ${appended.error ?? "unknown error"}`,
       );
     }
+  };
+  for (const snapshot of params.snapshots) {
+    const sessionId = entry?.sessionId ?? snapshot.sessionId ?? snapshot.runId;
+    // A session whose transcript file does not exist yet is the engine's to write first: as
+    // the run it stops unwinds, the engine flushes the file with its header, the user's turn
+    // and its aborted reply. A file created here ahead of that made the engine's flush fail
+    // (a non-empty file is never overwritten) and the user's message of the stopped turn
+    // never reached the transcript (a new session's first reply stopped midway, temporary
+    // gateway 2026-12-27). The row still follows the engine's.
+    const transcriptPath = resolveTranscriptPath({
+      sessionId,
+      storePath,
+      sessionFile: entry?.sessionFile,
+    });
+    if (transcriptPath && !fs.existsSync(transcriptPath)) {
+      void waitForEmbeddedPiRunEnd(sessionId).then(() => append(snapshot, sessionId));
+      continue;
+    }
+    append(snapshot, sessionId);
   }
 }
 

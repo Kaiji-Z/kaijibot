@@ -44,6 +44,12 @@ export function ensureRun(
   return withRun(runs, newRun(runId, sessionKey, startedAt));
 }
 
+/** The run a page that watched none puts back for a session whose row still says `running`
+ *  after its turn was stopped (`applySessionSettled`, state/botsStore.ts). */
+export function settledRunId(sessionKey: string): string {
+  return `settled:${sessionKey}`;
+}
+
 export function finishRun(
   runs: Record<string, RunView>,
   runId: string,
@@ -63,7 +69,17 @@ export function finishRun(
   if (errorText && !next.errorText) {
     next.errorText = errorText;
   }
-  return withRun(runs, next);
+  const finished = withRun(runs, next);
+  // The session's settled ending is this run's turn told without the run, for a page that saw
+  // none of it. With the run ended on the page it stands as a second block of the same turn (a
+  // stop, 2026-12-27: two 「已停止」), so it steps aside.
+  const settled = settledRunId(run.sessionKey);
+  if (runId === settled || !(settled in finished)) {
+    return finished;
+  }
+  const rest = { ...finished };
+  delete rest[settled];
+  return rest;
 }
 
 /**

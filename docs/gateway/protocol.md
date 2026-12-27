@@ -433,7 +433,14 @@ before setting` / `patching` / `applying`) while the file on disk does not
 - `chat`: UI chat updates such as `chat.inject` and other transcript-only chat
   events.
 - `session.message` and `session.tool`: transcript/event-stream updates for a
-  subscribed session.
+  subscribed session. `session.message` carries the appended `message` with
+  its `messageId` and, when an embedded run wrote the row, `runId`: the
+  run's id in the same space as that run's `chat` frames (the id the client
+  gave a `chat.send`; for other launches, the client run id the gateway
+  linked to the engine run). A row written while no run is on the session
+  carries no `runId`; an aborted run's partial names the aborted run. The
+  field is additive (2026-12-27); a client that does not read it is
+  unaffected.
 - `sessions.changed`: session index or metadata changed.
 - `presence`: system presence snapshot updates.
 - `tick`: periodic keepalive / liveness event.

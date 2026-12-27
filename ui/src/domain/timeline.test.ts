@@ -115,8 +115,20 @@ describe("mergeMessageRow", () => {
 });
 
 describe("buildTimeline", () => {
-  const assistant = (text: string, timestamp: number, messageId: string): ChatMessageRow =>
-    row({ role: "assistant", content: text, timestamp, messageId, provider: "zai" });
+  const assistant = (
+    text: string,
+    timestamp: number,
+    messageId: string,
+    over: { runId?: string; stopReason?: string } = {},
+  ): ChatMessageRow =>
+    row({
+      role: "assistant",
+      content: text,
+      timestamp,
+      messageId,
+      provider: "zai",
+      ...over,
+    });
   const finalOf = (runId: string, text: string) => ({
     sessionKey: "agent:main:main",
     runId,
@@ -198,6 +210,87 @@ describe("buildTimeline", () => {
     expect(kinds(entries)).toEqual(["message", "activity", "message"]);
     expect(blockAt(entries, 1).final).toBeNull();
     expect(entries[2]).toMatchObject({ kind: "message", role: "assistant", text: reply });
+  });
+
+  it("a final and the row that names its run pair by that id, whatever their words", () => {
+    // The `session.message` mirror names the run that wrote it (`runId`; gateway, 2026-12-27).
+    // Before the id the two were paired by words alone, and a final whose words came through
+    // differently from its row stood beside it: a phone showed one answer twice, its second copy
+    // with `**` as `*` and a code fence as one backtick. Same run, same reply — the row says it
+    // once.
+    const stored = "查到了。**周六**适合出门。\n\n```ts\nconst a = 1;\n```";
+    const streamed = "查到了。*周六*适合出门。\n\n`ts\nconst a = 1;\n`";
+    const rows = [
+      row({ timestamp: 100, messageId: "u1" }),
+      assistant("我先查一下", 250, "a0", { runId: "r1", stopReason: "toolUse" }),
+      assistant(stored, 400, "a1", { runId: "r1" }),
+    ];
+    const runs = [run("r1", 200)];
+    const finals = { r1: finalOf("r1", `我先查一下${streamed}`) };
+    // The final first, the row still on its way: the block shows it.
+    const before = buildTimeline({ rows: [rows[0]!], runs, finals });
+    expect(kinds(before)).toEqual(["message", "activity"]);
+    expect(blockAt(before, 1).final).toBe(`我先查一下${streamed}`);
+    // The run's rows land: the reply's row stands for the final, the remark stays its own message.
+    const entries = buildTimeline({ rows, runs, finals });
+    expect(kinds(entries)).toEqual(["message", "activity", "message", "message"]);
+    expect(blockAt(entries, 1).final).toBeNull();
+    expect(
+      entries.filter((e) => e.kind === "message").map((e) => (e.kind === "message" ? e.text : "")),
+    ).toEqual(["你好", "我先查一下", stored]);
+  });
+
+  it("a row that names another run is never this run's mirror, words or no", () => {
+    const entries = buildTimeline({
+      rows: [
+        row({ timestamp: 100, messageId: "u1" }),
+        // Another run wrote this one in the same window; the words differ from the final.
+        assistant("别的话", 300, "x1", { runId: "r9" }),
+        assistant("查到了", 400, "a1", { runId: "r1" }),
+      ],
+      runs: [run("r1", 200)],
+      finals: { r1: finalOf("r1", "查到了") },
+    });
+    expect(
+      entries.filter((e) => e.kind === "message").map((e) => (e.kind === "message" ? e.text : "")),
+    ).toEqual(["你好", "别的话", "查到了"]);
+    expect(blockAt(entries, 1).final).toBeNull();
+  });
+
+  it("what the run said before a tool call stays its own message once the reply's row lands", () => {
+    // The stream glues the remark and the reply into one text, so the remark is a strict prefix
+    // of the final. Once the reply's row landed the block showed no final, and the remark —
+    // taken for an older save of the reply — was gone until a reload (probe 2026-12-27: the
+    // user's turn, an empty block, the reply). A call a tool followed is a message of its own.
+    const remark = "我先查一下。";
+    const reply = "查到了。";
+    const runs = [run("r1", 200)];
+    const finals = { r1: finalOf("r1", `${remark}${reply}`) };
+    const user = row({ timestamp: 100, messageId: "u1" });
+    const saidBefore = assistant(remark, 250, "a0", { stopReason: "toolUse" });
+    const pending = buildTimeline({ rows: [user, saidBefore], runs, finals });
+    // No reply row yet: the remark's words sit at the head of the block's final.
+    expect(kinds(pending)).toEqual(["message", "activity"]);
+    expect(blockAt(pending, 1).final).toBe(`${remark}${reply}`);
+    const landed = buildTimeline({
+      rows: [user, saidBefore, assistant(reply, 400, "a1", { stopReason: "stop" })],
+      runs,
+      finals,
+    });
+    expect(kinds(landed)).toEqual(["message", "activity", "message", "message"]);
+    expect(
+      landed.filter((e) => e.kind === "message").map((e) => (e.kind === "message" ? e.text : "")),
+    ).toEqual(["你好", remark, reply]);
+    expect(blockAt(landed, 1).final).toBeNull();
+    // An older save of the reply (no tool call followed it) is still no message of its own.
+    const saved = buildTimeline({
+      rows: [user, assistant("查", 300, "s1"), assistant(reply, 400, "a1", { stopReason: "stop" })],
+      runs,
+      finals,
+    });
+    expect(
+      saved.filter((e) => e.kind === "message").map((e) => (e.kind === "message" ? e.text : "")),
+    ).toEqual(["你好", reply]);
   });
 
   it("one run's final never lands on another run's block", () => {
@@ -501,6 +594,91 @@ describe("buildTimeline", () => {
     ]);
   });
 
+  // The user's turn after a stop (a steer aborts the run in flight the same way): the reply
+  // path writes its abort note ahead of the envelope (temporary gateway, 2026-12-27).
+  const ABORT_NOTE =
+    "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.";
+  const enveloped = (
+    words: string,
+    messageId: string,
+    timestamp: number,
+    inFront = "",
+  ): ChatMessageRow =>
+    row({
+      timestamp,
+      messageId,
+      content: `${inFront}Sender (untrusted metadata):
+\`\`\`json
+{"label":"operator","id":"operator"}
+\`\`\`
+
+[Sun 2026-12-27 20:25 GMT+8] ${words}`,
+    });
+  const said = (entries: ReturnType<typeof buildTimeline>) =>
+    entries.flatMap((e) => (e.kind === "message" ? [[e.role, e.text] as const] : []));
+
+  it("the turn after a stop is the user's words once, live as after a reload", () => {
+    // Live, one message is two rows: the gateway's own echo of the words, then the row the
+    // engine stores, the note in front of its envelope. The note kept the envelope on screen
+    // and the row read as a second bubble opening with 「Note: The previous agent run was
+    // aborted…」 (2026-12-27).
+    const noted = enveloped("新话题", "u2", 2, `${ABORT_NOTE}\n\n`);
+    const live = buildTimeline({
+      rows: [row({ timestamp: 1, messageId: "u1", content: "新话题" }), noted],
+      runs: [],
+      finals: {},
+    });
+    expect(said(live)).toEqual([["user", "新话题"]]);
+    // After a reload only the stored row is left, and it reads the same.
+    expect(said(buildTimeline({ rows: [noted], runs: [], finals: {} }))).toEqual([
+      ["user", "新话题"],
+    ]);
+  });
+
+  it("two turns with the same words stay two after a reload, both rows in the envelope", () => {
+    // The mirror rule took any identical user row for the gateway's re-persisted copy. After a
+    // reload every row is the stored one, so the second of two same-word messages was swallowed
+    // and its reply stood under the first.
+    const again = buildTimeline({
+      rows: [
+        enveloped("再来一次", "u1", 1),
+        assistant("第一次的回答", 2, "a1"),
+        enveloped("再来一次", "u2", 3),
+        assistant("第二次的回答", 4, "a2"),
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(said(again)).toEqual([
+      ["user", "再来一次"],
+      ["assistant", "第一次的回答"],
+      ["user", "再来一次"],
+      ["assistant", "第二次的回答"],
+    ]);
+  });
+
+  it("a reply stays on screen when the next turn's reply opens with the same words", () => {
+    // A life assistant says 「好的。」 often. The snapshot rule took the first reply for an
+    // earlier save of the second — its text is a prefix — and the first turn lost its answer
+    // as soon as the second landed (2026-12-27).
+    const entries = buildTimeline({
+      rows: [
+        enveloped("收到", "u1", 1),
+        assistant("好的。", 2, "a1"),
+        enveloped("谢谢", "u2", 3),
+        assistant("好的。周末的安排我记下了。", 4, "a2"),
+      ],
+      runs: [],
+      finals: {},
+    });
+    expect(said(entries)).toEqual([
+      ["user", "收到"],
+      ["assistant", "好的。"],
+      ["user", "谢谢"],
+      ["assistant", "好的。周末的安排我记下了。"],
+    ]);
+  });
+
   it("the stored turn of a user message reads as the words once, per-turn context or not", () => {
     // A user's turn as the transcript stores it for the model (session file 2026-11-28; a phone
     // showed it 2026-12-24): the envelope, the per-turn context, then the stamped words. The
@@ -636,6 +814,22 @@ describe("the words of a stored turn", () => {
   it("the envelope alone still comes off as before", () => {
     expect(stripUserTurn(STORED_TURN.replace(/## Current Mode[^]*?\n\n(?=\[Thu)/, ""))).toBe(WORDS);
     expect(stripGatewayEnvelope(STORED_TURN)).toMatch(/^## Current Mode: Hybrid/);
+  });
+
+  // The turn after a stop carries the reply path's abort note ahead of the envelope (temporary
+  // gateway, 2026-12-27). The envelope stripper anchors at the start of the text, so the note
+  // kept the envelope and the stamp on screen as the user's own words.
+  it("the abort note in front of a stored turn comes off with the envelope", () => {
+    const note =
+      "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.";
+    const envelopeAlone = STORED_TURN.replace(/## Current Mode[^]*?\n\n(?=\[Thu)/, "");
+    expect(stripUserTurn(`${note}\n\n${STORED_TURN}`)).toBe(WORDS);
+    expect(stripUserTurn(`${note}\n\n${envelopeAlone}`)).toBe(WORDS);
+    expect(stripRowText(row({ content: `${note}\n\n${STORED_TURN}` }))).toBe(WORDS);
+    expect(stripPreview(`${note}\n\n${STORED_TURN}`)).toBe(WORDS);
+    // What a person wrote that merely opens like the note is their words.
+    const own = "Note: The previous agent run was aborted by the user. 这句提示词是什么意思";
+    expect(stripUserTurn(own)).toBe(own);
   });
 
   it("clean words pass through as written", () => {

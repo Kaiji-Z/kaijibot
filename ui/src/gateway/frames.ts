@@ -71,6 +71,9 @@ export type SessionMessagePayload = {
   };
   messageSeq?: number;
   messageId?: string;
+  /** The run that wrote the row, in the id space of the `chat` frames; absent when the gateway
+   *  attributes the row to no run (an older gateway never sends it). */
+  runId?: string;
   session?: Record<string, unknown>;
   updatedAt?: number;
 };

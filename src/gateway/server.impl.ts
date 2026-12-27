@@ -6,7 +6,10 @@ import {
   resolveAgentWorkspaceDir,
   resolveDefaultAgentId,
 } from "../agents/agent-scope.js";
-import { getActiveEmbeddedRunCount } from "../agents/pi-embedded-runner/runs.js";
+import {
+  getActiveEmbeddedRunCount,
+  resolveActiveEmbeddedRunId,
+} from "../agents/pi-embedded-runner/runs.js";
 import { registerSkillsChangeListener } from "../agents/skills/refresh.js";
 import { initSubagentRegistry } from "../agents/subagent-registry.js";
 import { getTotalPendingReplies } from "../auto-reply/reply/dispatcher-registry.js";
@@ -161,6 +164,7 @@ import { resolveHookClientIpConfig } from "./server/hooks.js";
 import { createReadinessChecker } from "./server/readiness.js";
 import { loadGatewayTlsRuntime } from "./server/tls.js";
 import { resolveSharedGatewaySessionGeneration } from "./server/ws-shared-generation.js";
+import { resolveSessionMessageRunId } from "./session-message-run.js";
 import { resolveSessionKeyForTranscriptFile } from "./session-transcript-key.js";
 import {
   attachKaijiBotTranscriptMeta,
@@ -1375,6 +1379,13 @@ export async function startGatewayServer(
             ...(typeof update.messageId === "string" ? { id: update.messageId } : {}),
             ...(typeof messageSeq === "number" ? { seq: messageSeq } : {}),
           });
+          // The run that wrote the row, for clients pairing a reply's final frame with its row.
+          const runId = resolveSessionMessageRunId({
+            message: update.message,
+            activeRunId: resolveActiveEmbeddedRunId(sessionKey),
+            clientRunIdOf: (engineRunId) =>
+              chatRunState.registry.peek(engineRunId)?.clientRunId ?? engineRunId,
+          });
           broadcastToConnIds(
             "session.message",
             {
@@ -1382,6 +1393,7 @@ export async function startGatewayServer(
               message,
               ...(typeof update.messageId === "string" ? { messageId: update.messageId } : {}),
               ...(typeof messageSeq === "number" ? { messageSeq } : {}),
+              ...(runId ? { runId } : {}),
               ...sessionSnapshot,
             },
             connIds,

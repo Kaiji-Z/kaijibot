@@ -266,6 +266,33 @@ describe("turnsOf", () => {
     expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", "t1", "a2"]);
   });
 
+  // The turn after a stop (a steer aborts the run in flight the same way) opens with the reply
+  // path's abort note, ahead of the envelope (temporary gateway, 2026-12-27).
+  it("a turn with the abort note in front of it is the same message, read by its words", () => {
+    const noted: ChatMessageRow = {
+      ...storedTurn,
+      content: `Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.\n\n${storedTurn.content}`,
+    };
+    const turns = turnsOf([userRow, callRow, noted, resultRow, finalRow]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.user).toBe(userRow);
+    expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", "t1", "a2"]);
+    // Alone (after a reload) it opens the turn, and a retry re-sends its words, not the note.
+    expect(retryTextOf([noted])).toBe("请读取工作区根目录下的 AGENTS.md");
+  });
+
+  it("two turns with the same words stay two after a reload, both rows the stored ones", () => {
+    // The copy rule took the second stored row for the gateway's re-persisted copy of the
+    // first, and the second reply stood under the first turn.
+    const first: ChatMessageRow = { ...storedTurn, messageId: "u1", timestamp: 1000 };
+    const again: ChatMessageRow = { ...storedTurn, messageId: "u3", timestamp: 3000 };
+    const secondReply: ChatMessageRow = { ...finalRow, messageId: "a3", timestamp: 3100 };
+    const turns = turnsOf([first, finalRow, again, secondReply]);
+    expect(turns.map((turn) => turn.user?.messageId)).toEqual(["u1", "u3"]);
+    expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a2"]);
+    expect(turns[1]?.rows.map((row) => row.messageId)).toEqual(["a3"]);
+  });
+
   it("a retry re-sends the words out of such a turn, not the context", () => {
     const refused: ChatMessageRow = { ...finalRow, content: [], stopReason: "error" };
     expect(retryTextOf([storedTurn, refused])).toBe("请读取工作区根目录下的 AGENTS.md");

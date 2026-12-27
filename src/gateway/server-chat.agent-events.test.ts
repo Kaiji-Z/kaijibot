@@ -468,6 +468,71 @@ describe("agent event handler", () => {
     nowSpy.mockRestore();
   });
 
+  it("keeps every character of a later segment that streams token by token", () => {
+    // A model call that follows a tool call starts its cumulative text over, so none of its
+    // snapshots extends the run's buffer; and a mark the model writes twice in a row (`**`, a
+    // code fence) is two real deltas, not one delta repeated (a phone, 2026-12-27: the fence
+    // came through as one backtick and the reply stood twice, its final against its row).
+    let now = 12_100;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const { broadcast, chatRunState, handler } = createHarness();
+    chatRunState.registry.add("run-marks", {
+      sessionKey: "session-marks",
+      clientRunId: "client-marks",
+    });
+
+    handler({
+      runId: "run-marks",
+      seq: 1,
+      stream: "assistant",
+      ts: Date.now(),
+      data: { text: "我先查一下。", delta: "我先查一下。" },
+    });
+
+    const reply = "查到了。**周六**适合出门。\n\n```ts\nconst a = 1;\n```";
+    const pieces = [
+      "查到了。",
+      "*",
+      "*",
+      "周六",
+      "*",
+      "*",
+      "适合出门。",
+      "\n",
+      "\n",
+      "`",
+      "`",
+      "`",
+      "ts\nconst a = 1;\n",
+      "`",
+      "`",
+      "`",
+    ];
+    let cumulative = "";
+    let seq = 2;
+    for (const piece of pieces) {
+      now += 200;
+      cumulative += piece;
+      handler({
+        runId: "run-marks",
+        seq,
+        stream: "assistant",
+        ts: Date.now(),
+        data: { text: cumulative, delta: piece },
+      });
+      seq += 1;
+    }
+    emitLifecycleEnd(handler, "run-marks", seq);
+
+    const finalPayload = broadcast.mock.calls.filter(([event]) => event === "chat").at(-1)?.[1] as {
+      state?: string;
+      message?: { content?: Array<{ text?: string }> };
+    };
+    expect(finalPayload.state).toBe("final");
+    expect(finalPayload.message?.content?.[0]?.text).toBe(`我先查一下。${reply}`);
+    nowSpy.mockRestore();
+  });
+
   it("flushes merged segmented text before final when latest segment is throttled", () => {
     let now = 10_800;
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);

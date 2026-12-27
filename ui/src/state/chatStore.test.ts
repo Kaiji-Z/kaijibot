@@ -72,6 +72,58 @@ describe("applyChatFrame", () => {
   });
 });
 
+// A stop mid-stream (browser 2026-12-27): the gateway answers `chat.abort` with an `aborted`
+// frame that carries the partial text, then persists the partial as rows a moment later.
+describe("a stopped run keeps its words", () => {
+  it("a stopped run keeps the words it had written: the aborted frame's text is its reply until its row lands", () => {
+    // The gateway's abort frame carries the partial text. The stream buffer went with it (the
+    // bubble cleared) and the store kept no final, so until the persisted row reached the page
+    // the half-written reply was nowhere — and it stayed nowhere when no row came (2026-12-27).
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", [
+      { role: "user", content: "在吗", timestamp: 100, messageId: "u1" },
+    ]);
+    state = applyChatFrame(state, chatFrame("delta", "说了一半"));
+    state = applyChatFrame(state, chatFrame("aborted", "说了一半"));
+    expect(state.streaming).toEqual({ runId: null, text: "" });
+    expect(state.finals.r1?.text).toBe("说了一半");
+    // The row the gateway persisted for the partial takes over; the reply still shows once.
+    state = applySessionMessage(
+      state,
+      {
+        type: "event",
+        event: "session.message",
+        payload: {
+          sessionKey: "agent:main:main",
+          messageId: "a1",
+          runId: "r1",
+          message: {
+            role: "assistant",
+            content: [{ type: "text", text: "说了一半" }],
+            timestamp: 400,
+          },
+        },
+      }.payload as never,
+    );
+    const stopped: RunView = {
+      runId: "r1",
+      sessionKey: "agent:main:main",
+      startedAt: 200,
+      endedAt: 400,
+      state: "aborted",
+      steps: [],
+      children: [],
+    };
+    const entries = timelineOf(state, [stopped]);
+    expect(
+      entries
+        .filter((entry) => entry.kind === "message")
+        .map((entry) => (entry.kind === "message" ? entry.text : "")),
+    ).toEqual(["在吗", "说了一半"]);
+    const block = entries.find((entry) => entry.kind === "activity");
+    expect(block?.kind === "activity" ? block.final : undefined).toBeNull();
+  });
+});
+
 describe("applySessionMessage", () => {
   it("a `session.message` mirror lands by messageId; a repeated mirror replaces, not duplicates", () => {
     let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
@@ -89,6 +141,23 @@ describe("applySessionMessage", () => {
     state = applySessionMessage(state, mirror("m1", "pong（定稿）").payload as never);
     expect(state.rows).toHaveLength(1);
     expect(state.rows[0]?.messageId).toBe("m1");
+  });
+
+  it("a mirror keeps the id of the run that wrote it; one without an id gets none", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    const mirror = (runId?: string): GatewayFrame => ({
+      type: "event",
+      event: "session.message",
+      payload: {
+        sessionKey: "agent:main:main",
+        messageId: `m-${runId ?? "none"}`,
+        ...(runId ? { runId } : {}),
+        message: { role: "assistant", content: "pong", timestamp: 500 },
+      },
+    });
+    state = applySessionMessage(state, mirror("r1").payload as never);
+    state = applySessionMessage(state, mirror().payload as never);
+    expect(state.rows.map((r) => r.runId)).toEqual(["r1", undefined]);
   });
 
   it("the history rows are replaced as a whole by the pull", () => {
@@ -255,6 +324,36 @@ describe("a turn's work and a message just sent", () => {
           "",
           "## Current Mode: Hybrid",
           "Execute the task first, then offer a brief relevant insight (1-2 sentences)",
+          "",
+          "[Thu 2026-12-24 20:22 GMT+8] 读一下",
+        ].join("\n"),
+      }).payload as never,
+    );
+    expect(state.pendingTurn).toMatchObject({ runId: "r1", echoed: true });
+    const messages = timelineOf(state).filter((entry) => entry.kind === "message");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ role: "user", text: "读一下" });
+  });
+
+  // The row the engine stores after a stop opens with the reply path's abort note, ahead of the
+  // envelope (temporary gateway, 2026-12-27): it is still the echo of the message just sent.
+  it("the echo of a turn that opens with the abort note is still the echo", () => {
+    let state = applyChatHistory(EMPTY_CHAT_STATE, "agent:main:main", []);
+    state = applySending(state, sent);
+    state = applySent(state, "l1", "r1");
+    state = applySessionMessage(
+      state,
+      mirror({
+        role: "user",
+        timestamp: 5400,
+        messageId: "u9",
+        content: [
+          "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.",
+          "",
+          "Sender (untrusted metadata):",
+          "```json",
+          '{"label":"operator","id":"operator"}',
+          "```",
           "",
           "[Thu 2026-12-24 20:22 GMT+8] 读一下",
         ].join("\n"),

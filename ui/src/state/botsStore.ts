@@ -1,6 +1,12 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AgentId } from "../domain/ids.ts";
-import { applyAgentEvent, botIdOfSessionKey, ensureRun, finishRun } from "../domain/run-steps.ts";
+import {
+  applyAgentEvent,
+  botIdOfSessionKey,
+  ensureRun,
+  finishRun,
+  settledRunId,
+} from "../domain/run-steps.ts";
 import type { Bot, FinalMessage, RunView, SessionRow } from "../domain/types.ts";
 import {
   asObject,
@@ -210,8 +216,21 @@ export function applySessionSettled(
   sessionKey: string,
   endedAt: number,
 ): BotsState {
-  const runId = `settled:${sessionKey}`;
+  const runId = settledRunId(sessionKey);
   const startedAt = state.rows[sessionKey]?.startedAt ?? endedAt;
+  // A run the page watched already ended this turn: its own block says how the turn went, and
+  // the settled one would stand beside it (a stop on the live page, 2026-12-27: two 「已停止」
+  // blocks for one turn). The settled ending is for a page that saw no run.
+  const watched = Object.values(state.runs).some(
+    (run) =>
+      run.sessionKey === sessionKey &&
+      run.runId !== runId &&
+      run.state !== "running" &&
+      (run.endedAt ?? run.startedAt ?? 0) >= startedAt,
+  );
+  if (watched) {
+    return state;
+  }
   const existing = state.runs[runId];
   if (existing && existing.startedAt === startedAt && existing.endedAt === endedAt) {
     return state;

@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { applySessionHints } from "../auto-reply/reply/body.js";
 import { buildCognitiveModePrompt } from "../cognitive/context-writer.js";
 import { formatCorrectionsPrompt } from "../cognitive/correction/injector.js";
 import type { CorrectionRecord } from "../cognitive/correction/types.js";
 import { buildModePromptSection } from "../cognitive/mode-router.js";
 import type { CognitiveMode, PersonaTree } from "../cognitive/types.js";
-import { PER_TURN_CONTEXT_HEADINGS, stripPerTurnContext } from "./per-turn-context.js";
+import {
+  ABORTED_RUN_NOTE,
+  PER_TURN_CONTEXT_HEADINGS,
+  stripAbortedRunNote,
+  stripPerTurnContext,
+} from "./per-turn-context.js";
 
 const MODES: CognitiveMode[] = ["task", "insight", "hybrid", "proactive"];
 const LOCALES = ["zh", "en"] as const;
@@ -229,5 +235,45 @@ describe("the heading list against the sections that ride in front of the user's
     expect(
       stripPerTurnContext(`${buildModePromptSection("task")}\n\n${onboarding}\n\n${STAMPED}`),
     ).toBe(STAMPED);
+  });
+});
+
+// After a stop (or a steer, which aborts the run in flight) the reply path writes its own note
+// in front of the user's next words — ahead of the envelope, so the strippers that anchor at
+// the start of a turn could not reach what sat under it, and the Control UI showed the whole
+// row as the user's message twice (temporary gateway, 2026-12-27).
+describe("the abort note in front of the user's next turn", () => {
+  const turn = [
+    "Sender (untrusted metadata):",
+    "```json",
+    '{ "label": "KaijiBot Control UI (operator)", "id": "operator" }',
+    "```",
+    "",
+    STAMPED,
+  ].join("\n");
+
+  it("is the line the reply path writes, and comes off whole, the blank line after it too", async () => {
+    const stored = await applySessionHints({ baseBody: turn, abortedLastRun: true });
+    expect(stored).toBe(`${ABORTED_RUN_NOTE}\n\n${turn}`);
+    expect(stripAbortedRunNote(stored)).toBe(turn);
+  });
+
+  it("leaves a turn that carries no note as it is", () => {
+    for (const text of ["", "你好", STAMPED, turn, "## 我的笔记\n今天做了什么"]) {
+      expect(stripAbortedRunNote(text)).toBe(text);
+    }
+  });
+
+  it("is the gateway's own line only: words that merely open like it are the user's", () => {
+    const own = "Note: The previous agent run was aborted by the user. 这句提示词是什么意思";
+    expect(stripAbortedRunNote(own)).toBe(own);
+  });
+
+  it("stays where the per-turn context is taken off on its own", () => {
+    // `stripPerTurnContext` knows the context between a turn's envelope and its words; the note
+    // is a separate line and comes off by itself, as the tests above hold.
+    const stored = `${ABORTED_RUN_NOTE}\n\n${buildModePromptSection("hybrid")}\n\n${STAMPED}`;
+    expect(stripPerTurnContext(stored)).toBe(`${ABORTED_RUN_NOTE}\n\n${STAMPED}`);
+    expect(stripAbortedRunNote(stripPerTurnContext(stored))).toBe(STAMPED);
   });
 });

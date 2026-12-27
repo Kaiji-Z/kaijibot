@@ -1,4 +1,4 @@
-import { stripPerTurnContext } from "../../../src/shared/per-turn-context.js";
+import { stripAbortedRunNote, stripPerTurnContext } from "../../../src/shared/per-turn-context.js";
 import {
   splitDrainedSystemEvents,
   stripSystemEventTurn,
@@ -138,9 +138,10 @@ export function isSyntheticTurn(role: string, text: string): boolean {
 
 // ── A run's final text against its persisted mirror ──
 //
-// The `chat final` frame lands first; the gateway persists the same assistant message as its
-// own row a moment later. Both carry the same text, so the block shows the final only until that
-// row is on screen — a reply renders exactly once, whichever lands first.
+// The `chat final` frame and the row the engine persisted for the same reply each reach the page
+// on their own (the row first, the frame a moment later); a reply renders exactly once, whichever
+// lands first. Since 2026-12-27 the row's `session.message` mirror names the run that wrote it
+// (`runId`), and the two pair by that id; a row without one (an older gateway) pairs by words.
 //
 // The stream's text is ONE for the whole run, though: the gateway glues each model call's words
 // to the last (src/gateway/server-chat.ts, `resolveMergedAssistantText`), so what the bot said
@@ -281,9 +282,14 @@ export function stripAssistantTurn(text: string): string {
  * (seen on a phone as the user's own message, 2026-12-24). It is the model's, not the user's:
  * it comes off with the envelope, so the row reads as the words the user sent and a retry
  * re-sends them.
+ *
+ * Ahead of even the envelope stands the reply path's note after a stopped run (a steer aborts
+ * the run in flight the same way). The envelope stripper anchors at the start of the text, so
+ * the note comes off first: it used to keep the whole row on screen as a second bubble
+ * (a phone, 2026-12-27).
  */
 export function stripUserTurn(text: string): string {
-  const withoutContext = stripPerTurnContext(text.replace(ENVELOPE_RE, ""));
+  const withoutContext = stripPerTurnContext(stripAbortedRunNote(text).replace(ENVELOPE_RE, ""));
   const stripped = withoutContext.replace(TIMESTAMP_RE, "");
   // Only envelope-carrying texts get trimmed (clean text passes through byte-for-byte).
   return stripped === text ? text : stripped.replace(/^\s+/, "");
@@ -331,7 +337,9 @@ export function mergeMessageRow(rows: ChatMessageRow[], row: ChatMessageRow): Ch
  * rows. The old UI hides the silent ones (`isAssistantSilentReply`) and renders the streamed
  * text once; here: drop empty assistant rows, then collapse any assistant row whose text is a
  * prefix of a later assistant row's text (same turn, earlier snapshot). Two identical failure
- * notices from two separate runs also collapse — the newer one stands for both.
+ * notices from two separate runs also collapse — the newer one stands for both. The search for
+ * a later save ends at the user's next words: a reply under them is another turn's, however it
+ * opens (two turns whose replies opened alike used to lose the first answer, 2026-12-27).
  */
 export function collapseAssistantRows(rows: ChatMessageRow[]): ChatMessageRow[] {
   const byTime = rows.toSorted((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
@@ -349,6 +357,9 @@ export function collapseAssistantRows(rows: ChatMessageRow[]): ChatMessageRow[] 
       continue;
     }
     for (let j = i + 1; j < byTime.length; j += 1) {
+      if (byTime[j]?.role === "user") {
+        break;
+      }
       if (texts[j] === null) {
         continue;
       }
@@ -454,12 +465,23 @@ type ActivityEntry = Extract<TimelineEntry, { kind: "activity" }>;
 /** How far back a re-persisted user mirror may sit from the user's own row. */
 const USER_MIRROR_LOOKBACK = 12;
 
-function isRepeatedUserMirror(entries: TimelineEntry[], text: string): boolean {
+/**
+ * Whether the user row being placed is the copy the gateway re-persists of a row already on
+ * screen: the nearest earlier user entry with the same words, when that entry is the gateway's
+ * own echo of the words just sent — a row without the envelope (`echoedRows`). A stored turn is
+ * never the original: after a reload every row is stored, and two turns with the same words are
+ * two (the second used to be swallowed, 2026-12-27).
+ */
+function isRepeatedUserMirror(
+  entries: TimelineEntry[],
+  text: string,
+  echoedRows: ReadonlySet<TimelineEntry>,
+): boolean {
   const floor = Math.max(0, entries.length - USER_MIRROR_LOOKBACK);
   for (let index = entries.length - 1; index >= floor; index -= 1) {
     const entry = entries[index];
     if (entry?.kind === "message" && entry.role === "user" && entry.text === text) {
-      return true;
+      return echoedRows.has(entry);
     }
   }
   return false;
@@ -528,21 +550,50 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
   const rowsByTime = collapseAssistantRows(conversationRows(input.rows));
   // The latest run whose final is known, with the block that carries it. Its rows — snapshots
   // of the final, then the mirror — are judged against that text whether or not the mirror is
-  // already on screen. `said` is what the run said before its reply so far. (A holder, not a
+  // already on screen. `said` is what the run said before its reply so far; `mirror` is the
+  // reply's own row when it is on screen (found ahead, see `mirrorRowOf`). (A holder, not a
   // `let`: blocks are pushed from a closure.)
   const open: {
-    final: { block: ActivityEntry; text: string; said: string[] } | null;
+    final: {
+      block: ActivityEntry;
+      text: string;
+      said: string[];
+      mirror: ChatMessageRow | undefined;
+    } | null;
   } = { final: null };
+  // The user entries on screen that came from a row without the envelope — the gateway's own
+  // echo of the words just sent. Only their stored copy is a mirror (see `isRepeatedUserMirror`).
+  const echoedRows = new Set<TimelineEntry>();
 
-  // The reply's own row inside a run's window, read in time order: the same words as the final,
-  // or the final with what came before it off its head. What comes before is the run's own —
-  // the words of a call a tool followed, an older save of the reply — and each row met on the
-  // way is taken as said before the next is judged.
+  // The reply's own row inside a run's window, read in time order. By id first: the run's last
+  // assistant row that no tool call followed — the `session.message` mirror names the run that
+  // wrote it (gateway, 2026-12-27), and it is the reply whatever its words (a call a tool
+  // followed is a remark; a run whose last words are a remark pairs by words below). Before the
+  // id the two were matched by words alone, and a final whose words came through differently
+  // from its row stood beside it (a phone: `**` as `*`, a code fence as one backtick). Without
+  // an id the words decide, as before: the same words as the final, or the final with what came
+  // before it off its head. What comes before is the run's own — the words of a call a tool
+  // followed, an older save of the reply — and each row met on the way is taken as said before
+  // the next is judged.
   const mirrorRowOf = (
     final: string,
+    runId: string,
     windowStart: number,
     windowEnd: number,
   ): ChatMessageRow | undefined => {
+    let byId: ChatMessageRow | undefined;
+    for (const row of rowsByTime) {
+      const at = row.timestamp ?? 0;
+      if (row.role !== "assistant" || at < windowStart || at >= windowEnd) {
+        continue;
+      }
+      if (row.runId === runId && row.stopReason !== "toolUse") {
+        byId = row;
+      }
+    }
+    if (byId) {
+      return byId;
+    }
     const saidBefore: string[] = [];
     for (const row of rowsByTime) {
       const at = row.timestamp ?? 0;
@@ -562,24 +613,20 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     return undefined;
   };
 
-  const blockFor = (run: RunView, windowEnd: number): ActivityEntry => {
-    const final = input.finals[run.runId]?.text;
-    const windowStart = run.startedAt ?? 0;
-    const hasMirror = final ? mirrorRowOf(final, windowStart, windowEnd) !== undefined : false;
-    return {
-      kind: "activity",
-      runId: run.runId,
-      run,
-      final: finalForRun(run, input.finals, hasMirror),
-    };
-  };
+  const blockFor = (run: RunView, hasMirror: boolean): ActivityEntry => ({
+    kind: "activity",
+    runId: run.runId,
+    run,
+    final: finalForRun(run, input.finals, hasMirror),
+  });
   const nextRunAt = (): number =>
     nextRun.done ? Number.POSITIVE_INFINITY : (nextRun.value?.startedAt ?? 0);
   const pushBlock = (run: RunView, windowEnd: number) => {
-    const block = blockFor(run, windowEnd);
-    entries.push(block);
     const final = input.finals[run.runId]?.text;
-    open.final = final ? { block, text: final, said: [] } : null;
+    const mirror = final ? mirrorRowOf(final, run.runId, run.startedAt ?? 0, windowEnd) : undefined;
+    const block = blockFor(run, mirror !== undefined);
+    entries.push(block);
+    open.final = final ? { block, text: final, said: [], mirror } : null;
   };
 
   for (const row of rowsByTime) {
@@ -606,11 +653,13 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
       }
     }
     // The gateway re-persists the sent message with the transcript envelope seconds after the
-    // run (live capture 2026-12-20) — the mirror is dropped when an earlier user entry reads
-    // identically. The run's block and reply sit between the two, so the look-back is not
-    // limited to the previous entry.
+    // run (live capture 2026-12-20) — the mirror is dropped when the gateway's own echo of the
+    // words is the nearest earlier user entry that reads identically. The run's block and reply
+    // sit between the two, so the look-back is not limited to the previous entry.
     const userMirror =
-      role === "user" && ENVELOPE_MARK_RE.test(rawText) && isRepeatedUserMirror(entries, text);
+      role === "user" &&
+      ENVELOPE_MARK_RE.test(rawText) &&
+      isRepeatedUserMirror(entries, text, echoedRows);
     // The user's next turn closes the run's window (their re-persisted mirror is not a turn).
     if (role === "user" && !userMirror) {
       open.final = null;
@@ -621,7 +670,8 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
     if (role === "assistant") {
       const current = open.final;
       if (current) {
-        if (isFinalMirror(text, current.text, current.said)) {
+        // The reply's own row, found ahead when the block was pushed — by id or by words.
+        if (row === current.mirror || isFinalMirror(text, current.text, current.said)) {
           // The persisted mirror: the row stands for the text from here on.
           current.block.final = null;
           open.final = null;
@@ -630,20 +680,29 @@ export function buildTimeline(input: BuildTimelineInput): TimelineEntry[] {
           if (text && (isFinalSnapshot(text, current.text) || row.stopReason === "toolUse")) {
             current.said.push(text);
           }
-          if (isFinalSnapshot(text, current.text)) {
+          // An older save of the reply steps aside for the final on the block — unless the
+          // reply's own row is on screen. The block then shows nothing, and a call a tool
+          // followed is a message of its own: its words are the head of the stream, which is
+          // what made it read as a save (2026-12-27: the remark was gone until a reload).
+          const remarkBesideItsReply = current.mirror !== undefined && row.stopReason === "toolUse";
+          if (!remarkBesideItsReply && isFinalSnapshot(text, current.text)) {
             continue;
           }
         }
       }
     }
-    entries.push({
+    const entry: TimelineEntry = {
       kind: "message",
       role,
       text,
       at,
       messageId: row.messageId ?? null,
       failed: role === "assistant" && isInjectedFailureRow(row),
-    });
+    };
+    if (role === "user" && !ENVELOPE_MARK_RE.test(rawText)) {
+      echoedRows.add(entry);
+    }
+    entries.push(entry);
   }
   while (!nextRun.done) {
     const run = nextRun.value;

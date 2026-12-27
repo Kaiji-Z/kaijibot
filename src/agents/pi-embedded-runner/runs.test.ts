@@ -7,6 +7,7 @@ import {
   consumeEmbeddedRunModelSwitch,
   getActiveEmbeddedRunSnapshot,
   requestEmbeddedRunModelSwitch,
+  resolveActiveEmbeddedRunId,
   setActiveEmbeddedRun,
   updateActiveEmbeddedRunSnapshot,
   waitForActiveEmbeddedRuns,
@@ -141,6 +142,28 @@ describe("pi-embedded runner run registry", () => {
 
     clearActiveEmbeddedRun("session-snapshot", handle);
     expect(getActiveEmbeddedRunSnapshot("session-snapshot")).toBeUndefined();
+  });
+
+  it("names the run registered on a session, for as long as it is the one writing it", () => {
+    // The gateway reads this when the engine appends a transcript row (gateway, 2026-12-27): the
+    // `session.message` mirror says which run wrote the row, in the id space of the `chat`
+    // frames, so the Control UI pairs a final with its row by id instead of by words.
+    const handle = { ...createRunHandle(), runId: "run-42" };
+    expect(resolveActiveEmbeddedRunId("agent:main:main")).toBeUndefined();
+
+    setActiveEmbeddedRun("session-mirror", handle, "agent:main:main");
+    expect(resolveActiveEmbeddedRunId("agent:main:main")).toBe("run-42");
+    // Another session's rows are nobody's by this id.
+    expect(resolveActiveEmbeddedRunId("agent:main:other")).toBeUndefined();
+
+    clearActiveEmbeddedRun("session-mirror", handle, "agent:main:main");
+    expect(resolveActiveEmbeddedRunId("agent:main:main")).toBeUndefined();
+
+    // A handle that carries no id (another caller's) names no run.
+    const plain = createRunHandle();
+    setActiveEmbeddedRun("session-plain", plain, "agent:main:main");
+    expect(resolveActiveEmbeddedRunId("agent:main:main")).toBeUndefined();
+    clearActiveEmbeddedRun("session-plain", plain, "agent:main:main");
   });
 
   it("stores and consumes pending live model switch requests", () => {

@@ -236,9 +236,29 @@ export function applyChatFrame(state: ChatState, frame: GatewayFrame): ChatState
     };
   }
   if (payload.state === "error" || payload.state === "aborted") {
+    // A stopped run keeps the words it had written: the abort frame carries the partial text, and
+    // it is the run's reply — on the run's block — until the row the gateway persists of the
+    // partial takes over. (2026-12-27: the stream buffer went with the frame and nothing stood in
+    // for the text, so the half-written reply was off the page until its row came, for good when
+    // no row came.)
+    const partial = payload.state === "aborted" ? chatTextOf(payload) : "";
+    const finals =
+      payload.runId && partial
+        ? {
+            ...pruneFinals(state.finals),
+            [payload.runId]: {
+              sessionKey: state.sessionKey,
+              runId: payload.runId,
+              text: partial,
+              at: payload.message?.timestamp ?? Date.now(),
+              failed: false,
+            },
+          }
+        : state.finals;
     return {
       ...state,
       streaming: { runId: null, text: "" },
+      finals,
       pendingTurn: settlePending(state.pendingTurn, payload.runId),
     };
   }
@@ -268,7 +288,13 @@ export function applySessionMessage(state: ChatState, payload: SessionMessagePay
       pendingTurn = { ...pendingTurn, echoed: true };
     }
   }
-  const row: ChatMessageRow = { ...message, messageId: payload.messageId ?? message.messageId };
+  // The run that wrote the row rides along: the timeline pairs a run's final with the row that
+  // names it instead of comparing words (a mangled final stood beside its own row).
+  const row: ChatMessageRow = {
+    ...message,
+    messageId: payload.messageId ?? message.messageId,
+    ...(payload.runId ? { runId: payload.runId } : {}),
+  };
   return { ...state, rows: mergeMessageRow(state.rows, row), pendingTurn };
 }
 

@@ -3,14 +3,19 @@ import {
   stripInboundMetadata,
 } from "../auto-reply/reply/strip-inbound-meta.js";
 import { stripEnvelope, stripMessageIdHints } from "../shared/chat-envelope.js";
+import { stripAbortedRunNote } from "../shared/per-turn-context.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 
 export { stripEnvelope };
 
 // Only a user's turn carries the per-turn context in front of its words; a reply that opens
-// with one of its headings is the bot's own text and keeps it.
+// with one of its headings is the bot's own text and keeps it. The abort note of a stopped run
+// stands ahead of even the envelope, and the strippers anchor at the start of the text, so it
+// comes off first (2026-12-27: `chat.history` handed the Control UI the whole turn).
 function stripInboundMetadataOfRole(text: string, isUser: boolean): string {
-  return stripInboundMetadata(text, { perTurnContext: isUser });
+  return stripInboundMetadata(isUser ? stripAbortedRunNote(text) : text, {
+    perTurnContext: isUser,
+  });
 }
 
 function extractMessageSenderLabel(entry: Record<string, unknown>): string | null {

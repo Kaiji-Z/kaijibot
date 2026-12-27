@@ -18,6 +18,9 @@ export type ChatMessageRow = {
   thinkingLevel?: string;
   messageId?: string;
   messageSeq?: number;
+  /** The run that wrote the row (live `session.message` mirrors only; `chat.history` rows and
+   *  rows of an older gateway have none): the id the `chat` frames of that run carry. */
+  runId?: string;
   /** `toolUse` while the turn goes on (a tool call follows it); `stop` on the reply. */
   stopReason?: string;
   /** How long that model call took (assistant rows; live capture 2026-12-21). */
