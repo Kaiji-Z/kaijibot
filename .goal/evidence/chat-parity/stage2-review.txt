@@ -1,0 +1,43 @@
+阶段二提交前独立审阅 · 2026-12-28
+做法：两个只读审阅者（网关与协议 / 界面）各看一遍未提交的改动，只报告、不修改。审阅前后工作区的校验和一致
+（c681f384f2cc…），确认它们没有动任何文件。下面每一条都由我对着代码核实过，不是照单全收。
+
+一、审阅确认无误的（摘录）
+  网关：未声明 chat-deltas 的客户端收到的帧不变（同一个 seq、同样的键序）；只有 assistant 的 agent 事件对声明方
+        不下发，thinking / lifecycle / tool 等事件照旧；schema 只有可选新增。deltaSentText 的增删路径与 60 秒清扫；
+        偏移按 UTF-16 码元计，前缀边界不会切开代理对；forCap 的懒构建与慢客户端处理；chat.snapshot 的校验、读权限、
+        跨会话 / 已结束 / 已中止 / 多运行并存各情形；docs/gateway/protocol.md 与代码一致。
+  界面：applyChatDelta 各边界；Timeline 在 final / aborted / error、断线、卸载、换会话时都 reset，迟到的回答有双重保护；
+        onStreamGap 可选；B1 停止键的无障碍名在两种语言里都有，点一次只发一次 chat.abort，CSS 与契约测试一致；
+        既有测试没有空洞断言；没有改基线、快照或期望失败文件。
+
+二、修掉的（先红后绿；证据见 B2-red-review.txt、B2-green-review.txt、B3-red-review.txt、B3-green-review.txt）
+  1. [中] 群聊页的缺口补齐用对象作键，「同一条流同时只问一次」不生效：洞后面每来一帧就发一次 chat.snapshot，
+     两个回答乱序到达时，较短的那个会把文字短暂拉回去。
+     修：createStreamRepairer 增加 keyOf；群聊页按 {sessionKey, runId} 认同一条流。
+     测试：stream-delta.test.ts 加 1 个（对象键两次只问一次）、RoomPage.test.tsx 加 1 个（洞后三帧只发一帧）。
+  2. [低] 网关 abortChatRunById 清了缓冲和节流标记，却没清 deltaSentText：被中止又等不到引擎结束的运行，已下发的
+     文字会留到清扫（最多一小时）。
+     修：ChatAbortOps 增加这张表，chat.abort 与维护超时中止两处调用点接上。测试：chat-abort.test.ts 加 1 个。
+  3. [低] B3 的门只认 reconnecting / auth-failed：令牌被拒、客户端自行改用设备令牌重试的那段时间，状态是 connecting，
+     没有 socket，合成的「思考中」行却会回来。
+     修：只在 connected 时合成。测试：WorkBlock.test.tsx 加 1 个。
+     连带：三个既有用例（WorkBlock.test.tsx 两个、RunActivity.test.tsx 一个）的装置里没有把连接状态设为已连接（初始是
+     idle），之前靠「idle 不算断线」通过；现在在两个文件的 beforeEach 里设为已连接，断言一字未改。
+  4. [低，防御] Timeline：别的运行的缺口帧到来时，上一轮的字还留在屏幕上（新运行的第一帧同样可能被丢）。
+     修：先清空再问。测试：Timeline.deltas.test.tsx 加 1 个。
+  5. [低，测试强度] 变体帧的断言由 toMatchObject 收紧为 toEqual，钉住「增量帧上没有整段 message」——流量减负正靠这一点。
+
+三、看过后没有改的
+  a. 群聊页在 final / aborted / error 时不调 repairer.reset()（对话页调）。群聊页靠「这条流还在不在」逐运行判断，迟到的
+     回答落不到已结束的流上；整体 reset 反而会取消另一位成员正在进行的询问。补了 1 个用例钉住这一点（它在修复前后
+     都通过，是钉现状，不是回归）。
+  b. 停止键在断线期间仍显示，点下去失败时输入区显示的是原始英文错误。B1 的规格是「运行期间始终可见」，断线期间怎么
+     处理是规格没覆盖的设计选择，留给操作者定。
+  c. chat.snapshot 在同一会话多个运行并存时答「最后开始的那个」：文档已写明，是有意的。
+  d. Composer.tsx（823 行）、RoomPage.tsx（768 行）超过「约 700 行」的指引：改动前已超过，这次没有重构。
+
+四、这些修复要不要重拍浏览器证据
+  没有。五处修复改动的分支在实验室里都走不到：群聊页的缺口、别的运行的缺口帧需要真实丢帧；connecting 那一段需要令牌被拒；
+  中止后的清理是网关内部状态。它们各由单元测试覆盖。B3 的规则从「不是这两种断线状态」改成「连着才合成」，在真实页面上
+  观察到的两种状态（connected、reconnecting）下行为与之前逐一对得上，六组合的截图仍然有效。

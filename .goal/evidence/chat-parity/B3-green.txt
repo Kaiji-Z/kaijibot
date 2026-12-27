@@ -1,0 +1,17 @@
+B3 断线期间不显示假的「思考中」· 绿 · 2026-12-27
+
+根因：断线时时间线清空流式气泡（2026-12-27 早些时候的修复），过程块的状态仍是「运行中」，
+RunActivity 于是从「正在出字」回到「没有思考流」，合成出一条只计时的「思考中」行——
+连接已经断了，页面对这一轮一无所知，时钟却在走。
+
+改动：ui/src/features/bot/run/RunActivity.tsx —— 读连接状态（state/connectionStore.ts）；
+连接处于 reconnecting 或 auth-failed（链路断了）时不合成思考行；连接恢复后照旧。
+之前没连过（idle / 首次 connecting）不受影响：那时屏幕上还没有运行中的轮次。
+
+测试（红 → 绿）：ui/src/features/bot/run/WorkBlock.test.tsx 新增用例
+  「while the connection is down a running turn shows no thought in progress; back on, it is there again」
+  连接 reconnecting：运行中的过程块只有已落地的行（想了 2 秒 / read），没有「思考中」；
+  连接恢复：末行回到「思考中 · 3 秒」。
+  红：B3-red.txt（断线时仍多出第三行 run-thinking）
+  绿：pnpm test ui/src/features/bot/run/ → 3 个文件 / 31 用例通过（含 RunActivity、CurrentStepBar）
+  另：该文件的 afterEach 补了 useConnectionStore.reset()（夹具隔离）。

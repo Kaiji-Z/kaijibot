@@ -1,0 +1,17 @@
+B3 审阅修复 · 改代码后（绿）· 2026-12-28
+修复：RunActivity 只在连接状态是 connected 时才合成计时思考行（原来只在 reconnecting / auth-failed 两种状态下不合成，漏了 connecting）。
+
+第一次跑绿时有两个既有用例变红（WorkBlock.test.tsx：「while it runs the parts stand open…」「something the bot said on the way…」，
+以及 RunActivity.test.tsx：「counts every character the thought streamed…」）：它们的装置里没有把连接状态设为已连接（初始是 idle），
+之前靠「idle 不算断线」通过。规则从「不是断线就合成」改成「连着才合成」后，idle 不再算连着。
+处理：只在这两个测试文件的 beforeEach 里把连接状态设为已连接（运行中的回合本来就是在连着的链路上看到的），断言一字未改。
+
+== pnpm test ui/src/features/bot/run/WorkBlock.test.tsx
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+exit: 0
+
+== pnpm test ui/src/features/bot/run/RunActivity.test.tsx
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+exit: 0

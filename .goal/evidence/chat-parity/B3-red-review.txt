@@ -1,0 +1,12 @@
+B3 审阅修复 · 改代码前（红）· 2026-12-28
+来源：提交前界面审阅指出：令牌被拒、客户端自行改用设备令牌重试的那段时间，连接状态是 connecting 而不是 reconnecting，
+        此时没有 socket，合成的「思考中」行却会回来。先补回归测试。
+
+== pnpm test ui/src/features/bot/run/WorkBlock.test.tsx
+     × with no socket up a running turn shows no thought in progress, whatever word says the link is down 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/bot/run/WorkBlock.test.tsx > a turn's work block (spec §14.5) > with no socket up a running turn shows no thought in progress, whatever word says the link is down
+AssertionError: expected [ 'run-thinking', 'run-step', …(1) ] to deeply equal [ 'run-thinking', 'run-step' ]
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 passed (22)
+exit: 1

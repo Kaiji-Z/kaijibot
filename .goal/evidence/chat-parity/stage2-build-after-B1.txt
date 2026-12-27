@@ -1,0 +1,122 @@
+
+> kaijibot@2026.12.27 build /Users/kaiji/dev/kaijibot
+> node scripts/build-all.mjs
+
+[build-all] canvas:a2ui:bundle
+
+> kaijibot@2026.12.27 canvas:a2ui:bundle /Users/kaiji/dev/kaijibot
+> node scripts/bundle-a2ui.mjs
+
+A2UI sources missing; keeping prebuilt bundle.
+[build-all] tsdown
+[build-all] runtime-postbuild
+[build-all] build-stamp
+[build-all] build:plugin-sdk:dts
+
+> kaijibot@2026.12.27 build:plugin-sdk:dts /Users/kaiji/dev/kaijibot
+> tsc -p tsconfig.plugin-sdk.dts.json
+
+[build-all] write-plugin-sdk-entry-dts
+(node:59420) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] check-plugin-sdk-exports
+OK: All 4 required plugin-sdk exports verified.
+[build-all] canvas-a2ui-copy
+(node:59423) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] copy-hook-metadata
+[copy-hook-metadata] Copied 4 hook metadata files.
+(node:59430) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] copy-export-html-templates
+[copy-export-html-templates] Copied 5 export-html assets.
+(node:59435) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] copy-soul-presets
+[copy-soul-presets] Copied 16 soul preset files.
+(node:59436) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] write-build-info
+(node:59438) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] write-cli-startup-metadata
+[build-all] write-cli-compat
+(node:59660) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[build-all] build-control-ui
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2497 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist/control-ui/index.html                                         3.92 kB │ gzip:   1.44 kB
+../dist/control-ui/assets/KaTeX_Size3-Regular-CTq5MqoE.woff           4.42 kB
+../dist/control-ui/assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2          4.92 kB
+../dist/control-ui/assets/KaTeX_Size2-Regular-Dy4dx90m.woff2          5.20 kB
+../dist/control-ui/assets/KaTeX_Size1-Regular-mCD8mA8B.woff2          5.46 kB
+../dist/control-ui/assets/KaTeX_Size4-Regular-BF-4gkZK.woff           5.98 kB
+../dist/control-ui/assets/KaTeX_Size2-Regular-oD1tc_U0.woff           6.18 kB
+../dist/control-ui/assets/KaTeX_Size1-Regular-C195tn64.woff           6.49 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2    6.90 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2       6.91 kB
+../dist/control-ui/assets/KaTeX_Size3-Regular-DgpXs0kz.ttf            7.58 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Regular-CTRA-rTL.woff     7.65 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Bold-BEiXGLvX.woff        7.71 kB
+../dist/control-ui/assets/KaTeX_Script-Regular-D3wIWfF6.woff2         9.64 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2     10.34 kB
+../dist/control-ui/assets/KaTeX_Size4-Regular-DWFBv043.ttf           10.36 kB
+../dist/control-ui/assets/KaTeX_Script-Regular-D5yQViql.woff         10.58 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2       11.31 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Bold-CL6g_b3V.woff2          11.34 kB
+../dist/control-ui/assets/KaTeX_Size2-Regular-B7gKUWhC.ttf           11.50 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Italic-C3H0VqGB.woff2      12.02 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Bold-D1sUS0GD.woff2        12.21 kB
+../dist/control-ui/assets/KaTeX_Size1-Regular-Dbsnue_I.ttf           12.22 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Regular-CS6fqUqJ.woff      12.31 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Regular-wX97UBjC.ttf     12.34 kB
+../dist/control-ui/assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf        12.36 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff        13.20 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Bold-BsDP51OF.woff           13.29 kB
+../dist/control-ui/assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2    13.56 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Italic-DN2j7dab.woff       14.11 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Bold-DbIhKOiC.woff         14.40 kB
+../dist/control-ui/assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff     16.02 kB
+../dist/control-ui/assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2       16.40 kB
+../dist/control-ui/assets/KaTeX_Math-Italic-t53AETM-.woff2           16.44 kB
+../dist/control-ui/assets/KaTeX_Script-Regular-C5JkGWo-.ttf          16.64 kB
+../dist/control-ui/assets/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2       16.78 kB
+../dist/control-ui/assets/KaTeX_Main-Italic-NWA7e6Wa.woff2           16.98 kB
+../dist/control-ui/assets/KaTeX_Math-BoldItalic-iY-2wyZ7.woff        18.66 kB
+../dist/control-ui/assets/KaTeX_Math-Italic-DA0__PXp.woff            18.74 kB
+../dist/control-ui/assets/KaTeX_Main-BoldItalic-SpSLRI95.woff        19.41 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf       19.43 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Regular-CB_wures.ttf         19.57 kB
+../dist/control-ui/assets/KaTeX_Fraktur-Bold-BdnERNNW.ttf            19.58 kB
+../dist/control-ui/assets/KaTeX_Main-Italic-BMLOBm91.woff            19.67 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf        22.36 kB
+../dist/control-ui/assets/KaTeX_SansSerif-Bold-CFMepnvq.ttf          24.50 kB
+../dist/control-ui/assets/KaTeX_Main-Bold-Cx986IdX.woff2             25.32 kB
+../dist/control-ui/assets/KaTeX_Main-Regular-B22Nviop.woff2          26.27 kB
+../dist/control-ui/assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf      27.55 kB
+../dist/control-ui/assets/KaTeX_AMS-Regular-BQhdFMY1.woff2           28.07 kB
+../dist/control-ui/assets/KaTeX_Main-Bold-Jm3AIy58.woff              29.91 kB
+../dist/control-ui/assets/KaTeX_Main-Regular-Dr94JaBh.woff           30.77 kB
+../dist/control-ui/assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf         31.19 kB
+../dist/control-ui/assets/KaTeX_Math-Italic-flOr_0UB.ttf             31.30 kB
+../dist/control-ui/assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf         32.96 kB
+../dist/control-ui/assets/KaTeX_AMS-Regular-DMm9YOAa.woff            33.51 kB
+../dist/control-ui/assets/KaTeX_Main-Italic-3WenGoN9.ttf             33.58 kB
+../dist/control-ui/assets/KaTeX_Main-Bold-waoOVXN0.ttf               51.33 kB
+../dist/control-ui/assets/KaTeX_Main-Regular-ypZvNtVU.ttf            53.58 kB
+../dist/control-ui/assets/KaTeX_AMS-Regular-DRggAlZN.ttf             63.63 kB
+../dist/control-ui/assets/katex-DMZ4qLFT.css                         29.44 kB │ gzip:   7.96 kB
+../dist/control-ui/assets/index-Dl1SFgMT.css                        188.48 kB │ gzip:  29.86 kB
+../dist/control-ui/assets/katex.runtime-63qZ5-s_.js                   0.22 kB │ gzip:   0.21 kB │ map:     0.99 kB
+../dist/control-ui/assets/zh-CN-Cf54AyD3.js                          38.50 kB │ gzip:  16.33 kB │ map:    63.50 kB
+../dist/control-ui/assets/katex-BhzyR5At.js                         259.16 kB │ gzip:  77.74 kB │ map:   973.62 kB
+../dist/control-ui/assets/index-DQVY_A_F.js                         960.18 kB │ gzip: 284.09 kB │ map: 3,955.47 kB
+
+[plugin @tailwindcss/vite:generate:build] [33m[SOURCEMAP_BROKEN] [0mSourcemap is likely to be incorrect: a plugin (@tailwindcss/vite:generate:build) was used to transform files, but didn't generate a sourcemap for the transformation. Consult the plugin documentation for help: https://rolldown.rs/guide/troubleshooting#warning-sourcemap-is-likely-to-be-incorrect
+
+✓ built in 432ms
+[build-control-ui] Control UI built successfully.

@@ -1,0 +1,49 @@
+阶段二判据命令（提交前审阅修复之后重跑）· 2026-12-28
+
+== pnpm check
+exit: 0
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+== pnpm ui:i18n:check
+exit: 0
+zh-CN: clean (fallbacks=0)
+
+== pnpm exec tsgo（含在 pnpm check 里）
+exit: 0
+
+== oxfmt --check（本目标改动的文件）
+All matched files use the correct format.（42 个文件）
+exit: 0
+
+== pnpm test ui/
+ Test Files  121 passed (121)
+      Tests  1040 passed (1040)
+exit: 0
+
+== pnpm test src/gateway（网关车道）
+ Test Files  238 passed (238)
+      Tests  2531 passed | 2 skipped (2533)
+exit: 0
+
+== pnpm build
+exit: 0
+[build-control-ui] Control UI built successfully.
+
+== pnpm test（全量，只看退出码）
+exit: 0
+
+全量 pnpm test 各分片（runner 输出在 stderr）：
+   Test Files  323 passed | 23 skipped (346)	      Tests  3962 passed | 148 skipped (4110)
+   Test Files  8 passed (8)	      Tests  64 passed (64)
+   Test Files  1 passed (1)	      Tests  67 passed | 5 skipped (72)
+   Test Files  127 passed (127)	      Tests  955 passed | 12 skipped (967)
+   Test Files  49 passed (49)	      Tests  278 passed (278)
+   Test Files  112 passed (112)	      Tests  1010 passed | 5 skipped (1015)
+   Test Files  40 passed (40)	      Tests  364 passed (364)
+   Test Files  427 passed | 6 skipped (433)	      Tests  3983 passed | 19 skipped (4002)
+   Test Files  238 passed (238)	      Tests  2531 passed | 2 skipped (2533)
+   Test Files  213 passed (213)	      Tests  1412 passed (1412)
+   Test Files  317 passed (317)	      Tests  3612 passed | 7 skipped (3619)
+   Test Files  22 passed (22)	      Tests  251 passed (251)

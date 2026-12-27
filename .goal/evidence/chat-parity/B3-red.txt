@@ -1,0 +1,15 @@
+B3 断线期间不显示假的「思考中」· 红（改代码前）· 2026-12-27
+
+== ui/src/features/bot/run/WorkBlock.test.tsx 新增用例
+     ✓ while it runs the parts stand open, the seconds count, and the last row is the thought in progress 4ms
+     × while the connection is down a running turn shows no thought in progress; back on, it is there again 5ms
+     ✓ while the reply streams the thought row steps aside — the bot is writing, not thinking 2ms
+     ✓ while the gateway retries, the line runs again from where the turn began, and says why it was red 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/bot/run/WorkBlock.test.tsx > a turn's work block (spec §14.5) > while the connection is down a running turn shows no thought in progress; back on, it is there again
+AssertionError: expected [ 'run-thinking', 'run-step', …(1) ] to deeply equal [ 'run-thinking', 'run-step' ]
+- Expected
++ Received
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+exit: 1

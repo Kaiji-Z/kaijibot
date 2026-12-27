@@ -1,0 +1,21 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/composer/ ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (9 tests) 7ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.draft.test.tsx (6 tests) 375ms
+ ✓ |ui| ui/src/features/bot/composer/attachments.test.tsx (4 tests) 333ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.submit.test.tsx (7 tests) 530ms
+ ✓ |ui| ui/src/features/bot/composer/speech-script.test.ts (10 tests) 5ms
+ ✓ |ui| ui/src/features/bot/composer/picker-options.test.ts (10 tests) 3ms
+ ✓ |ui| ui/src/features/bot/composer/audio-playback.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (25 tests) 1641ms
+
+ Test Files  8 passed (8)
+      Tests  76 passed (76)
+   Start at  22:31:10
+   Duration  2.19s (transform 196ms, setup 39ms, import 818ms, tests 2.90s, environment 1.99s)
+

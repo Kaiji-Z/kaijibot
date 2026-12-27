@@ -1,0 +1,302 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/composer/Composer.test.tsx ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/app/topbar-layout.test.ts (9 tests | 2 failed) 8ms
+     ✓ the header is a size container, so what it shows follows its own width 1ms
+     ✓ no word in the header breaks across lines 2ms
+     ✓ the word keeps its whole self on a line and, past that, ends in an ellipsis 1ms
+     ✓ the buttons and the brand keep their size: a 36 px button was squeezed to 20 px 1ms
+     ✓ inside the launcher one button more stands at the right: the same order, every threshold moved by its width 1ms
+     ✓ gives way in order: the version, the countdown, then — for a long word — the brand and the back button's word 0ms
+     ✓ each threshold covers the widest the kept parts really need 0ms
+     × the stop key and the pair it sits in never shrink, and a word in them never wraps 2ms
+     × the stop key is the send key's twin on the input row, not a passenger on the toolbar 0ms
+ ❯ |ui| ui/src/features/bot/composer/Composer.test.tsx (25 tests | 1 failed) 1651ms
+     ✓ idle mode sends chat.send with sessionKey, message and an idempotencyKey 82ms
+     ✓ running mode defaults to 补一句 (sessions.steer) and 排队 switches to sessions.send 121ms
+     × while a run is on, the composer shows a stop key beside the send key: one tap sends chat.abort for the session 60ms
+     ✓ no stop key while the session is idle 56ms
+     ✓ Enter sends from a keyboard; Shift+Enter keeps the line; a phone keyboard keeps Enter as a break 59ms
+     ✓ on a phone keyboard Enter is a line break, and the button sends 58ms
+     ✓ /new runs sessions.reset with reason new; the text box clears 59ms
+     ✓ /model and /think call sessions.patch with the right fields 66ms
+     ✓ the toolbar slash button opens the whole command list over an empty box 94ms
+     ✓ /model with no argument is refused inline, not sent to the bot 58ms
+     ✓ /model patches the session; the chip follows once the row says so 58ms
+     ✓ the chips read the session's own model and thinking level 56ms
+     ✓ the model chip opens the picker; a picked model patches the session, 恢复默认 clears it 70ms
+     ✓ with no favorite saved the picker lists the keyed providers' models, and says where to star 62ms
+     ✓ with favorites saved the picker lists what the gateway allowed, and cuts nothing itself 61ms
+     ✓ a provider in use is listed and opened on, whether it holds a key or not 59ms
+     ✓ a config the page may not read is no reason to show nothing: the list follows its size 59ms
+     ✓ with a single provider there is no chip row, and the way to the favorites opens 系统 › 模型 62ms
+     ✓ a refused pick says so and leaves the chip on the session's model 73ms
+     ✓ /reset asks first: 清空 clears the context, 取消 keeps the words 66ms
+     ✓ a pass-through command goes out verbatim as chat.send; the panel lists the table 66ms
+     ✓ a local command typed in capitals is still that command 58ms
+     ✓ the panel's descriptions follow the page's language 64ms
+     ✓ a refused catalog is asked for again when the chip is opened again 62ms
+     ✓ a failed send keeps the text and shows the error 60ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the composer's stop key keeps its size > the stop key and the pair it sits in never shrink, and a word in them never wraps
+AssertionError: { .composer__stop }: expected 0 to be greater than 0
+ ❯ style ui/src/app/topbar-layout.test.ts:80:74
+     78|     (rule) => rule.context === context && selectorsOf(rule).includes(s…
+     79|   );
+     80|   expect(found.length, `${context ? `${context} ` : ""}{ ${selector} }…
+       |                                                                          ^
+     81|   return Object.assign({}, ...found.map((rule) => declarations(rule.bo…
+     82| }
+ ❯ ui/src/app/topbar-layout.test.ts:281:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the composer's stop key keeps its size > the stop key is the send key's twin on the input row, not a passenger on the toolbar
+AssertionError: { .composer__actions }: expected 0 to be greater than 0
+ ❯ style ui/src/app/topbar-layout.test.ts:80:74
+     78|     (rule) => rule.context === context && selectorsOf(rule).includes(s…
+     79|   );
+     80|   expect(found.length, `${context ? `${context} ` : ""}{ ${selector} }…
+       |                                                                          ^
+     81|   return Object.assign({}, ...found.map((rule) => declarations(rule.bo…
+     82| }
+ ❯ ui/src/app/topbar-layout.test.ts:291:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > while a run is on, the composer shows a stop key beside the send key: one tap sends chat.abort for the session
+TestingLibraryElementError: Unable to find an element by: [data-testid="composer-stop"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"composer"[39m
+      [33mdata-testid[39m=[32m"composer"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"composer__stack"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"composer__deck"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"composer__card"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"发送方式"[39m
+              [33mclass[39m=[32m"composer__modes"[39m
+              [33mrole[39m=[32m"group"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-pressed[39m=[32m"true"[39m
+                [33mclass[39m=[32m"filter-chip is-active"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0m补一句[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-pressed[39m=[32m"false"[39m
+                [33mclass[39m=[32m"filter-chip"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0m排队[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<form[39m
+              [33mclass[39m=[32m"composer__input-row"[39m
+            [36m>[39m
+              [36m<input[39m
+                [33maccept[39m=[32m"image/*"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mmultiple[39m=[32m""[39m
+                [33mtype[39m=[32m"file"[39m
+              [36m/>[39m
+              [36m<button[39m
+                [33maria-label[39m=[32m"添加图片"[39m
+                [33mclass[39m=[32m"composer__tool composer__tool--attach touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-attach"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-paperclip"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-label[39m=[32m"语音输入"[39m
+                [33mclass[39m=[32m"composer__tool composer__tool--mic touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-mic"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-mic"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 19v3"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M19 10v2a7 7 0 0 1-14 0v-2"[39m
+                  [36m/>[39m
+                  [36m<rect[39m
+                    [33mheight[39m=[32m"13"[39m
+                    [33mrx[39m=[32m"3"[39m
+                    [33mwidth[39m=[32m"6"[39m
+                    [33mx[39m=[32m"9"[39m
+                    [33my[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+              [36m<textarea[39m
+                [33maria-label[39m=[32m"给 main 说句话…"[39m
+                [33mclass[39m=[32m"composer__input"[39m
+                [33mdata-testid[39m=[32m"composer-input"[39m
+                [33mplaceholder[39m=[32m"给 main 说句话…"[39m
+                [33mrows[39m=[32m"2"[39m
+                [33mstyle[39m=[32m"height: 0px;"[39m
+              [36m/>[39m
+              [36m<button[39m
+                [33maria-label[39m=[32m"补一句"[39m
+                [33mclass[39m=[32m"composer__send"[39m
+                [33mdata-testid[39m=[32m"composer-send"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"submit"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m5 12 7-7 7 7"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 19V5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"sr-only"[39m
+                [36m>[39m
+                  [0m补一句[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--think touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-think"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"composer__chip__value"[39m
+                [36m>[39m
+                  [0m思考[0m
+                  [0m: [0m
+                  [0mauto[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--model touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-model-chip"[39m
+                [33mtitle[39m=[32m"zai/glm-5.3-flash"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"composer__chip__value"[39m
+                [36m>[39m
+                  [0m模型[0m
+                  [0m: [0m
+                  [0mzai/glm-5.3-flash[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-label[39m=[32m"命令面板"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--slash touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-slash"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-slash"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M22 2 2 22"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+            [36m</form>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/bot/composer/Composer.test.tsx:228:25
+    226|   it("while a run is on, the composer shows a stop key beside the send…
+    227|     await boot(true);
+    228|     const stop = screen.getByTestId("composer-stop");
+       |                         ^
+    229|     expect(stop.getAttribute("aria-label")).toBe("停止");
+    230|     expect(stop.getAttribute("type")).toBe("button");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 31 passed (34)
+   Start at  22:29:26
+   Duration  2.38s (transform 118ms, setup 15ms, import 278ms, tests 1.66s, environment 855ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

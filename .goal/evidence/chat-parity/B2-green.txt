@@ -1,0 +1,44 @@
+B2 流式流量减负 · 绿 · 2026-12-27
+
+== 网关：handler 契约（server-chat.agent-events.test.ts）
+ Test Files  1 passed (1)
+      Tests  50 passed (50)
+exit: 0
+== 网关：广播器（server-broadcast.test.ts）
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+exit: 0
+== 网关：chat.snapshot（server-methods/chat.snapshot.test.ts）
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+exit: 0
+== 网关：维护清扫（server-maintenance.test.ts，夹具补 chatDeltaSentText，三处断言加码）
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+exit: 0
+
+== 界面：纯函数（ui/src/domain/stream-delta.test.ts）
+ ✓ |ui| ui/src/domain/stream-delta.test.ts (10 tests) 3ms
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+exit: 0
+== 界面：时间线目录（Timeline.deltas.test.tsx 新增 4 个；其余 6 个文件不变全绿）
+ Test Files  7 passed (7)
+      Tests  45 passed (45)
+exit: 0
+== 界面：群聊页（RoomPage.test.tsx 新增「a dropped frame」）
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+exit: 0
+== 界面：连接参数声明能力（ui/src/gateway/gateway.test.ts）
+ Test Files  7 passed (7)
+      Tests  74 passed (74)
+exit: 0
+
+补记（实测后收紧 chat.snapshot，先红后绿）：
+  探针发现回答结束后的清理窗口里方法仍报出 run（text 为空）→ 先把用例改成
+  「手里没有字的运行（已结束，或还没写）答无运行」「手里有字但还没发出去的运行照常报出」（红 1 个），
+  再改 server-methods/chat.ts 的判定（绿 8/8）。
+  pnpm test src/gateway/server-methods/chat.snapshot.test.ts → 8 passed，exit 0
+
+其余判据命令与退出码见 stage2-B2-gates.txt。

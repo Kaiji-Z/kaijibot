@@ -1,0 +1,30 @@
+B1 运行期间输入区始终有一个可见的停止键，一点即停 · 2026-12-27
+
+改动：
+  ui/src/features/bot/composer/Composer.tsx —— 运行中在输入行右端、发送键左侧加一个图标停止键
+    （data-testid="composer-stop"，aria-label = action.stop：停止 / Stop，方块图标），type="button"，
+    点击即发 chat.abort {sessionKey}（与 /stop 同一请求，无 runId → 停掉该会话全部运行），不加二次确认；
+    请求在途时禁用，运行结束即恢复可用；发送键不变（运行中仍按所选的 补一句 / 排队 发送）。
+    过程块（block-stop）与顶栏（bar-stop）的两次确认停止原样未动。
+  ui/src/styles/index.css —— 新增 .composer__actions（输入行第 6 列的 flex 容器，flex: none、white-space: nowrap）
+    与 .composer__stop（40×40、flex: none、white-space: nowrap）；.composer__send 的网格定位移到容器上。
+  界面文案：复用既有 action.stop（停止 / Stop），无新增键。
+
+测试（红 → 绿）：
+  ui/src/features/bot/composer/Composer.test.tsx
+    - 运行中输入区有停止键、紧挨发送键；点一下发出 chat.abort {sessionKey}，且只发一次；发送键仍是「补一句」
+    - 空闲时没有停止键（发送键为「发送」）
+  ui/src/app/topbar-layout.test.ts —— 按页头同一契约钉样式：.composer__stop flex:none / 40×40 / nowrap，
+    .composer__actions flex:none / nowrap，且落在输入行（grid-row 1 / grid-column 6）
+  红：B1-red.txt（3 个用例失败：composer-stop 不存在、两个样式选择器不存在）
+  绿：B1-green.txt（composer 目录 + 布局契约 8 个文件 / 76 用例通过）
+
+浏览器（一次性实验网关 18796 自带的生产构建界面 + 脚本模型；长回答 SCENE_LONG 输出中读取）：
+  每个组合：发送长回答 → 等停止键出现 → 读取 getBoundingClientRect → 截图 → 点一下 → 等运行结束
+  390 zh-CN：停止键 top 690 / bottom 730（视口高 844，屏幕内），40×40，右 320；发送键左 326（间隔 6px）
+             标签 停止 / 补一句；overflowX 0；点一下后 运行结束（空闲），半截回复 35 字留在界面
+  320 zh-CN：停止键 210–250 × 690–730；发送键 256–296；overflowX 0；一点即停
+  480 zh-CN：停止键 370–410 × 690–730；发送键 416–456；overflowX 0；一点即停
+  390 en：Stop / Steer，位置同 390 zh-CN；点一下后 Idle
+  320 en：同上；480 en：同上；全部 overflowX 0
+  截图：B1-stop-key-{320,390,480}-{zh-CN,en}.png

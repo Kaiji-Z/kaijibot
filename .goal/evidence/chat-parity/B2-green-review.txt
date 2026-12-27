@@ -1,0 +1,54 @@
+
+########################################################
+B2 审阅修复 · 改代码后（绿）· 2026-12-28
+修复：网关 abortChatRunById 同时清 deltaSentText（ChatAbortOps 新增该表，两处调用点接上）；
+      createStreamRepairer 新增 keyOf，群聊页按 {sessionKey, runId} 认同一条流；
+      Timeline 的缺口帧若是别的运行，先清掉上一轮的字；变体帧断言收紧为 toEqual。
+
+== pnpm test src/gateway/chat-abort.test.ts
+（G1：abort 之后 deltaSentText 不再留到清扫）
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+exit: 0
+
+== pnpm test src/gateway/server-maintenance.test.ts
+（G1：维护清扫照旧，超时中止也带上这张表）
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+exit: 0
+
+== pnpm test src/gateway/server-chat.agent-events.test.ts
+（G2：变体帧的完整形状被钉住）
+ Test Files  1 passed (1)
+      Tests  50 passed (50)
+exit: 0
+
+== pnpm test ui/src/domain/stream-delta.test.ts
+（F1：keyOf 让对象键认同一条流）
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+exit: 0
+
+== pnpm test ui/src/features/room/RoomPage.test.tsx
+（F1：洞后面三帧只问一次；结束后的迟到回答不带回流）
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+exit: 0
+
+== pnpm test ui/src/features/bot/timeline/Timeline.deltas.test.tsx
+（F4：别的运行的缺口帧不留上一轮的字）
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+exit: 0
+
+== pnpm test src/gateway/server-methods/chat.abort-authorization.test.ts
+（G1：经 chat.abort 走到的中止路径）
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+exit: 0
+
+== pnpm test src/gateway/server-methods/chat.abort-persistence.test.ts
+（G1：同上）
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+exit: 0

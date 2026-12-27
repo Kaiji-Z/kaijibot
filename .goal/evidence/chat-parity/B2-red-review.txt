@@ -1,0 +1,73 @@
+B2 审阅修复 · 改代码前（红）· 2026-12-28
+来源：提交前两个只读审阅（网关 / 界面）指出的缺陷，逐条对代码核实后先补回归测试。
+
+== pnpm test src/gateway/chat-abort.test.ts
+（审阅 G1：abortChatRunById 清了缓冲和节流标记，却没清 deltaSentText）
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/chat-abort.test.ts
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+ ❯ |gateway| src/gateway/chat-abort.test.ts (6 tests | 1 failed) 7ms
+     ✓ matches slash and standalone multilingual stop forms 2ms
+     ✓ broadcasts aborted payload with partial message when buffered text exists 2ms
+     ✓ omits aborted message when buffered text is empty 0ms
+     ✓ preserves partial message even when abort listeners clear buffers synchronously 0ms
+     × forgets the words a chat-deltas client was shown, with the rest of the run's stream 2ms (retry x1)
+     ✓ settles the session row once the run is aborted, after the aborted chat frame 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |gateway| src/gateway/chat-abort.test.ts > abortChatRunById > forgets the words a chat-deltas client was shown, with the rest of the run's stream
+ FAIL  |gateway| src/gateway/chat-abort.test.ts > abortChatRunById > forgets the words a chat-deltas client was shown, with the rest of the run's stream
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ src/gateway/chat-abort.test.ts:159:46
+    157|     expect(result).toEqual({ aborted: true });
+    158|     expect(ops.chatRunBuffers.has(runId)).toBe(false);
+    159|     expect(ops.chatDeltaSentText.has(runId)).toBe(false);
+       |                                              ^
+    160|   });
+    161|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  00:19:59
+   Duration  230ms (transform 56ms, setup 6ms, import 179ms, tests 7ms, environment 0ms)
+ ELIFECYCLE  Test failed. See above for more details.
+exit: 1
+
+== pnpm test src/gateway/server-chat.agent-events.test.ts
+（审阅 G2：变体帧的断言由 toMatchObject 收紧为 toEqual —— 只收紧，应当直接通过）
+ Test Files  1 passed (1)
+      Tests  50 passed (50)
+exit: 0
+
+== pnpm test ui/src/domain/stream-delta.test.ts
+（审阅 F1（帮助函数）：对象键没有 keyOf 时，每个键都是新的）
+     × keys that are objects are one ask per stream when keyOf names the stream 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/domain/stream-delta.test.ts > asking the gateway for the words so far > keys that are objects are one ask per stream when keyOf names the stream
+AssertionError: expected "vi.fn()" to be called 2 times, but got 3 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+exit: 1
+
+== pnpm test ui/src/features/room/RoomPage.test.tsx
+（审阅 F1（群聊页）：洞后面每来一帧就发一次 chat.snapshot）
+     × the words behind a dropped frame are asked for once, however many frames come behind it 1097ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/room/RoomPage.test.tsx > RoomPage: a member's reply on its way > the words behind a dropped frame are asked for once, however many frames come behind it
+AssertionError: expected [ { type: 'req', …(3) }, …(2) ] to have a length of 1 but got 3
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+exit: 1
+
+== pnpm test ui/src/features/bot/timeline/Timeline.deltas.test.tsx
+（审阅 F4：别的运行的缺口帧让上一轮的字留在屏幕上）
+     × a gap frame of another run does not keep the previous run's words on screen 85ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx > a reply through incremental deltas > a gap frame of another run does not keep the previous run's words on screen
+AssertionError: expected '你好' not to contain '你好'
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+exit: 1

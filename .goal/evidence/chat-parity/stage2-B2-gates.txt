@@ -1,0 +1,41 @@
+B2 判据命令 · 2026-12-27
+
+== pnpm check
+exit: 1
+Found 0 warnings and 1 error.
+Finished in 8.7s on 8850 files with 128 rules using 1 threads.
+ ELIFECYCLE  Command failed with exit code 1.
+ ELIFECYCLE  Command failed with exit code 1.
+
+== pnpm ui:i18n:check
+exit: 0
+control-ui-i18n: [1/1] zh-CN: no provider configured, using English fallback for pending keys
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=215ms
+zh-CN: clean (fallbacks=0)
+
+== pnpm exec tsgo
+exit: 0
+
+== oxfmt --check（本目标改动的文件）
+All matched files use the correct format.
+Finished in 254ms on 36 files using 12 threads.
+exit: 0
+（pnpm format:check 整仓退出码 1：唯一不过的是未跟踪的 .zcode/plans/plan-….md，不是本目标的文件，阶段一汇报时已说明）
+
+== pnpm check（导出 ChatSnapshotResultSchema 后重跑）
+exit: 0（0 warnings, 0 errors）
+
+== pnpm test ui/
+exit: 0
+ Test Files  121 passed (121)
+      Tests  1034 passed (1034)
+
+== pnpm test src/gateway（网关车道）
+exit: 0
+ Test Files  238 passed (238)
+      Tests  2530 passed | 2 skipped (2532)
+
+== pnpm build
+exit: 0
+✓ built in 453ms
+[build-control-ui] Control UI built successfully.

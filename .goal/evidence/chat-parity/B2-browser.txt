@@ -1,0 +1,19 @@
+B2 流式流量减负 · 浏览器核对 · 2026-12-27
+环境：一次性实验网关 18796 自带的生产构建控制界面（pnpm build）+ 脚本模型；视口高 844。
+每个组合：重新载入 → 等「已连接 / Connected」且历史画出来 → 发送 SCENE_LONG → 每 1.6 秒采一次
+流式气泡的字数 → 等运行结束 → 读最后一个回复气泡 → 截图。
+
+  390 zh-CN：气泡 60→164→276→368→480→584 → 结束；回复气泡 9 → 10；末条以「第 1 段　这是」开头、
+             以「留在屏幕上。」结尾，「第 1 段」「第 9 段」各出现 1 次；无残留 **（加粗已排版）；
+             残留流式气泡 0；overflowX 0。页面实收帧见 B2-wire.txt 第二节。  B2-stream-390-zh-CN.png
+  480 en   ：70→164→252→350→444→544 → 结束；气泡 10 → 11；末条完整、各 1 次；overflowX 0。   B2-stream-480-en.png
+  320 en   ：70→164→264→350→444→544 → 结束；气泡 11 → 12；同上；overflowX 0。                B2-stream-320-en.png
+  320 zh-CN：70→164→264→350→444→541 → 结束；气泡 12 → 13；同上；overflowX 0。                B2-stream-320-zh-CN.png
+  480 zh-CN：70→164→264→350→444→544 → 结束；气泡 13 → 14；同上；overflowX 0。                B2-stream-480-zh-CN.png
+  390 en   ：70→164→264→350→444→532 → 结束；气泡 14 → 15；同上；overflowX 0。                B2-stream-390-en.png
+
+作废记录：第一次在 en@480、en@320 时，刷新后没等页面重连完成就点了发送，被网关拒绝
+（输入区显示 Failed: Error: gateway not connected），那两张截图是上一轮的回复，不算证据；上面的数字是重跑的。
+
+丢帧补齐（真实丢帧需要把 socket 缓冲压满，实验室里没有制造）：由测试覆盖——
+  ui/src/domain/stream-delta.test.ts（10）、Timeline.deltas.test.tsx（4）、RoomPage.test.tsx「a dropped frame」。

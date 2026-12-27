@@ -1,0 +1,38 @@
+B2 流式流量减负 · 线上实测 · 2026-12-27
+环境：脚本模型（SCENE_LONG：9 段、673 字，UTF-8 1,861 B（规格写作「约 2.6 KB」，是同一份回答），45 ms 一个 3 字片段，约 11 秒），
+一次性实验网关 18796（pnpm build 后的 dist），真实 WebSocket 连接。
+计量单位：每个事件帧按收到时的字节（UTF-8，与 WebSocket 文本帧一致）累加；「逐 tick 载荷」=
+chat 的 state:"delta" 帧 + agent 的 stream:"assistant" 事件；结束帧另列、不计入。
+
+一、网关侧两种客户端各一份（同一份回答，各跑一轮；/tmp 下的临时脚本经仓库自带的
+    GatewayClient 连接，帧由 onEvent 原样拿到，带 seq）
+  未声明能力（caps: []，代表 TUI / CLI / e2e 的 GatewayClient）
+    chat delta 帧      59 个，全是整段重发，共     70,261 B
+    agent assistant   225 个，共                  260,809 B
+    逐 tick 合计                               331,070 B（323 KB）—— 行为不变
+    结束帧 2,129 B（全文）
+  声明 chat-deltas（caps: ["chat-deltas"]，控制界面）
+    chat delta 帧      59 个，全是增量 delta{from,text}，共 12,929 B
+    agent assistant     0 个
+    逐 tick 合计                                12,929 B（12.6 KB）≤ 20 KB ✓
+    结束帧 2,129 B（全文，与旧客户端逐字节同形）；回复 673 字与旧客户端一致
+    首个增量帧：{"from":0,"text":"**第"}
+
+二、控制界面页面里实测（390 px，zh-CN；在页面里包住 WebSocket 记录重连后收到的帧）
+  connect 帧的 caps：["tool-events","chat-deltas"]（client = kaijibot-control-ui）
+  一轮 SCENE_LONG：chat delta 帧 59 个、全是增量，共 12,140 B；整段帧 0；agent assistant 事件 0 个；
+  结束帧 2,116 B；落库镜像行 3 条；delta.from 与已显示字数处处衔接（缺口 0 次，chat.snapshot 0 次调用）。
+  气泡字数随时间：60 → 164 → 276 → 368 → 480 → 584（每约 1.8 秒采一次）→ 运行结束。
+
+三、chat.snapshot 在真实链路上（声明 chat-deltas 的客户端在回答进行到约 4 秒时询问）
+  {sessionKey}                 → {runId:"89f5f629-…", text:"**第 1 段**　…幕上。"}，223 字，
+                                  与此前 20 个增量帧累计的字数一致
+  {sessionKey, runId}          → 同上
+  另一个会话的 sessionKey       → {runId:null, text:""}
+  回答结束后再问               → runId 仍报出、text 为空 —— 实测后收紧：运行手里没有字（已结束，或还没写）
+                                  就答 {runId:null, text:""}（chat.snapshot.test.ts 8 个用例）
+
+四、对照规格基线
+  规格 §1.1 基线：88 个 chat delta 帧共 123 KB，另有 837 个逐 token 的 agent assistant 事件
+  （当时在页面里经事件总线统计，轮次更长）。本轮用同一把尺子量两种客户端：旧客户端 323 KB，
+  新客户端 12.6 KB，约为原来的 1/26；判据 ≤ 20 KB 通过。

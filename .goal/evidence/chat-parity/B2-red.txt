@@ -1,0 +1,163 @@
+B2 流式流量减负 · 红（改代码前）· 2026-12-27
+
+== 网关：handler 契约（server-chat.agent-events.test.ts，新增 describe「a client that declared chat-deltas」）
+ ❯ |gateway| src/gateway/server-chat.agent-events.test.ts (50 tests | 3 failed) 20ms
+     ✓ emits chat delta for assistant text-only events 2ms
+     ✓ strips inline directives from assistant chat events 0ms
+     ✓ does not emit chat delta for suppressed control text  NO_REPLY   0ms
+     ✓ does not emit chat delta for suppressed control text  ANNOUNCE_SKIP  0ms
+     ✓ does not emit chat delta for suppressed control text  REPLY_SKIP  0ms
+     ✓ does not include NO_REPLY text in chat final message 0ms
+     ✓ does not include ANNOUNCE_SKIP text in chat final message 0ms
+     ✓ does not include REPLY_SKIP text in chat final message 0ms
+     ✓ suppresses NO_REPLY lead fragments and does not leak NO in final chat message 0ms
+     ✓ suppresses ANNOUNCE_SKIP lead fragments and does not leak the streamed prefix in the final chat message 0ms
+     ✓ suppresses REPLY_SKIP lead fragments and does not leak the streamed prefix in the final chat message 0ms
+     ✓ keeps final short replies like 'No' even when lead-fragment deltas are suppressed 0ms
+     ✓ strips a glued leading NO_REPLY token from cumulative chat snapshots 0ms
+     ✓ flushes buffered text as delta before final when throttle suppresses the latest chunk 0ms
+     ✓ preserves pre-tool assistant text when later segments stream as non-prefix snapshots 0ms
+     ✓ keeps every character of a later segment that streams token by token 1ms
+     ✓ flushes merged segmented text before final when latest segment is throttled 0ms
+     ✓ does not flush an extra delta when the latest text already broadcast 0ms
+     ✓ cleans up agent run sequence tracking when lifecycle completes 0ms
+     ✓ drops stale events that arrive after lifecycle completion 0ms
+     ✓ flushes buffered chat delta before tool start events 0ms
+     ✓ routes tool events only to registered recipients when verbose is enabled 0ms
+     ✓ broadcasts tool events to WS recipients even when verbose is off, but skips node send 0ms
+     ✓ mirrors tool events to session subscribers so late-joining operator UIs can render them 1ms
+     ✓ hydrates run-scoped tool events with session ownership metadata 0ms
+     ✓ hydrates node session tool events with session ownership metadata 0ms
+     ✓ broadcasts terminal session status to session subscribers on lifecycle end 0ms
+     ✓ keeps live session setting metadata at the top level for lifecycle updates 0ms
+     ✓ strips tool output when verbose is on 0ms
+     ✓ keeps tool output when verbose is full 0ms
+     ✓ broadcasts fallback events to agent subscribers and node session 0ms
+     ✓ remaps chat-linked lifecycle runId to client runId 0ms
+     ✓ keeps chat-linked run remapping alive across per-attempt lifecycle errors 1ms
+     ✓ defers terminal lifecycle-error cleanup for non-chat-send runs until the retry grace expires 1ms
+     ✓ suppresses delayed lifecycle chat errors for active chat.send runs while still cleaning up 0ms
+     ✓ suppresses chat and node session events for non-control-UI-visible runs 0ms
+     ✓ uses agent event sessionKey when run-context lookup cannot resolve 0ms
+     ✓ remaps chat-linked tool runId for non-full verbose payloads 0ms
+     ✓ suppresses heartbeat ack-like chat output when showOk is false 0ms
+     ✓ keeps heartbeat alert text in final chat output when remainder exceeds ackMaxChars 0ms
+     ✓ broadcasts final chat event for wake heartbeat with real content 0ms
+     ✓ suppresses wake heartbeat final when reply is pure ack token 0ms
+       ✓ settles the moment the run is aborted, without waiting for the engine 0ms
+       ✓ is left alone by the engine's late end for that run, which sends no chat final either 0ms
+       ✓ lets a run that only starts after the abort settle its own row 0ms
+       ✓ leaves a newer run's row alone when the old run's end arrives late 0ms
+       × each delta carries the new words and where they start; the final carries the whole reply 4ms (retry x1)
+       × text that does not grow out of what was sent starts over at offset 0 1ms (retry x1)
+       × the per-token agent assistant event is left out for it; thinking and lifecycle events are not 0ms (retry x1)
+       ✓ a client without the cap is served as before: the whole text each time, to it and to the nodes 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > a client that declared chat-deltas > each delta carries the new words and where they start; the final carries the whole reply
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > a client that declared chat-deltas > each delta carries the new words and where they start; the final carries the whole reply
+AssertionError: expected [ undefined, undefined, undefined ] to deeply equal [ 'chat-deltas', 'chat-deltas', …(1) ]
+- Expected
++ Received
+ ❯ src/gateway/server-chat.agent-events.test.ts:1769:55
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > a client that declared chat-deltas > text that does not grow out of what was sent starts over at offset 0
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > a client that declared chat-deltas > text that does not grow out of what was sent starts over at offset 0
+exit: 1
+
+（第 4 个用例「a client without the cap is served as before」改前就是绿的：它钉的是旧客户端不变的契约，改前改后都必须绿。）
+
+== 网关：广播器（server-broadcast.test.ts，新文件）
+     × the cap's connections get the variant, the rest the common frame, under one seq 11ms (retry x1)
+     × a null variant leaves the cap's connections out of the event and serves the rest 2ms (retry x1)
+     ✓ the common frame goes out even where no connection declared the cap 0ms
+     ✓ a cap's connection that is slow is skipped like any other under dropIfSlow 1ms
+     ✓ a broadcast without a variant is what it was: one frame for all 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: one event, an encoding per audience > the cap's connections get the variant, the rest the common frame, under one seq
+ FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: one event, an encoding per audience > the cap's connections get the variant, the rest the common frame, under one seq
+AssertionError: expected [ { type: 'event', …(3) } ] to deeply equal [ { type: 'event', …(4) } ]
+- Expected
++ Received
+ FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: one event, an encoding per audience > a null variant leaves the cap's connections out of the event and serves the rest
+ FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: one event, an encoding per audience > a null variant leaves the cap's connections out of the event and serves the rest
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+Received:
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+exit: 1
+
+== 网关：chat.snapshot 方法（server-methods/chat.snapshot.test.ts，新文件）
+     × answers with the words the session's running reply has shown so far 2ms (retry x1)
+     × a run that has shown no words yet is named all the same, with none 0ms (retry x1)
+     × names the run asked for when it belongs to the session 0ms (retry x1)
+     × with several runs on the session and none named, the one that started last answers 0ms (retry x1)
+     × answers with no run when the session has none running 0ms (retry x1)
+     × answers with no run for a run of another session, whatever it asks 0ms (retry x1)
+     × rejects params that are not a session key 0ms (retry x1)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with the words the session's running reply has shown so far
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with the words the session's running reply has shown so far
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > a run that has shown no words yet is named all the same, with none
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > a run that has shown no words yet is named all the same, with none
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > names the run asked for when it belongs to the session
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > names the run asked for when it belongs to the session
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > with several runs on the session and none named, the one that started last answers
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > with several runs on the session and none named, the one that started last answers
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with no run when the session has none running
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with no run when the session has none running
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with no run for a run of another session, whatever it asks
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > answers with no run for a run of another session, whatever it asks
+TypeError: params.handler is not a function
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > rejects params that are not a session key
+ FAIL  |gateway| src/gateway/server-methods/chat.snapshot.test.ts > chat.snapshot > rejects params that are not a session key
+TypeError: Cannot read properties of undefined (reading 'running')
+ Test Files  1 failed (1)
+exit: 1
+
+== 界面：纯函数（ui/src/domain/stream-delta.test.ts，新文件）
+ FAIL  |ui| ui/src/domain/stream-delta.test.ts [ ui/src/domain/stream-delta.test.ts ]
+Error: Failed to resolve import "./stream-delta.ts" from "ui/src/domain/stream-delta.test.ts". Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+exit: 1
+
+== 界面：时间线丢一帧（ui/src/features/bot/timeline/Timeline.deltas.test.tsx，新文件）
+     × streams piece by piece, and is on screen once at the end 102ms
+     × a frame was dropped: the words are asked for once, and the reply is whole 72ms
+     × words asked for arrive after the reply ended: they are not written 1076ms
+     × the connection came back mid-reply: the next frame is ahead, and the words come back 37ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx > a reply through incremental deltas > streams piece by piece, and is on screen once at the end
+AssertionError: expected undefined to be '你好' // Object.is equality
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx > a reply through incremental deltas > a frame was dropped: the words are asked for once, and the reply is whole
+AssertionError: expected undefined to be '你好' // Object.is equality
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx > a reply through incremental deltas > words asked for arrive after the reply ended: they are not written
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx > a reply through incremental deltas > the connection came back mid-reply: the next frame is ahead, and the words come back
+AssertionError: expected undefined to be '你好' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+exit: 1
+
+== 界面：群聊页丢一帧（ui/src/features/room/RoomPage.test.tsx 新增用例）
+     × a dropped frame: the room asks the gateway for the words, and the reply is whole 1117ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/room/RoomPage.test.tsx > RoomPage: a member's reply on its way > a dropped frame: the room asks the gateway for the words, and the reply is whole
+TestingLibraryElementError: Unable to find an element by: [data-testid="room-streaming-bubble"]
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+exit: 1
+
+== 界面：连接参数声明能力（ui/src/gateway/gateway.test.ts 新增断言）
+     × claims the identity the gateway and the launcher expect 19ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/gateway/gateway.test.ts > GatewayBrowserClient (copied from the old UI) > claims the identity the gateway and the launcher expect
+AssertionError: expected [ 'tool-events' ] to include 'chat-deltas'
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+exit: 1
