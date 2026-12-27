@@ -226,6 +226,8 @@ export async function writeSessionStore(params: {
   clearSessionStoreCacheForTest();
 }
 
+export { removeTempDir } from "./test-helpers.temp-dir.js";
+
 async function setupGatewayTestHome() {
   gatewayEnvSnapshot = captureEnv([...GATEWAY_TEST_ENV_KEYS]);
   tempHome = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-gateway-home-"));
