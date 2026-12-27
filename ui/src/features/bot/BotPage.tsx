@@ -10,7 +10,7 @@ import { sessionMainKey, sessionTitleOf } from "../../domain/session-list.ts";
 import type { SessionRow } from "../../domain/types.ts";
 import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
-import { abortChat, fetchChatHistory, sendChat } from "../../rpc/chat.ts";
+import { abortChat, fetchChatHistory, fetchChatSnapshot, sendChat } from "../../rpc/chat.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
 import {
   applyChatHistory,
@@ -353,6 +353,13 @@ export function BotPage() {
             onRetry={onRetry}
             failed={historyFailed && !chatState.loading}
             onRetryHistory={retryHistory}
+            // A frame of the reply's stream was dropped: the gateway hands over the words so
+            // far (a gateway without the method answers with an error: the final carries all).
+            onStreamGap={(runId) =>
+              fetchChatSnapshot(connection.request, { sessionKey, runId })
+                .then((snapshot) => (snapshot.runId ? snapshot.text : null))
+                .catch(() => null)
+            }
           />
         </div>
         <Composer

@@ -220,6 +220,31 @@ describe("Composer", () => {
     });
   });
 
+  // Chat-parity B1: while a run is on, the composer itself has a stop key — one tap, no confirm
+  // (the process block's and the step bar's keep their two taps). The send key stays what it
+  // was: the mode's word, for 补一句 or 排队.
+  it("while a run is on, the composer shows a stop key beside the send key: one tap sends chat.abort for the session", async () => {
+    await boot(true);
+    const stop = screen.getByTestId("composer-stop");
+    expect(stop.getAttribute("aria-label")).toBe("停止");
+    expect(stop.getAttribute("type")).toBe("button");
+    // The send key keeps its own name and its own job.
+    expect(screen.getByTestId("composer-send").getAttribute("aria-label")).toBe("补一句");
+
+    fireEvent.click(stop);
+    await waitFor(() => expect(lastFrame("chat.abort")).toBeDefined());
+    expect(lastFrame("chat.abort")!.params).toEqual({ sessionKey: "agent:main:main" });
+    await respondOk("chat.abort");
+    // One tap is one request.
+    expect(countFrames("chat.abort")).toBe(1);
+  });
+
+  it("no stop key while the session is idle", async () => {
+    await boot(false);
+    expect(screen.queryByTestId("composer-stop")).toBeNull();
+    expect(screen.getByTestId("composer-send").getAttribute("aria-label")).toBe("发送");
+  });
+
   it("Enter sends from a keyboard; Shift+Enter keeps the line; a phone keyboard keeps Enter as a break", async () => {
     // jsdom has no matchMedia: answer like a mouse-and-keyboard pointer for the first half.
     const fine = (query: string): MediaQueryList =>

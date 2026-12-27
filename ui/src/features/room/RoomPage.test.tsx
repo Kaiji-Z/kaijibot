@@ -407,6 +407,110 @@ describe("RoomPage: a member's reply on its way", () => {
     expect(names).toEqual(["总管", "writer"]);
   });
 
+  // Frames as a client that declared `chat-deltas` gets them (2026-12-27): the words not shown
+  // before and where they start. A dropped frame leaves the next one ahead of what is shown:
+  // the room asks the gateway (`chat.snapshot`) instead of showing a reply with a hole.
+  it("a dropped frame: the room asks the gateway for the words, and the reply is whole", async () => {
+    await openWithBroadcast();
+    const piece = (seq: number, from: number, text: string) =>
+      chat({ sessionKey: MAIN, state: "delta", runId: "run-1", seq, delta: { from, text } });
+    piece(10, 0, "发布说明");
+    await screen.findByTestId("room-streaming-bubble");
+    // piece(11, 4, "**在整理**，") never arrived (a slow socket's frame was skipped).
+    piece(12, 12, "马上就好。");
+    await waitFor(() => {
+      const ask = sockets
+        .last()
+        .sentFrames()
+        .find((frame) => (frame as { method?: string }).method === "chat.snapshot");
+      expect(ask).toMatchObject({ params: { sessionKey: MAIN, runId: "run-1" } });
+    });
+    // Nothing is glued over the hole.
+    expect(screen.getByTestId("room-streaming-bubble").textContent).not.toContain("马上就好");
+
+    answerLast("chat.snapshot", { runId: "run-1", text: "发布说明**在整理**，" });
+    await waitFor(() => {
+      expect(screen.getByTestId("room-streaming-bubble").innerHTML).toContain(
+        "<strong>在整理</strong>",
+      );
+    });
+
+    chat({
+      sessionKey: MAIN,
+      state: "final",
+      runId: "run-1",
+      message: { content: "发布说明**在整理**，马上就好。", timestamp: 2100 },
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    });
+    expect(mentions("在整理")).toBe(1);
+    expect(mentions("马上就好")).toBe(1);
+  });
+
+  // The frames behind the hole are gaps too, and must not each start an ask. The room's key was
+  // a fresh object every time, so "one ask at a time" never held here: a slow socket got one
+  // `chat.snapshot` per frame (review of 2026-12-27).
+  it("the words behind a dropped frame are asked for once, however many frames come behind it", async () => {
+    await openWithBroadcast();
+    const piece = (seq: number, from: number, text: string) =>
+      chat({ sessionKey: MAIN, state: "delta", runId: "run-1", seq, delta: { from, text } });
+    const asks = () =>
+      sockets
+        .last()
+        .sentFrames()
+        .filter((frame) => (frame as { method?: string }).method === "chat.snapshot");
+    piece(10, 0, "发布说明");
+    await screen.findByTestId("room-streaming-bubble");
+    // piece(11, 4, …) never arrived; every frame behind it starts past what is shown.
+    piece(12, 12, "马上就好。");
+    piece(13, 17, "谢谢。");
+    piece(14, 20, "完成。");
+    await waitFor(() => {
+      expect(asks()).toHaveLength(1);
+    });
+    // A stray second ask would have gone out by now.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0]).toMatchObject({ params: { sessionKey: MAIN, runId: "run-1" } });
+  });
+
+  // An answer that lands after its reply ended brings no stream back: the room writes a stream's
+  // words only while that stream is on. It is a per-run guard on purpose — a blanket reset, as
+  // the bot page does, would also cancel a sibling member's ask in flight.
+  it("an answer that lands after the reply ended brings no stream back", async () => {
+    await openWithBroadcast();
+    const piece = (seq: number, from: number, text: string) =>
+      chat({ sessionKey: MAIN, state: "delta", runId: "run-1", seq, delta: { from, text } });
+    const asks = () =>
+      sockets
+        .last()
+        .sentFrames()
+        .filter((frame) => (frame as { method?: string }).method === "chat.snapshot");
+    piece(10, 0, "发布说明");
+    await screen.findByTestId("room-streaming-bubble");
+    piece(12, 12, "马上就好。");
+    await waitFor(() => {
+      expect(asks()).toHaveLength(1);
+    });
+
+    chat({
+      sessionKey: MAIN,
+      state: "final",
+      runId: "run-1",
+      message: { content: "发布说明**在整理**，马上就好。", timestamp: 2100 },
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    });
+
+    answerLast("chat.snapshot", { runId: "run-1", text: "发布说明**在整理**，" });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    expect(mentions("在整理")).toBe(1);
+    expect(mentions("马上就好")).toBe(1);
+  });
+
   it("an aborted or failed run ends its stream; nothing stays behind", async () => {
     await openWithBroadcast();
     delta(MAIN, "run-1", "写到一半");

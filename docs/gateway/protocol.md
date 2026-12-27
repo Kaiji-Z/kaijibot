@@ -116,6 +116,25 @@ operator allowlist (`operator.approvals`, `operator.read`,
 role-prefixed: operator entries only satisfy operator requests, and non-operator
 roles still need scopes under their own role prefix.
 
+### Client capabilities (`caps`)
+
+`connect.params.caps` names what a client reads beyond the common protocol. A
+client that declares nothing is served as it always was; each capability is
+additive and only changes what the connections that declared it receive.
+
+- `tool-events`: the run-scoped `agent` events of `stream: "tool"`.
+- `chat-deltas` (2026-12-27): a `chat` frame with `state: "delta"` carries only
+  the words not shown before and where they start in the reply —
+  `{ runId, sessionKey, seq, state: "delta", delta: { from, text } }` — instead
+  of the whole text under `message` on every tick, and the per-token `agent`
+  event of `stream: "assistant"` (whose text is that whole reply again) is not
+  sent to it. `final`, `aborted` and `error` frames carry the whole text for
+  every client. `from` is the offset in the reply's text: a frame with `from: 0`
+  replaces what is shown. A frame whose `from` is ahead of what the client shows
+  means an earlier one was skipped (the gateway drops the frames of a slow
+  socket) or the connection came back mid-reply; the client then asks
+  `chat.snapshot` for the words so far and goes on from them.
+
 ### Node example
 
 ```json
@@ -368,6 +387,12 @@ before setting` / `patching` / `applying`) while the file on disk does not
   (or its older name `sessionKey`), the newest `limit` of them (200 by default).
 - chat execution still uses `chat.history`, `chat.send`, `chat.abort`, and
   `chat.inject`.
+- `chat.snapshot {sessionKey, runId?}` (2026-12-27, read scope) answers
+  `{runId, text}`: the words the session's running reply has shown so far to a
+  `chat-deltas` client — the run that started last, or the one named when it
+  belongs to the session. `runId` is `null` and `text` empty when the session
+  has no run with words in hand (none is running, or it has not written yet); a
+  client that asked too late waits for the final as before.
 - `chat.history` is display-normalized for UI clients: inline directive tags are
   stripped from visible text, plain-text tool-call XML payloads (including
   `<tool_call>...</tool_call>`, `<function_call>...</function_call>`,
@@ -431,7 +456,11 @@ before setting` / `patching` / `applying`) while the file on disk does not
 ### Common event families
 
 - `chat`: UI chat updates such as `chat.inject` and other transcript-only chat
-  events.
+  events. A streamed reply's `delta` frames carry the whole text under
+  `message`, except for a connection that declared `chat-deltas`, which gets
+  `delta: { from, text }` (the new words and their offset) instead; `final`,
+  `aborted` and `error` carry the whole text for everyone. See
+  [Client capabilities](#client-capabilities-caps).
 - `session.message` and `session.tool`: transcript/event-stream updates for a
   subscribed session. `session.message` carries the appended `message` with
   its `messageId` and, when an embedded run wrote the row, `runId`: the

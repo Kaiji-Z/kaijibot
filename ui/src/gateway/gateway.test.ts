@@ -124,6 +124,9 @@ describe("GatewayBrowserClient (copied from the old UI)", () => {
     expect(params.minProtocol).toBe(3);
     expect(params.maxProtocol).toBe(3);
     expect(params.caps).toContain("tool-events");
+    // Declared since 2026-12-27: `chat` deltas come as the new words and their offset, and the
+    // per-token `agent` assistant event is not sent.
+    expect(params.caps).toContain("chat-deltas");
     expect(params.auth?.token).toBe("shared-token");
     expect(params.device?.nonce).toBe("nonce-1");
 

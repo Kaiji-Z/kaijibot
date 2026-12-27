@@ -98,6 +98,11 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     zh: "停止正在运行的轮次（停止按钮）。",
     exampleParams: '{"sessionKey":"agent:main:main","runId":"…"}',
   },
+  "chat.snapshot": {
+    en: "Reads the words a running reply has shown so far (asked when a streamed frame was dropped).",
+    zh: "读取正在生成的回复目前已显示的文字（流式帧丢失时调用）。",
+    exampleParams: '{"sessionKey":"agent:main:main"}',
+  },
   "chat.send": {
     en: "Sends a message and starts a run (the composer).",
     zh: "发消息并启动一轮运行（输入区）。",

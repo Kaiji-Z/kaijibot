@@ -47,6 +47,13 @@ export type GatewayClientInfo = {
 
 export const GATEWAY_CLIENT_CAPS = {
   TOOL_EVENTS: "tool-events",
+  /**
+   * A `chat` delta carries only the words not shown before and where they start
+   * (`delta: { from, text }`), and the per-token `agent` assistant event is not sent to it:
+   * its text is the whole reply again on every token (2026-12-27). `chat.snapshot` hands such a
+   * client the words shown so far when a delta's offset is ahead of what it has.
+   */
+  CHAT_DELTAS: "chat-deltas",
 } as const;
 
 export type GatewayClientCap = (typeof GATEWAY_CLIENT_CAPS)[keyof typeof GATEWAY_CLIENT_CAPS];

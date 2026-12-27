@@ -124,6 +124,7 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "attention.list",
     "coordination.get",
     "chat.history",
+    "chat.snapshot",
     "config.get",
     "config.schema.lookup",
     "talk.config",

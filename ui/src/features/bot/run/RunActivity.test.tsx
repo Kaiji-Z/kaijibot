@@ -6,6 +6,7 @@ import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { GatewayFrame } from "../../../gateway/frames.ts";
 import { i18n } from "../../../i18n/index.ts";
 import { applyBotsFrame, EMPTY_BOTS_STATE } from "../../../state/botsStore.ts";
+import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { StoresProvider } from "../../../state/stores-context.tsx";
 import { createAppStores } from "../../../state/stores.ts";
 import errorDoc from "../../../test-fixtures/frames/error.json" with { type: "json" };
@@ -62,10 +63,21 @@ const toolFrames = (toolDoc as FrameDoc).frames.filter(
 
 beforeEach(async () => {
   await i18n.setLocale("zh-CN");
+  // A running turn is only ever seen over a live link, and the thought in progress stands in
+  // only while the link is up (2026-12-27).
+  act(() => {
+    useConnectionStore.getState().connected({
+      type: "hello-ok",
+      protocol: 3,
+      server: { version: "2026.12.17" },
+      features: { methods: [], events: [] },
+    });
+  });
 });
 
 afterEach(() => {
   cleanup();
+  useConnectionStore.getState().reset();
 });
 
 describe("RunActivity (tool.json replay)", () => {

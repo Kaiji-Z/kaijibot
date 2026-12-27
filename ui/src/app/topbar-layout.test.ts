@@ -271,3 +271,24 @@ describe("the page header's words stay on one line", () => {
     expect(backArrowOnly + afterWord + HOME_BUTTON + NEED.word.zh.lost).toBeLessThanOrEqual(343);
   });
 });
+
+// The composer's stop key (chat-parity B1): the same contract as the header's, on the card's
+// input row. It is an icon, so there is no word to break — what must hold is its size: the
+// pair it forms with the send key is a flex item that never shrinks, or the text box next to
+// it would squeeze the two buttons on a 320 px phone.
+describe("the composer's stop key keeps its size", () => {
+  it("the stop key and the pair it sits in never shrink, and a word in them never wraps", () => {
+    const stop = style(".composer__stop");
+    expect(stop.flex).toBe("none");
+    expect(stop.width).toBe("40px");
+    expect(stop.height).toBe("40px");
+    expect(stop["white-space"]).toBe("nowrap");
+    expect(style(".composer__actions").flex).toBe("none");
+    expect(style(".composer__actions")["white-space"]).toBe("nowrap");
+  });
+
+  it("the stop key is the send key's twin on the input row, not a passenger on the toolbar", () => {
+    expect(style(".composer__actions")["grid-row"]).toBe("1");
+    expect(style(".composer__actions")["grid-column"]).toBe("6");
+  });
+});

@@ -14,6 +14,7 @@ import type {
   WorkPart,
 } from "../../../domain/types.ts";
 import { i18n } from "../../../i18n/index.ts";
+import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { StoresProvider } from "../../../state/stores-context.tsx";
 import { createAppStores, type AppStores } from "../../../state/stores.ts";
 import { installFakeStorage } from "../../../test-fixtures/fake-storage.ts";
@@ -103,11 +104,23 @@ const testids = () =>
 
 beforeEach(async () => {
   await i18n.setLocale("zh-CN");
+  // A running turn is only ever seen over a live link — its rows come with the frames — and the
+  // clock-only thought is synthesized only while the link is up (2026-12-27). A test about the
+  // link being down puts the store there itself.
+  act(() => {
+    useConnectionStore.getState().connected({
+      type: "hello-ok",
+      protocol: 3,
+      server: { version: "2026.12.17" },
+      features: { methods: [], events: [] },
+    });
+  });
 });
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  useConnectionStore.getState().reset();
   window.history.replaceState(null, "", "/");
 });
 
@@ -183,6 +196,56 @@ describe("a turn's work block (spec §14.5)", () => {
     });
     expect(screen.getByTestId("activity-toggle").textContent).toBe("正在处理 · 8 秒");
     expect(screen.getByTestId("run-steps").children[2]?.textContent).toBe("思考中 · 4 秒");
+  });
+
+  // The socket that carried the turn is gone (the page is reconnecting): the stream's words go
+  // with it, and the block — its state still 「running」 — would stand in with a thought it
+  // cannot see, a clock ticking over nothing (2026-12-27).
+  it("while the connection is down a running turn shows no thought in progress; back on, it is there again", () => {
+    freezeClock(READ_END + 3000);
+    const block = blockOf("running", [thought(), read], {
+      startedAt: T0,
+      thinkingMs: THOUGHT_MS,
+    });
+    act(() => {
+      useConnectionStore.getState().reconnecting({
+        attempt: 1,
+        delayMs: 4000,
+        error: "disconnected (1006): gone",
+        errorCode: null,
+      });
+    });
+    renderWithStores(<RunActivity entry={entryOf(block)} />);
+    expect(testids()).toEqual(["run-thinking", "run-step"]);
+    expect(screen.queryByText(/^思考中/)).toBeNull();
+
+    act(() => {
+      useConnectionStore.getState().connected({
+        type: "hello-ok",
+        protocol: 3,
+        server: { version: "2026.12.17" },
+        features: { methods: [], events: [] },
+      });
+    });
+    expect(testids()).toEqual(["run-thinking", "run-step", "run-thinking"]);
+    expect(screen.getByTestId("run-steps").children[2]?.textContent).toBe("思考中 · 3 秒");
+  });
+
+  // The socket can be down with the store on 「connecting」 as well: a refused token that the
+  // client retries by itself with the device token puts it there while no socket is open
+  // (review of 2026-12-27). What decides is whether the link is up, not which word says it is not.
+  it("with no socket up a running turn shows no thought in progress, whatever word says the link is down", () => {
+    freezeClock(READ_END + 3000);
+    const block = blockOf("running", [thought(), read], {
+      startedAt: T0,
+      thinkingMs: THOUGHT_MS,
+    });
+    act(() => {
+      useConnectionStore.getState().connecting("ws://127.0.0.1:18789/ws");
+    });
+    renderWithStores(<RunActivity entry={entryOf(block)} />);
+    expect(testids()).toEqual(["run-thinking", "run-step"]);
+    expect(screen.queryByText(/^思考中/)).toBeNull();
   });
 
   it("a tool in progress takes the last row instead of a thought, and says it is running", () => {

@@ -74,6 +74,8 @@ export type GatewayRequestContext = {
   chatRunBuffers: Map<string, string>;
   chatDeltaSentAt: Map<string, number>;
   chatDeltaLastBroadcastLen: Map<string, number>;
+  /** Per run, the words a `chat-deltas` client has been shown so far (see `chat.snapshot`). */
+  chatDeltaSentText: Map<string, string>;
   addChatRun: (sessionId: string, entry: { sessionKey: string; clientRunId: string }) => void;
   removeChatRun: (
     sessionId: string,

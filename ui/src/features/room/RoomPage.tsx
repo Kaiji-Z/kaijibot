@@ -14,6 +14,7 @@ import { navigate } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { MarkdownView } from "../../components/MarkdownView.tsx";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
+import { applyChatDelta, createStreamRepairer } from "../../domain/stream-delta.ts";
 import {
   mergeRoomHistories,
   relayFromAgentEvent,
@@ -29,7 +30,7 @@ import type { Room } from "../../domain/types.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
-import { fetchChatHistory } from "../../rpc/chat.ts";
+import { fetchChatHistory, fetchChatSnapshot } from "../../rpc/chat.ts";
 import type { ChatMessageRow } from "../../rpc/chat.ts";
 import { sendRoomMessage } from "../../rpc/coordination.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
@@ -642,11 +643,30 @@ function useRoomTimeline(
         ),
       }));
     });
+    // A frame of a reply's stream was dropped (the gateway skips a slow socket's frames): the
+    // words come from the gateway, and the stream goes on from them (domain/stream-delta.ts).
+    const repairer = createStreamRepairer<{ runId: string; sessionKey: string }>({
+      // The key is an object built per frame: what makes two of them the same stream is the run
+      // and the session, or every frame behind a hole asks again.
+      keyOf: (target) => `${target.sessionKey}\u0000${target.runId}`,
+      ask: async (target) => {
+        const snapshot = await fetchChatSnapshot(request, target);
+        return snapshot.runId ? snapshot.text : null;
+      },
+      onText: (target, text) => {
+        if (!streamBuffer.current.has(target.runId)) {
+          return;
+        }
+        streamBuffer.current.set(target.runId, { sessionKey: target.sessionKey, text });
+        scheduleStreams();
+      },
+    });
     const offChat = gatewayEventBus.on("chat", (payload) => {
       const data = (payload ?? {}) as {
         sessionKey?: string;
         state?: string;
         runId?: string;
+        delta?: { from: number; text: string };
         message?: { content?: unknown; timestamp?: number };
       };
       const sessionKey = data.sessionKey;
@@ -654,10 +674,17 @@ function useRoomTimeline(
         return;
       }
       if (data.state === "delta") {
-        const text = textOfContent(data.message?.content);
-        if (roomFeatures.stream && data.runId && text) {
-          streamBuffer.current.set(data.runId, { sessionKey, text });
-          scheduleStreams();
+        if (roomFeatures.stream && data.runId) {
+          // The frame's words at their offset (domain/stream-delta.ts); a frame ahead of what
+          // is shown is a dropped one, and the gateway hands over the words so far.
+          const shown = streamBuffer.current.get(data.runId)?.text ?? "";
+          const applied = applyChatDelta(shown, data);
+          if (applied.gap) {
+            void repairer.repair({ runId: data.runId, sessionKey });
+          } else if (applied.text !== shown) {
+            streamBuffer.current.set(data.runId, { sessionKey, text: applied.text });
+            scheduleStreams();
+          }
         }
         return;
       }
@@ -704,9 +731,11 @@ function useRoomTimeline(
     });
     // The socket that carried the streams is gone: no last frame of them will come. Each reply
     // stands as what the gateway saved of it, and a frame of the same run after the reconnect
-    // opens its bubble again (every delta carries the run's whole text) — the bot page's rule,
-    // where a half-written reply once stayed for good (2026-12-27).
+    // opens its bubble again — a delta of a `chat-deltas` connection names an offset the page
+    // is behind, and the gateway's words come in place of it — the bot page's rule, where a
+    // half-written reply once stayed for good (2026-12-27).
     const offLost = gatewayEventBus.on(CONNECTION_LOST_EVENT, () => {
+      repairer.reset();
       streamBuffer.current.clear();
       scheduleStreams();
     });
@@ -715,6 +744,7 @@ function useRoomTimeline(
       offChat();
       offAgent();
       offLost();
+      repairer.reset();
       if (streamFrame.current !== null) {
         cancelAnimationFrame(streamFrame.current);
         streamFrame.current = null;

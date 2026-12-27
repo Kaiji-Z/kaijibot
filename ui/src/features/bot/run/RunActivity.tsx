@@ -9,6 +9,7 @@ import { partsFromRun, stepsOfParts } from "../../../domain/work-block.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
 import { useI18n } from "../../../i18n/index.ts";
+import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { useStoresOptional } from "../../../state/stores-context.tsx";
 import { CopyButton } from "../timeline/CopyButton.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
@@ -80,6 +81,11 @@ export function RunActivity({
     stores ? stores.boot.subscribe : NO_SUBSCRIBE,
     () => stores?.boot.getState().booting === true,
   );
+  // The link to the gateway is anything but up — reconnecting, the auth refused, or connecting
+  // with no socket yet (a refused token the client retries by itself): the turn's state is the
+  // last that was heard of it, and the words that streamed went with the socket. No thought is
+  // synthesized then: a clock over nothing reads as work no one can see (a phone, 2026-12-27).
+  const linkUp = useConnectionStore((state) => state.status === "connected");
 
   // Open while the turn runs and folded once it is over, unless the reader says otherwise.
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -185,7 +191,7 @@ export function RunActivity({
     (part): part is ToolPart => part.kind === "tool" && part.status === "running",
   );
   const thinkingLive =
-    running && !queued && !streaming && !toolRunning && parts.at(-1)?.kind !== "thinking";
+    linkUp && running && !queued && !streaming && !toolRunning && parts.at(-1)?.kind !== "thinking";
   const liveThought: WorkPart | null = thinkingLive
     ? {
         kind: "thinking",

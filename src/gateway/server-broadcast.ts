@@ -5,6 +5,7 @@ import {
   READ_SCOPE,
   WRITE_SCOPE,
 } from "./method-scopes.js";
+import { hasGatewayClientCap, type GatewayClientCap } from "./protocol/client-info.js";
 import { MAX_BUFFERED_BYTES } from "./server-constants.js";
 import type { GatewayWsClient } from "./server/ws-types.js";
 import { logWs, shouldLogWs, summarizeAgentEventForWsLog } from "./ws-log.js";
@@ -33,6 +34,18 @@ export type GatewayBroadcastStateVersion = {
 export type GatewayBroadcastOpts = {
   dropIfSlow?: boolean;
   stateVersion?: GatewayBroadcastStateVersion;
+  /** An encoding of the same event for the connections that declared a client capability. */
+  forCap?: GatewayBroadcastVariant;
+};
+
+export type GatewayBroadcastVariant = {
+  /** The capability a connection declares in the `caps` of its `connect` params. */
+  cap: GatewayClientCap;
+  /**
+   * What those connections get instead of the common payload; `null` leaves them out of the
+   * event. One event all the same: both frames carry the event's one `seq`.
+   */
+  payload: unknown | null;
 };
 
 export type GatewayBroadcastFn = (
@@ -81,13 +94,19 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
     }
     const isTargeted = Boolean(targetConnIds);
     const eventSeq = isTargeted ? undefined : ++seq;
-    const frame = JSON.stringify({
-      type: "event",
-      event,
-      payload,
-      seq: eventSeq,
-      stateVersion: opts?.stateVersion,
-    });
+    const variant = opts?.forCap;
+    // Each frame is built when a client is found that reads it: a reply's delta is sent as two
+    // encodings, and a gateway with only Control UIs on it never builds the whole-text one.
+    const frameOf = (framePayload: unknown) =>
+      JSON.stringify({
+        type: "event",
+        event,
+        payload: framePayload,
+        seq: eventSeq,
+        stateVersion: opts?.stateVersion,
+      });
+    let commonFrame: string | undefined;
+    let variantFrame: string | null | undefined;
     if (shouldLogWs()) {
       const logMeta: Record<string, unknown> = {
         event,
@@ -95,6 +114,7 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
         clients: params.clients.size,
         targets: targetConnIds ? targetConnIds.size : undefined,
         dropIfSlow: opts?.dropIfSlow,
+        variant: variant ? { cap: variant.cap, withheld: variant.payload === null } : undefined,
         presenceVersion: opts?.stateVersion?.presence,
         healthVersion: opts?.stateVersion?.health,
       };
@@ -110,6 +130,17 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
       if (!hasEventScope(c, event)) {
         continue;
       }
+      let out: string;
+      if (variant && hasGatewayClientCap(c.connect.caps, variant.cap)) {
+        if (variant.payload === null) {
+          continue;
+        }
+        variantFrame ??= frameOf(variant.payload);
+        out = variantFrame;
+      } else {
+        commonFrame ??= frameOf(payload);
+        out = commonFrame;
+      }
       const slow = c.socket.bufferedAmount > MAX_BUFFERED_BYTES;
       if (slow && opts?.dropIfSlow) {
         continue;
@@ -123,7 +154,7 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
         continue;
       }
       try {
-        c.socket.send(frame);
+        c.socket.send(out);
       } catch {
         /* ignore */
       }

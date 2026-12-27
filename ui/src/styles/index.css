@@ -2793,6 +2793,7 @@ kbd {
 .composer__tool:focus-visible,
 .composer__chip:focus-visible,
 .composer__send:focus-visible,
+.composer__stop:focus-visible,
 .code-block-copy:focus-visible,
 .page-bot__info-toggle:focus-visible,
 .timeline__jump:focus-visible {
@@ -3510,12 +3511,10 @@ kbd {
   box-shadow: none;
 }
 
-/* Send: circular, with depth. The label is its accessible name. */
+/* Send: circular, with depth. The label is its accessible name. It sits in `.composer__actions`
+   (below), the input row's last cell. */
 .composer__send {
   --push-edge: var(--accent-edge);
-  grid-column: 6;
-  grid-row: 1;
-  align-self: end;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3553,6 +3552,56 @@ kbd {
 .composer__send svg {
   width: 20px;
   height: 20px;
+}
+
+/* The input row's right end (chat-parity B1): the send key, and — while a run is on — the stop
+   key beside it. The pair is one flex item of the grid: it keeps its size and the text box
+   gives way, never the other way around (a 320 px phone). */
+.composer__actions {
+  grid-column: 6;
+  grid-row: 1;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Stop: the send key's shape in a neutral ink, a filled square for its mark. One tap, so it
+   reads calm and certain — not the danger of the two-tap confirms on the block and the bar. */
+.composer__stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    opacity var(--dur-fast) var(--motion-quart);
+}
+
+.composer__stop:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+
+.composer__stop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.composer__stop svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 .composer__error {

@@ -75,6 +75,7 @@ import {
   validateChatHistoryParams,
   validateChatInjectParams,
   validateChatSendParams,
+  validateChatSnapshotParams,
 } from "../protocol/index.js";
 import { CHAT_SEND_SESSION_KEY_MAX_LENGTH } from "../protocol/schema/primitives.js";
 import { getMaxChatHistoryMessagesBytes } from "../server-constants.js";
@@ -1166,6 +1167,7 @@ function createChatAbortOps(context: GatewayRequestContext): ChatAbortOps {
     chatRunBuffers: context.chatRunBuffers,
     chatDeltaSentAt: context.chatDeltaSentAt,
     chatDeltaLastBroadcastLen: context.chatDeltaLastBroadcastLen,
+    chatDeltaSentText: context.chatDeltaSentText,
     chatAbortedRuns: context.chatAbortedRuns,
     removeChatRun: context.removeChatRun,
     agentRunSeq: context.agentRunSeq,
@@ -1616,6 +1618,52 @@ export const chatHandlers: GatewayRequestHandlers = {
       aborted: res.aborted,
       runIds: res.aborted ? [runId] : [],
     });
+  },
+  // The words a session's running reply has shown to a `chat-deltas` client so far
+  // (2026-12-27): what that client asks for when a delta's offset is ahead of what it shows —
+  // a frame of a slow socket was skipped, or its connection came back mid-reply. A client that
+  // asked too late (the run is over) gets no run and waits for the final as before.
+  "chat.snapshot": ({ params, respond, context }) => {
+    if (!validateChatSnapshotParams(params)) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `invalid chat.snapshot params: ${formatValidationErrors(validateChatSnapshotParams.errors)}`,
+        ),
+      );
+      return;
+    }
+    const { sessionKey, runId } = params;
+    let activeRunId = runId;
+    let active = runId ? context.chatAbortControllers.get(runId) : undefined;
+    if (!runId) {
+      // The session's run is the one that started last.
+      for (const [id, entry] of context.chatAbortControllers) {
+        if (
+          entry.sessionKey === sessionKey &&
+          (!active || entry.startedAtMs > active.startedAtMs)
+        ) {
+          active = entry;
+          activeRunId = id;
+        }
+      }
+    }
+    // A run with nothing in hand — it ended and its words are gone (its controller stays
+    // registered until the run's cleanup), or it has not written yet — is no run to ask about.
+    const shown = activeRunId ? context.chatDeltaSentText.get(activeRunId) : undefined;
+    const inHand = activeRunId ? context.chatRunBuffers.has(activeRunId) : false;
+    if (
+      !active ||
+      !activeRunId ||
+      active.sessionKey !== sessionKey ||
+      (shown === undefined && !inHand)
+    ) {
+      respond(true, { runId: null, text: "" });
+      return;
+    }
+    respond(true, { runId: activeRunId, text: shown ?? "" });
   },
   "chat.send": async ({ params, respond, context, client }) => {
     if (!validateChatSendParams(params)) {

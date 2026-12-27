@@ -59,6 +59,24 @@ export const ChatAbortParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** `chat.snapshot {sessionKey, runId?}` — the words a session's running reply has shown to a
+ *  `chat-deltas` client so far; `runId` is null when the session has no run (2026-12-27). */
+export const ChatSnapshotParamsSchema = Type.Object(
+  {
+    sessionKey: NonEmptyString,
+    runId: Type.Optional(NonEmptyString),
+  },
+  { additionalProperties: false },
+);
+
+export const ChatSnapshotResultSchema = Type.Object(
+  {
+    runId: Type.Union([NonEmptyString, Type.Null()]),
+    text: Type.String(),
+  },
+  { additionalProperties: false },
+);
+
 export const ChatInjectParamsSchema = Type.Object(
   {
     sessionKey: NonEmptyString,
@@ -83,6 +101,15 @@ export const ChatEventSchema = Type.Object(
     errorMessage: Type.Optional(Type.String()),
     usage: Type.Optional(Type.Unknown()),
     stopReason: Type.Optional(Type.String()),
+    /** On a delta for a `chat-deltas` client: the words it was not shown, and where they start
+     *  in the reply. Such a frame carries no `message`; the final always carries the whole
+     *  text. */
+    delta: Type.Optional(
+      Type.Object(
+        { from: Type.Integer({ minimum: 0 }), text: Type.String() },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { additionalProperties: false },
 );

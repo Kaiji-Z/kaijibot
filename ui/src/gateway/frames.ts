@@ -39,6 +39,10 @@ export type ChatEventPayload = {
     durationMs?: number;
     usage?: Record<string, unknown>;
   };
+  /** On a delta for a connection that declared `chat-deltas` (2026-12-27): the words it was not
+   *  shown, and where they start in the reply; such a frame carries no `message`. The final,
+   *  aborted and error frames carry the whole text either way. */
+  delta?: { from: number; text: string };
   /** Why a `state:"error"` frame failed, when the failure wrote no message of its own (a slash
    *  command runs no agent turn: the gateway sends the reason here and nothing else). */
   errorMessage?: string;

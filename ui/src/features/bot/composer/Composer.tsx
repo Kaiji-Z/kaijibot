@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, Paperclip, Slash, X } from "lucide-react";
+import { ArrowUp, Mic, Paperclip, Slash, Square, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMemo } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
@@ -121,6 +121,8 @@ export function Composer({
   const currentModel = model ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The stop key's request is on its way. It waits for the run to end, not for a second tap. */
+  const [stopping, setStopping] = useState(false);
   const [panel, setPanel] = useState(false);
   const [thinkOpen, setThinkOpen] = useState(false);
   /** The model picker's popover; what it lists is fetched by useModelCatalog, first open. */
@@ -129,6 +131,13 @@ export function Composer({
   const [resetArmed, setResetArmed] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);
+  // A run that ended while its stop was still out takes the key's wait with it: the next run
+  // starts with the key ready.
+  useEffect(() => {
+    if (!running) {
+      setStopping(false);
+    }
+  }, [running]);
   const setDraft = (key: string, partial: Partial<ComposerDraft>) => {
     drafts.getState().patch(key, partial);
   };
@@ -512,6 +521,24 @@ export function Composer({
     }
   };
 
+  /**
+   * The composer's stop key (chat-parity B1): one tap stops the session's run — the request
+   * `/stop` sends — while the process block's and the step bar's stops keep their two taps.
+   */
+  const stopRun = async () => {
+    if (stopping) {
+      return;
+    }
+    setStopping(true);
+    try {
+      await abortChat(connection.request, { sessionKey });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setStopping(false);
+    }
+  };
+
   const pickCommand = (command: ChatCommand) => {
     setText(`/${command.name} `);
     setPanel(false);
@@ -660,17 +687,35 @@ export function Composer({
                 }}
                 data-testid="composer-input"
               />
-              {/* Icon-only: the mode's word stays in the DOM as the button's name. */}
-              <button
-                type="submit"
-                className="composer__send"
-                aria-label={sendLabel}
-                disabled={busy || !text.trim()}
-                data-testid="composer-send"
-              >
-                <ArrowUp aria-hidden="true" />
-                <span className="sr-only">{sendLabel}</span>
-              </button>
+              {/* The input row's right end: while a run is on, the stop key stands beside the send
+                  key — both icon-only, the mode's word staying in the DOM as each button's name.
+                  The pair is one flex item of the grid (see `.composer__actions`): the text box
+                  gives way to it, never the other way around. */}
+              <div className="composer__actions">
+                {running ? (
+                  <button
+                    type="button"
+                    className="composer__stop touch-hit"
+                    aria-label={t("action.stop")}
+                    disabled={stopping}
+                    data-testid="composer-stop"
+                    onClick={() => void stopRun()}
+                  >
+                    <Square aria-hidden="true" />
+                    <span className="sr-only">{t("action.stop")}</span>
+                  </button>
+                ) : null}
+                <button
+                  type="submit"
+                  className="composer__send"
+                  aria-label={sendLabel}
+                  disabled={busy || !text.trim()}
+                  data-testid="composer-send"
+                >
+                  <ArrowUp aria-hidden="true" />
+                  <span className="sr-only">{sendLabel}</span>
+                </button>
+              </div>
               {/* The rest of the toolbar (see the grid in index.css): the session's thinking
                   level, its model and the slash commands, on the card's bottom edge. */}
               <button

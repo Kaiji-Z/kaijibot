@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONNECTION_LOST_EVENT } from "../../../app/gateway-connection.ts";
 import { MarkdownView } from "../../../components/MarkdownView.tsx";
 import { formatDuration } from "../../../domain/bot-status.ts";
+import { applyChatDelta, createStreamRepairer } from "../../../domain/stream-delta.ts";
 import { afterRemarks, type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
 import { textOfContent } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
@@ -54,6 +55,7 @@ export function Timeline({
   onRetry,
   failed = false,
   onRetryHistory,
+  onStreamGap,
 }: {
   entries: TimelineEntry[];
   sessionKey: string;
@@ -74,9 +76,17 @@ export function Timeline({
   /** The user's last message verbatim, when a failed run's 重试 may re-send it. */
   retry?: { text: string } | null;
   onRetry?: (message: string) => void;
+  /**
+   * The words a run's reply has shown so far, asked for when a frame of its stream was
+   * dropped (`chat.snapshot`); null when the run is over.
+   */
+  onStreamGap?: (runId: string) => Promise<string | null>;
 }) {
   const { t } = useI18n();
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  // The latest asker, for a handler that outlives the prop's render.
+  const onStreamGapRef = useRef(onStreamGap);
+  onStreamGapRef.current = onStreamGap;
   const followRef = useRef(true);
   /** True while the user is away from the bottom; the jump button shows then. */
   const [away, setAway] = useState(false);
@@ -100,6 +110,18 @@ export function Timeline({
         rafRef.current = requestAnimationFrame(flush);
       }
     };
+    // A frame of the stream was dropped (the gateway skips a slow socket's frames): the words
+    // come from the gateway, and the stream goes on from them (domain/stream-delta.ts).
+    const repairer = createStreamRepairer<string>({
+      ask: (runId) => onStreamGapRef.current?.(runId) ?? Promise.resolve(null),
+      onText: (runId, text) => {
+        if (streamRunRef.current !== runId) {
+          return;
+        }
+        streamBuffer.current = text;
+        schedule();
+      },
+    });
     streamBuffer.current = "";
     streamRunRef.current = null;
     setStreamText("");
@@ -109,30 +131,50 @@ export function Timeline({
         sessionKey?: string;
         state?: string;
         runId?: string;
+        delta?: { from: number; text: string };
         message?: { content?: unknown };
       };
       if (data.sessionKey !== sessionKey) {
         return;
       }
       if (data.state === "delta") {
-        const text = textOfContent(data.message?.content);
-        if (text) {
-          streamBuffer.current = text;
-          streamRunRef.current = data.runId ?? streamRunRef.current;
+        // The reply of another run does not grow out of this one's words.
+        const runId = data.runId ?? streamRunRef.current;
+        const shown = runId === streamRunRef.current ? streamBuffer.current : "";
+        const applied = applyChatDelta(shown, data);
+        if (applied.gap) {
+          // Another run's frame while the previous run's words are still on screen (its first
+          // frame can be dropped like any other): those words are not this reply's, and go.
+          if (runId !== streamRunRef.current) {
+            streamBuffer.current = "";
+            schedule();
+          }
+          streamRunRef.current = runId;
+          if (runId) {
+            void repairer.repair(runId);
+          }
+          return;
+        }
+        if (applied.text !== streamBuffer.current || runId !== streamRunRef.current) {
+          streamBuffer.current = applied.text;
+          streamRunRef.current = runId;
           schedule();
         }
         return;
       }
       // final / error / aborted end the stream.
+      repairer.reset();
       streamBuffer.current = "";
       streamRunRef.current = null;
       schedule();
     });
     // The socket that carried the stream is gone: no last frame of it will come. The reply
     // stands as what the gateway saved of it, and a frame of the same run after the reconnect
-    // opens the bubble again (every delta carries the run's whole text). Found 2026-12-27: the
+    // opens the bubble again — a delta of a `chat-deltas` connection names an offset the page
+    // is behind, and the gateway's words come in place of it. Found 2026-12-27: the
     // half-written reply stayed on screen for good, caret blinking, over the re-pulled rows.
     const offLost = gatewayEventBus.on(CONNECTION_LOST_EVENT, () => {
+      repairer.reset();
       streamBuffer.current = "";
       streamRunRef.current = null;
       schedule();
@@ -140,6 +182,7 @@ export function Timeline({
     return () => {
       off();
       offLost();
+      repairer.reset();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;

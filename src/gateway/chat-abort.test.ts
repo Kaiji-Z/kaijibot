@@ -36,6 +36,7 @@ function createOps(params: {
     chatRunBuffers: new Map(buffer !== undefined ? [[runId, buffer]] : []),
     chatDeltaSentAt: new Map([[runId, Date.now()]]),
     chatDeltaLastBroadcastLen: new Map([[runId, buffer?.length ?? 0]]),
+    chatDeltaSentText: new Map<string, string>(),
     chatAbortedRuns: new Map(),
     removeChatRun,
     agentRunSeq: new Map(),
@@ -139,6 +140,23 @@ describe("abortChatRunById", () => {
         content: [{ type: "text", text: "streamed text" }],
       }),
     );
+  });
+
+  // The words a `chat-deltas` client was shown belong to the run's stream state like the buffer
+  // and the pacing marks. A run killed mid-call may never get the engine's own end, which is what
+  // clears them on the ordinary path — so the abort forgets them too, or they stay for the
+  // maintenance sweep (up to an hour), and a run id reused inside that window starts from them.
+  it("forgets the words a chat-deltas client was shown, with the rest of the run's stream", () => {
+    const runId = "run-1";
+    const sessionKey = "main";
+    const ops = createOps({ runId, entry: createActiveEntry(sessionKey), buffer: "streamed text" });
+    ops.chatDeltaSentText.set(runId, "streamed text");
+
+    const result = abortChatRunById(ops, { runId, sessionKey, stopReason: "user" });
+
+    expect(result).toEqual({ aborted: true });
+    expect(ops.chatRunBuffers.has(runId)).toBe(false);
+    expect(ops.chatDeltaSentText.has(runId)).toBe(false);
   });
 
   // A run killed mid-call does not always get the engine's own lifecycle end, so its session row

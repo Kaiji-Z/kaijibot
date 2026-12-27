@@ -59,6 +59,15 @@ export function abortChat(
   return request("chat.abort", params);
 }
 
+/** `chat.snapshot {sessionKey, runId?}` — the words a session's running reply has shown so far
+ *  (asked when a streamed frame was dropped); `runId` is null when no run is on the session. */
+export async function fetchChatSnapshot(
+  request: GatewayRequest,
+  params: { sessionKey: string; runId?: string },
+): Promise<{ runId: string | null; text: string }> {
+  return request("chat.snapshot", params);
+}
+
 /** `chat.send {sessionKey, message, idempotencyKey}` — starts one run (runId = the key). */
 export function sendChat(
   request: GatewayRequest,

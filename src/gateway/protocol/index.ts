@@ -98,6 +98,10 @@ import {
   ChannelsStatusResultSchema,
   type ChatAbortParams,
   ChatAbortParamsSchema,
+  type ChatSnapshotParams,
+  type ChatSnapshotResult,
+  ChatSnapshotParamsSchema,
+  ChatSnapshotResultSchema,
   type ChatEvent,
   ChatEventSchema,
   ChatHistoryParamsSchema,
@@ -756,6 +760,8 @@ export const validateChatHistoryParams = compileTypeBoxValidator(ChatHistoryPara
 export const validateChatSendParams = compileTypeBoxValidator(ChatSendParamsSchema);
 export const validateChatAbortParams =
   compileTypeBoxValidator<ChatAbortParams>(ChatAbortParamsSchema);
+export const validateChatSnapshotParams =
+  compileTypeBoxValidator<ChatSnapshotParams>(ChatSnapshotParamsSchema);
 export const validateChatInjectParams =
   compileTypeBoxValidator<ChatInjectParams>(ChatInjectParamsSchema);
 export const validateChatEvent = compileTypeBoxValidator(ChatEventSchema);
@@ -931,6 +937,8 @@ export {
   ExecApprovalResolveParamsSchema,
   ChatHistoryParamsSchema,
   ChatSendParamsSchema,
+  ChatSnapshotParamsSchema,
+  ChatSnapshotResultSchema,
   ChatInjectParamsSchema,
   GatewayStopParamsSchema,
   UpdateRunParamsSchema,
@@ -1093,4 +1101,6 @@ export type {
   GatewayStopParams,
   UpdateRunParams,
   ChatInjectParams,
+  ChatSnapshotParams,
+  ChatSnapshotResult,
 };

@@ -13,6 +13,8 @@ import {
   isSuppressedControlReplyLeadFragment,
   isSuppressedControlReplyText,
 } from "./control-reply-text.js";
+import { GATEWAY_CLIENT_CAPS } from "./protocol/client-info.js";
+import type { GatewayBroadcastOpts, GatewayBroadcastVariant } from "./server-broadcast.js";
 import { loadGatewaySessionRow } from "./server-chat.load-gateway-session-row.runtime.js";
 import { persistGatewaySessionLifecycleEvent } from "./server-chat.persist-session-lifecycle.runtime.js";
 import { deriveGatewaySessionLifecycleSnapshot } from "./session-lifecycle-state.js";
@@ -258,6 +260,12 @@ export type ChatRunState = {
   deltaSentAt: Map<string, number>;
   /** Length of text at the time of the last broadcast, used to avoid duplicate flushes. */
   deltaLastBroadcastLen: Map<string, number>;
+  /**
+   * The words a `chat-deltas` client has been shown of a run — the text its last incremental
+   * frame left on screen: the next frame's words start where these end, and `chat.snapshot`
+   * answers with them.
+   */
+  deltaSentText: Map<string, string>;
   abortedRuns: Map<string, number>;
   /** Runs whose session row the abort itself settled (runId → settled at). */
   abortedSessionSettledRuns: Map<string, number>;
@@ -270,6 +278,7 @@ export function createChatRunState(): ChatRunState {
   const buffers = new Map<string, string>();
   const deltaSentAt = new Map<string, number>();
   const deltaLastBroadcastLen = new Map<string, number>();
+  const deltaSentText = new Map<string, string>();
   const abortedRuns = new Map<string, number>();
   const abortedSessionSettledRuns = new Map<string, number>();
 
@@ -279,6 +288,7 @@ export function createChatRunState(): ChatRunState {
     buffers.clear();
     deltaSentAt.clear();
     deltaLastBroadcastLen.clear();
+    deltaSentText.clear();
     abortedRuns.clear();
     abortedSessionSettledRuns.clear();
   };
@@ -289,6 +299,7 @@ export function createChatRunState(): ChatRunState {
     buffers,
     deltaSentAt,
     deltaLastBroadcastLen,
+    deltaSentText,
     abortedRuns,
     abortedSessionSettledRuns,
     clear,
@@ -495,7 +506,7 @@ export function createToolEventRecipientRegistry(): ToolEventRecipientRegistry {
 export type ChatEventBroadcast = (
   event: string,
   payload: unknown,
-  opts?: { dropIfSlow?: boolean },
+  opts?: { dropIfSlow?: boolean; forCap?: GatewayBroadcastVariant },
 ) => void;
 
 export type NodeSendToSession = (sessionKey: string, event: string, payload: unknown) => void;
@@ -604,6 +615,7 @@ export function createAgentEventHandler({
     chatRunState.buffers.delete(clientRunId);
     chatRunState.deltaSentAt.delete(clientRunId);
     chatRunState.deltaLastBroadcastLen.delete(clientRunId);
+    chatRunState.deltaSentText.delete(clientRunId);
   };
 
   const clearPendingTerminalLifecycleError = (runId: string) => {
@@ -721,6 +733,33 @@ export function createAgentEventHandler({
     pendingTerminalLifecycleErrors.set(evt.runId, timer);
   };
 
+  /**
+   * The same delta for a connection that declared `chat-deltas`: only the words it was not
+   * shown, and where they start in the reply. What such a client has after applying every
+   * frame in order is kept per run (`deltaSentText`): the next frame's words start where it
+   * ends, and `chat.snapshot` answers with it. Text that does not grow out of what was sent
+   * (the buffer was replaced) starts over at offset 0.
+   */
+  const incrementalChatDelta = (
+    clientRunId: string,
+    full: { runId: string; sessionKey: string; seq: number; text: string },
+  ) => {
+    const shown = chatRunState.deltaSentText.get(clientRunId) ?? "";
+    const from = shown && full.text.startsWith(shown) ? shown.length : 0;
+    chatRunState.deltaSentText.set(clientRunId, full.text);
+    return {
+      runId: full.runId,
+      sessionKey: full.sessionKey,
+      seq: full.seq,
+      state: "delta" as const,
+      delta: { from, text: full.text.slice(from) },
+    };
+  };
+  const forChatDeltas = (payload: unknown): GatewayBroadcastOpts => ({
+    dropIfSlow: true,
+    forCap: { cap: GATEWAY_CLIENT_CAPS.CHAT_DELTAS, payload },
+  });
+
   const emitChatDelta = (
     sessionKey: string,
     clientRunId: string,
@@ -781,7 +820,18 @@ export function createAgentEventHandler({
         timestamp: now,
       },
     };
-    broadcast("chat", payload, { dropIfSlow: true });
+    broadcast(
+      "chat",
+      payload,
+      forChatDeltas(
+        incrementalChatDelta(clientRunId, {
+          runId: clientRunId,
+          sessionKey,
+          seq,
+          text: mergedText,
+        }),
+      ),
+    );
     nodeSendToSession(sessionKey, "chat", payload);
   };
 
@@ -838,7 +888,13 @@ export function createAgentEventHandler({
         timestamp: now,
       },
     };
-    broadcast("chat", flushPayload, { dropIfSlow: true });
+    broadcast(
+      "chat",
+      flushPayload,
+      forChatDeltas(
+        incrementalChatDelta(clientRunId, { runId: clientRunId, sessionKey, seq, text }),
+      ),
+    );
     nodeSendToSession(sessionKey, "chat", flushPayload);
     chatRunState.deltaLastBroadcastLen.set(clientRunId, text.length);
     chatRunState.deltaSentAt.set(clientRunId, now);
@@ -860,6 +916,7 @@ export function createAgentEventHandler({
     // Only flush if the buffer has grown since the last broadcast to avoid duplicates.
     flushBufferedChatDeltaIfNeeded(sessionKey, clientRunId, sourceRunId, seq);
     chatRunState.deltaLastBroadcastLen.delete(clientRunId);
+    chatRunState.deltaSentText.delete(clientRunId);
     chatRunState.rawBuffers.delete(clientRunId);
     chatRunState.buffers.delete(clientRunId);
     chatRunState.deltaSentAt.delete(clientRunId);
@@ -1006,7 +1063,15 @@ export function createAgentEventHandler({
       if (itemPhase === "start" && isControlUiVisible && sessionKey && !isAborted) {
         flushBufferedChatDeltaIfNeeded(sessionKey, clientRunId, evt.runId, evt.seq);
       }
-      broadcast("agent", agentPayload);
+      broadcast(
+        "agent",
+        agentPayload,
+        // The words of an assistant event reach a `chat-deltas` client through its `chat`
+        // frames alone; here they are the whole reply again, on every token.
+        evt.stream === "assistant"
+          ? { forCap: { cap: GATEWAY_CLIENT_CAPS.CHAT_DELTAS, payload: null } }
+          : undefined,
+      );
     }
 
     if (isControlUiVisible && sessionKey) {

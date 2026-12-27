@@ -1706,4 +1706,165 @@ describe("agent event handler", () => {
       );
     });
   });
+
+  // A client that declared `chat-deltas` in its connect params (the Control UI) gets each delta
+  // as the words not shown before and where they start — not the whole reply again — and is not
+  // sent the per-token `agent` assistant event, whose text is that whole reply one more time. A
+  // client without the cap (TUI, CLI, GatewayClient) is served the frames it always got: the
+  // common frame of every chat event is its, unchanged (2026-12-27).
+  describe("a client that declared chat-deltas", () => {
+    type DeltaVariant = {
+      cap: string;
+      payload: {
+        runId: string;
+        sessionKey: string;
+        seq: number;
+        state: string;
+        delta: { from: number; text: string };
+      } | null;
+    };
+    type ChatCall = { payload: Record<string, unknown>; variant?: DeltaVariant };
+    type Harness = ReturnType<typeof createHarness>;
+
+    /** A fake clock, moved 500 ms between events: no delta is throttled away. */
+    function createSteppingHarness() {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 27, 12, 0, 0));
+      const harness = createHarness();
+      harness.chatRunState.registry.add("run-1", {
+        sessionKey: "session-1",
+        clientRunId: "client-1",
+      });
+      return harness;
+    }
+    const stepClock = () => vi.advanceTimersByTime(500);
+    const chatCalls = (broadcast: Harness["broadcast"]): ChatCall[] =>
+      broadcast.mock.calls
+        .filter(([event]) => event === "chat")
+        .map(([, payload, opts]) => ({ payload, variant: opts?.forCap }));
+    const agentOpts = (broadcast: Harness["broadcast"]) =>
+      broadcast.mock.calls.filter(([event]) => event === "agent").map(([, , opts]) => opts);
+    const say = (handler: Harness["handler"], seq: number, text: string, delta?: string) =>
+      handler({
+        runId: "run-1",
+        seq,
+        stream: "assistant",
+        ts: Date.now(),
+        data: delta === undefined ? { text } : { text, delta },
+      });
+    const wholeTexts = (calls: ChatCall[]) =>
+      calls.map(
+        (call) => (call.payload.message as { content: { text: string }[] }).content[0]?.text,
+      );
+
+    it("each delta carries the new words and where they start; the final carries the whole reply", () => {
+      const harness = createSteppingHarness();
+      say(harness.handler, 1, "今天");
+      stepClock();
+      say(harness.handler, 2, "今天天气", "天气");
+      stepClock();
+      say(harness.handler, 3, "今天天气不错，", "不错，");
+
+      const deltas = chatCalls(harness.broadcast);
+      expect(deltas.map((call) => call.variant?.cap)).toEqual([
+        "chat-deltas",
+        "chat-deltas",
+        "chat-deltas",
+      ]);
+      expect(deltas.map((call) => call.variant?.payload?.delta)).toEqual([
+        { from: 0, text: "今天" },
+        { from: 2, text: "天气" },
+        { from: 4, text: "不错，" },
+      ]);
+      // The whole variant frame, and nothing else on it: the saving is the whole-text `message`
+      // not riding along with the new words (review of 2026-12-27).
+      expect(deltas[2]?.variant?.payload).toEqual({
+        runId: "client-1",
+        sessionKey: "session-1",
+        seq: 3,
+        state: "delta",
+        delta: { from: 4, text: "不错，" },
+      });
+      // The common frame is what a client without the cap always got, and carries no delta.
+      expect(wholeTexts(deltas)).toEqual(["今天", "今天天气", "今天天气不错，"]);
+      expect(deltas[2]?.payload?.delta).toBeUndefined();
+
+      // The end: the whole reply, to everyone alike.
+      stepClock();
+      harness.handler({
+        runId: "run-1",
+        seq: 4,
+        stream: "lifecycle",
+        ts: Date.now(),
+        data: { phase: "end", endedAt: Date.now() },
+      });
+      const final = chatCalls(harness.broadcast).at(-1);
+      expect(final?.payload).toMatchObject({
+        state: "final",
+        message: { content: [{ type: "text", text: "今天天气不错，" }] },
+      });
+      expect(final?.variant).toBeUndefined();
+    });
+
+    it("text that does not grow out of what was sent starts over at offset 0", () => {
+      const harness = createSteppingHarness();
+      say(harness.handler, 1, "今天天气");
+      stepClock();
+      // A snapshot that is not the buffer grown longer (no delta came with it): the buffer is
+      // replaced, so what was sent before is no prefix of what is sent now.
+      say(harness.handler, 2, "明天见");
+
+      const deltas = chatCalls(harness.broadcast);
+      expect(deltas.map((call) => call.variant?.payload?.delta)).toEqual([
+        { from: 0, text: "今天天气" },
+        { from: 0, text: "明天见" },
+      ]);
+      expect(wholeTexts(deltas)).toEqual(["今天天气", "明天见"]);
+    });
+
+    it("the per-token agent assistant event is left out for it; thinking and lifecycle events are not", () => {
+      const harness = createSteppingHarness();
+      say(harness.handler, 1, "今天");
+      expect(agentOpts(harness.broadcast).at(-1)).toEqual({
+        forCap: { cap: "chat-deltas", payload: null },
+      });
+
+      stepClock();
+      harness.handler({
+        runId: "run-1",
+        seq: 2,
+        stream: "thinking",
+        ts: Date.now(),
+        data: { text: "想一想" },
+      });
+      expect(agentOpts(harness.broadcast).at(-1)).toBeUndefined();
+
+      stepClock();
+      harness.handler({
+        runId: "run-1",
+        seq: 3,
+        stream: "lifecycle",
+        ts: Date.now(),
+        data: { phase: "start", startedAt: Date.now() },
+      });
+      expect(agentOpts(harness.broadcast).at(-1)).toBeUndefined();
+    });
+
+    it("a client without the cap is served as before: the whole text each time, to it and to the nodes", () => {
+      const harness = createSteppingHarness();
+      say(harness.handler, 1, "今天");
+      stepClock();
+      say(harness.handler, 2, "今天天气", "天气");
+      stepClock();
+      say(harness.handler, 3, "今天天气不错，", "不错，");
+
+      const deltas = chatCalls(harness.broadcast);
+      expect(wholeTexts(deltas)).toEqual(["今天", "今天天气", "今天天气不错，"]);
+      expect(deltas.map((call) => call.payload.state)).toEqual(["delta", "delta", "delta"]);
+      // The nodes (channel subscribers) get the frames a client without the cap gets.
+      expect(sessionChatCalls(harness.nodeSendToSession).map(([, , payload]) => payload)).toEqual(
+        deltas.map((call) => call.payload),
+      );
+    });
+  });
 });

@@ -397,7 +397,10 @@ export class GatewayBrowserClient {
       role: plan.role,
       scopes: plan.scopes,
       device: plan.device,
-      caps: ["tool-events"],
+      // `chat-deltas` (2026-12-27): `chat` deltas carry the new words and their offset (the
+      // timeline joins them, and asks `chat.snapshot` when a frame was dropped), and the
+      // per-token `agent` assistant event is not sent.
+      caps: ["tool-events", "chat-deltas"],
       auth: plan.auth,
       userAgent: navigator.userAgent,
       locale: navigator.language,

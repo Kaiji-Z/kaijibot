@@ -146,6 +146,7 @@ const BASE_METHODS = [
   "question.cancel",
   // WebChat WebSocket-native chat methods
   "chat.history",
+  "chat.snapshot",
   "chat.abort",
   "chat.send",
 ];

@@ -35,6 +35,7 @@ export function startGatewayMaintenanceTimers(params: {
   chatRunBuffers: Map<string, string>;
   chatDeltaSentAt: Map<string, number>;
   chatDeltaLastBroadcastLen: Map<string, number>;
+  chatDeltaSentText: Map<string, string>;
   removeChatRun: (
     sessionId: string,
     clientRunId: string,
@@ -117,6 +118,7 @@ export function startGatewayMaintenanceTimers(params: {
           chatRunBuffers: params.chatRunBuffers,
           chatDeltaSentAt: params.chatDeltaSentAt,
           chatDeltaLastBroadcastLen: params.chatDeltaLastBroadcastLen,
+          chatDeltaSentText: params.chatDeltaSentText,
           chatAbortedRuns: params.chatRunState.abortedRuns,
           removeChatRun: params.removeChatRun,
           agentRunSeq: params.agentRunSeq,
@@ -137,6 +139,7 @@ export function startGatewayMaintenanceTimers(params: {
       params.chatRunBuffers.delete(runId);
       params.chatDeltaSentAt.delete(runId);
       params.chatDeltaLastBroadcastLen.delete(runId);
+      params.chatDeltaSentText.delete(runId);
     }
     // The settled marks outlive abortedRuns (a late end takes the run out of that map), so
     // they are swept on their own clock.
@@ -162,6 +165,7 @@ export function startGatewayMaintenanceTimers(params: {
       params.chatRunBuffers.delete(runId);
       params.chatDeltaSentAt.delete(runId);
       params.chatDeltaLastBroadcastLen.delete(runId);
+      params.chatDeltaSentText.delete(runId);
     }
   }, 60_000);
 

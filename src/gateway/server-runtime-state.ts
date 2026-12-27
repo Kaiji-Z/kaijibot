@@ -101,6 +101,7 @@ export async function createGatewayRuntimeState(params: {
   chatRunBuffers: Map<string, string>;
   chatDeltaSentAt: Map<string, number>;
   chatDeltaLastBroadcastLen: Map<string, number>;
+  chatDeltaSentText: Map<string, string>;
   addChatRun: (sessionId: string, entry: ChatRunEntry) => void;
   removeChatRun: (
     sessionId: string,
@@ -259,6 +260,7 @@ export async function createGatewayRuntimeState(params: {
     const chatRunBuffers = chatRunState.buffers;
     const chatDeltaSentAt = chatRunState.deltaSentAt;
     const chatDeltaLastBroadcastLen = chatRunState.deltaLastBroadcastLen;
+    const chatDeltaSentText = chatRunState.deltaSentText;
     const addChatRun = chatRunRegistry.add;
     const removeChatRun = chatRunRegistry.remove;
     const chatAbortControllers = new Map<string, ChatAbortControllerEntry>();
@@ -291,6 +293,7 @@ export async function createGatewayRuntimeState(params: {
       chatRunBuffers,
       chatDeltaSentAt,
       chatDeltaLastBroadcastLen,
+      chatDeltaSentText,
       addChatRun,
       removeChatRun,
       chatAbortControllers,
