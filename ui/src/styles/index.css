@@ -221,6 +221,37 @@ kbd {
   height: 20px;
 }
 
+/* The launcher's own front screen, one press away: shown only where the Android launcher hosts
+   the page (the top bar carries `data-launcher` there). The same size as the bar's other
+   buttons, so it keeps it. */
+.app-topbar__home {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.app-topbar__home:hover {
+  color: var(--ink-strong);
+  background: var(--ink-wash);
+}
+
+.app-topbar__home-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* The tab's title at the left of the header (medium and wide). It is the page's one h1, so the
    heading's own margin comes off. */
 .app-topbar__title {
@@ -276,6 +307,12 @@ kbd {
 .app-topbar__back-icon {
   width: 20px;
   height: 20px;
+}
+
+/* From 960 px the back button stands beside the tab's title (a page opened from another tab's
+   screen): the title takes the free room, not the button. */
+.app-topbar__back:has(+ .app-topbar__title) {
+  margin-right: 0;
 }
 
 /* The details column's switch (wide): shown pressed while the column stands open. */
@@ -450,6 +487,38 @@ kbd {
 /* A short word keeps the brand down to the smallest bar it fits in. */
 @container topbar (width < 295px) {
   .app-topbar__brand {
+    display: none;
+  }
+}
+
+/* Inside the launcher one button more stands at the right — its front screen — so every bar
+   there is 48 px tighter (the button and its gap): the same order, each threshold moved by as
+   much. The launcher's rules are the later ones and cover every width the ones above do. */
+@container topbar (width < 445px) {
+  .app-topbar[data-launcher] .connection-status__version {
+    display: none;
+  }
+}
+
+@container topbar (width < 523px) {
+  .app-topbar[data-launcher] .connection-status__countdown {
+    display: none;
+  }
+}
+
+@container topbar (width < 502px) {
+  .app-topbar[data-launcher][data-connection-word="lost"] .app-topbar__back-word,
+  .app-topbar[data-launcher][data-connection-word="authFailed"] .app-topbar__back-word,
+  .app-topbar[data-launcher][data-connection-word="restarting"] .app-topbar__back-word,
+  .app-topbar[data-launcher][data-connection-word="lost"] .app-topbar__brand,
+  .app-topbar[data-launcher][data-connection-word="authFailed"] .app-topbar__brand,
+  .app-topbar[data-launcher][data-connection-word="restarting"] .app-topbar__brand {
+    display: none;
+  }
+}
+
+@container topbar (width < 343px) {
+  .app-topbar[data-launcher] .app-topbar__brand {
     display: none;
   }
 }
@@ -2439,17 +2508,69 @@ kbd {
   color: var(--ink-muted);
 }
 
-/* While the reply streams, a caret closes the text. A reply typeset a block at a time holds its
-   blocks one element deep (components/MarkdownView.tsx); both depths name the same paragraph. */
-.bubble--streaming .bubble__markdown > :is(p, ul, ol, h1, h2, h3, h4, blockquote):last-child::after,
-.bubble--streaming .bubble__markdown > ul:last-child > li:last-child::after,
-.bubble--streaming .bubble__markdown > ol:last-child > li:last-child::after,
+/* While the reply streams, a caret closes the text: at the end of a paragraph, a heading or a
+   quote, or of a list's last item — the list itself gets none (its ::after would be a line
+   under the last item: two carets blinking, seen in the browser 2026-12-27). The item that
+   ends the list is the one the chain of last items leads to: the list's last item, or — when
+   that item holds a nested list — that list's last item, two levels down; an inner list inside
+   an EARLIER item is not the end (two carets again, same day). The item's caret sits after its
+   words — after the paragraph inside a loose item (the second list below is the same one).
+   Every name is the whole way down from the reply, so the list is named at both depths. A
+   reply typeset a block at a time holds its blocks one element deep
+   (components/MarkdownView.tsx). */
+.bubble--streaming .bubble__markdown > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
 .bubble--streaming
   .bubble__markdown
   > .md-block:last-child
-  > :is(p, ul, ol, h1, h2, h3, h4, blockquote):last-child::after,
-.bubble--streaming .bubble__markdown > .md-block:last-child > ul:last-child > li:last-child::after,
-.bubble--streaming .bubble__markdown > .md-block:last-child > ol:last-child > li:last-child::after {
+  > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+.bubble--streaming
+  :is(
+    /* the list being written, at either depth — each names the whole way down from the reply */
+    :is(
+      .bubble__markdown > .md-block:last-child > :is(ul, ol),
+      .bubble__markdown > :is(ul, ol):last-child
+    ),
+    /* …or the list nested in its last item */
+    :is(
+        .bubble__markdown > .md-block:last-child > :is(ul, ol),
+        .bubble__markdown > :is(ul, ol):last-child
+      )
+      li:last-child
+      > :is(ul, ol),
+    /* …or one nested two levels down, each inside the last item above it */
+    :is(
+        .bubble__markdown > .md-block:last-child > :is(ul, ol),
+        .bubble__markdown > :is(ul, ol):last-child
+      )
+      li:last-child
+      > :is(ul, ol)
+      li:last-child
+      > :is(ul, ol)
+  )
+  > li:last-child:not(:has(:is(p, ul, ol)))::after,
+.bubble--streaming
+  :is(
+    :is(
+      .bubble__markdown > .md-block:last-child > :is(ul, ol),
+      .bubble__markdown > :is(ul, ol):last-child
+    ),
+    :is(
+        .bubble__markdown > .md-block:last-child > :is(ul, ol),
+        .bubble__markdown > :is(ul, ol):last-child
+      )
+      li:last-child
+      > :is(ul, ol),
+    :is(
+        .bubble__markdown > .md-block:last-child > :is(ul, ol),
+        .bubble__markdown > :is(ul, ol):last-child
+      )
+      li:last-child
+      > :is(ul, ol)
+      li:last-child
+      > :is(ul, ol)
+  )
+  > li:last-child
+  > p:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;
@@ -2465,6 +2586,63 @@ kbd {
   to {
     opacity: 0;
   }
+}
+
+/* …and after any other last block — a table, a fence, a rule — on a line of its own under the
+   block (2026-12-27: a table being written had no caret, and read as finished). */
+.bubble--streaming
+  .bubble__markdown
+  > .md-block:last-child:not(:has(> :is(p, ul, ol, h1, h2, h3, h4, blockquote)))::after {
+  content: "";
+  display: block;
+  width: 2px;
+  height: 1.05em;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--accent-text);
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+/* 复制 (2026-12-27): beside 朗读, the same shape; copied, it says so for a moment. The word
+   never wraps: at a narrow width the button keeps one line, like every short label. */
+.bubble__copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.bubble__copy:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.bubble__copy.is-copied {
+  color: var(--ok);
+}
+
+.bubble__copy svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.bubble__copied {
+  flex: none;
 }
 
 /* What a reply offers once it is on the page: read it aloud, hand it to another bot. */
@@ -2610,6 +2788,7 @@ kbd {
 }
 
 .bubble__speak:focus-visible,
+.bubble__copy:focus-visible,
 .composer__input:focus-visible,
 .composer__tool:focus-visible,
 .composer__chip:focus-visible,
@@ -4408,10 +4587,6 @@ kbd {
   min-width: 0;
 }
 
-.system-back {
-  align-self: flex-start;
-}
-
 .system-section-body {
   display: flex;
   flex-direction: column;
@@ -4826,7 +5001,6 @@ kbd {
   padding: 10px 12px 6px 16px;
 }
 
-.room-header__back,
 .room-header__menu {
   display: inline-grid;
   place-items: center;
@@ -4844,7 +5018,6 @@ kbd {
     color var(--dur-fast) var(--motion-quart);
 }
 
-.room-header__back:hover,
 .room-header__menu:hover {
   background: var(--ink-wash);
   color: var(--ink-strong);

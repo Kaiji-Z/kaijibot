@@ -38,7 +38,6 @@ export const en: TranslationMap = {
     otherBot: "another bot",
   },
   room: {
-    back: "Back to the room list",
     you: "You",
     new: "New room",
     empty: "No rooms yet. Create one to bring bots together.",
@@ -222,7 +221,6 @@ export const en: TranslationMap = {
       console:
         "The console: every gateway method can be called here directly, with the parameters you write and the result shown as it came back.",
     },
-    back: "All sections",
     loading: "Loading…",
     refresh: "Refresh",
     copy: "Copy",
@@ -421,12 +419,20 @@ export const en: TranslationMap = {
     failed: "Could not load the conversation.",
     stale: "This is what was here last time — the newest did not come.",
     tryAgain: "Try again",
+    copyReply: "Copy reply",
+    copied: "Copied",
   },
   markdown: {
     longTail: "The rest of this reply ({chars} characters) is shown as written.",
     formatRest: "Format the rest",
+    imageLink: "Picture not loaded on its own — opens in a new tab",
+    localFile:
+      "A file on the machine the gateway runs on. This page cannot open it; the path can be copied.",
     truncated:
       "This reply is too long to show whole: {total} characters in all, the first {shown} are shown.",
+    jsonLines: "{n} lines",
+    copyCode: "Copy code",
+    copied: "Copied!",
   },
   run: {
     stopped: "Stopped",
@@ -1281,6 +1287,7 @@ export const en: TranslationMap = {
     details: "Details",
     closeDetails: "Close the details",
     back: "Back",
+    launcherHome: "Launcher home screen",
     resizeLeft: "Resize the tab column",
     resizeRight: "Resize the details column",
   },

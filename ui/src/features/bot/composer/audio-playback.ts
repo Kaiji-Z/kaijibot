@@ -22,6 +22,7 @@
 type AudioRequestClient = {
   request: <T>(method: string, params?: unknown) => Promise<T>;
 };
+import { speechScriptOf } from "./speech-script.ts";
 import { isTtsSupported, speakText, stopTts } from "./speech.js";
 
 let gatewayClient: AudioRequestClient | null = null;
@@ -108,7 +109,8 @@ export async function speakViaGatewayOrBrowser(
   text: string,
   opts: SpeakOptions = {},
 ): Promise<void> {
-  const cleaned = text.replace(/```[\s\S]*?```/g, "").trim();
+  // The voice reads the reply's words, not its markdown marks (speech-script.ts).
+  const cleaned = speechScriptOf(text);
   if (!cleaned) {
     return;
   }

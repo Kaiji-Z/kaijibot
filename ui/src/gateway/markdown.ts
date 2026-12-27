@@ -6,7 +6,8 @@
 // finished is still one call: `toSanitizedMarkdownHtml`.
 
 import DOMPurify from "dompurify";
-import { marked, type Token } from "marked";
+import { marked, type Renderer, type Token, type Tokens } from "marked";
+import { i18n, t } from "../i18n/lib/translate.ts";
 import { highlightCode } from "./code-highlight.ts";
 import { normalizeLowercaseStringOrEmpty } from "./string-coerce.ts";
 
@@ -22,13 +23,51 @@ export const markdownFeatures: {
   taskCheckboxes: boolean;
   /** A fenced JSON block up to this many lines lies open; a longer one folds. `0` folds them all, as before. */
   jsonOpenLines: number;
+  /** The small tags a reply writes are markup — `<br>`, `<sub>`, `<sup>`, `<kbd>`, `<u>`, `<mark>`;
+   *  off = shown as written, the way every raw tag is. */
+  inlineTags: boolean;
+  /** A formula in TeX (`$…$`, `$$…$$`) is typeset with KaTeX on the page (components/math.ts);
+   *  off = its dollars stay, as before. */
+  math: boolean;
+  /** A picture shows when the reply carries it inline or the page's own origin — the gateway —
+   *  serves it; one from the web is a link, never fetched; a file on this machine shows its
+   *  path. Off = only the inline picture shows, every other one is its alt text, as before. */
+  images: boolean;
 } = {
   blocks: true,
   completeTail: true,
   highlight: true,
   taskCheckboxes: true,
   jsonOpenLines: 10,
+  inlineTags: true,
+  math: true,
+  images: true,
 };
+
+/** The tags a reply may write as markup (2026-12-27): a line break, a subscript, a superscript,
+ *  a key, an underline, a highlight. A bot writing H<sub>2</sub>O had its tag shown as source,
+ *  the way any raw HTML is — and still does for every other tag. */
+const SMALL_TAGS: readonly string[] = ["br", "sub", "sup", "kbd", "u", "mark"];
+
+/** The tag a raw token of a reply is, when it is one of the small ones — clean, with nothing
+ *  that came with it; `null` when it is anything else (shown as written). */
+function smallTagOf(text: string): string | null {
+  if (!markdownFeatures.inlineTags) {
+    return null;
+  }
+  const match = /^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*)?\s*\/?\s*>$/.exec(text);
+  if (!match) {
+    return null;
+  }
+  const name = match[2]!.toLowerCase();
+  if (!SMALL_TAGS.includes(name)) {
+    return null;
+  }
+  if (name === "br") {
+    return "<br>";
+  }
+  return match[1] ? `</${name}>` : `<${name}>`;
+}
 
 /** The one helper this file took from the old UI's format.ts, inlined (T2.3). */
 function truncateText(
@@ -92,18 +131,22 @@ const allowedAttrs = [
   "type",
   "aria-label",
   "open",
+  "data-tex",
+  "data-display",
 ];
 
 /** What the filter lets through. The one `input` a reply may hold is marked's own task-list
- *  checkbox (the hook below takes off any other); a reply's raw HTML is escaped before this. */
+ *  checkbox (the hook below takes off any other); a reply's raw HTML is escaped before this,
+ *  all but the small tags (`smallTagOf`). */
 function sanitizeOptionsOf(): {
   ALLOWED_TAGS: string[];
   ALLOWED_ATTR: string[];
   ADD_DATA_URI_TAGS: string[];
 } {
   const checkboxes = markdownFeatures.taskCheckboxes;
+  const tags = checkboxes ? [...allowedTags, "input"] : allowedTags;
   return {
-    ALLOWED_TAGS: checkboxes ? [...allowedTags, "input"] : allowedTags,
+    ALLOWED_TAGS: markdownFeatures.inlineTags ? [...tags, ...SMALL_TAGS] : tags,
     ALLOWED_ATTR: checkboxes ? [...allowedAttrs, "checked", "disabled"] : allowedAttrs,
     ADD_DATA_URI_TAGS: ["img"],
   };
@@ -115,13 +158,72 @@ export const MARKDOWN_PARSE_LIMIT = 40_000;
 const MARKDOWN_CACHE_LIMIT = 200;
 const MARKDOWN_CACHE_MAX_CHARS = 50_000;
 const INLINE_DATA_IMAGE_RE = /^data:image\/[a-z0-9.+-]+;base64,/i;
+const FILE_URL_RE = /^file:\/\//i;
+const HOME_PATH_RE = /^~\//;
+const WINDOWS_PATH_RE = /^[a-z]:[\\/]/i;
+/** Where a machine keeps people's files. A path under one of these is a file; any other leading
+ *  slash is an address (`/avatar/main.png`). */
+const FILE_ROOT_RE = /^\/(?:Users|home|root|tmp|private|var|opt|mnt|media|data|srv|etc|sdcard)\//;
+const HAS_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+/** Where a picture or a link points. */
+type Target = "inline" | "own" | "file" | "web" | "none";
+
+/**
+ * `inline`: a picture the text carries. `own`: the page's own origin — the gateway that serves
+ * the page, which is this machine or the one it runs on. `file`: a file on this machine, written
+ * as a path. `web`: somewhere else on the web. `none`: a scheme a reply has no business linking
+ * to (the filter takes those off anyway).
+ */
+function targetOf(href: string): Target {
+  if (INLINE_DATA_IMAGE_RE.test(href)) {
+    return "inline";
+  }
+  if (FILE_URL_RE.test(href) || HOME_PATH_RE.test(href) || WINDOWS_PATH_RE.test(href)) {
+    return "file";
+  }
+  if (!HAS_SCHEME_RE.test(href)) {
+    if (FILE_ROOT_RE.test(href)) {
+      return "file";
+    }
+    // The page's own address (`/avatar/main.png`, `docs/a.png`) — or another host, written
+    // without its scheme (`//cdn.example.com/a.png`): the browser resolves both against the page.
+    try {
+      return new URL(href, window.location.href).origin === window.location.origin ? "own" : "web";
+    } catch {
+      return "none";
+    }
+  }
+  let url: URL;
+  try {
+    url = new URL(href, window.location.href);
+  } catch {
+    return "none";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return "none";
+  }
+  return url.origin === window.location.origin ? "own" : "web";
+}
+
+/** A local file's path as a person reads it: a `file:` URL is its path. */
+function pathOf(href: string): string {
+  return href.replace(FILE_URL_RE, "");
+}
+
+/** A file on this machine, as a page can show it: its name and where it is, to copy. A page
+ *  served over the network cannot open it. */
+function localFileHtml(labelHtml: string, path: string): string {
+  return `<span class="markdown-local-file" title="${escapeHtml(t("markdown.localFile"))}">${labelHtml} <code>${escapeHtml(path)}</code></span>`;
+}
 const markdownCache = new Map<string, string>();
 const TAIL_LINK_BLUR_CLASS = "chat-link-tail-blur";
 const TRAILING_CJK_TAIL_RE = /([\u4E00-\u9FFF\u3000-\u303F\uFF01-\uFF5E\s]+)$/;
 
-/** Which look the switches hold: the cache keeps one copy of a text for each. */
+/** Which look the switches hold — and in which language: the words of a block's chrome are said
+ *  in the page's (2026-12-27), so the cache keeps one copy of a text for each. */
 const lookOf = () =>
-  `${markdownFeatures.highlight ? 1 : 0}${markdownFeatures.taskCheckboxes ? 1 : 0}${markdownFeatures.jsonOpenLines}`;
+  `${i18n.getLocale()}\u0000${markdownFeatures.highlight ? 1 : 0}${markdownFeatures.taskCheckboxes ? 1 : 0}${markdownFeatures.jsonOpenLines}\u0000${markdownFeatures.inlineTags ? 1 : 0}${markdownFeatures.math ? 1 : 0}${markdownFeatures.images ? 1 : 0}`;
 
 function getCachedMarkdown(key: string): string | null {
   const cached = markdownCache.get(key);
@@ -227,8 +329,84 @@ const cjkAutoLinkExtension = {
   },
 };
 
+// A formula (2026-12-27). The rules are KaTeX's own auto-render's: a `$` opens a formula when a
+// character other than a space or a digit follows it (so `$100` is a price), and closes one when
+// a character other than a space is before it and no digit follows it. `$$` stands for a formula
+// on lines of its own. The renderer leaves a placeholder that carries the TeX and shows it as
+// the source; the page typesets it when KaTeX is there (components/math.ts).
+function mathPlaceholder(tex: string, display: boolean): string {
+  const source = tex.trim();
+  return `<span class="math-tex${display ? " math-tex--display" : ""}"${display ? ' data-display="1"' : ""} data-tex="${escapeHtml(source)}">${escapeHtml(source)}</span>`;
+}
+// On its own lines: `$$` at the start of a line. Not after an indent: marked clips a paragraph
+// at where a block may begin, and the rest of a line (「看 $$x$$」) then begins with a space —
+// it would have been cut into three blocks.
+const MATH_BLOCK = /^\$\$([\s\S]+?)\$\$/;
+const MATH_DISPLAY_INLINE = /^\$\$(?!\s)([^$\n]+?)(?<!\s)\$\$/;
+const MATH_INLINE = /^\$(?![\s\d])([^$\n]+?)(?<!\s)\$(?!\d)/;
+const DOLLARS_ON_NEXT_LINE = /\n\$\$/;
+
+type MathToken = { type: string; raw: string; tex: string };
+
+const mathExtensions = [
+  {
+    name: "math",
+    level: "block",
+    start(src: string) {
+      return markdownFeatures.math ? src.search(DOLLARS_ON_NEXT_LINE) : -1;
+    },
+    tokenizer(src: string) {
+      if (!markdownFeatures.math) {
+        return undefined;
+      }
+      const match = MATH_BLOCK.exec(src);
+      return match ? { type: "math", raw: match[0], tex: match[1] } : undefined;
+    },
+    renderer(token: MathToken) {
+      return `${mathPlaceholder(token.tex, true)}\n`;
+    },
+  },
+  {
+    name: "mathDisplay",
+    level: "inline",
+    start(src: string) {
+      return markdownFeatures.math ? src.indexOf("$$") : -1;
+    },
+    tokenizer(src: string) {
+      if (!markdownFeatures.math) {
+        return undefined;
+      }
+      const match = MATH_DISPLAY_INLINE.exec(src);
+      return match ? { type: "mathDisplay", raw: match[0], tex: match[1] } : undefined;
+    },
+    renderer(token: MathToken) {
+      return mathPlaceholder(token.tex, true);
+    },
+  },
+  {
+    name: "mathInline",
+    level: "inline",
+    start(src: string) {
+      return markdownFeatures.math ? src.indexOf("$") : -1;
+    },
+    tokenizer(src: string) {
+      if (!markdownFeatures.math) {
+        return undefined;
+      }
+      const match = MATH_INLINE.exec(src);
+      return match ? { type: "mathInline", raw: match[0], tex: match[1] } : undefined;
+    },
+    renderer(token: MathToken) {
+      return mathPlaceholder(token.tex, false);
+    },
+  },
+] as unknown as import("marked").TokenizerAndRendererExtension[];
+
 marked.use({
-  extensions: [cjkAutoLinkExtension as unknown as import("marked").TokenizerAndRendererExtension],
+  extensions: [
+    cjkAutoLinkExtension as unknown as import("marked").TokenizerAndRendererExtension,
+    ...mathExtensions,
+  ],
 });
 
 /** A reply shown finished, whole: one HTML string, cached by its text. */
@@ -247,7 +425,10 @@ export function toSanitizedMarkdownHtml(markdown: string): string {
   }
   const truncated = truncateText(input, MARKDOWN_CHAR_LIMIT);
   const suffix = truncated.truncated
-    ? `\n\n… truncated (${truncated.total} chars, showing first ${truncated.text.length}).`
+    ? `\n\n${t("markdown.truncated", {
+        total: String(truncated.total),
+        shown: String(truncated.text.length),
+      })}`
     : "";
   const body = `${truncated.text}${suffix}`;
   let sanitized: string;
@@ -298,7 +479,14 @@ let lastCut: { text: string; blocks: MarkdownBlock[] } | null = null;
 export function splitMarkdownBlocks(text: string): { blocks: MarkdownBlock[]; tailOpen: boolean } {
   let tokens: Token[];
   try {
-    tokens = marked.Lexer.lex(text, { gfm: true, breaks: true }) as Token[];
+    // The instance's defaults carry the extensions (the formula blocks; `getDefaults()` is the
+    // library's blank set): the cuts must be where the renderer's own parse reads its blocks,
+    // or a block would be typeset as another's text.
+    tokens = marked.Lexer.lex(text, {
+      ...marked.defaults,
+      gfm: true,
+      breaks: true,
+    }) as Token[];
   } catch {
     return {
       blocks: text.trim() ? [{ raw: text, start: 0, type: "paragraph", defs: "" }] : [],
@@ -447,6 +635,8 @@ export function completeTrailingMarks(text: string): string {
   const openers: string[] = [];
   /** Where the link whose `)` has not come opened its address (`](`); -1 when none is open. */
   let linkFrom = -1;
+  /** The dollars of a formula whose closing ones have not come: `$` or `$$`. */
+  let mathOpen = "";
   let bracket = -1;
   let index = 0;
   while (index < body.length) {
@@ -497,6 +687,24 @@ export function completeTrailingMarks(text: string): string {
       index += 2;
       continue;
     }
+    if (ch === "$") {
+      const run = runAt(body, index);
+      if (run.length <= 2) {
+        const prev = index > 0 ? (body[index - 1] as string) : "";
+        const next = body[index + run.length] ?? "";
+        // Read the way the tokenizer reads a formula: a price's dollars are no formula's.
+        const digit = run === "$" && /^[0-9]$/.test(next);
+        if (mathOpen === "") {
+          if (next !== "" && !MARK_SPACE.test(next) && !digit) {
+            mathOpen = run;
+          }
+        } else if (run === mathOpen && prev !== "" && !MARK_SPACE.test(prev) && !digit) {
+          mathOpen = "";
+        }
+        index += run.length;
+        continue;
+      }
+    }
     if (ch === "*" || ch === "~") {
       const run = runAt(body, index);
       const prev = index > 0 ? (body[index - 1] as string) : "";
@@ -512,7 +720,9 @@ export function completeTrailingMarks(text: string): string {
             !(MARK_ASCII_WORD.test(prev) && MARK_ASCII_WORD.test(next));
         } else {
           // One asterisk opens italics before a letter only: `*.ts` and `2*3` are words' own.
-          opens = opens && MARK_LETTER.test(next);
+          // And not straight after a letter or a digit of a word (2026-12-27): `a*b` had a star
+          // added to it while it streamed, and the b went italics until the next letter came.
+          opens = opens && MARK_LETTER.test(next) && !(prev !== "" && MARK_ASCII_WORD.test(prev));
         }
         if (canCloseAsterisk(prev, next) && openers.at(-1) === run) {
           openers.pop();
@@ -534,6 +744,19 @@ export function completeTrailingMarks(text: string): string {
   let done = body;
   if (linkFrom >= 0) {
     done += ")";
+  }
+  if (mathOpen !== "") {
+    done += mathOpen;
+  } else if (linkFrom < 0 && !openers.at(-1)?.startsWith("`")) {
+    // A small tag the stream stopped inside (`面积 a<sup`) is closed as the tag it will be —
+    // `&lt;sup` on the screen for a frame reads as a typo. A `<` that could be another tag's,
+    // or a comparison (`x<n`), is left as written: that is what it will be.
+    const partial = /<([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*)?$/.exec(done);
+    const name = partial?.[1]?.toLowerCase();
+    const whole = name ? SMALL_TAGS.find((tag) => tag.startsWith(name)) : undefined;
+    if (name && whole) {
+      done += `${whole.slice(name.length)}>`;
+    }
   }
   for (const opener of openers.toReversed()) {
     done += opener;
@@ -559,17 +782,51 @@ function parseMarked(text: string, live: boolean): string {
 // Prevent raw HTML in chat messages from being rendered as formatted HTML.
 // Display it as escaped text so users see the literal markup.
 // Security is handled by DOMPurify, but rendering pasted HTML (e.g. error
-// pages) as formatted output is confusing UX (#13937).
+// pages) as formatted output is confusing UX (#13937). The small tags are the
+// exception (`smallTagOf`): they are markup a bot means, not a page pasted in.
 function createRenderer(live: boolean): import("marked").Renderer {
   const renderer = new marked.Renderer();
-  renderer.html = ({ text }: { text: string }) => escapeHtml(text);
+  renderer.html = ({ text }: { text: string }) => smallTagOf(text) ?? escapeHtml(text);
+  // A picture shows only when it comes from here (operator 2026-12-27: the page fetches nothing
+  // from the web on a reply's word). One from the web is its words as a link — the reader's own
+  // step — and a file on this machine is its path.
   renderer.image = (token: { href?: string | null; text?: string | null }) => {
     const label = normalizeMarkdownImageLabel(token.text);
     const href = token.href?.trim() ?? "";
-    if (!INLINE_DATA_IMAGE_RE.test(href)) {
+    const target = targetOf(href);
+    if (target === "inline" || (markdownFeatures.images && target === "own")) {
+      return `<img class="markdown-inline-image" src="${escapeHtml(href)}" alt="${escapeHtml(label)}">`;
+    }
+    if (!markdownFeatures.images) {
       return escapeHtml(label);
     }
-    return `<img class="markdown-inline-image" src="${escapeHtml(href)}" alt="${escapeHtml(label)}">`;
+    if (target === "web") {
+      return `<a class="markdown-image-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(t("markdown.imageLink"))}">${escapeHtml(label)}</a>`;
+    }
+    if (target === "file") {
+      return localFileHtml(escapeHtml(label), pathOf(href));
+    }
+    return escapeHtml(label);
+  };
+  // A link, as marked writes it — written out here (not borrowed off the renderer, which a
+  // checker reads as a method torn from its object) because of one case: a link to a file on
+  // this machine is not a link. The filter would take its href off, leaving the words alone and
+  // the path gone; so it is the words, and the path beside them.
+  renderer.link = function (this: Renderer, token: Tokens.Link) {
+    const words = this.parser.parseInline(token.tokens);
+    const href = token.href ?? "";
+    if (markdownFeatures.images && targetOf(href) === "file") {
+      return localFileHtml(words, pathOf(href));
+    }
+    let address: string | null;
+    try {
+      address = encodeURI(href).replace(/%25/g, "%");
+    } catch {
+      // An address encodeURI cannot take (a lone surrogate): the words alone, as marked does.
+      return words;
+    }
+    const title = token.title ? ` title="${escapeHtml(token.title)}"` : "";
+    return `<a href="${escapeHtml(address)}"${title}>${words}</a>`;
   };
   renderer.code = ({ text, lang, escaped }: { text: string; lang?: string; escaped?: boolean }) =>
     renderCodeBlock(text, lang, escaped === true, live);
@@ -597,6 +854,17 @@ function colourCode(code: string, lang: string): string {
   return html + escapeHtml(code.slice(at));
 }
 
+/** The copy button of a code block: its words for assistive tech are said in the page's
+ *  language (the stylesheet draws the icon and hides the words). */
+function copyButtonOf(text: string): string {
+  const attrSafe = text
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return `<button type="button" class="code-block-copy" data-code="${attrSafe}" aria-label="${escapeHtml(t("markdown.copyCode"))}"><span class="code-block-copy__idle">${escapeHtml(t("system.copy"))}</span><span class="code-block-copy__done">${escapeHtml(t("markdown.copied"))}</span></button>`;
+}
+
 function renderCodeBlock(
   text: string,
   lang: string | undefined,
@@ -612,27 +880,28 @@ function renderCodeBlock(
         (trimmed.startsWith("[") && trimmed.endsWith("]"))));
   const safeText = escaped ? text : colourCode(text, lang ?? (isJson ? "json" : ""));
   const codeBlock = `<pre><code${langClass}>${safeText}</code></pre>`;
-  const langLabel = lang ? `<span class="code-block-lang">${escapeHtml(lang)}</span>` : "";
-  const attrSafe = text
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-  const copyBtn = `<button type="button" class="code-block-copy" data-code="${attrSafe}" aria-label="Copy code"><span class="code-block-copy__idle">Copy</span><span class="code-block-copy__done">Copied!</span></button>`;
-  const header = `<div class="code-block-header">${langLabel}${copyBtn}</div>`;
+  const copyBtn = copyButtonOf(text);
 
   if (isJson) {
     // The lines the block has, not the newline its last one ends with.
     const lineCount = text.replace(/\n$/, "").split("\n").length;
-    const label = lineCount > 1 ? `JSON &middot; ${lineCount} lines` : "JSON";
+    const lines =
+      lineCount > 1
+        ? `<span class="code-block-lines">${escapeHtml(t("markdown.jsonLines", { n: String(lineCount) }))}</span>`
+        : "";
     // A short block lies open: a three-line object behind a click hid more than it saved (found
     // 2026-12-27, reading a reply as its reader does). While it streams it lies open whatever its
     // length.
     const open =
       live || (markdownFeatures.jsonOpenLines > 0 && lineCount <= markdownFeatures.jsonOpenLines);
-    return `<details${open ? ' open=""' : ""} class="json-collapse"><summary>${label}</summary><div class="code-block-wrapper">${header}${codeBlock}</div></details>`;
+    // One header only (2026-12-27): the fold's own bar is the block's header. Before, a
+    // 「JSON · 6 lines」 bar stood over a second header with the language and the copy button —
+    // two bars over a block that lies open by default.
+    return `<details${open ? ' open=""' : ""} class="json-collapse"><summary><span class="code-block-lang">${escapeHtml(lang ?? "json")}</span>${lines}${copyBtn}</summary>${codeBlock}</details>`;
   }
 
+  const langLabel = lang ? `<span class="code-block-lang">${escapeHtml(lang)}</span>` : "";
+  const header = `<div class="code-block-header">${langLabel}${copyBtn}</div>`;
   return `<div class="code-block-wrapper">${header}${codeBlock}</div>`;
 }
 

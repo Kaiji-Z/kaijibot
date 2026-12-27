@@ -32,6 +32,11 @@ export default defineConfig(() => {
   return {
     base,
     publicDir: path.resolve(here, "public"),
+    // KaTeX is imported the first time a formula shows (src/gateway/katex.runtime.ts). Left to
+    // be discovered then, the dev server bundles it mid-session and reloads the page over a
+    // second copy of React — the page comes up blank (seen 2026-12-27). Named here, it is
+    // bundled from the start.
+    optimizeDeps: { include: ["katex"] },
     build: {
       outDir: path.resolve(here, "../dist/control-ui"),
       emptyOutDir: true,

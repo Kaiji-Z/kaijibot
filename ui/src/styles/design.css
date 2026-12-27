@@ -470,6 +470,63 @@ button[data-variant="danger"]:not(.btn-push):hover {
   font-weight: 500;
 }
 
+/* The small tags a reply may write as markup (2026-12-27): a key, a highlight, an underline —
+   and a subscript or superscript that does not push the line apart. */
+.bubble__markdown kbd {
+  padding: 0.1em 0.42em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  font-family: var(--mono);
+  font-size: 0.84em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bubble__markdown mark {
+  padding: 0.06em 0.16em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--accent) 34%, transparent);
+  color: inherit;
+}
+
+.bubble__markdown u {
+  text-decoration-color: var(--accent-text);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+
+.bubble__markdown sub,
+.bubble__markdown sup {
+  line-height: 0;
+}
+
+/* A formula (2026-12-27). Until KaTeX is on the page — and if it never comes — the formula is
+   its TeX, set as inline code is; then KaTeX's own stylesheet draws it (components/math.ts). A
+   long one scrolls inside its own line; the page does not scroll sideways. */
+.bubble__markdown .math-tex:not(.is-rendered) {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--accent) 13%, transparent);
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.bubble__markdown .math-tex--display {
+  display: block;
+  margin: 0.9em 0;
+  text-align: center;
+}
+
+.bubble__markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
 .bubble__markdown table {
   display: block;
   max-width: 100%;
@@ -624,13 +681,26 @@ details.json-collapse {
   overflow: hidden;
 }
 
+/* The fold's bar is the block's one header (2026-12-27): the language, the line count and the
+   copy button sit in it. Before, it stood over a second header, both visible on a block that
+   lies open by default. */
 details.json-collapse > summary {
-  padding: 7px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid transparent;
   color: var(--ink-muted);
   font-family: var(--mono);
   font-size: var(--text-caption);
   list-style: none;
   cursor: pointer;
+}
+
+details.json-collapse[open] > summary {
+  border-bottom-color: var(--line);
+  background: var(--surface-2);
 }
 
 details.json-collapse > summary::-webkit-details-marker {
@@ -640,7 +710,8 @@ details.json-collapse > summary::-webkit-details-marker {
 details.json-collapse > summary::before {
   content: "▸";
   display: inline-block;
-  margin-right: 6px;
+  flex: none;
+  margin-right: 2px;
   color: var(--ink-faint);
   transition: transform var(--dur-fast) var(--motion-quart);
 }
@@ -649,10 +720,18 @@ details.json-collapse[open] > summary::before {
   transform: rotate(90deg);
 }
 
-details.json-collapse .code-block-wrapper {
+/* The count sits at the far end, before the button; one line, whatever the width. */
+details.json-collapse > summary .code-block-lines {
+  flex: none;
+  margin-left: auto;
+  padding-right: 6px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+details.json-collapse > pre {
   margin: 0;
   border: 0;
-  border-top: 1px solid var(--line);
   border-radius: 0;
 }
 
@@ -725,4 +804,31 @@ details.json-collapse .code-block-wrapper {
   height: auto;
   margin: 0.8em 0;
   border-radius: 12px;
+}
+
+/* A picture from the web is not fetched on a reply's word (2026-12-27): its words are a link
+   the reader may follow, in a light frame so it reads as a picture's place. */
+.markdown-image-link {
+  padding: 0.06em 0.5em;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+/* A picture that did not load shows the words it was given, in its place. */
+.markdown-image-missing {
+  color: var(--ink-muted);
+}
+
+/* A file on the gateway's machine: a page cannot open it. The path is the whole point — a long
+   one wraps anywhere, and one tap selects all of it to copy. */
+.markdown-local-file code {
+  padding: 0.06em 0.36em;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
 }

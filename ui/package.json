@@ -20,6 +20,7 @@
     "@tanstack/react-query": "^5.108.7",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
+    "katex": "^0.19.1",
     "lucide-react": "^1.94.0",
     "marked": "^17.0.5",
     "react": "^19.3.1",
