@@ -17,9 +17,9 @@ KaijiBot 可以在 Android 手机的 Termux 终端模拟器中运行。把一台
 
 ## 准备工作
 
-**Termux 安装**：从 F-Droid 安装，不要用 Google Play 版本（Play 版已废弃，版本滞后且不接收更新）。
+**Termux 安装**：从 Termux 官方的 GitHub Release 安装（<https://github.com/termux/termux-app/releases>），不要用 Google Play 版本（Play 版已废弃，版本滞后且不接收更新）。用 KaijiBot 启动器的话（见 `android/README.md`），Termux、Termux:Boot 和 Termux:API 都内置在启动器里，不需要另外下载。
 
-下载地址：<https://f-droid.org/packages/com.termux/>
+> **Termux 的各个 App 必须来自同一个来源。** 手机上所有带 `com.termux` 这个 sharedUserId 的 App（Termux 本体和它的插件）签名要一致。GitHub 构建版和 F-Droid 版签名不同，不能装在同一台手机上。本文档和启动器统一用 GitHub 来源（2026-12-27 定的），插件不要再从 F-Droid 装。
 
 **设备要求**：
 
@@ -69,7 +69,7 @@ kaijibot android-install
 
 开机自启依赖 Termux:Boot 插件，配置步骤如下：
 
-1. **安装 Termux:Boot**：在 F-Droid 搜索 `com.termux.boot` 并安装
+1. **安装 Termux:Boot**：和 Termux 同一个来源——Termux 官方的 GitHub Release（<https://github.com/termux/termux-boot/releases>）。用启动器的话，本机引导会直接装内置的那份；以后想补装，在「帮助」里点「开机自启动」
 2. **必须打开一次**：安装后先手动打开 Termux:Boot 应用。Android 要求应用至少启动过一次才会注册开机广播接收器，这一步不做的话开机后什么都不会执行
 3. **生成启动脚本**：`kaijibot android-install` 会自动写入 `~/.termux/boot/start-kaijibot.sh`
 4. 重启手机，KaijiBot 自动启动
@@ -158,6 +158,14 @@ kaijibot update
 
 日志文件位于 `~/.kaijibot/gateway.log`，排查问题时先看这里。
 
+## 手机控制（可选，Termux:API）
+
+KaijiBot 的 shell 工具跑在 Termux 里，装上 Termux:API 之后它就能通过 `termux-*` 命令操作这台手机：读通知、联系人和短信，定位、拍照、朗读等。
+
+- **命令**：这些命令由 Termux 里的 `termux-api` 包提供，`kaijibot android-install` 发现缺就顺带装上（可选包，装不上不影响网关）。
+- **App**：Termux:API 这个 App 要和 Termux 同一个来源（见「准备工作」）。用启动器的话，在「帮助」里点「Termux:API」装内置的那份；否则从 <https://github.com/termux/termux-api/releases> 下载安装。只装 App 不装命令包，KaijiBot 调不出这些命令。
+- **权限**：每类操作第一次用时 Android 会弹一次权限请求（读短信、定位、相机等），要在手机上点一次允许。
+
 ## 浏览器自动化（可选）
 
 需要网页抓取或截图功能时，可以在 Termux 中安装 Chromium：
@@ -197,7 +205,7 @@ Android/Termux 环境下，部分功能会降级：
 
 ### 开机不自启
 
-1. 确认已安装 Termux:Boot（F-Droid 搜索 `com.termux.boot`）
+1. 确认已安装 Termux:Boot（和 Termux 同一个来源：GitHub Release，或启动器内置的那份）
 2. 确认已至少打开过一次 Termux:Boot 应用
 3. 确认 `~/.termux/boot/start-kaijibot.sh` 文件存在且可执行
 4. 手动运行该脚本验证内容是否正确：`bash ~/.termux/boot/start-kaijibot.sh`

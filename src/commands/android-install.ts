@@ -11,11 +11,30 @@ export type AndroidInstallOptions = {
   nonInteractive?: boolean;
 };
 
-const REQUIRED_PACKAGES: ReadonlyArray<{ pkg: string; binary: string; required: boolean }> = [
+// `required: false` packages are nice to have: the install goes on without one, and `withoutIt`
+// says what is lost.
+type TermuxPackage =
+  | { pkg: string; binary: string; required: true }
+  | { pkg: string; binary: string; required: false; withoutIt: string };
+
+const REQUIRED_PACKAGES: ReadonlyArray<TermuxPackage> = [
   { pkg: "git", binary: "git", required: true },
   { pkg: "lsof", binary: "lsof", required: true },
-  { pkg: "imagemagick", binary: "magick", required: false },
+  {
+    pkg: "imagemagick",
+    binary: "magick",
+    required: false,
+    withoutIt: "image features may be limited",
+  },
   { pkg: "ffmpeg", binary: "ffmpeg", required: true },
+  // The termux-* commands KaijiBot controls the phone with. They reach the phone through the
+  // Termux:API app, which checkTermuxApi points at when it is missing.
+  {
+    pkg: "termux-api",
+    binary: "termux-api",
+    required: false,
+    withoutIt: "KaijiBot cannot control the phone through Termux commands",
+  },
 ];
 const MIN_NODE_MAJOR = 22;
 const GATEWAY_PORT = 18789;
@@ -70,7 +89,10 @@ export async function runAndroidInstall(
   await installSharpWasm32(runtime);
   await writeBootScript(runtime);
   await writeBashrcAutostart(runtime);
-  checkTermuxBoot(runtime);
+  // One listing serves both plugin checks: `pm` is slow on some phones.
+  const installedPackages = runText("pm", ["list", "packages"]);
+  checkTermuxBoot(runtime, installedPackages);
+  checkTermuxApi(runtime, installedPackages);
   triggerBatteryDialog(runtime);
   printBatteryHint(runtime);
   await ensureAllowExternalApps(runtime);
@@ -209,7 +231,8 @@ async function ensureNode(runtime: OutputRuntimeEnv): Promise<void> {
 }
 
 async function ensureRequiredPackages(runtime: OutputRuntimeEnv): Promise<void> {
-  for (const { pkg, binary, required } of REQUIRED_PACKAGES) {
+  for (const termuxPackage of REQUIRED_PACKAGES) {
+    const { pkg, binary } = termuxPackage;
     const found = findBinary(binary);
     if (found.length > 0) {
       runtime.log(`  ${theme.success("✓")} ${pkg} (${theme.muted(found)})`);
@@ -219,16 +242,14 @@ async function ensureRequiredPackages(runtime: OutputRuntimeEnv): Promise<void> 
     runPkg(runtime, ["install", "-y", pkg]);
     const recheck = findBinary(binary);
     if (recheck.length === 0) {
-      if (required) {
+      if (termuxPackage.required) {
         runtime.error(
           `Failed to install ${pkg}. Please run ${theme.command(`pkg install ${pkg}`)} manually.`,
         );
         runtime.exit(1);
         return;
       }
-      runtime.log(
-        `  ${theme.warn("⚠")} ${pkg} not fully installed (image features may be limited).`,
-      );
+      runtime.log(`  ${theme.warn("⚠")} ${pkg} not fully installed (${termuxPackage.withoutIt}).`);
       continue;
     }
     runtime.log(`  ${theme.success("✓")} ${pkg} installed`);
@@ -372,9 +393,8 @@ function printBatteryHint(runtime: OutputRuntimeEnv): void {
   runtime.log("");
 }
 
-function checkTermuxBoot(runtime: OutputRuntimeEnv): void {
-  const listed = runText("pm", ["list", "packages"]);
-  if (listed.includes("com.termux.boot")) {
+function checkTermuxBoot(runtime: OutputRuntimeEnv, installedPackages: string): void {
+  if (installedPackages.includes("com.termux.boot")) {
     runtime.log(`  ${theme.success("✓")} Termux:Boot detected`);
     return;
   }
@@ -384,10 +404,35 @@ function checkTermuxBoot(runtime: OutputRuntimeEnv): void {
   runtime.log(
     `  ${theme.warn("⚠")} Without Termux:Boot the gateway will NOT auto-start on device reboot.`,
   );
+  // Every Termux app on a phone has to carry one signature, so Termux:Boot comes from the same
+  // source as Termux itself (GitHub releases; F-Droid signs its own builds).
   runtime.log(
-    `  Install it from F-Droid: ${theme.command("https://f-droid.org/packages/com.termux.boot/")}`,
+    `  Install it from the same source as your Termux, its GitHub release: ${theme.command("https://github.com/termux/termux-boot/releases")}`,
   );
+  runtime.log(`  With the KaijiBot launcher: Help → Start on boot installs the bundled one.`);
   runtime.log(`  Then open it once and tap "Allow" when it requests permissions.`);
+  runtime.log("");
+}
+
+/**
+ * The termux-api commands (installed by ensureRequiredPackages) reach the phone through the
+ * Termux:API app; without it they can do nothing, so say where the app comes from.
+ */
+function checkTermuxApi(runtime: OutputRuntimeEnv, installedPackages: string): void {
+  if (installedPackages.includes("com.termux.api")) {
+    runtime.log(`  ${theme.success("✓")} Termux:API detected`);
+    return;
+  }
+
+  runtime.log("");
+  runtime.log(
+    `  ${theme.warn("⚠")} Termux:API (the app) is not installed: without it KaijiBot cannot control the phone through the ${theme.command("termux-*")} commands.`,
+  );
+  // Same source rule as Termux:Boot: every Termux app on a phone has to carry one signature.
+  runtime.log(
+    `  Install it from the same source as your Termux, its GitHub release: ${theme.command("https://github.com/termux/termux-api/releases")}`,
+  );
+  runtime.log(`  With the KaijiBot launcher: Help → Termux:API installs the bundled one.`);
   runtime.log("");
 }
 

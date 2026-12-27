@@ -70,7 +70,10 @@ function defaultSpawnMap(call: { cmd: string; args: SpawnArgs }): {
     return { status: 0, stdout: "" };
   }
   if (cmd === "pm") {
-    return { status: 0, stdout: "package:com.termux.boot\npackage:com.termux\n" };
+    return {
+      status: 0,
+      stdout: "package:com.termux.boot\npackage:com.termux.api\npackage:com.termux\n",
+    };
   }
   if (cmd === "getprop") {
     return { status: 0, stdout: "xiaomi\n" };
@@ -157,6 +160,8 @@ describe("runAndroidInstall - full happy path", () => {
     expect(cmds.some((c) => c.startsWith("npm install -g kaijibot"))).toBe(true);
     expect(cmds.some((c) => c.includes("@img/sharp-wasm32"))).toBe(true);
     expect(cmds.some((c) => c.startsWith("pm list packages"))).toBe(true);
+    // One listing serves both plugin checks.
+    expect(cmds.filter((c) => c.startsWith("pm list packages"))).toHaveLength(1);
     expect(cmds.some((c) => c.startsWith("getprop ro.product.manufacturer"))).toBe(true);
     expect(cmds.some((c) => c.startsWith("kaijibot onboard"))).toBe(true);
 
@@ -260,6 +265,73 @@ describe("runAndroidInstall - required packages", () => {
     expect(calls.some(([c, a]) => c === "apt-get" && a?.includes("ffmpeg"))).toBe(true);
     expect(captured.exits).toEqual([]);
   });
+
+  it("installs the termux-api commands when they are missing", async () => {
+    // The termux-* commands KaijiBot controls the phone with come from this package; the
+    // Termux:API app alone (which the launcher bundles) is not enough.
+    const apiChecks: boolean[] = [false, true];
+    let apiIndex = 0;
+    setupSpawn(({ cmd, args }) => {
+      const probe = /^command -v "(.+)"$/.exec(args[1] ?? "");
+      if (cmd === "sh" && args[0] === "-c" && probe && probe[1] === "termux-api") {
+        const present = apiChecks[apiIndex] ?? true;
+        apiIndex += 1;
+        return present
+          ? { status: 0, stdout: "/data/data/com.termux/files/usr/bin/termux-api\n" }
+          : { status: 1, stdout: "" };
+      }
+      return defaultSpawnMap({ cmd, args });
+    });
+    const captured = { logs: [] as string[], errors: [] as string[], exits: [] as number[] };
+
+    await runAndroidInstall(makeRuntime(captured), {});
+
+    const calls = hoisted.spawnSync.mock.calls as unknown as [string, SpawnArgs][];
+    expect(calls.some(([c, a]) => c === "apt-get" && a?.includes("termux-api"))).toBe(true);
+    expect(captured.logs.some((l) => /termux-api installed/.test(l))).toBe(true);
+    expect(captured.exits).toEqual([]);
+  });
+
+  it("goes on when the termux-api commands cannot be installed", async () => {
+    setupSpawn(({ cmd, args }) => {
+      const probe = /^command -v "(.+)"$/.exec(args[1] ?? "");
+      if (cmd === "sh" && args[0] === "-c" && probe && probe[1] === "termux-api") {
+        return { status: 1, stdout: "" };
+      }
+      return defaultSpawnMap({ cmd, args });
+    });
+    const captured = { logs: [] as string[], errors: [] as string[], exits: [] as number[] };
+
+    await runAndroidInstall(makeRuntime(captured), {});
+
+    expect(captured.exits).toEqual([]);
+    expect(
+      captured.logs.some((l) =>
+        /termux-api not fully installed \(KaijiBot cannot control the phone/.test(l),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps the imagemagick warning about image features", async () => {
+    setupSpawn(({ cmd, args }) => {
+      const probe = /^command -v "(.+)"$/.exec(args[1] ?? "");
+      if (cmd === "sh" && args[0] === "-c" && probe && probe[1] === "magick") {
+        return { status: 1, stdout: "" };
+      }
+      return defaultSpawnMap({ cmd, args });
+    });
+    const captured = { logs: [] as string[], errors: [] as string[], exits: [] as number[] };
+
+    await runAndroidInstall(makeRuntime(captured), {});
+
+    expect(captured.exits).toEqual([]);
+    expect(
+      captured.logs.some((l) =>
+        /magick.*not fully installed|imagemagick not fully installed/.test(l),
+      ),
+    ).toBe(true);
+    expect(captured.logs.some((l) => /image features may be limited/.test(l))).toBe(true);
+  });
 });
 
 describe("runAndroidInstall - Termux:Boot detection", () => {
@@ -275,6 +347,12 @@ describe("runAndroidInstall - Termux:Boot detection", () => {
     await runAndroidInstall(makeRuntime(captured), {});
 
     expect(captured.logs.some((l) => /Termux:Boot not installed/i.test(l))).toBe(true);
+    // Termux:Boot must come from the same source as Termux itself (GitHub), and their signatures
+    // differ from F-Droid's: the hint names the official release and the launcher that bundles it.
+    expect(
+      captured.logs.some((l) => /https:\/\/github\.com\/termux\/termux-boot\/releases/.test(l)),
+    ).toBe(true);
+    expect(captured.logs.some((l) => /f-droid/i.test(l))).toBe(false);
   });
 
   it("confirms when Termux:Boot is present", async () => {
@@ -284,6 +362,35 @@ describe("runAndroidInstall - Termux:Boot detection", () => {
     await runAndroidInstall(makeRuntime(captured), {});
 
     expect(captured.logs.some((l) => /Termux:Boot detected/i.test(l))).toBe(true);
+  });
+});
+
+describe("runAndroidInstall - Termux:API detection", () => {
+  it("points at the GitHub release when the Termux:API app is not installed", async () => {
+    setupSpawn(({ cmd, args }) => {
+      if (cmd === "pm" && args[0] === "list") {
+        return { status: 0, stdout: "package:com.termux\npackage:com.termux.boot\n" };
+      }
+      return defaultSpawnMap({ cmd, args });
+    });
+    const captured = { logs: [] as string[], errors: [] as string[], exits: [] as number[] };
+
+    await runAndroidInstall(makeRuntime(captured), {});
+
+    // Same source rule as Termux:Boot: the hint names the official release, never F-Droid.
+    expect(
+      captured.logs.some((l) => /https:\/\/github\.com\/termux\/termux-api\/releases/.test(l)),
+    ).toBe(true);
+    expect(captured.logs.some((l) => /f-droid/i.test(l))).toBe(false);
+  });
+
+  it("confirms when the Termux:API app is present", async () => {
+    setupSpawn();
+    const captured = { logs: [] as string[], errors: [] as string[], exits: [] as number[] };
+
+    await runAndroidInstall(makeRuntime(captured), {});
+
+    expect(captured.logs.some((l) => /Termux:API detected/i.test(l))).toBe(true);
   });
 });
 
