@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONNECTION_LOST_EVENT } from "../../../app/gateway-connection.ts";
 import type { TimelineEntry } from "../../../domain/timeline.ts";
 import { buildTimeline, stripGatewayEnvelope } from "../../../domain/timeline.ts";
 import { gatewayEventBus } from "../../../gateway/event-bus.ts";
@@ -8,6 +9,7 @@ import { toSanitizedMarkdownHtml } from "../../../gateway/markdown.ts";
 import { i18n } from "../../../i18n/index.ts";
 import { StoresProvider } from "../../../state/stores-context.tsx";
 import { createAppStores } from "../../../state/stores.ts";
+import { replyActions } from "./reply-actions.ts";
 import { Timeline } from "./Timeline.tsx";
 
 // Spec 5.6: bubbles render markdown safely (raw HTML in a reply is escaped, not executed); the
@@ -122,6 +124,66 @@ describe("Timeline", () => {
     expect(buttons[0]?.getAttribute("aria-label")).toBe("Read aloud");
     const userBubble = screen.getByTestId("user-bubble");
     expect(userBubble.querySelector("[data-testid='speak-button']")).toBeNull();
+  });
+
+  it("a reply offers its own words to copy — the markdown as written; a user's message does not", async () => {
+    // 复制 (2026-12-27): a reply had no copy of its own — only each code block did — and what
+    // goes to the clipboard is what the model wrote, not the typeset page.
+    const write = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: write },
+    });
+    try {
+      const reply = "慢在 **每一步**\n\n```sh\nkaijibot status\n```";
+      render(
+        <Timeline
+          entries={[entry("user", "看看状态"), entry("assistant", reply)]}
+          sessionKey="agent:main:main"
+          {...base}
+        />,
+      );
+      const button = screen.getByTestId("copy-button");
+      expect(button.getAttribute("aria-label")).toBe("Copy reply");
+      expect(
+        screen.getByTestId("user-bubble").querySelector("[data-testid='copy-button']"),
+      ).toBeNull();
+      fireEvent.click(button);
+      await waitFor(() => {
+        expect(write).toHaveBeenCalledWith(reply);
+      });
+      // Copied: said on the button for a moment, then gone.
+      await waitFor(() => {
+        expect(button.getAttribute("data-copied")).toBe("true");
+      });
+      expect(button.textContent).toContain("Copied");
+      expect(button.getAttribute("aria-label")).toBe("Copied");
+    } finally {
+      if (before) {
+        Object.defineProperty(navigator, "clipboard", before);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+  });
+
+  it("the switch off: a reply offers no copy button", () => {
+    const before = replyActions.copy;
+    replyActions.copy = false;
+    try {
+      render(
+        <Timeline
+          entries={[entry("user", "看看状态"), entry("assistant", "慢在 **每一步**")]}
+          sessionKey="agent:main:main"
+          {...base}
+        />,
+      );
+      expect(screen.queryByTestId("copy-button")).toBeNull();
+      expect(screen.getByTestId("speak-button")).toBeDefined();
+    } finally {
+      replyActions.copy = before;
+    }
   });
 
   it("the reply's ⓘ keeps the metadata folded until it is clicked (operator 2026-12-25)", () => {
@@ -324,6 +386,71 @@ describe("Timeline", () => {
       expect(screen.queryByTestId("streaming-bubble")).toBeNull();
     });
     expect(screen.getByTestId("assistant-bubble").textContent?.trim()).toBe("pong… and done");
+  });
+
+  it("a dropped connection ends the stream; the run's next frame opens it again", async () => {
+    // Found 2026-12-27 (operator: after the screen locked, the reply stood still mid-sentence).
+    // Only the stream's last frame ended the bubble, and with the socket gone none came: the
+    // half-written reply stayed on screen for good, caret blinking, over the rows that the
+    // re-pull brought back.
+    const running: TimelineEntry = {
+      kind: "activity",
+      runId: "r1",
+      run: {
+        runId: "r1",
+        sessionKey: "agent:main:main",
+        startedAt: 2,
+        state: "running",
+        steps: [],
+        children: [],
+      },
+      final: null,
+    };
+    const entries: TimelineEntry[] = [
+      entry("user", "hi"),
+      running,
+      entry("assistant", "pong… and", { at: 3 }),
+    ];
+    const stores = createAppStores();
+    stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    render(
+      <StoresProvider value={stores}>
+        <Timeline entries={entries} sessionKey="agent:main:main" {...base} />
+      </StoresProvider>,
+    );
+    const lost = () =>
+      act(() => {
+        gatewayEventBus.emit({
+          type: "event",
+          event: CONNECTION_LOST_EVENT,
+          payload: { error: null, errorCode: null },
+        } as never);
+      });
+
+    act(() => {
+      gatewayEventBus.emit(chatFrame("delta", "pong… and mor") as never);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("streaming-bubble").textContent?.trim()).toBe("pong… and mor");
+    });
+    expect(screen.queryByTestId("assistant-bubble")).toBeNull();
+
+    lost();
+    await waitFor(() => {
+      expect(screen.queryByTestId("streaming-bubble")).toBeNull();
+    });
+    // What the gateway saved of the reply stands as its row, finished, with its footer.
+    expect(screen.getByTestId("assistant-bubble").textContent?.trim()).toBe("pong… and");
+
+    // Back on line, the run still going: every delta carries the run's whole text, so the
+    // bubble reopens where the reply is now and nothing is written twice.
+    act(() => {
+      gatewayEventBus.emit(chatFrame("delta", "pong… and more") as never);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("streaming-bubble").textContent?.trim()).toBe("pong… and more");
+    });
+    expect(screen.queryByTestId("assistant-bubble")).toBeNull();
   });
 
   it("a pending reply shows that it is thinking and yields to the first text or to the empty text", () => {

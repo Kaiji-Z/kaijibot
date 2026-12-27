@@ -824,6 +824,9 @@ export function relayFromAgentEvent(payload: AgentEventPayload): RoomRelayEntry 
  * The merged room view (§5.7): messages, one activity block per run of the room sessions and
  * the relay rows, all in time order (a run or relay at the same time renders before the
  * message it precedes).
+ *
+ * A run's final is then read against the run's own rows (`finalAgainstRows`): the block says
+ * what they do not.
  */
 export function roomTimelineOf(input: {
   messages: RoomMessageEntry[];
@@ -838,28 +841,185 @@ export function roomTimelineOf(input: {
     timed.push({ at: message.at, priority: 2, entry: message });
   }
   for (const run of input.runs) {
-    const windowStart = run.startedAt ?? 0;
-    // The member's own persisted reply of this run is the mirror (same session, same text).
-    const hasMirror = input.messages.some(
-      (message) =>
-        message.role === "assistant" &&
-        message.sessionKey === run.sessionKey &&
-        message.at >= windowStart &&
-        isFinalMirror(message.text, input.finals[run.runId]?.text ?? ""),
-    );
     timed.push({
-      at: windowStart,
+      at: run.startedAt ?? 0,
       priority: 0,
-      entry: {
-        kind: "activity",
-        runId: run.runId,
-        run,
-        final: finalForRun(run, input.finals, hasMirror),
-      },
+      entry: { kind: "activity", runId: run.runId, run, final: null },
     });
   }
   for (const relay of input.relays) {
     timed.push({ at: relay.at, priority: 1, entry: relay });
   }
-  return timed.toSorted((a, b) => a.at - b.at || a.priority - b.priority).map((item) => item.entry);
+  const entries = timed
+    .toSorted((a, b) => a.at - b.at || a.priority - b.priority)
+    .map((item) => item.entry);
+  const hidden = new Set<RoomMessageEntry>();
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index]!;
+    if (entry.kind !== "activity") {
+      continue;
+    }
+    entry.final = finalAgainstRows(
+      input.finals[entry.runId]?.text,
+      replyRowsAfter(entries, index),
+      hidden,
+    );
+  }
+  return hidden.size === 0
+    ? entries
+    : entries.filter((item) => !(item.kind === "message" && hidden.has(item)));
+}
+
+/** A run's reply rows: the assistant messages of its own session from its block to that
+ *  member's next block. The room interleaves several sessions — another member's rows, blocks
+ *  and relays in between are not this run's. */
+function replyRowsAfter(entries: RoomTimelineEntry[], blockIndex: number): RoomMessageEntry[] {
+  const block = entries[blockIndex];
+  if (!block || block.kind !== "activity") {
+    return [];
+  }
+  const sessionKey = block.run.sessionKey;
+  const rows: RoomMessageEntry[] = [];
+  for (let index = blockIndex + 1; index < entries.length; index += 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "activity" && entry.run.sessionKey === sessionKey) {
+      break;
+    }
+    if (entry.kind === "message" && entry.role === "assistant" && entry.sessionKey === sessionKey) {
+      rows.push(entry);
+    }
+  }
+  return rows;
+}
+
+/**
+ * What a run's block says of its final, beside the run's rows — each word once (2026-12-27; the
+ * room used to show the whole final on the block whatever its rows said).
+ *
+ * The final's text is ONE for the whole run: it opens with what the bot said before a tool
+ * call, while the transcript keeps each of those as its own row. So the rows are read in order
+ * against the final: each one the rest of the final opens with was said before the reply, and
+ * stays the member's own row. The last of them is the reply's own row (the same words: the rows
+ * render it and the block says nothing) or a save of it on its way (a start of those words: the
+ * block's final stands for it). A row the final does not open with is another message and is
+ * left alone. What the block says is the final without the words its rows already say.
+ */
+function finalAgainstRows(
+  final: string | undefined,
+  rows: RoomMessageEntry[],
+  hidden: Set<RoomMessageEntry>,
+): string | null {
+  if (!final) {
+    return null;
+  }
+  let rest = normalizeForCompare(final);
+  const said: string[] = [];
+  let mirrored = false;
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!;
+    const text = normalizeForCompare(row.text);
+    if (!text || !rest.startsWith(text)) {
+      continue;
+    }
+    if (index === rows.length - 1) {
+      if (text === rest) {
+        mirrored = true;
+      } else {
+        hidden.add(row);
+      }
+      break;
+    }
+    said.push(row.text);
+    rest = rest.slice(text.length).trimStart();
+  }
+  if (mirrored) {
+    return null;
+  }
+  const own = afterRemarks(final, said);
+  return own.trim() ? own : null;
+}
+
+/** A member's reply on its way: the run's streamed text, and the session it streams in. */
+export interface RoomStream {
+  sessionKey: string;
+  text: string;
+}
+
+/** What the room shows while its members' replies stream. */
+export interface RoomStreamingView {
+  /** The entries that render; each streaming run's own rows step aside for its live bubble. */
+  entries: RoomTimelineEntry[];
+  /** Keyed by runId: the live bubble's text of a streaming run whose block is on the page. */
+  live: Record<string, string>;
+  /** The streaming runs whose block is not on the page yet, in the order they came: their
+   *  bubbles stand at the end of the timeline. */
+  waiting: string[];
+}
+
+/**
+ * While a member's run streams, the gateway's intermediate saves of the streamed message land
+ * as that session's rows too, and so does what was said before a tool call (the stream opens
+ * with it). The live bubble says all the run's words so far and stands for every one of them;
+ * when the final lands the stream ends, the rows come back, and `roomTimelineOf` sorts out
+ * which of them render (`finalAgainstRows`).
+ *
+ * The stream is throttled on its way to the client, so a save can land AHEAD of it (seen live
+ * on the bot page 2026-12-21). The run's newest row is then the better copy of the same
+ * message: the bubble shows the rows' words — what was said before, then that row.
+ */
+export function viewRoomWhileStreaming(
+  entries: RoomTimelineEntry[],
+  streams: Record<string, RoomStream>,
+): RoomStreamingView {
+  const runIds = Object.keys(streams).filter((runId) => normalizeForCompare(streams[runId]!.text));
+  if (runIds.length === 0) {
+    return { entries, live: {}, waiting: [] };
+  }
+  const hidden = new Set<RoomMessageEntry>();
+  const live: Record<string, string> = {};
+  const waiting: string[] = [];
+  for (const runId of runIds) {
+    const stream = streams[runId]!;
+    const blockIndex = entries.findIndex(
+      (entry) => entry.kind === "activity" && entry.runId === runId,
+    );
+    if (blockIndex < 0) {
+      waiting.push(runId);
+      continue;
+    }
+    const rows = replyRowsAfter(entries, blockIndex);
+    let rest = normalizeForCompare(stream.text);
+    let liveText = stream.text;
+    const said: string[] = [];
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]!;
+      const text = normalizeForCompare(row.text);
+      const newest = index === rows.length - 1;
+      if (!text) {
+        continue;
+      }
+      if (!rest.startsWith(text)) {
+        // The newest row, ahead of the stream: a longer start of the same message.
+        if (newest && text.startsWith(rest)) {
+          hidden.add(row);
+          liveText = [...said, row.text].join("\n\n");
+        }
+        continue;
+      }
+      hidden.add(row);
+      if (!newest) {
+        said.push(row.text);
+        rest = rest.slice(text.length).trimStart();
+      }
+    }
+    live[runId] = liveText;
+  }
+  return {
+    entries:
+      hidden.size === 0
+        ? entries
+        : entries.filter((entry) => !(entry.kind === "message" && hidden.has(entry))),
+    live,
+    waiting,
+  };
 }

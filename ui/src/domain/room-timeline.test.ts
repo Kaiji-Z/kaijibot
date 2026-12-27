@@ -9,7 +9,9 @@ import {
   relayFromAgentEvent,
   roomTimelineOf,
   stripRoomBrief,
+  viewRoomWhileStreaming,
 } from "./timeline.ts";
+import type { RoomTimelineEntry } from "./timeline.ts";
 import type { RunView } from "./types.ts";
 
 // §7.5's merge and dedup: the user's one broadcast lands in every receiving bot's session and
@@ -235,6 +237,218 @@ describe("roomTimelineOf", () => {
       relays: [],
     });
     expect(otherMember[0]).toMatchObject({ kind: "activity", runId: "r1", final: "回答" });
+  });
+
+  // The stream's text is ONE for the whole run (the gateway glues each model call's words to the
+  // last), so a final opens with what the bot said before a tool call. The room shows those words
+  // as the member's own rows; the block used to say them again with the reply (2026-12-27).
+  it("a run that said something before a tool call: its words show once, wherever they land", () => {
+    const final = "我先问问 writer。\n\n好的，发布了。";
+    // Only the remark's row has landed: the block says the whole run, the remark first.
+    const midway = roomTimelineOf({
+      messages: [message("main", 1500, "我先问问 writer。")],
+      runs: [roomRun()],
+      finals: { r1: { text: final } },
+      relays: [],
+    });
+    expect(midway.map((entry) => entry.kind)).toEqual(["activity"]);
+    expect(midway[0]).toMatchObject({ kind: "activity", runId: "r1", final });
+    // The remark's row and a save of the reply: the remark is the member's own row, the block
+    // stands for the save.
+    const saving = roomTimelineOf({
+      messages: [message("main", 1500, "我先问问 writer。"), message("main", 2000, "好的，发布")],
+      runs: [roomRun()],
+      finals: { r1: { text: final } },
+      relays: [],
+    });
+    expect(saving.map((entry) => entry.kind)).toEqual(["activity", "message"]);
+    expect(saving[1]).toMatchObject({ text: "我先问问 writer。" });
+    expect(saving[0]).toMatchObject({ final: "好的，发布了。" });
+    // The reply's own row landed too: the rows say it all.
+    const done = roomTimelineOf({
+      messages: [
+        message("main", 1500, "我先问问 writer。"),
+        message("main", 2000, "好的，发布了。"),
+      ],
+      runs: [roomRun()],
+      finals: { r1: { text: final } },
+      relays: [],
+    });
+    expect(done.map((entry) => entry.kind)).toEqual(["activity", "message", "message"]);
+    expect(done[0]).toMatchObject({ final: null });
+  });
+
+  it("the member's next run ends the window: a later reply with the same words is no mirror", () => {
+    const second: RunView = {
+      runId: "r2",
+      sessionKey: "agent:main:room",
+      state: "done",
+      steps: [],
+      children: [],
+      startedAt: 3000,
+    };
+    // r1's own reply never persisted; r2's did, with the same words.
+    const entries = roomTimelineOf({
+      messages: [message("main", 3500, "好的")],
+      runs: [roomRun(), second],
+      finals: { r1: { text: "好的" }, r2: { text: "好的" } },
+      relays: [],
+    });
+    expect(entries[0]).toMatchObject({ runId: "r1", final: "好的" });
+    expect(entries[1]).toMatchObject({ runId: "r2", final: null });
+  });
+});
+
+// ── A member's reply on its way (2026-12-27) ──
+
+describe("viewRoomWhileStreaming", () => {
+  const user = (botId: string, at: number, text = "开始吧") => ({
+    kind: "message" as const,
+    role: "user" as const,
+    text,
+    at,
+    messageId: null,
+    failed: false,
+    botId,
+    sessionKey: `agent:${botId}:room`,
+    sentTo: [],
+  });
+  const run = (runId: string, botId: string, startedAt: number): RunView => ({
+    runId,
+    sessionKey: `agent:${botId}:room`,
+    state: "running",
+    steps: [],
+    children: [],
+    startedAt,
+  });
+  const block = (runId: string, botId: string, startedAt: number): RoomTimelineEntry => ({
+    kind: "activity",
+    runId,
+    run: run(runId, botId, startedAt),
+    final: null,
+  });
+  const texts = (entries: RoomTimelineEntry[]) =>
+    entries.map((entry) => (entry.kind === "message" ? `${entry.role}:${entry.text}` : entry.kind));
+  const stream = (botId: string, text: string) => ({
+    sessionKey: `agent:${botId}:room`,
+    text,
+  });
+
+  it("the live bubble stands for the run's saved rows: they are out, and its text is the stream's", () => {
+    const entries: RoomTimelineEntry[] = [
+      user("main", 1000),
+      block("r1", "main", 1000),
+      { ...user("main", 2100, "发布说明在"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, {
+      r1: stream("main", "发布说明在整理，"),
+    });
+    expect(texts(view.entries)).toEqual(["user:开始吧", "activity"]);
+    expect(view.live).toEqual({ r1: "发布说明在整理，" });
+  });
+
+  it("a save that lands ahead of the stream is the better copy: the bubble shows it", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      { ...user("main", 2100, "发布说明在整理，马上好。"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, { r1: stream("main", "发布说明在整") });
+    expect(texts(view.entries)).toEqual(["activity"]);
+    expect(view.live).toEqual({ r1: "发布说明在整理，马上好。" });
+  });
+
+  it("a row that reads as another message stays, and the bubble does not repeat it", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      { ...user("main", 2100, "上一轮留下的话"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, { r1: stream("main", "发布说明在整理") });
+    expect(texts(view.entries)).toEqual(["activity", "assistant:上一轮留下的话"]);
+    expect(view.live).toEqual({ r1: "发布说明在整理" });
+  });
+
+  // The stream's text is ONE for the whole run: it opens with what the bot said before a tool
+  // call, whose own row is on the page too. The bubble says all the run's words so far; the rows
+  // step aside with the saves, and come back when the final lands (roomTimelineOf sorts them).
+  it("words said before a tool call: the bubble says all the run's words; their rows step aside too", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      { ...user("main", 1500, "我先问问 writer。"), role: "assistant" },
+      { ...user("main", 2100, "好的"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, {
+      r1: stream("main", "我先问问 writer。\n\n好的，发布"),
+    });
+    expect(texts(view.entries)).toEqual(["activity"]);
+    expect(view.live).toEqual({ r1: "我先问问 writer。\n\n好的，发布" });
+  });
+
+  it("a save ahead of the stream, under a remark: the bubble shows the rows' words, remark first", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      { ...user("main", 1500, "我先问问 writer。"), role: "assistant" },
+      { ...user("main", 2100, "好的，发布了。"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, {
+      r1: stream("main", "我先问问 writer。\n\n好的"),
+    });
+    expect(texts(view.entries)).toEqual(["activity"]);
+    expect(view.live).toEqual({ r1: "我先问问 writer。\n\n好的，发布了。" });
+  });
+
+  it("another member's rows, blocks and relays in between are not the run's", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      { kind: "relay", fromBotId: "main", toBotId: "writer", at: 1200 },
+      block("r2", "writer", 1300),
+      { ...user("writer", 2000, "writer 的话"), role: "assistant" },
+      { ...user("main", 2100, "发布说明在"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, { r1: stream("main", "发布说明在整理") });
+    expect(texts(view.entries)).toEqual(["activity", "relay", "activity", "assistant:writer 的话"]);
+    expect(view.live).toEqual({ r1: "发布说明在整理" });
+  });
+
+  it("the member's next run ends the window", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      block("r3", "main", 2000),
+      { ...user("main", 2100, "发布说明在"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, { r1: stream("main", "发布说明在整理") });
+    expect(texts(view.entries)).toEqual(["activity", "activity", "assistant:发布说明在"]);
+    expect(view.live).toEqual({ r1: "发布说明在整理" });
+  });
+
+  it("several members stream at once: each bubble stands for its own run's rows", () => {
+    const entries: RoomTimelineEntry[] = [
+      block("r1", "main", 1000),
+      block("r2", "writer", 1100),
+      { ...user("writer", 2000, "writer 写的"), role: "assistant" },
+      { ...user("main", 2100, "main 写的"), role: "assistant" },
+    ];
+    const view = viewRoomWhileStreaming(entries, {
+      r1: stream("main", "main 写的，"),
+      r2: stream("writer", "writer 写的，"),
+    });
+    expect(texts(view.entries)).toEqual(["activity", "activity"]);
+    expect(view.live).toEqual({ r1: "main 写的，", r2: "writer 写的，" });
+  });
+
+  it("a run whose block is not on the page yet waits at the end; nothing else moves", () => {
+    const entries: RoomTimelineEntry[] = [user("main", 1000)];
+    const view = viewRoomWhileStreaming(entries, {
+      "run-new": stream("writer", "来了，"),
+      r1: stream("main", "   "),
+    });
+    expect(view.entries).toBe(entries);
+    expect(view.live).toEqual({});
+    expect(view.waiting).toEqual(["run-new"]);
+  });
+
+  it("no stream: the entries are the same list", () => {
+    const entries: RoomTimelineEntry[] = [user("main", 1000)];
+    expect(viewRoomWhileStreaming(entries, {}).entries).toBe(entries);
   });
 });
 

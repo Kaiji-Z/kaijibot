@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useHostDismiss } from "../app/host-back.ts";
 import { useLayout } from "../app/useLayout.ts";
 import { useI18n } from "../i18n/index.ts";
 import { Button } from "./Button.tsx";
@@ -45,6 +46,8 @@ export function Sheet({
   const { t } = useI18n();
   const layout = useLayout();
   const resolved: SheetSide = side === "auto" ? (layout === "phone" ? "bottom" : "right") : side;
+  // Open, the sheet is what the host's back key closes first (host-back.ts) — the same as Esc.
+  useHostDismiss(open, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>

@@ -18,8 +18,9 @@ import {
   patchSession,
   resetSession,
 } from "../../../rpc/sessions.ts";
-import { requestHistoryReload, startNewTopic } from "../../../state/chatStore.ts";
+import { requestHistoryReload } from "../../../state/chatStore.ts";
 import { useConnectionStore } from "../../../state/connectionStore.ts";
+import { newTopicStarted } from "../../../state/new-topic.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 
 // The info rail's 会话 tab (operator 2026-12-22): the sessions under this bot — its own
@@ -115,7 +116,7 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
     run("new", async () => {
       await resetSession(request, { key: sessionKey, reason: "new" });
       // The same thing `/new` does on the page: the rows go and a divider stands at the top.
-      stores.chat.setState(startNewTopic);
+      newTopicStarted(stores, sessionKey);
       setAskingReset(false);
     });
 

@@ -1,20 +1,32 @@
-import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal, X } from "lucide-react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { CONNECTION_LOST_EVENT } from "../../app/gateway-connection.ts";
+import { useHostDismiss } from "../../app/host-back.ts";
 import { navigate } from "../../app/router.ts";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
-import { useLayout } from "../../app/useLayout.ts";
+import { MarkdownView } from "../../components/MarkdownView.tsx";
+import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import {
   mergeRoomHistories,
   relayFromAgentEvent,
   roomTimelineOf,
   textOfContent,
+  viewRoomWhileStreaming,
   type RoomMessageEntry,
   type RoomRelayEntry,
   type RoomSource,
+  type RoomStream,
 } from "../../domain/timeline.ts";
 import type { Room } from "../../domain/types.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
-import { toSanitizedMarkdownHtml } from "../../gateway/markdown.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
 import { fetchChatHistory } from "../../rpc/chat.ts";
@@ -23,6 +35,9 @@ import { sendRoomMessage } from "../../rpc/coordination.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { RunActivity } from "../bot/run/RunActivity.tsx";
+import { CopyButton } from "../bot/timeline/CopyButton.tsx";
+import { SpeakButton } from "../bot/timeline/SpeakButton.tsx";
+import { roomFeatures } from "./room-features.ts";
 import { DissolveSheet, MembersDrawer, RenameSheet } from "./RoomDrawers.tsx";
 
 // One room (spec §5.7): the header (back, name, member avatars, the 默认发给 badge, the
@@ -30,16 +45,20 @@ import { DissolveSheet, MembersDrawer, RenameSheet } from "./RoomDrawers.tsx";
 // broadcast, the A → B relay rows) and the composer with @-member chips. The member sessions
 // are read with one chat.history each + sessions.messages.subscribe; the runs of those
 // sessions are already folded in the bots store.
+//
+// A member's reply streams into the room as it is written (2026-12-27), under the member's
+// name, after its run's block; several members can write at once.
+
+/** How far from the bottom still counts as at the bottom, while a reply streams. */
+const FOLLOW_GAP_PX = 80;
 
 export function RoomPage({ roomId }: { roomId: string }) {
   const { t } = useI18n();
   const stores = useStores();
   const connection = useGatewayConnection();
-  const layout = useLayout();
-  // The back-to-list button is the phone's and the narrow layout's list→page step (spec §14.2);
-  // from 960 the room list stands in the selector column, and a back button would point at what
-  // is already beside the page.
-  const ownBack = layout === "phone" || layout === "narrow";
+  // The page's one way back is the top bar's (AppShell): it returns to the room list, or to the
+  // screen the room opened from. The header's own arrow — a bare one, only on the phone and the
+  // narrow layout — went (2026-12-27).
   const connected = connection.status === "connected";
   const bots = stores.bots();
   const room = stores.coordination((state) => state.rooms.find((entry) => entry.id === roomId));
@@ -49,7 +68,11 @@ export function RoomPage({ roomId }: { roomId: string }) {
     return (id: string) => map.get(id) ?? id;
   }, [bots.bots]);
 
-  const { rowsBySession, finals, relays } = useRoomTimeline(room, connection.request, connected);
+  const { rowsBySession, finals, relays, streams } = useRoomTimeline(
+    room,
+    connection.request,
+    connected,
+  );
 
   const sources: RoomSource[] = useMemo(
     () =>
@@ -81,8 +104,55 @@ export function RoomPage({ roomId }: { roomId: string }) {
     [sources, roomRuns, finals, relays],
   );
 
+  // The replies on their way, keyed by run. A run that is over has no stream left: its last
+  // frame may have been lost (the stream ends on the run's final, abort or failure frame, and
+  // on a lost connection — a run the page sees end is over whatever came).
+  const liveStreams = useMemo(() => {
+    if (!roomFeatures.stream) {
+      return {};
+    }
+    const kept: Record<string, RoomStream> = {};
+    for (const [runId, stream] of Object.entries(streams)) {
+      const state = bots.runs[runId]?.state;
+      if (state === undefined || state === "running") {
+        kept[runId] = stream;
+      }
+    }
+    return kept;
+  }, [streams, bots.runs]);
+  const view = useMemo(() => viewRoomWhileStreaming(entries, liveStreams), [entries, liveStreams]);
+  // What the follow below keys on: the live bubbles' words, in their order.
+  const streamTick = useMemo(
+    () =>
+      view.waiting.map((runId) => liveStreams[runId]?.text ?? "").join("\u0000") +
+      Object.values(view.live).join("\u0000"),
+    [view, liveStreams],
+  );
+
+  // Follow the bottom while a reply streams; a reader who scrolled away keeps their place until
+  // they come back to the bottom. The gap is measured after every render and on every scroll,
+  // so the step before this one is what decides it — a reply's first words do not yank a reader
+  // who is up in the history.
+  const timelineRef = useRef<HTMLDivElement | null>(null);
+  const gapRef = useRef(0);
+  const measure = () => {
+    const element = timelineRef.current;
+    if (element) {
+      gapRef.current = element.scrollHeight - element.scrollTop - element.clientHeight;
+    }
+  };
+  useLayoutEffect(() => {
+    const element = timelineRef.current;
+    if (element && streamTick !== "" && gapRef.current <= FOLLOW_GAP_PX) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [streamTick]);
+  useLayoutEffect(measure);
+
   // Header menu + the three sheets it opens.
   const [menuOpen, setMenuOpen] = useState(false);
+  // Open, the header's menu is what the host's back key closes first (host-back.ts).
+  useHostDismiss(menuOpen, () => setMenuOpen(false));
   const [renaming, setRenaming] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [dissolving, setDissolving] = useState(false);
@@ -91,16 +161,6 @@ export function RoomPage({ roomId }: { roomId: string }) {
     return (
       <section className="page page-room" data-route="room">
         <header className="room-header">
-          {ownBack ? (
-            <button
-              type="button"
-              className="room-header__back"
-              aria-label={t("room.back")}
-              onClick={() => navigate("room")}
-            >
-              <ChevronLeft size={22} aria-hidden />
-            </button>
-          ) : null}
           <span className="room-header__name">{roomId}</span>
         </header>
         <p className="page-rooms__empty">{t("room.missing")}</p>
@@ -111,17 +171,6 @@ export function RoomPage({ roomId }: { roomId: string }) {
   return (
     <section className="page page-room" data-route="room">
       <header className="room-header">
-        {ownBack ? (
-          <button
-            type="button"
-            className="room-header__back"
-            aria-label={t("room.back")}
-            data-testid="room-back"
-            onClick={() => navigate("room")}
-          >
-            <ChevronLeft size={22} aria-hidden />
-          </button>
-        ) : null}
         <span className="room-header__name">{room.name}</span>
         <span className="room-header__avatars" aria-hidden>
           {room.memberAgentIds.map((id) => (
@@ -183,9 +232,16 @@ export function RoomPage({ roomId }: { roomId: string }) {
           ) : null}
         </span>
       </header>
-      <div className="room-timeline" data-testid="room-timeline">
-        {entries.length === 0 ? <p className="timeline__empty">{t("room.emptyTimeline")}</p> : null}
-        {entries.map((entry, index) => {
+      <div
+        ref={timelineRef}
+        className="room-timeline"
+        data-testid="room-timeline"
+        onScroll={measure}
+      >
+        {entries.length === 0 && view.waiting.length === 0 ? (
+          <p className="timeline__empty">{t("room.emptyTimeline")}</p>
+        ) : null}
+        {view.entries.map((entry, index) => {
           if (entry.kind === "message") {
             return <RoomBubble key={keyOf(entry, index)} entry={entry} nameOf={nameOf} />;
           }
@@ -204,16 +260,31 @@ export function RoomPage({ roomId }: { roomId: string }) {
             );
           }
           // A room's timeline shows several bots: each block of work names the one doing it.
+          const liveText = view.live[entry.runId];
           return (
-            <RunActivity
-              key={entry.runId}
-              entry={entry}
-              retry={null}
-              onRetry={undefined}
-              speaker={entry.run.botId ? nameOf(entry.run.botId) : undefined}
-            />
+            <Fragment key={entry.runId}>
+              <RunActivity
+                entry={entry}
+                retry={null}
+                onRetry={undefined}
+                speaker={entry.run.botId ? nameOf(entry.run.botId) : undefined}
+                streaming={liveText !== undefined}
+              />
+              {liveText !== undefined ? (
+                <RoomLiveBubble name={speakerOf(entry.run.sessionKey, nameOf)} text={liveText} />
+              ) : null}
+            </Fragment>
           );
         })}
+        {/* A run whose block is not on the page yet (its first words came before the store
+            heard of the run): its words stand at the end until the block lands under them. */}
+        {view.waiting.map((runId) => (
+          <RoomLiveBubble
+            key={`${runId}-live`}
+            name={speakerOf(liveStreams[runId]?.sessionKey ?? "", nameOf)}
+            text={liveStreams[runId]?.text ?? ""}
+          />
+        ))}
       </div>
       <RoomComposer room={room} nameOf={nameOf} request={connection.request} />
       <RenameSheet
@@ -245,6 +316,35 @@ function keyOf(entry: RoomMessageEntry, index: number): string {
   return entry.messageId ?? `${entry.botId ?? "u"}-${entry.at}-${index}`;
 }
 
+/** The member a room session belongs to, by name. */
+function speakerOf(sessionKey: string, nameOf: (id: string) => string): string {
+  const botId = botIdOfSessionKey(sessionKey);
+  return botId ? nameOf(botId) || "?" : "?";
+}
+
+/** Who said it: the avatar and the name over a room bubble (the mock in §5.7); what comes
+ *  after the name (the 发给 … chip) is the caller's. */
+function RoomWho({
+  label,
+  capitalize,
+  children,
+}: {
+  label: string;
+  capitalize: boolean;
+  children?: ReactNode;
+}) {
+  const shown = capitalize ? label.slice(0, 1).toUpperCase() : label.slice(0, 1);
+  return (
+    <span className="room-bubble__who">
+      <span aria-hidden className="room-card__avatar">
+        {shown}
+      </span>
+      <span className="room-bubble__name">{label}</span>
+      {children}
+    </span>
+  );
+}
+
 /** One merged message: avatar, name, and the 发给 … annotation on a deduped broadcast (§7.5).
  * The user's own words show as 你 (the mock in §5.7), with every bot they went to named. */
 function RoomBubble({
@@ -256,33 +356,43 @@ function RoomBubble({
 }) {
   const { t } = useI18n();
   const mine = entry.role === "user";
+  // What a reply offers once it is on the page (the bot page's rule): read it aloud, copy it.
+  const canSpeak = !mine && !entry.failed && Boolean(entry.text);
   return (
     <div
       className={`bubble ${mine ? "bubble--user" : "bubble--assistant"} room-bubble`}
       data-testid={mine ? "room-user-bubble" : "room-bot-bubble"}
       data-bot={mine ? undefined : (entry.botId ?? undefined)}
     >
-      <span className="room-bubble__who">
-        <span aria-hidden className="room-card__avatar">
-          {mine
-            ? t("room.you").slice(0, 1)
-            : (nameOf(entry.botId ?? "") || "?").slice(0, 1).toUpperCase()}
-        </span>
-        <span className="room-bubble__name">
-          {mine ? t("room.you") : nameOf(entry.botId ?? "")}
-        </span>
+      <RoomWho label={mine ? t("room.you") : nameOf(entry.botId ?? "") || "?"} capitalize={!mine}>
         {mine && entry.sentTo.length > 1 ? (
           <span className="room-bubble__sent-to" data-testid="room-sent-to">
             {t("room.sentTo", { names: entry.sentTo.map(nameOf).join("、") })}
           </span>
         ) : null}
-      </span>
-      {/* A reply is markdown like every other surface (the bot page uses the same renderer);
-          plain text used to show the asterisks and backticks raw. */}
-      <div
-        className="bubble__markdown"
-        dangerouslySetInnerHTML={{ __html: toSanitizedMarkdownHtml(entry.text) }}
-      />
+      </RoomWho>
+      {/* A reply is typeset like every other surface (the bot page uses the same renderer):
+          block by block, what it offers under it. It used to be one sanitized string here. */}
+      <MarkdownView text={entry.text} />
+      {canSpeak ? (
+        <div className="bubble__footer">
+          <CopyButton text={entry.text} />
+          <SpeakButton text={entry.text} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A member's reply on its way: the stream under the member's name, the caret on its last word. */
+function RoomLiveBubble({ name, text }: { name: string; text: string }) {
+  return (
+    <div
+      className="bubble bubble--assistant bubble--streaming room-bubble"
+      data-testid="room-streaming-bubble"
+    >
+      <RoomWho label={name} capitalize />
+      <MarkdownView text={text} live />
     </div>
   );
 }
@@ -430,12 +540,20 @@ function useRoomTimeline(
   rowsBySession: Record<string, ChatMessageRow[]>;
   finals: Record<string, { text: string }>;
   relays: RoomRelayEntry[];
+  /** Keyed by runId: a member's reply on its way — its streamed text and the session it is written in. */
+  streams: Record<string, RoomStream>;
 } {
   const [rowsBySession, setRowsBySession] = useState<Record<string, ChatMessageRow[]>>({});
   const [finals, setFinals] = useState<Record<string, { text: string }>>({});
   const [relays, setRelays] = useState<RoomRelayEntry[]>([]);
   const relaysRef = useRef<RoomRelayEntry[]>([]);
   relaysRef.current = relays;
+  // The replies on their way (§5.11 performance rule): the deltas land in this buffer and
+  // flush once per animation frame; the stores never see them. Several members can write at
+  // once, so they are keyed by run, in the order they came (a Map keeps it).
+  const [streams, setStreams] = useState<Record<string, RoomStream>>({});
+  const streamBuffer = useRef(new Map<string, RoomStream>());
+  const streamFrame = useRef<number | null>(null);
 
   // The key set is cached by its hash: every coordination.changed replaces the rooms array
   // with new objects, and without this both effects below would tear down and re-pull on an
@@ -488,9 +606,21 @@ function useRoomTimeline(
     };
   }, [keysHash, connected, request, sessionKeys]);
 
-  // Live mirrors: session.message merges rows; chat final records the turn's text; the agent
-  // tool start with name === "sessions_send" becomes a relay row (§7.5).
+  // Live mirrors: session.message merges rows; chat delta is a reply on its way and chat
+  // final records the turn's text; the agent tool start with name === "sessions_send" becomes a
+  // relay row (§7.5).
   useEffect(() => {
+    streamBuffer.current = new Map();
+    setStreams({});
+    const flushStreams = () => {
+      streamFrame.current = null;
+      setStreams(Object.fromEntries(streamBuffer.current));
+    };
+    const scheduleStreams = () => {
+      if (streamFrame.current === null) {
+        streamFrame.current = requestAnimationFrame(flushStreams);
+      }
+    };
     const offMessage = gatewayEventBus.on("session.message", (payload) => {
       const data = (payload ?? {}) as {
         sessionKey?: string;
@@ -519,7 +649,34 @@ function useRoomTimeline(
         runId?: string;
         message?: { content?: unknown; timestamp?: number };
       };
-      if (data.state !== "final" || !data.sessionKey || !sessionKeys.includes(data.sessionKey)) {
+      const sessionKey = data.sessionKey;
+      if (!sessionKey || !sessionKeys.includes(sessionKey)) {
+        return;
+      }
+      if (data.state === "delta") {
+        const text = textOfContent(data.message?.content);
+        if (roomFeatures.stream && data.runId && text) {
+          streamBuffer.current.set(data.runId, { sessionKey, text });
+          scheduleStreams();
+        }
+        return;
+      }
+      // final / error / aborted end the stream of the run they name (every stream of the
+      // session when the frame names none).
+      const before = streamBuffer.current.size;
+      if (data.runId) {
+        streamBuffer.current.delete(data.runId);
+      } else {
+        for (const [runId, stream] of streamBuffer.current) {
+          if (stream.sessionKey === sessionKey) {
+            streamBuffer.current.delete(runId);
+          }
+        }
+      }
+      if (streamBuffer.current.size !== before) {
+        scheduleStreams();
+      }
+      if (data.state !== "final") {
         return;
       }
       const text = textOfContent(data.message?.content);
@@ -545,14 +702,27 @@ function useRoomTimeline(
       }
       setRelays([...existing, relay]);
     });
+    // The socket that carried the streams is gone: no last frame of them will come. Each reply
+    // stands as what the gateway saved of it, and a frame of the same run after the reconnect
+    // opens its bubble again (every delta carries the run's whole text) — the bot page's rule,
+    // where a half-written reply once stayed for good (2026-12-27).
+    const offLost = gatewayEventBus.on(CONNECTION_LOST_EVENT, () => {
+      streamBuffer.current.clear();
+      scheduleStreams();
+    });
     return () => {
       offMessage();
       offChat();
       offAgent();
+      offLost();
+      if (streamFrame.current !== null) {
+        cancelAnimationFrame(streamFrame.current);
+        streamFrame.current = null;
+      }
     };
   }, [sessionKeys]);
 
-  return { rowsBySession, finals, relays };
+  return { rowsBySession, finals, relays, streams };
 }
 
 // `session.message` mirrors can repeat a row under the same id — merge by id like the chat store.

@@ -97,6 +97,24 @@ describe("RunActivity (tool.json replay)", () => {
     });
   });
 
+  it("a block's final answer offers its own words to copy, like any reply (2026-12-27)", async () => {
+    const write = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: write },
+      configurable: true,
+    });
+    try {
+      const run = replay(toolDoc, "tool");
+      renderWithStores(<RunActivity entry={entryOf(run)} />);
+      fireEvent.click(screen.getByTestId("activity-copy"));
+      await waitFor(() => {
+        expect(write).toHaveBeenCalledWith("输出是：`hi`");
+      });
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("an aborted run keeps its text and marks the block 已停止", () => {
     const run = replay(toolDoc, "tool");
     renderWithStores(<RunActivity entry={entryOf({ ...run, state: "aborted" })} />);

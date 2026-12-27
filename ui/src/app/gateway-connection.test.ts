@@ -7,6 +7,7 @@ import type {
 import { createConnectionStore } from "../state/connectionStore.ts";
 import {
   CONNECTION_GAP_EVENT,
+  CONNECTION_LOST_EVENT,
   GatewayConnection,
   readShutdownNotice,
   type GatewayClientLike,
@@ -225,6 +226,38 @@ describe("GatewayConnection", () => {
     h.callbacks().onHello?.(HELLO);
     h.callbacks().onClose?.({ code: 1012, reason: "Service Restart" });
     expect(h.store.getState()).toMatchObject({ status: "reconnecting", lastError: null });
+  });
+
+  it("a dropped socket is said on the bus: nothing will end what streamed on it", () => {
+    // Found 2026-12-27 (operator: after the screen locked, the reply stood still mid-sentence).
+    // A reply streams from `chat` frames over THIS socket, and what ends it on screen is its
+    // last frame; with the socket gone no last frame comes, so the connection says so itself.
+    const h = createHarness();
+    h.connection.start();
+    h.callbacks().onHello?.(HELLO);
+    const lost = () => h.emitted.filter((frame) => frame.event === CONNECTION_LOST_EVENT);
+    expect(lost()).toEqual([]);
+
+    h.callbacks().onClose?.(dropped());
+    expect(lost()).toEqual([
+      {
+        type: "event",
+        event: CONNECTION_LOST_EVENT,
+        payload: { error: "disconnected (1006): gone", errorCode: null },
+      },
+    ]);
+
+    // A restart close is no error, but the stream on it is over all the same.
+    h.fireRetries();
+    h.callbacks().onHello?.(HELLO);
+    h.callbacks().onClose?.({ code: 1012, reason: "Service Restart" });
+    expect(lost()).toHaveLength(2);
+    expect(lost()[1]?.payload).toEqual({ error: null, errorCode: null });
+
+    // An attempt that was cut before its hello carried nothing: it says nothing.
+    h.fireRetries();
+    h.fireAttemptTimeouts();
+    expect(lost()).toHaveLength(2);
   });
 
   it("a non-recoverable auth failure stops the retries until the user asks for one", () => {

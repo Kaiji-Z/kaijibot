@@ -62,9 +62,12 @@ export const EMPTY_CHAT_STATE: ChatState = {
 };
 
 /** A successful `sessions.reset {reason:"new"}`: the rows go and a 「新话题」 divider stands at
- *  the top of the conversation until the next pull or session change. */
+ *  the top of the conversation until the next pull or session change. The finals go with the
+ *  rows (2026-12-27): a reply a final stands in for has no row once the rows are cleared, and it
+ *  came back under the divider — `/new` looked stuck on the answer from before it. The runs of
+ *  the session are forgotten beside this (state/new-topic.ts). */
 export function startNewTopic(state: ChatState): ChatState {
-  return { ...state, rows: [], topicDivided: true };
+  return { ...state, rows: [], finals: {}, pendingTurn: null, topicDivided: true };
 }
 
 /** The open conversation changed elsewhere; the page pulls its history again. */

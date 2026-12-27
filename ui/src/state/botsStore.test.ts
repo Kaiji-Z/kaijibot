@@ -382,3 +382,28 @@ describe("sessions.changed, the sessions methods' flat shape", () => {
     expect(state.runs["run-1"]).toMatchObject({ sessionKey: SESSION, state: "running" });
   });
 });
+
+describe("a chat frame that failed", () => {
+  const failWith = (extra: Record<string, unknown>) =>
+    applyBotsFrame(EMPTY_BOTS_STATE, {
+      type: "event",
+      event: "chat",
+      payload: { runId: "run-refused", sessionKey: SESSION, state: "error", ...extra },
+    });
+
+  it("names the reason the gateway sends with no message of its own", () => {
+    // A slash command runs no agent turn; when it is refused the reason comes in `errorMessage`
+    // and nothing else comes (2026-12-27).
+    const state = failWith({ errorMessage: "Unknown command: /foo" });
+    expect(state.runs["run-refused"]?.state).toBe("failed");
+    expect(state.runs["run-refused"]?.errorText).toBe("Unknown command: /foo");
+  });
+
+  it("fails the run all the same when neither a message nor a reason comes", () => {
+    // A frame may carry no reason at all (the activity board seeds one): the run is failed and
+    // the page says so without naming why. It used to throw on the missing field (2026-12-27).
+    const state = failWith({});
+    expect(state.runs["run-refused"]?.state).toBe("failed");
+    expect(state.runs["run-refused"]?.errorText).toBeUndefined();
+  });
+});

@@ -1,7 +1,12 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/room?id=r1"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import {
+  configureGatewayConnection,
+  CONNECTION_LOST_EVENT,
+  getGatewayConnection,
+} from "../../app/gateway-connection.ts";
+import { hostBack } from "../../app/host-back.ts";
 import { i18n } from "../../i18n/index.ts";
 import { EMPTY_COORDINATION_STATE } from "../../state/coordinationStore.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
@@ -12,6 +17,7 @@ import {
   installFakeWebSocket,
   type InstalledFakeWebSocket,
 } from "../../test-fixtures/fake-websocket.ts";
+import { roomFeatures } from "./room-features.ts";
 import { RoomsPage } from "./RoomsPage.tsx";
 
 // The room view (§5.7): one merged timeline over both member sessions (the user's broadcast
@@ -110,6 +116,7 @@ afterEach(() => {
   sockets.restore();
   media?.restore();
   media = null;
+  roomFeatures.stream = true;
   vi.restoreAllMocks();
 });
 
@@ -136,14 +143,30 @@ function renderRoom() {
 }
 
 describe("RoomPage", () => {
-  it("the back-to-list button is the phone's and the narrow layout's step; from 960 the list stands in the selector column", () => {
+  it("the page draws no back of its own on any layout: the top bar's button is the way back", () => {
+    // The header's bare arrow (the phone and the narrow layout only) was a second look for the
+    // same step as the top bar's 「‹ 房间」 (2026-12-27, AppShell.test.tsx).
     media = installFakeLayoutMedia("wide");
     renderRoom();
     expect(screen.queryByTestId("room-back")).toBeNull();
+    for (const layout of ["narrow", "phone"] as const) {
+      act(() => {
+        media!.set(layout);
+      });
+      expect(screen.queryByTestId("room-back"), layout).toBeNull();
+      expect(screen.getByTestId("room-menu"), layout).toBeTruthy();
+    }
+  });
+
+  it("an open header menu is what the host's back key closes first", async () => {
+    renderRoom();
+    await handshake();
+    fireEvent.click(screen.getByTestId("room-menu"));
+    expect(screen.getByTestId("room-menu-members")).toBeTruthy();
     act(() => {
-      media!.set("narrow");
+      expect(hostBack()).toBe(true);
     });
-    expect(screen.getByTestId("room-back")).toBeTruthy();
+    expect(screen.queryByTestId("room-menu-members")).toBeNull();
   });
 
   it("merges both member sessions: the broadcast shows once, marked 发给 …; bots' replies follow", async () => {
@@ -264,5 +287,177 @@ describe("RoomPage", () => {
       .filter((candidate) => (candidate as { method?: string }).method === "rooms.delete")
       .at(-1) as { params?: { roomId?: string; deleteSessions?: boolean } };
     expect(frame.params).toEqual({ roomId: "r1", deleteSessions: false });
+  });
+});
+
+// A member's reply on its way (2026-12-27). The bot page had streamed since 2026-12-20; a room
+// showed nothing of a reply until its final landed — then the final and, a moment later, the
+// saved rows beside it.
+describe("RoomPage: a member's reply on its way", () => {
+  const MAIN = "agent:main:room-r1";
+  const WRITER = "agent:writer:room-r1";
+  let stores: ReturnType<typeof createAppStores> | null = null;
+
+  // Through the app's own dispatch, as the connection delivers a frame: the stores and the bus.
+  const emit = (event: string, payload: unknown) =>
+    act(() => {
+      stores!.dispatch({ type: "event", event, payload } as never);
+    });
+  const chat = (payload: Record<string, unknown>) => emit("chat", payload);
+  const delta = (sessionKey: string, runId: string, text: string, at = 2000) =>
+    chat({
+      sessionKey,
+      state: "delta",
+      runId,
+      message: { role: "assistant", content: text, timestamp: at },
+    });
+  const mirror = (sessionKey: string, messageId: string, text: string, at: number) =>
+    emit("session.message", {
+      sessionKey,
+      message: { role: "assistant", content: text, timestamp: at, messageId },
+    });
+  /** How many times the timeline says a word. */
+  const mentions = (word: string) =>
+    (screen.getByTestId("room-timeline").textContent?.match(new RegExp(word, "g")) ?? []).length;
+  /** The timeline's children by kind, top to bottom. */
+  const shape = () =>
+    [...screen.getByTestId("room-timeline").children].map(
+      (element) =>
+        (element as HTMLElement).dataset.testid ??
+        (element.classList.contains("room-bubble") ? "bubble" : "row"),
+    );
+
+  async function openWithBroadcast() {
+    stores = renderRoom();
+    await handshake();
+    await waitFor(() => {
+      expect(
+        sockets
+          .last()
+          .sentFrames()
+          .filter((frame) => (frame as { method?: string }).method === "chat.history"),
+      ).toHaveLength(2);
+    });
+    answerHistories({
+      [MAIN]: [
+        { role: "user", content: briefFor("开始吧", "main"), timestamp: 1000, messageId: "u1" },
+      ],
+      [WRITER]: [
+        { role: "user", content: briefFor("开始吧", "writer"), timestamp: 1100, messageId: "u2" },
+      ],
+    });
+    await waitFor(() => {
+      expect(screen.getAllByTestId("room-user-bubble")).toHaveLength(1);
+    });
+  }
+
+  it("the words show live under the member's name, typeset; a saved row does not show them twice; the final ends the stream", async () => {
+    await openWithBroadcast();
+    delta(MAIN, "run-1", "发布说明**在整理**，");
+    const live = await screen.findByTestId("room-streaming-bubble");
+    expect(live.textContent).toContain("总管");
+    // Typeset like every reply: the stars are bold.
+    expect(live.querySelector("strong")?.textContent).toBe("在整理");
+    expect(live.classList.contains("bubble--streaming")).toBe(true);
+    // Under the run's block, which says the bot is writing (not thinking).
+    expect(shape()).toEqual(["room-user-bubble", "activity-block", "room-streaming-bubble"]);
+    expect(screen.getByTestId("activity-block").textContent).toContain("处理");
+
+    // The gateway saves the streaming message; its row lands through the mirror. The bubble
+    // stands for it.
+    mirror(MAIN, "a1", "发布说明**在整理**，", 2100);
+    expect(shape()).toEqual(["room-user-bubble", "activity-block", "room-streaming-bubble"]);
+    expect(mentions("在整理")).toBe(1);
+
+    // The final: the stream ends, the block says the reply — once.
+    chat({
+      sessionKey: MAIN,
+      state: "final",
+      runId: "run-1",
+      message: { role: "assistant", content: "发布说明**在整理**，马上好。", timestamp: 2200 },
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    });
+    expect(screen.getByTestId("activity-final").textContent).toContain("马上好");
+    expect(mentions("马上好")).toBe(1);
+
+    // The reply's own row lands: it renders, the block lets go of the final.
+    mirror(MAIN, "a2", "发布说明**在整理**，马上好。", 2200);
+    await waitFor(() => {
+      expect(screen.queryByTestId("activity-final")).toBeNull();
+    });
+    const replies = screen.getAllByTestId("room-bot-bubble");
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.textContent).toContain("总管");
+    expect(replies[0]?.querySelector("strong")?.textContent).toBe("在整理");
+    expect(mentions("马上好")).toBe(1);
+  });
+
+  it("several members write at once: each under its own name", async () => {
+    await openWithBroadcast();
+    delta(MAIN, "run-1", "总管在写");
+    delta(WRITER, "run-2", "writer 在写");
+    await waitFor(() => {
+      expect(screen.getAllByTestId("room-streaming-bubble")).toHaveLength(2);
+    });
+    const names = screen
+      .getAllByTestId("room-streaming-bubble")
+      .map((bubble) => bubble.querySelector(".room-bubble__name")?.textContent);
+    expect(names).toEqual(["总管", "writer"]);
+  });
+
+  it("an aborted or failed run ends its stream; nothing stays behind", async () => {
+    await openWithBroadcast();
+    delta(MAIN, "run-1", "写到一半");
+    await screen.findByTestId("room-streaming-bubble");
+    chat({ sessionKey: MAIN, state: "aborted", runId: "run-1" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    });
+  });
+
+  it("the socket that carried the stream is gone: the bubble goes with it", async () => {
+    await openWithBroadcast();
+    delta(MAIN, "run-1", "写到一半");
+    await screen.findByTestId("room-streaming-bubble");
+    emit(CONNECTION_LOST_EVENT, { error: null, errorCode: null });
+    await waitFor(() => {
+      expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    });
+  });
+
+  it("the timeline follows a reply that streams, unless the reader is up in the history", async () => {
+    await openWithBroadcast();
+    const timeline = screen.getByTestId("room-timeline");
+    let height = 500;
+    Object.defineProperty(timeline, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(timeline, "clientHeight", { configurable: true, get: () => 200 });
+    // Reading up in the history: the place is the reader's; the reply's first words do not
+    // pull them down.
+    timeline.scrollTop = 0;
+    fireEvent.scroll(timeline);
+    delta(MAIN, "run-1", "第一段");
+    await screen.findByTestId("room-streaming-bubble");
+    expect(timeline.scrollTop).toBe(0);
+    // Back at the bottom: the reply's growth is followed.
+    timeline.scrollTop = 260;
+    fireEvent.scroll(timeline);
+    height = 900;
+    delta(MAIN, "run-1", "第一段，第二段");
+    await waitFor(() => {
+      expect(screen.getByTestId("room-streaming-bubble").textContent).toContain("第二段");
+    });
+    expect(timeline.scrollTop).toBe(900);
+  });
+
+  it("the switch off: a reply shows as before, only once it has landed", async () => {
+    roomFeatures.stream = false;
+    await openWithBroadcast();
+    delta(MAIN, "run-1", "发布说明在整理");
+    mirror(MAIN, "a1", "发布说明在整理", 2100);
+    await act(async () => {});
+    expect(screen.queryByTestId("room-streaming-bubble")).toBeNull();
+    expect(screen.getByTestId("room-bot-bubble").textContent).toContain("发布说明在整理");
   });
 });

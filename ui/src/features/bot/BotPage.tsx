@@ -18,9 +18,9 @@ import {
   applySending,
   applySent,
   openChatSession,
-  startNewTopic,
   timelineOf,
 } from "../../state/chatStore.ts";
+import { newTopicStarted } from "../../state/new-topic.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
@@ -364,7 +364,7 @@ export function BotPage() {
           thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}
           onSend={() => {}}
           onSubmit={onSubmit}
-          onNewTopic={() => chatStore.setState(startNewTopic)}
+          onNewTopic={() => newTopicStarted(stores, sessionKey)}
           // The context is clear on the gateway's side: pull again so the page shows what it
           // holds now instead of the rows from before.
           onReset={() => {

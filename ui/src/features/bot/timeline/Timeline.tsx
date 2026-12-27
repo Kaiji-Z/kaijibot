@@ -1,5 +1,6 @@
 import { ArrowDown, Clock } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CONNECTION_LOST_EVENT } from "../../../app/gateway-connection.ts";
 import { MarkdownView } from "../../../components/MarkdownView.tsx";
 import { formatDuration } from "../../../domain/bot-status.ts";
 import { afterRemarks, type TimelineEntry, viewWhileStreaming } from "../../../domain/timeline.ts";
@@ -9,6 +10,7 @@ import { useI18n } from "../../../i18n/index.ts";
 import type { ChatMessageRow } from "../../../rpc/chat.ts";
 import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
 import { RunActivity } from "../run/RunActivity.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { hasReplyMeta, ReplyMetaDetails, ReplyMetaLine } from "./ReplyMeta.tsx";
 import { markScroll, recallScroll } from "./scroll-memory.ts";
 import { SpeakButton } from "./SpeakButton.tsx";
@@ -126,8 +128,18 @@ export function Timeline({
       streamRunRef.current = null;
       schedule();
     });
+    // The socket that carried the stream is gone: no last frame of it will come. The reply
+    // stands as what the gateway saved of it, and a frame of the same run after the reconnect
+    // opens the bubble again (every delta carries the run's whole text). Found 2026-12-27: the
+    // half-written reply stayed on screen for good, caret blinking, over the re-pulled rows.
+    const offLost = gatewayEventBus.on(CONNECTION_LOST_EVENT, () => {
+      streamBuffer.current = "";
+      streamRunRef.current = null;
+      schedule();
+    });
     return () => {
       off();
+      offLost();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -466,8 +478,9 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
   const { t } = useI18n();
   const failed = entry.failed;
   const text = failed ? t("timeline.failedNotice") : entry.text;
-  // What a reply offers once it is on the page: read it aloud.
+  // What a reply offers once it is on the page: read it aloud, copy its own words.
   const canSpeak = entry.role === "assistant" && !failed && Boolean(entry.text);
+  const canCopy = canSpeak;
   // A turn that left no work to show says how long it took on its reply (spec §14.5); under a
   // second is noise.
   const duration =
@@ -488,6 +501,7 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
       {canSpeak || duration || meta ? (
         <>
           <div className="bubble__footer">
+            {canCopy ? <CopyButton text={entry.text} /> : null}
             {canSpeak ? <SpeakButton text={entry.text} /> : null}
             {duration ? (
               <span className="bubble__time" data-testid="bubble-time">

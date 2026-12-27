@@ -58,6 +58,15 @@ export type GatewayConnectionDeps = {
 /** Fired on the bus when the client saw a gap in the global `seq`; holders of lists re-fetch. */
 export const CONNECTION_GAP_EVENT = "connection:gap";
 
+/**
+ * Fired on the bus when the socket is gone. What streams over it — a reply's `chat` frames — is
+ * shown from its frames and ended by its last one; with the socket gone no last one comes, so the
+ * loss is said here and whatever was streaming on screen is ended by it (found 2026-12-27: after
+ * the screen locked, the half-written reply stayed on for good). A frame of the same run after
+ * the reconnect opens it again.
+ */
+export const CONNECTION_LOST_EVENT = "connection:lost";
+
 // 1012 = Service Restart: the gateway went down on purpose, which is not an error.
 const SERVICE_RESTART_CLOSE_CODE = 1012;
 
@@ -241,6 +250,7 @@ export class GatewayConnection {
     const detailCode = resolveGatewayErrorDetailCode(info.error);
     const errorCode = detailCode ?? info.error?.code ?? null;
     const error = describeClose(info);
+    this.deps.emit({ type: "event", event: CONNECTION_LOST_EVENT, payload: { error, errorCode } });
 
     if (isNonRecoverableAuthError(info.error)) {
       // Only the user can fix this (pair the device, change the token): stop trying.

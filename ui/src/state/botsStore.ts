@@ -171,9 +171,17 @@ function applyChatEvent(state: BotsState, payload: ChatEventPayload): BotsState 
   if (payload.state === "error" && payload.runId) {
     // A row's timestamp is where its call began; the call's own time says where it ended.
     const endedAt = endedAtOf(message);
+    // A failure that names a run the page never saw start still has to be on the page. A slash
+    // command runs no agent turn — no lifecycle comes for it — and when it fails the gateway
+    // sends the reason in `errorMessage` with no message at all: only a run the page knew was
+    // marked failed, and the command said nothing after the user's own words (found 2026-12-27).
+    // The reason is not promised: a frame without it fails the run and names nothing.
+    const reason = payload.errorMessage?.trim();
+    const errorText = errorTextOfMessage(message) ?? (reason ? reason.slice(0, 300) : undefined);
+    const known = ensureRun(state.runs, payload.runId, sessionKey);
     return {
       ...state,
-      runs: finishRun(state.runs, payload.runId, endedAt, "failed", errorTextOfMessage(message)),
+      runs: finishRun(known, payload.runId, endedAt, "failed", errorText),
     };
   }
   if (payload.state === "aborted" && payload.runId) {
@@ -219,6 +227,33 @@ export function applySessionSettled(
     children: [],
   };
   return { ...state, runs: { ...state.runs, [runId]: run } };
+}
+
+/**
+ * The runs of a session that are over are forgotten. `/new` starts a new topic (2026-12-27): the
+ * rows go and a divider stands at the top, but a run kept here put its block — and the reply its
+ * final stood in for — back under the divider, and again above the first reply of the new topic.
+ * A run still going is kept: it is the session's, and its own end settles it.
+ */
+export function forgetRunsBefore(state: BotsState, sessionKey: string): BotsState {
+  let changed = false;
+  const runs: Record<string, RunView> = {};
+  for (const [runId, run] of Object.entries(state.runs)) {
+    if (run.sessionKey === sessionKey && run.state !== "running") {
+      changed = true;
+      continue;
+    }
+    runs[runId] = run;
+  }
+  if (!changed) {
+    return state;
+  }
+  const order = (state.runIdsBySession[sessionKey] ?? []).filter((runId) => runs[runId]);
+  return {
+    ...state,
+    runs,
+    runIdsBySession: { ...state.runIdsBySession, [sessionKey]: order },
+  };
 }
 
 /** What the gateway's `emitSessionsChanged` puts around the row (the `sessions.changed` of the
@@ -406,6 +441,8 @@ export type BotsActions = {
   ingest: (frame: GatewayFrame) => void;
   /** The page saw this session's run end; its row may still say `running` (applySessionSettled). */
   settleSession: (sessionKey: string, endedAt: number) => void;
+  /** A new topic started in this session: its runs that are over are forgotten. */
+  forgetRuns: (sessionKey: string) => void;
   reset: () => void;
 };
 
@@ -419,6 +456,7 @@ export function createBotsStore(): UseBoundStore<StoreApi<BotsStore>> {
     ingest: (frame) => set((state) => applyBotsFrame(state, frame)),
     settleSession: (sessionKey, endedAt) =>
       set((state) => applySessionSettled(state, sessionKey, endedAt)),
+    forgetRuns: (sessionKey) => set((state) => forgetRunsBefore(state, sessionKey)),
     reset: () => set({ ...EMPTY_BOTS_STATE }),
   }));
 }

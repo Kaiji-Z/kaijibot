@@ -10,6 +10,7 @@ import { gatewayEventBus } from "../../../gateway/event-bus.ts";
 import type { AgentEventPayload } from "../../../gateway/frames.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { useStoresOptional } from "../../../state/stores-context.tsx";
+import { CopyButton } from "../timeline/CopyButton.tsx";
 import { SpeakButton } from "../timeline/SpeakButton.tsx";
 import { thinkingWindow } from "./thinking-window.ts";
 import { WorkParts } from "./WorkParts.tsx";
@@ -319,11 +320,13 @@ export function RunActivity({
 
       {entry.final ? (
         <div className="activity-block__final">
-          {/* The reply reads as any other reply on the page (MarkdownView typesets it). */}
+          {/* The reply reads as any other reply on the page (MarkdownView typesets it), and
+              offers what any reply offers. */}
           <div className="bubble bubble--assistant" data-testid="activity-final">
             <MarkdownView text={entry.final} />
           </div>
           <div className="bubble__footer">
+            <CopyButton text={entry.final} testId="activity-copy" />
             <SpeakButton text={entry.final} />
           </div>
         </div>

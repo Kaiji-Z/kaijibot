@@ -39,6 +39,9 @@ export type ChatEventPayload = {
     durationMs?: number;
     usage?: Record<string, unknown>;
   };
+  /** Why a `state:"error"` frame failed, when the failure wrote no message of its own (a slash
+   *  command runs no agent turn: the gateway sends the reason here and nothing else). */
+  errorMessage?: string;
 };
 
 /** Two shapes share this event. The chat pipeline sends the row nested under `session` (with
