@@ -1,0 +1,90 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-chat.agent-events.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/server-chat.agent-events.test.ts (46 tests | 1 failed) 19ms
+     ✓ emits chat delta for assistant text-only events 2ms
+     ✓ strips inline directives from assistant chat events 0ms
+     ✓ does not emit chat delta for suppressed control text  NO_REPLY   0ms
+     ✓ does not emit chat delta for suppressed control text  ANNOUNCE_SKIP  0ms
+     ✓ does not emit chat delta for suppressed control text  REPLY_SKIP  0ms
+     ✓ does not include NO_REPLY text in chat final message 0ms
+     ✓ does not include ANNOUNCE_SKIP text in chat final message 0ms
+     ✓ does not include REPLY_SKIP text in chat final message 0ms
+     ✓ suppresses NO_REPLY lead fragments and does not leak NO in final chat message 0ms
+     ✓ suppresses ANNOUNCE_SKIP lead fragments and does not leak the streamed prefix in the final chat message 0ms
+     ✓ suppresses REPLY_SKIP lead fragments and does not leak the streamed prefix in the final chat message 0ms
+     ✓ keeps final short replies like 'No' even when lead-fragment deltas are suppressed 0ms
+     ✓ strips a glued leading NO_REPLY token from cumulative chat snapshots 0ms
+     ✓ flushes buffered text as delta before final when throttle suppresses the latest chunk 0ms
+     ✓ preserves pre-tool assistant text when later segments stream as non-prefix snapshots 0ms
+     × keeps every character of a later segment that streams token by token 5ms (retry x1)
+     ✓ flushes merged segmented text before final when latest segment is throttled 0ms
+     ✓ does not flush an extra delta when the latest text already broadcast 0ms
+     ✓ cleans up agent run sequence tracking when lifecycle completes 0ms
+     ✓ drops stale events that arrive after lifecycle completion 0ms
+     ✓ flushes buffered chat delta before tool start events 1ms
+     ✓ routes tool events only to registered recipients when verbose is enabled 0ms
+     ✓ broadcasts tool events to WS recipients even when verbose is off, but skips node send 0ms
+     ✓ mirrors tool events to session subscribers so late-joining operator UIs can render them 1ms
+     ✓ hydrates run-scoped tool events with session ownership metadata 0ms
+     ✓ hydrates node session tool events with session ownership metadata 0ms
+     ✓ broadcasts terminal session status to session subscribers on lifecycle end 0ms
+     ✓ keeps live session setting metadata at the top level for lifecycle updates 0ms
+     ✓ strips tool output when verbose is on 0ms
+     ✓ keeps tool output when verbose is full 0ms
+     ✓ broadcasts fallback events to agent subscribers and node session 0ms
+     ✓ remaps chat-linked lifecycle runId to client runId 0ms
+     ✓ keeps chat-linked run remapping alive across per-attempt lifecycle errors 1ms
+     ✓ defers terminal lifecycle-error cleanup for non-chat-send runs until the retry grace expires 2ms
+     ✓ suppresses delayed lifecycle chat errors for active chat.send runs while still cleaning up 0ms
+     ✓ suppresses chat and node session events for non-control-UI-visible runs 0ms
+     ✓ uses agent event sessionKey when run-context lookup cannot resolve 0ms
+     ✓ remaps chat-linked tool runId for non-full verbose payloads 0ms
+     ✓ suppresses heartbeat ack-like chat output when showOk is false 0ms
+     ✓ keeps heartbeat alert text in final chat output when remainder exceeds ackMaxChars 0ms
+     ✓ broadcasts final chat event for wake heartbeat with real content 0ms
+     ✓ suppresses wake heartbeat final when reply is pure ack token 0ms
+       ✓ settles the moment the run is aborted, without waiting for the engine 0ms
+       ✓ is left alone by the engine's late end for that run, which sends no chat final either 0ms
+       ✓ lets a run that only starts after the abort settle its own row 0ms
+       ✓ leaves a newer run's row alone when the old run's end arrives late 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > keeps every character of a later segment that streams token by token
+ FAIL  |gateway| src/gateway/server-chat.agent-events.test.ts > agent event handler > keeps every character of a later segment that streams token by token
+AssertionError: expected '我先查一下。查到了。*周六*适合出门。\n`ts\nconst a = 1…' to be '我先查一下。查到了。**周六**适合出门。\n\n```ts\nconst…' // Object.is equality
+
+- Expected
++ Received
+
+- 我先查一下。查到了。**周六**适合出门。
++ 我先查一下。查到了。*周六*适合出门。
+-
+- ```ts
++ `ts
+  const a = 1;
+- ```
++ `
+
+ ❯ src/gateway/server-chat.agent-events.test.ts:529:54
+    527|     };
+    528|     expect(finalPayload.state).toBe("final");
+    529|     expect(finalPayload.message?.content?.[0]?.text).toBe(`我先查一下。${rep…
+       |                                                      ^
+    530|     nowSpy.mockRestore();
+    531|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 45 passed (46)
+   Start at  19:40:44
+   Duration  712ms (transform 306ms, setup 9ms, import 630ms, tests 19ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

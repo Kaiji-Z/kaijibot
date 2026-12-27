@@ -1,0 +1,30 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/session-message-run.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/session-message-run.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/session-message-run.test.ts [ src/gateway/session-message-run.test.ts ]
+Error: Cannot find module './session-message-run.js' imported from /Users/kaiji/dev/kaijibot/src/gateway/session-message-run.test.ts
+ ❯ src/gateway/session-message-run.test.ts:2:1
+      1| import { describe, expect, it } from "vitest";
+      2| import { resolveSessionMessageRunId } from "./session-message-run.js";
+       | ^
+      3|
+      4| // The `session.message` mirror names the run that wrote the row (2026…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:04:21
+   Duration  59ms (transform 11ms, setup 6ms, import 0ms, tests 0ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

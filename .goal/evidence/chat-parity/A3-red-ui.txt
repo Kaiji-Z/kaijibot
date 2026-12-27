@@ -1,0 +1,134 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/state/botsStore.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/state/chatStore.test.ts (14 tests | 1 failed) 9ms
+     ✓ deltas only mark the streaming run (§5.11: text buffers in the Timeline, not here); final clears and stores 1ms
+     ✓ the next run's final is kept beside the first one's — neither overwrites the other 0ms
+     ✓ frames of other sessions change nothing 0ms
+     ✓ a `session.message` mirror lands by messageId; a repeated mirror replaces, not duplicates 0ms
+     ✓ a mirror keeps the id of the run that wrote it; one without an id gets none 0ms
+     × a stopped run keeps the words it had written: the aborted frame's text is its reply until its row lands 3ms
+     ✓ the history rows are replaced as a whole by the pull 0ms
+     ✓ history rows and the live stream build the entries; the streamed bubble is not yet a row 1ms
+     ✓ a tool result row is kept: the block is read off the rows 1ms
+     ✓ a message just sent is on the list at once; the gateway's echo and its run take over 1ms
+     ✓ the echo of a turn that has queued events in front of it is still the echo 0ms
+     ✓ sending the same words again a minute later is a new message, on the list at once 0ms
+     ✓ a send that failed leaves nothing on the list; another send's answer does not settle it 0ms
+     ✓ pulling the history again drops a send still in flight 0ms
+ ❯ |ui| ui/src/state/botsStore.test.ts (23 tests | 2 failed) 8ms
+     ✓ the run goes from running to done 1ms
+     ✓ the session row carries the snapshot the gateway sent last 0ms
+     ✓ the final message is recorded for the session 0ms
+     ✓ the run is done and has one step per item of the tool call 0ms
+     ✓ the tool step ends done with the name and the title the item carried 0ms
+     ✓ the command step ends done too 0ms
+     ✓ the injected failure leaves one failed run, although no lifecycle ever arrived 0ms
+     ✓ agent keys carry their bot, other keys do not 0ms
+     ✓ isInjectedFailure follows spec erratum R2 (provider kaijibot + the warning prefix) 0ms
+     ✓ a replay with dropped frames, then the same snapshot, lands in the same row and run state 0ms
+     ✓ a finished run survives the re-pull 0ms
+     ✓ records the bots and the default id 0ms
+     ✓ the aborted row ends the run where its call ended, not where it began 0ms
+     ✓ a session the page saw end gets that ending back as a run — once, however often it is told 0ms
+     × a stop the page watched is one ending: the run it saw end stands, with no settled one beside it 3ms
+     × a settled ending steps aside when the page's own run of that turn ends after it 0ms
+     ✓ a created session lands as a row 0ms
+     ✓ a patch reaches the row: the thinking level, the model, the label 0ms
+     ✓ a field the patch cleared is gone from the row, and so is a run's timing after a reset 0ms
+     ✓ a deleted session leaves the rows; a frame with no row behind it adds none 0ms
+     ✓ the chat pipeline's nested shape still lands, envelope and all 0ms
+     ✓ names the reason the gateway sends with no message of its own 0ms
+     ✓ fails the run all the same when neither a message nor a reason comes 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/state/botsStore.test.ts > a stopped run and the row it left behind > a stop the page watched is one ending: the run it saw end stands, with no settled one beside it
+AssertionError: expected { bots: [], defaultBotId: null, …(7) } to be { bots: [], defaultBotId: null, …(7) } // Object.is equality
+
+- Expected
++ Received
+
+@@ -22,9 +22,19 @@
+        "sessionKey": "agent:main:main",
+        "startedAt": 1000,
+        "state": "aborted",
+        "steps": [],
+      },
++     "settled:agent:main:main": {
++       "botId": "main",
++       "children": [],
++       "endedAt": 7277,
++       "runId": "settled:agent:main:main",
++       "sessionKey": "agent:main:main",
++       "startedAt": 1000,
++       "state": "aborted",
++       "steps": [],
++     },
+    },
+    "sessionsLoaded": true,
+    "toolEdges": [],
+  }
+
+ ❯ ui/src/state/botsStore.test.ts:256:55
+    254|     );
+    255|     expect(state.runs["r-stop"]).toMatchObject({ state: "aborted", end…
+    256|     expect(applySessionSettled(state, SESSION, 7277)).toBe(state);
+       |                                                       ^
+    257|     expect(Object.keys(state.runs)).toEqual(["r-stop"]);
+    258|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |ui| ui/src/state/botsStore.test.ts > a stopped run and the row it left behind > a settled ending steps aside when the page's own run of that turn ends after it
+AssertionError: expected [ 'settled:agent:main:main' ] to deeply equal [ 'r-stop' ]
+
+- Expected
++ Received
+
+  [
+-   "r-stop",
++   "settled:agent:main:main",
+  ]
+
+ ❯ ui/src/state/botsStore.test.ts:272:37
+    270|       chat("aborted", { role: "assistant", content: "", timestamp: 710…
+    271|     );
+    272|     expect(Object.keys(state.runs)).toEqual(["r-stop"]);
+       |                                     ^
+    273|     expect(state.runs["r-stop"]).toMatchObject({ state: "aborted", end…
+    274|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |ui| ui/src/state/chatStore.test.ts > applySessionMessage > a stopped run keeps the words it had written: the aborted frame's text is its reply until its row lands
+AssertionError: expected undefined to be '说了一半' // Object.is equality
+
+- Expected:
+"说了一半"
+
++ Received:
+undefined
+
+ ❯ ui/src/state/chatStore.test.ts:121:35
+    119|     state = applyChatFrame(state, chatFrame("aborted", "说了一半"));
+    120|     expect(state.streaming).toEqual({ runId: null, text: "" });
+    121|     expect(state.finals.r1?.text).toBe("说了一半");
+       |                                   ^
+    122|     // The row the gateway persisted for the partial takes over; the r…
+    123|     state = applySessionMessage(state, {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 34 passed (37)
+   Start at  20:19:18
+   Duration  331ms (transform 75ms, setup 12ms, import 100ms, tests 17ms, environment 451ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

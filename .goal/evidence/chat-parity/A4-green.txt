@@ -1,0 +1,36 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/shared/per-turn-context.test.ts src/gateway/chat-sanitize.test.ts ui/src/domain/timeline.test.ts ui/src/domain/work-block.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/chat-sanitize.test.ts (15 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  20:41:02
+   Duration  77ms (transform 8ms, setup 7ms, import 32ms, tests 3ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |shared-core| src/shared/per-turn-context.test.ts (17 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  20:41:02
+   Duration  722ms (transform 261ms, setup 6ms, import 677ms, tests 3ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/state/chatStore.test.ts (15 tests) 6ms
+ ✓ |ui| ui/src/domain/timeline.test.ts (39 tests) 8ms
+ ✓ |ui| ui/src/domain/work-block.test.ts (57 tests) 12ms
+
+ Test Files  3 passed (3)
+      Tests  111 passed (111)
+   Start at  20:41:03
+   Duration  319ms (transform 56ms, setup 16ms, import 86ms, tests 25ms, environment 700ms)
+

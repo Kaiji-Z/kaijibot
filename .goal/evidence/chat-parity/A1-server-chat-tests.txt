@@ -1,0 +1,20 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-chat.agent-events.test.ts src/gateway/server.chat.gateway-server-chat.test.ts src/gateway/server.chat.gateway-server-chat-b.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/server-chat.agent-events.test.ts (46 tests) 15ms
+ ✓ |gateway| src/gateway/server.chat.gateway-server-chat-b.test.ts (12 tests) 2352ms
+     ✓ chat.history backfills claude-cli sessions from Claude project files  729ms
+ ✓ |gateway| src/gateway/server.chat.gateway-server-chat.test.ts (19 tests) 3193ms
+     ✓ handles chat send and history flows  690ms
+     ✓ agent.wait ignores stale agent snapshots while same-runId chat.send is active  632ms
+
+ Test Files  3 passed (3)
+      Tests  77 passed (77)
+   Start at  19:50:52
+   Duration  3.84s (transform 1.49s, setup 20ms, import 1.53s, tests 5.56s, environment 0ms)
+
+exit=0

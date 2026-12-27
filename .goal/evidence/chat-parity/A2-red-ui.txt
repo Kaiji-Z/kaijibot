@@ -1,0 +1,136 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/timeline.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/state/chatStore.test.ts (13 tests | 1 failed) 10ms
+     ✓ deltas only mark the streaming run (§5.11: text buffers in the Timeline, not here); final clears and stores 1ms
+     ✓ the next run's final is kept beside the first one's — neither overwrites the other 0ms
+     ✓ frames of other sessions change nothing 0ms
+     ✓ a `session.message` mirror lands by messageId; a repeated mirror replaces, not duplicates 0ms
+     × a mirror keeps the id of the run that wrote it; one without an id gets none 3ms
+     ✓ the history rows are replaced as a whole by the pull 0ms
+     ✓ history rows and the live stream build the entries; the streamed bubble is not yet a row 1ms
+     ✓ a tool result row is kept: the block is read off the rows 1ms
+     ✓ a message just sent is on the list at once; the gateway's echo and its run take over 1ms
+     ✓ the echo of a turn that has queued events in front of it is still the echo 0ms
+     ✓ sending the same words again a minute later is a new message, on the list at once 1ms
+     ✓ a send that failed leaves nothing on the list; another send's answer does not settle it 0ms
+     ✓ pulling the history again drops a send still in flight 0ms
+ ❯ |ui| ui/src/domain/timeline.test.ts (35 tests | 2 failed) 12ms
+     ✓ merges by messageId and replaces in place; rows without an id merge by role+time 1ms
+     ✓ orders rows and runs in time order; each run's block precedes its assistant row 1ms
+     ✓ a final shows on its own block until the persisted mirror lands — then exactly once 1ms
+     ✓ a live mirror that opens with a reply tag is the reply — shown once, without the tag 0ms
+     × a final and the row that names its run pair by that id, whatever their words 4ms
+     ✓ a row that names another run is never this run's mirror, words or no 0ms
+     × what the run said before a tool call stays its own message once the reply's row lands 0ms
+     ✓ one run's final never lands on another run's block 0ms
+     ✓ the reply a run wrote before a tool call stays its own message beside the final 0ms
+     ✓ turns the gateway wrote for the model, and tools' results, never render; the user's own words stay 0ms
+     ✓ the follow-up after an async command and a handoff's origin note are records, not conversation 0ms
+     ✓ a stored heartbeat turn hides wherever it arrives; the bot's evaluation reply stays 0ms
+     ✓ the rows the engine really wrote render nothing, and the replies after them stay 0ms
+     ✓ a stored turn in its real order — events, envelope, per-turn context, stamp, words — reads as the words 0ms
+     ✓ a turn without an event block is a person's message whatever it says 0ms
+     ✓ the empty user row the gateway blanks for history renders nothing 0ms
+     ✓ the re-persisted user mirror is dropped with the run's block and reply in between 0ms
+     ✓ the stored turn of a user message reads as the words once, per-turn context or not 0ms
+     ✓ a reply that opens with one of the context's headings keeps it 0ms
+     ✓ a run without rows still lands as a block; the injected failure marks the row 0ms
+     ✓ joins text blocks and passes strings through 0ms
+     ✓ drops empty assistant placeholders and older streaming snapshots (live capture 2026-12-20) 0ms
+     ✓ identical failure notices from separate runs collapse to the newest 0ms
+     ✓ buildTimeline uses the collapsed rows 0ms
+     ✓ a user's turn is its words: the envelope, the per-turn context and the stamp are off 0ms
+     ✓ the envelope alone still comes off as before 0ms
+     ✓ clean words pass through as written 0ms
+     ✓ a reply keeps a heading of the context it quotes, on the list and in a preview 0ms
+     ✓ a preview reads a wrapped user's turn by its words 0ms
+     ✓ a reply's directive tags come off; the stored turn keeps the one the model opened with 0ms
+     ✓ while a run streams, its persisted snapshots step aside for the live bubble 0ms
+     ✓ a message from before the stream, another run, or the user's next turn is never hidden 0ms
+     ✓ a save that lands ahead of the throttled stream: the longest text wins and one copy shows 0ms
+     ✓ the reply's row is the final with the words said before it off its head 0ms
+     ✓ the words the block already shows come off the head of the stream, in order 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > buildTimeline > a final and the row that names its run pair by that id, whatever their words
+AssertionError: expected [ 'message', 'activity', 'message' ] to deeply equal [ 'message', 'activity', …(2) ]
+
+- Expected
++ Received
+
+  [
+    "message",
+    "activity",
+    "message",
+-   "message",
+  ]
+
+ ❯ ui/src/domain/timeline.test.ts:236:28
+    234|     // The run's rows land: the reply's row stands for the final, the …
+    235|     const entries = buildTimeline({ rows, runs, finals });
+    236|     expect(kinds(entries)).toEqual(["message", "activity", "message", …
+       |                            ^
+    237|     expect(blockAt(entries, 1).final).toBeNull();
+    238|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > buildTimeline > what the run said before a tool call stays its own message once the reply's row lands
+AssertionError: expected [ 'message', 'activity', 'message' ] to deeply equal [ 'message', 'activity', …(2) ]
+
+- Expected
++ Received
+
+  [
+    "message",
+    "activity",
+    "message",
+-   "message",
+  ]
+
+ ❯ ui/src/domain/timeline.test.ts:280:27
+    278|       finals,
+    279|     });
+    280|     expect(kinds(landed)).toEqual(["message", "activity", "message", "…
+       |                           ^
+    281|     expect(
+    282|       landed.filter((e) => e.kind === "message").map((e) => (e.kind ==…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |ui| ui/src/state/chatStore.test.ts > applySessionMessage > a mirror keeps the id of the run that wrote it; one without an id gets none
+AssertionError: expected [ undefined, undefined ] to deeply equal [ 'r1', undefined ]
+
+- Expected
++ Received
+
+  [
+-   "r1",
++   undefined,
+    undefined,
+  ]
+
+ ❯ ui/src/state/chatStore.test.ts:108:44
+    106|     state = applySessionMessage(state, mirror("r1").payload as never);
+    107|     state = applySessionMessage(state, mirror().payload as never);
+    108|     expect(state.rows.map((r) => r.runId)).toEqual(["r1", undefined]);
+       |                                            ^
+    109|   });
+    110|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 45 passed (48)
+   Start at  20:02:07
+   Duration  316ms (transform 39ms, setup 13ms, import 67ms, tests 21ms, environment 448ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

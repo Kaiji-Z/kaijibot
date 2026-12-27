@@ -1,0 +1,50 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/session-message-events.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/session-message-events.test.ts (9 tests | 1 failed) 1736ms
+     ✓ includes spawned session ownership metadata on lifecycle sessions.changed events 72ms
+     ✓ only sends transcript events to subscribed operator clients 140ms
+     ✓ broadcasts appended transcript messages with the session key 20ms
+     ✓ includes live usage metadata on session.message and sessions.changed transcript events 20ms
+     × names the run that wrote a transcript row on session.message 52ms (retry x1)
+     ✓ includes spawnedBy metadata on session.message and sessions.changed transcript events 28ms
+     ✓ includes route thread metadata on session.message and sessions.changed transcript events 21ms
+     ✓ sessions.messages.subscribe only delivers transcript events for the requested session 52ms
+     ✓ routes transcript-only updates to the freshest session owner when different sessionIds share a transcript path 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/session-message-events.test.ts > session.message websocket events > names the run that wrote a transcript row on session.message
+ FAIL  |gateway| src/gateway/session-message-events.test.ts > session.message websocket events > names the run that wrote a transcript row on session.message
+AssertionError: expected undefined to be 'run-mirror' // Object.is equality
+
+- Expected:
+"run-mirror"
+
++ Received:
+undefined
+
+ ❯ src/gateway/session-message-events.test.ts:388:31
+    386|           content: [{ type: "text", text: "查到了" }],
+    387|         });
+    388|         expect(written.runId).toBe("run-mirror");
+       |                               ^
+    389|       } finally {
+    390|         clearActiveEmbeddedRun("sess-main", handle, "agent:main:main");
+ ❯ withOperatorSessionSubscriber src/gateway/session-message-events.test.ts:65:12
+ ❯ src/gateway/session-message-events.test.ts:370:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  20:02:12
+   Duration  2.46s (transform 891ms, setup 7ms, import 675ms, tests 1.74s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

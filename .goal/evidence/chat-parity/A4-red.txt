@@ -1,0 +1,101 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/shared/per-turn-context.test.ts src/gateway/chat-sanitize.test.ts ui/src/domain/timeline.test.ts ui/src/domain/work-block.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/chat-sanitize.test.ts (15 tests | 3 failed) 6ms
+     ✓ removes message_id hint lines from user messages 1ms
+     ✓ removes message_id hint lines from text content arrays 0ms
+     ✓ does not strip inline message_id text that is part of a line 0ms
+     ✓ does not strip assistant messages 0ms
+     ✓ defensively strips inbound metadata blocks from non-user messages 0ms
+     ✓ removes inbound un-bracketed conversation info blocks from user messages 0ms
+     ✓ removes all inbound metadata blocks before user text 0ms
+     ✓ strips metadata-like blocks even when not a prefix 0ms
+     ✓ strips trailing untrusted context metadata suffix blocks 0ms
+     ✓ takes the per-turn cognitive context off a user turn 0ms
+     ✓ leaves the headings of an assistant reply alone 0ms
+     × the turn comes back as the user's words, the note, the envelope and the stamp off 2ms (retry x1)
+     × with the per-turn context riding under the note, the same words 0ms (retry x1)
+     × a `text` field is read the same way 0ms (retry x1)
+     ✓ is the gateway's own line on a user's turn: a reply that opens with it keeps its words 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > the turn comes back as the user's words, the note, the envelope and the stamp off
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > the turn comes back as the user's words, the note, the envelope and the stamp off
+AssertionError: expected 'Note: The previous agent run was abor…' to be 'SCENE_FAST 新话题之后完整跑完的一轮' // Object.is equality
+
+- Expected
++ Received
+
+- SCENE_FAST 新话题之后完整跑完的一轮
++ Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
++
++
++ [Sun 2026-12-27 20:25 GMT+8] SCENE_FAST 新话题之后完整跑完的一轮
+
+ ❯ src/gateway/chat-sanitize.test.ts:141:28
+    139|       senderLabel?: string;
+    140|     };
+    141|     expect(result.content).toBe(WORDS);
+       |                            ^
+    142|     expect(result.senderLabel).toBe("KaijiBot Control UI (operator)");
+    143|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > with the per-turn context riding under the note, the same words
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > with the per-turn context riding under the note, the same words
+AssertionError: expected 'Note: The previous agent run was abor…' to be 'SCENE_FAST 新话题之后完整跑完的一轮' // Object.is equality
+
+- Expected
++ Received
+
+- SCENE_FAST 新话题之后完整跑完的一轮
++ Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
++
++ [Sun 2026-12-27 20:25 GMT+8] SCENE_FAST 新话题之后完整跑完的一轮
+
+ ❯ src/gateway/chat-sanitize.test.ts:153:28
+    151|       content?: string;
+    152|     };
+    153|     expect(asText.content).toBe(WORDS);
+       |                            ^
+    154|     // The transcript keeps a user row's words as one text block.
+    155|     const asBlock = stripEnvelopeFromMessage({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > a `text` field is read the same way
+ FAIL  |gateway| src/gateway/chat-sanitize.test.ts > the abort note on the user's next turn > a `text` field is read the same way
+AssertionError: expected 'Note: The previous agent run was abor…' to be 'SCENE_FAST 新话题之后完整跑完的一轮' // Object.is equality
+
+- Expected
++ Received
+
+- SCENE_FAST 新话题之后完整跑完的一轮
++ Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
++
++
++ [Sun 2026-12-27 20:25 GMT+8] SCENE_FAST 新话题之后完整跑完的一轮
+
+ ❯ src/gateway/chat-sanitize.test.ts:166:25
+    164|       text?: string;
+    165|     };
+    166|     expect(result.text).toBe(WORDS);
+       |                         ^
+    167|   });
+    168|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 12 passed (15)
+   Start at  20:36:15
+   Duration  95ms (transform 17ms, setup 7ms, import 41ms, tests 6ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

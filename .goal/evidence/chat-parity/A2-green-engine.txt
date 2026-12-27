@@ -1,0 +1,15 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents/pi-embedded-runner/runs.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |agents| src/agents/pi-embedded-runner/runs.test.ts (9 tests) 21ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  20:04:49
+   Duration  340ms (transform 121ms, setup 8ms, import 274ms, tests 21ms, environment 0ms)
+
+exit=0

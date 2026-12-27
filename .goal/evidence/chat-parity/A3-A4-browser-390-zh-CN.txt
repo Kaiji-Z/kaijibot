@@ -1,0 +1,28 @@
+A3 / A4 浏览器核对 · 2026-12-27 · 一次性实验网关（当前源码，含 chat.ts 与 attempt.ts 修复）+ 脚本模型 · 390 px · zh-CN
+页面：http://127.0.0.1:5174/bot?id=main （应用内浏览器）
+
+一、新会话第一轮中途停止 → 补发下一条 → 刷新（修复后，干净状态）
+  发送 SCENE_LONG 甲：要被停止的一轮 → 流式约 1.1 秒后按「停止」并确认
+  停止后实时：user 气泡 ["SCENE_LONG 甲：要被停止的一轮"]，assistant 气泡 1 个（半截 68 字），状态 空闲
+  落库文件（agents/main/sessions/a2226d66-….jsonl）：session, model_change, thinking_level_change, custom,
+    message user（甲，带信封；UI 剥离后只显示原话）, custom,
+    message assistant stopReason=aborted（半截，lab-model）, message assistant stopReason=stop（半截，gateway-injected + kaijibotAbort）
+  → 引擎先写 [user, aborted] 并首次刷盘，网关随后追加自己的行（修复前：网关先建文件，引擎刷盘 EEXIST，user 行丢失）
+  补发 SCENE_FAST 乙：新话题之后完整跑完的一轮 → 完成后实时：user 气泡 甲、乙 各一次（只有原话，无 Note:、无信封），
+    assistant 气泡：半截（73 字，含「1 秒」脚注）+ 好的，这是简短回答。
+  刷新后：user 气泡 甲、乙 各一次，同一段文字；assistant 气泡同上两个；无 Note:、无 Sender 元数据；无重复。
+  截图：A3-new-session-after-reload-390-zh-CN.png
+
+二、已有会话里再停止一轮 → 补发下一条 → 刷新
+  发送 SCENE_LONG 丙 → 中途停止 → 实时：丙 气泡一次，半截回复一个块（73 字）；截图 A3-stopped-before-reload-390-zh-CN.png
+  发送 SCENE_FAST 丁 → 完成后实时：user 气泡 4 条（甲乙丙丁），每条一次，只有用户原话；
+    assistant 气泡 4 个（丙的半截 + 丁的回复）；无 Note:/Sender；overflowX=0
+  截图 A4-after-stop-next-390-zh-CN.png
+  刷新后：user 气泡 4 条同上，assistant 气泡 4 个同上，无 Note:/Sender，overflowX=0；截图 A3-A4-after-reload-390-zh-CN.png
+  → 「刷新前后一致」：user 列表与气泡列表逐项相同。
+
+三、补一句（steer）→ 刷新
+  发送 SCENE_LONG 戊 → 运行中在输入框写 SCENE_FAST 己：补的一句，发送键显示「补一句」→ 点击
+  完成时实时：user 气泡 6 条（甲乙丙丁戊己），每条一次，只有原话；assistant：戊的半截（56 字）+ 己的简短回答；无 Note:；overflowX=0
+  截图 A4-after-steer-390-zh-CN.png
+  刷新后：user 与 assistant 列表与实时逐项相同；无 Note:/Sender；截图 A4-after-steer-reload-390-zh-CN.png

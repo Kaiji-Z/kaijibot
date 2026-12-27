@@ -1,0 +1,89 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/timeline.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/domain/timeline.test.ts (39 tests | 1 failed) 10ms
+     ✓ merges by messageId and replaces in place; rows without an id merge by role+time 1ms
+     ✓ orders rows and runs in time order; each run's block precedes its assistant row 1ms
+     ✓ a final shows on its own block until the persisted mirror lands — then exactly once 0ms
+     ✓ a live mirror that opens with a reply tag is the reply — shown once, without the tag 0ms
+     ✓ a final and the row that names its run pair by that id, whatever their words 0ms
+     ✓ a row that names another run is never this run's mirror, words or no 0ms
+     ✓ what the run said before a tool call stays its own message once the reply's row lands 0ms
+     ✓ one run's final never lands on another run's block 0ms
+     ✓ the reply a run wrote before a tool call stays its own message beside the final 0ms
+     ✓ turns the gateway wrote for the model, and tools' results, never render; the user's own words stay 0ms
+     ✓ the follow-up after an async command and a handoff's origin note are records, not conversation 0ms
+     ✓ a stored heartbeat turn hides wherever it arrives; the bot's evaluation reply stays 0ms
+     ✓ the rows the engine really wrote render nothing, and the replies after them stay 0ms
+     ✓ a stored turn in its real order — events, envelope, per-turn context, stamp, words — reads as the words 0ms
+     ✓ a turn without an event block is a person's message whatever it says 0ms
+     ✓ the empty user row the gateway blanks for history renders nothing 0ms
+     ✓ the re-persisted user mirror is dropped with the run's block and reply in between 0ms
+     ✓ the turn after a stop is the user's words once, live as after a reload 0ms
+     ✓ two turns with the same words stay two after a reload, both rows in the envelope 0ms
+     × a reply stays on screen when the next turn's reply opens with the same words 4ms
+     ✓ the stored turn of a user message reads as the words once, per-turn context or not 0ms
+     ✓ a reply that opens with one of the context's headings keeps it 0ms
+     ✓ a run without rows still lands as a block; the injected failure marks the row 0ms
+     ✓ joins text blocks and passes strings through 0ms
+     ✓ drops empty assistant placeholders and older streaming snapshots (live capture 2026-12-20) 0ms
+     ✓ identical failure notices from separate runs collapse to the newest 0ms
+     ✓ buildTimeline uses the collapsed rows 0ms
+     ✓ a user's turn is its words: the envelope, the per-turn context and the stamp are off 0ms
+     ✓ the envelope alone still comes off as before 0ms
+     ✓ the abort note in front of a stored turn comes off with the envelope 0ms
+     ✓ clean words pass through as written 0ms
+     ✓ a reply keeps a heading of the context it quotes, on the list and in a preview 0ms
+     ✓ a preview reads a wrapped user's turn by its words 0ms
+     ✓ a reply's directive tags come off; the stored turn keeps the one the model opened with 0ms
+     ✓ while a run streams, its persisted snapshots step aside for the live bubble 0ms
+     ✓ a message from before the stream, another run, or the user's next turn is never hidden 0ms
+     ✓ a save that lands ahead of the throttled stream: the longest text wins and one copy shows 0ms
+     ✓ the reply's row is the final with the words said before it off its head 0ms
+     ✓ the words the block already shows come off the head of the stream, in order 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > buildTimeline > a reply stays on screen when the next turn's reply opens with the same words
+AssertionError: expected [ [ 'user', '收到' ], …(2) ] to deeply equal [ [ 'user', '收到' ], …(3) ]
+
+- Expected
++ Received
+
+@@ -2,14 +2,10 @@
+    [
+      "user",
+      "收到",
+    ],
+    [
+-     "assistant",
+-     "好的。",
+-   ],
+-   [
+      "user",
+      "谢谢",
+    ],
+    [
+      "assistant",
+
+ ❯ ui/src/domain/timeline.test.ts:674:27
+    672|       finals: {},
+    673|     });
+    674|     expect(said(entries)).toEqual([
+       |                           ^
+    675|       ["user", "收到"],
+    676|       ["assistant", "好的。"],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 38 passed (39)
+   Start at  20:40:46
+   Duration  290ms (transform 29ms, setup 6ms, import 33ms, tests 10ms, environment 202ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

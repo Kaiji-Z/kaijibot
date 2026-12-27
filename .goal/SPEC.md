@@ -1,145 +1,112 @@
-# 洞察投放人化重构 · 规格(SPEC)
+# 对话页与流式对话对齐主流做法 · 规格（SPEC）
 
-> 本文件是 goal 的自包含规格。goal 执行跨上下文压缩/换会话,以本文件为准。
-> 若本文件与 goal 文本冲突,以 goal 文本的判据为准,本文件的机制细节可按停止条件升级裁决。
+> 本文件是 goal 的自包含规格。goal 执行跨上下文压缩、换会话，以本文件为准。
+> 若本文件与 goal 文本冲突，以 goal 文本的判据为准；机制细节按「停止条件」升级裁决。
+> 状态：已确认（2026-12-27，操作者用本规格启动目标）。
 
-## 1. 背景:为什么会走偏
+## 1. 背景
 
-原始设计(正确):「用户回复了 → 继续洞察不算打扰;用户一直不回复 → 收敛」。
-代码里这套账本(`consecutiveNoResponses`)完整存在,但被四轮互相不知情的
-「防沉默」补丁系统性中和:
+2026-12-27 用脚本化模型 + 一次性开发网关 + 真实浏览器（390 px，简体中文）实测了控制界面的对话页和流式对话，对照主流 agent（ChatGPT、Claude 一类）的公认做法。结论：界面渲染本身不差，问题集中在网关到界面这一段——同一条回复靠「文字比对」在三份数据（流式缓冲、`chat` final 帧、`session.message` 落库镜像）之间对齐，任何一处文字不同就会显示两遍或消失。
 
-| 补丁                                     | 位置                                                         | 效果                      |
-| ---------------------------------------- | ------------------------------------------------------------ | ------------------------- |
-| backoffFactor floor 0.7 + 0.03线性       | src/cognitive/scheduler/gate.ts:272-303                      | 无回复惩罚封顶 ~13%(pAct) |
-| compensatorySignal(24h后最高+0.35)       | gate.ts:283-301                                              | 把惩罚反转成加成          |
-| reEngageSignal 地板 + shouldReEngage×1.3 | gate.ts:258-264, :321; src/cognitive/persona/lifecycle.ts:44 | 沉默越久越保证再发        |
-| dormant lifecycleFactor 0.5(翻倍)        | lifecycle.ts:79                                              | 沉默 14-45 天用户 pNeed×2 |
+判定基准：KaijiBot 是跑在用户自己安卓手机上的个人生活助手，以手机上的体验为准。
 
-净效果:最不该被打扰的人获得最高联系优先级;timer 每 0.5-1.5h tick 构成固定骨架。
-此外:`resetNoResponseStreak`(src/cognitive/feedback/collector.ts:398)零调用(死代码);
-隐式反馈链路(collector.ts:214-219 信号解析)零生产接线,配置项 `implicitFeedback` 标注 Reserved。
+### 1.1 实测基线（改动前的数字，不要重跑，直接引用）
 
-**错误不变量**:「系统永远不能停止主动联系」。
-**正确不变量**:「用户回复后,系统必须在 ≤1 个周期内恢复主动;用户不回复时,
-联系率必须单调收敛到再触达预算」。人类朋友的沉默是条件性的——你一开口他立刻回来;
-防沉默的正确机制是"清零即恢复",不是"永远不停"。
+| 项                           | 基线                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 带工具调用的回合             | `chat` final 397 字，落库行 403 字：`**` 变 `*`，三个反引号变一个；回答显示两遍                                                         |
+| 长回答流量                   | 一份约 2.6 KB 的回答：88 个 `chat` delta 帧共 123 KB，另有 837 个逐 token 的 `agent` assistant 事件                                     |
+| 发送到出字                   | 约 0.29 秒出现运行开始，约 0.55 秒出第一个字（脚本模型自身先等 0.25 秒）                                                                |
+| 渲染                         | 桌面浏览器帧间隔 95 分位 9 ms，无长任务                                                                                                 |
+| 停止                         | 半截回复从界面消失，出现两个一样的「已停止」块；刷新后才恢复                                                                            |
+| 停止或补一句之后的下一条消息 | 多出一个用户气泡，内容以 `Note: The previous agent run was aborted by the user` 开头，带 `Sender (untrusted metadata)` 的 JSON 和时间戳 |
 
-## 2. 目标架构:词典序决策(不是乘积序)
+### 1.2 已经做好、不要弄坏的地方
 
-账本不是 8 因子之一,它是骨架,数学上不可被对冲:
+发送后立刻出乐观气泡；步骤条即时出现；思考过程实时显示并计时；工具调用一行一个带图标和耗时；长回复逐块排版；往上翻停止跟随并出现「回到底部」；补一句 0.5 秒内生效；断线重连 1 秒内界面恢复一致；宽屏三栏布局。
 
-```
-状态:
-  U  — 社交账本:连续未获回复的主动消息数(重用 consecutiveNoResponses)
-  Q  — 最近回复质量 ∈ {engaged, normal, dismissive}(新,隐式反馈)
-  T  — 信任度(现有 trustScore);F — 习得频率(现有 optimalFrequencyHours)
+## 2. 验证环境（浏览器核对怎么搭）
 
-账本转移(完整语义,替换现有三条路径):
-  投放成功            → U ← U + 1
-  用户任意消息        → U ← 0     (立即清零,接线 resetNoResponseStreak)
-  [删除 −1/tick 递减;删除时间惩罚路径,合并为事件开始时惰性转换]
+模型是脚本替身，网关和界面是真实代码。做法记在长期记忆 `control-ui-verify-without-model-key`，要点：
 
-第 1 层 — 硬否决(veto,无概率):
-  U ≥ 3 且 T < 0.7 → 沉默    (低信任用户 U ≥ 2)
-  活跃时段外 / suppressUntil / totalExchanges < 5 → 沉默(现有安全栏,保留)
+- 起一个脚本 HTTP 服务，应答 `/v1/chat/completions`，按 `text/event-stream` 回包；每个流结束前必须先发带 `finish_reason` 的块，再发 `data: [DONE]`，否则引擎报 `Stream ended without finish_reason` 并重试四次。
+- 一次性网关：临时目录下的 `KAIJIBOT_CONFIG_PATH` / `KAIJIBOT_STATE_DIR`，端口 18796，配置里要有 `gateway.mode: "local"`、`gateway.auth.mode: "token"`（固定的大众化实验令牌，经 `#token=` 打开）、`cognitive.enabled: false`、`models.providers.<id>`（`api: "openai-completions"`、一个模型）、`agents.defaults.model.primary` 指向它；环境变量 `SHERPA_ONNX_AUTO_DOWNLOAD=0`。
+- 界面：`ui/` 下 `pnpm dev --host 127.0.0.1 --port 5174`（代理到 18796）。观察事件：页面里注入 module script 引入 `/src/gateway/event-bus.ts`，包一层 `gatewayEventBus.emit`。停掉再起这个 dev server 可以模拟断线，网关上的运行不受影响。
+- 核对尺寸 320 / 390 / 480 px，语言 zh-CN 和 en 各一遍。证据放 `.goal/evidence/chat-parity/`。
+- 收尾：停掉实验进程、删临时目录、关实验页。不碰生产网关，不复制其认证文件。
 
-第 2 层 — 再触达预算(替代 compensatory + reEngage + dormant 翻倍):
-  条件:双方均沉默 > D=10 天 且 U < veto 上限 且 距上次尝试 > R=14 天
-  → 以 p_re ≈ 0.3/周 的概率允许一次轻量问候;被忽略则 U+1 回到否决
-  渐近联系率:沉默用户 ≈ 每 2-4 周 1 次
+## 3. 清单（15 项，三个阶段）
 
-第 3 层 — 软调制(仅在硬约束内):
-  p_send = base × trigger × momentum × intimacy × g(U)
+每项都先写回归测试（或先留复现记录），确认它在改代码前是红的，再改到绿。证据两份放 `.goal/evidence/chat-parity/<编号>-red` 与 `<编号>-green`。完成一项就在这里打勾。
 
-  g(U) = {1.0, 0.45, 0.12}[min(U,2)],U≥3 走否决   ← 羞耻感等比衰减
-  momentum: 用户 0.5h 内活跃→1.3;2h→1.0;1天→0.85;>1天→不走此路径只走预算
-  trigger:  persona_change 0.9 / info_scan 强命中 0.7 / timer 0.3
-  intimacy: f(T, F) 单调递增 — 越亲密基线联系越勤
-```
+### 阶段一：缺陷（4 项）
 
-三个正交单调信号(替换现在纠缠的四因子 timeFactor):
-「没被回 → 不好意思再发」= U(硬);「很久没聊 → 有点想念」= 预算(低频有上限);
-「你刚好在线 → 顺手说」= momentum(单调递增)。
-cadenceGaussian 的非单调+地板结构整体废弃;recoveryFactor 与 minInterval 合并为防双发 guard。
+- [x] **A1 流式合并不丢字符。** 回合里模型先说话再调工具时，`chat` 的 delta 和 final 文本与模型原话逐字一致，包括 `**`（加粗）、三个反引号的代码围栏、`……`、连续两个换行。
+  - 嫌疑点：`src/gateway/server-chat.ts` 的 `appendUniqueSuffix` / `resolveMergedAssistantText`，累计文本不以缓冲开头时走「去掉和结尾相同的片段」这条路。修的时候用测试确认根因，不要只按猜测改。
+  - 测试：`src/gateway/server-chat.agent-events.test.ts` 加用例（两次模型调用，第二次的回答含上述符号）。
+  - 浏览器：脚本模型先说一句再调两次只读工具，回答只出现一次，代码块完整。
+- [x] **A2 同一条回复按标识配对，不再比文字。** `chat` final 帧和它的落库镜像行带同一个标识（新增字段，协议增量；旧客户端不受影响）；界面有标识就用标识，没有（旧网关）才退回文字比对。
+  - 已知坑：final 帧可能早于落库行发出，先查清哪一侧能带上标识。
+  - 测试：`ui/src/domain/timeline.test.ts` 加用例——final 与镜像行文字不同但标识相同，只渲染一次；原有按文字配对的用例保持通过。协议既有测试随全量保持通过。
+- [x] **A3 停止后半截回复留在界面上，只有一个块。** 收到 `aborted` 帧后，已生成的文字立刻留在时间线，等落库行到了由它接替；不出现两个「已停止」块。
+  - 已知坑：`ui/src/features/bot/timeline/Timeline.tsx` 遇到 `aborted` 清空流缓冲，`ui/src/state/chatStore.ts` 只存 `final`。
+  - 浏览器：长回答中途停止，半截回复一直在，块只有一个，刷新前后一致。
+- [x] **A4 停止或补一句之后，下一条消息只显示一次，只显示用户的话。** 网关加在用户行前面的 `Note: The previous agent run was aborted by the user…` 和信封不上屏。
+  - 已知坑：`ui/src/domain/timeline.ts` 的 `stripUserTurn` 只认得起首是信封的行；网关侧的标题登记在 `src/shared/per-turn-context.ts`。两侧都查，优先在生成这一行的源头解决；界面侧仍要兜底。
+  - 测试：镜像行以 `Note:` 开头加信封，显示为用户的原话，且不为同一轮多出气泡。
 
-### 参数初始值(标定的起点,Phase 4 允许调,但每轮报告前后数值)
+阶段判据：以上 4 项勾选；`pnpm test src/gateway/server-chat.agent-events.test.ts`、`pnpm test ui/` 退出码 0；浏览器证据齐全。
 
-| 参数      | 初始值                                       | 说明                         |
-| --------- | -------------------------------------------- | ---------------------------- |
-| g(U)      | {1.0, 0.45, 0.12}                            | U=0,1,2 的乘子               |
-| veto 阈值 | U≥3(T≥0.7);U≥2(T<0.7)                        | 硬否决                       |
-| D / R     | 10 天 / 14 天                                | 再触达:双方沉默期 / 尝试冷却 |
-| p_re      | 0.3/周                                       | 再触达概率,封顶              |
-| momentum  | 0.5h→1.3, 2h→1.0, 24h→0.85                   | 分段线性                     |
-| trigger   | persona_change 0.9, info_scan 0.7, timer 0.3 | 事件驱动 >> 定时             |
+### 阶段二：流式体验（3 项）
 
-## 3. 机制处置表(16 项,执行时逐项对照)
+- [ ] **B1 运行期间输入区始终有一个可见的停止键，一点即停。** 发送键的行为不变（有文字时按所选的补一句 / 排队模式）；过程块和顶栏上的停止保持两次确认不动。短标签不折行。
+  - 测试：`ui/src/features/bot/composer/` 的测试——运行中点击该键调用 `chat.abort`，空闲时不出现。新增按键按 `ui/src/app/topbar-layout.test.ts` 的契约做不折行处理。
+  - 浏览器：长回答输出时停止键在屏幕内；320 / 390 / 480 px、中英双语。
+- [ ] **B2 流式流量减负。** 给声明了新能力的客户端只发增量，并且不再下发逐 token 的 `agent` assistant 事件；没声明的旧客户端（TUI、CLI、e2e 用的 `GatewayClient`）行为不变。
+  - 判据：同一份约 2.6 KB 的脚本长回答，逐 tick 载荷（`chat` delta 帧 + `agent` assistant 事件）合计 ≤ 20 KB（基线 123 KB + 837 个事件）。
+  - 已知坑：`chat` 广播带 `dropIfSlow`，整段重发时丢一帧能自愈，改成增量后丢一帧就是缺字。增量帧必须带偏移或序号，界面发现缺口就补齐（结束帧必带全文；断线重连后按已有的重拉历史恢复）。先确认界面是否消费 `agent` 的 assistant 事件，不消费才停发。
+  - 测试：网关侧——两种客户端各一份契约测试；界面侧——丢一帧后文字仍完整。
+- [ ] **B3 断线期间不显示假的「思考中」。** 连接断开后不再为运行中的会话合成思考行；重连后回复只出现一次。
+  - 已知坑：`ui/src/features/bot/run/RunActivity.tsx` 在没有思考流时合成一个只计时的思考行。
+  - 浏览器：长回答中途停掉 dev server，断线期间没有「思考中」，恢复后回答一次、界面一致。
 
-| #   | 机制                                          | 处置                                     | 位置                                    |
-| --- | --------------------------------------------- | ---------------------------------------- | --------------------------------------- |
-| 1   | −1/tick 递减                                  | Kill → 用户消息 U=0                      | proactive-scheduler.ts:861-868          |
-| 2   | resetNoResponseStreak 死代码                  | 接线(curator 用户消息路径)               | collector.ts:398; curator.ts:573 附近   |
-| 3   | backoff floor 0.7 + 0.03线性                  | Rework → g(U)                            | gate.ts:272-303                         |
-| 4   | compensatorySignal                            | Kill → 再触达预算                        | gate.ts:283-301                         |
-| 5   | reEngageSignal 地板                           | Kill → 再触达预算                        | gate.ts:258-264                         |
-| 6   | shouldReEngage ×1.3                           | Kill → 再触达预算                        | gate.ts:321; lifecycle.ts:44            |
-| 7   | dormant factor 0.5                            | Rework → ≥1.5 或并入预算                 | lifecycle.ts:79                         |
-| 8   | cadenceGaussian                               | Rework → momentum 单调映射               | gate.ts:247-264                         |
-| 9   | recoveryFactor                                | Keep(与 minInterval 合并为防双发 guard)  | gate.ts:266-270                         |
-| 10  | 双递增路径 + lastNoResponseAt 去重            | 合并为一条惰性转换                       | proactive-scheduler.ts:712-725, 874-898 |
-| 11  | contentStrategy streak≥3 noveltyBoost         | Rework:U≥2 即沉默,strategy 只在 0-1 生效 | content-strategy.ts:57-59               |
-| 12  | processNoResponse 的 bandit 惩罚              | Keep                                     | collector.ts:355-379                    |
-| 13  | topic/mode/prompt bandits                     | Keep                                     | —                                       |
-| 14  | pendingInsightDelivery / awaiting / handshake | Keep(正交投放机制)                       | proactive-scheduler.ts:778-855          |
-| 15  | 隐式反馈 Q 信号                               | 接线(Phase 3)                            | collector.ts:214-219 已有解析           |
-| 16  | activeHours / suppressUntil / exchanges≥5     | Keep(安全栏)                             | gate.ts:111-128                         |
+阶段判据：以上 3 项勾选；B2 的数字写进证据；`pnpm test ui/`、网关相关目录测试退出码 0；浏览器证据齐全。
 
-## 4. 四阶段计划(串行,阶段内可多轮)
+### 阶段三：对话页功能（8 项）
 
-**Phase 1 — 账本加固**(gate.ts + proactive-scheduler.ts + curator.ts + lifecycle.ts)
-先写仿真测试(对新不变量,对旧代码跑出红)→ 删 #1/#4/#5/#6,#3→g(U),#7→1.5,
-#10 合并,接线 #2。改写 gate.test.ts 旧语义用例(逐条注明理由,迁移而非删除覆盖)。
+- [ ] **C1 重新生成。** 对最后一条回复可用：重发该轮的用户原话，走现有的重试路径；旧回复保留，不删除任何记录。
+- [ ] **C2 编辑重发。** 用户气泡上有「编辑」：把原话填回输入框，改完作为新一轮发送；旧消息保留。真正的「回溯到这一句重写」需要删改已落库记录，属于停止条件，先问再做。
+- [ ] **C3 点赞点踩。** 每条回复上有赞 / 踩。先查网关有没有记录显式反馈的入口；有就接上，没有就新增一个增量方法写进现有的反馈存储（`src/cognitive/feedback/`，只增不改）。现有存储对不上「针对单条回复」的反馈时，停下来问。
+- [ ] **C4 会话列表。** 搜索（标题和最后一条消息）、置顶、按今天 / 昨天 / 更早分组；已有的「在干活」标记保留。置顶要刷新后还在：优先存在网关侧（`sessions.patch` 的 schema 能增量扩展就加字段），不行再用界面本地偏好，并在汇报里说明。
+- [ ] **C5 草稿刷新不丢。** 每个会话的未发送文字存 localStorage，重新打开页面后恢复（现在只在内存里：`ui/src/state/draftStore.ts`）。
+- [ ] **C6 窄屏表格。** 320 / 390 / 480 px 下四列表格可读：表格在自己的容器里横向滚动，页面本身不横向溢出，表头和单元格不一字一行。
+- [ ] **C7 附件。** 必做：图片大小校验，超限给出明确提示（上限和网关 `chat.send` 的限制一致，先查清）。普通文件：网关的 `chat.send` 已支持文档类内容就接到界面；不支持就停下汇报，由你决定是否单独立项。
+- [ ] **C8 读屏播报。** 流式回复区域带 `role="log"` 和 `aria-live="polite"`；实测不拖慢渲染（帧间隔不明显差于基线）。
 
-**Phase 2 — 触发优先级**:eventFactor 语义化(#trigger 表),momentum 替换 Gaussian(#8),
-recoveryFactor 并入防双发 guard(#9)。
+每项都要有界面测试、中英文案（`ui/src/i18n/locales/en.ts` 与 `zh-CN.ts` 同时加）、320 / 390 / 480 px 中英双语的浏览器证据。
 
-**Phase 3 — 察言观色闭环**:洞察投放后用户的下一条消息 → Q 分类(engaged/normal/dismissive)
-→ 更新 topicBandits + intimacy 微调;`implicitFeedback` 配置真实生效(defaults.ts 已默认 true,
-schema 五处同步去掉 Reserved 标注)。Q=dismissive 且 U≥1 时可提前触发收敛。
+阶段判据：以上 8 项勾选（C7 的普通文件若因网关不支持而停下，按「已汇报」计）；`pnpm test ui/`、`pnpm ui:i18n:check` 退出码 0；浏览器证据齐全。
 
-**Phase 4 — 仿真验证 + 标定**:补全 4 剧本 + 2 不变量;参数标定(每轮只动一个参数,
-报告前后仿真曲线);regression-flag-diff + live 测试收口。
+## 4. 通用规则
 
-## 5. 仿真测试设计(human-cadence.sim.test.ts)
+- 动代码前读 `VERIFICATION.md` 并照做：先有红的回归测试，再改到绿；汇报时说清哪些验证过、哪些没有。
+- 协议只做增量，不改既有字段的语义；`src/gateway/protocol/*` 是契约，改动要同步文档。
+- 界面短标签永不折行；新增的栏、胶囊、徽标要按 `ui/src/app/topbar-layout.test.ts` 的契约处理，并在真实浏览器 320–480 px 中英双语核对。
+- 不得为了达标去改测试、基准或判据；不得删减或放宽既有断言；不得改基线、快照、期望失败文件。
+- 提交只用 `scripts/committer "<msg>" <file…>`，且每次都要操作者发话；不发话不提交、不推送、不发版、不改版本号。不用 git stash，不切分支。
+- 不装新依赖、不动 `pnpm-lock.yaml`。生产网关（launchd、全局安装、`~/.kaijibot` 下的配置和认证）不碰。
+- 仓库内文件引用用相对仓库根的路径。汇报用中文，结论先行。
 
-纯逻辑离散事件仿真,无 LLM,毫秒级。mock persona 时序,驱动 processEvent/gate:
+## 5. 停止条件（遇到就停下汇报）
 
-| 剧本                 | 断言                                              |
-| -------------------- | ------------------------------------------------- |
-| responsive(每条都回) | 联系率 ≈ F 水平;回复后 ≤1 个 timer 周期恢复主动   |
-| sometimes(50% 回复)  | 联系率介于两极,随响应率单调                       |
-| ignore-all           | ≤3 条内收敛静默;30 天内再触达 ≤2 次(渐近 ≤1/14天) |
-| dormant(长期沉默)    | 30 天联系数 < active 用户(与现状相反)             |
+1. 任一阶段的判据全部通过：停下，等发话提交；未获发话不进入下一阶段。
+2. 需要删除或改写已落库的对话记录（真正的编辑回溯、分支）。
+3. 需要新增依赖，或做非增量的协议改动。
+4. 需要触碰生产网关或复制其认证文件。
+5. 某一项用同一思路连续 3 轮没通过。
+6. 界面设计遇到本规格没覆盖的选择：带 2–3 个选项来问，不自行决定。
+7. 该阶段的轮数用尽。
 
-数学不变量(直接单测):
+## 6. 预算
 
-1. 单调性:固定其他状态,U 递增时 p_send 单调不增(旧代码在 U=8+沉默48h 时失败 → 红)
-2. 恢复性:任意状态注入一条用户消息后,下一周期 p_send = U=0 水平
-
-## 6. 已知坑(必须遵守)
-
-- **persona 写并发**:调度器快照经 `cognitiveStore.update()` 只合并 feedbackProfile
-  (server.impl.ts:1660-1669);新增字段(U 清零路径写的 Q 等)必须走同一合并模式,
-  禁止盲 save()。
-- **awaiting/pending 交织**:startup sweep(server.impl.ts:1473-1490)与
-  AWAITING_CONFIRMATION_TTL;U 递增只在 finalizeDelivery 确认投放后,不得在 pending 重试时重复 +1。
-- **prompt cache 稳定性**:从 map/set 组装 payload 前排序确定化。
-- **persona schema**:只加可选字段(zod + 手写 schema 同步),不删不改现有字段语义;
-  旧数据文件必须无损加载。
-- **测试改写政策**:允许按新语义迁移编码旧不变量的用例(gate.test.ts:917-1003 等),
-  逐条注明理由,新套件中必须有对应覆盖;禁止删除覆盖来凑绿。
-- **live 测试**:本地跑,key 在 ~/.kaijibot/.env;不可用则记录跳过,不阻塞前 5 条判据。
-- **配置五处同步**:types.cognitive.ts / defaults.ts / schema.base.generated.ts /
-  schema.labels.ts / schema.help.ts(+zod-schema.cognitive.ts)。
-- **每轮一个机制点**:先跑判据收集基线 → 改 → 重跑留证据;禁止一轮改多个机制。
+最多 60 轮迭代：阶段一 ≤ 15，阶段二 ≤ 15，阶段三 ≤ 30。每轮只推进一项，并跑它的判据。提交之后用同一段目标文本续跑，进度以第 3 节的勾选为准。

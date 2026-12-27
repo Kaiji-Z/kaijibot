@@ -1,0 +1,26 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/shared/per-turn-context.test.ts src/agents/pi-embedded-runner/runs.test.ts src/agents/pi-embedded-runner/run/attempt.session-abort-settle.test.ts src/agents/pi-embedded-runner/run/attempt.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |shared-core| src/shared/per-turn-context.test.ts (17 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  21:31:16
+   Duration  711ms (transform 233ms, setup 7ms, import 656ms, tests 4ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |agents| src/agents/pi-embedded-runner/runs.test.ts (9 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.test.ts (83 tests) 13ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.session-abort-settle.test.ts (3 tests) 3ms
+
+ Test Files  3 passed (3)
+      Tests  95 passed (95)
+   Start at  21:31:17
+   Duration  2.07s (transform 761ms, setup 14ms, import 1.92s, tests 25ms, environment 0ms)
+

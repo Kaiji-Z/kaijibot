@@ -1,0 +1,21 @@
+A1 浏览器核对 · 2026-12-27 · 一次性实验网关（当前源码）+ 脚本模型 · 390 px · zh-CN
+场景：SCENE_TOOLS —— 模型先说一句，调两个只读工具（memory_search、sessions_list），再回答（含 **加粗**、```ts 代码围栏、……、连续空行）
+页面：http://127.0.0.1:5174/bot?id=main （应用内浏览器）
+
+页面收到的事件（按到达顺序，节选）：
+  sessions.changed  phase=start  status=running
+  session.message   role=user       messageId=44a891d6  runId=ui-1798373596478-bij1hr   （信封 + 时间戳，220 字）
+  chat              state=delta     runId=ui-1798373596478-bij1hr  len=14
+  session.message   role=assistant  messageId=58c29649  runId=ui-1798373596478-bij1hr  stopReason=toolUse  text=我先查一下天气，再看看日历。
+  chat ×7           state=delta     runId 同上   len 17 → 124
+  session.message   role=assistant  messageId=42a0a3cc  runId=ui-1798373596478-bij1hr  stopReason=stop
+                    text=查到了。**周六**适合出门，周日……再说。\n\n```ts\nconst plan = { day: "周六", weather: "晴" };\nconsole.log(plan);\n```\n\n需要的话我可以帮你排进日历。   （110 字）
+  chat              state=final    runId 同上
+                    text=我先查一下天气，再看看日历。查到了。**周六**适合出门，周日……再说。\n\n```ts\nconst plan = { day: "周六", weather: "晴" };\nconsole.log(plan);\n```\n\n需要的话我可以帮你排进日历。
+  sessions.changed  phase=end  status=done
+
+结论：
+  - final 帧逐字完整：`**`、```ts、……、空行都没有丢（基线里是 `*周六*` 和一个反引号）。
+  - 镜像帧带 runId，与 chat 帧的 runId 相同（A2 的标识在真实网关上生效）。
+  - 界面：用户气泡 1 个、过程块 1 个（块里是「我先查一下天气，再看看日历。」和两个工具步骤）、回答气泡 1 个（hasPre=true, hasStrong=true）。回答只出现一次。
+  - 截图：A1-tools-390-zh-CN.png

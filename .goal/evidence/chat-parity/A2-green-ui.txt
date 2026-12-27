@@ -1,0 +1,16 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/timeline.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/domain/timeline.test.ts (35 tests) 6ms
+ ✓ |ui| ui/src/state/chatStore.test.ts (13 tests) 7ms
+
+ Test Files  2 passed (2)
+      Tests  48 passed (48)
+   Start at  20:03:33
+   Duration  312ms (transform 51ms, setup 12ms, import 73ms, tests 13ms, environment 446ms)
+
+exit=0

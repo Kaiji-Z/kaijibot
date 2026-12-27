@@ -1,0 +1,101 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-methods/chat.abort-persistence.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/server-methods/chat.abort-persistence.test.ts (5 tests | 1 failed) 14ms
+     ✓ persists run-scoped abort partial with rpc metadata and idempotency 4ms
+     ✓ persists session-scoped abort partials with rpc metadata 1ms
+     ✓ persists /stop partials with stop-command metadata 2ms
+     × leaves a new session's transcript to the engine first, then adds its own row 6ms (retry x1)
+     ✓ skips run-scoped transcript persistence when partial text is blank 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.abort-persistence.test.ts > chat abort transcript persistence > leaves a new session's transcript to the engine first, then adds its own row
+AssertionError: promise resolved "Stats{ dev: 16777233, …(13), …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ Stats {
++   "atimeMs": 1798376613715.119,
++   "birthtimeMs": 1798376613714.9233,
++   "blksize": 4096,
++   "blocks": 8,
++   "ctimeMs": 1798376613715.1208,
++   "dev": 16777233,
++   "gid": 20,
++   "ino": 8117374,
++   "mode": 33152,
++   "mtimeMs": 1798376613715.1208,
++   "nlink": 1,
++   "rdev": 0,
++   "size": 695,
++   "uid": 501,
++   Symbol(partialAtimeNs): 715118969,
++   Symbol(partialMtimeNs): 715120844,
++   Symbol(partialCtimeNs): 715120844,
++   Symbol(kPartialBirthtimeNs): 714923271,
+  }
+
+ ❯ src/gateway/server-methods/chat.abort-persistence.test.ts:294:44
+    292|
+    293|       // The run is still unwinding: the file is the engine's to write.
+    294|       await expect(fs.stat(transcriptPath)).rejects.toMatchObject({ co…
+       |                                            ^
+    295|
+    296|       // The engine ends the run: it flushes the header, the user's tu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.abort-persistence.test.ts > chat abort transcript persistence > leaves a new session's transcript to the engine first, then adds its own row
+AssertionError: promise resolved "Stats{ dev: 16777233, …(13), …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ Stats {
++   "atimeMs": 1798376613719.6448,
++   "birthtimeMs": 1798376613719.3838,
++   "blksize": 4096,
++   "blocks": 8,
++   "ctimeMs": 1798376613719.6472,
++   "dev": 16777233,
++   "gid": 20,
++   "ino": 8117376,
++   "mode": 33152,
++   "mtimeMs": 1798376613719.6472,
++   "nlink": 1,
++   "rdev": 0,
++   "size": 695,
++   "uid": 501,
++   Symbol(partialAtimeNs): 719644736,
++   Symbol(partialMtimeNs): 719647153,
++   Symbol(partialCtimeNs): 719647153,
++   Symbol(kPartialBirthtimeNs): 719383749,
+  }
+
+ ❯ src/gateway/server-methods/chat.abort-persistence.test.ts:294:44
+    292|
+    293|       // The run is still unwinding: the file is the engine's to write.
+    294|       await expect(fs.stat(transcriptPath)).rejects.toMatchObject({ co…
+       |                                            ^
+    295|
+    296|       // The engine ends the run: it flushes the header, the user's tu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  21:03:32
+   Duration  989ms (transform 371ms, setup 7ms, import 921ms, tests 14ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

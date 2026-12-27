@@ -1,0 +1,5 @@
+
+> kaijibot@2026.12.27 tsgo /Users/kaiji/dev/kaijibot
+> node scripts/run-tsgo.mjs
+
+pnpm tsgo exit=0

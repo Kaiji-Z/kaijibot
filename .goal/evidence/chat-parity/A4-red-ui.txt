@@ -1,0 +1,285 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/timeline.test.ts ui/src/domain/work-block.test.ts ui/src/state/chatStore.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/state/chatStore.test.ts (15 tests | 1 failed) 11ms
+     ✓ deltas only mark the streaming run (§5.11: text buffers in the Timeline, not here); final clears and stores 1ms
+     ✓ the next run's final is kept beside the first one's — neither overwrites the other 0ms
+     ✓ frames of other sessions change nothing 0ms
+     ✓ a stopped run keeps the words it had written: the aborted frame's text is its reply until its row lands 1ms
+     ✓ a `session.message` mirror lands by messageId; a repeated mirror replaces, not duplicates 0ms
+     ✓ a mirror keeps the id of the run that wrote it; one without an id gets none 0ms
+     ✓ the history rows are replaced as a whole by the pull 0ms
+     ✓ history rows and the live stream build the entries; the streamed bubble is not yet a row 0ms
+     ✓ a tool result row is kept: the block is read off the rows 1ms
+     ✓ a message just sent is on the list at once; the gateway's echo and its run take over 1ms
+     ✓ the echo of a turn that has queued events in front of it is still the echo 0ms
+     × the echo of a turn that opens with the abort note is still the echo 5ms
+     ✓ sending the same words again a minute later is a new message, on the list at once 0ms
+     ✓ a send that failed leaves nothing on the list; another send's answer does not settle it 0ms
+     ✓ pulling the history again drops a send still in flight 0ms
+ ❯ |ui| ui/src/domain/timeline.test.ts (38 tests | 3 failed) 14ms
+     ✓ merges by messageId and replaces in place; rows without an id merge by role+time 1ms
+     ✓ orders rows and runs in time order; each run's block precedes its assistant row 1ms
+     ✓ a final shows on its own block until the persisted mirror lands — then exactly once 0ms
+     ✓ a live mirror that opens with a reply tag is the reply — shown once, without the tag 0ms
+     ✓ a final and the row that names its run pair by that id, whatever their words 0ms
+     ✓ a row that names another run is never this run's mirror, words or no 0ms
+     ✓ what the run said before a tool call stays its own message once the reply's row lands 0ms
+     ✓ one run's final never lands on another run's block 0ms
+     ✓ the reply a run wrote before a tool call stays its own message beside the final 0ms
+     ✓ turns the gateway wrote for the model, and tools' results, never render; the user's own words stay 0ms
+     ✓ the follow-up after an async command and a handoff's origin note are records, not conversation 0ms
+     ✓ a stored heartbeat turn hides wherever it arrives; the bot's evaluation reply stays 0ms
+     ✓ the rows the engine really wrote render nothing, and the replies after them stay 0ms
+     ✓ a stored turn in its real order — events, envelope, per-turn context, stamp, words — reads as the words 0ms
+     ✓ a turn without an event block is a person's message whatever it says 0ms
+     ✓ the empty user row the gateway blanks for history renders nothing 0ms
+     ✓ the re-persisted user mirror is dropped with the run's block and reply in between 0ms
+     × the turn after a stop is the user's words once, live as after a reload 5ms
+     × two turns with the same words stay two after a reload, both rows in the envelope 1ms
+     ✓ the stored turn of a user message reads as the words once, per-turn context or not 0ms
+     ✓ a reply that opens with one of the context's headings keeps it 0ms
+     ✓ a run without rows still lands as a block; the injected failure marks the row 0ms
+     ✓ joins text blocks and passes strings through 0ms
+     ✓ drops empty assistant placeholders and older streaming snapshots (live capture 2026-12-20) 0ms
+     ✓ identical failure notices from separate runs collapse to the newest 0ms
+     ✓ buildTimeline uses the collapsed rows 0ms
+     ✓ a user's turn is its words: the envelope, the per-turn context and the stamp are off 0ms
+     ✓ the envelope alone still comes off as before 0ms
+     × the abort note in front of a stored turn comes off with the envelope 1ms
+     ✓ clean words pass through as written 0ms
+     ✓ a reply keeps a heading of the context it quotes, on the list and in a preview 0ms
+     ✓ a preview reads a wrapped user's turn by its words 0ms
+     ✓ a reply's directive tags come off; the stored turn keeps the one the model opened with 0ms
+     ✓ while a run streams, its persisted snapshots step aside for the live bubble 0ms
+     ✓ a message from before the stream, another run, or the user's next turn is never hidden 0ms
+     ✓ a save that lands ahead of the throttled stream: the longest text wins and one copy shows 0ms
+     ✓ the reply's row is the final with the words said before it off its head 0ms
+     ✓ the words the block already shows come off the head of the stream, in order 0ms
+ ❯ |ui| ui/src/domain/work-block.test.ts (57 tests | 2 failed) 15ms
+     ✓ reads the recorded turn: a thought with only its time, the tool with its result, the reply last 1ms
+     ✓ a reply with nothing before it is no work 0ms
+     ✓ what the bot said between tools is a part; only the last reply is the reply 0ms
+     ✓ a tool parked for an approval says so and names it 0ms
+     ✓ a failed tool is an error; a thought the transcript kept carries its words 0ms
+     ✓ a result whose call fell outside the window still counts as work 0ms
+     ✓ the user's row opens a turn; the copy the gateway re-persists does not 1ms
+     ✓ a stored turn with the per-turn context in it is the same message, not a second turn 0ms
+     × a turn with the abort note in front of it is the same message, read by its words 4ms
+     × two turns with the same words stay two after a reload, both rows the stored ones 1ms
+     ✓ a retry re-sends the words out of such a turn, not the context 0ms
+     ✓ rows above the first user row are a turn of their own 0ms
+     ✓ a stored heartbeat turn starts a turn with no user row; the replies on either side stay apart 0ms
+     ✓ a retry re-sends only the words of a mixed row, not the events in front of them 0ms
+     ✓ a mixed row in its stored order — events, envelope, context, stamp — is one turn of the user's words 0ms
+     ✓ a plain reply is its own call 0ms
+     ✓ a reply after a tool loop carries the loop's calls: tools are the same reply still working 0ms
+     ✓ a second reply in the same turn does not inherit the first one's spend 0ms
+     ✓ a reply with its own tools after an earlier reply starts at those tools 0ms
+     ✓ words alone with no stop reason (a save of a reply) end the reply they belong to 0ms
+     ✓ a turn that did work gets one block after the user's message, the reply follows, nothing is said twice 1ms
+     ✓ the block's run counts the turn's tools for the summary line 0ms
+     ✓ a plain turn is untouched 0ms
+     ✓ attaches the reply's metadata to the reply entry when the display is on 0ms
+     ✓ attaches no metadata when the display is off (off == pre-change) 0ms
+     ✓ each reply carries its own spend: two replies in one turn are not summed 0ms
+     ✓ a reply after a tool loop carries the loop's calls too 0ms
+     ✓ a reply whose rows say nothing carries no metadata, footer included 0ms
+     ✓ a hidden turn splits the timeline after a reload: each side keeps its block, its reply and its spend 0ms
+     ✓ the same after a reload, where the gateway has blanked the hidden turn's words 0ms
+     ✓ the same while the page watches: each run's block lands in the turn it ran in 0ms
+     ✓ a reply that only answers after a hidden turn wears its own time, not the hour in between 0ms
+     ✓ a hidden turn and its reply do not bring a retry back: the bot spoke last 0ms
+     ✓ the run the page watched carries the turn's parts, the tool's exact times, and its own state 0ms
+     ✓ while the run is live, a tool with no result yet is running; one the rows do not carry yet is listed 0ms
+     ✓ a parked tool stays parked while the run's own end of it reads 「blocked」 0ms
+     ✓ a turn still going that the page never saw start reads as running 0ms
+     ✓ what the bot said between tools sits in the block, not on the list 0ms
+     ✓ turns the gateway wrote stay out of the block 0ms
+     ✓ a steer is on the list at once too, as words alone — it queues no turn of its own 0ms
+     ✓ a turn that only answered leaves no block once it is over; its time goes on its reply 0ms
+     ✓ a plain answer is a reply from its final on: no block shows before the row lands 0ms
+     ✓ a run that spoke before its tool call says the reply once 0ms
+     ✓ a run the page joined mid-stream lands in the turn it is answering 0ms
+     ✓ after a reload the reply still says its time — off its own row, when no run is left to tell 0ms
+     ✓ a turn that was stopped is a block marked stopped after a reload too, whatever the session row says 0ms
+     ✓ a turn whose call was refused is a failed block after a reload, with the provider's words 0ms
+     ✓ the saves of a streaming reply are one row with the reply: the final call's thought is not lost live 0ms
+     ✓ the same when the transcript's row lands after its saves, or a save spaces its words differently 0ms
+     ✓ what the bot said on the way is not a save of the reply, even when the reply begins with the same words 0ms
+     ✓ a message just sent is on the list at once, with a block that says it is sent 0ms
+     ✓ the gateway's echo does not double the message; the run it started replaces the optimistic block 0ms
+     ✓ a turn that only answered and ended, its words not echoed yet: no stand-in says 「等待开始」 0ms
+     ✓ once the turn is over, nothing of the send is left on the list 0ms
+     ✓ args are written as the step detail shows them 0ms
+     ✓ a failed turn keeps the words a retry re-sends: what it left behind is not an answer 0ms
+     ✓ the summary line reads the same for a block read off the rows 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > buildTimeline > the turn after a stop is the user's words once, live as after a reload
+AssertionError: expected [ [ 'user', '新话题' ], [ 'user', …(1) ] ] to deeply equal [ [ 'user', '新话题' ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "user",
+      "新话题",
+    ],
++   [
++     "user",
++     "Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
++
++ Sender (untrusted metadata):
++ ```json
++ {\"label\":\"operator\",\"id\":\"operator\"}
++ ```
++
++ [Sun 2026-12-27 20:25 GMT+8] 新话题",
++   ],
+  ]
+
+ ❯ ui/src/domain/timeline.test.ts:631:24
+    629|       finals: {},
+    630|     });
+    631|     expect(said(live)).toEqual([["user", "新话题"]]);
+       |                        ^
+    632|     // After a reload only the stored row is left, and it reads the sa…
+    633|     expect(said(buildTimeline({ rows: [noted], runs: [], finals: {} })…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > buildTimeline > two turns with the same words stay two after a reload, both rows in the envelope
+AssertionError: expected [ [ 'user', '再来一次' ], …(1) ] to deeply equal [ [ 'user', '再来一次' ], …(3) ]
+
+- Expected
++ Received
+
+@@ -5,14 +5,6 @@
+    ],
+    [
+      "assistant",
+      "好",
+    ],
+-   [
+-     "user",
+-     "再来一次",
+-   ],
+-   [
+-     "assistant",
+-     "好",
+-   ],
+  ]
+
+ ❯ ui/src/domain/timeline.test.ts:652:25
+    650|       finals: {},
+    651|     });
+    652|     expect(said(again)).toEqual([
+       |                         ^
+    653|       ["user", "再来一次"],
+    654|       ["assistant", "好"],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |ui| ui/src/domain/timeline.test.ts > the words of a stored turn > the abort note in front of a stored turn comes off with the envelope
+AssertionError: expected 'Note: The previous agent run was abor…' to be '你的系统环境适合你工作吗' // Object.is equality
+
+- Expected
++ Received
+
+- 你的系统环境适合你工作吗
++ Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
++
++ Sender (untrusted metadata):
++ ```json
++ {"label":"operator","id":"operator"}
++ ```
++
++ [Thu 2026-12-24 20:22 GMT+8] 你的系统环境适合你工作吗
+
+ ❯ ui/src/domain/timeline.test.ts:804:56
+    802|       "Note: The previous agent run was aborted by the user. Resume ca…
+    803|     const envelopeAlone = STORED_TURN.replace(/## Current Mode[^]*?\n\…
+    804|     expect(stripUserTurn(`${note}\n\n${STORED_TURN}`)).toBe(WORDS);
+       |                                                        ^
+    805|     expect(stripUserTurn(`${note}\n\n${envelopeAlone}`)).toBe(WORDS);
+    806|     expect(stripRowText(row({ content: `${note}\n\n${STORED_TURN}` }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |ui| ui/src/domain/work-block.test.ts > turnsOf > a turn with the abort note in front of it is the same message, read by its words
+AssertionError: expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ ui/src/domain/work-block.test.ts:277:19
+    275|     };
+    276|     const turns = turnsOf([userRow, callRow, noted, resultRow, finalRo…
+    277|     expect(turns).toHaveLength(1);
+       |                   ^
+    278|     expect(turns[0]?.user).toBe(userRow);
+    279|     expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a1", …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |ui| ui/src/domain/work-block.test.ts > turnsOf > two turns with the same words stay two after a reload, both rows the stored ones
+AssertionError: expected [ 'u1' ] to deeply equal [ 'u1', 'u3' ]
+
+- Expected
++ Received
+
+  [
+    "u1",
+-   "u3",
+  ]
+
+ ❯ ui/src/domain/work-block.test.ts:291:55
+    289|     const secondReply: ChatMessageRow = { ...finalRow, messageId: "a3"…
+    290|     const turns = turnsOf([first, finalRow, again, secondReply]);
+    291|     expect(turns.map((turn) => turn.user?.messageId)).toEqual(["u1", "…
+       |                                                       ^
+    292|     expect(turns[0]?.rows.map((row) => row.messageId)).toEqual(["a2"]);
+    293|     expect(turns[1]?.rows.map((row) => row.messageId)).toEqual(["a3"]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |ui| ui/src/state/chatStore.test.ts > a turn's work and a message just sent > the echo of a turn that opens with the abort note is still the echo
+AssertionError: expected { localId: 'l1', text: '读一下', …(4) } to match object { runId: 'r1', echoed: true }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "echoed": true,
++   "echoed": false,
+    "runId": "r1",
+  }
+
+ ❯ ui/src/state/chatStore.test.ts:351:31
+    349|       }).payload as never,
+    350|     );
+    351|     expect(state.pendingTurn).toMatchObject({ runId: "r1", echoed: tru…
+       |                               ^
+    352|     const messages = timelineOf(state).filter((entry) => entry.kind ==…
+    353|     expect(messages).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 104 passed (110)
+   Start at  20:36:21
+   Duration  353ms (transform 110ms, setup 15ms, import 141ms, tests 40ms, environment 725ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

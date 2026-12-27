@@ -1,0 +1,33 @@
+A1 / A2 / A3 / A4 浏览器核对 · 各宽度 × 语言 · 2026-12-27
+环境：一次性实验网关 18796（当前源码，含 chat.ts / attempt.ts 修复）+ 脚本模型 18797 + 界面 5174 代理；应用内浏览器
+每个组合前清空临时 state 并重启网关（新会话第一轮）；语言经 localStorage kaijibot.i18n.locale 切换后刷新。
+
+每个组合（320 / 390 / 480 px × zh-CN / en）都跑同一序列：
+  A1: 发送 「SCENE_TOOLS 查一下周末」（先说话 → memory_search、sessions_list → 带 **加粗** 与 ```ts 代码块 的回答）
+      → 状态空闲后：正文「查到了」出现 1 次（回答只出现一次）、<strong> 1 个、<pre><code> 1 个、assistant 气泡 1 个；
+      截图 A1-tools-<宽度>-<语言>.png
+      → 刷新后：与实时相同（查到了 1 次、strong 1、code 1、气泡 1 个）——A2 标识配对（final 帧与落库行同 runId）在真实网关上一致
+  A3: 发送 「SCENE_LONG 甲：要被停止的一轮」→ 流式约 1.1 秒后点「停止」并确认
+      → 实时：assistant 气泡 2 个（A1 回答 + 半截回复），user 气泡 2 条各一次；截图 A3-stopped-<宽度>-<语言>.png
+      → 刷新后：user 与 assistant 列表与实时逐项一致（半截回复一个气泡、不消失）
+  A4: 发送 「SCENE_FAST 乙：停止之后的下一条」→ 完成后实时：user 气泡 3 条（每条一次，只有原话；无 Note:、无 Sender 元数据）
+      → 刷新后：与实时逐项一致；截图 A4-after-reload-<宽度>-<语言>.png
+  全程 documentElement.scrollWidth - clientWidth = 0（无横向溢出）、document.documentElement.lang 与所选语言一致；
+  en 下发送键为 "Send"、状态为 "Idle"；zh-CN 下为「发送」「空闲」。
+
+各组合数值（取自浏览器内 DOM 读取）：
+  320 zh-CN：A1 {查到了:1, strong:1, code:1, 气泡:[114]}；A3 停止 {user:2, 气泡:[114,72]}；A4 {user:3, 气泡:[114,72,24]}；刷新后同；overflowX 0；lang zh-CN
+  390 zh-CN：见 A1-browser-390-zh-CN.txt（A1/A2 工具场景，回答 1 个气泡）；A3/A4 见 A3-A4-browser-390-zh-CN.txt（含新会话停止、已有会话停止、补一句三种路径）
+  480 zh-CN：A1 {查到了:1, strong:1, code:1, 气泡:[114]}；A3 停止 {user:2, 气泡:[114,72]}；A4 {user:3, 气泡:[114,72,24]}；刷新后同；overflowX 0；lang zh-CN
+  320 en：A1 {查到了:1, strong:1, code:1, 气泡:[120], Send, Idle}；A3 停止 {user:2, 气泡:[120,71]}；A4 {user:3, 气泡:[120,71,24]}；刷新后同；overflowX 0；lang en
+  390 en：A1 {查到了:1, strong:1, code:1, 气泡:[120]}；A3 停止 {user:2, 气泡:[120,72]}；A4 {user:3, 气泡:[120,72,24]}；刷新后同；overflowX 0；lang en
+  480 en：A1 {查到了:1, strong:1, code:1, 气泡:[120]}；A3 停止 {user:2, 气泡:[120,71]}；A4 {user:3, 气泡:[120,71,24]}；刷新后同；overflowX 0；lang en
+（气泡长度含界面自带文字：代码块工具条 Copy/Copied、耗时脚注（「1 秒」/「1s」）、模型名；en 与 zh-CN 的长度差来自这些本地化文案，回答正文本身逐字一致。）
+
+截图清单：
+  A1-tools-320-zh-CN.png  A3-stopped-320-zh-CN.png  A4-after-reload-320-zh-CN.png
+  A1-tools-390-zh-CN.png（前一轮）  A3-stopped-before-reload-390-zh-CN.png  A3-A4-after-reload-390-zh-CN.png  A3-new-session-after-reload-390-zh-CN.png  A4-after-stop-next-390-zh-CN.png  A4-after-steer-390-zh-CN.png  A4-after-steer-reload-390-zh-CN.png
+  A1-tools-480-zh-CN.png  A3-stopped-480-zh-CN.png  A4-after-reload-480-zh-CN.png
+  A1-tools-320-en.png  A3-stopped-320-en.png  A4-after-reload-320-en.png
+  A1-tools-390-en.png  A3-stopped-390-en.png  A4-after-reload-390-en.png
+  A1-tools-480-en.png  A3-stopped-480-en.png  A4-after-reload-480-en.png

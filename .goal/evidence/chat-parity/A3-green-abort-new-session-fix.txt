@@ -1,0 +1,39 @@
+A3 新会话停止落库竞态 · 修复证据 · 2026-12-27
+
+现象（修复前，临时网关 18796 + 调试日志）：
+  [diagnostic] waiting for run end: sessionId=971c… 21:15:48.927  ← 网关按 chat.ts 的等待登记（文件还不存在）
+  [agent] run cleanup: … aborted=true                   21:15:48.942  ← attempt finally 清掉活动运行
+  [diagnostic] notifying waiters … waiterCount=1         21:15:48.943  ← 等待者立刻醒来，网关追加自己的行并建文件
+  落库文件：只有 session 头 + message assistant（gateway-injected，kaijibotAbort）
+  引擎随后在 prompt 的 unwind 里 append 被中止的回复 → 首次刷盘 EEXIST（文件非空，不覆盖），异常被吞
+  → 停止那一轮的用户消息与引擎的 aborted 行都没进转录本（刷新后用户消息消失）
+
+根因：attempt.ts 的 abort 路径用 abortable() 抢跑，runAbortController.abort() 当场拒绝 await，
+  而真正的会话收尾（activeSession.abort() → handleRunFailure → message_end → SessionManager 首次刷盘）
+  在几个微任务之后；run 的「结束」（clearActiveEmbeddedRun / 通知等待者）早于会话落盘。
+
+修复：
+  1) src/agents/pi-embedded-runner/run/attempt.ts
+     - abortRun 里保存 sessionAbortSettle = activeSession.abort().catch(() => {})
+     - finally 里在 clearActiveEmbeddedRun 之前 await waitForSessionAbortSettle(...)（有上限 2s）
+  2) src/agents/pi-embedded-runner/run/attempt.session-abort-settle.ts（新）+ .test.ts（3 用例：等 settle、失败视为已结并告警、超时告警）
+  3) src/gateway/server-methods/chat.ts（上一轮已改）
+     - persistAbortedPartials：resolveTranscriptPath 的文件不存在时，等 waitForEmbeddedPiRunEnd 后再追加
+  4) src/gateway/server-methods/chat.abort-persistence.test.ts
+     - 新用例「leaves a new session's transcript to the engine first, then adds its own row」（红→绿）
+
+修复后（同一流程，调试日志）：
+  [diagnostic] waiting for run end: sessionId=a222… 21:20:22.776
+  [agent] run cleanup: … aborted=true                   21:20:22.794  ← 等会话 abort 落盘之后
+  [diagnostic] notifying waiters … waiterCount=1         21:20:22.798  ← 网关此时才追加自己的行（文件已存在、已刷盘）
+  落库文件：session, model_change, thinking_level_change, custom,
+    message user（甲 + 信封）, custom,
+    message assistant stopReason=aborted（半截，lab-model）,
+    message assistant stopReason=stop（半截，gateway-injected，kaijibotAbort: {aborted:true, origin:"rpc", runId}）
+  刷新后：用户消息 甲 只显示一次（只有原话），半截回复一个气泡。
+
+测试：
+  pnpm test src/gateway/server-methods/chat.abort-persistence.test.ts  → 5 passed
+  pnpm test src/agents/pi-embedded-runner/run/attempt.session-abort-settle.test.ts → 3 passed
+  pnpm test（abort / transcript / session-message 相关 8 个文件）→ 46 passed
+  pnpm tsgo → 0

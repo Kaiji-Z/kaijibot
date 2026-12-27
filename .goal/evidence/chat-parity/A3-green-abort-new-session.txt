@@ -1,0 +1,14 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-methods/chat.abort-persistence.test.ts src/gateway/server-methods/chat.abort.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/server-methods/chat.abort-persistence.test.ts (5 tests) 65ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  21:03:46
+   Duration  898ms (transform 274ms, setup 6ms, import 788ms, tests 65ms, environment 0ms)
+

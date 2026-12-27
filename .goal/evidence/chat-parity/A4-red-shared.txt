@@ -1,0 +1,96 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/shared/per-turn-context.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |shared-core| src/shared/per-turn-context.test.ts (17 tests | 4 failed) 7ms
+     ✓ leaves the user's words when the mode section rides in front of them 1ms
+     ✓ keeps what stands in front of the context 0ms
+     ✓ reads CRLF turns and keeps the words as written 0ms
+     ✓ returns the same string when no section rides in front 0ms
+     ✓ leaves a section heading that is not the first line of its paragraph 0ms
+     ✓ gives the turn back whole when only the context is in it 0ms
+     ✓ names the mode section of every mode 0ms
+     ✓ names the corrections section in both languages 0ms
+     ✓ takes the whole turn context, corrections included 0ms
+     ✓ takes what the context writer hands the caller for a turn 1ms
+     ✓ takes the sections that follow the mode under stableSystemPrompt 0ms
+     ✓ takes the recalled memory a bare reset carries 0ms
+     ✓ takes the first-turn onboarding 0ms
+     × is the line the reply path writes, and comes off whole, the blank line after it too 3ms
+     × leaves a turn that carries no note as it is 0ms
+     × is the gateway's own line only: words that merely open like it are the user's 0ms
+     × stays where the per-turn context is taken off on its own 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |shared-core| src/shared/per-turn-context.test.ts > the abort note in front of the user's next turn > is the line the reply path writes, and comes off whole, the blank line after it too
+AssertionError: expected 'Note: The previous agent run was abor…' to be 'undefined\n\nSender (untrusted metada…' // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,6 +1,6 @@
+- undefined
++ Note: The previous agent run was aborted by the user. Resume carefully or ask for clarification.
+
+  Sender (untrusted metadata):
+  ```json
+  { "label": "KaijiBot Control UI (operator)", "id": "operator" }
+  ```
+
+ ❯ src/shared/per-turn-context.test.ts:257:20
+    255|   it("is the line the reply path writes, and comes off whole, the blan…
+    256|     const stored = await applySessionHints({ baseBody: turn, abortedLa…
+    257|     expect(stored).toBe(`${ABORTED_RUN_NOTE}\n\n${turn}`);
+       |                    ^
+    258|     expect(stripAbortedRunNote(stored)).toBe(turn);
+    259|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |shared-core| src/shared/per-turn-context.test.ts > the abort note in front of the user's next turn > leaves a turn that carries no note as it is
+TypeError: stripAbortedRunNote is not a function
+ ❯ src/shared/per-turn-context.test.ts:263:14
+    261|   it("leaves a turn that carries no note as it is", () => {
+    262|     for (const text of ["", "你好", STAMPED, turn, "## 我的笔记\n今天做了什么"]) {
+    263|       expect(stripAbortedRunNote(text)).toBe(text);
+       |              ^
+    264|     }
+    265|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |shared-core| src/shared/per-turn-context.test.ts > the abort note in front of the user's next turn > is the gateway's own line only: words that merely open like it are the user's
+TypeError: stripAbortedRunNote is not a function
+ ❯ src/shared/per-turn-context.test.ts:269:12
+    267|   it("is the gateway's own line only: words that merely open like it a…
+    268|     const own = "Note: The previous agent run was aborted by the user.…
+    269|     expect(stripAbortedRunNote(own)).toBe(own);
+       |            ^
+    270|   });
+    271|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |shared-core| src/shared/per-turn-context.test.ts > the abort note in front of the user's next turn > stays where the per-turn context is taken off on its own
+TypeError: stripAbortedRunNote is not a function
+ ❯ src/shared/per-turn-context.test.ts:277:12
+    275|     const stored = `${ABORTED_RUN_NOTE}\n\n${buildModePromptSection("h…
+    276|     expect(stripPerTurnContext(stored)).toBe(`${ABORTED_RUN_NOTE}\n\n$…
+    277|     expect(stripAbortedRunNote(stripPerTurnContext(stored))).toBe(STAM…
+       |            ^
+    278|   });
+    279| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 13 passed (17)
+   Start at  20:36:22
+   Duration  714ms (transform 241ms, setup 6ms, import 662ms, tests 7ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

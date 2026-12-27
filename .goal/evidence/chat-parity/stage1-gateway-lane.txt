@@ -1,0 +1,301 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/gateway/server-methods/params-validation.test.ts
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |gateway| src/gateway/server-methods/params-validation.test.ts (27 tests) 10917ms
+     ✓ still takes doctor.memory.status with "doctor"  1646ms
+     ✓ still takes tts.status with "tts"  8700ms
+     ✓ still takes usage.status with "usage"  545ms
+ ✓ |gateway| src/gateway/sessions-history-http.test.ts (12 tests) 2177ms
+     ✓ returns session history over direct REST  1245ms
+stdout | src/gateway/server.startup-matrix-migration.integration.test.ts > gateway startup channel maintenance wiring > runs startup channel maintenance with the resolved startup config
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |gateway| src/gateway/server.startup-matrix-migration.integration.test.ts (1 test) 9022ms
+     ✓ runs startup channel maintenance with the resolved startup config  8396ms
+ ✓ |gateway| src/gateway/server.sessions.gateway-server-sessions-a.test.ts (51 tests) 2826ms
+ ✓ |gateway| src/gateway/openresponses-http.test.ts (16 tests) 2112ms
+     ✓ handles OpenResponses request parsing and validation  673ms
+ ✓ |gateway| src/gateway/server.auth.control-ui.test.ts (29 tests) 4791ms
+     ✓ preserves requested control ui scopes when dangerouslyDisableDeviceAuth bypasses device identity  691ms
+     ✓ keeps shared-secret lockout separate from device-token auth  673ms
+     ✓ allows operator shared auth with legacy paired metadata  574ms
+ ✓ |gateway| src/gateway/server.agent.gateway-server-agent-b.test.ts (14 tests) 4638ms
+     ✓ agent routes bare /new through session reset before running greeting prompt  3200ms
+stderr | src/gateway/server.cron.test.ts > gateway server cron > handles cron CRUD, normalization, and patch semantics
+session.mainKey is ignored; main session is always "main".
+
+ ✓ |gateway| src/gateway/server.cron.test.ts (10 tests) 1775ms
+ ✓ |gateway| src/gateway/server.models-voicewake-misc.test.ts (13 tests) 3657ms
+     ✓ refuses to start when port already bound  2571ms
+ ✓ |gateway| src/gateway/server.chat.gateway-server-chat.test.ts (19 tests) 2086ms
+     ✓ handles chat send and history flows  719ms
+ ✓ |gateway| src/gateway/server.coordination.test.ts (4 tests) 1888ms
+     ✓ bots.handoff → running record → origin note in A's history → handoff.done after the run  768ms
+ ✓ |gateway| src/gateway/server.device-token-rotate-authz.test.ts (8 tests) 2483ms
+     ✓ rejects rotating a token for an unapproved role on an existing paired device  771ms
+ ✓ |gateway| src/gateway/server-methods/server-methods.test.ts (62 tests) 2411ms
+     ✓ stores sorted env keys for gateway approvals without node-only binding  2002ms
+ ✓ |gateway| src/gateway/server.reload.test.ts (14 tests) 2475ms
+     ✓ lists configured agents via agents.list RPC  720ms
+ ✓ |gateway| src/gateway/server.chat.gateway-server-chat-b.test.ts (12 tests) 1825ms
+     ✓ chat.history backfills claude-cli sessions from Claude project files  715ms
+ ✓ |gateway| src/gateway/server.plugin-http-auth.test.ts (23 tests | 2 skipped) 2298ms
+     ✓ applies default security headers and optional strict transport security  1613ms
+ ✓ |gateway| src/gateway/server.node-pairing-authz.test.ts (5 tests) 1460ms
+ ✓ |gateway| src/gateway/session-message-events.test.ts (9 tests) 1165ms
+stderr | src/gateway/server.roles-allowlist-update.test.ts > gateway node command allowlist > rejects reconnect metadata spoof for paired node devices
+gateway connect failed: GatewayClientRequestError: pairing required
+
+ ✓ |gateway| src/gateway/server.roles-allowlist-update.test.ts (8 tests) 1491ms
+ ✓ |gateway| src/gateway/server.auth.default-token.test.ts (15 tests) 1515ms
+ ✓ |gateway| src/gateway/openai-http.test.ts (7 tests) 2058ms
+     ✓ handles request validation and routing  742ms
+ ✓ |gateway| src/gateway/server.sessions-send.test.ts (2 tests) 1717ms
+     ✓ returns reply when lifecycle ends before agent.wait  817ms
+ ✓ |gateway| src/gateway/server.canvas-auth.test.ts (6 tests) 1793ms
+     ✓ authorizes canvas HTTP/WS via node-scoped capability and rejects misuse  1653ms
+ ✓ |gateway| src/gateway/server-http.probe.test.ts (6 tests) 1791ms
+     ✓ returns detailed readiness payload for local /ready requests  1618ms
+ ✓ |gateway| src/gateway/models-json-plan-cache.test.ts (15 tests) 1816ms
+     ✓ makes one plan for calls that need it at the same time  457ms
+ ✓ |gateway| src/gateway/server.agent.gateway-server-agent-a.test.ts (18 tests) 1886ms
+     ✓ agent forwards image attachments as images[]  714ms
+ ✓ |gateway| src/gateway/server.talk-runtime.test.ts (6 tests) 1690ms
+     ✓ allows extension speech providers through the talk setup  1615ms
+ ✓ |gateway| src/gateway/server-methods/agent.create-event.test.ts (1 test) 1609ms
+     ✓ emits sessions.changed with reason create for new agent sessions  1609ms
+ ✓ |gateway| src/gateway/server.hooks.test.ts (16 tests) 1583ms
+     ✓ handles auth, wake, and agent flows  350ms
+ ✓ |gateway| src/gateway/server-methods/send.test.ts (27 tests) 1517ms
+     ✓ accepts media-only sends without message  321ms
+ ✓ |gateway| src/gateway/server.silent-scope-upgrade-reconnect.poc.test.ts (5 tests) 1481ms
+     ✓ does not rebroadcast a deleted silent pairing request after a concurrent rejection  341ms
+ ✓ |gateway| src/gateway/gateway.test.ts (4 tests) 1265ms
+     ✓ accepts a gateway agent request over ws and returns a run id  827ms
+ ✓ |gateway| src/gateway/server-plugin-bootstrap.browser-plugin.integration.test.ts (2 tests) 1311ms
+     ✓ adds browser.request and the browser control service from the bundled plugin  1307ms
+ ✓ |gateway| src/gateway/server.node-invoke-approval-bypass.test.ts (4 tests) 1310ms
+ ✓ |gateway| src/gateway/server.openai-compatible-http-write-scope-bypass.poc.test.ts (5 tests) 1243ms
+     ✓ operator.approvals stays denied on WS chat.send but compat chat HTTP restores full operator defaults  401ms
+ ✓ |gateway| src/gateway/server.auth.browser-hardening.test.ts (12 tests) 1264ms
+ ✓ |gateway| src/gateway/server.talk-config.test.ts (8 tests) 1120ms
+ ✓ |gateway| src/gateway/server.questions.test.ts (4 tests) 1182ms
+ ✓ |gateway| src/gateway/server.config-patch.test.ts (20 tests) 1192ms
+stderr | src/gateway/server.shared-auth-rotation.test.ts > gateway shared auth rotation with unchanged SecretRefs > disconnects shared-auth websocket sessions when config.apply rewrites a SecretRef token
+Config observe anomaly: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-gateway-home-3Kgiqt/.kaijibot-test/kaijibot.json (size-drop-vs-last-good:609->204)
+
+ ✓ |gateway| src/gateway/server.shared-auth-rotation.test.ts (3 tests) 1111ms
+ ✓ |gateway| src/gateway/models-http.test.ts (7 tests) 1133ms
+ ✓ |gateway| src/gateway/server.health.test.ts (8 tests) 1072ms
+ ✓ |gateway| src/gateway/server.auth.compat-baseline.test.ts (10 tests) 1047ms
+ ✓ |gateway| src/gateway/embeddings-http.test.ts (10 tests) 1082ms
+ ✓ |gateway| src/gateway/server.auth.modes.test.ts (8 tests) 997ms
+ ✓ |gateway| src/gateway/server.tools-effective.test.ts (2 tests) 992ms
+ ✓ |gateway| src/gateway/server.control-ui-root.test.ts (1 test) 984ms
+     ✓ rejects hardlinked index.html when configured root points at global KaijiBot package control-ui  353ms
+ ✓ |gateway| src/gateway/gateway-misc.test.ts (22 tests) 1020ms
+ ✓ |gateway| src/gateway/server.attention.test.ts (3 tests) 951ms
+ ✓ |gateway| src/gateway/probe.auth.integration.test.ts (2 tests) 939ms
+     ✓ keeps direct local authenticated status RPCs device-bound  800ms
+ ✓ |gateway| src/gateway/server.tools-catalog.test.ts (2 tests) 905ms
+ ✓ |gateway| src/gateway/server.skills-bins-role.test.ts (1 test) 917ms
+ ✓ |gateway| src/gateway/gateway-cli-backend.connect.test.ts (1 test) 889ms
+     ✓ connects a same-process test gateway client in minimal mode  889ms
+ ✓ |gateway| src/gateway/server.shared-token-session-rotation.test.ts (1 test) 883ms
+ ✓ |gateway| src/gateway/server.device-pair-approve-authz.test.ts (1 test) 942ms
+ ✓ |gateway| src/gateway/server.shared-token-hot-reload.test.ts (1 test) 886ms
+ ✓ |gateway| src/gateway/server.channels.test.ts (3 tests) 873ms
+ ✓ |gateway| src/gateway/server.skills-status.test.ts (1 test) 865ms
+ ✓ |gateway| src/gateway/openresponses-parity.test.ts (20 tests) 761ms
+ ✓ |gateway| src/gateway/client.test.ts (24 tests) 764ms
+ ✓ |gateway| src/gateway/server.preauth-hardening.test.ts (5 tests) 734ms
+     ✓ closes idle unauthenticated sockets after the handshake timeout  351ms
+ ✓ |gateway| src/gateway/server.minimal-channel-pin.test.ts (1 test) 745ms
+ ✓ |gateway| src/gateway/server.device-pair-approve-supersede.test.ts (1 test) 673ms
+ ✓ |gateway| src/gateway/server.legacy-migration.test.ts (2 tests) 646ms
+ ✓ |gateway| src/gateway/server-plugins.test.ts (31 tests) 507ms
+ ✓ |gateway| src/gateway/startup-auth.test.ts (21 tests) 578ms
+ ✓ |gateway| src/gateway/server-startup.test.ts (3 tests) 439ms
+ ✓ |gateway| src/gateway/server-maintenance.test.ts (8 tests) 384ms
+     ✓ does not schedule recursive media cleanup unless ttl is configured  368ms
+ ✓ |gateway| src/gateway/test-helpers.server.test.ts (4 tests) 89ms
+ ✓ |gateway| src/gateway/server/health-state.test.ts (3 tests) 337ms
+ ✓ |gateway| src/gateway/server-methods/tasks.test.ts (5 tests) 358ms
+ ✓ |gateway| src/gateway/server-methods/plugin-approval.test.ts (23 tests) 265ms
+ ✓ |gateway| src/gateway/coordination-store.test.ts (18 tests) 249ms
+ ✓ |gateway| src/gateway/client.watchdog.test.ts (7 tests) 281ms
+ ✓ |gateway| src/gateway/probe-auth.test.ts (9 tests) 270ms
+ ✓ |gateway| src/gateway/client-callsites.guard.test.ts (1 test) 201ms
+ ✓ |gateway| src/gateway/credential-precedence.parity.test.ts (4 tests) 220ms
+ ✓ |gateway| src/gateway/server-methods/agent.test.ts (25 tests) 81ms
+ ✓ |gateway| src/gateway/call.test.ts (61 tests) 58ms
+ ✓ |gateway| src/gateway/session-utils.test.ts (59 tests) 122ms
+ ✓ |gateway| src/gateway/boot.test.ts (11 tests) 119ms
+ ✓ |gateway| src/gateway/server-methods/chat.native-vision.test.ts (4 tests) 110ms
+ ✓ |gateway| src/gateway/server-methods/chat.directive-tags.test.ts (39 tests) 104ms
+ ✓ |gateway| src/gateway/server-methods/gateway-lifecycle.test.ts (3 tests) 113ms
+ ✓ |gateway| src/gateway/cognitive-delivery.test.ts (23 tests) 19ms
+ ✓ |gateway| src/gateway/model-pricing-cache.test.ts (4 tests) 94ms
+ ✓ |gateway| src/gateway/server-methods/secrets.test.ts (7 tests) 72ms
+ ✓ |gateway| src/gateway/channel-health-monitor.test.ts (30 tests) 71ms
+ ✓ |gateway| src/gateway/gateway-cli-backend.live-helpers.test.ts (4 tests) 77ms
+ ✓ |gateway| src/gateway/status-http.test.ts (9 tests) 71ms
+ ✓ |gateway| src/gateway/server-methods/stt.test.ts (9 tests) 66ms
+ ✓ |gateway| src/gateway/server/readiness.test.ts (8 tests) 62ms
+ ✓ |gateway| src/gateway/server-methods/chat.abort-persistence.test.ts (5 tests) 64ms
+ ✓ |gateway| src/gateway/models-json-auth-usage.test.ts (2 tests) 67ms
+ ✓ |gateway| src/gateway/server-methods/tts.test.ts (3 tests) 52ms
+ ✓ |gateway| src/gateway/coordination-events.test.ts (2 tests) 53ms
+ ✓ |gateway| src/gateway/sessions-patch.test.ts (29 tests) 65ms
+ ✓ |gateway| src/gateway/session-utils.subagent.test.ts (16 tests) 52ms
+ ✓ |gateway| src/gateway/tools-invoke-http.test.ts (23 tests) 37ms
+ ✓ |gateway| src/gateway/server-cron.test.ts (4 tests) 20ms
+ ✓ |gateway| src/gateway/session-utils.fs.test.ts (73 tests) 30ms
+ ✓ |gateway| src/gateway/session-utils.search.test.ts (17 tests) 53ms
+ ✓ |gateway| src/gateway/control-ui.http.test.ts (26 tests) 28ms
+ ✓ |gateway| src/gateway/attention-registry.test.ts (26 tests) 23ms
+ ✓ |gateway| src/gateway/mcp-http.test.ts (5 tests) 22ms
+ ✓ |gateway| src/gateway/session-kill-http.test.ts (11 tests) 23ms
+ ✓ |gateway| src/gateway/tools-invoke-http.cron-regression.test.ts (3 tests) 21ms
+ ✓ |gateway| src/gateway/net.test.ts (112 tests) 15ms
+ ✓ |gateway| src/gateway/server-startup-log.test.ts (5 tests) 29ms
+ ✓ |gateway| src/gateway/server-methods/cognitive.path-safety.test.ts (12 tests) 15ms
+ ✓ |gateway| src/gateway/server-chat.agent-events.test.ts (46 tests) 14ms
+ ✓ |gateway| src/gateway/chat-attachments.test.ts (14 tests) 15ms
+ ✓ |gateway| src/gateway/hooks-mapping.test.ts (21 tests) 21ms
+ ✓ |gateway| src/gateway/exec-approval-ios-push.test.ts (6 tests) 14ms
+ ✓ |gateway| src/gateway/http-utils.model-override.test.ts (1 test) 23ms
+ ✓ |gateway| src/gateway/cli-session-history.test.ts (5 tests) 11ms
+ ✓ |gateway| src/gateway/server-channels.test.ts (16 tests) 11ms
+ ✓ |gateway| src/gateway/auth.test.ts (58 tests) 11ms
+ ✓ |gateway| src/gateway/server-methods/agents-mutate.test.ts (30 tests) 9ms
+ ✓ |gateway| src/gateway/server-methods/nodes.invoke-wake.test.ts (9 tests) 11ms
+ ✓ |gateway| src/gateway/control-ui.auto-root.http.test.ts (3 tests) 7ms
+ ✓ |gateway| src/gateway/config-reload.test.ts (32 tests) 9ms
+ ✓ |gateway| src/gateway/server-methods/update.test.ts (6 tests) 8ms
+ ✓ |gateway| src/gateway/server-channels.approval-bootstrap.test.ts (2 tests) 9ms
+ ✓ |gateway| src/gateway/server-methods/usage.sessions-usage.test.ts (7 tests) 7ms
+ ✓ |gateway| src/gateway/server-http.hooks-request-timeout.test.ts (5 tests) 8ms
+ ✓ |gateway| src/gateway/server-runtime-config.test.ts (28 tests) 7ms
+ ✓ |gateway| src/gateway/server-node-events.test.ts (29 tests) 7ms
+ ✓ |gateway| src/gateway/server-methods/chat-sanitize.test.ts (16 tests) 6ms
+ ✓ |gateway| src/gateway/server/ws-connection/handshake-auth-helpers.test.ts (15 tests) 7ms
+ ✓ |gateway| src/gateway/protocol/console-examples.test.ts (2 tests) 6ms
+ ✓ |gateway| src/gateway/server-restart-sentinel.test.ts (5 tests) 6ms
+ ✓ |gateway| src/gateway/server-methods/chat-transcript-inject.test.ts (2 tests) 5ms
+ ✓ |gateway| src/gateway/auth-rate-limit.test.ts (22 tests) 6ms
+ ✓ |gateway| src/gateway/server-methods/config.shared-auth.test.ts (4 tests) 5ms
+ ✓ |gateway| src/gateway/server-methods/skills.search-detail.test.ts (9 tests) 5ms
+ ✓ |gateway| src/gateway/server-methods/chat-webchat-media.test.ts (6 tests) 6ms
+ ✓ |gateway| src/gateway/server/plugins-http.test.ts (18 tests) 6ms
+ ✓ |gateway| src/gateway/session-compaction-checkpoints.test.ts (1 test) 5ms
+ ✓ |gateway| src/gateway/server-methods/auth.test.ts (18 tests) 5ms
+ ✓ |gateway| src/gateway/server-methods.control-plane-rate-limit.test.ts (5 tests) 5ms
+ ✓ |gateway| src/gateway/connection-auth.test.ts (12 tests) 5ms
+ ✓ |gateway| src/gateway/server/plugins-http.runtime-scopes.test.ts (6 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/devices.test.ts (11 tests) 4ms
+ ✓ |gateway| src/gateway/question-manager.test.ts (6 tests) 4ms
+ ✓ |gateway| src/gateway/method-scopes.test.ts (52 tests) 4ms
+ ✓ |gateway| src/gateway/node-invoke-system-run-approval.test.ts (13 tests) 5ms
+ ✓ |gateway| src/gateway/server-methods/tools-effective.test.ts (9 tests) 4ms
+ ✓ |gateway| src/gateway/chat-abort.test.ts (5 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/tools-catalog.test.ts (6 tests) 4ms
+ ✓ |gateway| src/gateway/protocol/typebox-validator.test.ts (12 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/push.test.ts (7 tests) 4ms
+ ✓ |gateway| src/gateway/ws-log.test.ts (10 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/agent-wait-dedupe.test.ts (7 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/config.invalid-file.test.ts (4 tests) 4ms
+ ✓ |gateway| src/gateway/openresponses-phase.test.ts (4 tests) 4ms
+ ✓ |gateway| src/gateway/protocol/cron-validators.test.ts (12 tests) 4ms
+ ✓ |gateway| src/gateway/credentials.test.ts (31 tests) 4ms
+ ✓ |gateway| src/gateway/probe.test.ts (10 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/sessions.send-followup-status.test.ts (1 test) 3ms
+ ✓ |gateway| src/gateway/server-methods/usage.test.ts (12 tests) 4ms
+ ✓ |gateway| src/gateway/server-startup-memory.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server-methods/doctor.test.ts (4 tests) 4ms
+ ✓ |gateway| src/gateway/session-history-state.test.ts (2 tests) 4ms
+ ✓ |gateway| src/gateway/http-utils.request-context.test.ts (13 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/config.test.ts (5 tests) 4ms
+ ✓ |gateway| src/gateway/server-methods/nodes-pending.test.ts (3 tests) 4ms
+ ✓ |gateway| src/gateway/chat-sanitize.test.ts (15 tests) 3ms
+ ✓ |gateway| src/gateway/http-utils.authorize-request.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server.lazy.test.ts (1 test) 3ms
+ ✓ |gateway| src/gateway/server-methods/chat.abort-authorization.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server-restart-deferral.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server-close.test.ts (3 tests) 3ms
+ ✓ |gateway| src/gateway/server/ws-connection/auth-context.test.ts (9 tests) 3ms
+ ✓ |gateway| src/gateway/server-methods/skills.clawhub.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server-session-key.test.ts (4 tests) 3ms
+ ✓ |gateway| src/gateway/server/ws-connection/auth-context.state.test.ts (3 tests) 3ms
+ ✓ |gateway| src/gateway/security-path.test.ts (15 tests) 3ms
+ ✓ |gateway| src/gateway/resolve-configured-secret-input-string.test.ts (8 tests) 3ms
+ ✓ |gateway| src/gateway/http-endpoint-helpers.test.ts (6 tests) 3ms
+ ✓ |gateway| src/gateway/client-bootstrap.test.ts (3 tests) 3ms
+ ✓ |gateway| src/gateway/server-http.stages.test.ts (5 tests) 3ms
+ ✓ |gateway| src/gateway/server-methods/channels.status.test.ts (1 test) 3ms
+ ✓ |gateway| src/gateway/sessions-resolve.test.ts (2 tests) 3ms
+ ✓ |gateway| src/gateway/server-methods/talk.test.ts (1 test) 3ms
+ ✓ |gateway| src/gateway/http-common.test.ts (6 tests) 3ms
+ ✓ |gateway| src/gateway/session-transcript-key.test.ts (5 tests) 2ms
+ ✓ |gateway| src/gateway/control-ui-csp.test.ts (12 tests) 3ms
+ ✓ |gateway| src/gateway/server.ios-client-id.test.ts (3 tests) 3ms
+ ✓ |gateway| src/gateway/operator-approvals-client.test.ts (2 tests) 3ms
+ ✓ |gateway| src/gateway/protocol/index.test.ts (8 tests) 2ms
+ ✓ |gateway| src/gateway/node-pending-work.test.ts (6 tests) 3ms
+ ✓ |gateway| src/gateway/server-methods/chat.inject.parentid.test.ts (1 test) 3ms
+ ✓ |gateway| src/gateway/node-invoke-system-run-approval-match.test.ts (8 tests) 2ms
+ ✓ |gateway| src/gateway/coordination-text.test.ts (8 tests) 2ms
+ ✓ |gateway| src/gateway/live-tool-probe-utils.test.ts (29 tests) 3ms
+ ✓ |gateway| src/gateway/openai-http.image-budget.test.ts (2 tests) 3ms
+ ✓ |gateway| src/gateway/server/http-listen.test.ts (3 tests) 3ms
+ ✓ |gateway| src/gateway/channel-health-policy.test.ts (14 tests) 2ms
+ ✓ |gateway| src/gateway/protocol/primitives.secretref.test.ts (2 tests) 2ms
+ ✓ |gateway| src/gateway/server-methods/nodes.canvas-capability-refresh.test.ts (2 tests) 2ms
+ ✓ |gateway| src/gateway/node-catalog.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/session-subagent-reactivation.test.ts (1 test) 2ms
+ ✓ |gateway| src/gateway/live-agent-probes.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/server-methods/devices.display-name.test.ts (2 tests) 2ms
+ ✓ |gateway| src/gateway/control-ui-routing.test.ts (16 tests) 2ms
+ ✓ |gateway| src/gateway/server-methods/skills.update.normalizes-api-key.test.ts (1 test) 2ms
+ ✓ |gateway| src/gateway/origin-check.test.ts (10 tests) 2ms
+ ✓ |gateway| src/gateway/server-startup-session-migration.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/server-methods/chat.rewrite-media.test.ts (6 tests) 2ms
+ ✓ |gateway| src/gateway/server/ws-connection/connect-policy.test.ts (6 tests) 2ms
+ ✓ |gateway| src/gateway/cognitive-persona-merge.test.ts (2 tests) 2ms
+ ✓ |gateway| src/gateway/server/presence-events.test.ts (1 test) 2ms
+ ✓ |gateway| src/gateway/server/ws-connection/unauthorized-flood-guard.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/server-discovery.test.ts (3 tests) 2ms
+ ✓ |gateway| src/gateway/agent-prompt.test.ts (6 tests) 2ms
+ ✓ |gateway| src/gateway/android-node.capabilities.policy-config.test.ts (6 tests) 2ms
+ ✓ |gateway| src/gateway/auth-mode-policy.test.ts (5 tests) 2ms
+ ✓ |gateway| src/gateway/protocol/connect-error-details.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/session-lifecycle-state.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/reconnect-gating.test.ts (10 tests) 2ms
+ ✓ |gateway| src/gateway/assistant-identity.test.ts (3 tests) 2ms
+ ✓ |gateway| src/gateway/server/plugin-route-runtime-scopes.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/session-message-run.test.ts (4 tests) 1ms
+ ✓ |gateway| src/gateway/role-policy.test.ts (4 tests) 1ms
+ ✓ |gateway| src/gateway/handshake-timeouts.test.ts (5 tests) 1ms
+ ✓ |gateway| src/gateway/device-auth.test.ts (6 tests) 2ms
+ ✓ |gateway| src/gateway/input-allowlist.test.ts (3 tests) 1ms
+ ✓ |gateway| src/gateway/device-display-name.test.ts (3 tests) 2ms
+ ✓ |gateway| src/gateway/node-command-policy.test.ts (1 test) 1ms
+ ✓ |gateway| src/gateway/android-node.capabilities.policy-source.test.ts (4 tests) 1ms
+ ✓ |gateway| src/gateway/server.impl.consolidation-wiring.test.ts (2 tests) 1ms
+ ✓ |gateway| src/gateway/channel-status-patches.test.ts (1 test) 1ms
+ ✓ |gateway| src/gateway/system-run-approval-binding.test.ts (1 test) 1ms
+ ✓ |gateway| src/gateway/test-helpers.agent-results.test.ts (2 tests) 1ms
+ ✓ |gateway| src/gateway/protocol/push.test.ts (1 test) 1ms
+
+ Test Files  236 passed (236)
+      Tests  2513 passed | 2 skipped (2515)
+   Start at  21:31:24
+   Duration  183.93s (transform 2.24s, setup 792ms, import 53.59s, tests 121.27s, environment 9ms)
+

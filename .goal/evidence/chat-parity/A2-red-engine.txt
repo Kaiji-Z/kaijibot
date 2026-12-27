@@ -1,0 +1,40 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents/pi-embedded-runner/runs.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |agents| src/agents/pi-embedded-runner/runs.test.ts (9 tests | 1 failed) 9ms
+     ✓ aborts only compacting runs in compacting mode 2ms
+     ✓ aborts every active run in all mode 0ms
+     ✓ waits for active runs to drain 1ms
+     ✓ returns drained=false when timeout elapses 1ms
+     ✓ shares active run state across distinct module instances 3ms
+     ✓ tracks and clears per-session transcript snapshots for active runs 0ms
+     × names the run registered on a session, for as long as it is the one writing it 1ms
+     ✓ stores and consumes pending live model switch requests 0ms
+     ✓ drops pending live model switch requests when the run clears 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/runs.test.ts > pi-embedded runner run registry > names the run registered on a session, for as long as it is the one writing it
+TypeError: resolveActiveEmbeddedRunId is not a function
+ ❯ src/agents/pi-embedded-runner/runs.test.ts:152:12
+    150|     // frames, so the Control UI pairs a final with its row by id inst…
+    151|     const handle = { ...createRunHandle(), runId: "run-42" };
+    152|     expect(resolveActiveEmbeddedRunId("agent:main:main")).toBeUndefine…
+       |            ^
+    153|
+    154|     setActiveEmbeddedRun("session-mirror", handle, "agent:main:main");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  20:02:15
+   Duration  362ms (transform 145ms, setup 8ms, import 306ms, tests 9ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

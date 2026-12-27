@@ -1,0 +1,16 @@
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/session-message-events.test.ts src/gateway/session-message-run.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/session-message-run.test.ts (4 tests) 2ms
+ ✓ |gateway| src/gateway/session-message-events.test.ts (9 tests) 1717ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  20:04:49
+   Duration  2.43s (transform 845ms, setup 15ms, import 683ms, tests 1.72s, environment 0ms)
+
+exit=0
