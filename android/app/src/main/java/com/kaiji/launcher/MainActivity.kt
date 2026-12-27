@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         detector.execute {
             val local = LocalEntry.state(
                 termuxInstalled = LocalProbe.isTermuxInstalled(pm),
+                termuxBootInstalled = LocalProbe.isTermuxBootInstalled(pm),
                 gatewayReachable = LocalProbe.isGatewayReachable(GatewayLinks.LOCAL_PAGE_URL),
             )
             val gateways = ProfileStore(this@MainActivity).allByRecency()
@@ -111,6 +112,7 @@ class MainActivity : AppCompatActivity() {
         localStatus.text = getString(
             when (local) {
                 LocalState.TERMUX_MISSING -> R.string.local_status_termux_missing
+                LocalState.TERMUX_BOOT_MISSING -> R.string.local_status_termux_boot_missing
                 LocalState.GATEWAY_DOWN -> R.string.local_status_gateway_down
                 LocalState.READY -> R.string.local_status_ready
             },

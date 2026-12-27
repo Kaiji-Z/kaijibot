@@ -21,6 +21,7 @@
     <string name="detecting">Checking…</string>
 
     <string name="local_status_termux_missing">Termux is not installed</string>
+    <string name="local_status_termux_boot_missing">Termux is installed, Termux:Boot is not</string>
     <string name="local_status_gateway_down">Termux is installed, the gateway is not running</string>
     <string name="local_status_ready">KaijiBot is running</string>
     <string name="remote_status_tailscale_missing">Tailscale is not installed</string>
@@ -31,9 +32,12 @@
     <!-- 本机 -->
     <string name="local_title">On this phone</string>
     <string name="local_desc_termux_missing">The installer is bundled. Nothing to download.</string>
+    <string name="local_desc_termux_boot_missing">The installer is bundled. Termux:Boot starts KaijiBot again after a reboot.</string>
     <string name="local_desc_gateway_down">Paste the command below into Termux and run it (once).</string>
     <string name="local_desc_ready">KaijiBot lives on this phone.</string>
     <string name="local_action_install_termux">Install Termux</string>
+    <string name="local_action_install_termux_boot">Install Termux:Boot</string>
+    <string name="local_action_skip_termux_boot">Skip for now</string>
     <string name="local_action_copy_and_open">Copy command and open Termux</string>
     <string name="local_action_open">Open KaijiBot</string>
     <string name="local_cmd_hint">Paste into Termux and run</string>
@@ -114,7 +118,7 @@
 
     <!-- 常用操作 -->
     <string name="help_title">Common tasks</string>
-    <string name="help_subtitle">Tap a row to copy its command and open Termux</string>
+    <string name="help_subtitle">Rows copy their command and open Termux; two rows install a Termux plugin</string>
     <string name="help_section_gateway">Gateway</string>
     <string name="help_section_maintenance">Maintenance</string>
     <string name="help_section_system">System</string>
@@ -128,16 +132,24 @@
     <string name="help_battery">Battery optimization whitelist</string>
     <string name="help_battery_note">Keeps Android from killing the background process</string>
     <string name="help_boot">Start on boot</string>
-    <string name="help_boot_note">Needs the Termux:Boot app</string>
+    <string name="help_boot_note">Tap to copy the start command and open Termux</string>
+    <string name="help_boot_note_missing">Termux:Boot is not installed — tap to install the bundled one</string>
+    <string name="help_api">Termux:API</string>
+    <string name="help_api_note_missing">Not installed. With it KaijiBot can control this phone through Termux commands: read notifications, contacts and messages, get the location, take photos, speak out loud.</string>
+    <string name="help_api_note">Installed. KaijiBot can control this phone through Termux commands.</string>
+    <string name="help_api_installed">Termux:API %1$s is installed</string>
     <string name="help_copied">Copied: %1$s</string>
     <string name="help_battery_fail">Could not open the battery settings</string>
     <string name="help_browser_fail">Could not open a browser</string>
-    <string name="help_boot_browser_fail">Could not open a browser. The command is copied.</string>
 
     <string name="third_party_title">Third-party components</string>
-    <string name="third_party_desc">These two installers are bundled so the setup works offline. They are shipped unmodified.</string>
+    <string name="third_party_desc">These installers are bundled so the setup works offline. They are shipped unmodified.</string>
     <string name="third_party_termux_name">Termux</string>
     <string name="third_party_termux_note">GPL-3.0 · github.com/termux/termux-app</string>
     <string name="third_party_tailscale_name">Tailscale</string>
     <string name="third_party_tailscale_note">BSD-3-Clause · tailscale.com</string>
+    <string name="third_party_termux_boot_name">Termux:Boot</string>
+    <string name="third_party_termux_boot_note">GPL-3.0 · github.com/termux/termux-boot</string>
+    <string name="third_party_termux_api_name">Termux:API</string>
+    <string name="third_party_termux_api_note">GPL-3.0 · github.com/termux/termux-api</string>
 </resources>

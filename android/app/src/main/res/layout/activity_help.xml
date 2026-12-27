@@ -354,12 +354,50 @@
                         android:layout_height="wrap_content"
                         android:text="@string/help_boot" />
 
+                    <!-- Says whether a tap installs the bundled Termux:Boot or copies the start command. -->
                     <TextView
+                        android:id="@+id/cmdBootNote"
                         style="@style/KaijiCaption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:text="@string/help_boot_note" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <!-- Termux:API is installed from here alone, not by the guide (operator decision of 2026-12-27). -->
+            <LinearLayout
+                android:id="@+id/cmdApi"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_phone"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/help_api" />
+
+                    <TextView
+                        android:id="@+id/cmdApiNote"
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/help_api_note_missing" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -462,6 +500,90 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:text="@string/third_party_tailscale_note" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/pkgTermuxBoot"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/third_party_termux_boot_name" />
+
+                    <TextView
+                        android:id="@+id/termuxBootVersion"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:textColor="@color/ink_faint" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/third_party_termux_boot_note" />
+                </LinearLayout>
+            </LinearLayout>
+            <View style="@style/KaijiHairline" />
+
+            <LinearLayout
+                android:id="@+id/pkgTermuxApi"
+                style="@style/KaijiHelpRow">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_phone"
+                    android:tint="@color/ink_muted" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/KaijiRowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/third_party_termux_api_name" />
+
+                    <TextView
+                        android:id="@+id/termuxApiVersion"
+                        style="@style/KaijiRowCommand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:textColor="@color/ink_faint" />
+
+                    <TextView
+                        style="@style/KaijiCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/third_party_termux_api_note" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

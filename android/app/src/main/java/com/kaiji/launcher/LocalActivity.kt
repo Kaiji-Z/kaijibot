@@ -27,6 +27,7 @@ class LocalActivity : AppCompatActivity() {
         const val EXTRA_SKIP_CHECKS = "skipLocalChecks"
         const val TERMUX_PACKAGE = LocalProbe.TERMUX_PACKAGE
         const val INSTALL_CMD = "curl -fsSL https://gitee.com/kaiji1126/kaijibot/raw/main/scripts/install-termux.sh | bash"
+        private const val STATE_BOOT_SKIPPED = "bootSkipped"
     }
 
     private lateinit var statusDot: View
@@ -35,10 +36,12 @@ class LocalActivity : AppCompatActivity() {
     private lateinit var commandBlock: View
     private lateinit var hintText: TextView
     private lateinit var actionButton: Button
+    private lateinit var skipButton: View
     private val detector = Executors.newSingleThreadExecutor()
     private var generation = 0
     private var pageUrl = GatewayLinks.LOCAL_PAGE_URL
     private var skipChecks = false
+    private var bootSkipped = false
     private var state: LocalState = LocalState.TERMUX_MISSING
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +50,7 @@ class LocalActivity : AppCompatActivity() {
             skipChecks = intent.getBooleanExtra(EXTRA_SKIP_CHECKS, false)
             LocalProbe.debugPageUrl(intent.getStringExtra(EXTRA_LOCAL_URL))?.let { pageUrl = it }
         }
+        bootSkipped = savedInstanceState?.getBoolean(STATE_BOOT_SKIPPED) ?: false
         setContentView(R.layout.activity_local)
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
@@ -54,15 +58,26 @@ class LocalActivity : AppCompatActivity() {
         commandBlock = findViewById(R.id.commandBlock)
         hintText = findViewById(R.id.hintText)
         actionButton = findViewById(R.id.actionButton)
+        skipButton = findViewById(R.id.skipButton)
         findViewById<TextView>(R.id.titleText).setText(R.string.local_title)
         findViewById<TextView>(R.id.commandText).text = INSTALL_CMD
         findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         actionButton.setOnClickListener { perform(state.action) }
+        skipButton.setOnClickListener {
+            LauncherLog.action("LOCAL_ACTION", "SKIP_${LocalAction.INSTALL_TERMUX_BOOT.name}")
+            bootSkipped = true
+            detect()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         detect()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_BOOT_SKIPPED, bootSkipped)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -74,6 +89,7 @@ class LocalActivity : AppCompatActivity() {
         val gen = ++generation
         val skip = skipChecks
         val url = pageUrl
+        val bootSkipped = bootSkipped
         detector.execute {
             // Reachability is the only signal that KaijiBot is installed, and it wins over the Termux check.
             val next = if (skip) {
@@ -81,7 +97,9 @@ class LocalActivity : AppCompatActivity() {
             } else {
                 LocalEntry.state(
                     termuxInstalled = LocalProbe.isTermuxInstalled(packageManager),
+                    termuxBootInstalled = LocalProbe.isTermuxBootInstalled(packageManager),
                     gatewayReachable = LocalProbe.isGatewayReachable(url),
+                    bootSkipped = bootSkipped,
                 )
             }
             runOnUiThread {
@@ -98,11 +116,18 @@ class LocalActivity : AppCompatActivity() {
         LauncherLog.event("LOCAL_STATE", "state" to next.name.lowercase(Locale.ROOT), "url" to GatewayLinks.logSafe(pageUrl))
         commandBlock.visibility = if (next == LocalState.GATEWAY_DOWN) View.VISIBLE else View.GONE
         hintText.visibility = if (next == LocalState.GATEWAY_DOWN) View.VISIBLE else View.GONE
+        skipButton.visibility = if (next == LocalEntry.skippable) View.VISIBLE else View.GONE
         when (next) {
             LocalState.TERMUX_MISSING -> {
                 statusText.text = getString(R.string.local_status_termux_missing)
                 descText.text = getString(R.string.local_desc_termux_missing)
                 actionButton.setText(R.string.local_action_install_termux)
+            }
+
+            LocalState.TERMUX_BOOT_MISSING -> {
+                statusText.text = getString(R.string.local_status_termux_boot_missing)
+                descText.text = getString(R.string.local_desc_termux_boot_missing)
+                actionButton.setText(R.string.local_action_install_termux_boot)
             }
 
             LocalState.GATEWAY_DOWN -> {
@@ -124,6 +149,9 @@ class LocalActivity : AppCompatActivity() {
         when (action) {
             LocalAction.INSTALL_TERMUX ->
                 BundledApkInstaller.install(this, R.raw.termux, "termux.apk", TERMUX_PACKAGE)
+
+            LocalAction.INSTALL_TERMUX_BOOT ->
+                BundledApkInstaller.install(this, R.raw.termux_boot, "termux-boot.apk", LocalProbe.TERMUX_BOOT_PACKAGE)
 
             LocalAction.COPY_COMMAND_AND_OPEN_TERMUX -> {
                 copyToClipboard("KaijiBot", INSTALL_CMD, getString(R.string.local_command_copied))

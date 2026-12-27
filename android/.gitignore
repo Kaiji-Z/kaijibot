@@ -8,6 +8,8 @@ local.properties
 # pinned in bundles.lock.json)
 app/src/main/res/raw/termux.apk
 app/src/main/res/raw/tailscale.apk
+app/src/main/res/raw/termux_boot.apk
+app/src/main/res/raw/termux_api.apk
 
 # IDE
 .idea/

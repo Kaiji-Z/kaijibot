@@ -5,11 +5,14 @@ package com.kaiji.launcher.core
  * or on a remote computer) and the two guides. Activities turn sensor results into the
  * booleans, then render the state.
  */
-enum class LocalAction { INSTALL_TERMUX, COPY_COMMAND_AND_OPEN_TERMUX, OPEN_KAIJIBOT }
+enum class LocalAction { INSTALL_TERMUX, INSTALL_TERMUX_BOOT, COPY_COMMAND_AND_OPEN_TERMUX, OPEN_KAIJIBOT }
 
 enum class LocalState(val action: LocalAction) {
     /** Termux is not installed: offer the bundled Termux APK. */
     TERMUX_MISSING(LocalAction.INSTALL_TERMUX),
+
+    /** Termux is installed without Termux:Boot: offer the bundled Termux:Boot APK. */
+    TERMUX_BOOT_MISSING(LocalAction.INSTALL_TERMUX_BOOT),
 
     /** Termux is installed but nothing listens on the gateway port: copy the install command. */
     GATEWAY_DOWN(LocalAction.COPY_COMMAND_AND_OPEN_TERMUX),
@@ -19,16 +22,33 @@ enum class LocalState(val action: LocalAction) {
 }
 
 object LocalEntry {
-    /** Reachability wins: it is the only signal that KaijiBot is installed. */
-    fun state(termuxInstalled: Boolean, gatewayReachable: Boolean): LocalState = when {
+    /**
+     * Reachability wins: it is the only signal that KaijiBot is installed. Termux:Boot, which
+     * starts the gateway again after a reboot, is a step of the guide right after Termux, with a
+     * tap of its own (operator decision of 2026-12-27, which raised the tap ceiling with it). It
+     * is also the one step that can be skipped: a Termux from another source (F-Droid signs its
+     * own builds) refuses the bundled Termux:Boot, and the guide must still reach the install
+     * command. A skip lasts until the guide is opened again.
+     */
+    fun state(
+        termuxInstalled: Boolean,
+        termuxBootInstalled: Boolean,
+        gatewayReachable: Boolean,
+        bootSkipped: Boolean = false,
+    ): LocalState = when {
         gatewayReachable -> LocalState.READY
         !termuxInstalled -> LocalState.TERMUX_MISSING
+        !termuxBootInstalled && !bootSkipped -> LocalState.TERMUX_BOOT_MISSING
         else -> LocalState.GATEWAY_DOWN
     }
+
+    /** The state whose step the user may leave undone; every other step has to be taken. */
+    val skippable: LocalState = LocalState.TERMUX_BOOT_MISSING
 
     /** Fresh phone → first Control UI. One primary tap per state; the last one opens the UI. */
     val FRESH_INSTALL_ACTIONS: List<LocalAction> = listOf(
         LocalAction.INSTALL_TERMUX,
+        LocalAction.INSTALL_TERMUX_BOOT,
         LocalAction.COPY_COMMAND_AND_OPEN_TERMUX,
         LocalAction.OPEN_KAIJIBOT,
     )
@@ -109,8 +129,12 @@ object RemoteEntry {
 }
 
 object TapBudget {
-    /** R5: one tap on the first screen, then at most this many taps inside either guide. */
-    const val FRESH_INSTALL_MAX_TAPS = 4
+    /**
+     * R5: one tap on the first screen, then at most this many taps inside either guide. Five
+     * since the guide gained its Termux:Boot step (operator decision of 2026-12-27); the 远端
+     * guide still needs four.
+     */
+    const val FRESH_INSTALL_MAX_TAPS = 5
     const val RETURNING_MAX_TAPS = 2
 
     fun freshInstallTaps(actions: List<*>): Int = 1 + actions.size

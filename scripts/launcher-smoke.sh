@@ -22,9 +22,9 @@
 #   LAUNCHER_SMOKE_SHOTS              a directory (Windows path) to save a screenshot in at the
 #                                     points marked `shot`; unset saves nothing
 #
-# P1 and P8 expect an emulator image without Termux and Tailscale; the script removes both if an
-# earlier run left them behind. A running emulator is reused and left running; one this script
-# starts is stopped at the end.
+# P1 and P8 expect an emulator image without Termux (and its plugins) and Tailscale; the script
+# removes them if an earlier run left them behind. A running emulator is reused and left running;
+# one this script starts is stopped at the end.
 #
 # Output: one `PASS <id> <name> [taps=<n>]` or `FAIL <id> <name> <reason>` line per step and a final
 # `real-home-new-files=<n>`. Exit status 0 only when all twelve pass and n is 0. Nothing here touches
@@ -488,9 +488,10 @@ fi
 [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { echo "emulator did not boot"; exit 2; }
 echo "device: $EMU_SERIAL ($(adb shell getprop ro.build.version.release 2>/dev/null | tr -d '\r'))"
 
-# The steps need an image without Termux and Tailscale (P1 and P8 expect both missing); a
-# previous run may have left them behind. Tailscale is installed between P3 and P4 and removed again.
-for package in com.termux com.tailscale.ipn; do
+# The steps need an image without Termux, its plugins and Tailscale (P1 and P8 expect them
+# missing); a previous run may have left them behind. Tailscale is installed between P3 and P4 and
+# removed again, Termux at the end of P8.
+for package in com.termux com.termux.boot com.termux.api com.tailscale.ipn; do
   if adb shell pm list packages "$package" 2>/dev/null | tr -d '\r' | grep -q "package:$package"; then
     echo "uninstalling $package (left behind by an earlier run)"
     adb shell pm uninstall "$package" | tr -d '\r'
@@ -769,6 +770,21 @@ tapid actionButton || rc=1
 waitfor "INSTALL_PROMPT package=com.termux" 20 || rc=1
 installer_in_front || { echo "  focus: $(focus)"; rc=1; }
 adb shell input keyevent KEYCODE_BACK
+# With Termux in place the guide's next step is the bundled Termux:Boot, and it is the one step
+# that can be skipped (operator decisions of 2026-12-27).
+adb install -r -t "$(cygpath -w "$DST/app/src/main/res/raw/termux.apk")" 2>&1 | tail -1 | sed 's/^/  /'
+route local --es localUrl http://127.0.0.1:18797 > /dev/null
+waitfor "LOCAL_STATE state=termux_boot_missing" 25 || rc=1
+tapid actionButton || rc=1
+waitfor "INSTALL_PROMPT package=com.termux.boot" 20 || rc=1
+installer_in_front || { echo "  focus: $(focus)"; rc=1; }
+adb shell input keyevent KEYCODE_BACK
+route local --es localUrl http://127.0.0.1:18797 > /dev/null
+waitfor "LOCAL_STATE state=termux_boot_missing" 25 || rc=1
+tapid skipButton || rc=1
+waitfor "LOCAL_ACTION SKIP_INSTALL_TERMUX_BOOT" 10 || rc=1
+waitfor "LOCAL_STATE state=gateway_down" 25 || rc=1
+adb shell pm uninstall com.termux | tr -d '\r' | sed 's/^/  /'
 record P8 "install prompts" "$rc"
 
 # ---------------------------------------------------------------- P9 the paired gateway's home

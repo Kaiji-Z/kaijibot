@@ -21,12 +21,27 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 
-/** The two on-phone signals: is Termux installed, does the local gateway answer on its port. */
+/**
+ * The on-phone signals: is Termux installed, is its boot plugin installed, does the local
+ * gateway answer on its port.
+ */
 object LocalProbe {
     const val TERMUX_PACKAGE = "com.termux"
+
+    /**
+     * Termux's plugins, bundled since 2026-12-27. They go with the Termux the launcher installs
+     * (the GitHub build): every Termux app on a phone has to carry the same signature, and
+     * F-Droid signs its own.
+     */
+    const val TERMUX_BOOT_PACKAGE = "com.termux.boot"
+    const val TERMUX_API_PACKAGE = "com.termux.api"
     private const val GATEWAY_TIMEOUT_MS = 300
 
     fun isTermuxInstalled(pm: PackageManager): Boolean = isInstalled(pm, TERMUX_PACKAGE)
+
+    fun isTermuxBootInstalled(pm: PackageManager): Boolean = isInstalled(pm, TERMUX_BOOT_PACKAGE)
+
+    fun isTermuxApiInstalled(pm: PackageManager): Boolean = isInstalled(pm, TERMUX_API_PACKAGE)
 
     fun isInstalled(pm: PackageManager, packageName: String): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

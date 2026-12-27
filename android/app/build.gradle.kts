@@ -55,6 +55,8 @@ android {
         versionName = launcherVersionName
 
         buildConfigField("String", "TERMUX_VERSION", bundledVersion("com.termux"))
+        buildConfigField("String", "TERMUX_BOOT_VERSION", bundledVersion("com.termux.boot"))
+        buildConfigField("String", "TERMUX_API_VERSION", bundledVersion("com.termux.api"))
         buildConfigField("String", "TAILSCALE_VERSION", bundledVersion("com.tailscale.ipn"))
         buildConfigField("long", "TAILSCALE_VERSION_CODE", bundledVersionCode("com.tailscale.ipn"))
     }

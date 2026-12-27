@@ -1,8 +1,8 @@
 # KaijiBot Android Launcher
 
-手机上连接 KaijiBot 的统一入口。每次打开先问一句「KaijiBot 安装在哪里？」：装在本机，就走 Termux 引导；装在远端，就连上已经部署好的远端网关。Termux 和 Tailscale 两份安装包都内置在 APK 里，不联网也能装好；Control UI 直接在 App 内使用；退到后台后新消息变成系统通知，点一下回到那段会话。
+手机上连接 KaijiBot 的统一入口。每次打开先问一句「KaijiBot 安装在哪里？」：装在本机，就走 Termux 引导；装在远端，就连上已经部署好的远端网关。Termux、它的两个插件 Termux:Boot 和 Termux:API，以及 Tailscale 四份安装包都内置在 APK 里，不联网也能装好；Control UI 直接在 App 内使用；退到后台后新消息变成系统通知，点一下回到那段会话。
 
-**下载**：[GitHub Release `launcher` tag](https://github.com/Kaiji-Z/kaijibot/releases/tag/launcher) — `kaijibot-launcher.apk`（内置 Termux 与 Tailscale，约 150 MB）
+**下载**：[GitHub Release `launcher` tag](https://github.com/Kaiji-Z/kaijibot/releases/tag/launcher) — `kaijibot-launcher.apk`（内置 Termux、Termux:Boot、Termux:API 与 Tailscale，约 160 MB）
 
 **升级**：APK 用固定的发布密钥签名（CI 从仓库 secrets 取），新版直接覆盖安装，不用卸载旧版；`versionCode` 随主分支提交数递增，App 版本号（设置里的「版本」）就是构建时仓库的版本。例外只有一次：签名密钥启用（2026-12-26）之前装过的旧版是按构建机临时密钥签的，从那一版升上来要卸载一次，之后就一直平滑了。
 
@@ -14,11 +14,14 @@
 
 ### 本机 · 这台手机
 
-| 状态                                   | 主按钮                | 做了什么                                                 |
-| -------------------------------------- | --------------------- | -------------------------------------------------------- |
-| 没有装 Termux（`com.termux`）          | 安装 Termux           | 从 APK 内部解压 `termux.apk`，交给系统安装器，不需要联网 |
-| 装了 Termux，网关没有应答              | 复制命令并打开 Termux | 把安装命令复制到剪贴板并打开 Termux，长按粘贴、回车      |
-| 网关在运行（`http://127.0.0.1:18789`） | 打开 KaijiBot         | 进入 App 内的 Control UI                                 |
+| 状态                                                 | 主按钮                | 做了什么                                                                                                                                                                                                   |
+| ---------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 没有装 Termux（`com.termux`）                        | 安装 Termux           | 从 APK 内部解压 `termux.apk`，交给系统安装器，不需要联网                                                                                                                                                   |
+| 装了 Termux，没有装 Termux:Boot（`com.termux.boot`） | 安装 Termux:Boot      | 从 APK 内部解压 `termux_boot.apk`，交给系统安装器。这是唯一可以跳过的一步（主按钮下面的「暂时跳过」）：从别的来源装的 Termux（F-Droid 的签名不同）装不上内置的这份，跳过后照常往下走；下次打开引导还会再问 |
+| 装了 Termux 和 Termux:Boot，网关没有应答             | 复制命令并打开 Termux | 把安装命令复制到剪贴板并打开 Termux，长按粘贴、回车                                                                                                                                                        |
+| 网关在运行（`http://127.0.0.1:18789`）               | 打开 KaijiBot         | 进入 App 内的 Control UI                                                                                                                                                                                   |
+
+新手机从打开启动器到第一次进入界面共 5 下（2026-12-27 定的，之前是 4 下）：选「本机」、安装 Termux、安装 Termux:Boot、复制命令并打开 Termux、打开 KaijiBot。上限写在 `core/EntryState.kt` 的 `TapBudget` 里，`EntryStateTest` 守着它。
 
 本机网关的页面不需要配对：网关自己把共享令牌交给回环地址上的页面，页面生成自己的设备身份。
 
@@ -63,11 +66,11 @@
 
 ### 帮助页
 
-首屏底部的「帮助」是「常用操作」：点一行就把命令复制到剪贴板并跳到 Termux（没有装 Termux 时只复制）。命令分成三组——网关（状态、启动、重启、停止、日志）、维护（更新、重新配置）、系统（电池优化白名单、开机自启动）——每条命令只有一个来源（`HelpActivity`），行上显示的就是点下去复制的那一条。底部列出内置的第三方组件及其版本和许可证：Termux（GPL-3.0）、Tailscale（BSD-3-Clause）。两份安装包保持官方原样。
+首屏底部的「帮助」是「常用操作」：点一行就把命令复制到剪贴板并跳到 Termux（没有装 Termux 时只复制）。命令分成三组——网关（状态、启动、重启、停止、日志）、维护（更新、重新配置）、系统（电池优化白名单、开机自启动、Termux:API）——每条命令只有一个来源（`HelpActivity`），行上显示的就是点下去复制的那一条。「开机自启动」那一行看情况：没装 Termux:Boot 时点一下装内置的那份，装了之后点一下复制启动命令。「Termux:API」不在本机引导里，只在这里装（2026-12-27 定的）。KaijiBot 的 shell 工具跑在 Termux 里，装了它之后能通过 `termux-*` 命令控制手机（通知、短信、定位、拍照、朗读等）。这些命令由 Termux 里的 `termux-api` 包提供，`kaijibot android-install` 会顺带装上。底部列出内置的第三方组件及其版本和许可证：Termux（GPL-3.0）、Termux:Boot（GPL-3.0）、Termux:API（GPL-3.0）、Tailscale（BSD-3-Clause）。四份安装包保持官方原样。
 
 ## 技术方案
 
-- **内置包**：`app/src/main/res/raw/termux.apk` 与 `tailscale.apk` 以不压缩的方式打包，清单和 SHA-256 固定在 [`bundles.lock.json`](bundles.lock.json)，构建前由 `scripts/launcher-bundles.sh fetch` 下载并校验（不入库）。
+- **内置包**：`app/src/main/res/raw/` 下的 `termux.apk`、`termux_boot.apk`、`termux_api.apk` 与 `tailscale.apk` 以不压缩的方式打包，清单和 SHA-256 固定在 [`bundles.lock.json`](bundles.lock.json)，构建前由 `scripts/launcher-bundles.sh fetch` 下载并校验（不入库）。Termux 一家三口都取自 Termux 官方的 GitHub Release（2026-12-27 定的：不再转存到本仓库的 Release 上），所以签名一致，能装在同一台手机上；F-Droid 的 Termux 是另一把签名，和内置的插件不能混装。`BundlesLockTest` 守着这几条：来源是官方地址、盘上的文件和清单的哈希一致。
 - **设备身份**：一对 Ed25519 密钥，用 Android Keystore 的密钥加密后存在应用私有目录。原生客户端（配对、通知服务）和 App 内的 Control UI 共用这一对密钥，所以一次批准对应同一台设备。
 - **远端配对**：`kaijibot qr --full-scopes` 的二维码里是一个短期 bootstrap 令牌。App 连接网关，出示设备公钥和签名，等远端用 `kaijibot devices approve` 批准，换回设备令牌（令牌只保存在应用私有目录，写进页面时只放在 URL 的 `#` 之后，不进日志）。
 - **App 内 Control UI**：一个全屏 WebView。远端网关第一次打开前，App 先在网关自己的来源上打开一个空白占位页，把设备身份写进页面的 `localStorage`，再加载真正的页面。Control UI 的 Service Worker 会接管同源导航，所以占位页也登记在进程级的 Service Worker 客户端上。离开网关来源的链接交给系统浏览器。
@@ -79,7 +82,7 @@
 
 ## 构建
 
-需要 JDK 17 和 Android SDK 34。两份内置包不入库，先下载：
+需要 JDK 17 和 Android SDK 34。四份内置包不入库，先下载：
 
 ```bash
 bash scripts/launcher-bundles.sh fetch   # 下载缺失或过期的内置包并校验
