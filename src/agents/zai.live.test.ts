@@ -11,7 +11,9 @@ const LIVE = isLiveTestEnabled(["ZAI_LIVE_TEST"]);
 
 const describeLive = LIVE && ZAI_KEY ? describe : describe.skip;
 
-async function expectModelReturnsAssistantText(modelId: "glm-5-turbo" | "glm-4.7") {
+// The ids are the ones pi-ai bundles for zai; a model it has dropped (glm-4.7, glm-5-turbo)
+// is no longer a `getModel` argument.
+async function expectModelReturnsAssistantText(modelId: "glm-5.3" | "glm-5.3-flash") {
   const model = getModel("zai", modelId);
   const res = await completeSimple(
     model,
@@ -26,10 +28,10 @@ async function expectModelReturnsAssistantText(modelId: "glm-5-turbo" | "glm-4.7
 
 describeLive("zai live", () => {
   it("returns assistant text", async () => {
-    await expectModelReturnsAssistantText("glm-5-turbo");
+    await expectModelReturnsAssistantText("glm-5.3-flash");
   }, 20000);
 
-  it("glm-4.7 returns assistant text", async () => {
-    await expectModelReturnsAssistantText("glm-4.7");
+  it("glm-5.3 returns assistant text", async () => {
+    await expectModelReturnsAssistantText("glm-5.3");
   }, 20000);
 });
