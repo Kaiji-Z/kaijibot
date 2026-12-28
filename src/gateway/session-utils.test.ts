@@ -756,6 +756,35 @@ describe("listSessionsFromStore selected model display", () => {
     expect(result.sessions[0]?.thinkingLevel).toBe("auto");
     expect(result.sessions[0]?.autoRouteTier).toBe("medium");
   });
+
+  // 置顶 (chat-parity C4): the list reads the mark off the row, like the name and the level.
+  test("carries a pinned conversation's mark on its row", () => {
+    const cfg = createModelDefaultsConfig({
+      primary: "anthropic/claude-opus-4-6",
+    });
+
+    const result = listSessionsFromStore({
+      cfg,
+      storePath: "/tmp/sessions.json",
+      store: {
+        "agent:main:dashboard:work": {
+          sessionId: "sess-work",
+          updatedAt: 5,
+          pinned: true,
+        } as SessionEntry,
+        "agent:main:dashboard:plain": {
+          sessionId: "sess-plain",
+          updatedAt: 6,
+        } as SessionEntry,
+      },
+      opts: {},
+    });
+
+    const work = result.sessions.find((row) => row.key === "agent:main:dashboard:work");
+    const plain = result.sessions.find((row) => row.key === "agent:main:dashboard:plain");
+    expect(work?.pinned).toBe(true);
+    expect(plain?.pinned).toBeUndefined();
+  });
 });
 
 describe("resolveSessionModelIdentityRef", () => {

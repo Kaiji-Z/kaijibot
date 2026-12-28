@@ -527,6 +527,12 @@ button[data-variant="danger"]:not(.btn-push):hover {
   padding: 2px 0;
 }
 
+/* A table on a narrow phone (chat-parity C6, 2026-12-28): the table is its own scroll box —
+   it goes sideways inside the reply, the page never does. A column keeps a reader's width (six
+   Chinese characters a line at least) and a heading keeps its line; the automatic layout used
+   to squeeze each column to its smallest content, which for Chinese is one character a line
+   (320 px, recorded: 「安排」 on two lines, 「放风筝」 on three). A cell still wraps past that
+   width, so a long sentence in one does not stretch the table across the room. */
 .bubble__markdown table {
   display: block;
   max-width: 100%;
@@ -539,6 +545,7 @@ button[data-variant="danger"]:not(.btn-push):hover {
 
 .bubble__markdown th,
 .bubble__markdown td {
+  min-width: 8em;
   padding: 0.5em 0.75em;
   border: 1px solid var(--line);
   text-align: left;
@@ -549,6 +556,7 @@ button[data-variant="danger"]:not(.btn-push):hover {
   background: var(--surface-2);
   color: var(--ink-strong);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .bubble__markdown tbody tr:nth-child(even) {

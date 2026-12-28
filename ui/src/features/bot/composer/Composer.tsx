@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, Paperclip, Slash, Square, X } from "lucide-react";
+import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMemo } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
@@ -10,16 +10,20 @@ import {
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
-import { draftOf, type ComposerDraft } from "../../../state/draftStore.ts";
+import { draftOf, focusAskOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
 import {
+  attachmentProblem,
   buildApiAttachments,
   blobToBase64Content,
+  frameBytesOf,
+  megabytes,
   readAttachmentFile,
   type Attachment,
 } from "./attachments.ts";
 import { ModelPicker, useModelCatalog } from "./ModelPicker.tsx";
 import { VoiceRecorder } from "./recorder.ts";
+import { SlashCommandIcon } from "./SlashCommandIcon.tsx";
 
 // The composer (spec 5.6): one text box, three send modes (idle → chat.send, running → 补一句
 // by default with 排队 one chip away), the `/` command panel (local commands handled here,
@@ -130,6 +134,8 @@ export function Composer({
   /** `/reset` was sent once: the inline confirm is showing until 清空 or 取消. */
   const [resetArmed, setResetArmed] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  /** A file the gateway would not take, said in words (chat-parity C7); not a send's failure. */
+  const [notice, setNotice] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   // A run that ended while its stop was still out takes the key's wait with it: the next run
   // starts with the key ready.
@@ -151,6 +157,22 @@ export function Composer({
   const recorderKeyRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  // 编辑 (chat-parity C2) filled the box with a message's words: the page asks this composer
+  // for the keyboard, and each new ask is answered once — coming back to a conversation where
+  // it was asked before must not pop the keyboard up again.
+  const focusAsk = drafts((state) => focusAskOf(state, sessionKey));
+  const focusHandled = useRef(0);
+  useEffect(() => {
+    if (focusAsk === focusHandled.current) {
+      return;
+    }
+    focusHandled.current = focusAsk;
+    const input = inputRef.current;
+    input?.focus();
+    // The words just went in: the caret waits after them.
+    const end = draftOf(drafts.getState(), sessionKey).text.length;
+    input?.setSelectionRange(end, end);
+  }, [focusAsk, sessionKey, drafts]);
   /** The confirm's safe answer: the question takes the keyboard and offers 取消 first. */
   const resetCancelRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -167,6 +189,7 @@ export function Composer({
       seenKey.current = sessionKey;
       setAttachments([]);
       setError(null);
+      setNotice(null);
       setPanel(false);
       setThinkOpen(false);
       setModelOpen(false);
@@ -188,8 +211,36 @@ export function Composer({
     if (!files || files.length === 0) {
       return;
     }
+    // What the gateway will not take is said here, with the file's name, before the file is
+    // read (chat-parity C7): an image over 5 MB, or anything that is not an image — the
+    // gateway drops that without a word. The good ones of the pick still go in. One line says
+    // it: a send's failure makes way for it.
+    setNotice(null);
+    setError(null);
+    const taken: File[] = [];
+    for (const file of files) {
+      if (taken.length >= 4) {
+        break;
+      }
+      const problem = attachmentProblem(file);
+      if (problem === null) {
+        taken.push(file);
+        continue;
+      }
+      setNotice(
+        problem === "too-large"
+          ? t("composer.attachmentTooLarge", {
+              name: file.name,
+              size: megabytes(file.size),
+            })
+          : t("composer.attachmentNotImage", { name: file.name }),
+      );
+    }
+    if (taken.length === 0) {
+      return;
+    }
     try {
-      const next = await Promise.all([...files].slice(0, 4).map(readAttachmentFile));
+      const next = await Promise.all(taken.map(readAttachmentFile));
       setAttachments((current) => [...current, ...next].slice(0, 4));
     } catch (cause) {
       setError(String(cause).slice(0, 200));
@@ -391,6 +442,7 @@ export function Composer({
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     // The panel has served its purpose once something went out; typing "/" reopens it.
     setPanel(false);
     // The words belong to the conversation they were typed in; every write below names it, so a
@@ -436,6 +488,28 @@ export function Composer({
     try {
       // Only chat.send carries attachments (sessions.steer/send have no field).
       const apiAttachments = buildApiAttachments(attachments);
+      // Each image within 5 MB can still be too much together (chat-parity C7): the gateway's
+      // socket takes one frame of up to the limit it announced at hello, and closes on a bigger
+      // one with nothing said but "gateway closed (1009)". The whole frame is weighed here
+      // before it leaves; held back, everything stays in the box and the line says the total
+      // and the limit.
+      const frameLimit = connection.maxPayloadBytes;
+      const tooMuchTogether = (): boolean => {
+        if (!apiAttachments || frameLimit === null) {
+          return false;
+        }
+        const frameBytes = frameBytesOf(attachments, raw);
+        if (frameBytes <= frameLimit) {
+          return false;
+        }
+        setNotice(
+          t("composer.attachmentsTogetherTooLarge", {
+            size: megabytes(frameBytes),
+            limit: megabytes(frameLimit, "down"),
+          }),
+        );
+        return true;
+      };
       if (raw.startsWith("/")) {
         const [name, ...restParts] = raw.slice(1).split(/\s+/);
         // Typed in any case: `/Reset` is `/reset`. The lookup used to be exact, so a capitalized
@@ -463,6 +537,9 @@ export function Composer({
         }
         // Pass-through: the gateway's executor runs it — through chat.send, the one request
         // that carries attachments. A picked image used to vanish from here without a word.
+        if (tooMuchTogether()) {
+          return;
+        }
         await dispatch(
           (idempotencyKey) =>
             sendChat(connection.request, {
@@ -484,6 +561,9 @@ export function Composer({
         return;
       }
       if (effectiveMode === "send") {
+        if (tooMuchTogether()) {
+          return;
+        }
         await dispatch(
           (idempotencyKey) =>
             sendChat(connection.request, {
@@ -763,7 +843,7 @@ export function Composer({
                   setModelOpen(false);
                 }}
               >
-                <Slash aria-hidden="true" />
+                <SlashCommandIcon />
               </button>
             </form>
             {resetArmed ? (
@@ -798,6 +878,11 @@ export function Composer({
             {error ? (
               <p className="composer__error" role="alert" data-testid="composer-error">
                 {t("composer.sendFailed", { error })}
+              </p>
+            ) : null}
+            {notice ? (
+              <p className="composer__error" role="alert" data-testid="composer-error">
+                {notice}
               </p>
             ) : null}
           </div>

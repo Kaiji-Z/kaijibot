@@ -277,6 +277,15 @@ recorded from pi's loop, which the same test asserts explicitly.
    and `timing: { durationMs }` to every tool result; the session store keeps
    both, and neither reaches the provider. Off (the default), the messages are
    the objects the stream produced, as before (S20).
+5. **A refused turn reports its recovery (2026-12-28).** A turn the runner
+   refuses before the loop starts (precheck overflow) left no event at all on
+   pi's loop, so clients showed it as idle while the runner retried compaction
+   (up to 51 s in the lab), with no stop key, and a run that never reached the
+   loop had no end. The runner now reports lifecycle `start` before the first
+   recovery attempt, one `compaction` start/end pair per attempt
+   (`willRetry`/`completed`), and lifecycle `error` with `loopNeverRan: true`
+   when it gives up; the reply itself stays the overflow payload. S10c, S10d
+   and S10e assert these events (`refusedTurnEvents`).
 
 What these differences look like per scenario is in the
 [native column of the scenario catalog](parity-baseline.md#scenario-catalog).

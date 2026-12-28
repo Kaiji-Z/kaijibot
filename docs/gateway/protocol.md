@@ -133,7 +133,13 @@ additive and only changes what the connections that declared it receive.
   replaces what is shown. A frame whose `from` is ahead of what the client shows
   means an earlier one was skipped (the gateway drops the frames of a slow
   socket) or the connection came back mid-reply; the client then asks
-  `chat.snapshot` for the words so far and goes on from them.
+  `chat.snapshot` for the words so far and goes on from them. The `agent` event
+  left out this way still takes an event `seq`, so the next numbered frame the
+  connection receives carries `withheld: <n>` — how many events its declared
+  capabilities left out before that frame (2026-12-28). A `chat-deltas` client
+  subtracts `withheld` from the difference before it reads a gap in `seq`; a
+  frame dropped from a slow socket is a real gap. Only a capability's own
+  connections are told; one that declared nothing is served as it always was.
 
 ### Node example
 
@@ -174,7 +180,9 @@ additive and only changes what the connections that declared it receive.
 
 - **Request**: `{type:"req", id, method, params}`
 - **Response**: `{type:"res", id, ok, payload|error}`
-- **Event**: `{type:"event", event, payload, seq?, stateVersion?}`
+- **Event**: `{type:"event", event, payload, seq?, stateVersion?, withheld?}` —
+  `withheld` only on a connection that declared a capability, see
+  [Client capabilities](#client-capabilities-caps)
 
 Side-effecting methods require **idempotency keys** (see schema).
 
@@ -380,7 +388,13 @@ before setting` / `patching` / `applying`) while the file on disk does not
 - `sessions.send` sends a message into an existing session.
 - `sessions.steer` is the interrupt-and-steer variant for an active session.
 - `sessions.abort` aborts active work for a session.
-- `sessions.patch` updates session metadata/overrides.
+- `sessions.patch` updates session metadata/overrides. `pinned`
+  (2026-12-28, additive; `true` / `false`, `null` clears) keeps the
+  conversation on top of the user's session list; the mark lives on the
+  session entry and comes back on every `sessions.list` row and on the
+  `sessions.changed` frame of that session, so it survives a restart and
+  reaches every client. A patch that carries only `pinned` leaves
+  `updatedAt` where it was — a pin is not activity.
 - `sessions.reset`, `sessions.delete`, and `sessions.compact` perform session
   maintenance.
 - `sessions.get` returns a session's stored messages (`{messages}`) for `key`

@@ -43,7 +43,9 @@ export type GatewayBroadcastVariant = {
   cap: GatewayClientCap;
   /**
    * What those connections get instead of the common payload; `null` leaves them out of the
-   * event. One event all the same: both frames carry the event's one `seq`.
+   * event. One event all the same: both frames carry the event's one `seq`, and the next
+   * numbered frame a left-out connection receives says how many were left out before it
+   * (`withheld`, 2026-12-28) so that the event's `seq` does not read as a hole.
    */
   payload: unknown | null;
 };
@@ -82,6 +84,19 @@ function hasEventScope(client: GatewayWsClient, event: string): boolean {
 
 export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient> }) {
   let seq = 0;
+  /**
+   * Per connection, the numbered events since its last frame that a capability it declared left
+   * it out of. They are not a miss on the stream it reads, so the next numbered frame carries
+   * the count as `withheld` and the client's gap check passes over them. Without it the Control
+   * UI — a `chat-deltas` connection since 2026-12-27 — saw every streamed delta as a gap (the
+   * per-token `agent` event took a `seq` it never received) and re-pulled five lists per tick
+   * (lab 2026-12-28: 34 pulls in a 6 s reply). Only a capability's own connections are told:
+   * they are the ones that asked for the event to be left out, and the other clients validate
+   * a frame against the schema and drop what they do not know. An event outside a connection's
+   * scopes is left as it always was.
+   */
+  const withheldFrom = new WeakMap<GatewayWsClient, number>();
+  const WITHHELD_HEAD = '{"type":"event"';
 
   const broadcastInternal = (
     event: string,
@@ -95,9 +110,9 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
     const isTargeted = Boolean(targetConnIds);
     const eventSeq = isTargeted ? undefined : ++seq;
     const variant = opts?.forCap;
-    // Each frame is built when a client is found that reads it: a reply's delta is sent as two
-    // encodings, and a gateway with only Control UIs on it never builds the whole-text one.
-    const frameOf = (framePayload: unknown) =>
+    // Each frame body is built when a client is found that reads it: a reply's delta is sent as
+    // two encodings, and a gateway with only Control UIs on it never builds the whole-text one.
+    const bodyOf = (framePayload: unknown) =>
       JSON.stringify({
         type: "event",
         event,
@@ -105,6 +120,9 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
         seq: eventSeq,
         stateVersion: opts?.stateVersion,
       });
+    // The note of what was withheld goes in front of the body it rides on, once per connection.
+    const withNote = (body: string, count: number) =>
+      `${WITHHELD_HEAD},"withheld":${count}${body.slice(WITHHELD_HEAD.length)}`;
     let commonFrame: string | undefined;
     let variantFrame: string | null | undefined;
     if (shouldLogWs()) {
@@ -133,13 +151,26 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
       let out: string;
       if (variant && hasGatewayClientCap(c.connect.caps, variant.cap)) {
         if (variant.payload === null) {
+          // Left out by its own declaration: the event is numbered on the stream it does read.
+          if (eventSeq !== undefined) {
+            withheldFrom.set(c, (withheldFrom.get(c) ?? 0) + 1);
+          }
           continue;
         }
-        variantFrame ??= frameOf(variant.payload);
+        variantFrame ??= bodyOf(variant.payload);
         out = variantFrame;
       } else {
-        commonFrame ??= frameOf(payload);
+        commonFrame ??= bodyOf(payload);
         out = commonFrame;
+      }
+      if (eventSeq !== undefined) {
+        const withheld = withheldFrom.get(c);
+        if (withheld) {
+          // The note rides on this frame alone. A frame dropped below is a real miss and takes
+          // the note down with it: the hole it leaves is the client's to see.
+          withheldFrom.delete(c);
+          out = withNote(out, withheld);
+        }
       }
       const slow = c.socket.bufferedAmount > MAX_BUFFERED_BYTES;
       if (slow && opts?.dropIfSlow) {

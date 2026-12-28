@@ -2787,8 +2787,66 @@ kbd {
   height: 16px;
 }
 
+/* 重新生成 (chat-parity C1): the reply's third key, on the last reply only — the speak key's
+   shape. It is an icon, so nothing wraps; it keeps its size beside the copy and speak keys, and
+   the time after them gives way first on a narrow phone. 编辑 (chat-parity C2), under the last
+   message the user sent, is the same shape — the contract of a key that must not shrink. */
+.bubble__regenerate,
+.bubble__edit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.bubble__regenerate:hover,
+.bubble__edit:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.bubble__regenerate svg,
+.bubble__edit svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The user's bubble ends with its key on the right, under the words. The key's own padding
+   (8px around the icon) and the bubble's bottom padding are where it sits: the icon lines up
+   with the right edge of the words, and the bubble grows by the icon's line, not by the key's
+   whole hit area (which stays 32px). */
+.bubble--user .bubble__footer {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.bubble--user .bubble__edit {
+  margin-right: -8px;
+  margin-bottom: -10px;
+}
+
+/* The user's bubble is itself the light wash the reply keys hover with: one step darker shows
+   there. */
+.bubble--user .bubble__edit:hover {
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+
 .bubble__speak:focus-visible,
 .bubble__copy:focus-visible,
+.bubble__regenerate:focus-visible,
+.bubble__edit:focus-visible,
 .composer__input:focus-visible,
 .composer__tool:focus-visible,
 .composer__chip:focus-visible,
@@ -3642,9 +3700,19 @@ kbd {
   white-space: nowrap;
 }
 
+/* The slash key: an icon at the toolbar's end, beside the model chip's long text. It is the one
+   chip that is only a picture, so it is sized here — the icon set's default had it a quarter
+   larger than the paperclip and the mic, and nothing said it could not be squeezed. */
 .composer__chip--slash {
   grid-area: 2 / 6;
   justify-self: end;
+  flex: none;
+  white-space: nowrap;
+}
+
+.composer__chip--slash svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* The model list can be long: the picker is a taller popover than the slash panel, and the
@@ -3926,7 +3994,65 @@ kbd {
   margin-bottom: 6px;
 }
 
+/* 搜索 (chat-parity C4): the box above the list; the field gives way, the glass stays. */
+.info-sessions__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px 6px;
+  color: var(--ink-faint);
+}
+
+.info-sessions__search > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.info-sessions__input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-0);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+}
+
+.info-sessions__input::placeholder {
+  color: var(--ink-faint);
+}
+
+.info-sessions__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The list under its headings (chat-parity C4): 置顶, then today, yesterday, earlier. */
 .info-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.info-sessions__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.info-sessions__group {
+  padding: 4px 10px 2px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.info-sessions__list {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -3981,6 +4107,23 @@ kbd {
   white-space: nowrap;
 }
 
+/* 置顶's mark before the name (chat-parity C4): an icon, so it keeps its size; the name
+   after it gives way with an ellipsis. */
+.info-session__pin-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-right: 4px;
+  color: var(--ink-faint);
+  vertical-align: -2px;
+  white-space: nowrap;
+}
+
+.info-session__pin-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
 .info-session__meta {
   color: var(--ink-faint);
   font-size: var(--text-caption);
@@ -4007,8 +4150,13 @@ kbd {
   }
 }
 
-.info-session__act {
+/* The three acts of a session's row — pin, rename, delete — share one shape: an icon in a
+   key that never shrinks (the contract of `ui/src/app/topbar-layout.test.ts`, chat-parity C4);
+   the name before them gives way with an ellipsis. */
+.info-session__act,
+.info-session__pin {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 32px;
@@ -4017,17 +4165,31 @@ kbd {
   border-radius: 8px;
   background: transparent;
   color: var(--ink-muted);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.info-session__act:hover {
+.info-session__act:hover,
+.info-session__pin:hover {
   background: var(--ink-wash);
   color: var(--ink-strong);
 }
 
-.info-session__act svg {
+.info-session__act svg,
+.info-session__pin svg {
   width: 15px;
   height: 15px;
+}
+
+/* The pin is the first of the acts; a pinned one's glass is filled so the state reads
+   without its label. */
+.info-session__pin {
+  color: var(--ink);
+}
+
+.info-session__pin.is-pinned {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
 }
 
 .info-session__edit {

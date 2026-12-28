@@ -23,6 +23,9 @@ export type ConnectionState = {
   lastError: string | null;
   /** The connect-error detail code when there is one, else the gateway error code. */
   lastErrorCode: string | null;
+  /** The largest frame the gateway's socket takes (`hello.policy.maxPayload`); null when the
+   *  gateway announced none — a bigger frame closes the connection (chat-parity C7). */
+  maxPayloadBytes: number | null;
   /** Counts up from 1 while reconnecting; 0 otherwise. */
   reconnectAttempt: number;
   nextRetryMs: number | null;
@@ -58,6 +61,7 @@ const INITIAL_STATE: ConnectionState = {
   capabilities: { attention: false, coordination: false },
   lastError: null,
   lastErrorCode: null,
+  maxPayloadBytes: null,
   reconnectAttempt: 0,
   nextRetryMs: null,
   shutdown: null,
@@ -82,6 +86,10 @@ export function createConnectionStore(): UseBoundStore<StoreApi<ConnectionStore>
         methods: [...(hello.features?.methods ?? [])],
         events: [...(hello.features?.events ?? [])],
         capabilities: detectCapabilities(hello.features?.methods),
+        maxPayloadBytes:
+          typeof hello.policy?.maxPayload === "number" && hello.policy.maxPayload > 0
+            ? hello.policy.maxPayload
+            : null,
         lastError: null,
         lastErrorCode: null,
         reconnectAttempt: 0,

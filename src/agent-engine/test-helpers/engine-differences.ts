@@ -12,7 +12,11 @@ import {
   wireMessages,
   wireRoles,
 } from "./artifacts.js";
-import { PARITY_SESSION_ID, type ScenarioArtifacts } from "./run-scenario.js";
+import {
+  PARITY_SESSION_ID,
+  type ScenarioArtifacts,
+  type ScenarioTurnArtifacts,
+} from "./run-scenario.js";
 import { SUMMARY_REPLY } from "./scenarios.js";
 
 /**
@@ -28,6 +32,36 @@ export const CONTEXT_OVERFLOW_TEXT =
 
 export const PREEMPTIVE_OVERFLOW_ERROR_TEXT =
   "Context overflow: prompt too large for the model (precheck).";
+
+const OVERFLOW_HEADLINE = "Context overflow: prompt too large for the model.";
+
+/**
+ * The events of a turn the runner refused before the loop started — registered
+ * difference, 2026-12-28: pi's loop left such a turn without any event. The
+ * runner says the turn is on before the first recovery attempt (so clients show
+ * it working and a stop key), reports each precheck compaction, and ends the
+ * run the loop never took (`loopNeverRan`; the reply itself stays the overflow
+ * payload). `attempts` compactions ran, each reporting whether it compacted.
+ */
+function refusedTurnEvents(attempts: number, compacted: boolean): ScenarioTurnArtifacts["events"] {
+  const events: ScenarioTurnArtifacts["events"] = [
+    { stream: "lifecycle", data: { phase: "start" } },
+  ];
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    events.push(
+      { stream: "compaction", data: { phase: "start" } },
+      {
+        stream: "compaction",
+        data: { phase: "end", willRetry: compacted, completed: compacted },
+      },
+    );
+  }
+  events.push({
+    stream: "lifecycle",
+    data: { phase: "error", error: OVERFLOW_HEADLINE, loopNeverRan: true },
+  });
+  return events;
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -82,7 +116,9 @@ function sessionHeader(artifacts: ScenarioArtifacts): Record<string, unknown> {
 
 /**
  * A turn the precheck refused before any model request, with nothing to
- * compact: the user gets the overflow message and nothing is persisted.
+ * compact: the user gets the overflow message and nothing is persisted. The
+ * runner still announces the turn and ends it (registered difference, see
+ * `refusedTurnEvents`).
  */
 export function expectTurnRefusedWithoutHistory(
   artifacts: ScenarioArtifacts,
@@ -95,7 +131,7 @@ export function expectTurnRefusedWithoutHistory(
   ]);
   expect(replyTexts(artifacts, turnIndex)).toEqual([]);
   expect(artifacts.turns[turnIndex]?.error).toBeNull();
-  expect(artifacts.turns[turnIndex]?.events).toEqual([]);
+  expect(artifacts.turns[turnIndex]?.events).toEqual(refusedTurnEvents(1, false));
   expect(asRecord(asRecord(artifacts.turns[turnIndex]?.result).meta).error).toMatchObject({
     kind: "context_overflow",
     message: PREEMPTIVE_OVERFLOW_ERROR_TEXT,
@@ -184,7 +220,7 @@ export function expectRefusedAfterThreeCompactionAttempts(artifacts: ScenarioArt
 
   expect(replyTexts(artifacts, 1)).toEqual([]);
   expect(artifacts.turns[1]?.error).toBeNull();
-  expect(artifacts.turns[1]?.events).toEqual([]);
+  expect(artifacts.turns[1]?.events).toEqual(refusedTurnEvents(3, true));
   expect(runOutcome(artifacts, 1).payloads).toEqual([
     { text: CONTEXT_OVERFLOW_TEXT, isError: true },
   ]);

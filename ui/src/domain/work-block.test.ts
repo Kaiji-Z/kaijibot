@@ -7,6 +7,8 @@ import {
   argsTextOf,
   buildWorkTimeline,
   callsOfReply,
+  editTextOf,
+  regenerateTextOf,
   retryTextOf,
   turnsOf,
   workOfTurn,
@@ -1430,6 +1432,41 @@ describe("buildWorkTimeline", () => {
     ]);
   });
 
+  it("a run on the list before the gateway's row of the words landed: the words stay in front of its block", () => {
+    // A context recovery announces the turn before the engine writes the user's message to the
+    // session (the lab, 2026-12-28, the first turn of a new session): the run came on the list
+    // and the words left the page for the length of the recovery — the block stood alone.
+    const entries = buildWorkTimeline({
+      rows: [],
+      runs: [running({ runId: "r9", startedAt: 6000 })],
+      finals: {},
+      sessionKey: "agent:main:main",
+      pendingTurn: sent(),
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["message", "activity"]);
+    expect(entries[0]).toMatchObject({
+      role: "user",
+      pending: true,
+      text: "请读取工作区根目录下的 AGENTS.md",
+    });
+    expect(entries[1]).toMatchObject({ runId: "r9" });
+  });
+
+  it("…and never twice: a row that already reads the same is the words", () => {
+    // The store marks the echo by arrival; a row that landed without the mark must not stand
+    // beside its own copy.
+    const entries = buildWorkTimeline({
+      rows: [userRow],
+      runs: [running({ runId: "r9", startedAt: 6000 })],
+      finals: {},
+      sessionKey: "agent:main:main",
+      pendingTurn: sent(),
+    });
+    const words = entries.filter((entry) => entry.kind === "message" && entry.role === "user");
+    expect(words).toHaveLength(1);
+    expect(words[0]).not.toHaveProperty("pending"); // the transcript's row, not the optimistic copy
+  });
+
   it("a turn that only answered and ended, its words not echoed yet: no stand-in says 「等待开始」", () => {
     // The gateway broadcasts a run's end and emits its final right after it (server-chat.ts). In
     // the moment between the two the send is still pending and its row may not have landed; a
@@ -1508,5 +1545,66 @@ describe("buildWorkTimeline", () => {
       throw new Error("expected the block");
     }
     expect(formatStepSummary(summarizeRun(block.run), zh)).toBe("处理了 1 个文件 · 想了 2 秒");
+  });
+});
+
+// 重新生成 (chat-parity C1, 2026-12-28): the last reply offers to ask again — the user's words
+// of the turn it answered go out once more, and the reply that was stays on the page. A retry's
+// rule (nothing said after the user's words) could never offer it: the reply IS what was said.
+describe("the words a regenerate re-sends", () => {
+  const ask = "请读取工作区根目录下的 AGENTS.md";
+  // The stored turn, at the head of its own turn's rows (the fixture's own time is later).
+  const stored: ChatMessageRow = { ...storedTurn, timestamp: 1000 };
+
+  it("are the words of the turn the last reply answered — read as words, not as the stored turn", () => {
+    expect(regenerateTextOf([userRow, callRow, resultRow, finalRow])).toBe(ask);
+    expect(regenerateTextOf([stored, callRow, resultRow, finalRow])).toBe(ask);
+  });
+
+  it("are offered only while that reply is the last thing on the timeline", () => {
+    const nextTurn: ChatMessageRow = { ...storedTurn, messageId: "u3", timestamp: 3000 };
+    expect(regenerateTextOf([stored, finalRow, nextTurn])).toBeNull();
+    // The turn answered in its turn: asked again, it is that turn's words.
+    const secondReply: ChatMessageRow = { ...finalRow, messageId: "a3", timestamp: 3100 };
+    expect(regenerateTextOf([stored, finalRow, nextTurn, secondReply])).toBe(ask);
+  });
+
+  it("are not offered when the last turn left no reply to ask again for", () => {
+    const refused: ChatMessageRow = { ...finalRow, content: [], stopReason: "error" };
+    expect(regenerateTextOf([stored, refused])).toBeNull();
+    expect(regenerateTextOf([userRow, callRow, resultRow])).toBeNull();
+    expect(regenerateTextOf([callRow, resultRow])).toBeNull();
+  });
+
+  it("are not offered for a turn the gateway wrote itself, nor for no rows", () => {
+    expect(regenerateTextOf([callRow, resultRow, finalRow])).toBeNull();
+    expect(regenerateTextOf([])).toBeNull();
+  });
+});
+
+// 编辑 (chat-parity C2, 2026-12-28): the last message the user sent offers to go back into the
+// box. What is sent after that is a new turn; the old words stay — a rewind would rewrite what is
+// stored. Unlike a regenerate, the words are offered whether or not they were answered: a turn
+// that got no reply is the one most worth correcting.
+describe("the words an edit fills the box with", () => {
+  const ask = "请读取工作区根目录下的 AGENTS.md";
+  const stored: ChatMessageRow = { ...storedTurn, timestamp: 1000 };
+
+  it("are the words of the last turn the user sent — answered or not", () => {
+    expect(editTextOf([stored, callRow, resultRow, finalRow])).toBe(ask);
+    expect(editTextOf([stored])).toBe(ask);
+    // The latest turn's, not the first's.
+    const nextTurn: ChatMessageRow = {
+      ...storedTurn,
+      content: "再读一遍 README",
+      messageId: "u3",
+      timestamp: 3000,
+    };
+    expect(editTextOf([stored, finalRow, nextTurn])).toBe("再读一遍 README");
+  });
+
+  it("are not offered for no user words at all", () => {
+    expect(editTextOf([callRow, resultRow, finalRow])).toBeNull();
+    expect(editTextOf([])).toBeNull();
   });
 });

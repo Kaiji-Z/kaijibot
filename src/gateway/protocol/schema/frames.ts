@@ -164,6 +164,11 @@ export const EventFrameSchema = Type.Object(
     payload: Type.Optional(Type.Unknown()),
     seq: Type.Optional(Type.Integer({ minimum: 0 })),
     stateVersion: Type.Optional(StateVersionSchema),
+    // Additive (2026-12-28): on a connection that declared a client capability, the first
+    // numbered frame after an event that capability left out says how many were left out
+    // before it. They are not a gap: a client that declares such a capability subtracts this
+    // from the hole before it reads a miss.
+    withheld: Type.Optional(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
 );

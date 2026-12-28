@@ -456,3 +456,46 @@ describe("gateway sessions patch", () => {
     expect(entry.modelOverride).toBe("hf:moonshotai/Kimi-K2.5");
   });
 });
+
+// 置顶 (chat-parity C4, 2026-12-28): the Control UI's session list keeps a pinned conversation
+// on top. The mark lives on the session entry, so it is there after a restart and on every
+// client; a pin says nothing about when the conversation was last held, so it must not make an
+// old conversation look fresh.
+describe("sessions.patch pinned", () => {
+  test("pins, unpins and clears, and a pin alone keeps the conversation's recency", async () => {
+    const key = "agent:main:dashboard:work";
+    const store: Record<string, SessionEntry> = { [key]: { sessionId: "s1", updatedAt: 123 } };
+
+    const pinned = expectPatchOk(
+      await runPatch({ store, storeKey: key, patch: { key, pinned: true } }),
+    );
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.updatedAt).toBe(123);
+    expect(store[key]).toBe(pinned);
+
+    const unpinned = expectPatchOk(
+      await runPatch({ store, storeKey: key, patch: { key, pinned: false } }),
+    );
+    expect(unpinned.pinned).toBe(false);
+    expect(unpinned.updatedAt).toBe(123);
+
+    const cleared = expectPatchOk(
+      await runPatch({ store, storeKey: key, patch: { key, pinned: null } }),
+    );
+    expect(cleared).not.toHaveProperty("pinned");
+    expect(cleared.updatedAt).toBe(123);
+  });
+
+  test("a pin beside another change takes that change's bump", async () => {
+    const key = "agent:main:dashboard:work";
+    const before = Date.now();
+    const store: Record<string, SessionEntry> = { [key]: { sessionId: "s1", updatedAt: 1 } };
+
+    const entry = expectPatchOk(
+      await runPatch({ store, storeKey: key, patch: { key, pinned: true, label: "工作" } }),
+    );
+    expect(entry.pinned).toBe(true);
+    expect(entry.label).toBe("工作");
+    expect(entry.updatedAt).toBeGreaterThanOrEqual(before);
+  });
+});

@@ -1,11 +1,14 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Pin, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
 import { appRouter } from "../../../app/router.ts";
 import { formatRelative } from "../../../domain/bot-status.ts";
 import {
+  groupSessions,
   listableSessions,
   roomSessionKeysOf,
+  searchSessions,
+  type SessionBucket,
   type SessionListEntry,
 } from "../../../domain/session-list.ts";
 import { useI18n } from "../../../i18n/index.ts";
@@ -27,8 +30,18 @@ import { useStores } from "../../../state/stores-context.tsx";
 // conversation first, the ones opened from here next — plus the commands used most on the open
 // one. The list reads the session rows the store already holds (they follow `sessions.changed`),
 // so a session opened, named or deleted in another tab shows up here by itself.
+// 搜索、置顶与按天分组 (chat-parity C4, 2026-12-28): the box finds a conversation by its name
+// or by what was said last in it; a pinned one stays on top (the gateway keeps the mark, so it
+// is there after a reload); the rest stand under today / yesterday / earlier.
 
-type Busy = "create" | "rename" | "delete" | "new" | "reset" | "compact" | "stop";
+type Busy = "create" | "rename" | "delete" | "new" | "reset" | "compact" | "stop" | "pin";
+
+const GROUP_KEY: Record<SessionBucket, string> = {
+  pinned: "info.groupPinned",
+  today: "info.groupToday",
+  yesterday: "info.groupYesterday",
+  earlier: "info.groupEarlier",
+};
 
 function errorText(cause: unknown): string {
   const text = cause instanceof Error ? cause.message : String(cause);
@@ -49,6 +62,8 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
   const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /** What the search box holds; the list shows the conversations that say it. */
+  const [query, setQuery] = useState("");
 
   const mainTitle = t("info.mainSession");
   const untitledTitle = t("info.untitledSession");
@@ -66,6 +81,10 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
   const openRow = rows[sessionKey];
   const running = openRow?.status === "running";
   const now = Date.now();
+  const groups = useMemo(
+    () => groupSessions(searchSessions(sessions, query), now),
+    [sessions, query, now],
+  );
   // The connection's `request` is a method: it is handed on as a call, never detached (a bare
   // `connection.request` has no `this` and throws before anything reaches the gateway).
   const request: GatewayRequest = (method, params) =>
@@ -143,7 +162,158 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
       await abortChat(request, { sessionKey });
     });
 
+  // 置顶: the gateway keeps the mark on the session and says so through `sessions.changed`;
+  // the row moves on its own when that frame lands.
+  const pin = (entry: SessionListEntry) =>
+    run("pin", async () => {
+      await patchSession(request, { key: entry.key, pinned: !entry.pinned });
+    });
+
   const idle = busy === null && connected;
+
+  const sessionRow = (entry: SessionListEntry) => {
+    const current = entry.key === sessionKey;
+    return (
+      <li
+        key={entry.key}
+        className={`info-session${current ? " is-current" : ""}`}
+        data-testid="info-session"
+        data-current={current ? "true" : "false"}
+      >
+        {renaming === entry.key ? (
+          <form
+            className="info-session__edit"
+            data-testid="session-rename-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void rename(entry.key);
+            }}
+          >
+            <input
+              className="info-session__input"
+              aria-label={t("info.sessionNameLabel")}
+              placeholder={t("info.sessionNamePlaceholder")}
+              value={name}
+              autoFocus
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setRenaming(null);
+                }
+              }}
+            />
+            <button
+              type="submit"
+              className="btn btn-push"
+              data-testid="session-rename-save"
+              disabled={busy !== null}
+            >
+              {t("action.save")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="session-rename-cancel"
+              onClick={() => setRenaming(null)}
+            >
+              {t("action.cancel")}
+            </button>
+          </form>
+        ) : (
+          <div className="info-session__row">
+            <button
+              type="button"
+              className="info-session__open touch-hit"
+              aria-current={current ? "page" : undefined}
+              data-testid="session-open"
+              onClick={() => open(entry)}
+            >
+              <span className="info-session__name">
+                {entry.pinned ? (
+                  // Said by the heading too; this one stays when the acts are out of sight.
+                  <span className="info-session__pin-mark" aria-hidden="true">
+                    <Pin />
+                  </span>
+                ) : null}
+                {entry.title}
+              </span>
+              <span className="info-session__meta">
+                {entry.updatedAt > 0 ? formatRelative(entry.updatedAt, now, t) : ""}
+                {entry.running ? ` · ${t("bot.state.working")}` : ""}
+              </span>
+            </button>
+            {entry.main ? null : (
+              <span className="info-session__actions">
+                <button
+                  type="button"
+                  className={`info-session__act info-session__pin touch-hit${entry.pinned ? " is-pinned" : ""}`}
+                  aria-label={entry.pinned ? t("info.unpinSession") : t("info.pinSession")}
+                  aria-pressed={entry.pinned ? "true" : "false"}
+                  data-testid="session-pin"
+                  disabled={!idle}
+                  onClick={() => void pin(entry)}
+                >
+                  <Pin aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="info-session__act touch-hit"
+                  aria-label={t("info.renameSession")}
+                  data-testid="session-rename"
+                  disabled={!idle}
+                  onClick={() => {
+                    // The name the user gave, not a title the gateway derived.
+                    setName(rows[entry.key]?.label ?? "");
+                    setRenaming(entry.key);
+                  }}
+                >
+                  <Pencil aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="info-session__act touch-hit"
+                  aria-label={t("info.deleteSession")}
+                  data-testid="session-delete"
+                  disabled={!idle}
+                  onClick={() => setDeleting(entry.key)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+        {deleting === entry.key ? (
+          <div
+            className="info-session__ask"
+            role="group"
+            aria-label={t("info.deleteSessionAsk")}
+            data-testid="session-delete-ask"
+          >
+            <span>{t("info.deleteSessionAsk")}</span>
+            <button
+              type="button"
+              className="btn btn-push"
+              data-variant="danger"
+              data-testid="session-delete-yes"
+              disabled={busy !== null}
+              onClick={() => void remove(entry.key)}
+            >
+              {t("info.deleteSession")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="session-delete-no"
+              onClick={() => setDeleting(null)}
+            >
+              {t("action.cancel")}
+            </button>
+          </div>
+        ) : null}
+      </li>
+    );
+  };
 
   return (
     <div className="info-panel__body" data-testid="info-sessions">
@@ -157,132 +327,38 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
         <Plus aria-hidden="true" />
         {t("info.newSession")}
       </button>
-      <ul className="info-sessions" aria-label={t("info.sessions")}>
-        {sessions.map((entry) => {
-          const current = entry.key === sessionKey;
+      <div className="info-sessions__search">
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          className="info-sessions__input"
+          aria-label={t("info.sessionSearch")}
+          placeholder={t("info.sessionSearch")}
+          value={query}
+          data-testid="session-search"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+      {groups.length === 0 ? (
+        <p className="info-empty" role="status" data-testid="session-search-empty">
+          {t("info.sessionSearchEmpty")}
+        </p>
+      ) : null}
+      <div className="info-sessions">
+        {groups.map((group) => {
+          const heading = t(GROUP_KEY[group.bucket]);
           return (
-            <li
-              key={entry.key}
-              className={`info-session${current ? " is-current" : ""}`}
-              data-testid="info-session"
-              data-current={current ? "true" : "false"}
-            >
-              {renaming === entry.key ? (
-                <form
-                  className="info-session__edit"
-                  data-testid="session-rename-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void rename(entry.key);
-                  }}
-                >
-                  <input
-                    className="info-session__input"
-                    aria-label={t("info.sessionNameLabel")}
-                    placeholder={t("info.sessionNamePlaceholder")}
-                    value={name}
-                    autoFocus
-                    onChange={(event) => setName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setRenaming(null);
-                      }
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-push"
-                    data-testid="session-rename-save"
-                    disabled={busy !== null}
-                  >
-                    {t("action.save")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    data-testid="session-rename-cancel"
-                    onClick={() => setRenaming(null)}
-                  >
-                    {t("action.cancel")}
-                  </button>
-                </form>
-              ) : (
-                <div className="info-session__row">
-                  <button
-                    type="button"
-                    className="info-session__open touch-hit"
-                    aria-current={current ? "page" : undefined}
-                    data-testid="session-open"
-                    onClick={() => open(entry)}
-                  >
-                    <span className="info-session__name">{entry.title}</span>
-                    <span className="info-session__meta">
-                      {entry.updatedAt > 0 ? formatRelative(entry.updatedAt, now, t) : ""}
-                      {entry.running ? ` · ${t("bot.state.working")}` : ""}
-                    </span>
-                  </button>
-                  {entry.main ? null : (
-                    <span className="info-session__actions">
-                      <button
-                        type="button"
-                        className="info-session__act touch-hit"
-                        aria-label={t("info.renameSession")}
-                        data-testid="session-rename"
-                        disabled={!idle}
-                        onClick={() => {
-                          // The name the user gave, not a title the gateway derived.
-                          setName(rows[entry.key]?.label ?? "");
-                          setRenaming(entry.key);
-                        }}
-                      >
-                        <Pencil aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="info-session__act touch-hit"
-                        aria-label={t("info.deleteSession")}
-                        data-testid="session-delete"
-                        disabled={!idle}
-                        onClick={() => setDeleting(entry.key)}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </button>
-                    </span>
-                  )}
-                </div>
-              )}
-              {deleting === entry.key ? (
-                <div
-                  className="info-session__ask"
-                  role="group"
-                  aria-label={t("info.deleteSessionAsk")}
-                  data-testid="session-delete-ask"
-                >
-                  <span>{t("info.deleteSessionAsk")}</span>
-                  <button
-                    type="button"
-                    className="btn btn-push"
-                    data-variant="danger"
-                    data-testid="session-delete-yes"
-                    disabled={busy !== null}
-                    onClick={() => void remove(entry.key)}
-                  >
-                    {t("info.deleteSession")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    data-testid="session-delete-no"
-                    onClick={() => setDeleting(null)}
-                  >
-                    {t("action.cancel")}
-                  </button>
-                </div>
-              ) : null}
-            </li>
+            <section key={group.bucket} className="info-sessions__section" aria-label={heading}>
+              <div className="info-sessions__group" data-testid="session-group">
+                {heading}
+              </div>
+              <ul className="info-sessions__list">
+                {group.entries.map((entry) => sessionRow(entry))}
+              </ul>
+            </section>
           );
         })}
-      </ul>
+      </div>
       <div className="info-section">{t("info.commands")}</div>
       <div className="info-commands">
         <button

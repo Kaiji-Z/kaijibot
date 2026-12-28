@@ -421,6 +421,10 @@ export const en: TranslationMap = {
     tryAgain: "Try again",
     copyReply: "Copy reply",
     copied: "Copied",
+    // 重新生成: ask the same turn again; the reply that was stays (chat-parity C1).
+    regenerate: "Regenerate",
+    // 编辑: the user's last message goes back into the box (chat-parity C2).
+    edit: "Edit",
   },
   markdown: {
     longTail: "The rest of this reply ({chars} characters) is shown as written.",
@@ -502,6 +506,15 @@ export const en: TranslationMap = {
     renameSession: "Rename",
     deleteSession: "Delete",
     deleteSessionAsk: "Delete this session? The gateway archives its transcript.",
+    // 搜索、置顶与按天分组 (chat-parity C4).
+    sessionSearch: "Search sessions",
+    sessionSearchEmpty: "No conversation matches.",
+    pinSession: "Pin session",
+    unpinSession: "Unpin session",
+    groupPinned: "Pinned",
+    groupToday: "Today",
+    groupYesterday: "Yesterday",
+    groupEarlier: "Earlier",
     commands: "Common commands",
     cmdNewTopicHint: "Start this session over: the context and the page start empty.",
     cmdResetHint:
@@ -1231,6 +1244,14 @@ export const en: TranslationMap = {
     removeAttachment: "Remove {name}",
     attachmentsSendOnly:
       "Attachments go only with a new message. Send this text without them, or wait for the run to end.",
+    // 附件 (chat-parity C7): the gateway's `chat.send` takes images of up to 5,000,000 bytes
+    // and nothing that is not an image; said before the file is read.
+    attachmentTooLarge: "{name} is too large ({size}); images can be up to 5 MB.",
+    attachmentNotImage: "Only images can be attached for now; {name} is not one.",
+    // Each image within 5 MB can still be too much together for one frame of the gateway's
+    // socket; the limit is the one the gateway announced at hello.
+    attachmentsTogetherTooLarge:
+      "The images and words come to {size}; one message can carry up to {limit}. Send fewer or smaller images.",
     // The slash-command panel's one line per command (ui/src/domain/chat-commands.ts).
     cmd: {
       help: "List every command",

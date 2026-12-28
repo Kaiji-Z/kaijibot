@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { emitAgentEvent, onAgentEvent } from "../../infra/agent-events.js";
 import {
   makeAttemptResult,
   makeCompactionSuccess,
@@ -24,6 +25,7 @@ import {
   overflowBaseRunParams,
   resetRunOverflowCompactionHarnessMocks,
 } from "./run.overflow-compaction.harness.js";
+import type { EmbeddedRunAttemptResult } from "./run/types.js";
 
 let runEmbeddedPiAgent: typeof import("./run.js").runEmbeddedPiAgent;
 
@@ -406,5 +408,274 @@ describe("runEmbeddedPiAgent overflow compaction trigger routing", () => {
       }),
     );
     expect(mockedResolveFailoverStatus).toHaveBeenCalledWith("rate_limit");
+  });
+});
+
+// The recovery window (chat-parity B1, found in the lab 2026-12-28): an attempt that tripped the
+// context precheck never called the loop, so no `agent_start` told the clients the turn was on.
+// The runner recovered the context — three compaction rounds, 51 s — while the Control UI showed
+// the conversation as idle: no stop key, no sign of work.
+describe("runEmbeddedPiAgent tells clients a turn in context recovery is on", () => {
+  const collect = (runId: string) => {
+    const seen: Array<{
+      stream: string;
+      phase: unknown;
+      startedAt: unknown;
+      endedAt: unknown;
+      error: unknown;
+      loopNeverRan: unknown;
+    }> = [];
+    const unsubscribe = onAgentEvent((evt) => {
+      if (evt.runId === runId) {
+        seen.push({
+          stream: evt.stream,
+          phase: evt.data.phase,
+          startedAt: evt.data.startedAt,
+          endedAt: evt.data.endedAt,
+          error: evt.data.error,
+          loopNeverRan: evt.data.loopNeverRan,
+        });
+      }
+    });
+    return { seen, unsubscribe };
+  };
+
+  const queueRecovery = (source: EmbeddedRunAttemptResult["promptErrorSource"]) => {
+    mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+      makeAttemptResult({ promptError: makeOverflowError(), promptErrorSource: source }),
+    );
+    mockedRunEmbeddedAttempt.mockResolvedValueOnce(makeAttemptResult({ promptError: null }));
+    mockedCompactDirect.mockResolvedValueOnce(
+      makeCompactionSuccess({
+        summary: "Compacted session",
+        firstKeptEntryId: "entry-5",
+        tokensBefore: 150000,
+      }),
+    );
+  };
+
+  it("an attempt that tripped the precheck: a lifecycle start first, then what the recovery does", async () => {
+    const runId = "run-recovery-precheck";
+    const { seen, unsubscribe } = collect(runId);
+    const callbacks: Array<{ stream: string; phase: unknown }> = [];
+    try {
+      queueRecovery("precheck");
+
+      await runEmbeddedPiAgent({
+        ...overflowBaseRunParams,
+        runId,
+        onAgentEvent: (evt) => {
+          callbacks.push({ stream: evt.stream, phase: evt.data.phase });
+        },
+      });
+
+      expect(mockedCompactDirect).toHaveBeenCalledTimes(1);
+      expect(seen.map(({ stream, phase }) => ({ stream, phase }))).toEqual([
+        { stream: "lifecycle", phase: "start" },
+        { stream: "compaction", phase: "start" },
+        { stream: "compaction", phase: "end" },
+      ]);
+      expect(typeof seen[0]?.startedAt).toBe("number");
+      expect(callbacks).toEqual([
+        { stream: "lifecycle", phase: "start" },
+        { stream: "compaction", phase: "start" },
+        { stream: "compaction", phase: "end" },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("an overflow the model reported: the loop already started, so the start is not sent again", async () => {
+    const runId = "run-recovery-prompt-error";
+    const { seen, unsubscribe } = collect(runId);
+    try {
+      queueRecovery("prompt");
+
+      await runEmbeddedPiAgent({ ...overflowBaseRunParams, runId });
+
+      expect(seen.map(({ stream, phase }) => ({ stream, phase }))).toEqual([
+        { stream: "compaction", phase: "start" },
+        { stream: "compaction", phase: "end" },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("a recovery that compacts nothing still says the compaction ended", async () => {
+    const runId = "run-recovery-nothing-compacted";
+    const { seen, unsubscribe } = collect(runId);
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+        }),
+      );
+      mockedCompactDirect.mockResolvedValueOnce({
+        ok: false,
+        compacted: false,
+        reason: "nothing to compact",
+      });
+
+      const result = await runEmbeddedPiAgent({ ...overflowBaseRunParams, runId });
+
+      expect(result.meta.error?.kind).toBe("context_overflow");
+      // This recovery gives up, so the run it announced ends with it (the test below says how).
+      expect(seen.map(({ stream, phase }) => ({ stream, phase }))).toEqual([
+        { stream: "lifecycle", phase: "start" },
+        { stream: "compaction", phase: "start" },
+        { stream: "compaction", phase: "end" },
+        { stream: "lifecycle", phase: "error" },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  // The start is a promise that the run will be told ended. The loop keeps it for its own runs;
+  // a recovery that gives up ends the run here — found in the lab 2026-12-28, after the start
+  // was added: nothing ended the run, the Control UI held the turn as on with a stop key that
+  // led nowhere, and the reply path's notice never reached the page. `loopNeverRan` tells the
+  // chat.send handler that the reply path's last words are still the answer to deliver.
+  it("a recovery that gives up ends the run it announced", async () => {
+    const runId = "run-recovery-gives-up";
+    const { seen, unsubscribe } = collect(runId);
+    const callbacks: Array<{ stream: string; phase: unknown; loopNeverRan: unknown }> = [];
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+        }),
+      );
+      mockedCompactDirect.mockResolvedValueOnce({
+        ok: false,
+        compacted: false,
+        reason: "nothing to compact",
+      });
+
+      const result = await runEmbeddedPiAgent({
+        ...overflowBaseRunParams,
+        runId,
+        onAgentEvent: (evt) => {
+          callbacks.push({
+            stream: evt.stream,
+            phase: evt.data.phase,
+            loopNeverRan: evt.data.loopNeverRan,
+          });
+        },
+      });
+
+      expect(result.meta.error?.kind).toBe("context_overflow");
+      const terminal = seen.at(-1);
+      expect(terminal).toMatchObject({ stream: "lifecycle", phase: "error", loopNeverRan: true });
+      expect(typeof terminal?.endedAt).toBe("number");
+      // The headline of the payload: the caller resets the conversation and says so itself.
+      expect(terminal?.error).toBe("Context overflow: prompt too large for the model.");
+      expect(result.payloads?.[0]?.text).toBe(
+        "Context overflow: prompt too large for the model. " +
+          "Try /reset (or /new) to start a fresh session, or use a larger-context model.",
+      );
+      expect(callbacks.at(-1)).toEqual({ stream: "lifecycle", phase: "error", loopNeverRan: true });
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("once the loop has started, the end is its own to report", async () => {
+    const runId = "run-recovery-then-loop";
+    const { seen, unsubscribe } = collect(runId);
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+        }),
+      );
+      mockedCompactDirect.mockResolvedValueOnce(
+        makeCompactionSuccess({
+          summary: "Compacted session",
+          firstKeptEntryId: "entry-5",
+          tokensBefore: 150000,
+        }),
+      );
+      // The attempt whose prompt went through: the loop's own start (said on the bus and to the
+      // runner's callback, as the loop's handler does), then the model's overflow.
+      mockedRunEmbeddedAttempt.mockImplementationOnce(async (attemptParams: unknown) => {
+        const { runId: attemptRunId, onAgentEvent } = attemptParams as {
+          runId?: string;
+          onAgentEvent?: (evt: { stream: string; data: Record<string, unknown> }) => void;
+        };
+        emitAgentEvent({
+          runId: attemptRunId ?? runId,
+          stream: "lifecycle",
+          data: { phase: "start", startedAt: Date.now() },
+        });
+        onAgentEvent?.({ stream: "lifecycle", data: { phase: "start" } });
+        return makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "prompt",
+        });
+      });
+      mockedCompactDirect.mockResolvedValueOnce({
+        ok: false,
+        compacted: false,
+        reason: "nothing to compact",
+      });
+
+      const result = await runEmbeddedPiAgent({ ...overflowBaseRunParams, runId });
+
+      expect(result.meta.error?.kind).toBe("context_overflow");
+      expect(seen.filter(({ stream }) => stream === "lifecycle").map(({ phase }) => phase)).toEqual(
+        ["start", "start"],
+      );
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("a recovery that throws ends the run it announced too", async () => {
+    const runId = "run-recovery-throws";
+    const { seen, unsubscribe } = collect(runId);
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+          messagesSnapshot: [
+            {
+              role: "toolResult",
+              content: [{ type: "text", text: "x".repeat(80_000) }],
+            } as unknown as EmbeddedRunAttemptResult["messagesSnapshot"][number],
+          ],
+        }),
+      );
+      mockedCompactDirect.mockResolvedValueOnce({
+        ok: false,
+        compacted: false,
+        reason: "nothing to compact",
+      });
+      mockedSessionLikelyHasOversizedToolResults.mockReturnValue(true);
+      mockedTruncateOversizedToolResultsInSession.mockRejectedValueOnce(
+        new Error("truncate exploded"),
+      );
+
+      await expect(runEmbeddedPiAgent({ ...overflowBaseRunParams, runId })).rejects.toThrow(
+        "truncate exploded",
+      );
+
+      const terminal = seen.at(-1);
+      expect(terminal).toMatchObject({
+        stream: "lifecycle",
+        phase: "error",
+        loopNeverRan: true,
+        error: "truncate exploded",
+      });
+      expect(typeof terminal?.endedAt).toBe("number");
+    } finally {
+      unsubscribe();
+    }
   });
 });

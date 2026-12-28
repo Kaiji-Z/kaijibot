@@ -93,8 +93,9 @@ export function resetSession(
   return request("sessions.reset", params);
 }
 
-/** `sessions.patch {key, ...}` — session-level settings (model, thinkingLevel, the name). A
- *  `null` clears the field: the model goes back to the bot's, the name to the derived title. */
+/** `sessions.patch {key, ...}` — session-level settings (model, thinkingLevel, the name, the
+ *  pin). A `null` clears the field: the model goes back to the bot's, the name to the derived
+ *  title, the pin off. */
 export function patchSession(
   request: GatewayRequest,
   params: {
@@ -102,6 +103,8 @@ export function patchSession(
     model?: string | null;
     thinkingLevel?: string | null;
     label?: string | null;
+    /** 置顶 (chat-parity C4): the gateway keeps the mark on the session, so it survives a reload. */
+    pinned?: boolean | null;
   },
 ): Promise<unknown> {
   return request("sessions.patch", params);

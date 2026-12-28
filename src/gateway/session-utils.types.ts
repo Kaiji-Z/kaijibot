@@ -26,6 +26,8 @@ export type GatewaySessionRow = {
   subagentControlScope?: SessionEntry["subagentControlScope"];
   kind: "direct" | "group" | "global" | "unknown";
   label?: string;
+  /** The user keeps this conversation on top of their list (`sessions.patch {pinned}`). */
+  pinned?: boolean;
   displayName?: string;
   derivedTitle?: string;
   lastMessagePreview?: string;

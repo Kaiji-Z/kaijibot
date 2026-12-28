@@ -2041,7 +2041,6 @@ export const chatHandlers: GatewayRequestHandlers = {
         );
       });
 
-      let agentRunStarted = false;
       void dispatchInboundMessage({
         ctx,
         cfg,
@@ -2052,7 +2051,6 @@ export const chatHandlers: GatewayRequestHandlers = {
           images: parsedImages.length > 0 ? parsedImages : undefined,
           imageOrder: parsedImageOrder.length > 0 ? parsedImageOrder : undefined,
           onAgentRunStart: (runId) => {
-            agentRunStarted = true;
             void emitUserTranscriptUpdate();
             const connId = typeof client?.connId === "string" ? client.connId : undefined;
             const wantsToolEvents = hasGatewayClientCap(
@@ -2076,7 +2074,13 @@ export const chatHandlers: GatewayRequestHandlers = {
       })
         .then(async () => {
           await rewriteUserTranscriptMedia();
-          if (!agentRunStarted) {
+          // The loop's end already sent the final, and the loop's own error is shown by the run:
+          // the copy of the reply path's words below stays unsent. Any other ending — no agent
+          // event at all, or a run the context recovery announced and then ended before the loop
+          // ran — leaves the words to this handler. Until 2026-12-28 "an agent event came" stood
+          // for "the loop will send the final", and a recovery that gave up sent nothing: in the
+          // lab the page held the turn as on and the notice never arrived.
+          if (!context.chatAbortControllers.get(clientRunId)?.loopReportedEnd) {
             await emitUserTranscriptUpdate();
             const btwReplies = deliveredReplies
               .map((entry) => entry.payload)

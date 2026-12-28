@@ -12,6 +12,8 @@ import type { ChatMessageRow } from "../../../rpc/chat.ts";
 import { isHandoffTimelineMessage, ReceiverHandoffCard } from "../handoff-cards.tsx";
 import { RunActivity } from "../run/RunActivity.tsx";
 import { CopyButton } from "./CopyButton.tsx";
+import { EditButton } from "./EditButton.tsx";
+import { RegenerateButton } from "./RegenerateButton.tsx";
 import { hasReplyMeta, ReplyMetaDetails, ReplyMetaLine } from "./ReplyMeta.tsx";
 import { markScroll, recallScroll } from "./scroll-memory.ts";
 import { SpeakButton } from "./SpeakButton.tsx";
@@ -53,6 +55,9 @@ export function Timeline({
   onStop,
   retry,
   onRetry,
+  regenerate,
+  edit,
+  onEdit,
   failed = false,
   onRetryHistory,
   onStreamGap,
@@ -76,6 +81,19 @@ export function Timeline({
   /** The user's last message verbatim, when a failed run's 重试 may re-send it. */
   retry?: { text: string } | null;
   onRetry?: (message: string) => void;
+  /**
+   * The user's words of the turn the last reply answered, when that reply's 重新生成 may send
+   * them again (chat-parity C1) — null while a run is on. Goes out by `onRetry`, the road a
+   * failed turn's 重试 takes.
+   */
+  regenerate?: { text: string } | null;
+  /**
+   * The words of the last message the user sent, when its 编辑 may hand them back (chat-parity
+   * C2) — null while a run is on. The page fills the composer through `onEdit`; nothing goes out
+   * until the user sends.
+   */
+  edit?: { text: string } | null;
+  onEdit?: (text: string) => void;
   /**
    * The words a run's reply has shown so far, asked for when a frame of its stream was
    * dropped (`chat.snapshot`); null when the run is over.
@@ -386,6 +404,17 @@ export function Timeline({
     </button>
   ) : null;
 
+  // 编辑 goes on the last message the user sent, and only while nothing is on its way: those
+  // are the words the box is filled with, and the bubble they are on has to say exactly them
+  // (the page reads the words off the gateway's rows; a bubble that says something else is not
+  // that message). chat-parity C2.
+  const editText = edit?.text.trim() ?? "";
+  const lastUserIndex = visible.findLastIndex(
+    (entry) => entry.kind === "message" && entry.role === "user",
+  );
+  const editIndex = editText && onEdit && !pending && !streamShown ? lastUserIndex : -1;
+  const editAsked = onEdit ?? (() => {});
+
   return (
     <>
       <div
@@ -463,7 +492,26 @@ export function Timeline({
               isHandoffTimelineMessage(entry.text) ? (
                 <ReceiverHandoffCard key={rowKeys[index]} text={entry.text} />
               ) : (
-                <MessageBubble key={rowKeys[index]} entry={entry} />
+                <MessageBubble
+                  key={rowKeys[index]}
+                  entry={entry}
+                  // 重新生成 on the last reply only, and only while nothing is on its way:
+                  // the reply has to be the last thing said.
+                  onRegenerate={
+                    regenerate?.text &&
+                    onRetry &&
+                    index === visible.length - 1 &&
+                    !pending &&
+                    !streamShown
+                      ? () => onRetry(regenerate.text)
+                      : undefined
+                  }
+                  onEdit={
+                    index === editIndex && entry.text.trim() === editText
+                      ? () => editAsked(editText)
+                      : undefined
+                  }
+                />
               )
             ) : (
               <RunActivity
@@ -480,6 +528,13 @@ export function Timeline({
             <div
               className="bubble bubble--assistant bubble--streaming"
               data-testid="streaming-bubble"
+              // 读屏播报 (chat-parity C8): the reply as it streams is a polite log region, read as
+              // it comes. It is this bubble and nothing else — the dots above keep their own
+              // `status`, and the stored row that takes the bubble's place is plain, so the reply
+              // is not announced twice. Measured with the accessibility tree forced on: the two
+              // attributes cost the page nothing (Timeline.live.test.tsx).
+              role="log"
+              aria-live="polite"
             >
               {/* Typeset a block at a time: the blocks that are done keep their nodes while the
                   last one is written (components/MarkdownView.tsx). */}
@@ -517,13 +572,26 @@ export function Timeline({
   );
 }
 
-function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }) {
+function MessageBubble({
+  entry,
+  onRegenerate,
+  onEdit,
+}: {
+  entry: TimelineEntry & { kind: "message" };
+  /** Ask this reply's turn again; the timeline hands it to the last reply only (chat-parity C1). */
+  onRegenerate?: () => void;
+  /** Take this message's words back into the box; the timeline hands it to the user's last message only (chat-parity C2). */
+  onEdit?: () => void;
+}) {
   const { t } = useI18n();
   const failed = entry.failed;
   const text = failed ? t("timeline.failedNotice") : entry.text;
-  // What a reply offers once it is on the page: read it aloud, copy its own words.
+  // What a message offers once it is on the page: a reply — read it aloud, copy its own words,
+  // and on the last one ask its turn again; the user's last one — 编辑.
   const canSpeak = entry.role === "assistant" && !failed && Boolean(entry.text);
   const canCopy = canSpeak;
+  const regenerate = canSpeak ? onRegenerate : undefined;
+  const edit = entry.role === "user" && !failed && !entry.pending ? onEdit : undefined;
   // A turn that left no work to show says how long it took on its reply (spec §14.5); under a
   // second is noise.
   const duration =
@@ -541,11 +609,13 @@ function MessageBubble({ entry }: { entry: TimelineEntry & { kind: "message" } }
       data-testid={entry.role === "user" ? "user-bubble" : "assistant-bubble"}
     >
       <MarkdownView text={text} />
-      {canSpeak || duration || meta ? (
+      {canSpeak || duration || meta || regenerate || edit ? (
         <>
           <div className="bubble__footer">
             {canCopy ? <CopyButton text={entry.text} /> : null}
             {canSpeak ? <SpeakButton text={entry.text} /> : null}
+            {regenerate ? <RegenerateButton onClick={regenerate} /> : null}
+            {edit ? <EditButton onClick={edit} /> : null}
             {duration ? (
               <span className="bubble__time" data-testid="bubble-time">
                 <Clock aria-hidden="true" />

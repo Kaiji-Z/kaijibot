@@ -303,6 +303,106 @@ describe("InfoPanel", () => {
     navigate.mockRestore();
   });
 
+  // 搜索、置顶与按天分组 (chat-parity C4, 2026-12-28): the list finds a conversation by its
+  // name or by what was said last in it, keeps a pinned one on top, and shows the rest under
+  // today / yesterday / earlier. A pin is the gateway's to keep (`sessions.patch {pinned}`).
+  const day = 86_400_000;
+  const renderSessions = (rows: Array<Record<string, unknown>>) => {
+    const stores = createAppStores();
+    stores.bots.getState().sessionSnapshot(rows as never);
+    render(
+      <StoresProvider value={stores}>
+        <InfoPanel botId="main" sessionKey="agent:main:main" runs={[]} />
+      </StoresProvider>,
+    );
+  };
+  const names = () =>
+    screen.getAllByTestId("info-session").map((row) => {
+      const name = row.querySelector(".info-session__name");
+      return name?.textContent ?? "";
+    });
+
+  it("会话 finds a conversation by its name or by what was said last in it", async () => {
+    const now = Date.now();
+    renderSessions([
+      { key: "agent:main:main", kind: "direct", updatedAt: now },
+      { key: "agent:main:dashboard:work", kind: "direct", updatedAt: now, label: "工作" },
+      {
+        key: "agent:main:dashboard:lunch",
+        kind: "direct",
+        updatedAt: now,
+        lastMessagePreview: "楼下有家面馆",
+      },
+    ]);
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    expect(names()).toEqual(["Main conversation", "工作", "楼下有家面馆"]);
+    const box = screen.getByTestId("session-search");
+    fireEvent.change(box, { target: { value: "工作" } });
+    expect(names()).toEqual(["工作"]);
+    fireEvent.change(box, { target: { value: "面馆" } });
+    expect(names()).toEqual(["楼下有家面馆"]);
+    fireEvent.change(box, { target: { value: "不存在的词" } });
+    expect(screen.queryByTestId("info-session")).toBeNull();
+    expect(screen.getByTestId("session-search-empty").textContent).toBe("No conversation matches.");
+    fireEvent.change(box, { target: { value: "  " } });
+    expect(names()).toEqual(["Main conversation", "工作", "楼下有家面馆"]);
+  });
+
+  it("会话 groups by day, keeps a pinned conversation on top, and pins through sessions.patch", async () => {
+    const now = Date.now();
+    renderSessions([
+      { key: "agent:main:main", kind: "direct", updatedAt: now },
+      {
+        key: "agent:main:dashboard:work",
+        kind: "direct",
+        updatedAt: now - 3 * day,
+        label: "工作",
+        pinned: true,
+      },
+      { key: "agent:main:dashboard:lunch", kind: "direct", updatedAt: now },
+      { key: "agent:main:dashboard:old", kind: "direct", updatedAt: now - day, label: "旧事" },
+      { key: "agent:main:dashboard:older", kind: "direct", updatedAt: now - 3 * day },
+    ]);
+    await handshakeAndAnswer();
+    fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
+    const groups = () => screen.getAllByTestId("session-group").map((node) => node.textContent);
+    expect(groups()).toEqual(["Pinned", "Today", "Yesterday", "Earlier"]);
+    expect(names()).toEqual([
+      "工作",
+      "Main conversation",
+      "New conversation",
+      "旧事",
+      "New conversation",
+    ]);
+
+    const rows = screen.getAllByTestId("info-session");
+    // The bot's own conversation is always first: it has nothing to pin.
+    expect(within(rows[1]!).queryByTestId("session-pin")).toBeNull();
+    const workPin = within(rows[0]!).getByTestId("session-pin");
+    expect(workPin.getAttribute("aria-label")).toBe("Unpin session");
+    expect(workPin.getAttribute("aria-pressed")).toBe("true");
+    const lunchPin = within(rows[2]!).getByTestId("session-pin");
+    expect(lunchPin.getAttribute("aria-label")).toBe("Pin session");
+    expect(lunchPin.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(lunchPin);
+    await waitFor(() => {
+      expect(framesOf("sessions.patch").at(-1)?.params).toEqual({
+        key: "agent:main:dashboard:lunch",
+        pinned: true,
+      });
+    });
+    await answerPending();
+    fireEvent.click(workPin);
+    await waitFor(() => {
+      expect(framesOf("sessions.patch").at(-1)?.params).toEqual({
+        key: "agent:main:dashboard:work",
+        pinned: false,
+      });
+    });
+  });
+
   it("新开会话 creates one under the bot and opens it", async () => {
     const navigate = vi.spyOn(appRouter, "navigate").mockImplementation(() => {});
     const stores = createAppStores();

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { READ_SCOPE } from "./method-scopes.js";
 import { GATEWAY_CLIENT_CAPS } from "./protocol/client-info.js";
 import type { GatewayBroadcastOpts } from "./server-broadcast.js";
 import { createGatewayBroadcaster } from "./server-broadcast.js";
@@ -118,5 +119,84 @@ describe("gateway broadcaster: one event, an encoding per audience", () => {
 
     expect(sent(legacy.socket)).toEqual(sent(ui.socket));
     expect(sent(ui.socket)[0]?.payload).toEqual(final);
+  });
+});
+
+// A numbered event a connection is left out of — by a capability it declared, or by its
+// scopes — never happened on its stream and must not read as a miss. The Control UI declared
+// `chat-deltas` on 2026-12-27; from then on every per-token `agent` event it did not get still
+// took a `seq`, so the next frame it did get was a number ahead, its gap check fired on every
+// delta, and it re-pulled five lists per tick (lab 2026-12-28: 34 pulls in a 6 s reply). The
+// next frame tells it how many came before, under the event's one `seq`.
+describe("gateway broadcaster: an event withheld from a connection is not a gap on its stream", () => {
+  it("the next frame a connection withheld from receives says how many came before it", () => {
+    const legacy = makeClient("legacy");
+    const ui = makeClient("ui", [GATEWAY_CLIENT_CAPS.CHAT_DELTAS]);
+    const { broadcast } = createGatewayBroadcaster({
+      clients: new Set([legacy.client, ui.client]),
+    });
+
+    broadcast("agent", { stream: "assistant" }, forChatDeltas(null));
+    broadcast("agent", { stream: "assistant" }, forChatDeltas(null));
+    broadcast("chat", CHAT_DELTA, forChatDeltas(CHAT_DELTA_VARIANT));
+
+    // The connection that saw everything is told nothing.
+    expect(sent(legacy.socket).at(-1)).toEqual({
+      type: "event",
+      event: "chat",
+      payload: CHAT_DELTA,
+      seq: 3,
+      stateVersion: undefined,
+    });
+    // The connection left out of two says so on the frame after them: the same seq, plus the count.
+    expect(sent(ui.socket)).toEqual([
+      {
+        type: "event",
+        event: "chat",
+        payload: CHAT_DELTA_VARIANT,
+        seq: 3,
+        stateVersion: undefined,
+        withheld: 2,
+      },
+    ]);
+    // Said once.
+    broadcast("health", { ok: true });
+    expect(sent(ui.socket).at(-1)).not.toHaveProperty("withheld");
+    expect(sent(ui.socket).at(-1)?.seq).toBe(4);
+  });
+
+  it("only a connection that declared the capability is told; one outside an event's scopes is left as it was", () => {
+    const admin = makeClient("admin");
+    const reader = makeClient("reader");
+    reader.client.connect = { role: "operator", scopes: [READ_SCOPE], caps: [] } as never;
+    const { broadcast } = createGatewayBroadcaster({
+      clients: new Set([admin.client, reader.client]),
+    });
+
+    broadcast("device.pair.requested", { id: "pair-1" });
+    broadcast("health", { ok: true });
+
+    // The clients that validate a frame against the schema drop what they do not know, and a
+    // scoped-out connection declared no capability: it keeps the gap it always had.
+    expect(sent(admin.socket).at(-1)).not.toHaveProperty("withheld");
+    expect(sent(reader.socket)).toEqual([
+      { type: "event", event: "health", payload: { ok: true }, seq: 2, stateVersion: undefined },
+    ]);
+  });
+
+  it("a frame dropped from a slow connection is a miss: the note went down with it", () => {
+    const ui = makeClient("ui", [GATEWAY_CLIENT_CAPS.CHAT_DELTAS]);
+    const { broadcast } = createGatewayBroadcaster({ clients: new Set([ui.client]) });
+
+    broadcast("agent", { stream: "assistant" }, forChatDeltas(null));
+    ui.socket.bufferedAmount = Number.MAX_SAFE_INTEGER;
+    broadcast("chat", CHAT_DELTA, forChatDeltas(CHAT_DELTA_VARIANT));
+    ui.socket.bufferedAmount = 0;
+    broadcast("health", { ok: true });
+
+    // seq 1 was withheld and seq 2 was dropped; the note for 1 was on the dropped frame.
+    expect(sent(ui.socket)).toEqual([
+      { type: "event", event: "health", payload: { ok: true }, seq: 3, stateVersion: undefined },
+    ]);
   });
 });

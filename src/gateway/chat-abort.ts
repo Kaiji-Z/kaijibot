@@ -8,6 +8,13 @@ export type ChatAbortControllerEntry = {
   expiresAtMs: number;
   ownerConnId?: string;
   ownerDeviceId?: string;
+  /**
+   * The loop reported this run's end — its lifecycle end, or an error of its own. The final is
+   * then the loop's to send and the run's block says the error, so the chat.send handler's copy
+   * of the reply path's last words stays unsent. A run that ended before the loop ran (a context
+   * recovery that gave up) leaves the words to the handler.
+   */
+  loopReportedEnd?: boolean;
 };
 
 export function isChatStopCommandText(text: string): boolean {

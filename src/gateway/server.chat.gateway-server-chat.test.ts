@@ -1039,6 +1039,148 @@ describe("gateway server chat", () => {
     });
   });
 
+  // Every `chat` frame the socket gets for one run, in order.
+  const collectChatFrames = (runId: string) => {
+    const frames: Array<Record<string, unknown>> = [];
+    const handler = (data: WebSocket.RawData) => {
+      const obj = JSON.parse(String(data)) as {
+        type?: string;
+        event?: string;
+        payload?: Record<string, unknown>;
+      };
+      if (obj.type === "event" && obj.event === "chat" && obj.payload?.runId === runId) {
+        frames.push(obj.payload);
+      }
+    };
+    ws.on("message", handler);
+    return { frames: () => frames, stop: () => void ws.off("message", handler) };
+  };
+
+  const textOfChatMessage = (frame: Record<string, unknown>): string => {
+    const message = frame.message as { content?: Array<{ text?: string }> } | undefined;
+    return message?.content?.map((block) => block.text ?? "").join("") ?? "";
+  };
+
+  // A run the runner announced while it recovered the context (chat-parity B1) can end before
+  // the loop ran: the recovery gives up, and the run ends with a lifecycle error that says so.
+  // The gateway sends no chat frame of its own for a chat.send run's error, so the reply path's
+  // last words — the notice that the conversation was reset — are all the client gets. Until
+  // 2026-12-28 the handler took "an agent event came" as "the loop will send the final" and
+  // sent nothing: in the lab the page held the turn as on and the notice never arrived.
+  test("chat.send delivers the reply path's final when the run ended before the loop ran", async () => {
+    await withMainSessionStore(async () => {
+      const runId = "idem-recovery-gave-up";
+      const notice =
+        "⚠️ Context limit exceeded. I've reset our conversation to start fresh - please try again.";
+      registerAgentRunContext(runId, { sessionKey: "agent:main:main" });
+      dispatchInboundMessageMock.mockImplementationOnce(async (...args: unknown[]) => {
+        const [params] = args as [
+          {
+            replyOptions: { onAgentRunStart?: (id: string) => void };
+            dispatcher: {
+              sendFinalReply: (payload: { text: string }) => boolean;
+              markComplete: () => void;
+              waitForIdle: () => Promise<void>;
+            };
+          },
+        ];
+        // What the reply path does for the recovery's first event.
+        params.replyOptions.onAgentRunStart?.(runId);
+        emitAgentEvent({
+          runId,
+          stream: "lifecycle",
+          data: { phase: "start", startedAt: Date.now() },
+        });
+        emitAgentEvent({
+          runId,
+          stream: "lifecycle",
+          data: {
+            phase: "error",
+            error: "Context overflow: prompt too large for the model.",
+            endedAt: Date.now(),
+            loopNeverRan: true,
+          },
+        });
+        params.dispatcher.sendFinalReply({ text: notice });
+        params.dispatcher.markComplete();
+        await params.dispatcher.waitForIdle();
+      });
+      const collected = collectChatFrames(runId);
+      try {
+        const res = await rpcReq(ws, "chat.send", {
+          sessionKey: "main",
+          message: "去公园吧",
+          idempotencyKey: runId,
+        });
+        expect(res.ok).toBe(true);
+        await waitForAgentRunOk(runId);
+        await vi.waitFor(
+          () => {
+            expect(collected.frames().length).toBeGreaterThan(0);
+          },
+          { timeout: 4_000 },
+        );
+        expect(collected.frames()).toHaveLength(1);
+        expect(collected.frames()[0]).toMatchObject({ state: "final" });
+        expect(textOfChatMessage(collected.frames()[0]!)).toBe(notice);
+      } finally {
+        collected.stop();
+      }
+    });
+  });
+
+  // A run the loop ended is the loop's to tell: its end already sent the final, and an error of
+  // its own is shown by the run itself. The reply path's copy of the same words stays unsent.
+  test("chat.send leaves the final to the loop when the loop ended the run", async () => {
+    await withMainSessionStore(async () => {
+      const runId = "idem-loop-ended";
+      registerAgentRunContext(runId, { sessionKey: "agent:main:main" });
+      dispatchInboundMessageMock.mockImplementationOnce(async (...args: unknown[]) => {
+        const [params] = args as [
+          {
+            replyOptions: { onAgentRunStart?: (id: string) => void };
+            dispatcher: {
+              sendFinalReply: (payload: { text: string }) => boolean;
+              markComplete: () => void;
+              waitForIdle: () => Promise<void>;
+            };
+          },
+        ];
+        params.replyOptions.onAgentRunStart?.(runId);
+        const startedAt = Date.now();
+        emitAgentEvent({ runId, stream: "lifecycle", data: { phase: "start", startedAt } });
+        emitAgentEvent({
+          runId,
+          stream: "lifecycle",
+          data: { phase: "end", startedAt, endedAt: Date.now() },
+        });
+        params.dispatcher.sendFinalReply({ text: "去公园吧，带上风筝和水。" });
+        params.dispatcher.markComplete();
+        await params.dispatcher.waitForIdle();
+      });
+      const collected = collectChatFrames(runId);
+      try {
+        const res = await rpcReq(ws, "chat.send", {
+          sessionKey: "main",
+          message: "去公园吧",
+          idempotencyKey: runId,
+        });
+        expect(res.ok).toBe(true);
+        await waitForAgentRunOk(runId);
+        await vi.waitFor(
+          () => {
+            expect(collected.frames().length).toBeGreaterThan(0);
+          },
+          { timeout: 4_000 },
+        );
+        expect(collected.frames()).toHaveLength(1);
+        expect(collected.frames()[0]).toMatchObject({ state: "final" });
+      } finally {
+        collected.stop();
+      }
+    });
+  });
+
   test("agent events include sessionKey and agent.wait covers lifecycle flows", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-gw-"));
     testState.sessionStorePath = path.join(dir, "sessions.json");

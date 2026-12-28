@@ -297,6 +297,40 @@ export function retryTextOf(rows: ChatMessageRow[]): string | null {
 }
 
 /**
+ * The words 重新生成 re-sends (chat-parity C1): those of the turn the LAST reply answered. The
+ * reply has to be the last thing on the timeline — the user's words after it wait for an answer
+ * of their own — and it has to have words: a turn that left none is a failed turn's, and its
+ * 重试 is `retryTextOf`. A retry's rule (nothing said after the user's words) could never offer
+ * this: the reply is what was said. Asking again takes nothing away; the reply stays.
+ */
+export function regenerateTextOf(rows: ChatMessageRow[]): string | null {
+  const turn = turnsOf(rows).at(-1);
+  if (!turn?.user) {
+    return null;
+  }
+  const last = turn.rows.at(-1);
+  if (!last || last.role !== "assistant" || textOfContent(last.content).trim() === "") {
+    return null;
+  }
+  return stripUserTurn(textOfContent(turn.user.content)).trim() || null;
+}
+
+/**
+ * The words 编辑 fills the box with (chat-parity C2): those of the last turn the user sent,
+ * answered or not — the unanswered one is the turn most worth changing, and what leaves the box
+ * afterwards is a new turn (the old words stay; a rewind would rewrite what is stored). The
+ * last turn has to be the user's own: rows the gateway wrote for the model are nobody's words
+ * to hand back.
+ */
+export function editTextOf(rows: ChatMessageRow[]): string | null {
+  const turn = turnsOf(rows).at(-1);
+  if (!turn?.user) {
+    return null;
+  }
+  return stripUserTurn(textOfContent(turn.user.content)).trim() || null;
+}
+
+/**
  * The model calls behind one reply: the reply's own row and, back from it, every call of the
  * same reply. A call that made tools is the reply still working; a call that made none is a
  * reply itself and ends the one before it — whatever answers after it was triggered by
@@ -960,24 +994,47 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
     );
     // The gateway's own row of the message has landed (the store marks that by arrival, never
     // by the clock): it is the newest turn that reads the same.
-    let echoedTurn = noTurn;
-    if (pending.echoed) {
-      for (let index = 0; index < turns.length; index += 1) {
-        const user = turns[index]?.user;
-        if (
-          user &&
-          normalizeForCompare(stripUserTurn(textOfContent(user.content))) ===
-            normalizeForCompare(pending.text)
-        ) {
-          echoedTurn = index;
-        }
+    let wordsTurn = noTurn;
+    for (let index = 0; index < turns.length; index += 1) {
+      const user = turns[index]?.user;
+      if (
+        user &&
+        normalizeForCompare(stripUserTurn(textOfContent(user.content))) ===
+          normalizeForCompare(pending.text)
+      ) {
+        wordsTurn = index;
       }
     }
+    const echoedTurn = pending.echoed ? wordsTurn : noTurn;
     // The gateway's row landed and the turn is over, and the page never saw the run: over.
     const settled = echoedTurn >= 0 && works[echoedTurn]?.final !== null;
     // A queued message starts a run the page cannot name: the run belongs to the message's own
     // turn.
     const started = echoedTurn >= 0 && (runsInTurn.get(echoedTurn) ?? 0) > 0;
+    // The run the send started is the page's own and says what is happening.
+    const ownRunRunning =
+      pending.runId !== null &&
+      input.runs.some((run) => run.runId === pending.runId && run.state === "running");
+    // That run is on the list and the gateway's row of the words has not landed: a context
+    // recovery announces the turn before the engine writes the message to the session (the lab,
+    // 2026-12-28, the first turn of a new session), and the words left the page for the length
+    // of the recovery, the block standing alone. They stay in front of the block; the row takes
+    // over when it lands. A row that reads the same is the words already — never twice.
+    if (onList && ownRunRunning && !pending.echoed && !pending.steer && wordsTurn < 0) {
+      const at = result.findIndex(
+        (entry) =>
+          entry.kind === "activity" && (entry.runId === pending.runId || entry.runId === queuedId),
+      );
+      result.splice(Math.max(at, 0), 0, {
+        kind: "message",
+        role: "user",
+        text: pending.text,
+        at: pending.at,
+        messageId: null,
+        failed: false,
+        pending: true,
+      });
+    }
     if (!onList && !started && !settled) {
       if (!pending.echoed) {
         result.push({
@@ -995,9 +1052,9 @@ export function buildWorkTimeline(input: WorkTimelineInput): TimelineEntry[] {
       if (pending.steer) {
         return result;
       }
-      // The run the send started is the page's own and says what is happening. A turn that only
-      // answered leaves no block once it ended, and in the moment between its end and its final
-      // that is no reason for a stand-in to say 「等待开始」 over it (found 2026-12-26).
+      // A turn that only answered leaves no block once it ended, and in the moment between its
+      // end and its final that is no reason for a stand-in to say 「等待开始」 over it (found
+      // 2026-12-26).
       if (pending.runId !== null && input.runs.some((run) => run.runId === pending.runId)) {
         return result;
       }

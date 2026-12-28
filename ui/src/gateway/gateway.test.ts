@@ -175,6 +175,31 @@ describe("GatewayBrowserClient (copied from the old UI)", () => {
     expect(onEvent).toHaveBeenCalledTimes(6);
   });
 
+  // An event the gateway left out of this connection on purpose — the per-token `agent` event
+  // a `chat-deltas` client asked not to get — is not a miss. The next frame says how many came
+  // before it (chat-parity C8, 2026-12-28): until it did, every delta read as a gap and the UI
+  // re-pulled five lists per tick.
+  it("a gap the frame says was withheld from this connection is no gap", async () => {
+    const onGap = vi.fn();
+    const socket = start({ onGap });
+    const event = (seq: number, withheld?: number) => ({
+      type: "event",
+      event: "chat",
+      payload: { ok: true },
+      seq,
+      ...(withheld === undefined ? {} : { withheld }),
+    });
+    socket.receive(event(1));
+    socket.receive(event(3, 1));
+    expect(onGap).not.toHaveBeenCalled();
+    // Two withheld, then two really missing: the hole is between 5 and 9.
+    socket.receive(event(9, 2));
+    expect(onGap).toHaveBeenCalledTimes(1);
+    expect(onGap).toHaveBeenCalledWith({ expected: 6, received: 9 });
+    socket.receive(event(10));
+    expect(onGap).toHaveBeenCalledTimes(1);
+  });
+
   it("routes each response to its request and rejects with the gateway error", async () => {
     const socket = start();
     const ok = client?.request("agents.list", { x: 1 });

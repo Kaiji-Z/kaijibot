@@ -204,6 +204,8 @@ export interface SessionRow {
   kind: string;
   /** The name the user gave the session (`sessions.create {label}` / `sessions.patch {label}`). */
   label?: string;
+  /** The user keeps the session on top of its list (`sessions.patch {pinned}`, chat-parity C4). */
+  pinned?: boolean;
   /** The title the gateway derives from the conversation until one is named. */
   derivedTitle?: string;
   /** The thinking level in force for the session (`/think`, `sessions.patch {thinkingLevel}`). */

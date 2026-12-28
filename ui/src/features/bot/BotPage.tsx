@@ -8,7 +8,7 @@ import { deriveBotStatus, deriveSessionStatus, sessionBusy } from "../../domain/
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { sessionMainKey, sessionTitleOf } from "../../domain/session-list.ts";
 import type { SessionRow } from "../../domain/types.ts";
-import { blocksOf, retryTextOf } from "../../domain/work-block.ts";
+import { blocksOf, editTextOf, regenerateTextOf, retryTextOf } from "../../domain/work-block.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat, fetchChatHistory, fetchChatSnapshot, sendChat } from "../../rpc/chat.ts";
 import { subscribeSessionMessages, unsubscribeSessionMessages } from "../../rpc/sessions.ts";
@@ -277,6 +277,29 @@ export function BotPage() {
   const retryText = useMemo(() => retryTextOf(chatState.rows), [chatState.rows]);
   const retry = retryText ? { text: retryText } : null;
 
+  // 重新生成 (chat-parity C1): the last reply of an idle conversation offers to ask its turn
+  // again — the same road as 重试. While a run is on, nothing is offered: the next words are
+  // already coming.
+  const regenerateText = useMemo(() => regenerateTextOf(chatState.rows), [chatState.rows]);
+  const conversationBusy = sessionRun.state === "working" || sessionRun.state === "waiting";
+  const regenerate =
+    !conversationBusy && !activeRun && regenerateText ? { text: regenerateText } : null;
+
+  // 编辑 (chat-parity C2): the last message the user sent offers to go back into the box,
+  // answered or not. The box takes the words and the keyboard; what leaves it is a new turn,
+  // and the old message stays where it is. While a run is on, nothing is offered.
+  const editText = useMemo(() => editTextOf(chatState.rows), [chatState.rows]);
+  const edit = !conversationBusy && !activeRun && editText ? { text: editText } : null;
+  const onEdit = (text: string) => {
+    const key = chatState.sessionKey;
+    if (!key) {
+      return;
+    }
+    const drafts = stores.drafts.getState();
+    drafts.patch(key, { text });
+    drafts.askFocus(key);
+  };
+
   const onStop = () => {
     const key = chatState.sessionKey;
     if (!key) {
@@ -351,6 +374,9 @@ export function BotPage() {
             onStop={onStop}
             retry={retry}
             onRetry={onRetry}
+            regenerate={regenerate}
+            edit={edit}
+            onEdit={onEdit}
             failed={historyFailed && !chatState.loading}
             onRetryHistory={retryHistory}
             // A frame of the reply's stream was dropped: the gateway hands over the words so

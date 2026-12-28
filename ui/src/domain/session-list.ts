@@ -16,6 +16,19 @@ export type SessionListEntry = {
   updatedAt: number;
   /** The gateway's row says a run is in flight. */
   running: boolean;
+  /** The user keeps this conversation on top (chat-parity C4); absent when they do not. */
+  pinned?: boolean;
+  /** What was said last in it, as plain words — what the list finds a session by besides its
+   *  name (chat-parity C4); absent when nothing was. */
+  lastMessage?: string;
+};
+
+/** The day a conversation was last held in, for the list's headings (chat-parity C4). */
+export type SessionBucket = "pinned" | "today" | "yesterday" | "earlier";
+
+export type SessionGroup = {
+  bucket: SessionBucket;
+  entries: SessionListEntry[];
 };
 
 export function sessionMainKey(botId: string): string {
@@ -47,6 +60,16 @@ function previewTitle(preview: string | undefined): string | undefined {
     return undefined;
   }
   return line.length > 60 ? `${line.slice(0, 60)}…` : line;
+}
+
+/** The last message whole, as the words that were said: marks off, the gateway's wrapper off,
+ *  line breaks as spaces — the list is searched in it (chat-parity C4). */
+function lastMessageWords(preview: string | undefined): string | undefined {
+  if (!preview) {
+    return undefined;
+  }
+  const words = plainMarks(stripPreview(preview)).replace(/\s+/g, " ").trim();
+  return words || undefined;
 }
 
 /** What a session other than the bot's own is called. A named session keeps its name; one the
@@ -89,15 +112,19 @@ export function listableSessions(args: {
     if (args.roomSessionKeys.has(row.key) || row.parentSessionKey || row.spawnedBy) {
       continue;
     }
+    const words = lastMessageWords(row.lastMessagePreview);
     out.push({
       key: row.key,
       title: sessionTitleOf(row, args.untitledTitle),
       main: false,
       updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : 0,
       running: row.status === "running",
+      ...(row.pinned ? { pinned: true } : {}),
+      ...(words ? { lastMessage: words } : {}),
     });
   }
   const mainRow = args.rows[main];
+  const mainWords = lastMessageWords(mainRow?.lastMessagePreview);
   out.push({
     key: main,
     // The bot's own conversation is the bot's own conversation: its name when the user gave
@@ -106,15 +133,67 @@ export function listableSessions(args: {
     main: true,
     updatedAt: typeof mainRow?.updatedAt === "number" ? mainRow.updatedAt : 0,
     running: mainRow?.status === "running",
+    // The own conversation is always first: it has no pin of its own.
+    ...(mainWords ? { lastMessage: mainWords } : {}),
   });
-  // `toSorted` keeps the input order among equals; the main conversation goes first whatever its
-  // age (a bot's own line is where a new visit lands).
+  // `toSorted` keeps the input order among equals. Pinned conversations go first, whatever
+  // their age (that is what a pin is for, chat-parity C4); then the bot's own conversation,
+  // where a new visit lands; then the rest freshest first.
   return out.toSorted((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+      return a.pinned ? -1 : 1;
+    }
     if (a.main !== b.main) {
       return a.main ? -1 : 1;
     }
     return b.updatedAt - a.updatedAt;
   });
+}
+
+/**
+ * The sessions whose name or last message says `query` (chat-parity C4), in the list's order.
+ * Either way the case falls, and what the box has around the words is not looked for; a blank
+ * box asks for them all.
+ */
+export function searchSessions(list: SessionListEntry[], query: string): SessionListEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return list;
+  }
+  return list.filter(
+    (entry) =>
+      entry.title.toLowerCase().includes(needle) ||
+      (entry.lastMessage?.toLowerCase().includes(needle) ?? false),
+  );
+}
+
+/**
+ * The list under its headings (chat-parity C4): pinned conversations on top, then the rest by
+ * the day they were last held in — today, yesterday, earlier — each in the list's order. An
+ * empty group is left out. A conversation never held (a bot not yet talked to) counts as
+ * today's: it is the one a new visit opens.
+ */
+export function groupSessions(list: SessionListEntry[], now: number): SessionGroup[] {
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+  const today = startOfDay.getTime();
+  const yesterday = today - 86_400_000;
+  const groups = new Map<SessionBucket, SessionListEntry[]>();
+  for (const entry of list) {
+    const bucket: SessionBucket = entry.pinned
+      ? "pinned"
+      : entry.updatedAt <= 0 || entry.updatedAt >= today
+        ? "today"
+        : entry.updatedAt >= yesterday
+          ? "yesterday"
+          : "earlier";
+    const bucketList = groups.get(bucket) ?? [];
+    bucketList.push(entry);
+    groups.set(bucket, bucketList);
+  }
+  return (["pinned", "today", "yesterday", "earlier"] as const)
+    .filter((bucket) => groups.has(bucket))
+    .map((bucket) => ({ bucket, entries: groups.get(bucket) ?? [] }));
 }
 
 /** The current session keys of every room, as `coordination.get` holds them. */

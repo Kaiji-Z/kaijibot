@@ -467,6 +467,21 @@ export async function applySessionsPatchToStore(params: {
     }
   }
 
+  // 置顶: the user's mark for the list, not a change to the conversation. Pinned alone it
+  // leaves `updatedAt` where it was — an old conversation must not look fresh for a pin (the
+  // list groups by that time); beside another change, that change's bump stands.
+  if ("pinned" in patch) {
+    const raw = patch.pinned;
+    if (raw === null) {
+      delete next.pinned;
+    } else if (raw !== undefined) {
+      next.pinned = raw;
+    }
+    if (Object.keys(patch).every((field) => field === "key" || field === "pinned")) {
+      next.updatedAt = existing?.updatedAt ?? now;
+    }
+  }
+
   store[storeKey] = next;
   return { ok: true, entry: next };
 }

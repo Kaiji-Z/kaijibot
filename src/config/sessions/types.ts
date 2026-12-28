@@ -255,6 +255,11 @@ export type SessionEntry = {
   cliSessionBindings?: Record<string, CliSessionBinding>;
   claudeCliSessionId?: string;
   label?: string;
+  /**
+   * The user keeps this conversation on top of their list (Control UI 置顶, `sessions.patch
+   * {pinned}`). A mark of the user's, not of activity: pinning leaves `updatedAt` alone.
+   */
+  pinned?: boolean;
   displayName?: string;
   channel?: string;
   groupId?: string;

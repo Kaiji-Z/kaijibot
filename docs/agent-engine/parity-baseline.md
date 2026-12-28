@@ -107,6 +107,14 @@ existed, found no difference in any recorded artifact of the scenario.
 | flag-off baseline | S1, S2, S3, S15 with `nativeLoop` unset                                                                | request payloads byte-for-byte equal to the committed snapshot                                                                                                                                                                                                                                                                                                                                 | —             | held: byte-identical to M0 until the snapshot was deleted with pi's loop                                                                                                                                                                                                                                          |
 | S20               | stage timing on every entry                                                                            | (added after pi's loop was removed) pi wrote no timings on the messages it persisted; with the switch off the entries are S2's                                                                                                                                                                                                                                                                 | —             | with `agents.defaults.loop.stageTiming` on, every assistant entry carries `timing: { prepMs, ttftMs, durationMs }` and the tool result `timing: { durationMs }`; the wire carries none of it                                                                                                                      |
 
+Since 2026-12-28 (registered in `engine-differences.ts`, `refusedTurnEvents`):
+a turn the runner refuses before the loop starts is no longer silent. It
+reports lifecycle `start`, one `compaction` start/end pair per precheck attempt
+(`willRetry`/`completed`), and lifecycle `error` with `loopNeverRan: true` when
+it gives up — the Control UI shows the turn as working with a stop key through
+the recovery, and the gateway ends the turn. S10c (three attempts, compacted),
+S10d and S10e (one attempt, nothing to compact) assert these events.
+
 Scenario → acceptance criterion (ACCEPTANCE.md §8): P1 ← S1, S15. P3 ← S4,
 S5a–c, S6, S7, S13. P4 ← S10, S10b–e, S17, S19. P5 ← S15. P6 ← the flag-off
 baseline snapshot, byte-identical to the M0 commit until it was deleted with

@@ -398,3 +398,277 @@ describe("BotPage conversation state", () => {
     expect(screen.queryByTestId("current-step-bar")).toBeNull();
   });
 });
+
+// 重新生成 (chat-parity C1, 2026-12-28): an idle conversation's last reply offers to ask again;
+// the words of its turn go out by `chat.send` — the road a failed turn's 重试 takes — and the
+// reply that was stays.
+describe("BotPage 重新生成", () => {
+  const history = {
+    messages: [
+      { role: "user", content: "周末去哪儿？", timestamp: 1000, messageId: "u1" },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "公园。" }],
+        timestamp: 2000,
+        messageId: "a1",
+      },
+    ],
+  };
+  const sent = (method: string) =>
+    sockets
+      .last()
+      .sentFrames()
+      .filter((frame) => (frame as { method?: string }).method === method);
+
+  async function openIdle() {
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    });
+    // The router is module state: an earlier test left the bot on a side conversation.
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:main" });
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type === "req" && frame.method === "chat.history") {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: history });
+      }
+    };
+    await handshake();
+  }
+
+  it("the last reply offers it; a click sends the turn's words again and the reply stays", async () => {
+    await openIdle();
+    const button = await screen.findByTestId("regenerate-button");
+    expect(button.getAttribute("aria-label")).toBe("重新生成");
+
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(sent("chat.send")).toHaveLength(1);
+    });
+    const send = sent("chat.send")[0] as {
+      params?: { sessionKey?: string; message?: string; idempotencyKey?: string };
+    };
+    expect(send.params).toMatchObject({ sessionKey: "agent:main:main", message: "周末去哪儿？" });
+    expect(send.params?.idempotencyKey).toEqual(expect.stringMatching(/^ui-/));
+    // Nothing was removed to ask again: the reply is still on the page.
+    expect(screen.getAllByTestId("assistant-bubble")).toHaveLength(1);
+    expect(screen.getByText("公园。")).toBeDefined();
+  });
+
+  it("while the conversation runs, no reply offers it", async () => {
+    await openIdle();
+    await screen.findByTestId("regenerate-button");
+    act(() => {
+      stores.bots.setState((state) => ({
+        ...state,
+        rows: {
+          ...state.rows,
+          "agent:main:main": {
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: 3_000,
+            status: "running",
+            startedAt: 3_000,
+          },
+        },
+      }));
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("regenerate-button")).toBeNull();
+    });
+  });
+});
+
+// 草稿 (chat-parity C5, 2026-12-28): words typed and not sent outlive the page. The page is
+// closed with a half-written message in the box and opened again — the same browser storage, a
+// new app — and the box holds the words where the user left off.
+describe("BotPage 草稿", () => {
+  const input = () => screen.getByTestId("composer-input") as HTMLTextAreaElement;
+
+  async function openFresh() {
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    });
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:main" });
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type === "req" && frame.method === "chat.history") {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: { messages: [] } });
+      }
+    };
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-input")).toBeDefined();
+    });
+  }
+
+  it("words not yet sent are back in the box when the page is opened again", async () => {
+    await openFresh();
+    expect(input().value).toBe("");
+    fireEvent.change(input(), { target: { value: "周末想去看展，" } });
+    expect(input().value).toBe("周末想去看展，");
+
+    // Closed, then opened again: nothing of the old app is left but the browser's storage.
+    cleanup();
+    stores = createAppStores();
+    render(
+      <StoresProvider value={stores}>
+        <BotPage />
+      </StoresProvider>,
+    );
+    await openFresh();
+    await waitFor(() => {
+      expect(input().value).toBe("周末想去看展，");
+    });
+    // And it is still only a draft: nothing went out for it.
+    expect(
+      sockets
+        .last()
+        .sentFrames()
+        .filter((frame) => (frame as { method?: string }).method === "chat.send"),
+    ).toHaveLength(0);
+  });
+
+  it("another conversation's box is not this one's", async () => {
+    await openFresh();
+    fireEvent.change(input(), { target: { value: "只属于主线对话" } });
+    cleanup();
+    stores = createAppStores();
+    render(
+      <StoresProvider value={stores}>
+        <BotPage />
+      </StoresProvider>,
+    );
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    });
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:dashboard:other" });
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type === "req" && frame.method === "chat.history") {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: { messages: [] } });
+      }
+    };
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-input")).toBeDefined();
+    });
+    expect(input().value).toBe("");
+  });
+});
+
+// 编辑重发 (chat-parity C2, 2026-12-28): the last message the user sent offers to go back into
+// the box; what is sent after is a new turn, and the old words stay on the page — nothing stored
+// is rewritten.
+describe("BotPage 编辑重发", () => {
+  const history = {
+    messages: [
+      { role: "user", content: "周末去哪儿？", timestamp: 1000, messageId: "u1" },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "公园。" }],
+        timestamp: 2000,
+        messageId: "a1",
+      },
+      { role: "user", content: "那吃饭呢？", timestamp: 3000, messageId: "u2" },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "楼下有家面馆。" }],
+        timestamp: 4000,
+        messageId: "a2",
+      },
+    ],
+  };
+  const sent = (method: string) =>
+    sockets
+      .last()
+      .sentFrames()
+      .filter((frame) => (frame as { method?: string }).method === method);
+  const input = () => screen.getByTestId("composer-input") as HTMLTextAreaElement;
+
+  async function openIdle() {
+    act(() => {
+      stores.bots.getState().agentList({ bots: [{ id: "main", name: "main" }], defaultId: "main" });
+    });
+    act(() => {
+      appRouter.navigate("bot", { id: "main", session: "agent:main:main" });
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type === "req" && frame.method === "chat.history") {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: history });
+      }
+    };
+    await handshake();
+  }
+
+  it("the last user message offers it; a click puts its words in the box, ready to be changed", async () => {
+    await openIdle();
+    const button = await screen.findByTestId("edit-button");
+    expect(button.getAttribute("aria-label")).toBe("编辑");
+    // On the last user bubble only.
+    const users = screen.getAllByTestId("user-bubble");
+    expect(users).toHaveLength(2);
+    expect(users[0]?.querySelector("[data-testid='edit-button']")).toBeNull();
+    expect(users[1]?.querySelector("[data-testid='edit-button']")).toBe(button);
+
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(input().value).toBe("那吃饭呢？");
+    });
+    expect(document.activeElement).toBe(input());
+    // Nothing went out and nothing came off the page.
+    expect(sent("chat.send")).toHaveLength(0);
+    expect(screen.getAllByTestId("user-bubble")).toHaveLength(2);
+    expect(screen.getAllByTestId("assistant-bubble")).toHaveLength(2);
+  });
+
+  it("the changed words go out as a new turn; the old message stays", async () => {
+    await openIdle();
+    fireEvent.click(await screen.findByTestId("edit-button"));
+    await waitFor(() => {
+      expect(input().value).toBe("那吃饭呢？");
+    });
+    fireEvent.change(input(), { target: { value: "那吃饭呢？想吃辣的" } });
+    fireEvent.click(screen.getByTestId("composer-send"));
+    await waitFor(() => {
+      expect(sent("chat.send")).toHaveLength(1);
+    });
+    const send = sent("chat.send")[0] as { params?: { message?: string } };
+    expect(send.params?.message).toBe("那吃饭呢？想吃辣的");
+    // The old words are still a message of the conversation.
+    expect(screen.getByText("那吃饭呢？")).toBeDefined();
+  });
+
+  it("while the conversation runs, no message offers it", async () => {
+    await openIdle();
+    await screen.findByTestId("edit-button");
+    act(() => {
+      stores.bots.setState((state) => ({
+        ...state,
+        rows: {
+          ...state.rows,
+          "agent:main:main": {
+            key: "agent:main:main",
+            kind: "direct",
+            updatedAt: 5_000,
+            status: "running",
+            startedAt: 5_000,
+          },
+        },
+      }));
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-button")).toBeNull();
+    });
+  });
+});

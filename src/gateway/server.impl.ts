@@ -1292,6 +1292,12 @@ export async function startGatewayServer(
             toolEventRecipients,
             sessionEventSubscribers,
             isChatSendRunActive: (runId) => chatAbortControllers.has(runId),
+            noteChatSendRunEnded: (runId) => {
+              const entry = chatAbortControllers.get(runId);
+              if (entry) {
+                entry.loopReportedEnd = true;
+              }
+            },
             abortedRunSettler,
           }),
         );

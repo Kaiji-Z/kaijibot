@@ -175,3 +175,30 @@ describe("a run the gateway retries", () => {
     expect(applyAgentEvent(done, event({ phase: "start", startedAt: 3000 }, 3000))).toBe(done);
   });
 });
+
+// Context recovery (chat-parity B1, found in the lab 2026-12-28): the runner says a compaction
+// started and ended while it recovers a turn's context; then the loop starts and the answer
+// streams. The stream marker is the status line's word — left on "compaction" after the end,
+// the line said 整理上下文 for the whole answer (assistant words never write the store, §5.11).
+describe("a run's context compaction", () => {
+  const event = (
+    stream: AgentEventPayload["stream"],
+    data: Record<string, unknown>,
+    ts: number,
+  ): AgentEventPayload => ({ runId: "r-cx", sessionKey: "agent:main:main", stream, data, ts });
+
+  it("says the compaction while it runs, and nothing of it once it ended", () => {
+    let runs = applyAgentEvent(
+      EMPTY_RUNS,
+      event("lifecycle", { phase: "start", startedAt: 1000 }, 1000),
+    );
+    runs = applyAgentEvent(runs, event("compaction", { phase: "start" }, 1200));
+    expect(runs["r-cx"]?.currentStream).toBe("compaction");
+
+    runs = applyAgentEvent(
+      runs,
+      event("compaction", { phase: "end", willRetry: true, completed: true }, 5100),
+    );
+    expect(runs["r-cx"]).toMatchObject({ state: "running", currentStream: undefined });
+  });
+});

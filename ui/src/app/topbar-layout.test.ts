@@ -292,3 +292,68 @@ describe("the composer's stop key keeps its size", () => {
     expect(style(".composer__actions")["grid-column"]).toBe("6");
   });
 });
+
+// The reply's 重新生成 key (chat-parity C1): the same contract, on a reply's footer row beside
+// the copy and speak keys. An icon again — what must hold is its size, so the row's keys are
+// not squeezed on a 320 px phone and nothing in them wraps.
+describe("the reply's regenerate key keeps its size", () => {
+  it("the key never shrinks and wraps nothing, with the speak key's shape", () => {
+    const key = style(".bubble__regenerate");
+    expect(key.flex).toBe("none");
+    expect(key.width).toBe("32px");
+    expect(key.height).toBe("32px");
+    expect(key["white-space"]).toBe("nowrap");
+    const speak = style(".bubble__speak");
+    expect(key.width).toBe(speak.width);
+    expect(key.height).toBe(speak.height);
+  });
+});
+
+// The composer's slash key (operator 2026-12-28: the "/" on a key cap): an icon at the toolbar's
+// end, beside the model chip's long text. The chip never shrinks or wraps, and its picture is the
+// tools' size — the bare slash had none and stood a quarter larger than the paperclip and the mic.
+describe("the composer's slash key keeps its size", () => {
+  it("the chip never shrinks and wraps nothing, and its picture is the tools' size", () => {
+    const chip = style(".composer__chip--slash");
+    expect(chip.flex).toBe("none");
+    expect(chip["white-space"]).toBe("nowrap");
+    const icon = style(".composer__chip--slash svg");
+    const tool = style(".composer__tool svg");
+    expect(icon.width).toBe(tool.width);
+    expect(icon.height).toBe(tool.height);
+  });
+});
+
+// The user's 编辑 key (chat-parity C2), under the last message the user sent: the same contract
+// as the reply's keys — an icon, so what must hold is its size.
+describe("the user's edit key keeps its size", () => {
+  it("the key never shrinks and wraps nothing, with the regenerate key's shape", () => {
+    const key = style(".bubble__edit");
+    expect(key.flex).toBe("none");
+    expect(key.width).toBe("32px");
+    expect(key.height).toBe("32px");
+    expect(key["white-space"]).toBe("nowrap");
+    const regenerate = style(".bubble__regenerate");
+    expect(key.width).toBe(regenerate.width);
+    expect(key.height).toBe(regenerate.height);
+  });
+});
+
+// The session list's 置顶 key and day headings (chat-parity C4): the key is an icon beside
+// the name and the two acts; the heading is a word. Neither gives way at a narrow width.
+describe("the session list's pin key and day headings keep their size", () => {
+  it("the pin key is the other acts' shape and shrinks for nothing", () => {
+    const pin = style(".info-session__pin");
+    expect(pin.flex).toBe("none");
+    expect(pin.width).toBe("32px");
+    expect(pin.height).toBe("32px");
+    expect(pin["white-space"]).toBe("nowrap");
+    expect(pin.display).toBe(style(".info-session__act").display);
+  });
+
+  it("the mark of a pinned name and the day headings never wrap", () => {
+    expect(style(".info-session__pin-mark").flex).toBe("none");
+    expect(style(".info-session__pin-mark")["white-space"]).toBe("nowrap");
+    expect(style(".info-sessions__group")["white-space"]).toBe("nowrap");
+  });
+});

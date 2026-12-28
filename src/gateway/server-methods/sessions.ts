@@ -176,6 +176,7 @@ function emitSessionsChanged(
             subagentRole: sessionRow.subagentRole,
             subagentControlScope: sessionRow.subagentControlScope,
             label: sessionRow.label,
+            pinned: sessionRow.pinned,
             displayName: sessionRow.displayName,
             deliveryContext: sessionRow.deliveryContext,
             parentSessionKey: sessionRow.parentSessionKey,

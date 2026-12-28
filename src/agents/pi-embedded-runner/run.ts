@@ -11,7 +11,7 @@ import {
   resolveContextEngine,
 } from "../../context-engine/index.js";
 import { triggerInternalHook } from "../../hooks/internal-hooks.js";
-import { emitAgentPlanEvent } from "../../infra/agent-events.js";
+import { emitAgentEvent, emitAgentPlanEvent } from "../../infra/agent-events.js";
 import { sleepWithAbort } from "../../infra/backoff.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import {
@@ -440,6 +440,29 @@ export async function runEmbeddedPiAgent(
       const MAX_RUN_LOOP_ITERATIONS = resolveMaxRunRetryIterations(profileCandidates.length);
       let overflowCompactionAttempts = 0;
       let toolResultTruncationAttempted = false;
+      // Set while a context recovery said this run is on and the loop has not started since
+      // (a precheck overflow never reaches the loop, so its `agent_start` says nothing): said
+      // once, not per round. The loop reports its own runs' ends; a run that ends with this
+      // still set is the runner's to end — found in the lab 2026-12-28, after the start was
+      // added: nothing ended the run, the Control UI held the turn as on with a stop key that
+      // led nowhere, and the reply path's notice never reached the page. `loopNeverRan` tells
+      // the chat.send handler that the reply path's last words are the answer to deliver.
+      let recoveryAnnounced = false;
+      const endAnnouncedRun = (error: string) => {
+        if (!recoveryAnnounced) {
+          return;
+        }
+        recoveryAnnounced = false;
+        emitAgentEvent({
+          runId: params.runId,
+          stream: "lifecycle",
+          data: { phase: "error", error, endedAt: Date.now(), loopNeverRan: true },
+        });
+        void params.onAgentEvent?.({
+          stream: "lifecycle",
+          data: { phase: "error", error, loopNeverRan: true },
+        });
+      };
       let bootstrapPromptWarningSignaturesSeen =
         params.bootstrapPromptWarningSignaturesSeen ??
         (params.bootstrapPromptWarningSignature ? [params.bootstrapPromptWarningSignature] : []);
@@ -753,7 +776,13 @@ export async function runEmbeddedPiAgent(
             onReasoningStream: params.onReasoningStream,
             onReasoningEnd: params.onReasoningEnd,
             onToolResult: params.onToolResult,
-            onAgentEvent: params.onAgentEvent,
+            onAgentEvent: (evt) => {
+              // The loop's own start: from here the run's end is the loop's to report.
+              if (evt.stream === "lifecycle" && evt.data.phase === "start") {
+                recoveryAnnounced = false;
+              }
+              params.onAgentEvent?.(evt);
+            },
             extraSystemPrompt: params.extraSystemPrompt,
             inputProvenance: params.inputProvenance,
             streamParams: params.streamParams,
@@ -1016,6 +1045,28 @@ export async function runEmbeddedPiAgent(
               log.warn(
                 `context overflow detected (attempt ${overflowCompactionAttempts}/${MAX_OVERFLOW_COMPACTION_ATTEMPTS}); attempting auto-compaction for ${provider}/${modelId}`,
               );
+              // The turn is on while its context is recovered, and the clients are told so: the
+              // loop's own compaction reports the same two edges. An attempt that tripped the
+              // precheck never called the loop, so nothing had said the run began — in the lab
+              // (2026-12-28) three rounds took 51 s and the Control UI showed the conversation as
+              // idle, with no stop key. The loop's later `agent_start` takes the run back over.
+              if (attempt.promptErrorSource === "precheck" && !recoveryAnnounced) {
+                recoveryAnnounced = true;
+                emitAgentEvent({
+                  runId: params.runId,
+                  stream: "lifecycle",
+                  data: { phase: "start", startedAt: Date.now() },
+                });
+                void params.onAgentEvent?.({
+                  stream: "lifecycle",
+                  data: { phase: "start" },
+                });
+              }
+              const sayRecovery = (data: Record<string, unknown>) => {
+                emitAgentEvent({ runId: params.runId, stream: "compaction", data });
+                void params.onAgentEvent?.({ stream: "compaction", data });
+              };
+              sayRecovery({ phase: "start" });
               let compactResult: Awaited<ReturnType<typeof contextEngine.compact>>;
               await runOwnsCompactionBeforeHook("overflow recovery");
               try {
@@ -1085,6 +1136,11 @@ export async function runEmbeddedPiAgent(
                   reason: String(compactErr),
                 };
               }
+              sayRecovery({
+                phase: "end",
+                willRetry: compactResult.compacted,
+                completed: compactResult.compacted,
+              });
               await runOwnsCompactionAfterHook("overflow recovery", compactResult);
               if (compactResult.compacted) {
                 if (preflightRecovery?.route === "compact_then_truncate") {
@@ -1158,12 +1214,17 @@ export async function runEmbeddedPiAgent(
               );
             }
             const kind = isCompactionFailure ? "compaction_failure" : "context_overflow";
+            const overflowHeadline = "Context overflow: prompt too large for the model.";
+            // The loop never took the run: its end is told here, before the caller answers. The
+            // headline alone — the caller resets the conversation and says so itself, and "try
+            // /reset" under that notice pointed at a door already open (the lab, 2026-12-28).
+            endAnnouncedRun(overflowHeadline);
             return {
               payloads: [
                 {
                   text:
-                    "Context overflow: prompt too large for the model. " +
-                    "Try /reset (or /new) to start a fresh session, or use a larger-context model.",
+                    overflowHeadline +
+                    " Try /reset (or /new) to start a fresh session, or use a larger-context model.",
                   isError: true,
                 },
               ],
@@ -1843,6 +1904,11 @@ export async function runEmbeddedPiAgent(
             successfulCronAdds: attempt.successfulCronAdds,
           };
         }
+      } catch (err) {
+        // A recovery that said the run is on and then threw: the loop never took the run, so its
+        // end is said here on the way out.
+        endAnnouncedRun(formatErrorMessage(err));
+        throw err;
       } finally {
         await contextEngine.dispose?.();
         stopRuntimeAuthRefreshTimer();

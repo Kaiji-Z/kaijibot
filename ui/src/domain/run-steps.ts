@@ -225,6 +225,14 @@ export function applyAgentEvent(
   if (payload.stream === "assistant" || payload.stream === "command_output") {
     return runs;
   }
+  // A compaction that ended leaves no stream marker: the words of the answer that follows never
+  // write the store (above), so the marker would have said 整理上下文 all through them. The
+  // runner reports this edge for a context recovery too, before the loop has started.
+  if (payload.stream === "compaction" && phase === "end") {
+    return run.currentStream === undefined
+      ? runs
+      : withRun(runs, { ...run, currentStream: undefined });
+  }
   const next: RunView = { ...run, currentStream: payload.stream };
   if (run.thinkingFirstAt !== undefined && run.currentStream === "thinking") {
     next.thinkingMs = Math.max(

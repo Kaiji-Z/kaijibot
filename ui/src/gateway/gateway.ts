@@ -27,6 +27,9 @@ export type GatewayEventFrame = {
   payload?: unknown;
   seq?: number;
   stateVersion?: { presence: number; health: number };
+  /** The numbered events before this frame's `seq` that a capability this connection declared
+   *  left out (the per-token `agent` event under `chat-deltas`). Not a miss on this stream. */
+  withheld?: number;
 };
 
 export type GatewayResponseFrame = {
@@ -118,7 +121,9 @@ export type GatewayHelloOk = {
     scopes?: string[];
     issuedAtMs?: number;
   };
-  policy?: { tickIntervalMs?: number };
+  /** `maxPayload`: the largest frame the gateway's socket takes, in bytes — a bigger one closes
+   *  the connection (chat-parity C7, 2026-12-28). */
+  policy?: { tickIntervalMs?: number; maxPayload?: number };
 };
 
 type Pending = {
@@ -553,8 +558,14 @@ export class GatewayBrowserClient {
       }
       const seq = typeof evt.seq === "number" ? evt.seq : null;
       if (seq !== null) {
-        if (this.lastSeq !== null && seq > this.lastSeq + 1) {
-          this.opts.onGap?.({ expected: this.lastSeq + 1, received: seq });
+        // An event a declared capability left out is not a gap: the frame says how many came
+        // before it (chat-parity C8, 2026-12-28). Until the gateway said so, every streamed
+        // delta read as a lost event and the UI re-pulled five lists per tick.
+        const withheld =
+          typeof evt.withheld === "number" && evt.withheld > 0 ? Math.floor(evt.withheld) : 0;
+        if (this.lastSeq !== null && seq > this.lastSeq + 1 + withheld) {
+          // The first of the missing numbers is past the ones left out on purpose.
+          this.opts.onGap?.({ expected: this.lastSeq + 1 + withheld, received: seq });
         }
         this.lastSeq = seq;
       }

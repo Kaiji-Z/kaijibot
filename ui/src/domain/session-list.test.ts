@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { listableSessions, roomSessionKeysOf, sessionTitleOf } from "./session-list.ts";
+import {
+  groupSessions,
+  listableSessions,
+  roomSessionKeysOf,
+  searchSessions,
+  sessionTitleOf,
+} from "./session-list.ts";
 import type { SessionRow } from "./types.ts";
 
 // Operator 2026-12-22: a bot's rail lists the sessions under it. The rows and key shapes are the
@@ -151,5 +157,114 @@ describe("sessionTitleOf", () => {
     );
     // A long first line is cut to a title's length.
     expect(sessionTitleOf({ lastMessagePreview: "x".repeat(80) }, "x")).toBe(`${"x".repeat(60)}…`);
+  });
+});
+
+// 置顶、搜索与按天分组 (chat-parity C4, 2026-12-28): the rail's list keeps a pinned
+// conversation on top, finds one by its name or by what was said last, and shows the rest
+// under 今天 / 昨天 / 更早.
+describe("pinned, search and day groups", () => {
+  const now = new Date(2026, 11, 28, 15, 0, 0).getTime();
+  const hour = 3_600_000;
+  const rows: Record<string, SessionRow> = {
+    "agent:w:main": row("agent:w:main", { updatedAt: now }),
+    "agent:w:dashboard:work": row("agent:w:dashboard:work", {
+      updatedAt: now - 3 * 24 * hour,
+      label: "工作",
+      pinned: true,
+      lastMessagePreview: "**周报**先列完成项\n再写风险",
+    }),
+    "agent:w:dashboard:lunch": row("agent:w:dashboard:lunch", {
+      updatedAt: now - hour,
+      lastMessagePreview: "楼下有家面馆",
+    }),
+    "agent:w:dashboard:old": row("agent:w:dashboard:old", { updatedAt: now - 26 * hour }),
+    "agent:w:dashboard:older": row("agent:w:dashboard:older", { updatedAt: now - 3 * 24 * hour }),
+  };
+  const list = () =>
+    listableSessions({
+      rows,
+      botId: "w",
+      roomSessionKeys: new Set(),
+      mainTitle: "Main conversation",
+      untitledTitle: "Untitled",
+    });
+
+  it("a pinned session goes on top, before the bot's own; the rest keep their order", () => {
+    const entries = list();
+    expect(entries.map((entry) => entry.key)).toEqual([
+      "agent:w:dashboard:work",
+      "agent:w:main",
+      "agent:w:dashboard:lunch",
+      "agent:w:dashboard:old",
+      "agent:w:dashboard:older",
+    ]);
+    expect(entries[0]?.pinned).toBe(true);
+    expect(entries.slice(1).some((entry) => entry.pinned)).toBe(false);
+  });
+
+  it("keeps the last message as plain words, whole, to find the session by", () => {
+    const entries = list();
+    const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+    expect(byKey.get("agent:w:dashboard:work")?.lastMessage).toBe("周报先列完成项 再写风险");
+    expect(byKey.get("agent:w:dashboard:lunch")?.lastMessage).toBe("楼下有家面馆");
+    expect(byKey.get("agent:w:main")?.lastMessage).toBeUndefined();
+  });
+
+  it("finds a session by its name or by its last message; a blank box lists them all", () => {
+    const entries = list();
+    expect(searchSessions(entries, "工作").map((entry) => entry.key)).toEqual([
+      "agent:w:dashboard:work",
+    ]);
+    expect(searchSessions(entries, "面馆").map((entry) => entry.key)).toEqual([
+      "agent:w:dashboard:lunch",
+    ]);
+    expect(searchSessions(entries, "  ")).toEqual(entries);
+    expect(searchSessions(entries, "不存在的词")).toEqual([]);
+  });
+
+  it("matches either way the case falls, and what the box has around the words", () => {
+    const withLatin: Record<string, SessionRow> = {
+      "agent:w:main": row("agent:w:main", { updatedAt: now }),
+      "agent:w:dashboard:ci": row("agent:w:dashboard:ci", {
+        updatedAt: now,
+        label: "CI",
+        lastMessagePreview: "the Pipeline failed",
+      }),
+    };
+    const entries = listableSessions({
+      rows: withLatin,
+      botId: "w",
+      roomSessionKeys: new Set(),
+      mainTitle: "Main conversation",
+      untitledTitle: "Untitled",
+    });
+    expect(searchSessions(entries, " ci ").map((entry) => entry.key)).toEqual([
+      "agent:w:dashboard:ci",
+    ]);
+    expect(searchSessions(entries, "PIPELINE").map((entry) => entry.key)).toEqual([
+      "agent:w:dashboard:ci",
+    ]);
+  });
+
+  it("groups by day — pinned on top, then today, yesterday and earlier, none empty shown", () => {
+    const groups = groupSessions(list(), now);
+    expect(groups.map((group) => [group.bucket, group.entries.map((entry) => entry.key)])).toEqual([
+      ["pinned", ["agent:w:dashboard:work"]],
+      ["today", ["agent:w:main", "agent:w:dashboard:lunch"]],
+      ["yesterday", ["agent:w:dashboard:old"]],
+      ["earlier", ["agent:w:dashboard:older"]],
+    ]);
+  });
+
+  it("a bot never talked to is a conversation of today", () => {
+    const entries = listableSessions({
+      rows: {},
+      botId: "fresh",
+      roomSessionKeys: new Set(),
+      mainTitle: "Main conversation",
+      untitledTitle: "Untitled",
+    });
+    expect(groupSessions(entries, now).map((group) => group.bucket)).toEqual(["today"]);
   });
 });

@@ -135,9 +135,12 @@ function page(over: { model?: string; defaultModel?: string; thinkingLevel?: str
   );
 }
 
+/** `hello.policy` stands for what the gateway announced at hello; left out, it announced no
+ *  frame limit (an older gateway). */
 async function boot(
   running = false,
   over: { model?: string; defaultModel?: string; thinkingLevel?: string } = {},
+  hello: { maxPayload?: number } = {},
 ) {
   const view = render(
     <StoresProvider value={stores}>
@@ -175,6 +178,7 @@ async function boot(
       protocol: 3,
       server: { version: "t" },
       features: { methods: [], events: [] },
+      ...(hello.maxPayload === undefined ? {} : { policy: { maxPayload: hello.maxPayload } }),
     },
   });
   return view;
@@ -349,6 +353,20 @@ describe("Composer", () => {
     fireEvent.click(options[0]!);
     expect((screen.getByTestId("composer-input") as HTMLTextAreaElement).value).toMatch(/^\//);
     expect(screen.queryByRole("listbox", { name: "命令面板" })).toBeNull();
+  });
+
+  // The slash key's picture is the "/" on a key cap — the key one presses for a command (operator
+  // 2026-12-28). Until then it was the bare slash, a lone stroke at the toolbar's end.
+  it("the slash key shows the slash on a key cap, not a bare stroke", async () => {
+    await boot(false);
+    const icon = screen.getByTestId("composer-slash").querySelector("svg");
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.querySelector("rect")).not.toBeNull(); // the cap
+    const slash = icon?.querySelector("path")?.getAttribute("d") ?? "";
+    // Leaning like "/": from the upper right to the lower left.
+    const [x1, y1, x2, y2] = slash.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+    expect(x1).toBeGreaterThan(x2 ?? 0);
+    expect(y1).toBeLessThan(y2 ?? 0);
   });
 
   it("/model with no argument is refused inline, not sent to the bot", async () => {
@@ -674,5 +692,117 @@ describe("Composer", () => {
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
     expect(screen.getByTestId("composer-input").textContent).toBe("这条会失败");
+  });
+
+  // 附件 (chat-parity C7, 2026-12-28): the gateway's `chat.send` takes an image of up to
+  // 5,000,000 bytes (src/gateway/server-methods/chat.ts → parseMessageWithAttachments maxBytes)
+  // and nothing that is not an image (it drops that without a word). The box says so before the
+  // file is read — in words with the file's name and size — instead of sending a doomed request
+  // whose refusal would come back as a gateway sentence.
+  const fileInput = (view: { container: HTMLElement }) =>
+    view.container.querySelector("input[type=file]") as HTMLInputElement;
+  const pick = (input: HTMLInputElement, file: File) =>
+    fireEvent.change(input, { target: { files: [file] } });
+  const errorText = () => screen.getByTestId("composer-error").textContent ?? "";
+
+  it("an image over the gateway's limit is refused with a word, before it is read", async () => {
+    const view = await boot();
+    pick(
+      fileInput(view),
+      new File([new Uint8Array(5_000_001)], "大照片.jpg", { type: "image/jpeg" }),
+    );
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    expect(errorText()).toContain("大照片.jpg");
+    // Rounded up, so a file just over never reads as "5.0 MB"; and the limit beside it.
+    expect(errorText()).toContain("5.1 MB");
+    expect(errorText()).toContain("5 MB");
+    // Not a send failure: no 「失败：」 in front of it.
+    expect(errorText()).not.toContain("失败");
+    expect(screen.queryByTestId("composer-attachments")).toBeNull();
+  });
+
+  it("an image at the gateway's limit is taken", async () => {
+    const view = await boot();
+    pick(
+      fileInput(view),
+      new File([new Uint8Array(5_000_000)], "正好.jpg", { type: "image/jpeg" }),
+    );
+    await waitFor(() => expect(screen.getByTestId("composer-attachments")).toBeDefined());
+    expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(1);
+    expect(screen.queryByTestId("composer-error")).toBeNull();
+  });
+
+  it("a file that is not an image is refused with a word too", async () => {
+    const view = await boot();
+    pick(fileInput(view), new File(["%PDF-1.4"], "说明.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    expect(errorText()).toContain("说明.pdf");
+    expect(errorText()).toContain("图片");
+    expect(screen.queryByTestId("composer-attachments")).toBeNull();
+  });
+
+  it("of a mixed pick, the good images are taken and the bad one is named", async () => {
+    const view = await boot();
+    const input = fileInput(view);
+    pick(input, new File([new Uint8Array(6_000_000)], "大照片.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    pick(input, new File([new Uint8Array(1_000)], "小照片.png", { type: "image/png" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(1),
+    );
+    expect(screen.getByAltText("小照片.png")).toBeDefined();
+  });
+
+  // Each image within 5 MB can still be too much together: the gateway's socket takes one frame
+  // of up to the `policy.maxPayload` bytes it announced at hello (25 MiB) and closes on a bigger
+  // one. In the lab four 5 MB images left as a 26.7 MB frame and came back as 「失败：Error:
+  // gateway closed (1009): 」 — no reason, no number (2026-12-28). The send is refused here
+  // instead, with the total and the announced limit, and everything stays in the box.
+  it("images that are each fine but too much together are kept back at send, with the limit", async () => {
+    const view = await boot(false, {}, { maxPayload: 1_000_000 });
+    const input = fileInput(view);
+    pick(input, new File([new Uint8Array(400_000)], "甲.jpg", { type: "image/jpeg" }));
+    pick(input, new File([new Uint8Array(400_000)], "乙.jpg", { type: "image/jpeg" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(2),
+    );
+    await typeAndSubmit("两张图");
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    // The total rounded up, the limit rounded down — the two must never read as equal here.
+    expect(errorText()).toContain("1.1 MB");
+    expect(errorText()).toContain("1.0 MB");
+    expect(errorText()).not.toContain("失败");
+    expect(countFrames("chat.send")).toBe(0);
+    expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(2);
+    expect(inputValue()).toBe("两张图");
+  });
+
+  it("together within the announced limit, the images go out; with no limit announced, nothing is held back", async () => {
+    const view = await boot(false, {}, { maxPayload: 1_200_000 });
+    const input = fileInput(view);
+    pick(input, new File([new Uint8Array(400_000)], "甲.jpg", { type: "image/jpeg" }));
+    pick(input, new File([new Uint8Array(400_000)], "乙.jpg", { type: "image/jpeg" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(2),
+    );
+    await typeAndSubmit("两张图");
+    await waitFor(() => expect(countFrames("chat.send")).toBe(1));
+    expect(screen.queryByTestId("composer-error")).toBeNull();
+
+    // The connection is the app's, not the composer's: it outlives the unmount, so the older
+    // gateway's hello needs the old one stopped first.
+    cleanup();
+    getGatewayConnection().stop();
+    const older = await boot();
+    const olderInput = fileInput(older);
+    for (const name of ["甲.jpg", "乙.jpg", "丙.jpg", "丁.jpg"]) {
+      pick(olderInput, new File([new Uint8Array(400_000)], name, { type: "image/jpeg" }));
+    }
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-attachments").querySelectorAll("img")).toHaveLength(4),
+    );
+    await typeAndSubmit("四张图");
+    await waitFor(() => expect(countFrames("chat.send")).toBe(1));
+    expect(screen.queryByTestId("composer-error")).toBeNull();
   });
 });

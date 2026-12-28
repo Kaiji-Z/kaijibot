@@ -591,6 +591,8 @@ export type AgentEventHandlerOptions = {
   sessionEventSubscribers: SessionEventSubscriberRegistry;
   lifecycleErrorRetryGraceMs?: number;
   isChatSendRunActive?: (runId: string) => boolean;
+  /** Records for the chat.send handler that the loop reported this run's end. */
+  noteChatSendRunEnded?: (runId: string) => void;
   abortedRunSettler?: AbortedRunSessionSettler;
 };
 
@@ -606,6 +608,7 @@ export function createAgentEventHandler({
   sessionEventSubscribers,
   lifecycleErrorRetryGraceMs = AGENT_LIFECYCLE_ERROR_RETRY_GRACE_MS,
   isChatSendRunActive = () => false,
+  noteChatSendRunEnded,
   abortedRunSettler,
 }: AgentEventHandlerOptions) {
   const pendingTerminalLifecycleErrors = new Map<string, NodeJS.Timeout>();
@@ -1091,6 +1094,11 @@ export function createAgentEventHandler({
 
     if (lifecyclePhase === "error") {
       clearBufferedChatState(clientRunId);
+      // A run that ended before the loop ran leaves its last words to the reply path, and its
+      // final is the chat.send handler's to send; the loop's own error is shown by the run.
+      if (evt.data?.loopNeverRan !== true) {
+        noteChatSendRunEnded?.(evt.runId);
+      }
       const skipChatErrorFinal = isChatSendRunActive(evt.runId) && !chatLink;
       if (isAborted || lifecycleErrorRetryGraceMs <= 0) {
         finalizeLifecycleEvent(evt, { skipChatErrorFinal });
@@ -1101,6 +1109,7 @@ export function createAgentEventHandler({
     }
 
     if (lifecyclePhase === "end") {
+      noteChatSendRunEnded?.(evt.runId);
       finalizeLifecycleEvent(evt);
       return;
     }
