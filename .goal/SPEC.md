@@ -88,7 +88,7 @@
 - [x] **C6 窄屏表格。** 320 / 390 / 480 px 下四列表格可读：表格在自己的容器里横向滚动，页面本身不横向溢出，表头和单元格不一字一行。
   - 做法（2026-12-28）：只动样式——表头与单元格最小宽度 8em，表头不换行；表格本来就是自己的滚动盒。改之前 320 px 下「安排」「放风筝」被拆成一字一行（复现记录在 `C6-red.txt`）。证据：`C6-red.txt` / `-green.txt` / `-browser.txt` 与 8 张截图。
 - [x] **C7 附件。** 必做：图片大小校验，超限给出明确提示（上限和网关 `chat.send` 的限制一致，先查清）。普通文件：网关的 `chat.send` 已支持文档类内容就接到界面；不支持就停下汇报，由你决定是否单独立项。
-  - 查清（2026-12-28）：`chat.send` 对每张附件的上限是解码后 5,000,000 字节（`parseMessageWithAttachments` 的 `maxBytes`），超了整条拒；只收 image/*，非图片在支持图片的模型下直接拒、在不支持图片的模型下只存媒体库再给模型一个路径——**文档类不支持，停下汇报**：界面现在明确说「目前只能附图片」，要不要单独立项由操作者定（按「已汇报」计）。另外网关 socket 对一整帧有 `maxPayload`（握手里公布，25 MiB），四张各 5 MB 的图合起来 26.7 MB 会超，网关直接断开（1009）——这条是收尾时在实验室撞出来的，界面以前没读握手里这个数。
+  - 查清（2026-12-28）：`chat.send` 对每张附件的上限是解码后 5,000,000 字节（`parseMessageWithAttachments` 的 `maxBytes`），超了整条拒；只收 image/\*，非图片在支持图片的模型下直接拒、在不支持图片的模型下只存媒体库再给模型一个路径——**文档类不支持，停下汇报**：界面现在明确说「目前只能附图片」，要不要单独立项由操作者定（按「已汇报」计）。另外网关 socket 对一整帧有 `maxPayload`（握手里公布，25 MiB），四张各 5 MB 的图合起来 26.7 MB 会超，网关直接断开（1009）——这条是收尾时在实验室撞出来的，界面以前没读握手里这个数。
   - 做法（2026-12-28）：选文件时在读之前判——不是图片、或单张超过 5,000,000 字节，按文件名说出原因，好文件照收；发送前把整帧的字节上界和握手公布的 `policy.maxPayload` 比一遍，超了不发，一行说明总量和上限，文字和图片都留在框里（网关没公布上限就不比）。上限数字都取自网关，界面不另抄。证据：`C7-red.txt` / `-green.txt` / `-browser.txt` 与 20 张截图（六个组合的单张超限、不是图片、合格；整帧改前的 1009 实录；整帧改后 390 真发、320 / 480 留框）。
   - 附带发现（没改）：模型不支持图片时，网关把「[image attached: /绝对路径/….png]」接在用户话后存下来，用户气泡原样显示这个路径；支持图片的模型没有这一段。显示层的事，留给操作者定。
   - 决定（2026-12-28，操作者）：文档类附件**单独立项**做，不在本次目标内。
@@ -103,7 +103,8 @@
 每项都要有界面测试、中英文案（`ui/src/i18n/locales/en.ts` 与 `zh-CN.ts` 同时加）、320 / 390 / 480 px 中英双语的浏览器证据。
 
 阶段判据：以上 8 项勾选（C7 的普通文件若因网关不支持而停下，按「已汇报」计）；`pnpm test ui/`、`pnpm ui:i18n:check` 退出码 0；浏览器证据齐全。
-  - 结果（2026-12-28，详见 `stage3-gates.txt`）：8 项里 7 项勾选；C3 按操作者决定（2026-12-28）本项不做、不勾选，完成判据 1 因此为 14/15。判据：`pnpm test ui/` 125 文件 1095 条全过、`pnpm ui:i18n:check` 0、`pnpm check` 0、`pnpm build` 0，浏览器证据齐全；全量 `pnpm test` 原本只挂 `src/agent-engine/engine-parity.test.ts` 3 条（S10c / S10d / S10e，阶段三开头补 B1 漏洞时运行器在「循环没跑起来就被溢出拒掉」的一轮里主动发了恢复事件，与 pi 冻结的事件流有意不同），按操作者决定（2026-12-28）**登记为有意差异**：`src/agent-engine/test-helpers/engine-differences.ts` 的 `refusedTurnEvents` 让这三个场景断言这些事件，`docs/agent-engine/parity-baseline.md` 与 `docs/agent-engine/README.md` 的差异清单各记一条，重跑 36/36 通过、全量退出码 0。B2 载荷在加上 `withheld` 之后按同一规格长回答复测：网关侧 chat-deltas 客户端 12.96 KB、页面实收 12.65 KB，≤ 20 KB（`B2-wire-stage3.txt`）。
+
+- 结果（2026-12-28，详见 `stage3-gates.txt`）：8 项里 7 项勾选；C3 按操作者决定（2026-12-28）本项不做、不勾选，完成判据 1 因此为 14/15。判据：`pnpm test ui/` 125 文件 1095 条全过、`pnpm ui:i18n:check` 0、`pnpm check` 0、`pnpm build` 0，浏览器证据齐全；全量 `pnpm test` 原本只挂 `src/agent-engine/engine-parity.test.ts` 3 条（S10c / S10d / S10e，阶段三开头补 B1 漏洞时运行器在「循环没跑起来就被溢出拒掉」的一轮里主动发了恢复事件，与 pi 冻结的事件流有意不同），按操作者决定（2026-12-28）**登记为有意差异**：`src/agent-engine/test-helpers/engine-differences.ts` 的 `refusedTurnEvents` 让这三个场景断言这些事件，`docs/agent-engine/parity-baseline.md` 与 `docs/agent-engine/README.md` 的差异清单各记一条，重跑 36/36 通过、全量退出码 0。B2 载荷在加上 `withheld` 之后按同一规格长回答复测：网关侧 chat-deltas 客户端 12.96 KB、页面实收 12.65 KB，≤ 20 KB（`B2-wire-stage3.txt`）。
 
 ## 4. 通用规则
 
@@ -128,3 +129,19 @@
 ## 6. 预算
 
 最多 60 轮迭代：阶段一 ≤ 15，阶段二 ≤ 15，阶段三 ≤ 30。每轮只推进一项，并跑它的判据。提交之后用同一段目标文本续跑，进度以第 3 节的勾选为准。
+
+## 7. 收尾（操作者 2026-12-28 指示，阶段三提交之后）
+
+操作者对阶段三的遗留项给了指示：「1 你立项。2 c2 是什么意思我还没懂，C8 是自动朗读吗，我不要自动朗读，会话键这个不影响使用就不管，不支持图片的模型这个也不用管。3 你都按照你自己的推荐来修」。结果：
+
+- 「1 你立项」→ 文档类附件另立目标：`.goal/SPEC-docs-attachments.md`。
+- 「2」的解释：**C2** 是「编辑后作为新一轮发送」——改了原话重发一条新消息、旧消息保留（不做回溯删改，那是停止条件）；**C8** 只是给读屏软件（TalkBack / VoiceOver）的 `role="log"` + `aria-live="polite"`，页面不会自动朗读，没有读屏软件时没有任何声音，所以「不要自动朗读」与保持 C8 一致，不改；**会话键大写**不修；**不支持图片的模型**下 `[image attached: …]` 路径显示不修。
+- 「3」已修（按前轮建议）：
+  1. 上下文恢复（溢出压缩）中按停止：中止信号交给压缩（在途请求可取消）；压缩前/后发现中止就以 `aborted` 结束、不报 `context_overflow`、不触发回复路径的重置会话与重置提示；已宣告的 run 以 `lifecycle end` 收尾。测试：`run.overflow-compaction.test.ts` 新增 2 条（红→绿）。
+  2. 会话行的模型：网关写入的 `gateway-injected` 通知（停止/失败）不再顶替会话的模型（`session-utils.fs.ts` 与 `delivery-mirror` 同待遇）。测试新增 1 条（红→绿）。
+  3. `withheld` 扩到按 scopes 被过滤掉的带号事件，核心 `GatewayClient` 判缺口前扣掉 `withheld`（与界面客户端一致），协议文档同步。**发版前复核改成了「声明才告知」**：协议 schema 是 `additionalProperties: false`，不认识这个字段的老客户端（旧节点、带权限范围的旧 CLI）会把它所在的整帧丢掉——比原来的跳号更糟。所以新增客户端能力 `withheld`：只有声明了它（或声明了 `chat-deltas`）的连接才被告知 scope 外的事件；非节点的 `GatewayClient` 默认声明（节点不声明——它的 caps 是它提供的能力，会进节点目录），界面客户端声明；没声明的老客户端行为与从前完全一样。测试：`server-broadcast.test.ts` 改 1 条 + 新增 2 条（声明→告知；未声明→原样），`client.test.ts` 新增 2 条（声明 + 节点不声明），`ui/src/gateway/gateway.test.ts` 加 1 条断言。
+  4. `agent-runner.ts` 压缩失败时那条日志改为如实说「Resetting session …」（这条路径从不重试）。
+  5. `ui/src/features/bot/composer/Composer.tsx` 908 → 686 行：拆出 `ComposerPanels.tsx`、`useAttachmentPicker.ts`、`useVoiceInput.ts`、`local-commands.ts`、`types.ts`；`ui/src/features/bot/composer/` 74 条测试全过。
+  6. 不改：320 px 英文顶栏标题省略号（顶栏契约）；窄表格没有滚动提示（留）；草稿放 localStorage（C5 要求）。
+
+证据：`evidence/chat-parity/tails.txt`。

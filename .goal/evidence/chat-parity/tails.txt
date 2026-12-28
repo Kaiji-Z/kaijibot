@@ -1,0 +1,144 @@
+=== 收尾修复红绿证据（2026-12-28，操作者：『你都按照你自己的推荐来修』）===
+
+--- 红：runner 恢复中按停止的新测试（修复前）---
+
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents/pi-embedded-runner/run.overflow-compaction.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts (20 tests | 2 failed) 816ms
+     ✓ passes precomputed legacy before_agent_start result into the attempt 6ms
+     ✓ passes resolved auth profile into run attempts for context-engine afterTurn propagation 1ms
+     ✓ blocks undersized models before dispatching a provider attempt 1ms
+     ✓ passes trigger=overflow when retrying compaction after context overflow 2ms
+     ✓ threads prompt-cache runtime context into overflow compaction 1ms
+     ✓ passes observed overflow token counts into compaction when providers report them 1ms
+     ✓ does not reset compaction attempt budget after successful tool-result truncation 1ms
+     ✓ fires compaction hooks during overflow recovery for ownsCompaction engines 1ms
+     ✓ runs maintenance after successful overflow-recovery compaction 0ms
+     ✓ guards thrown engine-owned overflow compaction attempts 0ms
+     ✓ returns retry_limit when repeated retries never converge 4ms
+     ✓ normalizes abort-wrapped prompt errors before handing off to model fallback 1ms
+     ✓ an attempt that tripped the precheck: a lifecycle start first, then what the recovery does 1ms
+     ✓ an overflow the model reported: the loop already started, so the start is not sent again 0ms
+     ✓ a recovery that compacts nothing still says the compaction ended 0ms
+     ✓ a recovery that gives up ends the run it announced 0ms
+     ✓ once the loop has started, the end is its own to report 0ms
+     ✓ a recovery that throws ends the run it announced too 0ms
+     × ends as aborted, not as an overflow, and the compaction sees the signal 3ms
+     × ends as aborted even when the recovery compaction reported success 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent: a turn stopped while its context is being recovered (2026-12
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ src/agents/pi-embedded-runner/run.overflow-compaction.test.ts:720:35
+    718|       });
+    719|
+    720|       expect(result.meta.aborted).toBe(true);
+       |                                   ^
+    721|       expect(result.meta.error).toBeUndefined();
+    722|       expect(result.payloads).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent: a turn stopped while its context is being recovered (2026-12
+AbortError: request aborted
+ ❯ src/agents/pi-embedded-runner/run.overflow-compaction.test.ts:361:39
+    359|
+    360|   it("normalizes abort-wrapped prompt errors before handing off to mod…
+    361|     const promptError = Object.assign(new Error("request aborted"), {
+       |                                       ^
+    362|       name: "AbortError",
+    363|       cause: {
+
+
+--- 绿：run.overflow-compaction.test.ts ---
+
+ ✓ |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts (20 tests) 611ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  11:53:10
+   Duration  676ms (transform 227ms, setup 7ms, import 21ms, tests 611ms, environment 0ms)
+
+
+--- 红（实跑观察到的失败输出，修复前）：会话行模型被 gateway-injected 顶替 ---
+FAIL src/gateway/session-utils.fs.test.ts > readLatestSessionUsageFromTranscript > keeps the last real model when a gateway-injected notice follows it
+  - Expected  + Received
+    "cacheRead": 50,
+    "inputTokens": 1200,
+-   "model": "gpt-5.4",
+-   "modelProvider": "openai",
++   "model": "gateway-injected",
++   "modelProvider": "kaijibot",
+    "outputTokens": 300,
+  Tests  1 failed | 73 passed (74)
+
+--- 绿：session-utils.fs.test.ts ---
+ ✓ |gateway| src/gateway/session-utils.fs.test.ts (74 tests) 30ms
+
+ Test Files  1 passed (1)
+      Tests  74 passed (74)
+   Start at  11:53:17
+   Duration  118ms (transform 17ms, setup 6ms, import 44ms, tests 30ms, environment 0ms)
+
+
+--- 绿：withheld 涉 scope 与核心客户端（新增用例，与改动同批；旧行为：scope 外事件不计数、核心客户端不读 withheld）---
+
+ ✓ |gateway| src/gateway/server-broadcast.test.ts (9 tests) 4ms
+ ✓ |gateway| src/gateway/client.test.ts (25 tests) 779ms
+
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+   Start at  11:53:18
+   Duration  831ms (transform 61ms, setup 13ms, import 100ms, tests 783ms, environment 0ms)
+
+
+--- 绿：Composer 拆分后（Composer.tsx 908 → 686 行；新文件 ComposerPanels.tsx / useAttachmentPicker.ts / useVoiceInput.ts / local-commands.ts / types.ts）---
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/bot/composer/attachments.test.tsx (4 tests) 337ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.draft.test.tsx (6 tests) 382ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.submit.test.tsx (7 tests) 530ms
+ ✓ |ui| ui/src/features/bot/composer/speech-script.test.ts (10 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/audio-playback.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/picker-options.test.ts (10 tests) 3ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (32 tests) 2154ms
+
+ Test Files  7 passed (7)
+      Tests  74 passed (74)
+   Start at  11:53:19
+   Duration  2.63s (transform 176ms, setup 32ms, import 723ms, tests 3.41s, environment 1.66s)
+
+
+--- 日志文案：src/auto-reply/reply/agent-runner.ts:369 now reads 'Auto-compaction failed (...). Resetting session <key> -> <next>.' (它从不重试；重置后回复的是重置提示)
+
+--- 未改（按操作者与前轮建议）：320px 英文标题省略号（顶栏契约）；窄表格无滚动提示（留）；草稿 localStorage（C5 要求）；大写会话键（操作者：不影响使用不管）；不支持图片的模型路径显示（操作者：不用管）
+
+=== 收尾跑闸（2026-12-28）===
+pnpm check exit=0 (tsgo + oxlint 0 warnings 0 errors + boundaries + loop-layer 0)
+pnpm ui:i18n:check exit=0 (zh-CN clean, fallbacks=0)
+pnpm build exit=0
+pnpm test src/agents/pi-embedded-runner/ exit=0 (85 files, 763 tests)
+pnpm test src/auto-reply/reply/agent-runner-session-reset.test.ts agent-runner-execution.test.ts exit=0 (30 tests)
+pnpm test src/gateway/{session-utils.fs,session-utils,server-broadcast,client,server.chat.gateway-server-chat}.test.ts exit=0 (189 tests)
+pnpm test src/agent-engine/engine-parity.test.ts exit=0 (36 tests)
+pnpm test ui/ exit=0 (125 files, 1095 tests)
+pnpm test exit=0（全量 12 分片，单独运行）
+
+=== 发版前复核：withheld 改为「声明才告知」（2026-12-28）===
+隐患：协议 schema 是 additionalProperties: false；把 withheld 扩到 scope 外事件后，不认识该字段的老客户端（旧节点、带权限范围的旧 CLI，严格校验）会把它所在的整帧丢掉——比原来的跳号更糟。
+修正：新增客户端能力 withheld（src/gateway/protocol/client-info.ts）；广播器只对声明了 withheld 或 chat-deltas 的连接计 scope 外的带号事件（src/gateway/server-broadcast.ts）；非节点的 GatewayClient 默认声明（节点不声明——它的 caps 是节点目录里的能力）；界面客户端声明；没声明的连接行为与从前完全一样。
+测试：server-broadcast.test.ts 10 条（声明→告知；未声明→原样；两路合计）；client.test.ts 26 条（声明、节点不声明）；ui/src/gateway/gateway.test.ts 加断言；node-host 6 文件 149 条。
+复跑闸：pnpm check 0；pnpm test ui/ 125 文件 1095 条 0；全量 pnpm test（单独运行）0。
