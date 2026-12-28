@@ -1,0 +1,107 @@
+# B1 recovery window — browser records (lab, 2026-12-28)
+# Throwaway gateway on the rebuilt dist, scripted model, headless Chrome for Testing driven by Playwright; the
+# page's own WebSocket frames recorded in the page (event, state, phase, stream, role) and the timeline sampled
+# synchronously in a MutationObserver callback (a hidden page throttles timers). Times are ms from the page's
+# clock. The lab model window is set below the system prompt + reserve so the context precheck trips; the
+# scripted compaction answers in ~7.7 s a round, so a session with messages shows the window at full length.
+#
+# What a turn must do now:
+#   during the recovery — chip 在干活 / Working, a stop key, a thinking row, and the user's words still on the page;
+#   at its end       — the run's block says it failed (the headline of the runner's error), the reply path's notice
+#                      "⚠️ Context limit exceeded. I've reset our conversation…" arrives as the reply, no stop key;
+#   never            — the turn held as on with nowhere to stop it, or the notice missing (the two defects of
+#                      rounds 2 and 3, B1-recovery-window-red.txt).
+
+## Scenario A — the first turn of a brand-new session (contextWindow=30500; nothing to compact, the recovery gives up at once)
+No session id exists yet when the message is sent, so the gateway's `session.message` echo of the words does not
+arrive; until round 4 the run coming on the list took the optimistic bubble with it (the block stood alone).
+
+### 320 zh-CN
+  t=765   空闲, no stop key
+  t=827   空闲, the words 「第一次对话：去公园好吗」 on the page
+  t=1446  在干活, stop key, thinking row, the words STILL on the page        <- during-320-zh-CN.png
+  t=1602  出错了, stop key gone
+  t=1622  出错了, the notice is the reply                                     <- after-320-zh-CN.png
+  frames: 1443 agent start lifecycle · 1447 sessions.changed start · 1448 agent start compaction ·
+          1592 agent end compaction · 1599 agent error lifecycle · 1617 session.message assistant (the notice) ·
+          1622 sessions.changed message · 1624 chat final (the notice);  overflowX 0
+  One chat final for the run, after the lifecycle error: the handler's own final, which the old gate swallowed.
+
+## Scenario A, the same session afterwards (each turn trips the precheck again; three compaction rounds ≈ 23.5 s)
+The session has an id now, so the echo lands before the run appears (session.message user) and the words stay by the
+gateway's row. These five ran on the build before the failed block's text was cut to the headline; the only
+difference is the block's wording (390 zh-CN below is the final build).
+
+### 390 zh-CN (final build)
+  t=762   空闲 · t=817 the words 「第七次对话：去公园好吗」 · frames 859 session.message user, 864 sessions.changed message
+  t=1485  在干活, stop key, thinking row, the words on the page                 <- during-390-zh-CN.png
+  t=25034 出错了, stop key gone · t=25055 the second notice is the reply        <- after-390-zh-CN.png
+  frames: 1477 agent start lifecycle · 1485 sessions.changed start · 1490 agent start compaction · 9157 end · 9339 start ·
+          17000 end · 17184 start · 24841 end compaction · 25030 agent error lifecycle · 25048 session.message assistant ·
+          25055 sessions.changed message · 25057 chat final;  overflowX 0
+  The block reads 「处理 · 24 秒 · 出错了 / 出错了：Context overflow: prompt too large for the model.」 — the headline
+  only; the full text with "Try /reset…" stayed in the payload for the path that does not reset (the block had
+  pointed at a door the notice says is already open).
+  The second turn of this session (before round 4's headline change, 24.8 s): 在干活 at 1125 with the words and the stop key,
+  出错了 at 24657, the notice at 24675; frames start lifecycle → 3× (start/end compaction) → error lifecycle →
+  session.message assistant → chat final.
+
+### 480 zh-CN (before the headline change)
+  t=766 空闲 · t=815 the words 「第三次对话：去公园好吗」 · t=1121 在干活, stop key, thinking row, the words on the page
+  t=24569 出错了, stop key gone · t=24579 the notice is the reply
+  frames: 825 session.message user · 1115 agent start lifecycle · 1121 sessions.changed start · 1124 start compaction ·
+          8754 end · 8923 start · 16563 end · 16746 start · 24387 end compaction · 24564 agent error lifecycle ·
+          24576 session.message assistant · 24580 sessions.changed message · 24581 chat final;  overflowX 0
+
+### 320 en
+  t=768 Idle · t=835 the words 「Fourth turn: shall we go to the park」 · t=1134 Working, stop key, thinking row, the words on the page
+  t=24643 Failed, stop key gone · t=24655 the notice is the reply
+  frames: 844 session.message user · 1125 agent start lifecycle · 1134 sessions.changed start · 1135 start compaction ·
+          (2695 sessions.changed error — the previous run's delayed error landing) · 8777 end · 8964 start · 16608 end ·
+          16799 start · 24450 end compaction · 24639 agent error lifecycle · 24652 session.message assistant ·
+          24655 sessions.changed message · 24657 chat final;  overflowX 0
+  Top bar at 320 en: 「Connected v2026.12.27」 fits on one line here; the narrow "Connec…" ellipsis noted in stage 1
+  is the offline/connecting word, unchanged by this item.
+
+### 390 en
+  t=762 Idle · t=817 the words 「Fifth turn…」 · t=1104 Working, stop key, thinking row, the words on the page
+  t=24604 Failed, stop key gone · t=24615 the notice is the reply
+  frames: 826 session.message user · 1096 agent start lifecycle · 1104 sessions.changed start · 1107 start compaction ·
+          8753 end · 8938 start · 16584 end · 16766 start · 24411 end compaction · 24600 agent error lifecycle ·
+          24612 session.message assistant · 24618 sessions.changed message · 24620 chat final;  overflowX 0
+
+### 480 en
+  t=761 Idle · t=829 the words 「Sixth turn…」 · t=1119 Working, stop key, thinking row, the words on the page
+  t=24874 Failed, stop key gone · t=24890 the notice is the reply
+  frames: 838 session.message user · 1110 agent start lifecycle · 1119 sessions.changed start · 1122 start compaction ·
+          (2576 sessions.changed error, the previous run's) · 8792 end · 9164 start · 16841 end · 17020 start ·
+          24691 end compaction · 24872 agent error lifecycle · 24886 session.message assistant ·
+          24890 sessions.changed message · 24891 chat final;  overflowX 0
+  after-480-en.png: chip Failed; the user's bubble; 「Worked · 24s · Failed」 with the runner's error and Copy error;
+  the notice with its copy and read-aloud keys, and the regenerate key on the last reply (C1).
+
+## Scenario B — turn 7 of a session with history (contextWindow=31600; the realistic overflow: the accumulated context)
+Recorded after the runner and gateway fixes, before round 4's (the words stay here by the gateway's row).
+  t=61187 idle, 6 turns · t=61235 the 7th message on the page · frames 61248 session.message user, 61250 sessions.changed message
+  t=61527 在干活, stop key, thinking row, 7 user bubbles still on the page          <- during-turn7-390-zh-CN.png
+  t=85136 出错了, stop key gone · t=85154 the notice is the reply                   <- after-turn7-390-zh-CN.png
+  frames: 61524 agent start lifecycle · 61527 sessions.changed start · 61529 start compaction · 69205 end · 69402 start ·
+          77072 end · 77271 start · 84938 end compaction · 85130 agent error lifecycle · 85146 session.message assistant ·
+          85154 sessions.changed message · 85156 chat final
+  The window was 23.6 s with the stop key there the whole time; before B1 it was 51 s of a conversation that looked idle.
+  (The lab's scripted compaction "succeeds" each round and the precheck trips again; a window wide enough to fit
+  after compaction is the healthy path, where the loop then starts and the answer streams — not recorded here.)
+
+## Notes for the operator
+- The reply path (src/auto-reply/reply/agent-runner-execution.ts, outside this goal) logs "Restarting session … and
+  retrying" when it resets the conversation; it does not retry. Unchanged.
+- A stop pressed during the recovery (390 zh-CN, stop-390-zh-CN.png; contextWindow=30500, a session with messages):
+  the page settles at once — `chat aborted` 128 ms after the stop key appeared, `sessions.changed end`, the block reads
+  「处理 · 8 秒 · 已停止」, the chip 空闲, no stop key. The compaction request in flight is not cancelled (the scripted
+  model answers 7.7 s later: `agent end compaction`); then the reply path delivers 「⚠️ Context limit exceeded. I've reset
+  our conversation…」 although the session id did not change (no reset in the gateway log; the row says killed,
+  abortedLastRun), and until the next turn the composer's model chip reads kaijibot/gateway-injected (the failover's
+  placeholder after the abort, provider "kaijibot", model "gateway-injected"). The next turn runs on lab/lab-model again.
+  That path is src/auto-reply/reply/* (outside this goal): the runner's abort during a precheck recovery ends as a
+  surfaced error the reply path answers with the reset notice. Reported; unchanged here.
+- The session row keeps status failed after this turn (chip 出错了 / Failed), as after any run the loop failed.

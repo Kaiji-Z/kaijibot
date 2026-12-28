@@ -1,0 +1,47 @@
+C7 附件 — 浏览器证据（2026-12-28）
+实验室：一次性网关 127.0.0.1:18796（当天的 dist，脚本模型 lab/lab-model），界面取自构建好的 dist/control-ui；无头 Chrome for Testing，320 / 390 / 480 × 844，zh-CN 与 en 各一遍。读数是当场从页面和 websocket 帧上取的。
+
+一、单张超限、不是图片、合格（代码改后；六个组合全过）
+每个组合的流程：选一张超限的图 → 读 [data-testid='composer-error'] 和已附张数 → 选一个 PDF → 再读 → 选一张 72 字节的 PNG → 再读。
+
+| 宽 × 语言 | 超限的图（jpg） | 提示原文 | 已附 | 选 PDF 后的提示 | 选小图后 |
+| --- | --- | --- | --- | --- | --- |
+| 320 zh-CN | 5,000,001 字节 | 「大照片.jpg」太大了（5.1 MB），图片最大 5 MB。 | 0 | 目前只能附图片，「说明.pdf」不是图片。 | 已附 1，提示清空 |
+| 390 zh-CN | 5,000,001 字节 | 同上 | 0 | 同上 | 已附 1，提示清空 |
+| 480 zh-CN | 5,000,001 字节 | 同上 | 0 | 同上 | 已附 1，提示清空 |
+| 320 en | 7,300,000 字节 | big-photo.jpg is too large (7.3 MB); images can be up to 5 MB. | 0 | Only images can be attached for now; notes.pdf is not one. | 已附 1，提示清空 |
+| 390 en | 7,300,000 字节 | 同上 | 0 | 同上 | 已附 1，提示清空 |
+| 480 en | 7,300,000 字节 | 同上 | 0 | 同上 | 已附 1，提示清空 |
+
+每一步页面横向溢出都是 0。提示里没有「失败」（不是发送失败那条线），超限的字节向上取整到 0.1 MB（5,000,001 → 5.1 MB，不会读成 5.0 MB）。
+截图：C7-too-large-{320,390,480}-{zh-CN,en}.png、C7-attached-{320,390,480}-{zh-CN,en}.png。
+
+二、带图真发一次（390 en；390 zh-CN 同样发过一次）
+文字「看看这张图」+ 72 字节 PNG → 发出的是一帧 chat.send：message「看看这张图」，attachments [{type: image, mimeType: image/png, 约 72 字节}]；回复到了（助手气泡 2 → 3 条），发出后预览清空（已附 0），没有错误。
+截图：C7-sent-390-en.png。
+
+三、整帧·改前（收尾时撞出来的缺陷，代码改前的实录；390 zh-CN）
+四张各正好 5,000,000 字节的 PNG（每张都在 5 MB 内，界面照收 4 张）+「四张大图」→ 点发送：
+- chat.send 帧 26,666,708 字节、4 个附件，照发；
+- 超过网关 socket 的 maxPayload（握手里公布的 26,214,400 = 25 MiB），网关断开连接（1009）；
+- 界面：「失败：Error: gateway closed (1009): 」——没有原因、没有数字；随后自动重连回「已连接」；文字「四张大图」和 4 张预览都还在（没丢）。
+截图：C7-four-at-limit-390-zh-CN.png。
+
+四、整帧·改后
+握手上读到的 policy.maxPayload = 26214400（协议 3）。
+
+| 宽 × 语言 | 流程 | 提示原文 | chat.send 帧 | 连接 | 留在框里 |
+| --- | --- | --- | --- | --- | --- |
+| 390 zh-CN | 4 × 5,000,000 +「四张大图」→ 发送 | 图片和文字共 26.7 MB，一次最多发送 26.2 MB；少发几张，或换小一点的图片。 | 0 帧 | 一直 connected，没有 close | 文字在、预览 4 张 |
+| 390 zh-CN | 去掉一张（3 张）→ 再发 | 无 | 1 帧，20,000,360 字节、3 个附件；回复到了（2 → 3） | connected | 发出后清空 |
+| 320 en | 4 × 5,000,000 +「four photos」→ 发送 | The images and words come to 26.7 MB; one message can carry up to 26.2 MB. Send fewer or smaller images. | 0 帧 | connected | 文字在、预览 4 张 |
+| 320 zh-CN | 同上 | 图片和文字共 26.7 MB，一次最多发送 26.2 MB；少发几张，或换小一点的图片。 | 0 帧 | connected | 文字在、预览 4 张 |
+| 480 en | 同上 | The images and words come to 26.7 MB; one message can carry up to 26.2 MB. Send fewer or smaller images. | 0 帧 | connected | 文字在、预览 4 张 |
+
+页面同一时刻只有一条 composer-error（不会和发送失败那条叠成两条）；横向溢出 0。
+截图：C7-together-held-{320-en,320-zh-CN,390-zh-CN,480-en}.png、C7-together-sent-390-zh-CN.png。
+
+五、没做的、附带看到的（如实记）
+- 普通文件（文档）：网关 chat.send 只收 image/*——parseMessageWithAttachments 在模型支持图片时对非图片直接拒（"only image/* supported"），不支持图片的模型也只是存到媒体库再给模型一个路径。所以界面现在明确说「目前只能附图片」，不接文档；是否单独立项由操作者决定。
+- 附带发现（没改）：模型不支持图片时，网关把「[image attached: /绝对路径/….png]」接在用户的话后面存下来，用户气泡里就原样显示这个服务器路径（上面几张截图里可见）。支持图片的模型没有这一段。这是显示层的事，不在本项里，留给操作者定要不要单独立项。
+- 一次最多 4 张是界面原有的限制，没动。

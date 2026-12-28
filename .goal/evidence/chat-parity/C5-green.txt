@@ -1,0 +1,25 @@
+# C5 草稿刷新不丢 — 绿（2026-12-28）
+
+命令：pnpm test ui/src/state/draftStore.test.ts ui/src/features/bot/BotPage.test.tsx
+退出码：0
+
+    Test Files  2 passed (2)
+         Tests  27 passed (27)
+
+命令：pnpm test ui/（整个界面套件——草稿现在落在 localStorage，要看测试之间会不会串）
+退出码：0
+
+    Test Files  123 passed (123)
+         Tests  1085 passed (1085)
+
+门：pnpm check 0；pnpm ui:i18n:check 0；pnpm build 0；pnpm format:check 只剩 .zcode/plans/ 下一个不是本项的文件。
+
+改了什么：
+- ui/src/state/draftStore.ts：草稿存进浏览器的 localStorage（键 kaijibot.control.drafts.v1，沿袭
+  显示偏好的做法），每次写入后保存，新建 store 时读回。读的时候逐条校验：文字不是字符串的
+  丢掉，发送模式不是字符串的回到 composer 的默认；顺序里不认识的名字丢掉。存储读不了或写
+  不进（满了、被拦）时本页照常用，只是不跨页保留。清空且模式为默认的草稿不占存储。焦点
+  请求（C2）不保存——那是一时的事。
+- ui/src/state/draftStore.test.ts：加了文件级的 beforeEach，给每个用例一个干净的假存储
+  （现有用例「the app's stores carry it」等默认 store 是空的，这样才能继续成立）。
+- 没有新文案。

@@ -1,0 +1,44 @@
+# B1 recovery window — green (2026-12-28)
+# The window itself: an attempt that tripped the context precheck never called the loop, so nothing told
+# the clients the turn was on. The runner now says the run's start and what the recovery does; the UI
+# clears its stream marker when the compaction ends (the words of the answer after it never wrote the store).
+# Then the lab showed the turn never ended once it was announced — two more defects, each red first
+# (B1-recovery-window-red.txt, rounds 2–4):
+#   runner: the run it announced is told ended when the recovery gives up or throws (lifecycle error with
+#           loopNeverRan); once the loop started, the end is the loop's to report.
+#   gateway: chat.send skips its own final only when the loop reported the run's end (loopReportedEnd on the
+#           abort-controller entry), no longer when "an agent event came" — the recovery's notice had been
+#           swallowed; a chat.send run's loop-error path is unchanged (guard test before and after).
+#   ui: the words of a send stay in front of its run's block while the run is on the list and the gateway's
+#       row of them has not landed (the first turn of a new session); never twice.
+#==============================================================================
+
+$ pnpm test src/agents/pi-embedded-runner/run.overflow-compaction.test.ts        # exit=0
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+
+$ pnpm test src/agents/pi-embedded-runner/                                           # exit=0  (the runner's whole directory; not covered by pnpm test)
+ Test Files  85 passed (85)
+      Tests  761 passed (761)
+
+$ pnpm test src/gateway/server.chat.gateway-server-chat.test.ts src/gateway/server-chat.agent-events.test.ts src/gateway/server.chat.gateway-server-chat-b.test.ts   # exit=0
+ Test Files  3 passed (3)
+      Tests  83 passed (83)
+
+$ pnpm test ui/src/domain/work-block.test.ts ui/src/domain/run-steps.test.ts        # (in the suite below)
+$ pnpm test ui/src/state ui/src/domain ui/src/features/bot                          # exit=0
+ Test Files  47 passed (47)
+      Tests  476 passed (476)
+
+$ pnpm check                                        # exit=0
+Found 0 warnings and 0 errors.
+
+$ pnpm exec oxfmt --check <the nine touched source and test files>        # exit=0
+All matched files use the correct format.
+Finished in 36ms on 9 files using 12 threads.
+
+$ pnpm build                                        # exit=0  (dist rebuilt from source; the bisect build is gone)
+[build-control-ui] Control UI built successfully.
+
+# The test "a recovery that compacts nothing still says the compaction ended" (round 1) now expects the
+# terminal event the give-up sends: its exact sequence ends with { lifecycle, error }.

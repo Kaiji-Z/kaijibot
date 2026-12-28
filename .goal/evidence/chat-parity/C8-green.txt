@@ -1,0 +1,26 @@
+C8 读屏播报 — 绿（2026-12-28）
+
+改了什么：ui/src/features/bot/timeline/Timeline.tsx —— 流式气泡（data-testid=streaming-bubble）带 role="log" aria-live="polite"；别的没动（「在想」的三个点仍是 role=status，流完落库的那条回复是普通行）。文档 docs/web/control-ui.md 加一条。没有新增文案。
+
+〔红〕pnpm test ui/src/features/bot/timeline/Timeline.live.test.tsx（代码未改时）
+11:     × while a reply streams, its bubble is a polite log region; the dots and the stored row are not 125ms
+13:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+15: FAIL  |ui| ui/src/features/bot/timeline/Timeline.live.test.tsx > Timeline 读屏播报 > while a reply streams, its bubble is a polite log region; the dots and the stored row are not
+16:TestingLibraryElementError: Unable to find an accessible element with the role "log"
+147: Test Files  1 failed (1)
+148:      Tests  1 failed (1)
+
+〔绿〕pnpm test ui/src/features/bot/timeline/Timeline.live.test.tsx
+10: ✓ |ui| ui/src/features/bot/timeline/Timeline.live.test.tsx (1 test) 180ms
+12: Test Files  1 passed (1)
+13:      Tests  1 passed (1)
+exit=0
+〔绿〕pnpm test ui/src/features/bot/timeline/（目录）
+33: Test Files  10 passed (10)
+34:      Tests  56 passed (56)
+exit=0
+
+〔绿〕pnpm check — 退出码 0
+Found 0 warnings and 0 errors.
+〔绿〕pnpm build — 退出码 0
+〔绿〕pnpm ui:i18n:check — 退出码 0（没有新增文案）

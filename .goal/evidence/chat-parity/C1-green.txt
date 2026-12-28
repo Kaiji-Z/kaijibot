@@ -1,0 +1,36 @@
+# chat-parity C1 重新生成 — green (2026-12-28)
+# HEAD bfefe077 + working tree; node v26.15.1
+
+## pnpm test <the six files that pin C1>   → exit code 0
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/work-block.test.ts ui/src/features/bot/timeline/Timeline.regenerate.test.tsx ui/src/features/bot/timeline/Timeline.test.tsx ui/src/features/bot/timeline/Timeline.deltas.test.tsx ui/src/features/bot/BotPage.test.tsx ui/src/app/topbar-layout.test.ts
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+(node:19044) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.test.tsx (17 tests) 293ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.regenerate.test.tsx (4 tests) 49ms
+ ✓ |ui| ui/src/features/bot/BotPage.test.tsx (10 tests) 766ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx (5 tests) 821ms
+ ✓ |ui| ui/src/domain/work-block.test.ts (61 tests) 11ms
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (10 tests) 6ms
+ Test Files  6 passed (6)
+      Tests  107 passed (107)
+   Start at  01:05:11
+   Duration  1.69s (transform 137ms, setup 29ms, import 800ms, tests 1.95s, environment 1.77s)
+
+## pnpm check   → exit code 0
+Found 0 warnings and 0 errors.
+> node scripts/check-loop-layer-usage.mjs
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+## pnpm ui:i18n:check
+control-ui-i18n: [1/1] zh-CN: no provider configured, using English fallback for pending keys
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=236ms
+zh-CN: clean (fallbacks=0)
+
+## pnpm exec oxfmt --check <the 12 C1 files>
+All matched files use the correct format.
+Finished in 247ms on 12 files using 12 threads.

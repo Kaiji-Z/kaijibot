@@ -1,0 +1,47 @@
+# Observed in the lab 2026-12-28 (while reproducing the B1 recovery window) — CORRECTED the same day
+# The first version of this file said the turn never ended independently of the B1 fix and blamed a promise that never
+# settled. Both were wrong: bisect builds showed the turn ends at once without the recovery signals (bisect C) and
+# hangs with the compaction start alone (bisect D). The cause was the signals themselves, through a gate in chat.send.
+
+## Scenario (lab only: a model entry whose context window is smaller than the system prompt)
+- throwaway gateway, scripted model, lab model entry contextWindow=30500 → the run's budget is 30500 − 20000 = 10500 tokens,
+  while the first turn's prompt is ~11502 tokens (system prompt + tool schemas).
+- the user sends the first message of an empty conversation.
+
+## What happened (before the fix)
+The runner's recovery signals (lifecycle start + compaction start/end) are agent events like any other; the reply path
+answers every agent event with `notifyAgentRunStart()` (src/auto-reply/reply/agent-runner-execution.ts:1004), and the
+chat.send handler took that as "the loop will send the final" (`agentRunStarted`, src/gateway/server-methods/chat.ts).
+The loop never ran, so nothing sent one:
+- the gateway's lifecycle path sends no chat frame for a chat.send run's error (by design: "the handler delivers");
+- the handler then skipped its own final — the reply path's notice "⚠️ Context limit exceeded. I've reset our conversation…".
+
+So from the client the turn never ended: no final, no transcript row, the page holding the run as on (after the start
+was announced) or looking idle (before). The gateway process was idle because there was nothing left to do — the
+notice had been built and dropped.
+
+## Bisect record (built chunk patched for the lab only; source untouched; dist rebuilt from source afterwards)
+- bisect B: early lifecycle start off, compaction end off → as before.
+- bisect C: no recovery signals at all → the notice is delivered at once (the pre-B1 behavior).
+- bisect D: compaction start event alone → the same hang: any recovery signal trips the gate.
+
+## What changed (red → green, B1-recovery-window-red.txt rounds 2–4)
+- src/agents/pi-embedded-runner/run.ts: the run the recovery announced is told ended when the recovery gives up
+  (lifecycle `error` with `loopNeverRan: true`, the headline of the overflow text) or throws (the outer catch); once the
+  loop's own `agent_start` passed through the runner, the end is the loop's to report.
+- src/gateway/server-chat.ts + server.impl.ts + chat-abort.ts + server-methods/chat.ts: the handler skips its own final
+  only when the loop reported the run's end (`ChatAbortControllerEntry.loopReportedEnd`, noted at the lifecycle end or
+  error; an error with `loopNeverRan` is not noted). A chat.send run the loop failed stays as it was (guard test).
+- ui/src/domain/work-block.ts: the words of a send stay in front of its run's block while the run is on the list and the
+  gateway's row of them has not landed (the first turn of a new session: no session id yet, so no echo); never twice.
+
+## After (B1-recovery-window-browser.txt)
+During the recovery: chip 在干活 / Working, a stop key, a thinking row, the user's words on the page. At its end: the run's
+block says it failed with the runner's headline, the notice is the reply, no stop key. Six combinations at 320 / 390 / 480
+px in zh-CN and en, overflowX 0.
+
+## Left as it is (outside this goal: src/auto-reply/reply/*)
+- The log line "Auto-compaction failed (…). Restarting session … and retrying." — it does not retry.
+- A stop pressed during the recovery: the page settles at once, but the compaction request in flight is not cancelled,
+  and when it ends the reply path still delivers the reset notice (the session id does not change) and the session row's
+  model reads kaijibot/gateway-injected until the next turn.

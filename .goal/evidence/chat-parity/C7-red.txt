@@ -1,0 +1,29 @@
+# C7 附件（必做部分：图片大小校验）— 红（改代码前，2026-12-28）
+
+## 查清的事
+
+- 网关 chat.send 对每个附件的上限：解码后 5,000,000 字节（src/gateway/server-methods/chat.ts 把 maxBytes: 5_000_000 传给 parseMessageWithAttachments）；超限以 INVALID_REQUEST 拒绝整条请求，错误原文是英文的「attachment <名字>: exceeds size limit (N > 5000000 bytes)」。
+- 传输层：WebSocket 每帧上限 25 MB（src/gateway/server-constants.ts），超了直接断连，更糟。
+- 文档类：chat.send 不支持。parseMessageWithAttachments 对嗅探出不是图片的附件只打一条 warn 然后「dropping」——静默丢掉，模型根本看不到，用户也不知道。这部分按规格停下，不接。
+- 界面现状：输入框的文件选择器 accept="image/*"，最多 4 张；没有任何大小检查，超限的图会先被读进来、预览、随消息发出，再收到网关那句英文拒绝。
+
+## 红测试
+
+命令：pnpm test ui/src/features/bot/composer/Composer.test.tsx（退出码 1）
+
+     × an image over the gateway's limit is refused with a word, before it is read 1070ms
+     ✓ an image at the gateway's limit is taken 59ms
+     × a file that is not an image is refused with a word too 1059ms
+     × of a mixed pick, the good images are taken and the bad one is named 1071ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 27 passed (30)
+
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > an image over the gateway's limit is refused with a word, before it is read
+TestingLibraryElementError: Unable to find an element by: [data-testid="composer-error"]
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > a file that is not an image is refused with a word too
+TestingLibraryElementError: Unable to find an element by: [data-testid="composer-error"]
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > of a mixed pick, the good images are taken and the bad one is named
+TestingLibraryElementError: Unable to find an element by: [data-testid="composer-error"]
+
+「正好 5,000,000 字节的图被收下」这条在改之前就成立，留作护栏。

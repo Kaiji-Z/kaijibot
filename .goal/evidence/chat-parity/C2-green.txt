@@ -1,0 +1,31 @@
+# C2 编辑重发 — 绿（2026-12-28）
+
+## 定点
+
+命令：pnpm test ui/src/domain/work-block.test.ts ui/src/features/bot/timeline/Timeline.edit.test.tsx ui/src/features/bot/BotPage.test.tsx ui/src/app/topbar-layout.test.ts ui/src/state/draftStore.test.ts
+退出码：0
+ Test Files  5 passed (5)
+      Tests  102 passed (102)
+
+## 改动涉及的界面目录
+
+命令：pnpm test ui/src/state ui/src/domain ui/src/features/bot ui/src/app
+退出码：0
+ Test Files  62 passed (62)
+      Tests  632 passed (632)
+
+## pnpm check
+
+退出码：0
+Found 0 warnings and 0 errors.
+
+## 改了什么
+
+- ui/src/domain/work-block.ts：editTextOf(rows) — 最后一轮用户原话（无论有没有回复）；没有用户行则为 null。
+- ui/src/state/draftStore.ts：focusAsk 计数 + askFocus(sessionKey) + focusAskOf；不进草稿、不落盘。
+- ui/src/features/bot/composer/Composer.tsx：每次新的焦点请求 → 输入框 focus()，光标落在填入的文字之后；同一请求只应答一次。
+- ui/src/features/bot/timeline/EditButton.tsx（新）：铅笔图标键，aria-label timeline.edit；reply-actions.ts 加 edit 开关。
+- ui/src/features/bot/timeline/Timeline.tsx：edit/onEdit 属性；键只落在最后一条用户气泡上，且该气泡的文字必须正好是 edit.text；pending、流式输出中不出现。
+- ui/src/features/bot/BotPage.tsx：editText = editTextOf(rows)；会话在干活或有运行时不给；onEdit 把原话写进该会话草稿并请求焦点。
+- ui/src/styles/index.css：.bubble__edit 与 .bubble__regenerate 同形（32×32、flex:none、nowrap）；用户气泡的页脚右对齐，键的命中区伸进气泡下内边距。
+- 文案：timeline.edit = Edit / 编辑。

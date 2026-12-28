@@ -1,0 +1,34 @@
+B2 补漏：被按能力扣下的事件不该读成 seq 丢包 — 红（2026-12-28，代码未改）
+
+起因：量 C8 基线时在实验室抓帧发现，流式回复的每个增量之后界面都重发 agents.list / sessions.list / sessions.subscribe / attention.list / coordination.get（一次约 6 秒的回复里各 34 次）。链路：B2（2026-12-27）让声明了 chat-deltas 的连接不再收逐 token 的 agent 事件（forCap 的 payload 为 null），但广播器对这一事件照旧 ++seq；界面客户端只看到 chat 增量帧的 seq 比上一帧大 2，判为丢包（onGap），main.tsx 的 onGap 走整套初始拉取。
+
+〔红〕pnpm test src/gateway/server-broadcast.test.ts
+9:     ✓ the cap's connections get the variant, the rest the common frame, under one seq 2ms
+10:     ✓ a null variant leaves the cap's connections out of the event and serves the rest 0ms
+11:     ✓ the common frame goes out even where no connection declared the cap 0ms
+12:     ✓ a cap's connection that is slow is skipped like any other under dropIfSlow 0ms
+13:     ✓ a broadcast without a variant is what it was: one frame for all 0ms
+14:     × the next frame a connection withheld from receives says how many came before it 4ms (retry x1)
+15:     × an event outside a connection's scopes counts the same way 1ms (retry x1)
+16:     ✓ a frame dropped from a slow connection is a miss: the note went down with it 0ms
+18:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+20: FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: an event withheld from a connection is not a gap on its stream > the next frame a connection withheld from receives says how many came before it
+21: FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: an event withheld from a connection is not a gap on its stream > the next frame a connection withheld from receives says how many came before it
+22:AssertionError: expected [ { type: 'event', …(3) } ] to deeply equal [ { type: 'event', …(5) } ]
+49: FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: an event withheld from a connection is not a gap on its stream > an event outside a connection's scopes counts the same way
+50: FAIL  |gateway| src/gateway/server-broadcast.test.ts > gateway broadcaster: an event withheld from a connection is not a gap on its stream > an event outside a connection's scopes counts the same way
+51:AssertionError: expected [ { type: 'event', …(3) } ] to deeply equal [ { type: 'event', …(5) } ]
+79: Test Files  1 failed (1)
+80:      Tests  2 failed | 6 passed (8)
+exit=1
+
+〔红〕pnpm test ui/src/gateway/gateway.test.ts
+12:     × a gap the frame says was withheld from this connection is no gap 2ms
+19:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+21: FAIL  |ui| ui/src/gateway/gateway.test.ts > GatewayBrowserClient (copied from the old UI) > a gap the frame says was withheld from this connection is no gap
+22:AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+49: Test Files  1 failed (1)
+50:      Tests  1 failed | 8 passed (9)
+exit=1
+
+说明：第三条「慢连接被丢掉的帧是真丢，备注随帧一起丢」在改动前就通过——它守的是丢帧那条路不要带上过期的备注（计数若不随丢帧清掉就会错），改动后仍须通过；前两条是真正的红。

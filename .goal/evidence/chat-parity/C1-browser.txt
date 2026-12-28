@@ -1,0 +1,170 @@
+# chat-parity C1 重新生成 — browser evidence (2026-12-28, 01:23–01:30)
+# build: dist of bfefe077 + the C1 working tree (pnpm build 01:06); gateway-served built UI of a throwaway lab gateway
+# lab: scripted model 127.0.0.1:18797 (every answer carries the time it was asked and the last words it received),
+#      gateway 127.0.0.1:18796 (HOME/KAIJIBOT_STATE_DIR under /tmp/kb-lab, cognitive off, model lab/lab-model),
+#      browser: headless Chrome for Testing 161 driven by Playwright, 844 px tall, locale via kaijibot.i18n.locale
+#      (the in-app browser pane was in a background session at the time — it painted nothing and throttled its timers,
+#      so the run was moved to a headless browser; same dist, same gateway)
+
+## What each combination did
+open the conversation → ask 周末去哪儿？（<width>-<locale>） → wait for the answer → press the 重新生成 key on it →
+wait for the new answer → reload the page. The page kept its own log (MutationObserver, sampled on every change):
+u = user bubbles, r = replies, k = 重新生成 keys on the page, s = streaming marks, x = the composer stop key.
+
+### 320 px · zh-CN
+- question: 周末去哪儿？（320-zh-CN）
+- loaded:            conn=connected "已连接" u0 r0 k0 onLast=false "null" xfalse ovf0 w320
+- after the answer:  conn=connected "已连接" u1 r1 k1 onLast=true "重新生成" xfalse ovf0 w320 reply=01:23:24
+- after 重新生成:    conn=connected "已连接" u2 r2 k1 onLast=true "重新生成" xfalse ovf0 w320 reply=01:23:41
+- the two last user bubbles read the same words: true (周末去哪儿？（320-zh-CN）)
+- the two answers differ: true
+- after reload:      conn=connected "已连接" u2 r2 k1 onLast=true "重新生成" xfalse ovf0 w320
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-320-zh-CN.png
+- page log:
+    t=   268 ms  u0 r0 k0 s0 x0
+    t=   336 ms  u1 r0 k0 s0 x0
+    t=  1191 ms  u0 r0 k0 s0 x1
+    t=  1195 ms  u1 r0 k0 s0 x1
+    t=  1480 ms  u1 r0 k0 s1 x1
+    t= 17706 ms  u1 r1 k0 s1 x0
+    t= 17718 ms  u1 r1 k1 s0 x0
+    t= 18023 ms  u2 r1 k0 s0 x0
+    t= 18270 ms  u2 r1 k0 s0 x1
+    t= 18552 ms  u2 r1 k0 s1 x1
+    t= 34765 ms  u2 r2 k0 s1 x0
+    t= 34782 ms  u2 r2 k1 s0 x0
+
+### 320 px · en
+- question: 周末去哪儿？（320-en）
+- loaded:            conn=connected "Connected" u12 r12 k1 onLast=true "Regenerate" xfalse ovf0 w320
+- after the answer:  conn=connected "Connected" u13 r13 k1 onLast=true "Regenerate" xfalse ovf0 w320 reply=01:28:27
+- after 重新生成:    conn=connected "Connected" u14 r14 k1 onLast=true "Regenerate" xfalse ovf0 w320 reply=01:28:44
+- the two last user bubbles read the same words: true (周末去哪儿？（320-en）)
+- the two answers differ: true
+- after reload:      conn=connected "Connected" u14 r14 k1 onLast=true "Regenerate" xfalse ovf0 w320
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-320-en.png
+- page log:
+    t=   221 ms  u12 r12 k1 s0 x0
+    t=   257 ms  u13 r12 k0 s0 x0
+    t=   522 ms  u13 r12 k0 s0 x1
+    t=   801 ms  u13 r12 k0 s1 x1
+    t= 16972 ms  u13 r13 k0 s1 x0
+    t= 16980 ms  u13 r13 k1 s0 x0
+    t= 17318 ms  u14 r13 k0 s0 x0
+    t= 17542 ms  u14 r13 k0 s0 x1
+    t= 17812 ms  u14 r13 k0 s1 x1
+    t= 33986 ms  u14 r14 k0 s1 x0
+    t= 33996 ms  u14 r14 k1 s0 x0
+
+### 390 px · zh-CN
+- question: 周末去哪儿？（390-zh-CN）
+- loaded:            conn=connected "已连接" u14 r14 k1 onLast=true "重新生成" xfalse ovf0 w390
+- after the answer:  conn=connected "已连接" u15 r15 k1 onLast=true "重新生成" xfalse ovf0 w390 reply=01:29:17
+- after 重新生成:    conn=connected "已连接" u16 r16 k1 onLast=true "重新生成" xfalse ovf0 w390 reply=01:29:34
+- the two last user bubbles read the same words: true (周末去哪儿？（390-zh-CN）)
+- the two answers differ: true
+- after reload:      conn=connected "已连接" u16 r16 k1 onLast=true "重新生成" xfalse ovf0 w390
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-390-zh-CN.png
+- page log:
+    t=   207 ms  u14 r14 k1 s0 x0
+    t=   242 ms  u15 r14 k0 s0 x0
+    t=   508 ms  u15 r14 k0 s0 x1
+    t=   795 ms  u15 r14 k0 s1 x1
+    t= 16956 ms  u15 r15 k0 s1 x0
+    t= 16969 ms  u15 r15 k1 s0 x0
+    t= 17304 ms  u16 r15 k0 s0 x0
+    t= 17519 ms  u16 r15 k0 s0 x1
+    t= 17782 ms  u16 r15 k0 s1 x1
+    t= 33972 ms  u16 r16 k0 s1 x0
+    t= 33983 ms  u16 r16 k1 s0 x0
+
+### 390 px · en
+- question: 周末去哪儿？（390-en）
+- loaded:            conn=connected "Connected" u6 r6 k1 onLast=true "Regenerate" xfalse ovf0 w390
+- after the answer:  conn=connected "Connected" u7 r7 k1 onLast=true "Regenerate" xfalse ovf0 w390 reply=01:25:54
+- after 重新生成:    conn=connected "Connected" u8 r8 k1 onLast=true "Regenerate" xfalse ovf0 w390 reply=01:26:11
+- the two last user bubbles read the same words: true (周末去哪儿？（390-en）)
+- the two answers differ: true
+- after reload:      conn=connected "Connected" u8 r8 k1 onLast=true "Regenerate" xfalse ovf0 w390
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-390-en.png
+- page log:
+    t=   232 ms  u6 r6 k1 s0 x0
+    t=   275 ms  u7 r6 k0 s0 x0
+    t=   537 ms  u7 r6 k0 s0 x1
+    t=   819 ms  u7 r6 k0 s1 x1
+    t= 17047 ms  u7 r7 k0 s1 x0
+    t= 17061 ms  u7 r7 k1 s0 x0
+    t= 17299 ms  u8 r7 k0 s0 x0
+    t= 17503 ms  u8 r7 k0 s0 x1
+    t= 17776 ms  u8 r7 k0 s1 x1
+    t= 34013 ms  u8 r8 k0 s1 x0
+    t= 34027 ms  u8 r8 k1 s0 x0
+
+### 480 px · zh-CN
+- question: 周末去哪儿？（480-zh-CN）
+- loaded:            conn=connected "已连接" u8 r8 k1 onLast=true "重新生成" xfalse ovf0 w480
+- after the answer:  conn=connected "已连接" u9 r9 k1 onLast=true "重新生成" xfalse ovf0 w480 reply=01:26:46
+- after 重新生成:    conn=connected "已连接" u10 r10 k1 onLast=true "重新生成" xfalse ovf0 w480 reply=01:27:03
+- the two last user bubbles read the same words: true (周末去哪儿？（480-zh-CN）)
+- the two answers differ: true
+- after reload:      conn=connected "已连接" u10 r10 k1 onLast=true "重新生成" xfalse ovf0 w480
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-480-zh-CN.png
+- page log:
+    t=   233 ms  u8 r8 k1 s0 x0
+    t=   286 ms  u9 r8 k0 s0 x0
+    t=   549 ms  u9 r8 k0 s0 x1
+    t=   828 ms  u9 r8 k0 s1 x1
+    t= 17062 ms  u9 r9 k0 s1 x0
+    t= 17070 ms  u9 r9 k1 s0 x0
+    t= 17325 ms  u10 r9 k0 s0 x0
+    t= 17539 ms  u10 r9 k0 s0 x1
+    t= 17819 ms  u10 r9 k0 s1 x1
+    t= 33994 ms  u10 r10 k0 s1 x0
+    t= 34002 ms  u10 r10 k1 s0 x0
+
+### 480 px · en
+- question: 周末去哪儿？（480-en）
+- loaded:            conn=connected "Connected" u10 r10 k1 onLast=true "Regenerate" xfalse ovf0 w480
+- after the answer:  conn=connected "Connected" u11 r11 k1 onLast=true "Regenerate" xfalse ovf0 w480 reply=01:27:37
+- after 重新生成:    conn=connected "Connected" u12 r12 k1 onLast=true "Regenerate" xfalse ovf0 w480 reply=01:27:53
+- the two last user bubbles read the same words: true (周末去哪儿？（480-en）)
+- the two answers differ: true
+- after reload:      conn=connected "Connected" u12 r12 k1 onLast=true "Regenerate" xfalse ovf0 w480
+- reload shows the same last answer: true
+- screenshot: C1-regenerate-480-en.png
+- page log:
+    t=   226 ms  u10 r10 k1 s0 x0
+    t=   271 ms  u11 r10 k0 s0 x0
+    t=   502 ms  u11 r10 k0 s0 x1
+    t=   787 ms  u11 r10 k0 s1 x1
+    t= 16943 ms  u11 r11 k0 s1 x0
+    t= 16958 ms  u11 r11 k1 s0 x0
+    t= 17211 ms  u12 r11 k0 s0 x0
+    t= 17412 ms  u12 r11 k0 s0 x1
+    t= 17678 ms  u12 r11 k0 s1 x1
+    t= 33868 ms  u12 r12 k0 s1 x0
+    t= 33875 ms  u12 r12 k1 s0 x0
+
+## Read
+- The key stands on the LAST reply only (onLast=true with k1 at every step that has one), labelled 重新生成 / Regenerate.
+- The moment a turn starts — by the send key or by 重新生成 — the key leaves (k0) and the composer stop key stands (x1)
+  until the answer is complete; then the key is back on the new last reply.
+- 重新生成 re-sends the words of the turn it answered: a new user bubble with the same words goes out by chat.send,
+  the model receives them (its answer quotes 「周末去哪儿？（…）」 with a new time), a NEW answer arrives, and the
+  answer that was stays on the page. Nothing stored was removed or rewritten.
+- After a reload the conversation shows every turn, with the key on the last reply only.
+- overflowX = 0 at every step of every combination (clientWidth 320 / 390 / 480).
+- One sample worth naming (320 zh-CN, the first turn of an empty conversation): between the optimistic user bubble and
+  its stored row the log has one sample at t=1191 ms with u0 — two commits 4 ms apart, under one frame; the other five
+  combinations go u(n)→u(n+1) in one step. Not C1 (the handoff of a sent turn), left as it is.
+- The first combination starts from an empty conversation (u0 r0); each later one continues the same conversation,
+  so its counts start higher — what is compared is before/after within a combination.
+
+## Seen on the way (not C1's, recorded in B1-overflow-window-observed.txt)
+A first lab whose model entry declared a 32000 context window tripped the gateway context precheck on its 10th turn;
+for the ~51 s of the recovery the page showed no stop key and no streaming mark. The lab model now declares 200000.

@@ -1,0 +1,41 @@
+C1 重新生成 · 改代码前（红）· 2026-12-28
+三处回归测试：取词（domain/work-block）、时间线最后一个回复上的按键（Timeline）、对话页的接线（BotPage）。
+
+== pnpm test ui/src/domain/work-block.test.ts
+（regenerateTextOf 尚不存在）
+     × are the words of the turn the last reply answered — read as words, not as the stored turn 3ms
+     × are offered only while that reply is the last thing on the timeline 0ms
+     × are not offered when the last turn left no reply to ask again for 0ms
+     × are not offered for a turn the gateway wrote itself, nor for no rows 0ms
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words a regenerate re-sends > are the words of the turn the last reply answered — read as words, not as the stored turn
+TypeError: regenerateTextOf is not a function
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words a regenerate re-sends > are offered only while that reply is the last thing on the timeline
+TypeError: regenerateTextOf is not a function
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words a regenerate re-sends > are not offered when the last turn left no reply to ask again for
+TypeError: regenerateTextOf is not a function
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words a regenerate re-sends > are not offered for a turn the gateway wrote itself, nor for no rows
+TypeError: regenerateTextOf is not a function
+ Test Files  1 failed (1)
+      Tests  4 failed | 57 passed (61)
+exit: 1
+
+== pnpm test ui/src/features/bot/timeline/Timeline.regenerate.test.tsx
+（时间线上还没有 regenerate-button）
+     × only the last reply carries it; a click re-sends that turn's user words once 34ms
+ FAIL  |ui| ui/src/features/bot/timeline/Timeline.regenerate.test.tsx > the last reply offers to ask again > only the last reply carries it; a click re-sends that turn's user words once
+AssertionError: expected null not to be null
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+exit: 1
+
+== pnpm test ui/src/features/bot/BotPage.test.tsx
+（对话页还没有把重新生成接到最后一个回复上）
+     × the last reply offers it; a click sends the turn's words again and the reply stays 1070ms
+     × while the conversation runs, no reply offers it 1072ms
+ FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage 重新生成 > the last reply offers it; a click sends the turn's words again and the reply stays
+TestingLibraryElementError: Unable to find an element by: [data-testid="regenerate-button"]
+ FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage 重新生成 > while the conversation runs, no reply offers it
+TestingLibraryElementError: Unable to find an element by: [data-testid="regenerate-button"]
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+exit: 1

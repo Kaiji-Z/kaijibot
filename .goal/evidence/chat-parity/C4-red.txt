@@ -1,0 +1,59 @@
+# C4 会话列表 — 红（改代码前，2026-12-28）
+
+## 网关
+
+命令：pnpm test src/gateway/sessions-patch.test.ts src/gateway/session-utils.test.ts（退出码 1）
+     × pins, unpins and clears, and a pin alone keeps the conversation's recency 3ms (retry x1)
+     × a pin beside another change takes that change's bump 0ms (retry x1)
+     × carries a pinned conversation's mark on its row 8ms (retry x1)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  3 failed | 88 passed (91)
+
+ FAIL  |gateway| src/gateway/session-utils.test.ts > listSessionsFromStore selected model display > carries a pinned conversation's mark on its row
+ FAIL  |gateway| src/gateway/session-utils.test.ts > listSessionsFromStore selected model display > carries a pinned conversation's mark on its row
+AssertionError: expected undefined to be true // Object.is equality
+ FAIL  |gateway| src/gateway/sessions-patch.test.ts > sessions.patch pinned > pins, unpins and clears, and a pin alone keeps the conversation's recency
+ FAIL  |gateway| src/gateway/sessions-patch.test.ts > sessions.patch pinned > pins, unpins and clears, and a pin alone keeps the conversation's recency
+AssertionError: expected undefined to be true // Object.is equality
+ FAIL  |gateway| src/gateway/sessions-patch.test.ts > sessions.patch pinned > a pin beside another change takes that change's bump
+ FAIL  |gateway| src/gateway/sessions-patch.test.ts > sessions.patch pinned > a pin beside another change takes that change's bump
+AssertionError: expected undefined to be true // Object.is equality
+
+## 界面
+
+命令：pnpm test ui/src/domain/session-list.test.ts ui/src/features/bot/info-panel/InfoPanel.test.tsx ui/src/app/topbar-layout.test.ts（退出码 1）
+     × the pin key is the other acts' shape and shrinks for nothing 3ms
+     × the mark of a pinned name and the day headings never wrap 0ms
+     × a pinned session goes on top, before the bot's own; the rest keep their order 3ms
+     × keeps the last message as plain words, whole, to find the session by 0ms
+     × finds a session by its name or by its last message; a blank box lists them all 0ms
+     × matches either way the case falls, and what the box has around the words 0ms
+     × groups by day — pinned on top, then today, yesterday and earlier, none empty shown 0ms
+     × a bot never talked to is a conversation of today 0ms
+     × 会话 finds a conversation by its name or by what was said last in it 76ms
+     × 会话 groups by day, keeps a pinned conversation on top, and pins through sessions.patch 64ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed (3)
+      Tests  10 failed | 27 passed (37)
+
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the session list's pin key and day headings keep their size > the pin key is the other acts' shape and shrinks for nothing
+AssertionError: { .info-session__pin }: expected 0 to be greater than 0
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the session list's pin key and day headings keep their size > the mark of a pinned name and the day headings never wrap
+AssertionError: { .info-session__pin-mark }: expected 0 to be greater than 0
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > a pinned session goes on top, before the bot's own; the rest keep their order
+AssertionError: expected [ 'agent:w:main', …(4) ] to deeply equal [ 'agent:w:dashboard:work', …(4) ]
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > keeps the last message as plain words, whole, to find the session by
+AssertionError: expected undefined to be '周报先列完成项 再写风险' // Object.is equality
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > finds a session by its name or by its last message; a blank box lists them all
+TypeError: searchSessions is not a function
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > matches either way the case falls, and what the box has around the words
+TypeError: searchSessions is not a function
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > groups by day — pinned on top, then today, yesterday and earlier, none empty shown
+TypeError: groupSessions is not a function
+ FAIL  |ui| ui/src/domain/session-list.test.ts > pinned, search and day groups > a bot never talked to is a conversation of today
+TypeError: groupSessions is not a function
+ FAIL  |ui| ui/src/features/bot/info-panel/InfoPanel.test.tsx > InfoPanel > 会话 finds a conversation by its name or by what was said last in it
+TestingLibraryElementError: Unable to find an element by: [data-testid="session-search"]
+ FAIL  |ui| ui/src/features/bot/info-panel/InfoPanel.test.tsx > InfoPanel > 会话 groups by day, keeps a pinned conversation on top, and pins through sessions.patch
+TestingLibraryElementError: Unable to find an element by: [data-testid="session-group"]

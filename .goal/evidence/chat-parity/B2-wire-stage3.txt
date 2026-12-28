@@ -1,0 +1,53 @@
+B2 流式流量减负 · 加上 withheld 之后的复测 · 2026-12-28（阶段三收尾）
+为什么重测：阶段三修 B2 回归时，广播器在每个带号帧上多带了一个 withheld 计数（B2-gap-green.txt），
+判据「逐 tick 载荷 ≤ 20 KB」要在这个改动之后再量一次。
+
+脚本长回答：SCENE_LONG——9 段、673 字、UTF-8 1,861 B（规格写作「约 2.6 KB」），45 ms 一个 3 字片段，
+与 B2-wire.txt 记的规格逐项相同。如实说明：阶段二那份脚本的原文随旧实验室目录一起删了，这次是按
+同样的段数、字数、字节数、开头（「**第 1 段**　这是」）和结尾（「留在屏幕上。」）重写的，措辞不同；
+每段正文 63 个三字节字符，9 个小标题 63 个 ASCII 字节，8 个段间换行 16 个，合计 673 字 / 79 ASCII /
+1,861 B（脚本启动时自己打印并核对）。
+实验室：一次性网关 18796（当天 dist，含 withheld），脚本模型 18797，真实 WebSocket。
+计量单位同 B2-wire.txt：每帧按收到时的 UTF-8 字节累加；「逐 tick 载荷」= chat 的 state:"delta" 帧
++ agent 的 stream:"assistant" 事件；结束帧另列、不计入。
+
+一、网关侧两种客户端（/tmp 下的临时脚本经仓库自带的 GatewayClient 连接，各跑一轮，同一份回答）
+  未声明能力（caps: []，代表 TUI / CLI / e2e 的 GatewayClient）—— 行为不变
+    chat delta 帧      57 个，全是整段重发，共     67,858 B
+    agent assistant   225 个，共                  260,735 B
+    逐 tick 合计                               328,593 B（321 KB）
+    结束帧 2,129 B（全文）；带 withheld 的帧 0 个
+  声明 chat-deltas（caps: ["chat-deltas"]，控制界面）
+    chat delta 帧      57 个，全是增量 delta{from,text}，共 13,282 B
+    agent assistant     0 个
+    逐 tick 合计                                13,282 B（12.96 KB）≤ 20 KB ✓
+    结束帧 2,129 B（全文，与旧客户端同形）
+    首个增量帧：{"from":0,"text":"**第"}
+    带 withheld 的帧 57 个，计数合计 225 —— 正是旧客户端那一轮收到的 225 个 assistant 事件
+
+二、控制界面页面里实测（真实 Chrome for Testing，390 × 844，zh-CN；包住页面的 WebSocket 记收到的帧）
+  一轮 SCENE_LONG（发出到结束帧 11.2 秒）：
+    chat delta 帧 57 个、全是增量，共 12,953 B；整段帧 0；agent assistant 事件 0 个；
+    逐 tick 合计 12,953 B（12.65 KB）≤ 20 KB ✓
+    结束帧 2,123 B；带 withheld 的帧 58 个（57 个增量帧 + 结束帧），计数合计 225
+    同一段时间里的其他事件：agent 2、sessions.changed 4、session.message 2、tick 1，共 10,518 B
+    页面在运行期间发出的请求：chat.send 1 个，别的没有 —— 修回归前这里是五个列表请求各 34 次
+    画面：回复气泡 1 个，显示 637 字（673 字去掉 18 对 ** 加粗标记），以「第 1 段　这是」开头、
+          以「都留在了屏幕上。」结尾，「第 1 段」「第 9 段」各 1 次；残留流式气泡 0；停止键 0；
+          横向溢出 0。  B2-wire-stage3-390-zh-CN.png
+
+三、与阶段二的数字对照
+                              阶段二（12-27）      这次（12-28）
+    网关侧 chat-deltas        59 帧 12,929 B      57 帧 13,282 B（+353 B = withheld 计数）
+    网关侧 旧客户端          331,070 B           328,593 B（整段重发帧少 2 个）
+    页面实收                 59 帧 12,140 B      57 帧 12,953 B
+  帧数差 2 多半是节奏抖动（两轮都是 45 ms 一片，由网关按 tick 合并成帧，这次没有单独量 tick 边界）；
+  多出的几百字节则逐帧对得上，全部是每个增量帧上的 `,"withheld":n`。判据 ≤ 20 KB 通过，余量约 7 KB。
+
+四、收尾复跑（最终源码重新 pnpm build 之后、重启网关，再量一次页面）
+  390 × 844，zh-CN，全新标签页与会话（agent:main:wire-page-2），发出到结束帧 11.4 秒：
+    chat delta 帧 57 个、全是增量，共 12,933 B；整段帧 0；agent assistant 事件 0 → 逐 tick 12,933 B（12.65 KB）≤ 20 KB ✓
+    带 withheld 的帧 57 个，计数合计 225；结束帧 2,123 B；其他事件 agent 2 / sessions.changed 4 / session.message 2
+    页面运行期间只发出 chat.send 1 个请求
+    回复气泡 1 个，显示 637 字，以「第 1 段　这是」开头、以「都留在了屏幕上。」结尾，第 1 段 / 第 9 段各 1 次；
+    残留流式气泡 0，停止键 0，横向溢出 0。  B2-wire-stage3-final-390-zh-CN.png

@@ -1,0 +1,90 @@
+# C2 编辑重发 — 红（改代码前，2026-12-28）
+
+命令：pnpm test ui/src/domain/work-block.test.ts ui/src/features/bot/timeline/Timeline.edit.test.tsx ui/src/features/bot/BotPage.test.tsx ui/src/app/topbar-layout.test.ts
+退出码：1
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  4 failed (4)
+      Tests  8 failed | 87 passed (95)
+
+## 失败的用例（节选）
+
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the user's edit key keeps its size > the key never shrinks and wraps nothing, with the regenerate key's shape
+AssertionError: { .bubble__edit }: expected 0 to be greater than 0
+ ❯ style ui/src/app/topbar-layout.test.ts:80:74
+     78|     (rule) => rule.context === context && selectorsOf(rule).includes(s…
+     79|   );
+     80|   expect(found.length, `${context ? `${context} ` : ""}{ ${selector} }…
+       |                                                                          ^
+     81|   return Object.assign({}, ...found.map((rule) => declarations(rule.bo…
+     82| }
+ ❯ ui/src/app/topbar-layout.test.ts:331:17
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words an edit fills the box with > are the words of the last turn the user sent — answered or not
+TypeError: editTextOf is not a function
+ ❯ ui/src/domain/work-block.test.ts:1594:12
+    1592|
+    1593|   it("are the words of the last turn the user sent — answered or not",…
+    1594|     expect(editTextOf([stored, callRow, resultRow, finalRow])).toBe(as…
+       |            ^
+    1595|     expect(editTextOf([stored])).toBe(ask);
+    1596|     // The latest turn's, not the first's.
+ FAIL  |ui| ui/src/domain/work-block.test.ts > the words an edit fills the box with > are not offered for no user words at all
+TypeError: editTextOf is not a function
+ ❯ ui/src/domain/work-block.test.ts:1607:12
+    1605|
+    1606|   it("are not offered for no user words at all", () => {
+    1607|     expect(editTextOf([callRow, resultRow, finalRow])).toBeNull();
+       |            ^
+    1608|     expect(editTextOf([])).toBeNull();
+    1609|   });
+ FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage 编辑重发 > the last user message offers it; a click puts its words in the box, ready to be changed
+TestingLibraryElementError: Unable to find an element by: [data-testid="edit-button"]
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page page-bot"[39m
+      [33mdata-route[39m=[32m"bot"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-bot__column"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"page-bot__header"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"page-bot__name"[39m
+          [36m>[39m
+            [0mmain[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"page-bot__status"[39m
+            [33mdata-state[39m=[32m"idle"[39m
+          [36m>[39m
+            [0m空闲[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"信息栏"[39m
+            [33mclass[39m=[32m"page-bot__info-toggle touch-hit"[39m
+            [33mdata-testid[39m=[32m"info-toggle"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-info"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+
+## 追加（输入框焦点，同日）
+
+命令：pnpm test ui/src/state/draftStore.test.ts（退出码 1）
+
+     × a focus ask names its conversation and is not a draft 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: focusAskOf is not a function
+      Tests  1 failed | 6 passed (7)

@@ -1,0 +1,23 @@
+# C6 窄屏表格 — 红（改样式前，2026-12-28）
+
+## 复现记录（实验室，真实 Chrome，回复是一张四列表格：时间 / 安排 / 地点 / 备注）
+
+改之前的读数：
+
+- 320 px：表格被压进气泡宽度（clientWidth 288 = scrollWidth 288），并不会在自己的容器里滚动；表头「安排」占 2 行、「放风筝」占 3 行、「划船」「看展」各 2 行——一字一行。最窄的一列 48 px。页面横向溢出 0。
+- 390 px：表头 1 行；「周六 09:00」这类单元格占 2 行；最窄一列 55 px；表格不滚动（358 = 358）。
+- 480 px：表头 1 行；单元格仍有 2 行的；最窄一列 62 px；不滚动（448 = 448）。
+
+原因：ui/src/styles/design.css 里表格是 display:block + overflow-x:auto 的滚动盒，但 th / td 没有最小宽度，自动布局把每一列压到最小内容宽度——中文一个字就能断行，于是列宽缩到一个字加内边距。
+
+截图：C6-before-320-zh-CN.png（另两张 before 图在实验室目录，未入库）。
+
+## 红测试
+
+命令：pnpm test ui/src/components/markdown-table.test.ts（退出码 1）
+
+     ✓ is its own scroll box: sideways in the reply, never the page 1ms
+     × keeps every column a reader's wide, and the headings on one line 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be '6em' // Object.is equality
+      Tests  1 failed | 1 passed (2)

@@ -1,0 +1,58 @@
+# C4 会话列表 — 绿（2026-12-28）
+
+## 网关（置顶存在网关侧）
+
+命令：pnpm test src/gateway/sessions-patch.test.ts src/gateway/session-utils.test.ts
+退出码：0
+
+    Test Files  2 passed (2)
+         Tests  91 passed (91)
+
+命令：pnpm test src/gateway/sessions-patch.test.ts src/gateway/session-utils.test.ts src/gateway/server.sessions.gateway-server-sessions-a.test.ts src/gateway/server.sessions-send.test.ts src/gateway/session-utils.fs.test.ts src/gateway/session-utils.search.test.ts src/gateway/session-utils.subagent.test.ts
+退出码：0
+
+    Test Files  7 passed (7)
+         Tests  250 passed (250)
+
+命令：pnpm test src/gateway/protocol/index.test.ts src/gateway/server-methods/params-validation.test.ts src/gateway/server-methods/cognitive.path-safety.test.ts
+退出码：0
+
+    Test Files  3 passed (3)
+         Tests  47 passed (47)
+
+## 界面
+
+命令：pnpm test ui/src/domain/session-list.test.ts ui/src/features/bot/info-panel/InfoPanel.test.tsx ui/src/app/topbar-layout.test.ts
+退出码：0
+
+    Test Files  3 passed (3)
+         Tests  37 passed (37)
+
+命令：pnpm test ui/src/domain ui/src/features/bot ui/src/state ui/src/app
+退出码：0
+
+    Test Files  62 passed (62)
+         Tests  642 passed (642)
+
+## 门
+
+pnpm check 退出码 0（0 warnings, 0 errors）；pnpm format:check 只剩 .zcode/plans/ 下一个不是本项的文件；pnpm build 退出码 0。
+
+## 改了什么
+
+协议（只增量）：
+- src/gateway/protocol/schema/sessions.ts：sessions.patch 加可选 pinned（true / false，null 清除）。
+- src/config/sessions/types.ts：SessionEntry.pinned。
+- src/gateway/sessions-patch.ts：应用 pinned；只带 pinned 的补丁不动 updatedAt（置顶不是活动，老会话不会因为被置顶而变成「今天」）。
+- src/gateway/session-utils.types.ts、session-utils.ts：sessions.list 的行带 pinned；server-methods/sessions.ts 的 sessions.changed 帧也带。
+- docs/gateway/protocol.md、docs/web/control-ui.md 同步。
+
+界面：
+- ui/src/domain/session-list.ts：条目多 pinned 与 lastMessage（最后一条消息的纯文字）；排序改为 置顶 → 主线对话 → 其余按最近；新增 searchSessions（标题或最后一条消息，不分大小写）与 groupSessions（置顶 / 今天 / 昨天 / 更早，空的组不出现；没说上话的 bot 算今天）。
+- ui/src/features/bot/info-panel/sessions.tsx：搜索框、分组标题、每行的置顶键（主线对话没有）；置顶走 sessions.patch，行靠 sessions.changed 自己挪位。
+- ui/src/rpc/sessions.ts：patchSession 的参数加 pinned；ui/src/domain/types.ts：SessionRow.pinned。
+- ui/src/styles/index.css：搜索框、分组标题（nowrap）、置顶标记、置顶键与另外两个操作键同形（32×32、flex:none）。
+- 文案：info.sessionSearch / sessionSearchEmpty / pinSession / unpinSession / groupPinned / groupToday / groupYesterday / groupEarlier，中英各一份。
+
+如实记一条：红测试里我把未命名会话的名字写成了「Untitled」，实际现有文案是「New conversation」（en）。
+在测试第一次转绿之前按现有文案改正了期望；断言的行为没变。

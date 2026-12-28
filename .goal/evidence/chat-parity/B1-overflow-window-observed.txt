@@ -1,0 +1,48 @@
+# chat-parity — observed during the C1 browser run (2026-12-28): a turn in recovery looks idle
+# lab: scripted model on 18797, throwaway gateway 18796, dist bfefe077+C1 working tree, gateway-served built UI, 480 px zh-CN
+
+## What happened
+The 10th turn of the lab conversation: the lab model entry declares contextWindow 32000 and the run reserves 20000,
+so the estimated prompt (12106 tokens) tripped the gateway's context-overflow precheck. The gateway spent ~51 s in
+auto-compaction (3 attempts, each one scripted-model round trip) and then restarted the session with its
+'Context limit exceeded' notice. That is the lab's configuration, not a product defect.
+
+## What the page showed meanwhile (in-page MutationObserver; u=user bubbles r=replies k=regenerate keys s=streaming x=composer stop key)
+click on 重新生成 at t≈17.3 s after the send of the original question:
+  t=   276 ms  u9 r9 k1 s0 x0
+  t=   369 ms  u10 r9 k0 s0 x0
+  t=   670 ms  u10 r9 k0 s0 x1
+  t=   935 ms  u10 r9 k0 s1 x1
+  t= 17104 ms  u10 r10 k1 s0 x0
+  t= 17358 ms  u11 r10 k0 s0 x0
+  t= 68206 ms  u11 r11 k1 s0 x0
+
+For the whole recovery window (t=17.4 s → 68.2 s, 50.8 s) the page showed: no composer stop key, no streaming mark,
+no regenerate key — while the gateway was busy with the turn. The four healthy runs of the same session show the
+contrast: there the stop key stands 300 ms after the user bubble (x1) until the answer ends.
+
+## Gateway log of the window (gateway.out lines 113–130, trimmed)
+01:12:35+08:00 [agent] fragment diag: entering collectFragments block
+01:12:35+08:00 [agent] fragment diag: imports resolved
+01:12:36+08:00 [hooks] Session summary saved to ~/.kaijibot/workspace/memory/2026-12-28.md
+01:12:36+08:00 [agent] auto-compaction succeeded for lab/lab-model; retrying prompt
+01:12:36+08:00 [agent] [context-overflow-precheck] sessionKey=agent:main:main provider=lab/lab-model route=compact_only estimatedPromptTokens=12137 promptBudgetBeforeReserve=12000 overf
+01:12:36+08:00 [agent] [context-overflow-diag] sessionKey=agent:main:main provider=lab/lab-model source=promptError messages=21 sessionFile=/private/tmp/kb-lab/state/agents/main/session
+01:12:36+08:00 [agent] context overflow detected (attempt 2/3); attempting auto-compaction for lab/lab-model
+01:12:52+08:00 [agent] fragment diag: collectFragments returned
+01:12:53+08:00 [hooks] Session summary saved to ~/.kaijibot/workspace/memory/2026-12-28.md
+01:12:53+08:00 [agent] auto-compaction succeeded for lab/lab-model; retrying prompt
+01:12:53+08:00 [agent] [context-overflow-precheck] sessionKey=agent:main:main provider=lab/lab-model route=compact_only estimatedPromptTokens=12137 promptBudgetBeforeReserve=12000 overf
+01:12:53+08:00 [agent] [context-overflow-diag] sessionKey=agent:main:main provider=lab/lab-model source=promptError messages=21 sessionFile=/private/tmp/kb-lab/state/agents/main/session
+01:12:53+08:00 [agent] context overflow detected (attempt 3/3); attempting auto-compaction for lab/lab-model
+01:13:09+08:00 [hooks] Session summary saved to ~/.kaijibot/workspace/memory/2026-12-28.md
+01:13:09+08:00 [agent] auto-compaction succeeded for lab/lab-model; retrying prompt
+01:13:10+08:00 [agent] [context-overflow-precheck] sessionKey=agent:main:main provider=lab/lab-model route=compact_only estimatedPromptTokens=12137 promptBudgetBeforeReserve=12000 overf
+01:13:10+08:00 [agent] [context-overflow-diag] sessionKey=agent:main:main provider=lab/lab-model source=promptError messages=21 sessionFile=/private/tmp/kb-lab/state/agents/main/session
+01:13:10+08:00 Auto-compaction failed (Context overflow: prompt too large for the model (precheck).). Restarting session agent:main:main -> 1d709058-2aec-47e2-9441-73a71b0ba081 and retr
+
+## Why (read in code, not yet changed)
+handleAgentStart (src/agents/pi-embedded-subscribe.handlers.lifecycle.ts) emits the lifecycle start only when the
+loop fires agent_start — which is after the precheck passed (attempt.ts sets promptErrorSource="precheck" before
+session.prompt is ever called). So a turn that trips the precheck has no lifecycle start until the recovery ends;
+the UI derives the open conversation's state from lifecycle/session rows (deriveSessionStatus), so it stays idle.

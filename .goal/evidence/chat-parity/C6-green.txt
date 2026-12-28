@@ -1,0 +1,23 @@
+# C6 窄屏表格 — 绿（2026-12-28）
+
+红测试：pnpm test ui/src/components/markdown-table.test.ts（退出码 1，「列宽」那条红；「滚动盒」
+那条是现有样式，留作护栏）。
+
+中途一条：我先按 6em 实现并转绿，实验室一量「备注」列在 320 px 下每行只有 2–3 个字，太窄；
+把测试门槛提到 8em（改样式前先改测试，此时测试红：pnpm test … 退出码 1，
+AssertionError: expected '6em' to be '8em'），再把样式改到 8em。
+
+绿：pnpm test ui/src/components/markdown-table.test.ts（退出码 0）
+
+    ✓ is its own scroll box: sideways in the reply, never the page
+    ✓ keeps every column a reader's wide, and the headings on one line
+    Tests  2 passed (2)
+
+pnpm build 退出码 0；pnpm format:check 只剩 .zcode/plans/ 下一个不是本项的文件。
+
+改了什么：ui/src/styles/design.css——.bubble__markdown th / td 加 min-width: 8em（约六个汉字一行），
+.bubble__markdown th 加 white-space: nowrap。表格原本就是 display:block + overflow-x:auto +
+max-width:100% 的滚动盒，没动。没有新文案。
+
+实验室里试过的别的做法：单元格全部 nowrap（整张表 468 px 宽、每格一行；长句子的格子会把
+表格撑得很宽）；6em / 7em（「备注」列 2–3 个字一行）；9em / 10em（更宽，要滚得更远）。

@@ -1,0 +1,94 @@
+阶段三判据（2026-12-28）
+
+〔pnpm check〕
+exit=0
+Found 0 warnings and 0 errors.
+〔pnpm ui:i18n:check〕
+exit=0
+zh-CN: clean (fallbacks=0)
+〔pnpm build〕
+exit=0
+[build-control-ui] Control UI built successfully.
+〔pnpm test ui/〕
+exit=0
+189: Test Files  125 passed (125)
+190:      Tests  1095 passed (1095)
+〔pnpm test src/gateway/（定向）〕
+exit=0
+319: Test Files  238 passed (238)
+320:      Tests  2539 passed | 2 skipped (2541)
+〔pnpm test src/agents/pi-embedded-runner/（CI 未覆盖的目录，定向）〕
+exit=0
+108: Test Files  85 passed (85)
+109:      Tests  761 passed (761)
+
+〔全量 pnpm test〕退出码 1 ——阶段三唯一没过的一项，原因见下。
+12 个分片都跑了，只有 unit 分片里 src/agent-engine/engine-parity.test.ts 挂了 3 条（36 条里 33 条过）；其余全绿：
+672: Test Files  1 failed | 322 passed | 23 skipped (346)
+673:      Tests  3 failed | 3959 passed | 148 skipped (4110)
+689: Test Files  8 passed (8)
+690:      Tests  64 passed (64)
+700: Test Files  1 passed (1)
+701:      Tests  67 passed | 5 skipped (72)
+851: Test Files  127 passed (127)
+852:      Tests  955 passed | 12 skipped (967)
+909: Test Files  49 passed (49)
+910:      Tests  278 passed (278)
+1034: Test Files  112 passed (112)
+1035:      Tests  1010 passed | 5 skipped (1015)
+1083: Test Files  40 passed (40)
+1084:      Tests  364 passed (364)
+1689: Test Files  427 passed | 6 skipped (433)
+1690:      Tests  3983 passed | 19 skipped (4002)
+2018: Test Files  238 passed (238)
+2019:      Tests  2539 passed | 2 skipped (2541)
+2945: Test Files  213 passed (213)
+2946:      Tests  1412 passed (1412)
+3301: Test Files  317 passed (317)
+3302:      Tests  3612 passed | 7 skipped (3619)
+3333: Test Files  22 passed (22)
+3334:      Tests  251 passed (251)
+
+挂的三条与断言位置：
+25:     × S10c: preemptive compaction 474ms
+26:     × S10d: a reserve that leaves no room for the system prompt refuses every turn 229ms
+27:     × S10e: a refused turn on a fresh session leaves the session usable 186ms
+46:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+48: FAIL  |unit| src/agent-engine/engine-parity.test.ts > engine parity > S10c: preemptive compaction
+114: ❯ expectRefusedAfterThreeCompactionAttempts src/agent-engine/test-helpers/engine-differences.ts:187:38
+121: ❯ src/agent-engine/engine-parity.test.ts:731:5
+125: FAIL  |unit| src/agent-engine/engine-parity.test.ts > engine parity > S10d: a reserve that leaves no room for the system prompt refuses every turn
+163: ❯ expectTurnRefusedWithoutHistory src/agent-engine/test-helpers/engine-differences.ts:98:46
+170: ❯ src/agent-engine/engine-parity.test.ts:745:9
+174: FAIL  |unit| src/agent-engine/engine-parity.test.ts > engine parity > S10e: a refused turn on a fresh session leaves the session usable
+212: ❯ expectTurnRefusedWithoutHistory src/agent-engine/test-helpers/engine-differences.ts:98:46
+219: ❯ expectSessionRecoversAfterRefusal src/agent-engine/test-helpers/engine-differences.ts:258:3
+220: ❯ src/agent-engine/engine-parity.test.ts:761:7
+
+是什么：三条都是「这一轮在进循环之前就被上下文溢出拒掉」的场景（S10c 预先压缩、S10d 保留区不给系统提示留位置、S10e 新会话上被拒后还能用）。引擎对等基线按 pi 的循环冻结了产物：这样的一轮不留任何 agent 事件（engine-differences.ts:98 / :187 的 events toEqual([])）。而阶段三开头补 B1 漏洞时（未提交），我让运行器在这种情形下主动说话——预先检查溢出时发 lifecycle start（界面上这一轮才显示为「在干活」、才有停止键，实验室里三轮恢复曾花了 51 秒而界面一直显示空闲），每轮恢复发 compaction start/end，循环始终没跑起来时发 lifecycle error 并带 loopNeverRan: true（网关 server-chat.ts:1095–1100 据此不把这一轮标成「循环已收尾」——最后的 chat 帧留给 chat.send 处理器发，回复路径最后的话就是答案；同时这一轮有了结束事件，界面的停止键不会悬着）。收到的多出来的正是这些事件。
+
+归因：src/agent-engine/ 这次一个字没动（git status 为空）；多出来的事件全部来自 src/agents/pi-embedded-runner/run.ts 里未提交的那段（git diff 可见：endAnnouncedRun、recoveryAnnounced、sayRecovery）。阶段二的判据记录里全量是过的，那时还没有这段。
+
+为什么没有自己修好：这是运行器相对 pi 冻结行为的一处有意差异，仓库里登记这种差异的地方是 test-helpers/engine-differences.ts（AGENTS.md：23 个场景与 pi 一致，7 个带登记过的差异）。但本次目标的范围不含 src/agent-engine/，规则也不许我改基准 / 判据来凑达标——所以停下，由操作者定：
+  (A) 登记为有意差异（推荐）：在 engine-differences.ts 里让这三个场景断言「被拒的一轮会报出恢复与结束」，并在 docs/agent-engine/parity-baseline.md 记一行。界面上恢复期间有「在干活」和停止键、循环没跑起来时这一轮会收尾——这是用户看得到的好处。
+  (B) 撤回这段补丁：事件流回到 pi 的样子，代价是恢复期间界面显示空闲、没有停止键（最长约 51 秒），以及循环没跑起来时那一轮不收尾的老问题回来。
+
+〔oxfmt --check 改动的 53 个源文件/文档〕All matched files use the correct format。pnpm format:check 整库仍只会挂在未跟踪的 .zcode/plans/*.md 上（ZCode 的产物，不是本次改动，不会提交）。
+
+〔收尾复跑（2026-12-28 11:0x–11:2x，对等基线登记与最终构建之后）〕
+pnpm check                      exit=0  Found 0 warnings and 0 errors.
+pnpm ui:i18n:check              exit=0  zh-CN: clean (fallbacks=0)
+pnpm build                      exit=0  [build-control-ui] Control UI built successfully.
+oxfmt --check（改动的 3 个文件） All matched files use the correct format.
+pnpm test src/agent-engine/engine-parity.test.ts   exit=0  Test Files 1 passed (1) / Tests 36 passed (36)
+  （登记为有意差异：engine-differences.ts 新增 refusedTurnEvents，S10c 三轮回合 [start, (compaction start, compaction end willRetry=completed=true)×3, lifecycle error loopNeverRan]、S10d/S10e 一轮 [start, compaction start, compaction end willRetry=completed=false, lifecycle error loopNeverRan]；parity-baseline.md 与 README 的差异清单各记一条）
+pnpm test ui/                   exit=0  125 passed (125) / 1095 passed (1095)
+pnpm test（全量，12 分片）        exit=0
+  unit      323 passed | 23 skipped (346)   3962 passed | 148 skipped (4110)
+  8 文件 64 条；1 文件 67 passed | 5 skipped (72)；127 文件 955 passed | 12 skipped (967)；49 文件 278 passed；112 文件 1010 passed | 5 skipped (1015)；40 文件 364 passed；
+  427 passed | 6 skipped (433)  3983 passed | 19 skipped (4002)
+  gateway   238 passed (238)   2539 passed | 2 skipped (2541)
+  213 passed (213)  1412 passed (1412)；317 passed (317)  3612 passed | 7 skipped (3619)；22 passed (22)  251 passed (251)
+定向目录：src/gateway/ 的 238 文件 2539 条在上面全量 gateway 分片里；src/agents/pi-embedded-runner/ 85 文件 761 条退出码 0（阶段三中途那次定向运行；之后该目录未改动）。
+B2 载荷（含 withheld，最终构建上复测）：见 B2-wire-stage3.txt——网关侧 chat-deltas 客户端 12.96 KB、页面实收 12.65 KB，≤ 20 KB。
+实验室进程已停，/tmp/kb-lab 已删；dist/ 为最终源码构建。

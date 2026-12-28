@@ -1,0 +1,47 @@
+C7 附件 — 绿（2026-12-28）
+
+改了什么（界面 ui/**，网关未动；上限数字来自网关，不在界面另抄一份）：
+- ui/src/features/bot/composer/attachments.ts：MAX_IMAGE_BYTES = 5_000_000（= chat.send 的 parseMessageWithAttachments maxBytes，src/gateway/server-methods/chat.ts）；attachmentProblem(file) 在读文件之前判「不是图片 / 超过 5,000,000 字节」；megabytes(bytes, "up"|"down")；frameBytesOf(attachments, message) = 一帧 chat.send 的字节上界（每张图的 base64 + 文字按 JSON 转义每字符至多 6 字节 + 1024 信封）。
+- ui/src/features/bot/composer/Composer.tsx：选文件时坏文件按名字说出原因、好文件照收（一次最多 4 张）；发送前把整帧和握手上限比一遍，超了不发、一行说明总量和上限，文字和图片都留在框里。
+- ui/src/gateway/gateway.ts + ui/src/state/connectionStore.ts：读 hello-ok 的 policy.maxPayload（网关在 src/gateway/server/ws-connection/message-handler.ts 的握手里一直带着，界面以前没读），存为 maxPayloadBytes（没公布 = null，此时不做整帧校验）。
+- i18n：composer.attachmentTooLarge / attachmentNotImage / attachmentsTogetherTooLarge（en、zh-CN 各一条）。
+
+为什么有整帧这一步（补做，红在前）：单张都在 5 MB 内，四张一起的 chat.send 帧是 26,666,708 字节，超过网关 socket 的 maxPayload（25 MiB = 26,214,400），网关断开连接（1009），界面只有一行「失败：Error: gateway closed (1009): 」（实验室实录见 C7-browser.txt「整帧·改前」）。
+
+〔红〕整帧两条（代码未改时）
+     × images that are each fine but too much together are kept back at send, with the limit 1070ms
+     × together within the announced limit, the images go out; with no limit announced, nothing is held back 1085ms
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > images that are each fine but too much together are kept back at send, with the limit
+TestingLibraryElementError: Unable to find an element by: [data-testid="composer-error"]
+ FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > together within the announced limit, the images go out; with no limit announced, nothing is held back
+AssertionError: expected 2 to be 1 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  2 failed | 30 passed (32)
+（第二条的后半段当次红在测试自己的安排上：两段之间没停掉应用级的连接，第二次 boot 沿用了第一次的握手；补 getGatewayConnection().stop() 后才轮到代码。）
+
+〔绿〕pnpm test ui/src/features/bot/composer/Composer.test.tsx
+> kaijibot@2026.12.27 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/composer/Composer.test.tsx
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (32 tests) 2119ms
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  09:37:19
+   Duration  2.84s (transform 121ms, setup 7ms, import 273ms, tests 2.12s, environment 393ms)
+
+〔绿〕pnpm test ui/src/features/bot/composer/（7 个文件）
+ Test Files  7 passed (7)
+      Tests  74 passed (74)
+
+〔绿〕pnpm check — 退出码 0
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+〔绿〕pnpm ui:i18n:check — 退出码 0
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=249ms
+zh-CN: clean (fallbacks=0)
+
+〔绿〕pnpm build — 退出码 0
+✓ built in 435ms
+[build-control-ui] Control UI built successfully.

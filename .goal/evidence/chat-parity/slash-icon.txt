@@ -1,0 +1,32 @@
+# The composer's slash key — its picture (operator request 2026-12-28: an icon that says "slash command", and looks right)
+# Before: the icon set's bare `Slash` — a lone stroke at the toolbar's end, 24 px against the paperclip's and the mic's
+# 18 px (slash-icon-before-390-zh-CN.png). After: the "/" on a key cap, drawn in ui/src/features/bot/composer/
+# SlashCommandIcon.tsx with the set's own stroke, sized like the tools. No word changes, no i18n key.
+#==============================================================================
+
+$ pnpm test ui/src/features/bot/composer/Composer.test.tsx ui/src/app/topbar-layout.test.ts        # exit=1 (red)
+     × the chip never shrinks and wraps nothing, and its picture is the tools' size 3ms
+     × the slash key shows the slash on a key cap, not a bare stroke 61ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be 'none' // Object.is equality
+AssertionError: expected null not to be null
+ Test Files  2 failed (2)
+      Tests  2 failed | 35 passed (37)
+
+$ pnpm test ui/src/features/bot/composer/Composer.test.tsx ui/src/app/topbar-layout.test.ts        # exit=0 (green)
+ Test Files  2 passed (2)
+      Tests  37 passed (37)
+
+$ pnpm check                                        # exit=0
+$ pnpm exec oxfmt --check <the four touched files>        # exit=0
+$ pnpm build                                        # exit=0
+
+## Browser (lab, headless Chrome for Testing; the gateway-served built UI)
+               icon      chip        overflowX
+  320 zh-CN     18×18     34×36       0          slash-icon-320-zh-CN.png
+  390 zh-CN     18×18     34×36       0          slash-icon-390-zh-CN.png
+  480 zh-CN     18×18     34×36       0          slash-icon-480-zh-CN.png
+  320 en        18×18     34×36       0          slash-icon-320-en.png     (「Thinkin…」「Model: l…」 ellipsize as before)
+  390 en        18×18     34×36       0          slash-icon-390-en.png
+  480 en        18×18     34×36       0          slash-icon-480-en.png
+  The paperclip and the mic measure 18 px beside it in every combination.

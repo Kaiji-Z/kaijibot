@@ -1,0 +1,22 @@
+# C5 草稿刷新不丢 — 红（改代码前，2026-12-28）
+
+命令：pnpm test ui/src/state/draftStore.test.ts ui/src/features/bot/BotPage.test.tsx（退出码 1）
+
+     × what was typed is back when the store is made again, each conversation its own 3ms
+     × no more conversations are kept than before 1ms
+     × a stored record that is not a draft record is ignored, entry by entry 0ms
+     × words not yet sent are back in the box when the page is opened again 1081ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  4 failed | 23 passed (27)
+
+ FAIL  |ui| ui/src/state/draftStore.test.ts > the draft outlives the page > what was typed is back when the store is made again, each conversation its own
+AssertionError: expected { text: '', mode: 'steer' } to deeply equal { text: '周末去哪儿', mode: 'queue' }
+ FAIL  |ui| ui/src/state/draftStore.test.ts > the draft outlives the page > no more conversations are kept than before
+AssertionError: expected [] to have a length of 40 but got +0
+ FAIL  |ui| ui/src/state/draftStore.test.ts > the draft outlives the page > a stored record that is not a draft record is ignored, entry by entry
+AssertionError: expected {} to deeply equal { …(2) }
+ FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage 草稿 > words not yet sent are back in the box when the page is opened again
+AssertionError: expected '' to be '周末想去看展，' // Object.is equality
+
+说明：同批里「清空的输入框回来还是空的」「存储不可用时本页照常」两条在实现前就成立，留作护栏；实现后它们仍然必须成立。

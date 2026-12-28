@@ -1,0 +1,178 @@
+# chat-parity B1 — a turn in context recovery looks idle (found in the lab 2026-12-28) — RED
+# HEAD bfefe077 + C1 working tree + the two tests below; node v26.15.1
+
+## pnpm test src/agents/pi-embedded-runner/run.overflow-compaction.test.ts   → exit code 1
+     ✓ passes precomputed legacy before_agent_start result into the attempt 5ms
+     ✓ passes resolved auth profile into run attempts for context-engine afterTurn propagation 0ms
+     ✓ blocks undersized models before dispatching a provider attempt 1ms
+     ✓ passes trigger=overflow when retrying compaction after context overflow 2ms
+     ✓ threads prompt-cache runtime context into overflow compaction 1ms
+     ✓ passes observed overflow token counts into compaction when providers report them 0ms
+     ✓ does not reset compaction attempt budget after successful tool-result truncation 1ms
+     ✓ fires compaction hooks during overflow recovery for ownsCompaction engines 1ms
+     ✓ runs maintenance after successful overflow-recovery compaction 0ms
+     ✓ guards thrown engine-owned overflow compaction attempts 0ms
+     ✓ returns retry_limit when repeated retries never converge 3ms
+     ✓ normalizes abort-wrapped prompt errors before handing off to model fallback 1ms
+     × an attempt that tripped the precheck: a lifecycle start first, then what the recovery does 3ms
+     × an overflow the model reported: the loop already started, so the start is not sent again 1ms
+     × a recovery that compacts nothing still says the compaction ended 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > an attempt that tripped the precheck: a lifecycle start first, then what the recovery does
+AssertionError: expected [] to deeply equal [ { stream: 'lifecycle', …(1) }, …(2) ]
+- Expected
++ Received
+- [
+-   {
+-     "phase": "start",
+-     "stream": "lifecycle",
+-   },
+-   {
+-     "phase": "start",
+-     "stream": "compaction",
+-   },
+-   {
+-     "phase": "end",
+-     "stream": "compaction",
+-   },
+- ]
++ []
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > an overflow the model reported: the loop already started, so the start is not sent again
+AssertionError: expected [] to deeply equal [ Array(2) ]
+- Expected
++ Received
+- [
+-   {
+-     "phase": "start",
+-     "stream": "compaction",
+-   },
+-   {
+-     "phase": "end",
+-     "stream": "compaction",
+-   },
+- ]
++ []
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > a recovery that compacts nothing still says the compaction ended
+AssertionError: expected [] to deeply equal [ { stream: 'lifecycle', …(1) }, …(2) ]
+- Expected
++ Received
+- [
+-   {
+-     "phase": "start",
+-     "stream": "lifecycle",
+-   },
+-   {
+
+## pnpm test ui/src/domain/run-steps.test.ts   → exit code 1
+     ✓ the recorded exec run folds into one command (call ids dedupe the command mirror) 1ms
+     ✓ a single-category summary prints only that category; an empty one prints nothing 0ms
+     ✓ 300 deltas write the store only once, and the next stream closes the span 0ms
+     ✓ a run that ends mid-thinking closes its span at the lifecycle end 0ms
+     ✓ is in flight again after a failed attempt — counted, from where the turn began — and ends done when one gets through 0ms
+     ✓ ends failed where the last attempt ended 0ms
+     ✓ a run the user stopped stays stopped, and a run that ended well is not started again 0ms
+     × says the compaction while it runs, and nothing of it once it ended 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/domain/run-steps.test.ts > a run's context compaction > says the compaction while it runs, and nothing of it once it ended
+AssertionError: expected { runId: 'r-cx', …(7) } to match object { state: 'running', …(1) }
+- Expected
++ Received
+-   "currentStream": undefined,
++   "currentStream": "compaction",
+    200|       event("compaction", { phase: "end", willRetry: true, completed: …
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+
+
+#==============================================================================
+# Red 2 (2026-12-28, after the lab showed the turn never ends once the recovery is announced)
+# The recovery start is a promise that the run is told ended. Two red tests, each for its own reason.
+#==============================================================================
+
+$ pnpm test src/agents/pi-embedded-runner/run.overflow-compaction.test.ts   # exit=1
+     ✓ an attempt that tripped the precheck: a lifecycle start first, then what the recovery does 1ms
+     ✓ an overflow the model reported: the loop already started, so the start is not sent again 0ms
+     ✓ a recovery that compacts nothing still says the compaction ended 0ms
+     × a recovery that gives up ends the run it announced 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > a recovery that gives up ends the run it announced
+AssertionError: expected { stream: 'compaction', …(5) } to match object { stream: 'lifecycle', …(2) }
+- Expected
++ Received
+-   "loopNeverRan": true,
+-   "phase": "error",
+-   "stream": "lifecycle",
++   "loopNeverRan": undefined,
++   "phase": "end",
++   "stream": "compaction",
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+
+$ pnpm test src/gateway/server.chat.gateway-server-chat.test.ts   # exit=1
+      Tests  1 failed | 20 passed (21)
+     × chat.send delivers the reply path's final when the run ended before the loop ran 8027ms (retry x1)
+ FAIL  |gateway| src/gateway/server.chat.gateway-server-chat.test.ts > gateway server chat > chat.send delivers the reply path's final when the run ended before the loop ran
+ Test Files  1 failed (1)
+AssertionError: expected 0 to be greater than 0
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+# runner: the give-up return ends the run with no terminal lifecycle event (last event = compaction end).
+# gateway: the handler skips its own final once any agent event came, and the lifecycle path sends
+#          none for a chat.send run that never reached the loop: 0 chat frames, where 1 is owed.
+# the guard "chat.send leaves the final to the loop when the loop ended the run" passes before and after.
+
+#==============================================================================
+# Red 3 (2026-12-28): the run the recovery announced is also ended when the recovery throws.
+# Recorded by taking the catch-path emission out of src/agents/pi-embedded-runner/run.ts for one run
+# (the give-up return already sent its terminal at that point).
+#==============================================================================
+
+$ pnpm test src/agents/pi-embedded-runner/run.overflow-compaction.test.ts   # exit=1
+     × a recovery that compacts nothing still says the compaction ended 3ms
+     × a recovery that throws ends the run it announced too 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > a recovery that compacts nothing still says the compaction ended
+AssertionError: expected [ { stream: 'lifecycle', …(1) }, …(3) ] to deeply equal [ { stream: 'lifecycle', …(1) }, …(2) ]
+- Expected
++ Received
++   {
++     "phase": "error",
++     "stream": "lifecycle",
++   },
+ FAIL  |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts > runEmbeddedPiAgent tells clients a turn in context recovery is on > a recovery that throws ends the run it announced too
+AssertionError: expected { stream: 'compaction', …(5) } to match object { stream: 'lifecycle', …(3) }
+- Expected
++ Received
+-   "error": "truncate exploded",
+-   "loopNeverRan": true,
+-   "phase": "error",
+-   "stream": "lifecycle",
++   "error": undefined,
++   "loopNeverRan": undefined,
++   "phase": "end",
++   "stream": "compaction",
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+
+# The other failure in that run is the older "a recovery that compacts nothing still says the compaction
+# ended": its exact sequence now meets the terminal event the give-up sends, so the expected sequence
+# ends with { lifecycle, error } (the requirement grew; nothing was relaxed).
+
+#==============================================================================
+# Red 4 (2026-12-28, lab after the two fixes above): the first turn of a new session, when the
+# recovery is announced before the engine has written the user's message to the session — no
+# `session.message` echo of the words arrives, and the run coming on the list took the optimistic
+# bubble with it: the block stood alone for the length of the recovery.
+#==============================================================================
+
+$ pnpm test ui/src/domain/work-block.test.ts   # exit=1
+     × a run on the list before the gateway's row of the words landed: the words stay in front of its block 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/domain/work-block.test.ts > buildWorkTimeline > a run on the list before the gateway's row of the words landed: the words stay in front of its block
+AssertionError: expected [ 'activity' ] to deeply equal [ 'message', 'activity' ]
+- Expected
+-   "message",
+ Test Files  1 failed (1)
+      Tests  1 failed | 62 passed (63)
+
+# the guard "…and never twice" passes before and after.

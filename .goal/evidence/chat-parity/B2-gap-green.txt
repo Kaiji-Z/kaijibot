@@ -1,0 +1,42 @@
+B2 补漏：被按能力扣下的事件不该读成 seq 丢包 — 绿（2026-12-28）
+
+改了什么（协议只增不改；范围：src/gateway/**、ui/**、文档）：
+- src/gateway/server-broadcast.ts：按连接记「被它声明的能力扣下的带号事件」数（WeakMap），下一个带号帧在体前带上 withheld: n（一次性）；丢给慢连接的帧把备注一起带走，留下的是真缺口。只告诉声明了该能力的连接——别的客户端会按 schema 严格校验事件帧、丢掉不认识的字段；范围（scopes）外的事件保持原样，没有纳入。
+- src/gateway/protocol/schema/frames.ts：EventFrameSchema 增量加可选字段 withheld（整数，≥0）。
+- ui/src/gateway/gateway.ts：事件帧类型加 withheld；判缺口时先扣掉它，报的 expected 是真正缺的第一个号。
+- docs/gateway/protocol.md：Framing 的事件帧一行与 chat-deltas 能力一段写明 withheld。
+
+为什么不是「每个连接自己编号的 seq」：那会改掉已钉住的「同一事件一个 seq」（server-broadcast.test.ts 第一条），也属于非增量的协议语义改动；带计数的可选字段是纯增量，老客户端不受影响（行为同以前）。
+为什么没把 scopes 外的事件算进来：核心客户端（src/gateway/client.ts）对收到的事件帧做 schema 校验，不认识就整帧丢弃；老版本的节点（比如手机上的 node）可能范围有限。范围外的假缺口是 2026-12-27 之前就有的旧行为，这次不碰。
+没动的：src/gateway/client.ts 与 src/tui/gateway-chat.ts 的判缺口逻辑——它们不声明 chat-deltas，不会遇到这种扣留；将来谁给它们加上这个能力，必须同时读 withheld（已写进协议文档）。
+
+〔绿〕pnpm test src/gateway/server-broadcast.test.ts
+10: Test Files  1 passed (1)
+11:      Tests  8 passed (8)
+exit=0
+
+〔绿〕pnpm test ui/src/gateway/gateway.test.ts
+10: Test Files  1 passed (1)
+11:      Tests  9 passed (9)
+exit=0
+
+〔绿〕pnpm test src/gateway/server-chat.agent-events.test.ts（走 forCap 的那条路）
+10: Test Files  1 passed (1)
+11:      Tests  50 passed (50)
+exit=0
+
+〔绿〕pnpm test src/gateway/client.test.ts（事件帧的校验器）
+10: Test Files  1 passed (1)
+11:      Tests  24 passed (24)
+exit=0
+
+〔绿〕pnpm check — 退出码 0
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+〔绿〕pnpm build — 退出码 0
+[build-control-ui] Control UI built successfully.
+
+实验室复核（一次性网关重建后；同一篇 5 段长文，抓全部帧）：
+- 改前（10:0x，c8q-q2）：agents.list / sessions.list / sessions.subscribe / attention.list / coordination.get 各发 34 次；每个 chat 增量帧的 seq 比上一帧大 2。
+- 改后（c8fix-1）：五个请求各 1 次（页面初始那一次）；chat 增量帧 48 个，每个带 withheld，seq 依次 5、15、24、34、44…（每个增量前有约 9 个被扣下的逐 token agent 事件）；流式正常显示（最长 816 字），final 一帧。
