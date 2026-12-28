@@ -621,6 +621,11 @@ function extractLatestUsageFromTranscriptChunk(
             ? parsed.model.trim()
             : undefined;
       const isDeliveryMirror = modelProvider === "kaijibot" && model === "delivery-mirror";
+      // A notice the gateway writes into the transcript (a stop, a failure) is stored as an
+      // assistant row with model gateway-injected. It is not model output: the session row
+      // showed `kaijibot/gateway-injected` until the next real turn (2026-12-28).
+      const isGatewayInjected = modelProvider === "kaijibot" && model === "gateway-injected";
+      const isSynthetic = isDeliveryMirror || isGatewayInjected;
       const hasMeaningfulUsage =
         hasNonzeroUsage(usage) ||
         typeof totalTokens === "number" ||
@@ -629,12 +634,12 @@ function extractLatestUsageFromTranscriptChunk(
       if (!hasMeaningfulUsage && !hasModelIdentity) {
         continue;
       }
-      if (isDeliveryMirror && !hasMeaningfulUsage) {
+      if (isSynthetic && !hasMeaningfulUsage) {
         continue;
       }
 
       sawSnapshot = true;
-      if (!isDeliveryMirror) {
+      if (!isSynthetic) {
         if (modelProvider) {
           snapshot.modelProvider = modelProvider;
         }

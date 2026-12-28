@@ -127,6 +127,9 @@ describe("GatewayBrowserClient (copied from the old UI)", () => {
     // Declared since 2026-12-27: `chat` deltas come as the new words and their offset, and the
     // per-token `agent` assistant event is not sent.
     expect(params.caps).toContain("chat-deltas");
+    // Declared since 2026-12-28: the client reads the `withheld` count on a numbered frame and
+    // passes over the events it names before it reads a gap — so the gateway tells it.
+    expect(params.caps).toContain("withheld");
     expect(params.auth?.token).toBe("shared-token");
     expect(params.device?.nonce).toBe("nonce-1");
 

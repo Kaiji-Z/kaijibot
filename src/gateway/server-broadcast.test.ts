@@ -127,7 +127,10 @@ describe("gateway broadcaster: one event, an encoding per audience", () => {
 // `chat-deltas` on 2026-12-27; from then on every per-token `agent` event it did not get still
 // took a `seq`, so the next frame it did get was a number ahead, its gap check fired on every
 // delta, and it re-pulled five lists per tick (lab 2026-12-28: 34 pulls in a 6 s reply). The
-// next frame tells it how many came before, under the event's one `seq`.
+// next frame tells it how many came before, under the event's one `seq`. Being left out by its
+// scopes counts for a connection only when it said it reads the note (`withheld`, or a
+// capability whose own left-out events ride on it): any other client keeps the gap it always
+// had, for it validates a frame against its schema and would drop one it does not know.
 describe("gateway broadcaster: an event withheld from a connection is not a gap on its stream", () => {
   it("the next frame a connection withheld from receives says how many came before it", () => {
     const legacy = makeClient("legacy");
@@ -165,10 +168,14 @@ describe("gateway broadcaster: an event withheld from a connection is not a gap 
     expect(sent(ui.socket).at(-1)?.seq).toBe(4);
   });
 
-  it("only a connection that declared the capability is told; one outside an event's scopes is left as it was", () => {
+  it("one outside an event's scopes is told when it said it reads the note: the event took a seq it never received", () => {
     const admin = makeClient("admin");
-    const reader = makeClient("reader");
-    reader.client.connect = { role: "operator", scopes: [READ_SCOPE], caps: [] } as never;
+    const reader = makeClient("reader", [GATEWAY_CLIENT_CAPS.WITHHELD]);
+    reader.client.connect = {
+      role: "operator",
+      scopes: [READ_SCOPE],
+      caps: [GATEWAY_CLIENT_CAPS.WITHHELD],
+    } as never;
     const { broadcast } = createGatewayBroadcaster({
       clients: new Set([admin.client, reader.client]),
     });
@@ -176,11 +183,58 @@ describe("gateway broadcaster: an event withheld from a connection is not a gap 
     broadcast("device.pair.requested", { id: "pair-1" });
     broadcast("health", { ok: true });
 
-    // The clients that validate a frame against the schema drop what they do not know, and a
-    // scoped-out connection declared no capability: it keeps the gap it always had.
+    // The admin sees both. The read-scoped connection never got the pairing event, but its
+    // `seq` was spent: the next frame it reads says so, so its gap check passes over it.
     expect(sent(admin.socket).at(-1)).not.toHaveProperty("withheld");
     expect(sent(reader.socket)).toEqual([
+      {
+        type: "event",
+        event: "health",
+        payload: { ok: true },
+        seq: 2,
+        stateVersion: undefined,
+        withheld: 1,
+      },
+    ]);
+  });
+
+  it("one that declared nothing is left as it always was: an older client would drop the frame", () => {
+    const reader = makeClient("reader");
+    reader.client.connect = { role: "operator", scopes: [READ_SCOPE], caps: [] } as never;
+    const { broadcast } = createGatewayBroadcaster({ clients: new Set([reader.client]) });
+
+    broadcast("device.pair.requested", { id: "pair-1" });
+    broadcast("health", { ok: true });
+
+    // No note: told, a client built before the field existed would fail the frame against its
+    // schema and lose it — worse than the gap it has always read.
+    expect(sent(reader.socket)).toEqual([
       { type: "event", event: "health", payload: { ok: true }, seq: 2, stateVersion: undefined },
+    ]);
+  });
+
+  it("both ways a connection is left out — capability and scope — add up on its next frame", () => {
+    const readerUi = makeClient("reader-ui", [GATEWAY_CLIENT_CAPS.CHAT_DELTAS]);
+    readerUi.client.connect = {
+      role: "operator",
+      scopes: [READ_SCOPE],
+      caps: [GATEWAY_CLIENT_CAPS.CHAT_DELTAS],
+    } as never;
+    const { broadcast } = createGatewayBroadcaster({ clients: new Set([readerUi.client]) });
+
+    broadcast("agent", { stream: "assistant" }, forChatDeltas(null));
+    broadcast("device.pair.requested", { id: "pair-1" });
+    broadcast("chat", CHAT_DELTA, forChatDeltas(CHAT_DELTA_VARIANT));
+
+    expect(sent(readerUi.socket)).toEqual([
+      {
+        type: "event",
+        event: "chat",
+        payload: CHAT_DELTA_VARIANT,
+        seq: 3,
+        stateVersion: undefined,
+        withheld: 2,
+      },
     ]);
   });
 

@@ -404,8 +404,10 @@ export class GatewayBrowserClient {
       device: plan.device,
       // `chat-deltas` (2026-12-27): `chat` deltas carry the new words and their offset (the
       // timeline joins them, and asks `chat.snapshot` when a frame was dropped), and the
-      // per-token `agent` assistant event is not sent.
-      caps: ["tool-events", "chat-deltas"],
+      // per-token `agent` assistant event is not sent. `withheld` (2026-12-28): this client
+      // reads the count on a numbered frame and passes over the events it names before it
+      // reads a gap.
+      caps: ["tool-events", "chat-deltas", "withheld"],
       auth: plan.auth,
       userAgent: navigator.userAgent,
       locale: navigator.language,

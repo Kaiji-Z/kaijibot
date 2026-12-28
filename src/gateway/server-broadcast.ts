@@ -5,7 +5,11 @@ import {
   READ_SCOPE,
   WRITE_SCOPE,
 } from "./method-scopes.js";
-import { hasGatewayClientCap, type GatewayClientCap } from "./protocol/client-info.js";
+import {
+  GATEWAY_CLIENT_CAPS,
+  hasGatewayClientCap,
+  type GatewayClientCap,
+} from "./protocol/client-info.js";
 import { MAX_BUFFERED_BYTES } from "./server-constants.js";
 import type { GatewayWsClient } from "./server/ws-types.js";
 import { logWs, shouldLogWs, summarizeAgentEventForWsLog } from "./ws-log.js";
@@ -85,18 +89,27 @@ function hasEventScope(client: GatewayWsClient, event: string): boolean {
 export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient> }) {
   let seq = 0;
   /**
-   * Per connection, the numbered events since its last frame that a capability it declared left
-   * it out of. They are not a miss on the stream it reads, so the next numbered frame carries
-   * the count as `withheld` and the client's gap check passes over them. Without it the Control
-   * UI — a `chat-deltas` connection since 2026-12-27 — saw every streamed delta as a gap (the
-   * per-token `agent` event took a `seq` it never received) and re-pulled five lists per tick
-   * (lab 2026-12-28: 34 pulls in a 6 s reply). Only a capability's own connections are told:
-   * they are the ones that asked for the event to be left out, and the other clients validate
-   * a frame against the schema and drop what they do not know. An event outside a connection's
-   * scopes is left as it always was.
+   * Per connection, the numbered events since its last frame that it was left out of — by a
+   * capability it declared (the `chat-deltas` variant encodes the reply as deltas, so the
+   * per-token `agent` event is withheld) or by its scopes (the event is not on its stream at
+   * all, but it still took a `seq`). They are not a miss on the stream it reads, so the next
+   * numbered frame carries the count as `withheld` and the client's gap check passes over them.
+   * Without it the Control UI — a `chat-deltas` connection since 2026-12-27 — saw every streamed
+   * delta as a gap and re-pulled five lists per tick (lab 2026-12-28: 34 pulls in a 6 s reply).
+   * `withheld` is an additive optional field on the event frame, and only a connection that
+   * said it reads it is told: one that declared a capability whose own left-out events already
+   * ride on it, or the `withheld` capability (every `GatewayClient` declares it since
+   * 2026-12-28, and its gap check reads the field like the Control UI does). Being outside an
+   * event's scopes counts for those connections only; any other client keeps the gap it always
+   * had, for it validates a frame against its schema and would drop one carrying a field it
+   * does not know.
    */
   const withheldFrom = new WeakMap<GatewayWsClient, number>();
   const WITHHELD_HEAD = '{"type":"event"';
+  /** Whether the connection reads the `withheld` note (see `withheldFrom`). */
+  const readsWithheld = (c: GatewayWsClient): boolean =>
+    hasGatewayClientCap(c.connect.caps, GATEWAY_CLIENT_CAPS.WITHHELD) ||
+    hasGatewayClientCap(c.connect.caps, GATEWAY_CLIENT_CAPS.CHAT_DELTAS);
 
   const broadcastInternal = (
     event: string,
@@ -146,6 +159,12 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
         continue;
       }
       if (!hasEventScope(c, event)) {
+        // Outside this connection's scopes: the event took a `seq` it will never receive. A
+        // connection that said it reads `withheld` is told, so the number is no hole to it; any
+        // other keeps the gap it always had — told, it would drop a frame it does not know.
+        if (eventSeq !== undefined && readsWithheld(c)) {
+          withheldFrom.set(c, (withheldFrom.get(c) ?? 0) + 1);
+        }
         continue;
       }
       let out: string;

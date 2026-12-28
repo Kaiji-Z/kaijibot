@@ -1,29 +1,28 @@
-import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useMemo } from "react";
+import { ArrowUp, Mic, Paperclip, Square } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
-import {
-  searchChatCommands,
-  THINK_LEVELS,
-  type ChatCommand,
-} from "../../../domain/chat-commands.ts";
+import { searchChatCommands, type ChatCommand } from "../../../domain/chat-commands.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
 import { draftOf, focusAskOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
+import { buildApiAttachments, frameBytesOf, megabytes } from "./attachments.ts";
 import {
-  attachmentProblem,
-  buildApiAttachments,
-  blobToBase64Content,
-  frameBytesOf,
-  megabytes,
-  readAttachmentFile,
-  type Attachment,
-} from "./attachments.ts";
+  AttachmentStrip,
+  ModeChips,
+  ResetConfirm,
+  SlashPanel,
+  ThinkPanel,
+} from "./ComposerPanels.tsx";
+import { runLocalCommand } from "./local-commands.ts";
 import { ModelPicker, useModelCatalog } from "./ModelPicker.tsx";
-import { VoiceRecorder } from "./recorder.ts";
 import { SlashCommandIcon } from "./SlashCommandIcon.tsx";
+import type { ComposerMode, SendOutcome, SubmitInfo, SubmitPhase } from "./types.ts";
+import { useAttachmentPicker } from "./useAttachmentPicker.ts";
+import { useVoiceInput } from "./useVoiceInput.ts";
+
+export type { ComposerMode, SendOutcome, SubmitInfo, SubmitPhase } from "./types.ts";
 
 // The composer (spec 5.6): one text box, three send modes (idle → chat.send, running → 补一句
 // by default with 排队 one chip away), the `/` command panel (local commands handled here,
@@ -34,33 +33,13 @@ import { SlashCommandIcon } from "./SlashCommandIcon.tsx";
 // Shape: a card that holds the text and the send button, with a small toolbar on its bottom
 // edge. The slash commands and the model picker open as a popover above the card. Bots work
 // together through rooms only (operator decision 2026-12-22): there is no @ handoff here.
-
-export type ComposerMode = "send" | "steer" | "queue";
-
-export type SendOutcome =
-  | { kind: "sent" }
-  | { kind: "new-topic" }
-  | { kind: "reset" }
-  /** Nothing went out: the box keeps its text (a confirm is waiting for the second tap). */
-  | { kind: "held" }
-  | { kind: "failed"; error: string };
+// The presentational parts, the attachment picker, the mic input and the local `/` commands
+// live in the sibling modules (ComposerPanels.tsx, useAttachmentPicker.ts, useVoiceInput.ts,
+// local-commands.ts), keeping this file to the state the whole composer shares.
 
 function isComposerMode(value: string | undefined): value is ComposerMode {
   return value === "send" || value === "steer" || value === "queue";
 }
-
-/** What becomes of a message that starts a turn (spec §14.5 发出即显示). */
-export type SubmitPhase = "sending" | "sent" | "failed";
-
-export type SubmitInfo = {
-  text: string;
-  /** This send's own id — the same string is its `chat.send` idempotency key. */
-  sendId: string;
-  /** The run the gateway started for it; null when the request does not say. */
-  runId: string | null;
-  /** A steer: it joins the turn in progress instead of starting one. */
-  steer: boolean;
-};
 
 /** Enter sends on a keyboard; a phone keyboard keeps Enter as a line break (the button sends). */
 function enterSends(): boolean {
@@ -133,10 +112,8 @@ export function Composer({
   const [modelOpen, setModelOpen] = useState(false);
   /** `/reset` was sent once: the inline confirm is showing until 清空 or 取消. */
   const [resetArmed, setResetArmed] = useState(false);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
   /** A file the gateway would not take, said in words (chat-parity C7); not a send's failure. */
   const [notice, setNotice] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
   // A run that ended while its stop was still out takes the key's wait with it: the next run
   // starts with the key ready.
   useEffect(() => {
@@ -152,9 +129,14 @@ export function Composer({
     setDraft(sessionKey, { text: typeof value === "function" ? value(current) : value });
   };
   const setMode = (value: ComposerMode) => setDraft(sessionKey, { mode: value });
-  const recorderRef = useRef<VoiceRecorder | null>(null);
-  /** The conversation a recording in progress belongs to; its words go back to that one's box. */
-  const recorderKeyRef = useRef<string | null>(null);
+  const { attachments, setAttachments, pickFiles } = useAttachmentPicker({ setNotice, setError });
+  const { recording, toggleMic } = useVoiceInput({
+    request: connection.request,
+    sessionKey,
+    getText: (key) => draftOf(drafts.getState(), key).text,
+    setDraft,
+    onError: (message) => setError(message),
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // 编辑 (chat-parity C2) filled the box with a message's words: the page asks this composer
@@ -207,101 +189,6 @@ export function Composer({
     input.style.height = `${input.scrollHeight}px`;
   }, [text]);
 
-  const pickFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) {
-      return;
-    }
-    // What the gateway will not take is said here, with the file's name, before the file is
-    // read (chat-parity C7): an image over 5 MB, or anything that is not an image — the
-    // gateway drops that without a word. The good ones of the pick still go in. One line says
-    // it: a send's failure makes way for it.
-    setNotice(null);
-    setError(null);
-    const taken: File[] = [];
-    for (const file of files) {
-      if (taken.length >= 4) {
-        break;
-      }
-      const problem = attachmentProblem(file);
-      if (problem === null) {
-        taken.push(file);
-        continue;
-      }
-      setNotice(
-        problem === "too-large"
-          ? t("composer.attachmentTooLarge", {
-              name: file.name,
-              size: megabytes(file.size),
-            })
-          : t("composer.attachmentNotImage", { name: file.name }),
-      );
-    }
-    if (taken.length === 0) {
-      return;
-    }
-    try {
-      const next = await Promise.all(taken.map(readAttachmentFile));
-      setAttachments((current) => [...current, ...next].slice(0, 4));
-    } catch (cause) {
-      setError(String(cause).slice(0, 200));
-    }
-  };
-
-  const transcribe = async (blob: Blob, key: string) => {
-    try {
-      const { audioBase64, mimeType } = await blobToBase64Content(blob);
-      const response = await connection.request<{ text?: string }>("stt.transcribe", {
-        audioBase64,
-        ...(mimeType ? { mimeType } : {}),
-      });
-      const heard = (response.text ?? "").trim();
-      if (heard) {
-        const current = draftOf(drafts.getState(), key).text;
-        setDraft(key, { text: current ? `${current} ${heard}` : heard });
-      }
-    } catch (cause) {
-      setError(String(cause).slice(0, 200));
-    }
-  };
-
-  const toggleMic = () => {
-    if (recording) {
-      const recorder = recorderRef.current;
-      const recordedFor = recorderKeyRef.current ?? sessionKey;
-      recorderRef.current = null;
-      recorderKeyRef.current = null;
-      setRecording(false);
-      if (recorder) {
-        void recorder.stop().then((blob) => {
-          if (blob) {
-            void transcribe(blob, recordedFor);
-          }
-        });
-      }
-      return;
-    }
-    const recorder = new VoiceRecorder({
-      onStart: () => setRecording(true),
-      onStop: () => setRecording(false),
-      onError: (message) => {
-        setRecording(false);
-        recorderRef.current = null;
-        recorderKeyRef.current = null;
-        setError(message);
-      },
-    });
-    recorderRef.current = recorder;
-    recorderKeyRef.current = sessionKey;
-    void recorder.start().then((started) => {
-      if (!started) {
-        recorderRef.current = null;
-        setRecording(false);
-      } else {
-        setRecording(true);
-      }
-    });
-  };
-
   // The slash panel (spec §5.6): the input shows the query when it starts with `/`; the toolbar
   // button opens the same panel over whatever is in the box (an empty box lists every command).
   const slashQuery = text.startsWith("/") ? text : "";
@@ -319,44 +206,15 @@ export function Composer({
 
   const effectiveMode: ComposerMode = running ? mode : "send";
 
-  const applyLocal = async (command: ChatCommand, rest: string): Promise<SendOutcome | null> => {
-    if (command.name === "new") {
-      await resetSession(connection.request, { key: sessionKey, reason: "new" });
-      return { kind: "new-topic" };
-    }
-    if (command.name === "reset") {
-      // Clearing the context cannot be taken back: the first send only arms the confirm.
-      setResetArmed(true);
-      return { kind: "held" };
-    }
-    if (command.name === "stop") {
-      // /stop is the step bar's stop twin (§5.11): no runId → the gateway aborts every run
-      // of the session (it used to fall through here and silently send nothing).
-      await abortChat(connection.request, { sessionKey });
-      return { kind: "sent" };
-    }
-    if (command.name === "model") {
-      const next = rest.trim();
-      if (!next) {
-        return { kind: "failed", error: t("composer.modelUsage") };
-      }
-      // The row follows through `sessions.changed`; the request names this conversation.
-      await patchSession(connection.request, { key: sessionKey, model: next });
-      return { kind: "sent" };
-    }
-    if (command.name === "think") {
-      const level = rest.trim().toLowerCase();
-      if (!level || !THINK_LEVELS.includes(level as (typeof THINK_LEVELS)[number])) {
-        return {
-          kind: "failed",
-          error: t("composer.thinkLevels", { levels: THINK_LEVELS.join("/") }),
-        };
-      }
-      await patchSession(connection.request, { key: sessionKey, thinkingLevel: level });
-      return { kind: "sent" };
-    }
-    return null;
-  };
+  const applyLocal = (command: ChatCommand, rest: string): Promise<SendOutcome | null> =>
+    runLocalCommand({
+      command,
+      rest,
+      request: connection.request,
+      sessionKey,
+      t,
+      onArmReset: () => setResetArmed(true),
+    });
 
   /** 清空: the second tap on `/reset`. The words belong to the conversation they were typed in. */
   const confirmReset = async () => {
@@ -631,26 +489,7 @@ export function Composer({
     <div className="composer" data-testid="composer">
       <div className="composer__stack">
         <div className="composer__deck">
-          {slashActive ? (
-            <div className="composer__panel" role="listbox" aria-label={t("composer.panelLabel")}>
-              {matches.map((command) => (
-                <button
-                  key={command.name}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  className="composer__command"
-                  onClick={() => pickCommand(command)}
-                >
-                  <span className="composer__command-name">/{command.name}</span>
-                  <span className="composer__command-desc">{t(command.descKey)}</span>
-                </button>
-              ))}
-              {matches.length === 0 ? (
-                <div className="composer__command">{t("composer.noMatch")}</div>
-              ) : null}
-            </div>
-          ) : null}
+          {slashActive ? <SlashPanel matches={matches} onPick={pickCommand} /> : null}
           {modelOpen ? (
             <ModelPicker
               catalog={modelCatalog}
@@ -662,40 +501,14 @@ export function Composer({
           ) : null}
 
           <div className="composer__card">
-            {running ? (
-              <div className="composer__modes" role="group" aria-label={t("composer.modeLabel")}>
-                {(["steer", "queue"] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`filter-chip${mode === key ? " is-active" : ""}`}
-                    aria-pressed={mode === key}
-                    onClick={() => setMode(key)}
-                  >
-                    {t(`action.${key}`)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            {running ? <ModeChips mode={mode} onMode={setMode} /> : null}
             {attachments.length > 0 ? (
-              <div className="composer__attachments" data-testid="composer-attachments">
-                {attachments.map((attachment) => (
-                  <span key={attachment.id} className="composer__attachment">
-                    <img src={attachment.dataUrl} alt={attachment.name} />
-                    <button
-                      type="button"
-                      aria-label={t("composer.removeAttachment", { name: attachment.name })}
-                      onClick={() =>
-                        setAttachments((current) =>
-                          current.filter((entry) => entry.id !== attachment.id),
-                        )
-                      }
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-              </div>
+              <AttachmentStrip
+                attachments={attachments}
+                onRemove={(id) =>
+                  setAttachments((current) => current.filter((entry) => entry.id !== id))
+                }
+              />
             ) : null}
             <form className="composer__input-row" onSubmit={(event) => void submit(event)}>
               <input
@@ -847,33 +660,12 @@ export function Composer({
               </button>
             </form>
             {resetArmed ? (
-              <div
-                className="composer__confirm"
-                role="group"
-                aria-label={t("composer.resetAsk")}
-                data-testid="composer-reset-confirm"
-              >
-                <span>{t("composer.resetAsk")}</span>
-                <button
-                  type="button"
-                  className="btn btn-push"
-                  data-variant="danger"
-                  disabled={busy}
-                  data-testid="composer-reset-yes"
-                  onClick={() => void confirmReset()}
-                >
-                  {t("composer.resetYes")}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  ref={resetCancelRef}
-                  data-testid="composer-reset-no"
-                  onClick={cancelReset}
-                >
-                  {t("composer.resetCancel")}
-                </button>
-              </div>
+              <ResetConfirm
+                busy={busy}
+                cancelRef={resetCancelRef}
+                onConfirm={() => void confirmReset()}
+                onCancel={cancelReset}
+              />
             ) : null}
             {error ? (
               <p className="composer__error" role="alert" data-testid="composer-error">
@@ -887,21 +679,7 @@ export function Composer({
             ) : null}
           </div>
         </div>
-        {thinkOpen ? (
-          <div className="composer__think" role="group" aria-label={t("composer.thinkChip")}>
-            {THINK_LEVELS.map((level) => (
-              <button
-                key={level}
-                type="button"
-                className={`filter-chip${think === level ? " is-active" : ""}`}
-                aria-pressed={think === level}
-                onClick={() => void pickThink(level)}
-              >
-                {level}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {thinkOpen ? <ThinkPanel think={think} onPick={(level) => void pickThink(level)} /> : null}
       </div>
     </div>
   );

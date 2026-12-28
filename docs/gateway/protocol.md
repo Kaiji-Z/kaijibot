@@ -135,11 +135,19 @@ additive and only changes what the connections that declared it receive.
   socket) or the connection came back mid-reply; the client then asks
   `chat.snapshot` for the words so far and goes on from them. The `agent` event
   left out this way still takes an event `seq`, so the next numbered frame the
-  connection receives carries `withheld: <n>` — how many events its declared
-  capabilities left out before that frame (2026-12-28). A `chat-deltas` client
-  subtracts `withheld` from the difference before it reads a gap in `seq`; a
-  frame dropped from a slow socket is a real gap. Only a capability's own
-  connections are told; one that declared nothing is served as it always was.
+  connection receives carries `withheld: <n>` — how many numbered events it was
+  left out of before that frame (2026-12-28). A client subtracts `withheld` from
+  the difference before it reads a gap in `seq`; a frame dropped from a slow
+  socket is a real gap.
+- `withheld` (2026-12-28): the client reads that count and passes over the
+  events it names. A connection that declares it is told about the numbered
+  events it was left out of for any reason — a capability it declared, or its
+  scopes (an event outside a connection's scopes still spends a `seq` on every
+  stream). One that declares nothing is told only about its own declared
+  capabilities, as before: an older client validates a frame against its schema
+  and drops a field it does not know. Every `GatewayClient` that is not a node
+  declares it, so the TUI and the CLI read the note the same way the Control UI
+  does; a node's caps are the capabilities it offers and stay as they are.
 
 ### Node example
 
@@ -181,8 +189,8 @@ additive and only changes what the connections that declared it receive.
 - **Request**: `{type:"req", id, method, params}`
 - **Response**: `{type:"res", id, ok, payload|error}`
 - **Event**: `{type:"event", event, payload, seq?, stateVersion?, withheld?}` —
-  `withheld` only on a connection that declared a capability, see
-  [Client capabilities](#client-capabilities-caps)
+  `withheld` tells a connection how many numbered events it was left out of
+  before this one, see [Client capabilities](#client-capabilities-caps)
 
 Side-effecting methods require **idempotency keys** (see schema).
 

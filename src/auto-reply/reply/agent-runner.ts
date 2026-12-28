@@ -366,7 +366,7 @@ export async function runReplyAgent(params: {
       resetSession({
         failureLabel: "compaction failure",
         buildLogMessage: (nextSessionId) =>
-          `Auto-compaction failed (${reason}). Restarting session ${sessionKey} -> ${nextSessionId} and retrying.`,
+          `Auto-compaction failed (${reason}). Resetting session ${sessionKey} -> ${nextSessionId}.`,
       });
     const resetSessionAfterRoleOrderingConflict = async (reason: string): Promise<boolean> =>
       resetSession({

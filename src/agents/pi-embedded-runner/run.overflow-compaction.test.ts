@@ -679,3 +679,98 @@ describe("runEmbeddedPiAgent tells clients a turn in context recovery is on", ()
     }
   });
 });
+
+describe("runEmbeddedPiAgent: a turn stopped while its context is being recovered (2026-12-28)", () => {
+  beforeEach(() => {
+    resetRunOverflowCompactionHarnessMocks();
+  });
+
+  // A stop pressed while the overflow compaction is in flight: the run must end as an aborted
+  // run — no context_overflow error on the result (the reply path resets the conversation and
+  // delivers its notice on that error, after the user had already stopped the turn), no
+  // payload, the announced run closed with an `end` as an aborted loop run ends, and the
+  // abort signal handed to the compaction so the request in flight can be cancelled.
+  it("ends as aborted, not as an overflow, and the compaction sees the signal", async () => {
+    const runId = "run-recovery-aborted";
+    const abort = new AbortController();
+    const seen: Array<{ stream: string; phase: unknown }> = [];
+    const callbacks: Array<{ stream: string; phase: unknown }> = [];
+    const unsubscribe = onAgentEvent((evt) => {
+      if (evt.runId === runId) {
+        seen.push({ stream: evt.stream, phase: evt.data.phase });
+      }
+    });
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+        }),
+      );
+      mockedCompactDirect.mockImplementationOnce(async () => {
+        abort.abort();
+        return { ok: false, compacted: false, reason: "AbortError: aborted" };
+      });
+
+      const result = await runEmbeddedPiAgent({
+        ...overflowBaseRunParams,
+        runId,
+        abortSignal: abort.signal,
+        onAgentEvent: (evt) => {
+          callbacks.push({ stream: evt.stream, phase: evt.data.phase });
+        },
+      });
+
+      expect(result.meta.aborted).toBe(true);
+      expect(result.meta.error).toBeUndefined();
+      expect(result.payloads).toBeUndefined();
+      expect(mockedCompactDirect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runtimeContext: expect.objectContaining({ abortSignal: abort.signal }),
+        }),
+      );
+      expect(seen).toEqual([
+        { stream: "lifecycle", phase: "start" },
+        { stream: "compaction", phase: "start" },
+        { stream: "compaction", phase: "end" },
+        { stream: "lifecycle", phase: "end" },
+      ]);
+      expect(callbacks).toEqual(seen);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("ends as aborted even when the recovery compaction reported success", async () => {
+    const runId = "run-recovery-aborted-compacted";
+    const abort = new AbortController();
+    try {
+      mockedRunEmbeddedAttempt.mockResolvedValueOnce(
+        makeAttemptResult({
+          promptError: makeOverflowError(),
+          promptErrorSource: "precheck",
+        }),
+      );
+      mockedCompactDirect.mockImplementationOnce(async () => {
+        abort.abort();
+        return makeCompactionSuccess({
+          summary: "Compacted session",
+          firstKeptEntryId: "entry-5",
+        });
+      });
+
+      const result = await runEmbeddedPiAgent({
+        ...overflowBaseRunParams,
+        runId,
+        abortSignal: abort.signal,
+      });
+
+      expect(result.meta.aborted).toBe(true);
+      expect(result.meta.error).toBeUndefined();
+      expect(result.payloads).toBeUndefined();
+      expect(mockedRunEmbeddedAttempt).toHaveBeenCalledTimes(1);
+    } finally {
+      // no bus subscription in this test
+    }
+  });
+});

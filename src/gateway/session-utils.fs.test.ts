@@ -1117,6 +1117,55 @@ describe("readLatestSessionUsageFromTranscript", () => {
     });
   });
 
+  test("keeps the last real model when a gateway-injected notice follows it", () => {
+    // A notice the gateway writes into the transcript (a stop, a failure) is stored as an
+    // assistant row with provider kaijibot / model gateway-injected. It is not model output and
+    // must not become the session's model: the row showed `kaijibot/gateway-injected` until the
+    // next real turn (2026-12-28).
+    const sessionId = "usage-gateway-injected";
+    writeTranscript(tmpDir, sessionId, [
+      { type: "session", version: 1, id: sessionId },
+      {
+        message: {
+          role: "assistant",
+          provider: "openai",
+          model: "gpt-5.4",
+          usage: {
+            input: 1200,
+            output: 300,
+            cacheRead: 50,
+            cost: { total: 0.0042 },
+          },
+        },
+      },
+      {
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "⚠️ stopped" }],
+          stopReason: "stop",
+          provider: "kaijibot",
+          model: "gateway-injected",
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+        },
+      },
+    ]);
+
+    expect(readLatestSessionUsageFromTranscript(sessionId, storePath)).toMatchObject({
+      modelProvider: "openai",
+      model: "gpt-5.4",
+      inputTokens: 1200,
+      outputTokens: 300,
+      cacheRead: 50,
+    });
+  });
+
   test("aggregates assistant usage across the full transcript and keeps the latest context snapshot", () => {
     const sessionId = "usage-aggregate";
     writeTranscript(tmpDir, sessionId, [

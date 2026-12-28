@@ -28,6 +28,7 @@ import { VERSION } from "../version.js";
 import { buildDeviceAuthPayloadV3 } from "./device-auth.js";
 import { resolveConnectChallengeTimeoutMs } from "./handshake-timeouts.js";
 import { isLoopbackHost, isSecureWebSocketUrl } from "./net.js";
+import { GATEWAY_CLIENT_CAPS } from "./protocol/client-info.js";
 import {
   ConnectErrorDetailCodes,
   readConnectErrorDetailCode,
@@ -165,6 +166,21 @@ export function resolveGatewayClientConnectChallengeTimeoutMs(
 
 const FORCE_STOP_TERMINATE_GRACE_MS = 250;
 const STOP_AND_WAIT_TIMEOUT_MS = 1_000;
+
+/**
+ * The capabilities the client declares: the caller's, and `withheld` — this client reads the
+ * note on a numbered frame and passes over the events it counts (2026-12-28), so the gateway
+ * tells it about the numbered events it was left out of, by its scopes too. Not on a node: its
+ * caps are the capabilities it offers (camera, screen, …), listed for agents to pick it by, and
+ * the note is not one of them; a node keeps the gap it always read.
+ */
+function withWithheldCap(caps: string[] | undefined, role: string | undefined): string[] {
+  const out = Array.isArray(caps) ? [...caps] : [];
+  if (role !== "node" && !out.includes(GATEWAY_CLIENT_CAPS.WITHHELD)) {
+    out.push(GATEWAY_CLIENT_CAPS.WITHHELD);
+  }
+  return out;
+}
 
 type PendingStop = {
   ws: WebSocket;
@@ -504,7 +520,7 @@ export class GatewayClient {
         mode: this.opts.mode ?? GATEWAY_CLIENT_MODES.BACKEND,
         instanceId: this.opts.instanceId,
       },
-      caps: Array.isArray(this.opts.caps) ? this.opts.caps : [],
+      caps: withWithheldCap(this.opts.caps, role),
       commands: Array.isArray(this.opts.commands) ? this.opts.commands : undefined,
       permissions:
         this.opts.permissions && typeof this.opts.permissions === "object"
@@ -744,8 +760,14 @@ export class GatewayClient {
         }
         const seq = typeof evt.seq === "number" ? evt.seq : null;
         if (seq !== null) {
-          if (this.lastSeq !== null && seq > this.lastSeq + 1) {
-            this.opts.onGap?.({ expected: this.lastSeq + 1, received: seq });
+          // An event the gateway withheld from this connection (a declared capability left it
+          // out, or it is outside this connection's scopes) is not a gap: the frame says how
+          // many came before it (`withheld`, 2026-12-28), as the Control UI's client reads it.
+          const withheld =
+            typeof evt.withheld === "number" && evt.withheld > 0 ? Math.floor(evt.withheld) : 0;
+          if (this.lastSeq !== null && seq > this.lastSeq + 1 + withheld) {
+            // The first of the missing numbers is past the ones left out on purpose.
+            this.opts.onGap?.({ expected: this.lastSeq + 1 + withheld, received: seq });
           }
           this.lastSeq = seq;
         }

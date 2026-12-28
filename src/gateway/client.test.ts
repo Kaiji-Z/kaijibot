@@ -429,6 +429,7 @@ describe("GatewayClient connect auth payload", () => {
     id?: string;
     params?: {
       scopes?: string[];
+      caps?: string[];
       auth?: {
         token?: string;
         bootstrapToken?: string;
@@ -796,5 +797,56 @@ describe("GatewayClient connect auth payload", () => {
       connectId: firstConnect.id,
       failureDetails: { code: "AUTH_TOKEN_MISMATCH", canRetryWithDeviceToken: true },
     });
+  });
+
+  it("passes over the events a numbered frame says were withheld before it", () => {
+    // An event the gateway withheld from this connection (a capability left it out, or it is
+    // outside the connection's scopes) is not a gap on the stream it reads (2026-12-28): the
+    // next numbered frame carries the count as `withheld`, the same rule the Control UI's
+    // client applies.
+    const onGap = vi.fn();
+    const onEvent = vi.fn();
+    const client = new GatewayClient({
+      url: "ws://127.0.0.1:18789",
+      token: "shared-token",
+      onGap,
+      onEvent,
+    });
+    const { ws, connect } = startClientAndConnect({ client });
+    // It said so in its connect: the gateway tells it about numbered events left out by its
+    // scopes too, not only by a capability it declared.
+    expect(connect.params?.caps).toContain("withheld");
+    emitHelloOk(ws, connect.id);
+
+    ws.emitMessage(JSON.stringify({ type: "event", event: "health", payload: {}, seq: 1 }));
+    // Three came before this frame and were withheld: no gap.
+    ws.emitMessage(
+      JSON.stringify({ type: "event", event: "health", payload: {}, seq: 5, withheld: 3 }),
+    );
+    expect(onGap).not.toHaveBeenCalled();
+
+    // Two more were withheld, but seq 8 is missing past them: the first missing number is 8.
+    ws.emitMessage(
+      JSON.stringify({ type: "event", event: "health", payload: {}, seq: 9, withheld: 2 }),
+    );
+    expect(onGap).toHaveBeenCalledTimes(1);
+    expect(onGap).toHaveBeenCalledWith({ expected: 8, received: 9 });
+    expect(onEvent).toHaveBeenCalledTimes(3);
+    client.stop();
+  });
+
+  it("a node does not declare it: its caps are the capabilities it offers, nothing more", () => {
+    // A node's caps are listed for agents to pick it by (camera, screen, …). The note is not a
+    // capability of that kind, and adding it there would show up in the node catalog.
+    const client = new GatewayClient({
+      url: "ws://127.0.0.1:18789",
+      token: "shared-token",
+      role: "node",
+      scopes: [],
+      caps: ["system", "camera"],
+    });
+    const { connect } = startClientAndConnect({ client });
+    expect(connect.params?.caps).toEqual(["system", "camera"]);
+    client.stop();
   });
 });

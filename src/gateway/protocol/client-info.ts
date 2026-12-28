@@ -54,6 +54,15 @@ export const GATEWAY_CLIENT_CAPS = {
    * client the words shown so far when a delta's offset is ahead of what it has.
    */
   CHAT_DELTAS: "chat-deltas",
+  /**
+   * The client reads `withheld` on a numbered frame — how many numbered events it was left out
+   * of before it — and passes over them instead of reading a gap (2026-12-28). A connection
+   * that declares it is told about events left out for any reason: by a capability it declared,
+   * or because they are outside its scopes (such an event still spends a `seq`). One that
+   * declares nothing is told only about its own declared capabilities, as before: an older
+   * client validates a frame against its schema and drops a field it does not know.
+   */
+  WITHHELD: "withheld",
 } as const;
 
 export type GatewayClientCap = (typeof GATEWAY_CLIENT_CAPS)[keyof typeof GATEWAY_CLIENT_CAPS];

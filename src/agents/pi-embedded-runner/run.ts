@@ -463,6 +463,24 @@ export async function runEmbeddedPiAgent(
           data: { phase: "error", error, loopNeverRan: true },
         });
       };
+      const endAnnouncedRunAborted = () => {
+        if (!recoveryAnnounced) {
+          return;
+        }
+        recoveryAnnounced = false;
+        // An aborted loop run ends with `end` (its last message stops as `aborted`, not
+        // `error`); a run the recovery announced ends the same way when a stop arrives before
+        // the loop ever took it.
+        emitAgentEvent({
+          runId: params.runId,
+          stream: "lifecycle",
+          data: { phase: "end", endedAt: Date.now() },
+        });
+        void params.onAgentEvent?.({
+          stream: "lifecycle",
+          data: { phase: "end" },
+        });
+      };
       let bootstrapPromptWarningSignaturesSeen =
         params.bootstrapPromptWarningSignaturesSeen ??
         (params.bootstrapPromptWarningSignature ? [params.bootstrapPromptWarningSignature] : []);
@@ -1050,6 +1068,28 @@ export async function runEmbeddedPiAgent(
               // precheck never called the loop, so nothing had said the run began — in the lab
               // (2026-12-28) three rounds took 51 s and the Control UI showed the conversation as
               // idle, with no stop key. The loop's later `agent_start` takes the run back over.
+              const abortedRunResult = () => ({
+                payloads: undefined,
+                meta: {
+                  durationMs: Date.now() - started,
+                  agentMeta: buildErrorAgentMeta({
+                    sessionId: sessionIdUsed,
+                    provider,
+                    model: model.id,
+                    usageAccumulator,
+                    lastRunPromptUsage,
+                    lastAssistant,
+                    lastTurnTotal,
+                  }),
+                  aborted: true,
+                  systemPromptReport: attempt.systemPromptReport,
+                },
+              });
+              if (params.abortSignal?.aborted) {
+                // Stopped before this round began: no start, no compaction; the turn is aborted.
+                endAnnouncedRunAborted();
+                return abortedRunResult();
+              }
               if (attempt.promptErrorSource === "precheck" && !recoveryAnnounced) {
                 recoveryAnnounced = true;
                 emitAgentEvent({
@@ -1095,6 +1135,10 @@ export async function runEmbeddedPiAgent(
                     ownerNumbers: params.ownerNumbers,
                   }),
                   ...(attempt.promptCache ? { promptCache: attempt.promptCache } : {}),
+                  // A stop pressed while the recovery compaction is in flight cancels it: the
+                  // compaction delegate hands this context on to compactEmbeddedPiSessionDirect,
+                  // which races the compaction against the signal and aborts its request.
+                  ...(params.abortSignal ? { abortSignal: params.abortSignal } : {}),
                   runId: params.runId,
                   trigger: "overflow",
                   ...(observedOverflowTokens !== undefined
@@ -1142,6 +1186,14 @@ export async function runEmbeddedPiAgent(
                 completed: compactResult.compacted,
               });
               await runOwnsCompactionAfterHook("overflow recovery", compactResult);
+              if (params.abortSignal?.aborted) {
+                // Stopped while the compaction ran (its request was cancelled, or it had just
+                // finished): the turn ends as aborted, never as an overflow — the reply path
+                // resets the conversation and delivers its reset notice on a context-overflow
+                // error, after the user had already stopped the turn (lab, 2026-12-28).
+                endAnnouncedRunAborted();
+                return abortedRunResult();
+              }
               if (compactResult.compacted) {
                 if (preflightRecovery?.route === "compact_then_truncate") {
                   const truncResult = await truncateOversizedToolResultsInSession({
