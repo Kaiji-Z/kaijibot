@@ -1638,7 +1638,13 @@ Keep insights concise (1-3 sentences). Quality over quantity.`,
   };
 }
 
-function parseLLMInsights(text: string, maxCandidates: number): InsightCandidate[] {
+/**
+ * The engine's reader for an answer of insight candidates: fenced or bare, with the repairs a
+ * live model makes necessary (curly quotes, unescaped ASCII quotes inside a value). Exported
+ * for the live suite, which used to read answers with a bare `JSON.parse` of its own and lost
+ * one the engine accepts (2026-12-29).
+ */
+export function parseLLMInsights(text: string, maxCandidates: number): InsightCandidate[] {
   try {
     const cleaned = text
       .replace(/^```(?:json)?\s*/m, "")

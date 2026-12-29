@@ -5,31 +5,21 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { acceptanceRecord } from "../../../test/helpers/eval/acceptance.js";
+import { createLiveZaiCaller } from "../../../test/helpers/eval/live-zai.js";
 import { createSupervisor } from "../../../test/helpers/eval/supervisor.js";
 import { generateSkillDraftLLM, buildPrompt, validateAndRepair } from "./llm-draft-generator.js";
 import type { EvolutionCandidate } from "./types.js";
 
 // §3.2 clean-context judge wiring (VERIFICATION.md Layer 2). The judge sees ONLY
-// the frozen acceptance text below + the generated draft — never the code,
-// candidate fixture, or prompt. Expected text frozen from docs/ACCEPTANCE.md §2.
-const EXPECTED_SKILL_DRAFT = [
-  "The system generated a SKILL.md draft that captures a repeated complex workflow",
-  "(e.g. archiving Feishu meeting notes into a knowledge base and creating tracking",
-  "tasks, or debugging a RAG retrieval-precision problem) so the agent can re-run it",
-  "on similar future requests.",
-  "A good draft has: a kebab-case name, a description that states what the skill",
-  "does, at least 3 trigger phrases covering both Chinese and English phrasings,",
-  "a workflow section with concrete steps, references to the real tools involved",
-  "(Feishu VC/doc/wiki/task tools, or code search/edit/test tools), and a body",
-  "under 200 lines.",
-  "It MUST NOT: reference tools that do not exist, be a generic template unrelated",
-  "to the observed task, or bury the core procedure in vague prose.",
-].join(" ");
+// the frozen acceptance text + the generated draft — never the code,
+// candidate fixture, or prompt. Expected text frozen from docs/ACCEPTANCE.md §2;
+// it lives in the acceptance dataset (test/helpers/eval/datasets/acceptance.json).
+const DRAFT_CASE = acceptanceRecord("skill-evolution/draft");
+const EXPECTED_SKILL_DRAFT = DRAFT_CASE.expected;
 
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
-const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5.3-flash";
 
 function makeComplexCandidate(): EvolutionCandidate {
   return {
@@ -108,32 +98,14 @@ function makeTrialErrorCandidate(): EvolutionCandidate {
   };
 }
 
-// Sent with a 4000-token cap on the answer (`max_completion_tokens`; with
-// `max_tokens` the reasoning counts against the cap and the draft is cut off).
-// glm-5.3-flash always thinks and rejects `thinking: { type: "disabled" }`
-// (HTTP 400, code 1210), so the request asks for the lowest effort instead.
-async function callLLM(prompt: string): Promise<string> {
-  const res = await fetch(ZAI_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${ZAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
-      max_completion_tokens: 4000,
-      thinking: { type: "enabled" },
-      reasoning_effort: "low",
-    }),
-  });
-  const data = (await res.json()) as {
-    error?: { message: string };
-    choices?: Array<{ message: { content: string } }>;
-  };
-  if (data.error) {
-    throw new Error(data.error.message);
-  }
-  return data.choices?.[0]?.message?.content ?? "";
-}
+// Sent with a 4000-token cap on the answer (`max_completion_tokens`; with `max_tokens` the
+// reasoning counts against the cap and the draft is cut off).
+// One call, with the retries a shared rate limit needs (test/helpers/eval/live-zai.ts). The
+// suite is skipped without the key, so an empty one is never sent.
+const callLLM = createLiveZaiCaller(ZAI_API_KEY ?? "", {
+  temperature: 0.7,
+  maxCompletionTokens: 4000,
+});
 
 type DraftQualityReport = {
   name: string;
@@ -252,7 +224,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("live evolution quality — real LLM sk
     const supervision = await supervise({
       expected: EXPECTED_SKILL_DRAFT,
       actual: `name: ${draft.name}\ndescription: ${draft.description}\ntriggers: ${draft.triggerPhrases.join(", ")}\n\n${draft.bodyMarkdown}`,
-      artifactKind: "self-evolved skill draft",
+      artifactKind: DRAFT_CASE.artifactKind,
     });
     console.log(
       `  Supervisor: ${supervision.passed ? "PASS" : "FAIL"} (mean ${supervision.mean.toFixed(2)})`,
@@ -287,7 +259,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("live evolution quality — real LLM sk
     const supervision = await supervise({
       expected: EXPECTED_SKILL_DRAFT,
       actual: `name: ${draft.name}\ndescription: ${draft.description}\ntriggers: ${draft.triggerPhrases.join(", ")}\n\n${draft.bodyMarkdown}`,
-      artifactKind: "self-evolved skill draft",
+      artifactKind: DRAFT_CASE.artifactKind,
     });
     console.log(
       `  Supervisor: ${supervision.passed ? "PASS" : "FAIL"} (mean ${supervision.mean.toFixed(2)})`,
@@ -345,19 +317,22 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("live evolution quality — real LLM sk
   it("3 rounds of skill generation produce distinct, valid drafts", async () => {
     const candidates: EvolutionCandidate[] = [
       makeComplexCandidate(),
+      // The tools here are ones the acceptance text names (Feishu doc and task tools): the judge
+      // checks that a draft references no tool that does not exist, and rejected this round
+      // twice (2026-12-29, relevance 0.50) while it was a Base-to-Excel export written with
+      // `feishu_base_*` and `xlsx_*` tools this product does not have.
       {
-        taskSummary: "批量导出飞书多维表格数据到Excel并按部门分组汇总",
+        taskSummary: "把散在一周几篇飞书文档里的待办汇总成任务清单",
         toolCalls: [
-          "feishu_base_list",
-          "feishu_base_records",
-          "xlsx_create",
-          "xlsx_write",
-          "xlsx_formula",
+          "feishu_doc_fetch",
+          "feishu_task_list",
+          "feishu_task_create",
+          "feishu_doc_write",
         ],
-        uniqueToolCount: 3,
+        uniqueToolCount: 4,
         reasoningTurns: 5,
         durationMs: 120_000,
-        domain: "feishu-data",
+        domain: "feishu-todo",
       },
       makeTrialErrorCandidate(),
     ];
@@ -377,7 +352,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("live evolution quality — real LLM sk
       const supervision = await supervise({
         expected: EXPECTED_SKILL_DRAFT,
         actual: `name: ${draft.name}\ndescription: ${draft.description}\ntriggers: ${draft.triggerPhrases.join(", ")}\n\n${draft.bodyMarkdown}`,
-        artifactKind: "self-evolved skill draft",
+        artifactKind: DRAFT_CASE.artifactKind,
       });
       supervisions.push(supervision);
       expect(

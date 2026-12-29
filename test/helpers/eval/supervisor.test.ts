@@ -107,6 +107,21 @@ describe("createSupervisor", () => {
     expect(result.deductions.length).toBeGreaterThan(0);
   });
 
+  it("says what went wrong when the call itself fails: a rate limit is not an unparseable answer", async () => {
+    // 2026-12-29: a limited call read the same as a judge that answered nonsense, and the
+    // live suites could not tell the model's failure from the artifact's.
+    const supervise = createSupervisor({
+      generateText: async () => {
+        throw new Error("z.ai: HTTP 429 (code 1302): Rate limit reached for requests");
+      },
+    });
+    const result = await supervise.supervise(SAMPLE_INPUT);
+    expect(result.passed).toBe(false);
+    expect(result.deductions[0]).toBe(
+      "Supervisor: LLM call failed or returned unparseable output (z.ai: HTTP 429 (code 1302): Rate limit reached for requests)",
+    );
+  });
+
   it("respects a custom threshold and dimensions", async () => {
     const supervise = createSupervisor({
       generateText: mockGenerate(JSON.stringify({ coherence: 0.65, deductions: [] })),

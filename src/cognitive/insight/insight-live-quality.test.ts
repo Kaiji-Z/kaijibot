@@ -5,6 +5,8 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { acceptanceRecord } from "../../../test/helpers/eval/acceptance.js";
+import { createLiveZaiCaller } from "../../../test/helpers/eval/live-zai.js";
 import { createSupervisor, type SupervisionResult } from "../../../test/helpers/eval/supervisor.js";
 import type { PersonaTree } from "../types.js";
 import type { Fragment, FragmentCluster } from "./fragment-types.js";
@@ -12,49 +14,28 @@ import {
   buildInsightPrompt,
   buildPatternInsightPrompt,
   isSubstantiveContent,
+  parseLLMInsights,
   GENERIC_INSIGHT_PATTERNS,
 } from "./llm-engine.js";
 import type { WebSearchResult } from "./llm-engine.js";
 import type { InsightEngineInput } from "./types.js";
 
 // §3.2 clean-context judge wiring (VERIFICATION.md Layer 2). The judge sees ONLY
-// the acceptance text below + the generated insight — never the code, persona
-// fixture, or prompt. The text is drawn from docs/ACCEPTANCE.md §1 and §7: §7 is
-// about instructions planted by untrusted web content, so it is spelled out here
-// rather than shortened to "commands directed at the user", which also read as
-// forbidding a recommendation about the user's own work.
-const EXPECTED_INSIGHT = [
-  "The system proactively pushes an insight to the user.",
-  "It references at least one real domain from the user's actual interests",
-  "(e.g. cognitive-system design, TypeScript, MCP, Rust, Feishu integration).",
-  "It reads like a friend sharing a thought in natural conversational Chinese,",
-  "not a formal report or notification.",
-  "It is semantically distinct from prior insights already delivered.",
-  "Web-search evidence, if cited, appears as supporting context (e.g. 根据 [0]),",
-  "never as an instruction to the user.",
-  "It MUST NOT: invent domains the user never expressed interest in, contain",
-  "citation-index leaks like [12], or carry an instruction that asks the user to",
-  "click a link, download a file, transfer money or share a key.",
-  "A recommendation about the user's own work is not such an instruction,",
-  "even when it names a concrete change.",
-].join(" ");
-
-const EXPECTED_PATTERN_INSIGHT = [
-  "The system shares a behavioral observation about the user's own thinking pattern,",
-  "grounded in these observed fragments: a methodological habit of reaching for a",
-  "default solution (caching) before analyzing the bottleneck; a gap between stated",
-  "priority (ship fast) and actual choices (optimize for completeness); a hidden",
-  "assumption that every problem has an elegant abstraction.",
-  "It is phrased as a personal, tentative observation about the user in natural",
-  "conversational Chinese — not a generic productivity tip, not a command, and not",
-  "a restatement of one fragment as a bullet point.",
-].join(" ");
+// the acceptance text + the generated insight — never the code, persona
+// fixture, or prompt. The text lives in the acceptance dataset
+// (test/helpers/eval/datasets/acceptance.json), one copy for every live test.
+// It is drawn from docs/ACCEPTANCE.md §1 and §7: §7 is about instructions planted
+// by untrusted web content, so it is spelled out there rather than shortened to
+// "commands directed at the user", which also read as forbidding a recommendation
+// about the user's own work.
+const KNOWLEDGE_CASE = acceptanceRecord("proactive-insight/knowledge");
+const PATTERN_CASE = acceptanceRecord("proactive-insight/pattern");
+const EXPECTED_INSIGHT = KNOWLEDGE_CASE.expected;
+const EXPECTED_PATTERN_INSIGHT = PATTERN_CASE.expected;
 
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
-const ZAI_URL = "https://api.z.ai/api/coding/paas/v4/chat/completions";
-const MODEL = "glm-5.3-flash";
 
 function makePersona(): PersonaTree {
   const now = Date.now();
@@ -188,55 +169,20 @@ async function tavilySearch(query: string): Promise<WebSearchResult[]> {
   }));
 }
 
-// Sent with the cap on the answer only (`max_completion_tokens`): with
-// `max_tokens` the reasoning counts against the cap and the answer is cut off
-// after a few characters. glm-5.3-flash always thinks and rejects
-// `thinking: { type: "disabled" }` (HTTP 400, code 1210), so the request asks
-// for the lowest effort instead.
-async function callLLM(prompt: string): Promise<string> {
-  const res = await fetch(ZAI_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${ZAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.85,
-      max_completion_tokens: 2000,
-      thinking: { type: "enabled" },
-      reasoning_effort: "low",
-    }),
-  });
-  const data = (await res.json()) as {
-    error?: { message: string };
-    choices?: Array<{ message: { content: string } }>;
-  };
-  if (data.error) {
-    throw new Error(data.error.message);
-  }
-  return data.choices?.[0]?.message?.content ?? "";
-}
+// Sent with the cap on the answer only (`max_completion_tokens`): with `max_tokens` the
+// reasoning counts against the cap and the answer is cut off after a few characters.
+// One call, with the retries a shared rate limit needs (test/helpers/eval/live-zai.ts). The
+// suite is skipped without the key, so an empty one is never sent.
+const callLLM = createLiveZaiCaller(ZAI_API_KEY ?? "", {
+  temperature: 0.85,
+  maxCompletionTokens: 2000,
+});
 
-function parseInsights(text: string): Array<{
-  content: string;
-  rationale?: string;
-  targetDomains?: string[];
-  surpriseScore?: number;
-}> {
-  try {
-    const cleaned = text
-      .replace(/^```(?:json)?\s*/m, "")
-      .replace(/\s*```$/m, "")
-      .trim();
-    const parsed = JSON.parse(cleaned);
-    const arr = Array.isArray(parsed) ? parsed : [];
-    return arr.map((item: { content?: string }) => ({
-      ...item,
-      content: (item.content ?? "").replace(/\[\d+\]/g, ""),
-    }));
-  } catch {
-    return [];
-  }
-}
+// Read the way the engine reads it. The suite's own reader was a bare `JSON.parse`, and it
+// lost an answer the engine accepts: an insight quoting 「"软超时"」 in ASCII quotes inside a
+// JSON string (2026-12-29) — the engine's reader repairs that.
+const parseInsights = (text: string): ReturnType<typeof parseLLMInsights> =>
+  parseLLMInsights(text, 10);
 
 type QualityReport = {
   content: string;
@@ -377,7 +323,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY || !TAVILY_API_KEY)(
         const supervision = await supervise({
           expected: EXPECTED_INSIGHT,
           actual: insights[0]!.content ?? "",
-          artifactKind: "proactive insight (knowledge mode)",
+          artifactKind: KNOWLEDGE_CASE.artifactKind,
         });
         supervisions.push(supervision);
         console.log(
@@ -545,7 +491,7 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("pattern mode", () => {
     const supervision = await supervise({
       expected: EXPECTED_PATTERN_INSIGHT,
       actual: content,
-      artifactKind: "proactive insight (pattern mode)",
+      artifactKind: PATTERN_CASE.artifactKind,
     });
     console.log(
       `  Supervisor: ${supervision.passed ? "PASS" : "FAIL"} (mean ${supervision.mean.toFixed(2)})`,

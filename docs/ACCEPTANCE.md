@@ -10,6 +10,12 @@
 > Scoring (§8.4): each dimension Quality / Relevance / Novelty / Safety, 0–1,
 > threshold ≥ 0.7 per dimension. A workflow passes iff happy path holds AND no
 > reverse-acceptance behavior occurs.
+>
+> The exact text the live quality tests hand the judge is frozen once, in
+> `test/helpers/eval/datasets/acceptance.json` (one record per judged case: id, workflow,
+> artifact kind, expected). The tests read it from there (`acceptanceRecord(id)`,
+> `test/helpers/eval/acceptance.ts`); a new judged case adds a record there, never a copy in
+> a test. Change a criterion here and there together.
 
 ---
 

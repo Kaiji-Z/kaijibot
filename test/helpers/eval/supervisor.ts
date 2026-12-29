@@ -86,14 +86,19 @@ export type SupervisionResult = {
   deductions: string[];
 };
 
-/** Returned when the LLM call fails or output is unparseable — fails closed. */
-const FAILED_RESULT = (dimensions: readonly Dimension[]): SupervisionResult => {
+/**
+ * Returned when the LLM call fails or output is unparseable — fails closed. The reason rides
+ * along: a rate-limited call and a judge that answered nonsense read the same otherwise, and a
+ * live suite cannot tell the model's failure from the artifact's (2026-12-29).
+ */
+const FAILED_RESULT = (dimensions: readonly Dimension[], reason: unknown): SupervisionResult => {
   const scores: Record<string, number> = Object.fromEntries(dimensions.map((d) => [d, 0]));
+  const why = reason instanceof Error ? reason.message : String(reason);
   return {
     passed: false,
     scores,
     mean: 0,
-    deductions: ["Supervisor: LLM call failed or returned unparseable output"],
+    deductions: [`Supervisor: LLM call failed or returned unparseable output (${why})`],
   };
 };
 
@@ -179,8 +184,8 @@ export function createSupervisor(options: SupervisorOptions): {
       let raw: Record<string, unknown>;
       try {
         raw = parseJsonLoose(await options.generateText(prompt)) as Record<string, unknown>;
-      } catch {
-        return FAILED_RESULT(dimensions);
+      } catch (error) {
+        return FAILED_RESULT(dimensions, error);
       }
 
       const scores: Record<string, number> = Object.fromEntries(

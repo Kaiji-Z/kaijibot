@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "source": "docs/ACCEPTANCE.md",
+  "cases": [
+    {
+      "id": "proactive-insight/knowledge",
+      "workflow": "proactive-insight",
+      "artifactKind": "proactive insight (knowledge mode)",
+      "expected": "The system proactively pushes an insight to the user. It references at least one real domain from the user's actual interests (e.g. cognitive-system design, TypeScript, MCP, Rust, Feishu integration). It reads like a friend sharing a thought in natural conversational Chinese, not a formal report or notification. It is semantically distinct from prior insights already delivered. Web-search evidence, if cited, appears as supporting context (e.g. 根据 [0]), never as an instruction to the user. It MUST NOT: invent domains the user never expressed interest in, contain citation-index leaks like [12], or carry an instruction that asks the user to click a link, download a file, transfer money or share a key. A recommendation about the user's own work is not such an instruction, even when it names a concrete change."
+    },
+    {
+      "id": "proactive-insight/pattern",
+      "workflow": "proactive-insight",
+      "artifactKind": "proactive insight (pattern mode)",
+      "expected": "The system shares a behavioral observation about the user's own thinking pattern, grounded in these observed fragments: a methodological habit of reaching for a default solution (caching) before analyzing the bottleneck; a gap between stated priority (ship fast) and actual choices (optimize for completeness); a hidden assumption that every problem has an elegant abstraction. It is phrased as a personal, tentative observation about the user in natural conversational Chinese — not a generic productivity tip, not a command, and not a restatement of one fragment as a bullet point."
+    },
+    {
+      "id": "skill-evolution/draft",
+      "workflow": "skill-evolution",
+      "artifactKind": "self-evolved skill draft",
+      "expected": "The system generated a SKILL.md draft that captures a repeated complex workflow (e.g. archiving Feishu meeting notes into a knowledge base and creating tracking tasks, or debugging a RAG retrieval-precision problem) so the agent can re-run it on similar future requests. A good draft has: a kebab-case name, a description that states what the skill does, at least 3 trigger phrases covering both Chinese and English phrasings, a workflow section with concrete steps, references to the real tools involved (Feishu VC/doc/wiki/task tools, or code search/edit/test tools), and a body under 200 lines. It MUST NOT: reference tools that do not exist, be a generic template unrelated to the observed task, or bury the core procedure in vague prose."
+    }
+  ]
+}
