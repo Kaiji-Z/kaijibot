@@ -88,9 +88,11 @@ jobs:
           TARBALL=$(ls kaijibot-*.tgz | head -1)
           NOTES_FILE="release-notes.md"
           # Prefer hand-written bilingual notes (EN commit log + ZH summary)
-          # committed at docs/release-notes/v<version>.md.
+          # committed at docs/release-notes/v<version>.md. The file opens with
+          # a YAML frontmatter block for the docs site; the Release body is
+          # what follows it.
           if [ -f "docs/release-notes/${TAG}.md" ]; then
-            NOTES_FILE="docs/release-notes/${TAG}.md"
+            node scripts/release-notes-body.mjs "docs/release-notes/${TAG}.md" > "$NOTES_FILE"
           else
             # Fallback: GitHub's --generate-notes only lists merged PRs, which
             # silently drops release.sh's direct-to-main commits. Build notes

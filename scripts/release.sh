@@ -34,6 +34,14 @@ fi
 
 echo "=== Releasing KaijiBot v${VERSION} ==="
 
+# 0. Gate — the CI Check job's steps, on this machine, before anything is
+# bumped or tagged. `pnpm check` is only the first of them: the v2026.12.28
+# tag went out with that job red on a later step. Stops at the first failure,
+# as the job does; the tag is never created, so nothing needs undoing.
+# (pnpm test stays a step you run yourself — it is too long for this script.)
+node scripts/check-ci.mjs
+echo "[0/3] CI Check steps passed"
+
 # 1. Bump version
 node -e "
 const fs = require('fs');

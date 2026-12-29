@@ -57,6 +57,9 @@ tmp/
 
 # local tooling
 .serena/
+# agent workspaces a desktop tool drops in the checkout (session plans, video-agent cache)
+.zcode/
+.video_agent/
 
 # OpenCode internal files
 .sisyphus/
