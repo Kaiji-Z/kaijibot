@@ -43,17 +43,30 @@ export async function subscribeSessionChanges(request: GatewayRequest): Promise<
 
 /** `sessions.messages.subscribe` — `session.message` mirrors for sessions (the chat page, T2).
  * The gateway schema takes ONE `key` per call, so an array subscribes each session in turn
- * (found live in T5.8: `{sessionKeys}` was rejected INVALID_REQUEST on every bot page). */
+ * (found live in T5.8: `{sessionKeys}` was rejected INVALID_REQUEST on every bot page).
+ *
+ * The gateway files a session under its lower-case key and keys every event to that key; it
+ * answers each call with the key it filed the session under. An address with capitals in its
+ * key names the same conversation but is shown none of its replies, so a caller follows `keys`.
+ * A call that failed leaves the key it asked with. */
 export async function subscribeSessionMessages(
   request: GatewayRequest,
   params: { sessionKeys: string[] },
-): Promise<boolean> {
+): Promise<{ subscribed: boolean; keys: string[] }> {
   const payloads = await Promise.all(
     params.sessionKeys.map((key) =>
-      request<{ subscribed?: boolean }>("sessions.messages.subscribe", { key }).catch(() => null),
+      request<{ subscribed?: boolean; key?: string }>("sessions.messages.subscribe", { key }).catch(
+        () => null,
+      ),
     ),
   );
-  return payloads.every((payload) => payload?.subscribed === true);
+  return {
+    subscribed: payloads.every((payload) => payload?.subscribed === true),
+    keys: payloads.map((payload, index) => {
+      const key = payload?.key;
+      return typeof key === "string" && key ? key : (params.sessionKeys[index] ?? "");
+    }),
+  };
 }
 
 /** `sessions.messages.unsubscribe` — stops the mirrors (the page effect's cleanup). */

@@ -1,3 +1,4 @@
+import { collapseAttachmentMarkers } from "../../../src/shared/attachment-markers.js";
 import { stripAbortedRunNote, stripPerTurnContext } from "../../../src/shared/per-turn-context.js";
 import {
   splitDrainedSystemEvents,
@@ -287,10 +288,14 @@ export function stripAssistantTurn(text: string): string {
  * the run in flight the same way). The envelope stripper anchors at the start of the text, so
  * the note comes off first: it used to keep the whole row on screen as a second bubble
  * (a phone, 2026-12-27).
+ *
+ * At the end of the words an image attached for a model without vision is named without the
+ * gateway's path to the file — the live mirror carries the stored turn raw, the history rows
+ * come back already collapsed (the gateway's `stripEnvelopeFromMessage`).
  */
 export function stripUserTurn(text: string): string {
   const withoutContext = stripPerTurnContext(stripAbortedRunNote(text).replace(ENVELOPE_RE, ""));
-  const stripped = withoutContext.replace(TIMESTAMP_RE, "");
+  const stripped = collapseAttachmentMarkers(withoutContext).replace(TIMESTAMP_RE, "");
   // Only envelope-carrying texts get trimmed (clean text passes through byte-for-byte).
   return stripped === text ? text : stripped.replace(/^\s+/, "");
 }

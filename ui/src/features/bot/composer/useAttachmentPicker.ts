@@ -28,9 +28,9 @@ export function useAttachmentPicker(params: {
       return;
     }
     // What the gateway will not take is said here, with the file's name, before the file is
-    // read: an image over 5 MB, or anything that is not an image — the gateway drops that
-    // without a word. The good ones of the pick still go in. One line says it: a send's
-    // failure makes way for it.
+    // read: a file over 5 MB, or a kind the gateway does not read — it drops that without a
+    // word. The good ones of the pick still go in. One line says it: a send's failure makes way
+    // for it.
     setNotice(null);
     setError(null);
     const taken: File[] = [];
@@ -49,7 +49,7 @@ export function useAttachmentPicker(params: {
               name: file.name,
               size: megabytes(file.size),
             })
-          : t("composer.attachmentNotImage", { name: file.name }),
+          : t("composer.attachmentUnsupported", { name: file.name }),
       );
     }
     if (taken.length === 0) {

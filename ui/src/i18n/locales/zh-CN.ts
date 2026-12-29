@@ -1174,14 +1174,14 @@ export const zh_CN: TranslationMap = {
     resetAsk: "清空这段对话的上下文？",
     resetYes: "清空",
     resetCancel: "取消",
-    attach: "添加图片",
+    attach: "添加附件",
     mic: "语音输入",
     removeAttachment: "移除 {name}",
     attachmentsSendOnly: "附件只能随新消息一起发送：这条先不带附件，或等这轮运行结束后再发。",
-    attachmentTooLarge: "「{name}」太大了（{size}），图片最大 5 MB。",
-    attachmentNotImage: "目前只能附图片，「{name}」不是图片。",
+    attachmentTooLarge: "「{name}」太大了（{size}），附件最大 5 MB。",
+    attachmentUnsupported: "不支持「{name}」这种文件，目前支持图片、Word、Excel、PDF 和文本文件。",
     attachmentsTogetherTooLarge:
-      "图片和文字共 {size}，一次最多发送 {limit}；少发几张，或换小一点的图片。",
+      "附件和文字共 {size}，一次最多发送 {limit}；少发几个，或换小一点的文件。",
     cmd: {
       help: "列出全部命令",
       commands: "列出全部命令",

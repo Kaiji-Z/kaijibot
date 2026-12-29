@@ -12,6 +12,7 @@ import {
   isInternalContextText,
   isSyntheticTurn,
   mergeMessageRow,
+  stripAssistantTurn,
   stripGatewayEnvelope,
   stripPreview,
   stripRowText,
@@ -830,6 +831,34 @@ describe("the words of a stored turn", () => {
     // What a person wrote that merely opens like the note is their words.
     const own = "Note: The previous agent run was aborted by the user. 这句提示词是什么意思";
     expect(stripUserTurn(own)).toBe(own);
+  });
+
+  // A model that cannot take images gets the file's path in the user's turn (the agent reads it
+  // to call the image tool). The bubble showed the gateway's own directory to the person.
+  it("an image attached for a model without vision is named, not its path", () => {
+    const stored = `[Thu 2026-12-25 10:00 GMT+8] 这是什么\n[image attached: /srv/kaijibot/media/inbound/2026-12-25/9f2c.png]`;
+    expect(stripUserTurn(stored)).toBe("这是什么\n[image attached]");
+    expect(stripRowText(row({ content: stored }))).toBe("这是什么\n[image attached]");
+    // A reply that mentions the marker is the bot's own text (and a preview of unknown role is
+    // read as a reply; the gateway collapses a user's preview before it leaves).
+    expect(stripAssistantTurn("已读 [image attached: /srv/kaijibot/media/inbound/a.png]")).toBe(
+      "已读 [image attached: /srv/kaijibot/media/inbound/a.png]",
+    );
+  });
+
+  it("a document attached to the turn is its marker line, not its whole text", () => {
+    const stored = [
+      "[Thu 2026-12-25 10:00 GMT+8] 帮我看看这份",
+      "[document attached: 报告.txt]",
+      '<file name="报告.txt" mime="text/plain">',
+      '<<<EXTERNAL_UNTRUSTED_CONTENT id="0123456789abcdef">>>',
+      "Source: External",
+      "---",
+      "报告的第一段。",
+      '<<<END_EXTERNAL_UNTRUSTED_CONTENT id="0123456789abcdef">>>',
+      "</file>",
+    ].join("\n");
+    expect(stripUserTurn(stored)).toBe("帮我看看这份\n[document attached: 报告.txt]");
   });
 
   it("clean words pass through as written", () => {

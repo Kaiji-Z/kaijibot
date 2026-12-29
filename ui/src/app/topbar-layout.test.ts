@@ -149,6 +149,15 @@ describe("the page header's words stay on one line", () => {
     expect(bar["container-type"]).toBe("inline-size");
   });
 
+  it("the bot page's state pill keeps its word on one line", () => {
+    // 「空闲」 stood on two lines beside a long session title at 320 px (2026-12-29): the pill
+    // was left to shrink, and a CJK word allowed to shrink breaks one character a line. It is
+    // a status word like the bar's own — one line, never squeezed; the title beside it gives.
+    const pill = style(".page-bot__status");
+    expect(pill["white-space"]).toBe("nowrap");
+    expect(pill.flex).toBe("none");
+  });
+
   it("no word in the header breaks across lines", () => {
     for (const selector of [
       ".connection-status__label",

@@ -1,8 +1,8 @@
-import { X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import type { RefObject } from "react";
 import { THINK_LEVELS, type ChatCommand } from "../../../domain/chat-commands.ts";
 import { useI18n } from "../../../i18n/index.ts";
-import type { Attachment } from "./attachments.ts";
+import { sizeLabel, type Attachment } from "./attachments.ts";
 import type { ComposerMode } from "./types.ts";
 
 // The composer's presentational parts, out of Composer.tsx (2026-12-28) so the stateful
@@ -66,7 +66,11 @@ export function ModeChips({
   );
 }
 
-/** The picked images above the text box; each one can go before the message is sent. */
+/**
+ * The picked images and documents above the text box; each one can go before the message is
+ * sent. An image is its own preview; a document is a block — a file icon, its name, its size —
+ * never a picture (a PDF or a spreadsheet has none to show).
+ */
 export function AttachmentStrip({
   attachments,
   onRemove,
@@ -75,20 +79,38 @@ export function AttachmentStrip({
   onRemove: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const removeKey = (attachment: Attachment) => (
+    <button
+      type="button"
+      aria-label={t("composer.removeAttachment", { name: attachment.name })}
+      onClick={() => onRemove(attachment.id)}
+    >
+      <X aria-hidden="true" />
+    </button>
+  );
   return (
     <div className="composer__attachments" data-testid="composer-attachments">
-      {attachments.map((attachment) => (
-        <span key={attachment.id} className="composer__attachment">
-          <img src={attachment.dataUrl} alt={attachment.name} />
-          <button
-            type="button"
-            aria-label={t("composer.removeAttachment", { name: attachment.name })}
-            onClick={() => onRemove(attachment.id)}
+      {attachments.map((attachment) =>
+        attachment.kind === "document" ? (
+          <span
+            key={attachment.id}
+            className="composer__attachment composer__attachment--document"
+            data-testid="composer-attachment-document"
           >
-            <X aria-hidden="true" />
-          </button>
-        </span>
-      ))}
+            <FileText aria-hidden="true" />
+            <span className="composer__attachment-text">
+              <span className="composer__attachment-name">{attachment.name}</span>
+              <span className="composer__attachment-size">{sizeLabel(attachment.size ?? 0)}</span>
+            </span>
+            {removeKey(attachment)}
+          </span>
+        ) : (
+          <span key={attachment.id} className="composer__attachment">
+            <img src={attachment.dataUrl} alt={attachment.name} />
+            {removeKey(attachment)}
+          </span>
+        ),
+      )}
     </div>
   );
 }

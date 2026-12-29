@@ -732,12 +732,54 @@ describe("Composer", () => {
     expect(screen.queryByTestId("composer-error")).toBeNull();
   });
 
-  it("a file that is not an image is refused with a word too", async () => {
+  it("a file of a kind the gateway does not read is refused with a word too, naming it", async () => {
+    // A PDF used to be the example; since 2026-12-29 it is taken as a document.
+    const view = await boot();
+    pick(fileInput(view), new File(["PK\x03\x04"], "幻灯片.pptx", { type: "" }));
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    expect(errorText()).toContain("幻灯片.pptx");
+    expect(errorText()).toContain("不支持");
+    expect(screen.queryByTestId("composer-attachments")).toBeNull();
+  });
+
+  it("a PDF is taken as a document, and shows its size", async () => {
     const view = await boot();
     pick(fileInput(view), new File(["%PDF-1.4"], "说明.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(screen.getByTestId("composer-attachments")).toBeDefined());
+    const strip = screen.getByTestId("composer-attachments");
+    expect(strip.querySelectorAll("img")).toHaveLength(0);
+    expect(strip.querySelector(".composer__attachment--document")?.textContent).toContain("8 B");
+    expect(screen.queryByTestId("composer-error")).toBeNull();
+  });
+
+  // D6: the send-only line covers documents as it does images — a steer or a queued message has
+  // no attachments field, so the pick stays and nothing leaves.
+  it("a picked document cannot ride a steer or a queued message: said in words, nothing leaves", async () => {
+    const view = await boot(true);
+    pick(fileInput(view), new File(["%PDF-1.4"], "说明.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(screen.getByTestId("composer-attachments")).toBeDefined());
+    await typeAndSubmit("补一句");
     await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
-    expect(errorText()).toContain("说明.pdf");
-    expect(errorText()).toContain("图片");
+    expect(errorText()).toContain("附件只能随新消息一起发送");
+    expect(countFrames("sessions.steer")).toBe(0);
+    expect(countFrames("chat.send")).toBe(0);
+    expect(
+      screen
+        .getByTestId("composer-attachments")
+        .querySelectorAll(".composer__attachment--document"),
+    ).toHaveLength(1);
+    expect(inputValue()).toBe("补一句");
+  });
+
+  it("a document over the limit is named with the limit, before it is read", async () => {
+    const view = await boot();
+    const big = new File(["%PDF-1.4"], "大文件.pdf", { type: "application/pdf" });
+    Object.defineProperty(big, "size", { value: 6_281_477 });
+    pick(fileInput(view), big);
+    await waitFor(() => expect(screen.getByTestId("composer-error")).toBeDefined());
+    expect(errorText()).toContain("大文件.pdf");
+    expect(errorText()).toContain("6.3 MB");
+    expect(errorText()).toContain("附件最大 5 MB");
     expect(screen.queryByTestId("composer-attachments")).toBeNull();
   });
 

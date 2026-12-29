@@ -2179,9 +2179,12 @@ kbd {
 }
 
 /* The bot's state: the same pill as on the home cards — a tint in the state's color, a dot
-   inside it, the word. Idle is the quiet one. */
+   inside it, the word. Idle is the quiet one. The word is one line and the pill is never
+   squeezed: 「空闲」 stood on two lines beside a long session title at 320 px (2026-12-29);
+   the title is what gives. */
 .page-bot__status {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
@@ -2190,6 +2193,7 @@ kbd {
   color: var(--ink-muted);
   font-size: var(--text-caption);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .page-bot__status::before {
@@ -3525,6 +3529,47 @@ kbd {
 .composer__attachment button svg {
   width: 12px;
   height: 12px;
+}
+
+/* A document in the strip (2026-12-29): the same card as an image, with a file icon, its
+   name and its size. The name gives way with an ellipsis — one line, never a wrap — and the
+   card never takes more than the strip's width. */
+.composer__attachment--document {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  max-width: min(240px, 70vw);
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.composer__attachment--document > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-muted);
+}
+
+.composer__attachment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.composer__attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-label);
+}
+
+.composer__attachment-size {
+  font-size: var(--text-caption);
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 /* The form is the card's body, on a grid: the text and the send button on the first row, and a

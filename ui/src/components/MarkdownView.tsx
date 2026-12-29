@@ -10,6 +10,7 @@ import {
 } from "../gateway/markdown.ts";
 import { useI18n } from "../i18n/index.ts";
 import { typesetMathIn } from "./math.ts";
+import { markTableBoxes } from "./table-boxes.ts";
 
 // What a bot says, on the page (2026-12-27). A reply is typeset a block at a time: while it
 // streams only the block being written is set again, and the blocks before it keep their nodes —
@@ -44,9 +45,12 @@ const Typeset = memo(function Typeset({ html, className }: { html: string; class
     };
     element.addEventListener("error", onImageError, true);
     const untypeMath = typesetMathIn(element);
+    // Each table's box says which way more of the table lies (table-boxes.ts).
+    const unmarkTables = markTableBoxes(element);
     return () => {
       element.removeEventListener("error", onImageError, true);
       untypeMath();
+      unmarkTables();
     };
   }, [html]);
   return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: html }} />;

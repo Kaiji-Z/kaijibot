@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDisplayPrefs } from "../../app/display-prefs.ts";
-import { useRoute } from "../../app/router.ts";
+import { appRouter, navigate, useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { deriveBotStatus, deriveSessionStatus, sessionBusy } from "../../domain/bot-status.ts";
@@ -105,9 +105,19 @@ export function BotPage() {
       }
     };
     void pull();
-    void subscribeSessionMessages(connection.request, { sessionKeys: [sessionKey] }).catch(
-      () => {},
-    );
+    void subscribeSessionMessages(connection.request, { sessionKeys: [sessionKey] })
+      .then(({ keys }) => {
+        // The gateway files a session under its lower-case key and keys every event to it. An
+        // address with capitals in its key names the same conversation but shows none of its
+        // replies (lab 2026-12-28), so the page moves to the key the gateway answered with; the
+        // effect runs again for it, and the cleanup lets the typed key go. The address is
+        // replaced, not pushed: back returns to where this page was opened from.
+        const filed = keys[0];
+        if (!cancelled && filed && filed !== sessionKey) {
+          navigate("bot", { ...appRouter.location.params, session: filed }, { replace: true });
+        }
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
       // The gateway keeps per-connection subscriptions until told otherwise; without this,

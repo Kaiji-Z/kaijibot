@@ -438,12 +438,31 @@ export function toSanitizedMarkdownHtml(markdown: string): string {
     // and other structured text that commonly trips the parse guard.
     sanitized = toSanitizedPlainTextHtml(body);
   } else {
-    sanitized = DOMPurify.sanitize(parseMarked(body, false), sanitizeOptionsOf());
+    sanitized = withTableBoxes(DOMPurify.sanitize(parseMarked(body, false), sanitizeOptionsOf()));
   }
   if (input.length <= MARKDOWN_CACHE_MAX_CHARS) {
     setCachedMarkdown(key, sanitized);
   }
   return sanitized;
+}
+
+/** The class of the box a table is typeset in (design.css; MarkdownView marks where it is scrolled). */
+export const TABLE_BOX_CLASS = "md-table";
+
+/**
+ * Every table in sanitized HTML, in its own box. The table itself is the scroll box on a narrow
+ * phone (design.css); the box around it is what says which way more of it lies — an edge a
+ * phone's hidden scrollbar never showed (2026-12-29). Run on HTML that is already sanitized:
+ * by then `<table` is a table or nothing, so the constant wrapper is all this adds.
+ */
+export function withTableBoxes(html: string): string {
+  if (!html.includes("<table")) {
+    return html;
+  }
+  return html.replace(
+    /<table>([\s\S]*?)<\/table>/g,
+    `<div class="${TABLE_BOX_CLASS}"><table>$1</table></div>`,
+  );
 }
 
 /** A text shown as it is written, with its line breaks — the look of a reply too long to typeset. */
@@ -542,7 +561,9 @@ export function renderMarkdownBlockHtml(
   if (live && markdownFeatures.completeTail && block.type !== "code" && block.type !== "html") {
     source = completeTrailingMarks(source);
   }
-  return DOMPurify.sanitize(parseMarked(block.defs + source, live), sanitizeOptionsOf());
+  return withTableBoxes(
+    DOMPurify.sanitize(parseMarked(block.defs + source, live), sanitizeOptionsOf()),
+  );
 }
 
 /**

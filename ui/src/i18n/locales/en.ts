@@ -1239,19 +1239,20 @@ export const en: TranslationMap = {
     resetAsk: "Clear this conversation's context?",
     resetYes: "Clear",
     resetCancel: "Cancel",
-    attach: "Attach an image",
+    attach: "Attach a file",
     mic: "Voice input",
     removeAttachment: "Remove {name}",
     attachmentsSendOnly:
       "Attachments go only with a new message. Send this text without them, or wait for the run to end.",
-    // 附件 (chat-parity C7): the gateway's `chat.send` takes images of up to 5,000,000 bytes
-    // and nothing that is not an image; said before the file is read.
-    attachmentTooLarge: "{name} is too large ({size}); images can be up to 5 MB.",
-    attachmentNotImage: "Only images can be attached for now; {name} is not one.",
+    // 附件 (chat-parity C7, documents 2026-12-29): the gateway's `chat.send` takes images and
+    // documents of up to 5,000,000 bytes each; said before the file is read.
+    attachmentTooLarge: "{name} is too large ({size}); attachments can be up to 5 MB.",
+    attachmentUnsupported:
+      "{name} is not a kind of file that can be attached; images, Word, Excel, PDF and text files can.",
     // Each image within 5 MB can still be too much together for one frame of the gateway's
     // socket; the limit is the one the gateway announced at hello.
     attachmentsTogetherTooLarge:
-      "The images and words come to {size}; one message can carry up to {limit}. Send fewer or smaller images.",
+      "The attachments and words come to {size}; one message can carry up to {limit}. Send fewer or smaller files.",
     // The slash-command panel's one line per command (ui/src/domain/chat-commands.ts).
     cmd: {
       help: "List every command",

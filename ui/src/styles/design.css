@@ -552,6 +552,49 @@ button[data-variant="danger"]:not(.btn-push):hover {
   vertical-align: top;
 }
 
+/* …and the table's box says which way more of it lies (2026-12-29). A phone hides the scrollbar,
+   so a table wider than the reply looked cut off with nothing to say it scrolls. The box carries
+   `data-scroll` (components/table-boxes.ts) and draws a shadow inside each edge that still has
+   table beyond it: the right one at the start, both in the middle, neither at the end or when
+   the whole table is in view. An inset shadow needs no opaque color, so it reads the same on
+   every surface; the overlay takes no touch — the table under it is what scrolls. */
+.bubble__markdown .md-table {
+  position: relative;
+  max-width: 100%;
+}
+
+.bubble__markdown .md-table::before,
+.bubble__markdown .md-table::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--motion-quart);
+}
+
+.bubble__markdown .md-table::before {
+  left: 0;
+}
+
+.bubble__markdown .md-table::after {
+  right: 0;
+}
+
+.bubble__markdown .md-table[data-scroll="start"]::after,
+.bubble__markdown .md-table[data-scroll="middle"]::after {
+  opacity: 1;
+  box-shadow: inset -14px 0 10px -10px rgb(0 0 0 / 0.32);
+}
+
+.bubble__markdown .md-table[data-scroll="middle"]::before,
+.bubble__markdown .md-table[data-scroll="end"]::before {
+  opacity: 1;
+  box-shadow: inset 14px 0 10px -10px rgb(0 0 0 / 0.32);
+}
+
 .bubble__markdown th {
   background: var(--surface-2);
   color: var(--ink-strong);

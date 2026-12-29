@@ -7,7 +7,7 @@ import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
 import { draftOf, focusAskOf, type ComposerDraft } from "../../../state/draftStore.ts";
 import { useStores } from "../../../state/stores-context.tsx";
-import { buildApiAttachments, frameBytesOf, megabytes } from "./attachments.ts";
+import { ATTACHMENT_ACCEPT, buildApiAttachments, frameBytesOf, megabytes } from "./attachments.ts";
 import {
   AttachmentStrip,
   ModeChips,
@@ -514,7 +514,7 @@ export function Composer({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={ATTACHMENT_ACCEPT}
                 multiple
                 hidden
                 onChange={(event) => {
