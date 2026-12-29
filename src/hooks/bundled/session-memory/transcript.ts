@@ -42,15 +42,17 @@ export function stripMessageMetadata(text: string): string {
 }
 
 /**
- * The user's words out of a stored turn, for what reads the transcript afterwards: the session
- * summary and the correction extraction, memory consolidation, the transcript tool, and the
- * dialogue archive. The transcript keeps the model's copy of a message — Feishu puts two
- * metadata blocks and a message id line in front of it, the gateway a sender block, and since
- * the prompt-cache split every turn carries the per-turn context and a stamp there too (session
- * file 2026-11-28) — and none of that is something the user said. A sender named in what is
- * left ("张三: …") stays: a group transcript keeps who said what.
+ * The user's words out of a stored turn, for what reads the turn afterwards: the session
+ * summary and the correction extraction, memory consolidation, the transcript tool, the
+ * dialogue archive — and, the moment the turn is over, persona extraction and fragment
+ * collection (`run/attempt.post-turn-words.ts`), which read the same model's copy from the run.
+ * The transcript keeps the model's copy of a message — Feishu puts two metadata blocks and a
+ * message id line in front of it, the gateway a sender block, and since the prompt-cache split
+ * every turn carries the per-turn context and a stamp there too (session file 2026-11-28); a
+ * document attached is in it whole (2026-12-29) — and none of that is something the user said.
+ * A sender named in what is left ("张三: …") stays: a group transcript keeps who said what.
  */
-function storedUserWords(text: string): string {
+export function storedUserWords(text: string): string {
   return stripEnvelope(stripInboundMetadata(stripMessageMetadata(text)));
 }
 

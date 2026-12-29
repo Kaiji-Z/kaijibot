@@ -172,6 +172,7 @@ import {
   resolveAttemptBootstrapContext,
   runAttemptContextEngineBootstrap,
 } from "./attempt.context-engine-helpers.js";
+import { postTurnWords } from "./attempt.post-turn-words.js";
 import {
   buildAfterTurnRuntimeContext,
   prependSystemPromptAddition,
@@ -2353,7 +2354,9 @@ export async function runEmbeddedAttempt(
           params.sessionKey &&
           (params.trigger === "user" || params.trigger === "manual")
         ) {
-          const turnSnapshot = messagesSnapshot.slice(prePromptMessageCount);
+          const { userText, assistantText } = postTurnWords(
+            messagesSnapshot.slice(prePromptMessageCount),
+          );
           const senderId = params.senderId;
           const agentId = params.agentId ?? "main";
 
@@ -2379,36 +2382,6 @@ export async function runEmbeddedAttempt(
                 if (!userId) {
                   return;
                 }
-
-                const extractText = (content: unknown): string => {
-                  if (typeof content === "string") {
-                    return content;
-                  }
-                  if (!Array.isArray(content)) {
-                    return "";
-                  }
-                  return content
-                    .filter(
-                      (p): p is { type: string; text: string } =>
-                        p &&
-                        typeof p === "object" &&
-                        typeof p.text === "string" &&
-                        (p.type === "text" || p.type === "output_text" || p.type === "input_text"),
-                    )
-                    .map((p) => p.text)
-                    .join(" ");
-                };
-
-                const userText = turnSnapshot
-                  .filter((m) => m.role === "user")
-                  .map((m) => extractText((m as unknown as Record<string, unknown>).content))
-                  .join(" ")
-                  .slice(-2000);
-                const assistantText = turnSnapshot
-                  .filter((m) => m.role === "assistant")
-                  .map((m) => extractText((m as unknown as Record<string, unknown>).content))
-                  .join(" ")
-                  .slice(-2000);
 
                 const persona = await store.loadOrCreate(agentId, userId);
                 const deps = createDefaultDeps();
