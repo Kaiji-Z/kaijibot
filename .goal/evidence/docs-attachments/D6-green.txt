@@ -1,0 +1,20 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/composer/
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/bot/composer/Composer.draft.test.tsx (6 tests) 381ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.submit.test.tsx (7 tests) 539ms
+ ✓ |ui| ui/src/features/bot/composer/attachments.test.tsx (8 tests) 615ms
+ ✓ |ui| ui/src/features/bot/composer/speech-script.test.ts (10 tests) 6ms
+ ✓ |ui| ui/src/features/bot/composer/audio-playback.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/picker-options.test.ts (10 tests) 2ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (35 tests) 2355ms
+
+ Test Files  7 passed (7)
+      Tests  81 passed (81)
+   Start at  09:00:17
+   Duration  2.82s (transform 190ms, setup 31ms, import 752ms, tests 3.90s, environment 1.55s)
+

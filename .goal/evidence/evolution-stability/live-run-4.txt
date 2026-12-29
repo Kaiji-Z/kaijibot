@@ -1,0 +1,86 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-quality.test.ts
+
+[test] queued behind the local heavy-check lock held by tsgo, pid 51821, cwd /Users/kaiji/dev/kaijibot...
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+
+  ═══ SKILL.md Draft ═══
+  Name: feishu-meeting-archive
+  Description: 将飞书会议纪要归档到飞书知识库(wiki)并从纪要中创建跟踪任务。适用于：用户要求归档会议纪要、把纪要保存到知识库空间、根据会议纪要中的待办创建任务等场景。Use when archiving Feishu meeting notes to a wiki space or creating follow-up tasks from meeting minutes.
+  Triggers (6): 帮我把昨天的会议纪要归档到知识库, 把产品评审会议纪要存到产品文档空间, 从会议纪要里创建跟踪任务, Archive the meeting notes to the Feishu wiki, Create follow-up tasks from the meeting minutes, 把纪要里的待办建成任务
+  Body lines: 37
+  Body preview:
+    ## Workflow
+    
+    ### 1. 查找会议
+    
+    - 调用 `feishu_vc_search` 搜索会议。将用户的模糊时间描述（如"昨天""上周"）转换为搜索关键词，通常包含会议主题词。
+    - 若结果不唯一，向用户列出候选会议让其确认，再继续。
+    
+    ### 2. 获取纪要
+    
+    - 用 `feishu_vc_notes` 以 meeting_id 获取纪要全文。
+    - 如需补充上下文（如关联文档），可用 `feishu_doc_fetch` 拉取。
+    
+    ### 3. 确定知识库空间
+    
+    - 调用 `feishu_wiki_spaces` 列出可用空间。
+  ═══════════════════
+
+  Quality: 10/10
+  Valid name: true | Description: true | Triggers: true (6)
+  Chinese triggers: true | English triggers: true
+  Under 200 lines: true (25) | Workflow section: true
+  References real tools: true
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+  Supervisor: PASS (mean 1.00)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+
+  ═══ SKILL.md Draft (Trial-Error) ═══
+  Name: rag-retrieval-debug
+  Description: Diagnose and fix low retrieval precision in RAG (Retrieval-Augmented Generation) systems. Guides systematic debugging across embedding models, chunking strategies, chunk overlap, and retrieval parameters. Use when KaijiBot needs to debug RAG pipelines, fix poor retrieval accuracy, improve search relevance, or troubleshoot queries like "检索精度低" / "retrieval results are irrelevant" / "RAG召回不准".
+  Triggers: "RAG检索精度低" / "RAG召回不准", "retrieval precision is too low" / "retrieval results are irrelevant", "优化chunk策略" / "tune chunking strategy", "embedding效果不好，怎么排查", "调整chunk_overlap参数", "调试RAG pipeline"
+  ═══════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+  Supervisor: PASS (mean 0.93)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 1] "归档产品评审会议纪要到飞书知识库并创建跟踪任务..." → feishu-meeting-archive
+  Quality: 10/10 | Triggers: 6 | Lines: 27
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 2] "批量导出飞书多维表格数据到Excel并按部门分组汇总..." → feishu-base-export-excel
+  Quality: 9/10 | Triggers: 6 | Lines: 30
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 3] "调试并修复RAG系统检索精度过低的问题..." → rag-retrieval-debug
+  Quality: 10/10 | Triggers: 6 | Lines: 29
+
+  All names: feishu-meeting-archive, feishu-base-export-excel, rag-retrieval-debug
+  Unique names: 3/3
+  Avg quality: 9.7/10
+
+
+ ✓ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests) 62628ms
+     ✓ generates a valid SKILL.md for a complex feishu task  9113ms
+     ✓ generates a valid SKILL.md for a trial-and-error debug task  12097ms
+     ✓ 3 rounds of skill generation produce distinct, valid drafts  41417ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  09:45:03
+   Duration  62.85s (transform 51ms, setup 5ms, import 169ms, tests 62.63s, environment 0ms)
+
+exit=0

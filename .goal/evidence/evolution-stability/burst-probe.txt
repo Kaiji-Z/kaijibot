@@ -1,0 +1,19 @@
+— 8 parallel —
+#0 http 200 1679ms finish=stop content="ok0" error=: retryAfter=
+#1 http 200 939ms finish=stop content="ok1" error=: retryAfter=
+#2 http 200 1374ms finish=stop content="ok2" error=: retryAfter=
+#3 http 200 1512ms finish=stop content="ok3" error=: retryAfter=
+#4 http 429 245ms finish=undefined content=null error=1302:Rate limit reached for requests retryAfter=
+#5 http 429 249ms finish=undefined content=null error=1302:Rate limit reached for requests retryAfter=
+#6 http 200 1010ms finish=stop content="ok6" error=: retryAfter=
+#7 http 200 937ms finish=stop content="ok7" error=: retryAfter=
+— 8 sequential, no delay —
+#100 http 200 860ms finish=stop content="ok100" error=: retryAfter=
+#101 http 200 1625ms finish=stop content="ok101" error=: retryAfter=
+#102 http 200 851ms finish=stop content="ok102" error=: retryAfter=
+#103 http 200 1085ms finish=stop content="ok103" error=: retryAfter=
+#104 http 200 812ms finish=stop content="ok104" error=: retryAfter=
+#105 http 200 765ms finish=stop content="ok105" error=: retryAfter=
+#106 http 200 977ms finish=stop content="ok106" error=: retryAfter=
+#107 http 200 697ms finish=stop content="ok107" error=: retryAfter=
+exit=0

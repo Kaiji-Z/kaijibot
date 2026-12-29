@@ -1,0 +1,104 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/chat-attachments.documents.test.ts src/gateway/server-methods/chat.documents.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: into the context (D3) > a PDF is read the same way, by its text layer
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF without a text layer is refused by name
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Indexing all PDF objects
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ❯ |gateway| src/gateway/chat-attachments.documents.test.ts (20 tests | 1 failed) 241ms
+     ✓ takes a text file, and a Markdown file whose browser mime is empty, by its name 16ms
+     ✓ refuses a type that is not on the list, by the file's name 1ms
+     ✓ refuses a document that is really an image 0ms
+     ✓ refuses a document over the size limit, as an image is refused 14ms
+     ✓ keeps each item of a mixed batch in its place on a model with vision 0ms
+     ✓ and on a text-only model, where the image is saved and the document still read 1ms
+     ✓ with the switch off, drops a document the way it always dropped a non-image 0ms
+     ✓ an item with no `type` is still an image, whatever its mime says 0ms
+     ✓ the block carries the file's words inside an untrusted boundary, and no base64 1ms
+     ✓ a PDF is read the same way, by its text layer 145ms
+     ✓ text past 200,000 characters is cut, and the block says how much was left out 5ms
+     ✓ a boundary marker written inside the document does not open a second boundary 0ms
+     ✓ a file that is empty, or only blanks, is refused by name 0ms
+     ✓ a binary file that goes by a text name is refused, whatever gave it away 1ms
+     ✓ a UTF-16 file is read by its byte-order mark 0ms
+     ✓ a PDF without a text layer is refused by name 1ms
+     ✓ a PDF near the size limit whose text is short goes through whole 50ms
+     ✓ a name that carries line breaks or brackets is one clean line in the marker 0ms
+     × is on when the config says nothing 3ms (retry x1)
+     ✓ is off only when it is set to false 0ms
+ ❯ |gateway| src/gateway/server-methods/chat.documents.test.ts (6 tests | 1 failed) 128ms
+     ✓ reaches a model with vision as the words, then an untrusted file block — no base64 107ms
+     ✓ reaches a text-only model the same way 5ms
+     ✓ a refused document answers INVALID_REQUEST with the file's name, and dispatches nothing 2ms
+     ✓ the same idempotencyKey sent again dispatches nothing more 3ms
+     × is on when the config does not mention the switch 9ms (retry x1)
+     ✓ with gateway.attachments.documents off, the words go alone 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > the switch: gateway.attachments.documents > is on when the config says nothing
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > the switch: gateway.attachments.documents > is on when the config says nothing
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/gateway/chat-attachments.documents.test.ts:341:58
+    339| describe("the switch: gateway.attachments.documents", () => {
+    340|   it("is on when the config says nothing", () => {
+    341|     expect(resolveDocumentAttachmentsEnabled(undefined)).toBe(true);
+       |                                                          ^
+    342|     expect(resolveDocumentAttachmentsEnabled({} as never)).toBe(true);
+    343|     expect(resolveDocumentAttachmentsEnabled({ gateway: {} } as never)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > is on when the config does not mention the switch
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > is on when the config does not mention the switch
+AssertionError: expected '帮我看看这份' to contain '[document attached: notes.txt]\n<file…'
+
+- Expected
++ Received
+
+- [document attached: notes.txt]
+- <file name="notes.txt"
++ 帮我看看这份
+
+ ❯ src/gateway/server-methods/chat.documents.test.ts:290:43
+    288|     const respond = await send({ context, idempotencyKey: "doc-default…
+    289|     expect(respond.mock.calls[0]?.[0]).toBe(true);
+    290|     expect(mockState.dispatches[0]?.body).toContain('[document attache…
+       |                                           ^
+    291|   });
+    292|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 24 passed (26)
+   Start at  08:40:14
+   Duration  733ms (transform 248ms, setup 13ms, import 705ms, tests 369ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

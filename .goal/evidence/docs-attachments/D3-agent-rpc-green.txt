@@ -1,0 +1,14 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-methods/agent.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/server-methods/agent.test.ts (27 tests) 89ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  01:57:26
+   Duration  652ms (transform 195ms, setup 7ms, import 520ms, tests 89ms, environment 0ms)
+

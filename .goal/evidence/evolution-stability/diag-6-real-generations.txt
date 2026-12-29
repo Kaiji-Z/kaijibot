@@ -1,0 +1,39 @@
+(node:45381) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+=== round 1 · complex ===
+http 200 in 8423 ms | finish=stop | content 1280 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":698,"completion_tokens_details":{"reasoning_tokens":697},"prompt_tokens":4415,"prompt_tokens_details":{"cached_tokens":0},"total_tokens":5113}
+draft name: feishu-archive-meeting-notes | TEMPLATE FALLBACK: false | triggers 6
+conditions: {"startsWithDash":true,"dashCount":2,"hasSecondDash":true,"nameLine":"feishu-archive-meeting-notes","descLine":"归档飞书会议纪要到知识库并创建跟踪任务。当用户需要将飞书视频会议（VC）纪要保存到飞书知识库（Wiki）、从纪要中提取待","bodyChars":1081,"triggersHeadingExact":true,"headings":["归档飞书会议纪要到知识库并创建跟踪任务","Triggers","工作流程","1. 查找会议","2. 确认知识库空间","3. 创建知识库文档并写入纪要","4. 提取待办并创建任务（可选）","5. 汇报结果","注意事项"]}
+
+=== round 1 · debug ===
+http 200 in 10405 ms | finish=stop | content 1996 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":859,"completion_tokens_details":{"reasoning_tokens":858},"prompt_tokens":4316,"prompt_tokens_details":{"cached_tokens":0},"total_tokens":5175}
+draft name: debug-rag-retrieval-precision | TEMPLATE FALLBACK: false | triggers 7
+conditions: {"startsWithDash":false,"dashCount":2,"hasSecondDash":true,"nameLine":"debug-rag-retrieval-precision","descLine":"|","bodyChars":1610,"triggersHeadingExact":true,"headings":["Triggers","核心原则：按排查顺序定位，勿盲目试错","工作流","修改示例","修复前","修复后","修复前：固定长度切分破坏语义","修复后：按分隔符递归切分","验证清单"]}
+
+=== round 2 · complex ===
+http 200 in 8439 ms | finish=stop | content 1449 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":734,"completion_tokens_details":{"reasoning_tokens":733},"prompt_tokens":4415,"prompt_tokens_details":{"cached_tokens":4352},"total_tokens":5149}
+draft name: feishu-meeting-archive | TEMPLATE FALLBACK: false | triggers 6
+conditions: {"startsWithDash":false,"dashCount":2,"hasSecondDash":true,"nameLine":"feishu-meeting-archive","descLine":"将飞书妙记会议纪要归档到飞书知识库(Wiki)并从纪要中提取待办创建跟踪任务。Use when the user ask","bodyChars":1100,"triggersHeadingExact":true,"headings":["飞书会议纪要归档与任务跟踪","Triggers","Workflow","1. 查找会议","2. 获取纪要","3. 确定知识库空间","4. 创建文档并写入","5. 创建跟踪任务（按需）","Notes"]}
+
+=== round 2 · debug ===
+http 200 in 9551 ms | finish=stop | content 1479 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":742,"completion_tokens_details":{"reasoning_tokens":741},"prompt_tokens":4316,"prompt_tokens_details":{"cached_tokens":4288},"total_tokens":5058}
+draft name: rag-retrieval-debug | TEMPLATE FALLBACK: false | triggers 6
+conditions: {"startsWithDash":false,"dashCount":2,"hasSecondDash":true,"nameLine":"rag-retrieval-debug","descLine":"调试并修复RAG系统检索精度过低的系统性排查技能。适用于检索质量差、召回不准、测试失败、需要调整chunk策略、chun","bodyChars":1200,"triggersHeadingExact":true,"headings":["RAG 检索精度调试","Triggers","核心原则","排查工作流","修改规范","验证清单","常见根因速查"]}
+
+=== round 3 · complex ===
+http 200 in 8687 ms | finish=stop | content 1423 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":718,"completion_tokens_details":{"reasoning_tokens":717},"prompt_tokens":4415,"prompt_tokens_details":{"cached_tokens":4352},"total_tokens":5133}
+draft name: feishu-archive-meeting-notes | TEMPLATE FALLBACK: false | triggers 6
+conditions: {"startsWithDash":true,"dashCount":2,"hasSecondDash":true,"nameLine":"feishu-archive-meeting-notes","descLine":"将飞书会议纪要归档到飞书知识库（Wiki），并可选地将纪要中的待办事项创建为飞书任务。当用户需要归档会议纪要、保存会议记","bodyChars":1159,"triggersHeadingExact":true,"headings":["归档飞书会议纪要并创建跟踪任务","Triggers","Workflow","1. 查找会议","2. 获取纪要内容","3. 确定知识库空间","4. 创建知识库文档","5. 创建跟踪任务（可选，需用户确认）","Best Practices"]}
+
+=== round 3 · debug ===
+http 200 in 9761 ms | finish=stop | content 1544 chars | reasoning 0 chars | error=none
+usage: {"completion_tokens":722,"completion_tokens_details":{"reasoning_tokens":721},"prompt_tokens":4316,"prompt_tokens_details":{"cached_tokens":4288},"total_tokens":5038}
+draft name: debug-rag-retrieval | TEMPLATE FALLBACK: false | triggers 6
+conditions: {"startsWithDash":false,"dashCount":2,"hasSecondDash":true,"nameLine":"debug-rag-retrieval","descLine":"系统化调试RAG（检索增强生成）系统检索精度低的问题。覆盖 embedding 模型配置、chunk 切分策略、chun","bodyChars":1178,"triggersHeadingExact":true,"headings":["调试 RAG 检索精度","Triggers","Key Lesson","Workflow","Anti-Patterns","Checklist"]}
+exit=0

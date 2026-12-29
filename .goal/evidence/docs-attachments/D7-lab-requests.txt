@@ -1,0 +1,187 @@
+D7 实验网关里模型收到的东西（原始请求体的消息文本，逐字；不含任何鉴权头）。
+网关：仓库构建产物，端口 18796，一次性状态目录，脚本化的 OpenAI 兼容替身模型在 18999 记录请求体。
+
+修复前（09:03；认知层关）：#1 主对话，#2 画像抽取，#3 思维碎片收集。
+修复后（09:12 重建并重启；认知层开，与生产布局一致：发件人块 → 模式段落 → 时间戳 + 用户的话 + 文档块）：#4 模式分类，#5 主对话，#6 画像抽取，#7 思维碎片收集。
+
+===== 修复前 · #2 画像抽取 =====
+整份请求体：文件块 2 个，不可信边界 2 处，发件人块 1 个，时间戳 1 个，模式段落 0 个
+给模型的「用户说的话」：
+Sender (untrusted metadata):
+```json
+{
+  "label": "KaijiBot Control UI (operator)",
+  "id": "operator",
+  "name": "KaijiBot Control UI",
+  "username": "KaijiBot Control UI"
+}
+```
+
+[Tue 2026-12-29 09:03 GMT+8] 这两份帮我看看
+
+[document attached: plan.md]
+<file name="plan.md" mime="text/markdown">
+
+<<<EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
+Source: External
+---
+# 周末计划
+
+- 周六上午去公园放风筝
+- 周日下午整理书架，把《城市与狗》放回第二层
+- 买一袋花土
+
+<<<END_EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
+</file>
+
+[document attached: notes.txt]
+<file name="notes.txt" mime="text/plain">
+
+<<<EXTERNAL_UNTRUSTED_CONTENT id="84b31d7b6e509c02">>>
+Source: External
+---
+周三：给花浇水
+Thursday: call the dentist
+周五：取快递
+
+<<<END_EXTERNAL_UNTRUSTED_CONTENT id="84b31d7b6e509c02">>>
+</file>
+
+===== 修复前 · #3 思维碎片收集 =====
+整份请求体：文件块 1 个，不可信边界 1 处，发件人块 1 个，时间戳 1 个，模式段落 0 个
+给模型的「用户说的话」：
+Sender (untrusted metadata):
+```json
+{
+  "label": "KaijiBot Control UI (operator)",
+  "id": "operator",
+  "name": "KaijiBot Control UI",
+  "username": "KaijiBot Control UI"
+}
+```
+
+[Tue 2026-12-29 09:03 GMT+8] 这两份帮我看看
+
+[document attached: plan.md]
+<file name="plan.md" mime="text/markdown">
+
+<<<EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
+Source: External
+---
+# 周末计划
+
+- 周六上午去公园放风筝
+- 周日下午整理书架，把《城市与狗》放回第二层
+- 买一袋花土
+
+<<<END_EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
+</file>
+
+[document a…
+
+===== 修复后 · #6 画像抽取 =====
+整份请求体：文件块 0 个，不可信边界 0 处，发件人块 0 个，时间戳 0 个，模式段落 0 个
+给模型的「用户说的话」：
+周末的计划帮我看看，顺便记一下我喜欢放风筝
+
+[document attached: plan.md]
+
+===== 修复后 · #7 思维碎片收集 =====
+整份请求体：文件块 0 个，不可信边界 0 处，发件人块 0 个，时间戳 0 个，模式段落 0 个
+给模型的「用户说的话」：
+周末的计划帮我看看，顺便记一下我喜欢放风筝
+
+[document attached: plan.md]
+
+===== 修复后 · #5 主对话（模型照旧拿到文档） =====
+整份请求体：文件块 3 个，模式段落 1 个；用户这句话后面 200 字：
+"周末的计划帮我看看，顺便记一下我喜欢放风筝\n\n[document attached: plan.md]\n<file name=\"plan.md\" mime=\"text/markdown\">\n\n<<<EXTERNAL_UNTRUSTED_CONTENT id=\"a9bc0823c49ff0dc\">>>\nSource: External\n---\n# 周末计划\n\n- 周六上午去公园放风筝\n- 周日下午整理书架，把《城市与狗》放回第二层\n- 买一袋花土\n\n<<<END_EXTERNAL_UNTRUSTED_CONTENT "
+
+===== 真 Word + Excel（09:15，从浏览器界面附上 季度计划.docx 3.6 KB、预算.xlsx 1.4 KB）=====
+#8 主对话：模型收到的这一回合（逐字；整份请求体里 ≥200 字符的 base64 串 0 个）：
+    | 这两份表格和文档帮我看看
+    | 
+    | [document attached: 季度计划.docx]
+    | <file name="季度计划.docx" mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    | 
+    | <<<EXTERNAL_UNTRUSTED_CONTENT id="89e7b0b849648b43">>>
+    | Source: External
+    | ---
+    | 季度计划
+    | 第一段：给花浇水 & 收邮件。
+    | 项目
+    | 金额
+    | 书
+    | 120
+    | 车票
+    | 45
+    | 第二段在表格之后。
+    | <<<END_EXTERNAL_UNTRUSTED_CONTENT id="89e7b0b849648b43">>>
+    | </file>
+    | 
+    | [document attached: 预算.xlsx]
+    | <file name="预算.xlsx" mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    | 
+    | <<<EXTERNAL_UNTRUSTED_CONTENT id="1f66dc769c147c6a">>>
+    | Source: External
+    | ---
+    | ## Sheet: 预算
+    | 房租 36000
+    | 伙食 18000
+    | <<<END_EXTERNAL_UNTRUSTED_CONTENT id="1f66dc769c147c6a">>>
+    | </file>
+
+#9 画像抽取 / #10 思维碎片收集：给模型的「用户说的话」——
+#9:
+    | 这两份表格和文档帮我看看
+    | 
+    | [document attached: 季度计划.docx]
+    | 
+    | [document attached: 预算.xlsx]
+#10:
+    | 这两份表格和文档帮我看看
+    | 
+    | [document attached: 季度计划.docx]
+    | 
+    | [document attached: 预算.xlsx]
+
+===== 规格点名的组合：一份 .pdf + 一份 .txt（09:26，390 px 英文，截图 D7-pdf-and-text-390-en.png）=====
+附件条：report.pdf 617 B、notes.txt 68 B，两张文档卡，卡里没有 <img>。
+#11 主对话：模型收到的这一回合（逐字）：
+    | PDF 和文本各一份，看看
+    | 
+    | [document attached: report.pdf]
+    | <file name="report.pdf" mime="application/pdf">
+    | 
+    | <<<EXTERNAL_UNTRUSTED_CONTENT id="cc918e6a33e9cb81">>>
+    | Source: External
+    | ---
+    | Quarterly plan: ship document attachments.
+    | <<<END_EXTERNAL_UNTRUSTED_CONTENT id="cc918e6a33e9cb81">>>
+    | </file>
+    | 
+    | [document attached: notes.txt]
+    | <file name="notes.txt" mime="text/plain">
+    | 
+    | <<<EXTERNAL_UNTRUSTED_CONTENT id="a09e06cdc6030cfd">>>
+    | Source: External
+    | ---
+    | 周三：给花浇水
+    | Thursday: call the dentist
+    | 周五：取快递
+    | 
+    | <<<END_EXTERNAL_UNTRUSTED_CONTENT id="a09e06
+
+#12 画像抽取 / #13 思维碎片收集：给模型的「用户说的话」——
+#12:
+    | PDF 和文本各一份，看看
+    | 
+    | [document attached: report.pdf]
+    | 
+    | [document attached: notes.txt]
+#13:
+    | PDF 和文本各一份，看看
+    | 
+    | [document attached: report.pdf]
+    | 
+    | [document attached: notes.txt]

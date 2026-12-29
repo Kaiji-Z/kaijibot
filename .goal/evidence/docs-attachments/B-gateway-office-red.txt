@@ -1,0 +1,111 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/chat-attachments.documents.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: into the context (D3) > a PDF is read the same way, by its text layer
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF without a text layer is refused by name
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Indexing all PDF objects
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ❯ |gateway| src/gateway/chat-attachments.documents.test.ts (23 tests | 3 failed) 253ms
+     ✓ takes a text file, and a Markdown file whose browser mime is empty, by its name 8ms
+     × refuses a type that is not on the list, by the file's name 3ms (retry x1)
+     ✓ refuses a document that is really an image 1ms
+     ✓ refuses a document over the size limit, as an image is refused 13ms
+     ✓ keeps each item of a mixed batch in its place on a model with vision 1ms
+     ✓ and on a text-only model, where the image is saved and the document still read 0ms
+     ✓ with the switch off, drops a document the way it always dropped a non-image 0ms
+     ✓ an item with no `type` is still an image, whatever its mime says 0ms
+     ✓ the block carries the file's words inside an untrusted boundary, and no base64 1ms
+     ✓ a PDF is read the same way, by its text layer 163ms
+     ✓ text past 200,000 characters is cut, and the block says how much was left out 5ms
+     ✓ a boundary marker written inside the document does not open a second boundary 0ms
+     ✓ a file that is empty, or only blanks, is refused by name 0ms
+     ✓ a binary file that goes by a text name is refused, whatever gave it away 0ms
+     ✓ a UTF-16 file is read by its byte-order mark 0ms
+     ✓ a PDF without a text layer is refused by name 1ms
+     ✓ a PDF near the size limit whose text is short goes through whole 50ms
+     ✓ a name that carries line breaks or brackets is one clean line in the marker 0ms
+     × reads a Word document by its words, whatever the client declared 3ms (retry x1)
+     × reads an Excel workbook sheet by sheet, with the numbers a formula last calculated 2ms (retry x1)
+     ✓ refuses a zip that goes by an office name but is not one, by name 0ms
+     ✓ is on when the config says nothing 0ms
+     ✓ is off only when it is set to false 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: accepted (D2) > refuses a type that is not on the list, by the file's name
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: accepted (D2) > refuses a type that is not on the list, by the file's name
+AssertionError: expected 'Error: attachment 方案.pptx: unsupporte…' to match /supported.*Word and Excel/i
+
+- Expected:
+/supported.*Word and Excel/i
+
++ Received:
+"Error: attachment 方案.pptx: unsupported file type (application/vnd.openxmlformats-officedocument.presentationml.presentation); supported are plain text, Markdown, HTML, CSV, JSON and PDF"
+
+ ❯ src/gateway/chat-attachments.documents.test.ts:126:21
+    124|       "application/vnd.openxmlformats-officedocument.presentationml.pr…
+    125|     );
+    126|     expect(message).toMatch(/supported.*Word and Excel/i);
+       |                     ^
+    127|   });
+    128|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: Word and Excel > reads a Word document by its words, whatever the client declared
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: Word and Excel > reads a Word document by its words, whatever the client declared
+Error: attachment 纪要.docx: unsupported file type (application/vnd.openxmlformats-officedocument.wordprocessingml.document); supported are plain text, Markdown, HTML, CSV, JSON and PDF
+ ❯ readDocumentAttachment src/gateway/chat-attachment-document.ts:107:11
+    105|   }
+    106|   if (!mimeType || !limits.allowedMimes.has(mimeType)) {
+    107|     throw new Error(
+       |           ^
+    108|       `attachment ${name}: unsupported file type${mimeType ? ` (${mime…
+    109|         "supported are plain text, Markdown, HTML, CSV, JSON and PDF",
+ ❯ Module.parseMessageWithAttachments src/gateway/chat-attachments.ts:382:35
+ ❯ parse src/gateway/chat-attachments.documents.test.ts:75:18
+ ❯ src/gateway/chat-attachments.documents.test.ts:355:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: Word and Excel > reads an Excel workbook sheet by sheet, with the numbers a formula last calculated
+ FAIL  |gateway| src/gateway/chat-attachments.documents.test.ts > a document attachment: Word and Excel > reads an Excel workbook sheet by sheet, with the numbers a formula last calculated
+Error: attachment 预算.xlsx: unsupported file type (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet); supported are plain text, Markdown, HTML, CSV, JSON and PDF
+ ❯ readDocumentAttachment src/gateway/chat-attachment-document.ts:107:11
+    105|   }
+    106|   if (!mimeType || !limits.allowedMimes.has(mimeType)) {
+    107|     throw new Error(
+       |           ^
+    108|       `attachment ${name}: unsupported file type${mimeType ? ` (${mime…
+    109|         "supported are plain text, Markdown, HTML, CSV, JSON and PDF",
+ ❯ Module.parseMessageWithAttachments src/gateway/chat-attachments.ts:382:35
+ ❯ parse src/gateway/chat-attachments.documents.test.ts:75:18
+ ❯ src/gateway/chat-attachments.documents.test.ts:376:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 20 passed (23)
+   Start at  08:51:42
+   Duration  440ms (transform 65ms, setup 6ms, import 144ms, tests 253ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

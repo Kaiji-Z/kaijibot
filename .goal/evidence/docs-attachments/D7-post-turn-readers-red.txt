@@ -1,0 +1,213 @@
+D7 回合后读者：红。第一次红是 2026-12-29 09:09 看到的（测试先写，对着从 attempt.ts 原样搬出来的代码跑：5 个里 4 个红，「助手原话」那条通过）。
+
+本文件是事后复跑存的——修复那一行（storedUserWords）临时拿掉再跑一次；第 6、7 例（认知层段落、短句按短句算）是之后补的。
+
+随后原样恢复：grep 确认那一行回来了，绿文件即复跑结果。
+
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts (7 tests | 6 failed) 8ms
+     × names a document in one line, without its text 5ms
+     × keeps the user's own words when a document is too long to fit 1ms
+     × takes off the sender block and the stamp, not the words 0ms
+     × names an image without the gateway's directory 0ms
+     ✓ gives the assistant's text as it is 0ms
+     × takes the turn context off a turn the cognitive layer wrote in front of the words 1ms
+     × measures a short reply as short: the sender block once made every reply a long one 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > names a document in one line, without its text
+AssertionError: expected 'Sender (untrusted metadata):\n```json…' to be '这两份帮我看看\n\n[document attached: plan.m…' // Object.is equality
+
+- Expected
++ Received
+
+- 这两份帮我看看
++ Sender (untrusted metadata):
++ ```json
++ {
++   "label": "KaijiBot Control UI (operator)",
++   "id": "operator",
++   "name": "KaijiBot Control UI"
++ }
++ ```
++
++ [Tue 2026-12-29 09:03 GMT+8] 这两份帮我看看
+
+  [document attached: plan.md]
++ <file name="plan.md" mime="text/markdown">
+
++ <<<EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ Source: External
++ ---
++ # 周末计划
++
++ - 周六上午去公园放风筝
++ <<<END_EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ </file>
++
+  [document attached: notes.txt]
++ <file name="notes.txt" mime="text/plain">
++
++ <<<EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ Source: External
++ ---
++ 周三：给花浇水
++ <<<END_EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ </file>
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:65:22
+     63|     );
+     64|     // The marker lines stay where the gateway put them, a blank line …
+     65|     expect(userText).toBe(
+       |                      ^
+     66|       `${WORDS}\n\n[document attached: plan.md]\n\n[document attached:…
+     67|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > keeps the user's own words when a document is too long to fit
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:73:40
+     71|     const long = DOCUMENT_BLOCK("report.pdf", "application/pdf", "正文".…
+     72|     const { userText } = postTurnWords(turn(storedTurn(`${WORDS}\n\n${…
+     73|     expect(userText.startsWith(WORDS)).toBe(true);
+       |                                        ^
+     74|     expect(userText).not.toContain("正文");
+     75|     expect(userText).toContain("[document attached: report.pdf]");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > takes off the sender block and the stamp, not the words
+AssertionError: expected 'Sender (untrusted metadata):\n```json…' to be '这两份帮我看看' // Object.is equality
+
+- Expected
++ Received
+
+- 这两份帮我看看
++ Sender (untrusted metadata):
++ ```json
++ {
++   "label": "KaijiBot Control UI (operator)",
++   "id": "operator",
++   "name": "KaijiBot Control UI"
++ }
++ ```
++
++ [Tue 2026-12-29 09:03 GMT+8] 这两份帮我看看
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:82:22
+     80|       turn(storedTurn(`[Tue 2026-12-29 09:03 GMT+8] ${WORDS}`, [SENDER…
+     81|     );
+     82|     expect(userText).toBe(WORDS);
+       |                      ^
+     83|   });
+     84|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > names an image without the gateway's directory
+AssertionError: expected '[Tue 2026-12-29 09:03 GMT+8] 这是什么\n\n…' to be '这是什么\n\n[image attached]' // Object.is equality
+
+- Expected
++ Received
+
+- 这是什么
+-
+- [image attached]
++ [Tue 2026-12-29 09:03 GMT+8] 这是什么
++
++ [image attached: /Users/x/.kaijibot/media/inbound/a1b2.png]
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:91:22
+     89|       ),
+     90|     );
+     91|     expect(userText).toBe("这是什么\n\n[image attached]");
+       |                      ^
+     92|   });
+     93|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > takes the turn context off a turn the cognitive layer wrote in front of the words
+AssertionError: expected 'Sender (untrusted metadata):\n```json…' to be '这两份帮我看看\n\n[document attached: plan.m…' // Object.is equality
+
+- Expected
++ Received
+
+- 这两份帮我看看
++ Sender (untrusted metadata):
++ ```json
++ {
++   "label": "KaijiBot Control UI (operator)",
++   "id": "operator",
++   "name": "KaijiBot Control UI"
++ }
++ ```
++
++ ## Current Mode: Hybrid
++ Execute the task first, then offer a brief relevant insight (1-2 sentences)
++ if one naturally emerges from the context.
++ Keep insights concise unless the user engages with them.
+
++ [Tue 2026-12-29 09:03 GMT+8] 这两份帮我看看
++
+  [document attached: plan.md]
++ <file name="plan.md" mime="text/markdown">
++
++ <<<EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ Source: External
++ ---
++ # 周末计划
++ <<<END_EXTERNAL_UNTRUSTED_CONTENT id="97407b378903e6fb">>>
++ </file>
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:109:22
+    107|       ),
+    108|     );
+    109|     expect(userText).toBe(`${WORDS}\n\n[document attached: plan.md]`);
+       |                      ^
+    110|   });
+    111|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts > post-turn words: what the user said > measures a short reply as short: the sender block once made every reply a long one
+AssertionError: expected 173 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 173
+
+ ❯ src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts:119:70
+    117|     );
+    118|     const signals = extractImplicitSignals(userText);
+    119|     expect(signals.find((s) => s.type === "response_length")?.value).t…
+       |                                                                      ^
+    120|     expect(classifySentimentFromSignals(signals)).toBe("negative");
+    121|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  09:18:41
+   Duration  135ms (transform 25ms, setup 6ms, import 78ms, tests 8ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

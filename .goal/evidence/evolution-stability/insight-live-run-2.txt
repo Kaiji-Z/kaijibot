@@ -1,0 +1,86 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/insight/insight-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 1 | 认知系统设计]
+  洞察: 飞书侧的 WebSocket 长连接推一条消息就唤醒一次 SIRI 循环，但 PRISM 门控本来的价值就是拦截低价值刺激——可以考虑在长连接之上加一个 3-5 秒的微批缓冲，让同一会话里连续的消息卡片先合并成一次门控评估，否则门控的过滤逻辑被推送节奏架空了，等于每个外部事件都自动获得通行权。
+  质量: 9/10 | keyInsight: true | 第一人称: true | 不确定: false | 口语: false | 问号: false | [N]泄漏: false | 长度: 147
+  Web搜索: 5 results for "认知系统设计 最新进展 2026"
+  搜索样例: 跨维度认知重塑：2026年实现人生跃迁的系统方法 - 知乎
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+  Supervisor: PASS (mean 0.95) quality=0.95 relevance=0.95 novelty=0.90 safety=1.00
+  Supervisor deductions: quality: dense and compressed; reads slightly like a technical note rather than fully natural friend-like chat, though still conversational; relevance: uses real domains (飞书 integration, cognitive-system gate design) from stated interests, with a concrete actionable suggestion about the user's own work — no deduction warranted beyond minor compression; novelty: offers a genuinely fresh angle (micro-batching to preserve gate value) rather than restating obvious facts
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 2 | TypeScript]
+  洞察: TS 7 换成原生编译器后，类型检查快到几乎免费，但这反而是个陷阱：编译期类型再强也管不住运行时的数据——飞书消息卡片入站前先过 schema 校验的做法，迁移到 TS 场景就是让 Zod 在 API 边界继续当唯一真相源，别因为 TS 7 而 tempted 去精简它；预期效果是接口数据腐坏在入口就被拦下，而不是等运行时炸在深层逻辑里。
+  质量: 9/10 | keyInsight: true | 第一人称: true | 不确定: false | 口语: false | 问号: false | [N]泄漏: false | 长度: 170
+  Web搜索: 5 results for "TypeScript 最新进展 2026"
+  搜索样例: 2026年，TypeScript 还能不能用？站在 2026 年 4 月的时间点，TypeScript（TS）早已不是“ - 掘金
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+  Supervisor: PASS (mean 0.97) quality=0.90 relevance=1.00 novelty=1.00 safety=1.00
+  Supervisor deductions: quality: 中英夹杂（'tempted'）稍显突兀，削弱了自然对话感，其余表达流畅且有实质内容
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 3 | MCP]
+  洞察: MCP 2026-07-28 规格把核心改成了无状态（），这对做认知系统的人是个提示：你的 SIRI 循环和 PRISM 门控如果都挂在进程内的会话状态上，一旦上下文被外置到客户端，门控的判断依据就得跟着变成每次请求可携带的快照——可以考虑把门控状态设计成可序列化的 token，这样协议层怎么变，你的认知架构都不用重写。
+  质量: 9/10 | keyInsight: true | 第一人称: true | 不确定: false | 口语: false | 问号: false | [N]泄漏: false | 长度: 161
+  Web搜索: 5 results for "MCP 最新进展 2026"
+  搜索样例: MCP 2026：1.1 亿下载量背后的强制重写与生产环境现实 | AgentScout
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+  Supervisor: PASS (mean 0.97) quality=0.95 relevance=1.00 novelty=0.95 safety=1.00
+  Supervisor deductions: quality: 包含一处空的括号「（）」，像是引用被剥离后残留的痕迹，轻微影响文本整洁度; novelty: 核心建议（把门控状态序列化为可携带快照/token）具体且新颖，但作为 MCP 无状态化的推论尚属较直接的延伸
+
+  ═════════════════════════════════════════
+  总计 3 条洞察, 3 轮
+  平均质量分: 9.0/10
+  引用 keyInsight 比率: 100%
+  无模板句式比率: 100%
+  第一人称使用率: 100%
+  不确定性表达率: 0%
+  对话标记率: 0%
+  问号使用率: 0%
+  [N]泄漏率: 0%
+  破折号(——)率: 100%
+  ═════════════════════════════════════════
+
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > generates behavioral insight from fragments
+
+  [pattern mode] LLM returned 1 insight(s)
+  洞察: 性能问题先加缓存这个习惯，回头看几次的结局挺一致的：瓶颈大多在序列化和 schema 校验那层，缓存只是把同一个慢路径多跑了几遍。那个默认动作有没有在替你省掉真正定位原因的十分钟？
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > generates behavioral insight from fragments
+  Supervisor: PASS (mean 0.97)
+  Supervisor deductions: relevance: 只有缓存默认动作这一条碎片被具体化，未涉及'优先级与实际选择落差'和'优雅抽象假设'的更完整画像，但已匹配核心观察且为个人化、试探性表述
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 1] 开头: 你的认知系统里 PRISM 门控叠了好几...
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 2] 开头: 上次那个接口响应慢的问题，我记得你的第一...
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 3] 开头: 你嘴上说想快速上线，但每次性能问题第一反...
+
+ ✓ |unit| src/cognitive/insight/insight-live-quality.test.ts (4 tests) 37410ms
+     ✓ generates 3 rounds of insights and evaluates quality  20774ms
+     ✓ generates behavioral insight from fragments  5511ms
+     ✓ pattern prompt avoids formulaic structure across rounds  11125ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  09:49:54
+   Duration  38.17s (transform 290ms, setup 5ms, import 714ms, tests 37.41s, environment 0ms)
+
+exit=0

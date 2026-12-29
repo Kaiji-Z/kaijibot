@@ -1,0 +1,15 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/llm-draft-generator.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |unit| src/cognitive/evolution/llm-draft-generator.test.ts (34 tests) 6ms
+
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Start at  09:32:19
+   Duration  59ms (transform 5ms, setup 5ms, import 10ms, tests 6ms, environment 0ms)
+
+exit=0

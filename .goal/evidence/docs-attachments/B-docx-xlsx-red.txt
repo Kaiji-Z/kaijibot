@@ -1,0 +1,30 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/media/office-extract.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |media| src/media/office-extract.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |media| src/media/office-extract.test.ts [ src/media/office-extract.test.ts ]
+Error: Cannot find module './office-extract.js' imported from /Users/kaiji/dev/kaijibot/src/media/office-extract.test.ts
+ ❯ src/media/office-extract.test.ts:3:1
+      1| import JSZip from "jszip";
+      2| import { describe, expect, it } from "vitest";
+      3| import {
+       | ^
+      4|   DOCX_MIME,
+      5|   XLSX_MIME,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:42:47
+   Duration  67ms (transform 15ms, setup 13ms, import 0ms, tests 0ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

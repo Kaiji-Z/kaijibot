@@ -33,20 +33,29 @@
 
 ### 阶段一：网关（D1–D4）
 
-- [ ] **D1 查清并定方案（先查，后定）。** 把下面几件事在代码里核清、写成一页结论（放证据目录 `D1-notes.md`）：文档在附件项里怎么标（`type: "document"`，增量；不带 `type` 的仍按图片走）；首批格式（建议就取 `DEFAULT_INPUT_FILE_MIMES` 六种——都有现成抽取器、不装依赖；docx / xlsx 要新解析器，按停止条件来问）；文档进上下文的方式（抽文本 → 用 `renderFileContextBlock` + `wrapExternalContent` 接在用户话后，与渠道附件同款；不支持图片的模型也一样，因为文档是文本）；各上限（单份解码后 ≤ 5,000,000 字节，与图片同数；抽取文本 ≤ 200,000 字符；整帧仍受 `policy.maxPayload` 约束）；`chat.send` 的幂等重试（同一 `idempotencyKey`）不会把文档抽两遍；`agent` RPC 的同一路径是否一起接上。
-- [ ] **D2 网关：接受文档附件。** `parseMessageWithAttachments` 认 `type: "document"`（或按 D1 定的判法）：嗅探 mime 在白名单里才收；不在白名单给明确错误（整条 4xx，带文件名，不静默丢）；超 5,000,000 字节整条 4xx（与图片同）；图片路径与既有行为一字不变。测试：`src/gateway/chat-attachments.test.ts` 之类（按实际文件）加文档用例（一个文本类 + 一个 PDF 的 base64 小样；非白名单拒；超限拒；混在图片批次里各自归位）。
-- [ ] **D3 网关：文档进上下文。** 抽文本（复用 `extractFileContentFromSource`，超 200,000 字符截断并在块里标注截断）；用 `renderFileContextBlock` + `wrapExternalContent` 包成文件块接在消息文本后（含文件名）；模型收到的消息里不出现原始 base64；`supportsImages` 真/假两条路都能送文档；`agent` RPC 同步接上（若 D1 说接）。`chat.send` 路由测试：带文档的请求 → 模型请求体含文件块文本（脚本模型记录或 `runEmbeddedPiAgent` mock 两种做法按现有测试习惯择一）。
-- [ ] **D4 传输与边界。** 大一点的文本（接近 5 MB 但抽出文本 < 200,000 字符）能送；空文件 / 不是文本的二进制给明确错误；`idempotencyKey` 重放不重复抽取；既有的图片附件测试与 chat 路由测试全过。同步 `docs/gateway/protocol.md` 的附件字段说明（`type: "document"` 是增量，不改既有 image 语义）。
+- [x] **D1 查清并定方案（先查，后定）。** 把下面几件事在代码里核清、写成一页结论（放证据目录 `D1-notes.md`）：文档在附件项里怎么标（`type: "document"`，增量；不带 `type` 的仍按图片走）；首批格式（建议就取 `DEFAULT_INPUT_FILE_MIMES` 六种——都有现成抽取器、不装依赖；docx / xlsx 要新解析器，按停止条件来问）；文档进上下文的方式（抽文本 → 用 `renderFileContextBlock` + `wrapExternalContent` 接在用户话后，与渠道附件同款；不支持图片的模型也一样，因为文档是文本）；各上限（单份解码后 ≤ 5,000,000 字节，与图片同数；抽取文本 ≤ 200,000 字符；整帧仍受 `policy.maxPayload` 约束）；`chat.send` 的幂等重试（同一 `idempotencyKey`）不会把文档抽两遍；`agent` RPC 的同一路径是否一起接上。
+- [x] **D2 网关：接受文档附件。** `parseMessageWithAttachments` 认 `type: "document"`（或按 D1 定的判法）：嗅探 mime 在白名单里才收；不在白名单给明确错误（整条 4xx，带文件名，不静默丢）；超 5,000,000 字节整条 4xx（与图片同）；图片路径与既有行为一字不变。测试：`src/gateway/chat-attachments.test.ts` 之类（按实际文件）加文档用例（一个文本类 + 一个 PDF 的 base64 小样；非白名单拒；超限拒；混在图片批次里各自归位）。
+- [x] **D3 网关：文档进上下文。** 抽文本（复用 `extractFileContentFromSource`，超 200,000 字符截断并在块里标注截断）；用 `renderFileContextBlock` + `wrapExternalContent` 包成文件块接在消息文本后（含文件名）；模型收到的消息里不出现原始 base64；`supportsImages` 真/假两条路都能送文档；`agent` RPC 同步接上（若 D1 说接）。`chat.send` 路由测试：带文档的请求 → 模型请求体含文件块文本（脚本模型记录或 `runEmbeddedPiAgent` mock 两种做法按现有测试习惯择一）。
+- [x] **D4 传输与边界。** 大一点的文本（接近 5 MB 但抽出文本 < 200,000 字符）能送；空文件 / 不是文本的二进制给明确错误；`idempotencyKey` 重放不重复抽取；既有的图片附件测试与 chat 路由测试全过。同步 `docs/gateway/protocol.md` 的附件字段说明（`type: "document"` 是增量，不改既有 image 语义）。
 
 阶段判据：D1–D4 勾选；新增的网关测试与 `pnpm test src/gateway` 相关目录退出码 0；`pnpm check` 退出码 0；证据齐全。
 
+### 阶段一补充（操作者 2026-12-29 的两个决定，阶段二开始前）
+
+- [x] **开关改默认开。** `gateway.attachments.documents` 默认 `true`，设 `false` 才丢文档。测试先红后绿（`D5-switch-default-on-red.txt`、`A-switch-and-office-green.txt`）；帮助文字、`protocol.md`、配置参考、`AGENTS.md`、`D1-notes.md` 同步，schema / baseline 重新生成。
+- [x] **docx / xlsx 加进首批。** 不装新依赖：`jszip` 开 zip，从 XML 读文字（`src/media/office-extract.ts`，9 个单元测试 `B-docx-xlsx-green.txt`；网关接线 3 个用例 `B-gateway-office-red.txt` → `B-gateway-office-green.txt`）。真文件核对见 `D1-notes.md` 第 2 节。
+
 ### 阶段二：界面（D5–D7）
 
-- [ ] **D5 界面：选文档、显示文档块、发送。** 输入框的文件选择 `accept` 加上文档（按 D1/D2 的白名单扩展名与 MIME）；`attachmentProblem` 区分图片与文档（图片的判定不变）；文档在附件条里显示为文档块（图标 + 文件名 + 大小，可移除；不渲染 `<img>`）；发送走 `chat.send` 的 `attachments`，每项 `{type: "document", mimeType, fileName, content}`；图片照旧。`types.ts`/`attachments.ts` 的类型相应扩展。
+- [x] **D5 界面：选文档、显示文档块、发送。** 输入框的文件选择 `accept` 加上文档（按 D1/D2 的白名单扩展名与 MIME）；`attachmentProblem` 区分图片与文档（图片的判定不变）；文档在附件条里显示为文档块（图标 + 文件名 + 大小，可移除；不渲染 `<img>`）；发送走 `chat.send` 的 `attachments`，每项 `{type: "document", mimeType, fileName, content}`；图片照旧。`types.ts`/`attachments.ts` 的类型相应扩展。
   - 测试：`ui/src/features/bot/composer/` 加用例——选入一份 .md/.txt 显示文档块；点发送 → `sendChat` 的 `attachments` 含 `type:"document"` 与 `fileName`；移除键把该项去掉；图片行为不变。
-- [ ] **D6 界面：错误与文案。** 不在白名单的文件按文件名说「不支持这种文件（目前支持 …）」；超过 5 MB 按文件名说上限；整帧超 `policy.maxPayload` 沿用现有「合在一起太大」；`attachmentsSendOnly`（只能随新消息发送）沿用并覆盖文档；`composer.attachmentNotImage` 的旧文案不再出现。中英双语同时改（`ui/src/i18n/locales/en.ts` 与 `zh-CN.ts` 手改键集一致，`pnpm ui:i18n:check` 过）。
+- [x] **D6 界面：错误与文案。** 不在白名单的文件按文件名说「不支持这种文件（目前支持 …）」；超过 5 MB 按文件名说上限；整帧超 `policy.maxPayload` 沿用现有「合在一起太大」；`attachmentsSendOnly`（只能随新消息发送）沿用并覆盖文档；`composer.attachmentNotImage` 的旧文案不再出现。中英双语同时改（`ui/src/i18n/locales/en.ts` 与 `zh-CN.ts` 手改键集一致，`pnpm ui:i18n:check` 过）。
   - 测试：`attachments.test.tsx` / `Composer.test.tsx` 加不支持类型、超限、发送带文档的用例。
-- [ ] **D7 实机浏览器证据。** 用一次性开发网关 + 脚本模型：在对话页选一份 .txt 或 .md、一份 .pdf，附件条显示文档块，发送后模型请求体里出现文件块文本（脚本模型的请求记录为准）；320 / 390 / 480 px 中英双语截图（文档块 + 至少一种错误提示）；窄屏不横向溢出（沿用现有布局契约）。
+- [x] **D7 实机浏览器证据。** 用一次性开发网关 + 脚本模型：在对话页选一份 .txt 或 .md、一份 .pdf，附件条显示文档块，发送后模型请求体里出现文件块文本（脚本模型的请求记录为准）；320 / 390 / 480 px 中英双语截图（文档块 + 至少一种错误提示）；窄屏不横向溢出（沿用现有布局契约）。
+
+### 阶段二补充（2026-12-29，D7 的实验里查出来的）
+
+- [x] **回合后的两位读者只拿用户的话。** 画像抽取、思维碎片收集读的是运行里模型看到的那一份，文档全文、发件人块、时间戳都被当成「用户说的话」；长文档还会把用户真正那句话挤出 2,000 字符的窗口。修：`src/agents/pi-embedded-runner/run/attempt.post-turn-words.ts`，用户那一行走 `storedUserWords`（从 `src/hooks/bundled/session-memory/transcript.ts` 导出，和会话摘要同一个入口）。先红后绿（`.goal/evidence/docs-attachments/D7-post-turn-readers-{red,green}.txt`），认知层打开的实验网关上复测（`D7-lab-requests.txt`）。连带：隐式反馈的「这句话长不长」、话题推断、回复归因改按用户真实字数算（「好」从 210 字符变成 1）。详见 `D7-notes.md` 第 3 节。
 
 阶段判据：D5–D7 勾选；`pnpm test ui/`、`pnpm ui:i18n:check` 退出码 0；`pnpm check`、`pnpm build` 退出码 0；浏览器证据齐全。
 

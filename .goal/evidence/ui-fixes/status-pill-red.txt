@@ -1,0 +1,57 @@
+对话页状态胶囊：红。第一次红是 2026-12-29 09:19 看到的（测试先加，样式表当时没动：15 个里 1 个红）；
+本文件是事后复跑存的——修复的两行（`flex: none`、`white-space: nowrap`）临时拿掉再跑一次，随后原样恢复
+（grep 确认两行都回来了），绿文件即复跑结果。
+
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/app/topbar-layout.test.ts (15 tests | 1 failed) 10ms
+     ✓ the header is a size container, so what it shows follows its own width 1ms
+     × the bot page's state pill keeps its word on one line 3ms
+     ✓ no word in the header breaks across lines 1ms
+     ✓ the word keeps its whole self on a line and, past that, ends in an ellipsis 0ms
+     ✓ the buttons and the brand keep their size: a 36 px button was squeezed to 20 px 1ms
+     ✓ inside the launcher one button more stands at the right: the same order, every threshold moved by its width 0ms
+     ✓ gives way in order: the version, the countdown, then — for a long word — the brand and the back button's word 0ms
+     ✓ each threshold covers the widest the kept parts really need 0ms
+     ✓ the stop key and the pair it sits in never shrink, and a word in them never wraps 0ms
+     ✓ the stop key is the send key's twin on the input row, not a passenger on the toolbar 0ms
+     ✓ the key never shrinks and wraps nothing, with the speak key's shape 0ms
+     ✓ the chip never shrinks and wraps nothing, and its picture is the tools' size 0ms
+     ✓ the key never shrinks and wraps nothing, with the regenerate key's shape 0ms
+     ✓ the pin key is the other acts' shape and shrinks for nothing 0ms
+     ✓ the mark of a pinned name and the day headings never wrap 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/topbar-layout.test.ts > the page header's words stay on one line > the bot page's state pill keeps its word on one line
+AssertionError: expected undefined to be 'nowrap' // Object.is equality
+
+- Expected:
+"nowrap"
+
++ Received:
+undefined
+
+ ❯ ui/src/app/topbar-layout.test.ts:157:33
+    155|     // a status word like the bar's own — one line, never squeezed; th…
+    156|     const pill = style(".page-bot__status");
+    157|     expect(pill["white-space"]).toBe("nowrap");
+       |                                 ^
+    158|     expect(pill.flex).toBe("none");
+    159|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 passed (15)
+   Start at  09:17:03
+   Duration  275ms (transform 3ms, setup 6ms, import 6ms, tests 10ms, environment 212ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

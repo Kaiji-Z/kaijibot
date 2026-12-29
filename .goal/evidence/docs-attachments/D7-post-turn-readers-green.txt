@@ -1,0 +1,15 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts (7 tests) 2ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:18:41
+   Duration  144ms (transform 28ms, setup 6ms, import 99ms, tests 2ms, environment 0ms)
+
+exit=0

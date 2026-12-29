@@ -1,0 +1,13 @@
+草稿生成器重试：红（2026-12-29，测试先写、实现未动时的运行；这里是当时终端的过滤输出，逐行原样）。
+
+     × tries once more when the model call throws, then falls back to rule-based 2ms
+     × tries once more when the first call fails quickly: a rate limit is a passing thing 1ms
+     ✓ does not try again after a slow failure: a timeout doubled is a longer wait for the same draft 1ms
+     × stands the rule-based draft in when the second call fails too, and says why 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎎⎯⎯⎯⎯⎯⎯
+AssertionError: expected 1 to be 2 // Object.is equality
+AssertionError: expected 'feishu-wiki-wiki-listnodes' to be 'feishu-wiki-archive' // Object.is equality
+AssertionError: expected 1 to be 2 // Object.is equality
+      Tests  3 failed | 31 passed (34)
+
+「慢失败不重试」那条在实现之前就通过（当时任何失败都不重试）；它留着是为了防止以后把超时也重试。

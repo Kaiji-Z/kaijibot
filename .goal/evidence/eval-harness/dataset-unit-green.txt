@@ -1,0 +1,14 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs test/helpers/eval/dataset.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |tooling| test/helpers/eval/dataset.test.ts (17 tests) 10ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  02:18:18
+   Duration  90ms (transform 22ms, setup 13ms, import 33ms, tests 10ms, environment 0ms)
+

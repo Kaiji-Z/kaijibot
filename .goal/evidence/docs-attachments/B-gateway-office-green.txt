@@ -1,0 +1,32 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/chat-attachments.documents.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: into the context (D3) > a PDF is read the same way, by its text layer
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF without a text layer is refused by name
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Indexing all PDF objects
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ✓ |gateway| src/gateway/chat-attachments.documents.test.ts (23 tests) 205ms
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  08:52:07
+   Duration  377ms (transform 52ms, setup 6ms, import 132ms, tests 205ms, environment 0ms)
+

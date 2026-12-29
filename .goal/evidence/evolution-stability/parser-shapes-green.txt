@@ -1,0 +1,17 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/llm-draft-generator.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |unit| src/cognitive/evolution/llm-draft-generator.test.ts (45 tests) 3014ms
+     ✓ falls back to rule-based on unparseable LLM response  1502ms
+     ✓ falls back when LLM returns valid markdown but no frontmatter  1502ms
+
+ Test Files  1 passed (1)
+      Tests  45 passed (45)
+   Start at  09:42:14
+   Duration  3.10s (transform 31ms, setup 6ms, import 37ms, tests 3.01s, environment 0ms)
+
+exit=0

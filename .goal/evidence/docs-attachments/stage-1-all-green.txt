@@ -1,0 +1,56 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/chat-attachments.documents.test.ts src/gateway/server-methods/chat.documents.test.ts src/gateway/server-methods/agent.test.ts src/config/config.schema-regressions.test.ts ui/src/components/markdown-table.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: into the context (D3) > a PDF is read the same way, by its text layer
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF without a text layer is refused by name
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Invalid PDF header version: 1.4%AAA
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: Indexing all PDF objects
+
+stderr | src/gateway/chat-attachments.documents.test.ts > a document attachment: boundaries (D4) > a PDF near the size limit whose text is short goes through whole
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ✓ |gateway| src/gateway/chat-attachments.documents.test.ts (18 tests) 400ms
+     ✓ a PDF is read the same way, by its text layer  307ms
+ ✓ |gateway| src/gateway/server-methods/agent.test.ts (27 tests) 94ms
+ ✓ |gateway| src/gateway/server-methods/chat.documents.test.ts (5 tests) 131ms
+
+ Test Files  3 passed (3)
+      Tests  50 passed (50)
+   Start at  02:06:04
+   Duration  846ms (transform 477ms, setup 21ms, import 1.45s, tests 624ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |runtime-config| src/config/config.schema-regressions.test.ts (17 tests | 4 skipped) 1842ms
+     ✓ accepts nested feishu group overrides  1824ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed | 4 skipped (17)
+   Start at  02:06:05
+   Duration  2.14s (transform 107ms, setup 6ms, import 259ms, tests 1.84s, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/components/markdown-table.test.ts (5 tests) 58ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  02:06:07
+   Duration  519ms (transform 24ms, setup 6ms, import 80ms, tests 58ms, environment 337ms)
+

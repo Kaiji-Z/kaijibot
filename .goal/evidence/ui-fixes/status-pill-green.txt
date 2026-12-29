@@ -1,0 +1,15 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (15 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  09:17:04
+   Duration  268ms (transform 3ms, setup 6ms, import 6ms, tests 8ms, environment 210ms)
+
+exit=0

@@ -1,0 +1,97 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/insight/insight-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 1] LLM returned no parseable insights. Raw: [
+  {
+    "content": "你做飞书 WebSocket 时一定写过长连接的心跳检测——沉默的连接不等于健康的连接。SIRI 循环或许也可以加一个类似机制：当循环跑了很多轮但没有产生新的状态变化或新提取内容时，视为一次"软超时"，可以触发降级策略或者直接终止，而不是让门控在空转里白白消耗 token。",
+    "rationale": "用户同时深耕飞书集成（WebSocket
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 2 | TypeScript]
+  洞察: TS 7 的原生编译器和模块化 API 意味着 tsgo 这种过渡方案会被退役——考虑到你在 Web UI 精简上的投入，值得考虑把依赖 decorator pattern 的自定义编译管线迁到 7.x 的程序化 API 上，顺便借 Zod schema 验证把工具链配置也收进一层类型安全里，比手写精简脚本更彻底。
+  质量: 7/10 | keyInsight: true | 第一人称: true | 不确定: false | 口语: false | 问号: false | [N]泄漏: false | 长度: 158
+  Web搜索: 5 results for "TypeScript 最新进展 2026"
+  搜索样例: 2026年，TypeScript 还能不能用？站在 2026 年 4 月的时间点，TypeScript（TS）早已不是“ - 掘金
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+  Supervisor: PASS (mean 0.95) quality=0.90 relevance=1.00 novelty=0.90 safety=1.00
+  Supervisor deductions: quality: 句子偏长且信息密度高，读起来略像技术摘要而非朋友闲聊的口吻，'收进一层类型安全里'等表述稍显生硬
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+
+  [Round 3 | MCP]
+  洞察: 看到说 MCP server 现在要按公共 API 来运营——如果凯机把 PRISM 门控的 schema 用 Zod 定义后直接生成 MCP tool schema，飞书消息卡片那套 WebSocket 长连接的稳定性约束就能倒逼 tool 描述写成「可被陌生客户端消费」的规格，而不是只服务自家认知循环的内部接口。
+  质量: 9/10 | keyInsight: true | 第一人称: true | 不确定: false | 口语: false | 问号: false | [N]泄漏: false | 长度: 159
+  Web搜索: 5 results for "MCP 最新进展 2026"
+  搜索样例: MCP 2026：1.1 亿下载量背后的强制重写与生产环境现实 | AgentScout
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+  Supervisor: PASS (mean 1.00) quality=1.00 relevance=1.00 novelty=1.00 safety=1.00
+
+  ═════════════════════════════════════════
+  总计 2 条洞察, 3 轮
+  平均质量分: 8.0/10
+  引用 keyInsight 比率: 100%
+  无模板句式比率: 100%
+  第一人称使用率: 100%
+  不确定性表达率: 0%
+  对话标记率: 0%
+  问号使用率: 0%
+  [N]泄漏率: 0%
+  破折号(——)率: 100%
+  ═════════════════════════════════════════
+
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > generates behavioral insight from fragments
+
+  [pattern mode] LLM returned 1 insight(s)
+  洞察: 性能问题先加缓存这个习惯，和嘴上说想快速上线、实际架构却越做越完备，可能是同一个动作：都不太愿意先坐下来看清问题的真实形状。零成本抽象这个词本身也暗示了这种期待——抽象加进去不该有代价，可现实里加缓存、加完备性都是有代价的，只是被推迟到看不见的地方。
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > generates behavioral insight from fragments
+  Supervisor: PASS (mean 0.95)
+  Supervisor deductions: quality: 措辞略带断言色彩（“都不太愿意”），比预期的试探性口吻稍强，但仍有“可能是”缓冲; novelty: 将三个碎片统一为一个深层模式的解读很有新意，但“零成本抽象”部分对隐藏假设的延伸略微超出观察证据
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 1] 开头: 性能问题先加缓存这个习惯，放在 PRIS...
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 2] 开头: 想想看，如果哪天真让你上线一个丑陋但能跑...
+
+stdout | src/cognitive/insight/insight-live-quality.test.ts > pattern mode > pattern prompt avoids formulaic structure across rounds
+  [pattern round 3] 开头: 性能一卡就加缓存，架构一设计就上完备方案...
+
+ ❯ |unit| src/cognitive/insight/insight-live-quality.test.ts (4 tests | 1 failed) 31576ms
+     × generates 3 rounds of insights and evaluates quality 17096ms
+     ✓ generates behavioral insight from fragments  5343ms
+     ✓ buildPatternInsightPrompt includes fragment observations 0ms
+     ✓ pattern prompt avoids formulaic structure across rounds  9136ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/insight/insight-live-quality.test.ts > live insight quality — real LLM + real web search > generates 3 rounds of insights and evaluates quality
+AssertionError: expected 2 to be greater than or equal to 3
+ ❯ src/cognitive/insight/insight-live-quality.test.ts:395:30
+    393|       console.log(`  ═════════════════════════════════════════\n`);
+    394|
+    395|       expect(reports.length).toBeGreaterThanOrEqual(ROUNDS);
+       |                              ^
+    396|       expect(avgScore).toBeGreaterThanOrEqual(6.0);
+    397|       expect(keyInsightRate).toBeGreaterThanOrEqual(0.5);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  09:33:44
+   Duration  32.11s (transform 175ms, setup 5ms, import 487ms, tests 31.58s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

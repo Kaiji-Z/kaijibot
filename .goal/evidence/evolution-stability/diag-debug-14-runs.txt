@@ -1,0 +1,16 @@
+#1 http 200 10118ms finish=stop chars=1572 name=code-debug-code-search TEMPLATE=true error=
+#2 http 200 13623ms finish=stop chars=2167 name=debug-rag-retrieval-accuracy TEMPLATE=false error=
+#3 http 200 9859ms finish=stop chars=1590 name=code-debug-code-search TEMPLATE=true error=
+#4 http 200 10494ms finish=stop chars=1722 name=debug-rag-retrieval TEMPLATE=false error=
+#5 http 200 11489ms finish=stop chars=1742 name=code-debug-code-search TEMPLATE=true error=
+#6 http 200 11123ms finish=stop chars=3562 name=code-debug-code-search TEMPLATE=true error=
+#7 http 200 12411ms finish=stop chars=2418 name=debug-rag-retrieval-precision TEMPLATE=false error=
+#8 http 200 10097ms finish=stop chars=1829 name=debug-rag-retrieval-precision TEMPLATE=false error=
+#9 http 200 8279ms finish=stop chars=1458 name=code-debug-code-search TEMPLATE=true error=
+#10 http 200 10656ms finish=stop chars=1352 name=code-debug-code-search TEMPLATE=true error=
+#11 http 200 10699ms finish=stop chars=3447 name=code-debug-code-search TEMPLATE=true error=
+#12 http 200 10595ms finish=stop chars=1609 name=debug-rag-retrieval-precision TEMPLATE=false error=
+#13 http 200 8372ms finish=stop chars=1226 name=code-debug-code-search TEMPLATE=true error=
+#14 http 200 11719ms finish=stop chars=2182 name=code-debug-code-search TEMPLATE=true error=
+failures kept: 9
+exit=0

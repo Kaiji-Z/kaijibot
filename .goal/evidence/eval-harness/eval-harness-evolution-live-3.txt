@@ -1,0 +1,120 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+
+  ═══ SKILL.md Draft ═══
+  Name: feishu-meeting-archive
+  Description: 归档飞书会议纪要到飞书知识库（Wiki），并可根据纪要中的待办事项创建跟踪任务。适用于用户提出“把会议纪要归档到知识库”、“把昨天的产品评审/周会/评审会纪要存档”、“把纪要里的待办创建任务”等需求。涵盖会议查找、纪要获取、知识库空间选择、文档创建与写入、任务批量创建的完整流程。
+  Triggers (6): “帮我把昨天的产品评审会议纪要归档到知识库”, “把这个会的纪要存到产品文档空间”, “把纪要里的待办创建成任务”, “Archive yesterday's meeting notes to the wiki”, “Create tasks from the action items in this meeting”, “把上周周会纪要放到知识库”
+  Body lines: 64
+  Body preview:
+    # 飞书会议纪要归档与任务跟踪
+    
+    将飞书会议纪要归档到飞书知识库，并可从纪要中的待办事项创建跟踪任务。
+    
+    ## Workflow
+    
+    ### 1. 查找会议
+    
+    ```text
+    feishu_vc_search(关键词, 时间范围)
+    ```
+    
+    - 从用户描述推断关键词（如“产品评审”）与时间范围（如“昨天”→具体日期）。
+    - 返回多条结果时，列出候选让用户确认，不要自行猜测。
+    - 找不到时，请用户补充会议名称或确切日期。
+  ═══════════════════
+
+  Quality: 9/10
+  Valid name: true | Description: true | Triggers: true (6)
+  Chinese triggers: true | English triggers: false
+  Under 200 lines: true (44) | Workflow section: true
+  References real tools: true
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+  Supervisor: PASS (mean 0.97)
+  Supervisor deductions: novelty: Covers the workflow thoroughly but stays within expected procedural conventions (confirm-before-write, idempotency) without any especially inventive angle
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+
+  ═══ SKILL.md Draft (Trial-Error) ═══
+  Name: code-debug-code-search
+  Description: 调试并修复RAG系统检索精度过低的问题. Use when user needs similar code-debug operations.
+  Triggers: code_search 操作, code_search task, code-debug 流程, code-debug workflow, code-debug operations
+  ═══════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+  Supervisor: FAIL (mean 0.45)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 1] "归档产品评审会议纪要到飞书知识库并创建跟踪任务..." → feishu-meeting-archive
+  Quality: 9/10 | Triggers: 6 | Lines: 43
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 2] "批量导出飞书多维表格数据到Excel并按部门分组汇总..." → feishu-base-export-excel
+  Quality: 9/10 | Triggers: 6 | Lines: 26
+
+ ❯ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests | 2 failed) 56061ms
+     ✓ generates a valid SKILL.md for a complex feishu task  10872ms
+     × generates a valid SKILL.md for a trial-and-error debug task 10756ms
+     ✓ prompt contains skill-creator spec and candidate info 0ms
+     ✓ validateAndRepair handles real LLM output edge cases 0ms
+     × 3 rounds of skill generation produce distinct, valid drafts 34431ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+AssertionError: supervisor rejected draft: quality: 0.40 < 0.7 threshold; relevance: 0.30 < 0.7 threshold; novelty: 0.10 < 0.7 threshold: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:289:7
+    287|       supervision.passed,
+    288|       `supervisor rejected draft: ${supervision.deductions.join("; ")}…
+    289|     ).toBe(true);
+       |       ^
+    290|
+    291|     expect(draft.name).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+AssertionError: supervisor rejected draft "code-debug-code-search": quality: 0.30 < 0.7 threshold; relevance: 0.60 < 0.7 threshold; novelty: 0.20 < 0.7 threshold: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:377:9
+    375|         supervision.passed,
+    376|         `supervisor rejected draft "${draft.name}": ${supervision.dedu…
+    377|       ).toBe(true);
+       |         ^
+    378|
+    379|       console.log(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  07:52:25
+   Duration  56.17s (transform 12ms, setup 6ms, import 54ms, tests 56.06s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+live evolution exit=1

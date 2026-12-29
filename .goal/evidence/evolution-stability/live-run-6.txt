@@ -1,0 +1,86 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+
+  ═══ SKILL.md Draft ═══
+  Name: feishu-meeting-archive
+  Description: 将飞书会议纪要归档到飞书知识库（Wiki）并创建跟踪任务。适用于：搜索会议、获取妙记纪要、将纪要写入知识库空间、从纪要中提取待办并创建飞书任务。Use when the user asks to archive meeting notes to Feishu wiki, or to turn meeting to-dos into Feishu tasks.
+  Triggers (6): 帮我把（昨天/今天/某次）会议纪要归档到知识库, 把会议里的待办创建成任务, Archive the meeting minutes to the Feishu wiki, 把产品评审/周会纪要存到产品文档空间, Create tracking tasks from the meeting notes, 查一下最近的会议纪要
+  Body lines: 41
+  Body preview:
+    ## Workflow
+    
+    ### 1. 定位会议纪要
+    
+    - Use `feishu_vc_search` with keywords (meeting name, date terms like 昨天/上周, or topic).
+    - If multiple results match, confirm the correct one with the user before proceeding.
+    - Use `feishu_vc_notes` with the meeting ID to fetch the transcript/minutes content.
+    
+    ### 2. 选择知识库空间
+    
+    - Use `feishu_wiki_spaces` to list available wiki spaces.
+    - If the user does not specify a space, present the list and ask. If a natural match exists (e.g., "产品文档" space for product review notes), suggest it and confirm.
+    
+    ### 3. 归档纪要
+    
+  ═══════════════════
+
+  Quality: 10/10
+  Valid name: true | Description: true | Triggers: true (6)
+  Chinese triggers: true | English triggers: true
+  Under 200 lines: true (28) | Workflow section: true
+  References real tools: true
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+  Supervisor: PASS (mean 0.97)
+  Supervisor deductions: novelty: The workflow is solid but follows a fairly standard archive-then-create-tasks sequence; guidance details (confirmation prompts, batch-consent, traceability links) add value but the overall procedure is not a highly novel angle.
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+
+  ═══ SKILL.md Draft (Trial-Error) ═══
+  Name: debug-rag-retrieval
+  Description: 调试并修复RAG系统检索精度过低的问题。系统化排查检索链路中的常见故障点：embedding模型配置、chunk切分策略、chunk_overlap参数、相似度阈值、检索top_k等。Use when KaijiBot needs to debug low retrieval precision/recall in RAG pipelines, fix chunking issues, tune embedding or overlap parameters, or diagnose "检索不准/召回率低" complaints.
+  Triggers: "RAG检索精度太低，帮我排查一下", "搜索结果不相关，怎么修复检索？", "Retrieval precision is too low in our RAG system", "文档切片策略有问题，答案总是答非所问", "调整chunk_overlap参数提高召回", "为什么RAG返回的chunks和问题不匹配？"
+  ═══════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+  Supervisor: PASS (mean 0.97)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 1] "归档产品评审会议纪要到飞书知识库并创建跟踪任务..." → feishu-archive-meeting-notes
+  Quality: 10/10 | Triggers: 6 | Lines: 12
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 2] "把散在一周几篇飞书文档里的待办汇总成任务清单..." → feishu-todo
+  Quality: 9/10 | Triggers: 6 | Lines: 38
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 3] "调试并修复RAG系统检索精度过低的问题..." → debug-rag-retrieval-precision
+  Quality: 9/10 | Triggers: 5 | Lines: 18
+
+  All names: feishu-archive-meeting-notes, feishu-todo, debug-rag-retrieval-precision
+  Unique names: 3/3
+  Avg quality: 9.3/10
+
+
+ ✓ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests) 53970ms
+     ✓ generates a valid SKILL.md for a complex feishu task  10501ms
+     ✓ generates a valid SKILL.md for a trial-and-error debug task  11922ms
+     ✓ 3 rounds of skill generation produce distinct, valid drafts  31545ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  09:48:46
+   Duration  54.11s (transform 25ms, setup 5ms, import 103ms, tests 53.97s, environment 0ms)
+
+exit=0

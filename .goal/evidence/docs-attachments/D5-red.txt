@@ -1,0 +1,565 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/composer/attachments.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/bot/composer/attachments.test.tsx (8 tests | 5 failed) 1565ms
+     ✓ an image file rides chat.send as an attachments array 92ms
+     ✓ a pass-through command carries the picked image too, and the remove button is named 115ms
+     × a document rides chat.send as a document item with its name, and shows as a block 60ms
+     × the remove key takes a document back out, and an image beside it stays 1065ms
+     × the attach and mic buttons sit left of the input with names for the 48px hit area 61ms
+     ✓ passes the base64 through and drops unreadable entries; empty stays undefined 58ms
+     × a document item carries its name, and its mime as the picker worked it out 57ms
+     × what a pick may be: images, and documents by type or by name 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/attachments.test.tsx > Composer attachments > a document rides chat.send as a document item with its name, and shows as a block
+AssertionError: expected 'image/*' to contain '.md'
+
+Expected: ".md"
+Received: "image/*"
+
+ ❯ ui/src/features/bot/composer/attachments.test.tsx:147:30
+    145|     const attach = screen.getByTestId("composer-attach");
+    146|     const fileInput = attach.parentElement?.querySelector("input[type=…
+    147|     expect(fileInput.accept).toContain(".md");
+       |                              ^
+    148|     expect(fileInput.accept).toContain(".docx");
+    149|     expect(fileInput.accept).toContain(".xlsx");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/attachments.test.tsx > Composer attachments > the remove key takes a document back out, and an image beside it stays
+AssertionError: expected <span …(1)>…(2)</span> to have a length of 2 but got 1
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"zh-CN"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"composer"[39m
+        [33mdata-testid[39m=[32m"composer"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"composer__stack"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"composer__deck"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"composer__card"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"composer__attachments"[39m
+                [33mdata-testid[39m=[32m"composer-attachments"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"composer__attachment"[39m
+                [36m>[39m
+                  [36m<img[39m
+                    [33malt[39m=[32m"dot.png"[39m
+                    [33msrc[39m=[32m"data:image/png;base64,iVBORw=="[39m
+                  [36m/>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"移除 dot.png"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-x"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M18 6 6 18"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m6 6 12 12"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                  [36m</button>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+              [36m<form[39m
+                [33mclass[39m=[32m"composer__input-row"[39m
+              [36m>[39m
+                [36m<input[39m
+                  [33maccept[39m=[32m"image/*"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mmultiple[39m=[32m""[39m
+                  [33mtype[39m=[32m"file"[39m
+                [36m/>[39m
+                [36m<button[39m
+                  [33maria-label[39m=[32m"添加图片"[39m
+                  [33mclass[39m=[32m"composer__tool composer__tool--attach touch-hit"[39m
+                  [33mdata-testid[39m=[32m"composer-attach"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [36m<svg[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"lucide lucide-paperclip"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mheight[39m=[32m"24"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                    [33mviewBox[39m=[32m"0 0 24 24"[39m
+                    [33mwidth[39m=[32m"24"[39m
+                    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                  [36m>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"[39m
+                    [36m/>[39m
+                  [36m</svg>[39m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-label[39m=[32m"语音输入"[39m
+                  [33mclass[39m=[32m"composer__tool composer__tool--mic touch-hit"[39m
+                  [33mdata-testid[39m=[32m"composer-mic"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [36m<svg[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"lucide lucide-mic"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mheight[39m=[32m"24"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                    [33mviewBox[39m=[32m"0 0 24 24"[39m
+                    [33mwidth[39m=[32m"24"[39m
+                    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                  [36m>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"M12 19v3"[39m
+                    [36m/>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"M19 10v2a7 7 0 0 1-14 0v-2"[39m
+                    [36m/>[39m
+                    [36m<rect[39m
+                      [33mheight[39m=[32m"13"[39m
+                      [33mrx[39m=[32m"3"[39m
+                      [33mwidth[39m=[32m"6"[39m
+                      [33mx[39m=[32m"9"[39m
+                      [33my[39m=[32m"2"[39m
+                    [36m/>[39m
+                  [36m</svg>[39m
+                [36m</button>[39m
+                [36m<textarea[39m
+                  [33maria-label[39m=[32m"给 main 说句话…"[39m
+                  [33mclass[39m=[32m"composer__input"[39m
+                  [33mdata-testid[39m=[32m"composer-input"[39m
+                  [33mplaceholder[39m=[32m"给 main 说句话…"[39m
+                  [33mrows[39m=[32m"2"[39m
+                  [33mstyle[39m=[32m"height: 0px;"[39m
+                [36m/>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"composer__actions"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"发送"[39m
+                    [33mclass[39m=[32m"composer__send"[39m
+                    [33mdata-testid[39m=[32m"composer-send"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"submit"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-arrow-up"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m5 12 7-7 7 7"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M12 19V5"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"sr-only"[39m
+                    [36m>[39m
+                      [0m发送[0m
+                    [36m</span>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33maria-expanded[39m=[32m"false"[39m
+                  [33mclass[39m=[32m"composer__chip composer__chip--think touch-hit"[39m
+                  [33mdata-testid[39m=[32m"composer-think"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"composer__chip__value"[39m
+                  [36m>[39m
+                    [0m思考[0m
+                    [0m: [0m
+                    [0mauto[0m
+                  [36m</span>[39m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-expanded[39m=[32m"false"[39m
+                  [33maria-haspopup[39m=[32m"listbox"[39m
+                  [33mclass[39m=[32m"composer__chip composer__chip--model touch-hit"[39m
+                  [33mdata-testid[39m=[32m"composer-model-chip"[39m
+                  [33mtitle[39m=[32m"默认"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"composer__chip__value"[39m
+                  [36m>[39m
+                    [0m模型[0m
+                    [0m: [0m
+                    [0m默认[0m
+                  [36m</span>[39m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-expanded[39m=[32m"false"[39m
+                  [33maria-label[39m=[32m"命令面板"[39m
+                  [33mclass[39m=[32m"composer__chip composer__chip--slash touch-hit"[39m
+                  [33mdata-testid[39m=[32m"composer-slash"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [36m<svg[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                    [33mviewBox[39m=[32m"0 0 24 24"[39m
+                    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                  [36m>[39m
+                    [36m<rect[39m
+                      [33mheight[39m=[32m"17"[39m
+                      [33mrx[39m=[32m"5"[39m
+                      [33mwidth[39m=[32m"17"[39m
+                      [33mx[39m=[32m"3.5"[39m
+                      [33my[39m=[32m"3.5"[39m
+                    [36m/>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"M14.75 7.5 9.25 16.5"[39m
+                    [36m/>[39m
+                  [36m</svg>[39m
+                [36m</button>[39m
+              [36m</form>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"composer__error"[39m
+                [33mdata-testid[39m=[32m"composer-error"[39m
+                [33mrole[39m=[32m"alert"[39m
+              [36m>[39m
+                [0m目前只能附图片，「报告.pdf」不是图片。[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ ui/src/features/bot/composer/attachments.test.tsx:194:67
+    192|     fireEvent.change(fileInput);
+    193|     await waitFor(() =>
+    194|       expect(screen.getByTestId("composer-attachments").children).toHa…
+       |                                                                   ^
+    195|     );
+    196|     const strip = screen.getByTestId("composer-attachments");
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/attachments.test.tsx > Composer attachments > the attach and mic buttons sit left of the input with names for the 48px hit area
+TestingLibraryElementError: Unable to find a label with the text of: 添加附件
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"composer"[39m
+      [33mdata-testid[39m=[32m"composer"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"composer__stack"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"composer__deck"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"composer__card"[39m
+          [36m>[39m
+            [36m<form[39m
+              [33mclass[39m=[32m"composer__input-row"[39m
+            [36m>[39m
+              [36m<input[39m
+                [33maccept[39m=[32m"image/*"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mmultiple[39m=[32m""[39m
+                [33mtype[39m=[32m"file"[39m
+              [36m/>[39m
+              [36m<button[39m
+                [33maria-label[39m=[32m"添加图片"[39m
+                [33mclass[39m=[32m"composer__tool composer__tool--attach touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-attach"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-paperclip"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-label[39m=[32m"语音输入"[39m
+                [33mclass[39m=[32m"composer__tool composer__tool--mic touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-mic"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-mic"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 19v3"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M19 10v2a7 7 0 0 1-14 0v-2"[39m
+                  [36m/>[39m
+                  [36m<rect[39m
+                    [33mheight[39m=[32m"13"[39m
+                    [33mrx[39m=[32m"3"[39m
+                    [33mwidth[39m=[32m"6"[39m
+                    [33mx[39m=[32m"9"[39m
+                    [33my[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+              [36m<textarea[39m
+                [33maria-label[39m=[32m"给 main 说句话…"[39m
+                [33mclass[39m=[32m"composer__input"[39m
+                [33mdata-testid[39m=[32m"composer-input"[39m
+                [33mplaceholder[39m=[32m"给 main 说句话…"[39m
+                [33mrows[39m=[32m"2"[39m
+                [33mstyle[39m=[32m"height: 0px;"[39m
+              [36m/>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"composer__actions"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-label[39m=[32m"发送"[39m
+                  [33mclass[39m=[32m"composer__send"[39m
+                  [33mdata-testid[39m=[32m"composer-send"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"submit"[39m
+                [36m>[39m
+                  [36m<svg[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"lucide lucide-arrow-up"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mheight[39m=[32m"24"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                    [33mviewBox[39m=[32m"0 0 24 24"[39m
+                    [33mwidth[39m=[32m"24"[39m
+                    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                  [36m>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"m5 12 7-7 7 7"[39m
+                    [36m/>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"M12 19V5"[39m
+                    [36m/>[39m
+                  [36m</svg>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"sr-only"[39m
+                  [36m>[39m
+                    [0m发送[0m
+                  [36m</span>[39m
+                [36m</button>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--think touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-think"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"composer__chip__value"[39m
+                [36m>[39m
+                  [0m思考[0m
+                  [0m: [0m
+                  [0mauto[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--model touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-model-chip"[39m
+                [33mtitle[39m=[32m"默认"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"composer__chip__value"[39m
+                [36m>[39m
+                  [0m模型[0m
+                  [0m: [0m
+                  [0m默认[0m
+                [36m</span>[39m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-label[39m=[32m"命令面板"[39m
+                [33mclass[39m=[32m"composer__chip composer__chip--slash touch-hit"[39m
+                [33mdata-testid[39m=[32m"composer-slash"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<rect[39m
+                    [33mheight[39m=[32m"17"[39m
+                    [33mrx[39m=[32m"5"[39m
+                    [33mwidth[39m=[32m"17"[39m
+                    [33mx[39m=[32m"3.5"[39m
+                    [33my[39m=[32m"3.5"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M14.75 7.5 9.25 16.5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+            [36m</form>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getAllByLabelText node_modules/@testing-library/dom/dist/queries/label-text.js:111:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/bot/composer/attachments.test.tsx:213:19
+    211|       children.findIndex((entry) => entry.startsWith("TEXTAREA")),
+    212|     );
+    213|     expect(screen.getByLabelText("添加附件")).toBeDefined();
+       |                   ^
+    214|     expect(screen.getByLabelText("语音输入")).toBeDefined();
+    215|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/attachments.test.tsx > buildApiAttachments > a document item carries its name, and its mime as the picker worked it out
+AssertionError: expected undefined to deeply equal [ { type: 'document', …(3) } ]
+
+- Expected:
+[
+  {
+    "content": "QUJD",
+    "fileName": "表.xlsx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "type": "document",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ ui/src/features/bot/composer/attachments.test.tsx:239:45
+    237|       dataUrl: "data:;base64,QUJD",
+    238|     };
+    239|     expect(buildApiAttachments([document])).toEqual([
+       |                                             ^
+    240|       {
+    241|         type: "document",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |ui| ui/src/features/bot/composer/attachments.test.tsx > buildApiAttachments > what a pick may be: images, and documents by type or by name
+AssertionError: expected 'not-image' to be null
+
+- Expected:
+null
+
++ Received:
+"not-image"
+
+ ❯ ui/src/features/bot/composer/attachments.test.tsx:251:50
+    249|   it("what a pick may be: images, and documents by type or by name", (…
+    250|     const pick = (name: string, type: string) => new File(["x"], name,…
+    251|     expect(attachmentProblem(pick("计划.md", ""))).toBeNull();
+       |                                                  ^
+    252|     expect(attachmentProblem(pick("notes.txt", "text/plain"))).toBeNul…
+    253|     expect(attachmentProblem(pick("报告.pdf", "application/pdf"))).toBeN…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+   Start at  08:57:24
+   Duration  2.24s (transform 64ms, setup 6ms, import 216ms, tests 1.56s, environment 409ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

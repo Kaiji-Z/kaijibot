@@ -1,0 +1,82 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/server-methods/chat.documents.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/server-methods/chat.documents.test.ts (5 tests | 3 failed) 123ms
+     × reaches a model with vision as the words, then an untrusted file block — no base64 106ms (retry x1)
+     × reaches a text-only model the same way 6ms (retry x1)
+     × a refused document answers INVALID_REQUEST with the file's name, and dispatches nothing 6ms (retry x1)
+     ✓ the same idempotencyKey sent again dispatches nothing more 2ms
+     ✓ with gateway.attachments.documents off, the words go alone 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > reaches a model with vision as the words, then an untrusted file block — no base64
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > reaches a model with vision as the words, then an untrusted file block — no base64
+AssertionError: expected '帮我看看这份' to contain '\n[document attached: notes.txt]\n<fi…'
+
+- Expected
++ Received
+
+-
+- [document attached: notes.txt]
+- <file name="notes.txt" mime="text/plain">
++ 帮我看看这份
+
+ ❯ src/gateway/server-methods/chat.documents.test.ts:217:18
+    215|     expect(images).toEqual([]);
+    216|     expect(body.startsWith("帮我看看这份")).toBe(true);
+    217|     expect(body).toContain("\n[document attached: notes.txt]\n<file na…
+       |                  ^
+    218|     expect(body).toContain(NOTES.trim());
+    219|     expect(body).toMatch(/<<<EXTERNAL_UNTRUSTED_CONTENT id="[0-9a-f]{1…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > reaches a text-only model the same way
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > reaches a text-only model the same way
+AssertionError: expected '帮我看看这份' to contain '<file name="notes.txt" mime="text/pla…'
+
+Expected: "<file name="notes.txt" mime="text/plain">"
+Received: "帮我看看这份"
+
+ ❯ src/gateway/server-methods/chat.documents.test.ts:228:18
+    226|     await send({ context, idempotencyKey: "doc-text-only", attachments…
+    227|     const body = mockState.dispatches[0]?.body ?? "";
+    228|     expect(body).toContain("<file name=\"notes.txt\" mime=\"text/plain…
+       |                  ^
+    229|     expect(body).not.toContain("[image attached:");
+    230|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > a refused document answers INVALID_REQUEST with the file's name, and dispatches nothing
+ FAIL  |gateway| src/gateway/server-methods/chat.documents.test.ts > gateway chat entry: a document attachment > a refused document answers INVALID_REQUEST with the file's name, and dispatches nothing
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/gateway/server-methods/chat.documents.test.ts:243:40
+    241|       ],
+    242|     });
+    243|     expect(respond.mock.calls[0]?.[0]).toBe(false);
+       |                                        ^
+    244|     const error = respond.mock.calls[0]?.[2] as { code?: string; messa…
+    245|     expect(error.code).toBe("INVALID_REQUEST");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  01:56:03
+   Duration  714ms (transform 199ms, setup 6ms, import 549ms, tests 123ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

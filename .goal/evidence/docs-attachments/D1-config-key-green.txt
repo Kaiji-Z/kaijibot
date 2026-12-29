@@ -1,0 +1,15 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/config/config.schema-regressions.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |runtime-config| src/config/config.schema-regressions.test.ts (17 tests | 4 skipped) 1919ms
+     ✓ accepts nested feishu group overrides  1900ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed | 4 skipped (17)
+   Start at  02:00:38
+   Duration  2.22s (transform 107ms, setup 6ms, import 258ms, tests 1.92s, environment 0ms)
+

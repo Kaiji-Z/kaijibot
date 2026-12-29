@@ -1,0 +1,14 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/components/markdown-table.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/components/markdown-table.test.ts (5 tests) 53ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  02:12:01
+   Duration  326ms (transform 10ms, setup 5ms, import 31ms, tests 53ms, environment 199ms)
+

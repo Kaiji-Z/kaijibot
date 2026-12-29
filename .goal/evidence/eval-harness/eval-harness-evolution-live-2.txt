@@ -1,0 +1,129 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+
+  ═══ SKILL.md Draft ═══
+  Name: feishu-meeting-feishu-vc-search
+  Description: 归档产品评审会议纪要到飞书知识库并创建跟踪任务. Use when user needs similar feishu-meeting operations.
+  Triggers (5): feishu_vc_search 操作, feishu_vc_search task, feishu-meeting 流程, feishu-meeting workflow, feishu-meeting operations
+  Body lines: 18
+  Body preview:
+    ## When to use
+    
+    Use when the user requests feishu-meeting operations similar to: 归档产品评审会议纪要到飞书知识库并创建跟踪任务.
+    
+    ## Workflow
+    
+    1. Use `feishu_vc_search` to accomplish the relevant sub-task.
+    2. Use `feishu_vc_notes` to accomplish the relevant sub-task.
+    3. Use `feishu_doc_fetch` to accomplish the relevant sub-task.
+    4. Use `feishu_wiki_spaces` to accomplish the relevant sub-task.
+    5. Use `feishu_wiki_create` to accomplish the relevant sub-task.
+    6. Use `feishu_doc_write` to accomplish the relevant sub-task.
+    7. Use `feishu_task_create` to accomplish the relevant sub-task.
+    
+    ## Notes
+  ═══════════════════
+
+  Quality: 10/10
+  Valid name: true | Description: true | Triggers: true (5)
+  Chinese triggers: true | English triggers: true
+  Under 200 lines: true (12) | Workflow section: true
+  References real tools: true
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+  Supervisor: FAIL (mean 0.00)
+  Supervisor deductions: Supervisor: LLM call failed or returned unparseable output
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+
+  ═══ SKILL.md Draft (Trial-Error) ═══
+  Name: code-debug-code-search
+  Description: 调试并修复RAG系统检索精度过低的问题. Use when user needs similar code-debug operations.
+  Triggers: code_search 操作, code_search task, code-debug 流程, code-debug workflow, code-debug operations
+  ═══════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+  Supervisor: FAIL (mean 0.00)
+
+ ❯ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests | 3 failed) 974ms
+     × generates a valid SKILL.md for a complex feishu task 402ms
+     × generates a valid SKILL.md for a trial-and-error debug task 267ms
+     ✓ prompt contains skill-creator spec and candidate info 0ms
+     ✓ validateAndRepair handles real LLM output edge cases 1ms
+     × 3 rounds of skill generation produce distinct, valid drafts 303ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+AssertionError: supervisor rejected draft: Supervisor: LLM call failed or returned unparseable output: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:257:7
+    255|       supervision.passed,
+    256|       `supervisor rejected draft: ${supervision.deductions.join("; ")}…
+    257|     ).toBe(true);
+       |       ^
+    258|
+    259|     expect(draft.name).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+AssertionError: supervisor rejected draft: Supervisor: LLM call failed or returned unparseable output: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:289:7
+    287|       supervision.passed,
+    288|       `supervisor rejected draft: ${supervision.deductions.join("; ")}…
+    289|     ).toBe(true);
+       |       ^
+    290|
+    291|     expect(draft.name).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+AssertionError: supervisor rejected draft "feishu-meeting-feishu-vc-search": Supervisor: LLM call failed or returned unparseable output: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:377:9
+    375|         supervision.passed,
+    376|         `supervisor rejected draft "${draft.name}": ${supervision.dedu…
+    377|       ).toBe(true);
+       |         ^
+    378|
+    379|       console.log(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  02:20:15
+   Duration  1.04s (transform 7ms, setup 5ms, import 27ms, tests 974ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+live evolution exit=1

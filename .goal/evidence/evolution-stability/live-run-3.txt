@@ -1,0 +1,95 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-quality.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+
+  ═══ SKILL.md Draft ═══
+  Name: feishu-archive-meeting-notes
+  Description: 将飞书会议纪要归档到飞书知识库（Wiki）并创建跟踪任务。Use when the user asks to archive meeting minutes/notes to a Feishu wiki space, or to create tracking tasks from action items in meeting notes. Triggers include 归档会议纪要、把纪要存到知识库、创建会议待办任务、archive meeting minutes to wiki、create follow-up tasks from meeting notes.
+  Triggers (6): 帮我把昨天的会议纪要归档到知识库, 把产品评审纪要存到产品文档空间, 把纪要里的待办创建成任务, Archive the meeting minutes to the Feishu wiki, Create follow-up tasks from the meeting notes, 找到上周的评审会并归档纪要
+  Body lines: 30
+  Body preview:
+    ## Workflow
+    
+    ### 1. 查找会议
+    
+    - Call `feishu_vc_search` with the meeting name/time keywords (e.g., “昨日产品评审”). If the user gives a relative date (“昨天”、“上周”), include it in the search query.
+    - From results, confirm the correct meeting with the user only if ambiguous; otherwise take the top match.
+    - Call `feishu_vc_notes(meeting_id)` to fetch the minutes content.
+    
+    ### 2. 选择知识库空间
+    
+    - Call `feishu_wiki_spaces()` to list available spaces.
+    - If the user already specified a space (e.g., “产品文档空间”)， match by name; otherwise ask which space to use. Do not guess.
+    
+    ### 3. 归档纪要
+    
+  ═══════════════════
+
+  Quality: 10/10
+  Valid name: true | Description: true | Triggers: true (6)
+  Chinese triggers: true | English triggers: true
+  Under 200 lines: true (20) | Workflow section: true
+  References real tools: true
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a complex feishu task
+  Supervisor: PASS (mean 1.00)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+
+  ═══ SKILL.md Draft (Trial-Error) ═══
+  Name: rag-retrieval-debug
+  Description: 调试并修复 RAG 系统检索精度过低的问题。系统性排查 embedding 模型、chunk 策略（chunk_size/chunk_overlap）、检索参数（top-k、相似度阈值）等常见根因，通过编辑配置/代码并运行测试迭代验证。当用户报告 RAG 检索不准、召回率低、回答缺失相关上下文、retrieval accuracy low、RAG pipeline returns irrelevant chunks 时使用。
+  Triggers: “RAG 检索精度太低了”, “检索出来的内容不相关 / 召回率低”, “为什么 RAG 回答总是漏掉关键信息”, “retrieval accuracy is too low”, “RAG returns irrelevant chunks”, “调试 RAG pipeline 的检索问题”
+  ═══════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > generates a valid SKILL.md for a trial-and-error debug task
+  Supervisor: PASS (mean 0.97)
+
+stdout | src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+
+  [Round 1] "归档产品评审会议纪要到飞书知识库并创建跟踪任务..." → feishu-meeting-archive-tasks
+  Quality: 9/10 | Triggers: 6 | Lines: 28
+
+ ❯ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests | 1 failed) 50611ms
+     ✓ generates a valid SKILL.md for a complex feishu task  7800ms
+     ✓ generates a valid SKILL.md for a trial-and-error debug task  12267ms
+     ✓ prompt contains skill-creator spec and candidate info 0ms
+     ✓ validateAndRepair handles real LLM output edge cases 0ms
+     × 3 rounds of skill generation produce distinct, valid drafts 30542ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-live-quality.test.ts > live evolution quality — real LLM skill draft > 3 rounds of skill generation produce distinct, valid drafts
+AssertionError: supervisor rejected draft "feishu-base-export-excel": relevance: 0.50 < 0.7 threshold; quality: References tools that plausibly do not exist in the environment (feishu_base_list, feishu_base_records, xlsx_create, xlsx_write, xlsx_formula) — none of the expected Feishu VC/doc/wiki/task tools or code tools appear; the criteria say it MUST NOT reference non-existent tools.; novelty: Much of the content (pagination loop, batching writes, generic pitfalls) reads as fairly standard export-script boilerplate; the department-grouping/SUMIF detail is the only genuinely specific angle.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cognitive/evolution/evolution-live-quality.test.ts:358:9
+    356|         supervision.passed,
+    357|         `supervisor rejected draft "${draft.name}": ${supervision.dedu…
+    358|       ).toBe(true);
+       |         ^
+    359|
+    360|       console.log(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  09:43:38
+   Duration  50.76s (transform 26ms, setup 6ms, import 106ms, tests 50.61s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

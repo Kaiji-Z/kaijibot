@@ -1,0 +1,54 @@
+
+> kaijibot@2026.12.28 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/config/config.schema-regressions.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |runtime-config| src/config/config.schema-regressions.test.ts (17 tests | 1 failed | 4 skipped) 1727ms
+     ✓ accepts nested feishu group overrides  1708ms
+     ✓ accepts memorySearch fallback "voyage" 3ms
+     ✓ accepts memorySearch provider "mistral" 1ms
+     ✓ accepts memorySearch provider "bedrock" 1ms
+     ✓ accepts memorySearch.qmd.extraCollections 1ms
+     ✓ accepts agents.list[].memorySearch.qmd.extraCollections 1ms
+     ✓ accepts string values for agents defaults model inputs 1ms
+     ✓ accepts pdf default model and limits 1ms
+     ✓ rejects non-positive pdf limits 2ms
+     ✓ accepts browser.extraArgs for proxy and custom flags 2ms
+     ✓ rejects browser.extraArgs with non-array value 1ms
+     ✓ accepts discovery.wideArea.domain for unicast DNS-SD 1ms
+       ↓ accepts safe iMessage remoteHost
+       ↓ rejects unsafe iMessage remoteHost
+       ↓ accepts iMessage attachment root patterns
+       ↓ rejects relative iMessage attachment roots
+     × accepts gateway.attachments.documents, and nothing else under attachments 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime-config| src/config/config.schema-regressions.test.ts > config schema regressions > accepts gateway.attachments.documents, and nothing else under attachments
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/config/config.schema-regressions.test.ts:253:88
+    251|   // object: the switch has to be declared here, or a config that sets…
+    252|   it("accepts gateway.attachments.documents, and nothing else under at…
+    253|     expect(validateConfigObject({ gateway: { attachments: { documents:…
+       |                                                                                        ^
+    254|     expect(validateConfigObject({ gateway: { attachments: {} } }).ok).…
+    255|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed | 4 skipped (17)
+   Start at  01:59:53
+   Duration  2.34s (transform 410ms, setup 12ms, import 567ms, tests 1.73s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
