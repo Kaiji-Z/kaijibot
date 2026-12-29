@@ -1,7 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+// A model call can fail on its own: the z.ai coding endpoint answers a burst with HTTP 429
+// ("Rate limit reached for requests", code 1302; two of eight parallel calls on 2026-12-29) in a
+// quarter of a second. What the generator says when it stands a draft in is collected here.
+const logged = vi.hoisted(() => ({ warnings: [] as unknown[][] }));
+
+vi.mock("../../logging/subsystem.js", () => ({
+  createSubsystemLogger: () => ({
+    warn: (...args: unknown[]) => void logged.warnings.push(args),
+    info: () => {},
+    error: () => {},
+    debug: () => {},
+    trace: () => {},
+  }),
+}));
+
 import {
   generateSkillDraftLLM,
   buildPrompt,
+  readSkillDraft,
   validateAndRepair,
   extractTaggedBlocks,
 } from "./llm-draft-generator.js";
@@ -209,6 +228,196 @@ description: "Multi section skill"
   );
 });
 
+// What the model writes on the live endpoint (glm-5.3-flash, temperature 0.7, 2026-12-29): nine
+// of fourteen answers to one task came in the shapes below and every one of them was thrown
+// away for the rule-based draft, though the text inside was complete. The embedded
+// skill-creator spec shows a frontmatter inside a ```yaml fence, and the answer follows the
+// picture rather than the line that asks for raw text starting with `---`.
+describe("validateAndRepair on the shapes the model writes", () => {
+  const BODY =
+    "# Title\n\n## Triggers\n- 归档会议\n- archive meeting\n- 会议纪要归档\n\n## Workflow\n1. Find the meeting\n2. Write the notes";
+
+  it("frontmatter in a yaml fence, without the dashes", () => {
+    const draft = validateAndRepair(
+      `\`\`\`yaml\nname: rag-retrieval-debug\ndescription: Debug low retrieval precision in RAG.\n\`\`\`\n\n${BODY}`,
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("rag-retrieval-debug");
+    expect(draft.description).toBe("Debug low retrieval precision in RAG.");
+    expect(draft.triggerPhrases).toHaveLength(3);
+    expect(draft.bodyMarkdown).toContain("## Workflow");
+    expect(draft.bodyMarkdown).not.toContain("```");
+  });
+
+  it("frontmatter in a yaml fence, with the dashes", () => {
+    const draft = validateAndRepair(
+      `\`\`\`yaml\n---\nname: rag-retrieval-debug\ndescription: Debug low retrieval precision in RAG.\n---\n\`\`\`\n\n${BODY}`,
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("rag-retrieval-debug");
+    expect(draft.bodyMarkdown).toContain("## Workflow");
+    expect(draft.bodyMarkdown).not.toContain("```");
+  });
+
+  it("the fence closed between the name and the description, and the triggers heading in Chinese", () => {
+    const draft = validateAndRepair(
+      [
+        "```yaml",
+        "---",
+        "name: debug-rag-retrieval-precision",
+        "```",
+        "description: 系统化调试RAG系统检索精度过低的问题。按检索链路逐层排查。",
+        "",
+        "## 触发条件",
+        "",
+        '- "RAG检索精度太低，返回的内容不相关"',
+        '- "为什么RAG系统召回的都是错误的chunk？"',
+        '- "RAG answers cite wrong sources"',
+        "",
+        "## 排查原则",
+        "",
+        "按检索链路顺序逐层验证，一次只改一个变量。",
+      ].join("\n"),
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("debug-rag-retrieval-precision");
+    expect(draft.description).toBe("系统化调试RAG系统检索精度过低的问题。按检索链路逐层排查。");
+    expect(draft.triggerPhrases).toEqual([
+      '"RAG检索精度太低，返回的内容不相关"',
+      '"为什么RAG系统召回的都是错误的chunk？"',
+      '"RAG answers cite wrong sources"',
+    ]);
+    expect(draft.bodyMarkdown).toContain("## 排查原则");
+    expect(draft.bodyMarkdown).not.toContain("```");
+  });
+
+  it("a four-backtick fence around the frontmatter", () => {
+    const draft = validateAndRepair(
+      `\`\`\`\`\n---\nname: rag-retrieval-debug\ndescription: 调试和修复 RAG 系统检索精度低的问题。\n\`\`\`\`\n\n${BODY}`,
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("rag-retrieval-debug");
+    expect(draft.description).toBe("调试和修复 RAG 系统检索精度低的问题。");
+    expect(draft.bodyMarkdown).toContain("## Workflow");
+    expect(draft.bodyMarkdown).not.toContain("````");
+  });
+
+  it("no closing dashes: the frontmatter runs straight into the body", () => {
+    const draft = validateAndRepair(
+      `---\nname: debug-rag-retrieval-precision\ndescription: 系统化调试并修复RAG系统检索精度过低的问题。\n## Triggers\n- “RAG检索精度太低/不准确”\n- “retrieval precision is too low”\n- “调一下chunk_overlap参数”\n\n## Workflow\n\n### 1. 检查 embedding 配置\n\n用 code_search 定位。`,
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("debug-rag-retrieval-precision");
+    expect(draft.description).toBe("系统化调试并修复RAG系统检索精度过低的问题。");
+    expect(draft.triggerPhrases).toHaveLength(3);
+    expect(draft.bodyMarkdown.startsWith("## Workflow")).toBe(true);
+  });
+
+  it("no description: the generated name, triggers and body are kept, the description stands in", () => {
+    const candidate = makeCandidate();
+    const draft = validateAndRepair(
+      `\`\`\`yaml\nname: debug-rag-retrieval-accuracy\n\`\`\`\n\n${BODY}`,
+      candidate,
+    );
+    expect(draft.name).toBe("debug-rag-retrieval-accuracy");
+    expect(draft.description).toBe(generateSkillDraft(candidate).description);
+    expect(draft.triggerPhrases).toHaveLength(3);
+    expect(draft.bodyMarkdown).toContain("## Workflow");
+  });
+
+  it("a name written twice and no description", () => {
+    const draft = validateAndRepair(
+      `\`\`\`yaml\n---\nname: debug-rag-retrieval\nname: debug-rag-retrieval\n\`\`\`\n\n${BODY}`,
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("debug-rag-retrieval");
+    expect(draft.triggerPhrases).toHaveLength(3);
+  });
+
+  it("several false starts, the whole one last", () => {
+    const draft = validateAndRepair(
+      [
+        "---",
+        "```yaml",
+        "name: debug-rag-retrieval-precision",
+        "name: debug-rag-retrieval-precision",
+        "```",
+        "```yaml",
+        "name: debug-rag-retrieval-precision",
+        "```",
+        "",
+        "Oops — the final answer must contain exactly one frontmatter block. Here is the correct output:",
+        "",
+        "---",
+        "",
+        "```yaml",
+        "name: debug-rag-retrieval-precision",
+        "description: 调试并修复RAG（检索增强生成）系统检索精度过低的问题。",
+        "```",
+        "",
+        "## Triggers",
+        '- "RAG 检索精度太低"',
+        '- "retrieval accuracy is low"',
+        '- "调试 RAG pipeline"',
+        "",
+        "## 核心原则",
+        "",
+        "**先定位再修改**。",
+      ].join("\n"),
+      makeCandidate(),
+    );
+    expect(draft.name).toBe("debug-rag-retrieval-precision");
+    expect(draft.description).toBe("调试并修复RAG（检索增强生成）系统检索精度过低的问题。");
+    expect(draft.triggerPhrases).toHaveLength(3);
+    expect(draft.bodyMarkdown.startsWith("## 核心原则")).toBe(true);
+  });
+
+  it("triggers written as a numbered list", () => {
+    const draft = validateAndRepair(
+      `---\nname: rag-retrieval-debug\ndescription: Debug RAG retrieval.\n---\n## Triggers\n1. 检索精度低\n2. low precision\n3. 召回率低\n\n## Workflow\n1. Step`,
+      makeCandidate(),
+    );
+    expect(draft.triggerPhrases).toEqual(["检索精度低", "low precision", "召回率低"]);
+  });
+});
+
+// The nine real answers, verbatim (test-fixtures/llm-draft-answers-2026-12-29.json): the shapes
+// above are written from them, these are them.
+describe("the nine live answers that were thrown away on 2026-12-29", () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      path.join(import.meta.dirname, "test-fixtures", "llm-draft-answers-2026-12-29.json"),
+      "utf8",
+    ),
+  ) as { answers: Array<{ attempt: number; content: string }> };
+  const candidate = makeCandidate({
+    taskSummary: "调试并修复RAG系统检索精度过低的问题",
+    toolCalls: ["code_search", "code_read", "code_edit", "test_run"],
+    domain: "code-debug",
+  });
+
+  it("has the nine", () => {
+    expect(fixture.answers.map((answer) => answer.attempt)).toEqual([
+      1, 3, 5, 6, 9, 10, 11, 13, 14,
+    ]);
+  });
+
+  it.each(fixture.answers.map((answer) => [answer.attempt, answer.content] as const))(
+    "answer of attempt #%i reads as the draft it holds",
+    (_attempt, content) => {
+      const read = readSkillDraft(content, candidate);
+      expect("draft" in read, "problem" in read ? read.problem : "").toBe(true);
+      if (!("draft" in read)) {
+        return;
+      }
+      expect(read.draft.name).toMatch(/^debug-rag-retrieval|^rag-retrieval-debug/);
+      expect(read.draft.description.length).toBeGreaterThan(10);
+      expect(read.draft.triggerPhrases.length).toBeGreaterThanOrEqual(3);
+      expect(read.draft.bodyMarkdown).toMatch(/##\s*(Workflow|工作流|排查)/);
+    },
+  );
+});
+
 describe("generateSkillDraftLLM", () => {
   it("returns valid SkillDraft from well-formed LLM SKILL.md response", async () => {
     const candidate = makeCandidate();
@@ -219,14 +428,18 @@ describe("generateSkillDraftLLM", () => {
     expect(draft.bodyMarkdown).toContain("## Workflow");
   });
 
-  it("falls back to rule-based when LLM throws error", async () => {
+  it("tries once more when the model call throws, then falls back to rule-based", async () => {
     const candidate = makeCandidate();
+    let calls = 0;
     const failingDeps: LlmDraftDeps = {
+      wait: async () => {},
       generateText: async () => {
+        calls += 1;
         throw new Error("LLM unavailable");
       },
     };
     const draft = await generateSkillDraftLLM(candidate, failingDeps);
+    expect(calls).toBe(2);
     expect(draft).toEqual(generateSkillDraft(candidate));
   });
 
@@ -312,5 +525,93 @@ describe("extractTaggedBlocks", () => {
     expect(result.body).toContain("## Intro");
     expect(result.body).toContain("## Outro");
     expect(result.body.match(/\n{3,}/)).toBeNull();
+  });
+});
+
+describe("a model call that fails (the live evolution suite fell back to a rule-based draft without a trace, 2026-12-29)", () => {
+  const noWait = async () => {};
+
+  it("tries once more when the first call fails quickly: a rate limit is a passing thing", async () => {
+    let calls = 0;
+    const waits: number[] = [];
+    const draft = await generateSkillDraftLLM(makeCandidate(), {
+      wait: async (ms) => {
+        waits.push(ms);
+      },
+      generateText: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error("Rate limit reached for requests");
+        }
+        return VALID_SKILL_MD;
+      },
+    });
+    expect(draft.name).toBe("feishu-wiki-archive");
+    expect(calls).toBe(2);
+    expect(waits.length).toBe(1);
+  });
+
+  it("does not try again after a slow failure: a timeout doubled is a longer wait for the same draft", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const draft = await generateSkillDraftLLM(makeCandidate(), {
+        wait: noWait,
+        generateText: async () => {
+          calls += 1;
+          vi.setSystemTime(Date.now() + 61_000);
+          throw new Error("The operation was aborted due to timeout");
+        },
+      });
+      expect(calls).toBe(1);
+      expect(draft).toEqual(generateSkillDraft(makeCandidate()));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tries once more when the first answer is not a SKILL.md, and uses the second", async () => {
+    let calls = 0;
+    const draft = await generateSkillDraftLLM(makeCandidate(), {
+      wait: noWait,
+      generateText: async () => {
+        calls += 1;
+        return calls === 1
+          ? "Here is the skill you asked for.\n\n## Workflow\n1. Do it"
+          : VALID_SKILL_MD;
+      },
+    });
+    expect(calls).toBe(2);
+    expect(draft.name).toBe("feishu-wiki-archive");
+  });
+
+  it("stands the rule-based draft in when neither answer is a SKILL.md, and says what was missing", async () => {
+    logged.warnings.length = 0;
+    const draft = await generateSkillDraftLLM(makeCandidate(), {
+      wait: noWait,
+      generateText: async () => "---\nname: a-skill\n---\n## Workflow\n1. Do it",
+    });
+    expect(draft).toEqual(generateSkillDraft(makeCandidate()));
+    const said = logged.warnings.map((args) => args.map(String).join(" ")).join("\n");
+    // A missing description is filled in, so it is not what made the answer unusable — the
+    // missing triggers are, and that is what the log names.
+    expect(said).toContain("the answer had no Triggers section with phrases");
+  });
+
+  it("stands the rule-based draft in when the second call fails too, and says why", async () => {
+    logged.warnings.length = 0;
+    let calls = 0;
+    const draft = await generateSkillDraftLLM(makeCandidate(), {
+      wait: noWait,
+      generateText: async () => {
+        calls += 1;
+        throw new Error("Rate limit reached for requests");
+      },
+    });
+    expect(calls).toBe(2);
+    expect(draft).toEqual(generateSkillDraft(makeCandidate()));
+    const said = logged.warnings.map((args) => args.map(String).join(" ")).join("\n");
+    expect(said).toContain("rule-based draft");
+    expect(said).toContain("Rate limit reached for requests");
   });
 });
