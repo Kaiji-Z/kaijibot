@@ -246,4 +246,17 @@ describe("config schema regressions", () => {
       }
     });
   });
+
+  // Documents as attachments (D1 of .goal/SPEC-docs-attachments.md). `gateway` is a strict
+  // object: the switch has to be declared here, or a config that sets it would not load at all.
+  it("accepts gateway.attachments.documents, and nothing else under attachments", () => {
+    expect(validateConfigObject({ gateway: { attachments: { documents: true } } }).ok).toBe(true);
+    expect(validateConfigObject({ gateway: { attachments: {} } }).ok).toBe(true);
+
+    const unknown = validateConfigObject({ gateway: { attachments: { spreadsheets: true } } });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.issues[0]?.path).toBe("gateway.attachments");
+    }
+  });
 });

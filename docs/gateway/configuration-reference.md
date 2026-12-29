@@ -2932,6 +2932,7 @@ See [Plugins](/tools/plugin).
 - `allowRealIpFallback`: when `true`, the gateway accepts `X-Real-IP` if `X-Forwarded-For` is missing. Default `false` for fail-closed behavior.
 - `gateway.tools.deny`: extra tool names blocked for HTTP `POST /tools/invoke` (extends default deny list).
 - `gateway.tools.allow`: remove tool names from the default HTTP deny list.
+- `gateway.attachments.documents`: read a document attached to a `chat.send` / `agent` message (plain text, Markdown, HTML, CSV, JSON, PDF, Word, Excel; at most 5,000,000 bytes decoded, 200,000 characters of text) and hand its text to the model as untrusted content, whatever the model. A file that cannot be read is refused with `INVALID_REQUEST` naming the file. Default `true`; set `false` to drop documents, as before 2026-12-29. See [Attachments on `chat.send` and `agent`](/gateway/protocol#attachments-on-chatsend-and-agent-2026-12-29).
 
 </Accordion>
 

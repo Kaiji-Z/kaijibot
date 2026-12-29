@@ -21238,6 +21238,21 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
             description:
               "Gateway-level tool exposure allow/deny policy that can restrict runtime tool availability independent of agent/tool profiles. Use this for coarse emergency controls and production hardening.",
           },
+          attachments: {
+            type: "object",
+            properties: {
+              documents: {
+                type: "boolean",
+                title: "Documents as Attachments",
+                description:
+                  "Read a document attached to a message (plain text, Markdown, HTML, CSV, JSON, PDF, Word and Excel up to 5 MB; text read as untrusted content, 200,000 characters at most) and hand its text to the model, whatever the model. On by default; set false to drop documents instead, as any non-image attachment used to be.",
+              },
+            },
+            additionalProperties: false,
+            title: "Gateway Attachments",
+            description:
+              "How the gateway handles files a client attaches to a message, beyond images. Images are handled by the model's vision settings; this section covers everything else.",
+          },
           webchat: {
             type: "object",
             properties: {
@@ -23774,6 +23789,16 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
       label: "Gateway Tool Denylist",
       help: "Explicit gateway-level tool denylist to block risky tools even if lower-level policies allow them. Use deny rules for emergency response and defense-in-depth hardening.",
       tags: ["access", "network"],
+    },
+    "gateway.attachments": {
+      label: "Gateway Attachments",
+      help: "How the gateway handles files a client attaches to a message, beyond images. Images are handled by the model's vision settings; this section covers everything else.",
+      tags: ["network"],
+    },
+    "gateway.attachments.documents": {
+      label: "Documents as Attachments",
+      help: "Read a document attached to a message (plain text, Markdown, HTML, CSV, JSON, PDF, Word and Excel up to 5 MB; text read as untrusted content, 200,000 characters at most) and hand its text to the model, whatever the model. On by default; set false to drop documents instead, as any non-image attachment used to be.",
+      tags: ["network"],
     },
     "gateway.channelHealthCheckMinutes": {
       label: "Gateway Channel Health Check Interval (min)",

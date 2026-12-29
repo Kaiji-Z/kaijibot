@@ -46,6 +46,7 @@ import {
   normalizeMessageChannel,
 } from "../../utils/message-channel.js";
 import { resolveAssistantIdentity } from "../assistant-identity.js";
+import { resolveDocumentAttachmentsEnabled } from "../chat-attachment-document.js";
 import { MediaOffloadError, parseMessageWithAttachments } from "../chat-attachments.js";
 import { resolveAssistantAvatarUrl } from "../control-ui-shared.js";
 import { ADMIN_SCOPE } from "../method-scopes.js";
@@ -393,6 +394,7 @@ export const agentHandlers: GatewayRequestHandlers = {
           maxBytes: 5_000_000,
           log: context.logGateway,
           supportsImages,
+          documentsEnabled: resolveDocumentAttachmentsEnabled(cfg),
         });
         message = parsed.message.trim();
         images = parsed.images;

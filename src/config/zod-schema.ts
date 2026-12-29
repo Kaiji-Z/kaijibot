@@ -737,6 +737,12 @@ export const KaijiBotSchema = z
           })
           .strict()
           .optional(),
+        attachments: z
+          .object({
+            documents: z.boolean().optional(),
+          })
+          .strict()
+          .optional(),
         webchat: z
           .object({
             chatHistoryMaxChars: z.number().int().positive().max(500_000).optional(),

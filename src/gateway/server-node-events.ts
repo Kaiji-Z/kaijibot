@@ -395,6 +395,9 @@ export const handleNodeEvent = async (ctx: NodeEventContext, nodeId: string, evt
             maxBytes: 5_000_000,
             log: ctx.logGateway,
             supportsImages,
+            // This path caps the parsed message at 20,000 characters below; a document's block
+            // would be cut there, so a document is not read here at all — as before.
+            documentsEnabled: false,
           });
           message = parsed.message.trim();
           images = parsed.images;

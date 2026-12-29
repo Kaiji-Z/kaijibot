@@ -18,6 +18,7 @@
  */
 
 import { z } from "zod";
+import { collapseAttachmentMarkers } from "../../shared/attachment-markers.js";
 import { stripPerTurnContext } from "../../shared/per-turn-context.js";
 import { safeParseJsonWithSchema } from "../../utils/zod-parse.js";
 
@@ -145,6 +146,13 @@ function withoutPerTurnContext(text: string): string {
  * (fast path — zero allocation).
  */
 export function stripInboundMetadata(text: string, options?: StripInboundMetadataOptions): string {
+  const stripped = stripInboundMetadataBlocks(text, options);
+  // A user's turn also names what they attached — an image's path, a document's whole text —
+  // for the model; a person is shown the marker alone (shared/attachment-markers.ts).
+  return options?.perTurnContext === false ? stripped : collapseAttachmentMarkers(stripped);
+}
+
+function stripInboundMetadataBlocks(text: string, options?: StripInboundMetadataOptions): string {
   if (!text) {
     return text;
   }

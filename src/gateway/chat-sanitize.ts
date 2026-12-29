@@ -18,6 +18,12 @@ function stripInboundMetadataOfRole(text: string, isUser: boolean): string {
   });
 }
 
+/** What a stored turn shows. A user's turn loses the envelope hints; a reply keeps its own text. */
+function shownTurn(text: string, isUser: boolean): string {
+  const inboundStripped = stripInboundMetadataOfRole(text, isUser);
+  return isUser ? stripMessageIdHints(stripEnvelope(inboundStripped)) : inboundStripped;
+}
+
 function extractMessageSenderLabel(entry: Record<string, unknown>): string | null {
   if (typeof entry.senderLabel === "string" && entry.senderLabel.trim()) {
     return entry.senderLabel.trim();
@@ -59,10 +65,7 @@ function stripEnvelopeFromContentWithRole(
     if (entry.type !== "text" || typeof entry.text !== "string") {
       return item;
     }
-    const inboundStripped = stripInboundMetadataOfRole(entry.text, stripUserEnvelope);
-    const stripped = stripUserEnvelope
-      ? stripMessageIdHints(stripEnvelope(inboundStripped))
-      : inboundStripped;
+    const stripped = shownTurn(entry.text, stripUserEnvelope);
     if (stripped === entry.text) {
       return item;
     }
@@ -92,10 +95,7 @@ export function stripEnvelopeFromMessage(message: unknown): unknown {
   }
 
   if (typeof entry.content === "string") {
-    const inboundStripped = stripInboundMetadataOfRole(entry.content, stripUserEnvelope);
-    const stripped = stripUserEnvelope
-      ? stripMessageIdHints(stripEnvelope(inboundStripped))
-      : inboundStripped;
+    const stripped = shownTurn(entry.content, stripUserEnvelope);
     if (stripped !== entry.content) {
       next.content = stripped;
       changed = true;
@@ -107,10 +107,7 @@ export function stripEnvelopeFromMessage(message: unknown): unknown {
       changed = true;
     }
   } else if (typeof entry.text === "string") {
-    const inboundStripped = stripInboundMetadataOfRole(entry.text, stripUserEnvelope);
-    const stripped = stripUserEnvelope
-      ? stripMessageIdHints(stripEnvelope(inboundStripped))
-      : inboundStripped;
+    const stripped = shownTurn(entry.text, stripUserEnvelope);
     if (stripped !== entry.text) {
       next.text = stripped;
       changed = true;

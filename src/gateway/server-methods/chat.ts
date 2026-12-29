@@ -51,6 +51,7 @@ import {
   isChatStopCommandText,
   resolveChatRunExpiresAtMs,
 } from "../chat-abort.js";
+import { resolveDocumentAttachmentsEnabled } from "../chat-attachment-document.js";
 import {
   type ChatImageContent,
   MediaOffloadError,
@@ -1836,6 +1837,7 @@ export const chatHandlers: GatewayRequestHandlers = {
           maxBytes: 5_000_000,
           log: context.logGateway,
           supportsImages,
+          documentsEnabled: resolveDocumentAttachmentsEnabled(cfg),
         });
         parsedMessage = parsed.message;
         parsedImages = parsed.images;

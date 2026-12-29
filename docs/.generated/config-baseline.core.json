@@ -11655,6 +11655,34 @@
       "hasChildren": false
     },
     {
+      "path": "gateway.attachments",
+      "kind": "core",
+      "type": "object",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "network"
+      ],
+      "label": "Gateway Attachments",
+      "help": "How the gateway handles files a client attaches to a message, beyond images. Images are handled by the model's vision settings; this section covers everything else.",
+      "hasChildren": true
+    },
+    {
+      "path": "gateway.attachments.documents",
+      "kind": "core",
+      "type": "boolean",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "network"
+      ],
+      "label": "Documents as Attachments",
+      "help": "Read a document attached to a message (plain text, Markdown, HTML, CSV, JSON, PDF, Word and Excel up to 5 MB; text read as untrusted content, 200,000 characters at most) and hand its text to the model, whatever the model. On by default; set false to drop documents instead, as any non-image attachment used to be.",
+      "hasChildren": false
+    },
+    {
       "path": "gateway.auth",
       "kind": "core",
       "type": "object",

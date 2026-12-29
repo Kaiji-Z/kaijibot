@@ -435,8 +435,20 @@ export type GatewayConfig = {
   channelStaleEventThresholdMinutes?: number;
   /**
    * Maximum number of health-monitor-initiated channel restarts per hour.
-   * Once this limit is reached, the monitor skips further restarts until
-   * the rolling window expires. Default: 10.
+   * Once this limit is reached, the monitor skips further restarts until the
+   * rolling window expires. Default: 10.
    */
   channelMaxRestartsPerHour?: number;
+  /** Attachments a client may send with a message (`chat.send`, the `agent` RPC). */
+  attachments?: GatewayAttachmentsConfig;
+};
+
+export type GatewayAttachmentsConfig = {
+  /**
+   * Accept document attachments (`type: "document"`): plain text, Markdown, HTML, CSV, JSON and
+   * PDF, up to 5 MB each. The text is extracted and handed to the model as an untrusted file
+   * block. Image attachments do not depend on this switch. Default: false — a document is then
+   * dropped the way any non-image attachment is.
+   */
+  documents?: boolean;
 };

@@ -313,6 +313,30 @@ implemented in `src/gateway/server-methods/*.ts`.
 - `logs.tail` returns the configured gateway file-log tail with cursor/limit and
   max-byte controls.
 
+### Attachments on `chat.send` and `agent` (2026-12-29)
+
+`attachments` is an array of `{ type?, mimeType?, fileName?, content }` items with
+`content` base64. One item that decodes to more than 5,000,000 bytes refuses the whole
+request with `INVALID_REQUEST`; the frame itself stays under the `policy.maxPayload`
+announced at hello.
+
+- **Image** — `type: "image"`, or no `type` at all: unchanged. Inline on a model with
+  vision; saved to the media store with a path marker on a text-only model.
+- **Document** — `type: "document"`, additive: read for its text (plain text, Markdown,
+  HTML, CSV, JSON, PDF, Word `.docx` and Excel `.xlsx`) and handed to the model as an
+  untrusted file block after the user's words, the way a file attached in a channel is — on a
+  model with vision and on a text-only one alike. The base64 never reaches the model. The text
+  is cut at 200,000 characters, and the block says so. Word comes out one paragraph a line and
+  a table one row a line; Excel one sheet a block under a `## Sheet: <name>` line, a row a line,
+  a tab between cells, numbers as stored (a date is a number in the file and stays one). A file
+  that cannot be read (a type not on the list, binary content, an empty file, a PDF with no
+  text layer, a zip that is not the Word or Excel file its name says) is refused with
+  `INVALID_REQUEST` naming the file — never dropped silently.
+- **Switch** — `gateway.attachments.documents`, default `true` (since 2026-12-29). Set it to
+  `false` to drop documents as any non-image attachment was before.
+- **Idempotency** — a replay of the same `idempotencyKey` is answered from the record
+  before any document is read; nothing is extracted or dispatched twice.
+
 ### Talk and TTS
 
 - `talk.config` returns the effective Talk config payload; `includeSecrets`

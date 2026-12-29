@@ -174,3 +174,71 @@ describe("the abort note on the user's next turn", () => {
     expect(result.content).toBe(reply);
   });
 });
+
+// A model that cannot take images gets the file's path in the user's turn (`chat-attachments.ts`;
+// `run/images.ts` when a run fails over to a text-only model): the agent reads it to call the
+// image tool. Every client that shows a conversation showed the gateway's own directory.
+describe("an image attached for a model without vision", () => {
+  const PATH = "/home/node/.kaijibot/media/inbound/2026-12-29/7f3a9c.png";
+
+  test("a user's turn says an image was attached, not where the gateway keeps it", () => {
+    const result = stripEnvelopeFromMessage({
+      role: "user",
+      content: `这是什么\n[image attached: ${PATH}]`,
+    }) as { content?: string };
+    expect(result.content).toBe("这是什么\n[image attached]");
+  });
+
+  test("a turn stored as one text block is read the same way", () => {
+    const result = stripEnvelopeFromMessage({
+      role: "user",
+      content: [
+        { type: "text", text: `两张图\n[image attached: ${PATH}]\n[image attached: ${PATH}]` },
+      ],
+    }) as { content?: Array<{ type: string; text?: string }> };
+    expect(result.content?.[0]?.text).toBe("两张图\n[image attached]\n[image attached]");
+  });
+
+  test("a reply that mentions the marker is the bot's own text and keeps it", () => {
+    const reply = `第二张图（[image attached: ${PATH}]）里是一只猫`;
+    const result = stripEnvelopeFromMessage({ role: "assistant", content: reply }) as {
+      content?: string;
+    };
+    expect(result.content).toBe(reply);
+  });
+
+  test("a turn without the marker comes back as the same object", () => {
+    const input = { role: "user", content: "plain" };
+    expect(stripEnvelopeFromMessage(input)).toBe(input);
+  });
+});
+
+// A document a client attached (gateway/chat-attachment-document.ts): its whole text rides in the
+// stored turn for the model; `chat.history` hands a client the marker line alone.
+describe("a document attached to a user's turn", () => {
+  const STORED = [
+    "帮我看看这份",
+    "[document attached: 报告.txt]",
+    '<file name="报告.txt" mime="text/plain">',
+    '<<<EXTERNAL_UNTRUSTED_CONTENT id="0123456789abcdef">>>',
+    "Source: External",
+    "---",
+    "报告的第一段。",
+    '<<<END_EXTERNAL_UNTRUSTED_CONTENT id="0123456789abcdef">>>',
+    "</file>",
+  ].join("\n");
+
+  test("the turn comes back as the words and the marker line", () => {
+    const result = stripEnvelopeFromMessage({ role: "user", content: STORED }) as {
+      content?: string;
+    };
+    expect(result.content).toBe("帮我看看这份\n[document attached: 报告.txt]");
+  });
+
+  test("a reply that quotes a document block keeps it", () => {
+    const result = stripEnvelopeFromMessage({ role: "assistant", content: STORED }) as {
+      content?: string;
+    };
+    expect(result.content).toBe(STORED);
+  });
+});

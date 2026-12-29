@@ -668,6 +668,80 @@ describe.skipIf(process.env.CI)("gateway agent handler", () => {
     resetTimeConfig();
   });
 
+  // Documents as attachments (D3–D4 of .goal/SPEC-docs-attachments.md): the `agent` RPC reads
+  // an item marked `type: "document"` through the same parser as `chat.send`, under the same
+  // `gateway.attachments.documents` switch.
+  const NOTES_B64 = Buffer.from("周三：给花浇水\n", "utf8").toString("base64");
+  const notesAttachment = () => [
+    { type: "document", mimeType: "text/plain", fileName: "notes.txt", content: NOTES_B64 },
+  ];
+
+  it("hands a document attachment to agentCommand as an untrusted file block, never its base64", async () => {
+    setupNewYorkTimeConfig("2026-01-29T01:30:00.000Z");
+    // The switch is read from the gateway's config (not the session entry's).
+    mocks.loadConfigReturn = {
+      ...mocks.loadConfigReturn,
+      gateway: { attachments: { documents: true } },
+    };
+    primeMainAgentRun();
+
+    await invokeAgent(
+      {
+        message: "帮我看看这份",
+        agentId: "main",
+        sessionKey: "agent:main:main",
+        attachments: notesAttachment(),
+        idempotencyKey: "test-document-attachment",
+      },
+      { reqId: "doc-1" },
+    );
+
+    await waitForAssertion(() => expect(mocks.agentCommand).toHaveBeenCalled());
+    const message = readLastAgentCommandCall()?.message ?? "";
+    expect(message).toContain("帮我看看这份");
+    expect(message).toContain(
+      '[document attached: notes.txt]\n<file name="notes.txt" mime="text/plain">',
+    );
+    expect(message).toContain("周三：给花浇水");
+    expect(message).toMatch(/<<<EXTERNAL_UNTRUSTED_CONTENT id="[0-9a-f]{16}">>>/);
+    expect(message).not.toContain(NOTES_B64);
+
+    resetTimeConfig();
+  });
+
+  it("drops a document attachment when gateway.attachments.documents is off", async () => {
+    setupNewYorkTimeConfig("2026-01-29T01:30:00.000Z");
+    // On unless set to false (operator decision 2026-12-29), so the switch is set here.
+    mocks.loadConfigReturn = {
+      ...mocks.loadConfigReturn,
+      gateway: { attachments: { documents: false } },
+    };
+    primeMainAgentRun();
+    // The dropped file is reported with a warning; the default test context logs only info/error.
+    const warn = vi.fn();
+    const context = {
+      ...makeContext(),
+      logGateway: { info: vi.fn(), error: vi.fn(), warn },
+    } as unknown as GatewayRequestContext;
+
+    await invokeAgent(
+      {
+        message: "帮我看看这份",
+        agentId: "main",
+        sessionKey: "agent:main:main",
+        attachments: notesAttachment(),
+        idempotencyKey: "test-document-attachment-off",
+      },
+      { reqId: "doc-off-1", context },
+    );
+
+    await waitForAssertion(() => expect(mocks.agentCommand).toHaveBeenCalled());
+    expect(readLastAgentCommandCall()?.message).toBe("[Wed 2026-01-28 20:30 EST] 帮我看看这份");
+    expect(warn.mock.calls.flat().join(" ")).toContain("notes.txt");
+
+    resetTimeConfig();
+  });
+
   it.each([
     {
       name: "passes senderIsOwner=false for write-scoped gateway callers",

@@ -7,6 +7,14 @@ import {
   normalizeLowercaseStringOrEmpty,
   normalizeOptionalLowercaseString,
 } from "../shared/string-coerce.js";
+import {
+  appendDocumentBlocks,
+  isDocumentAttachmentType,
+  readDocumentAttachment,
+  type AttachedDocument,
+} from "./chat-attachment-document.js";
+
+export { DOCUMENT_ATTACHMENT_TYPE, type AttachedDocument } from "./chat-attachment-document.js";
 
 export type ChatAttachment = {
   type?: string;
@@ -63,6 +71,12 @@ export type ParsedMessageWithImages = {
    * do not inject unresolvable media:// markers into prompt text.
    */
   offloadedRefs: OffloadedRef[];
+  /**
+   * The documents read (`type: "document"`, while `documentsEnabled` is on). Their text is
+   * already in `message` as file blocks; this is what was read, for logs and tests. Absent when
+   * none was.
+   */
+  documents?: AttachedDocument[];
 };
 
 type AttachmentLog = {
@@ -213,6 +227,44 @@ function assertSavedMedia(value: unknown, label: string): SavedMedia {
   throw new Error(`attachment ${label}: saveMediaBuffer returned an unexpected shape`);
 }
 
+/**
+ * One `type: "document"` item, checked the way an image is (base64, size, decoded size) and
+ * read as a document. A refusal names the file and is a client error (4xx).
+ */
+async function readDocumentEntry(
+  entry: [number, ChatAttachment | undefined],
+  maxBytes: number,
+): Promise<{ block: string; document: AttachedDocument }> {
+  const [idx, att] = entry;
+  if (!att) {
+    throw new Error(`attachment-${idx + 1}: missing`);
+  }
+  const normalized = normalizeAttachment(att, idx, {
+    stripDataUrlPrefix: true,
+    requireImageMime: false,
+  });
+  const { base64: b64, label, mime } = normalized;
+  if (!b64) {
+    throw new Error(`attachment ${label}: the file is empty`);
+  }
+  if (!isValidBase64(b64)) {
+    throw new Error(`attachment ${label}: invalid base64 content`);
+  }
+  const sizeBytes = estimateBase64DecodedBytes(b64);
+  if (sizeBytes > maxBytes) {
+    throw new Error(`attachment ${label}: exceeds size limit (${sizeBytes} > ${maxBytes} bytes)`);
+  }
+  const buffer = Buffer.from(b64, "base64");
+  // An input-validation check: outside any MediaOffloadError try/catch, so it stays a 4xx.
+  verifyDecodedSize(buffer, sizeBytes, label);
+  return readDocumentAttachment({
+    name: label,
+    declaredMime: normalizeMime(mime),
+    buffer,
+    maxBytes,
+  });
+}
+
 function normalizeAttachment(
   att: ChatAttachment,
   idx: number,
@@ -293,7 +345,18 @@ function validateAttachmentBase64OrThrow(
 export async function parseMessageWithAttachments(
   message: string,
   attachments: ChatAttachment[] | undefined,
-  opts?: { maxBytes?: number; log?: AttachmentLog; supportsImages?: boolean },
+  opts?: {
+    maxBytes?: number;
+    log?: AttachmentLog;
+    supportsImages?: boolean;
+    /**
+     * Read `type: "document"` items as documents (`gateway.attachments.documents`). On unless set
+     * to `false`, as the config key is; off, they take the image path like any other item, where
+     * a non-image is dropped — the behavior from before documents existed. A caller that cannot
+     * carry a document's text says so by passing `false`.
+     */
+    documentsEnabled?: boolean;
+  },
 ): Promise<ParsedMessageWithImages> {
   const maxBytes = opts?.maxBytes ?? 5_000_000;
   const log = opts?.log;
@@ -307,11 +370,38 @@ export async function parseMessageWithAttachments(
   const offloadedRefs: OffloadedRef[] = [];
   let updatedMessage = message;
 
+  // Documents first: nothing has been saved to the media store yet, so a refusal leaves nothing
+  // behind. A document is text whatever the model does with images, so it is read here, once,
+  // for both paths below — which see the remaining items and are otherwise as they were.
+  const documents: AttachedDocument[] = [];
+  const documentBlocks: string[] = [];
+  const imageEntries: Array<[number, ChatAttachment]> = [];
+  const documentsEnabled = opts?.documentsEnabled !== false;
+  for (const entry of attachments.entries()) {
+    if (documentsEnabled && isDocumentAttachmentType(entry[1]?.type)) {
+      const { block, document } = await readDocumentEntry(entry, maxBytes);
+      documentBlocks.push(block);
+      documents.push(document);
+    } else {
+      imageEntries.push(entry);
+    }
+  }
+  const finish = (): ParsedMessageWithImages => ({
+    message: appendDocumentBlocks(
+      updatedMessage !== message ? updatedMessage.trimEnd() : message,
+      documentBlocks,
+    ),
+    images,
+    imageOrder,
+    offloadedRefs,
+    ...(documents.length > 0 ? { documents } : {}),
+  });
+
   const savedMediaIds: string[] = [];
 
   if (opts?.supportsImages === false) {
     try {
-      for (const [idx, att] of attachments.entries()) {
+      for (const [idx, att] of imageEntries) {
         if (!att) {
           continue;
         }
@@ -399,16 +489,11 @@ export async function parseMessageWithAttachments(
       );
     }
 
-    return {
-      message: updatedMessage !== message ? updatedMessage.trimEnd() : message,
-      images: [],
-      imageOrder,
-      offloadedRefs,
-    };
+    return finish();
   }
 
   try {
-    for (const [idx, att] of attachments.entries()) {
+    for (const [idx, att] of imageEntries) {
       if (!att) {
         continue;
       }
@@ -538,12 +623,7 @@ export async function parseMessageWithAttachments(
     throw err;
   }
 
-  return {
-    message: updatedMessage !== message ? updatedMessage.trimEnd() : message,
-    images,
-    imageOrder,
-    offloadedRefs,
-  };
+  return finish();
 }
 
 /**

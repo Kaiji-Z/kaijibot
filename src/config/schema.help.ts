@@ -95,6 +95,10 @@ export const FIELD_HELP: Record<string, string> = {
     "Explicit gateway-level tool allowlist when you want a narrow set of tools available at runtime. Use this for locked-down environments where tool scope must be tightly controlled.",
   "gateway.tools.deny":
     "Explicit gateway-level tool denylist to block risky tools even if lower-level policies allow them. Use deny rules for emergency response and defense-in-depth hardening.",
+  "gateway.attachments":
+    "How the gateway handles files a client attaches to a message, beyond images. Images are handled by the model's vision settings; this section covers everything else.",
+  "gateway.attachments.documents":
+    "Read a document attached to a message (plain text, Markdown, HTML, CSV, JSON, PDF, Word and Excel up to 5 MB; text read as untrusted content, 200,000 characters at most) and hand its text to the model, whatever the model. On by default; set false to drop documents instead, as any non-image attachment used to be.",
   "gateway.channelHealthCheckMinutes":
     "Interval in minutes for automatic channel health probing and status updates. Use lower intervals for faster detection, or higher intervals to reduce periodic probe noise.",
   "gateway.channelStaleEventThresholdMinutes":
