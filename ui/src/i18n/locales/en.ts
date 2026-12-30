@@ -110,6 +110,11 @@ export const en: TranslationMap = {
     ackAll: "Mark notices read",
     // N3: the failed runs' own confirm, on the group's heading.
     dismissErrors: "Dismiss all",
+    // N4: the page tells the truth about its own state.
+    fetchFailed: "Couldn't get the list: {reason}",
+    unsupported: "This gateway version has no Needs-you list; upgrade the gateway to get it.",
+    offline: "Lost to the gateway — the list updates itself once it is back.",
+    stale: "{count} decision(s) waiting when the gateway restarted are gone.",
     empty: "Nothing needs you right now.",
     loading: "Loading…",
     showDone: "Handled ({count})",
@@ -333,6 +338,13 @@ export const en: TranslationMap = {
     protocolVersion: "Protocol",
     docs: "Documentation",
     docsLink: "GitHub repository",
+  },
+  // N4: an action that failed is said in the reader's words first, the raw reason after.
+  error: {
+    actionFailed: "It didn't go through. {reason}",
+    gatewayRefused: "The gateway refused it: {reason}",
+    notConnected: "Not connected to the gateway — it was not sent.",
+    unknown: "Something went wrong: {reason}",
   },
   action: {
     retry: "Retry",

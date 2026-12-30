@@ -1,3 +1,7 @@
+import {
+  COMPLETION_KINDS as DOMAIN_COMPLETION_KINDS,
+  ERROR_KINDS as DOMAIN_ERROR_KINDS,
+} from "../../domain/attention-kinds.ts";
 import type { AttentionItem, AttentionKind } from "../../domain/types.ts";
 import { MUST_HANDLE_KINDS, sortOpenAttention } from "./attention-actions.ts";
 
@@ -88,13 +92,14 @@ export function isMustHandle(kind: AttentionKind): boolean {
 // three ways. The decisions wait for the user and are the only thing the badge counts. A failed
 // run waits for no decision — it is pushed, stands in its own group and is pointed at with a
 // dot without a number. A completion notice is folded away under 「今天完成」 until the diary
-// stream takes it over.
+// stream takes it over. The kind sets live in the domain (attention-kinds.ts) — the restart
+// check of N4 reads them without going through the inbox.
 
 /** The kinds that stand in the errors group. */
-export const ERROR_KINDS: ReadonlySet<AttentionKind> = new Set(["run.error"]);
+export const ERROR_KINDS: ReadonlySet<AttentionKind> = DOMAIN_ERROR_KINDS;
 
 /** The completion notices: things that went fine and only want a 「知道了」. */
-export const COMPLETION_KINDS: ReadonlySet<AttentionKind> = new Set(["run.done", "handoff.done"]);
+export const COMPLETION_KINDS: ReadonlySet<AttentionKind> = DOMAIN_COMPLETION_KINDS;
 
 export type OpenPartition = {
   decisions: AttentionItem[];

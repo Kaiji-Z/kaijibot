@@ -1,15 +1,20 @@
 import { CircleCheck } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useLayout } from "../../app/useLayout.ts";
+import { NOTICE_KINDS } from "../../domain/attention-kinds.ts";
+import { errorReasonText } from "../../domain/error-reason.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
-import { ackAttentionItem } from "../../rpc/attention.ts";
+import { ackAttentionItem, fetchAttentionList } from "../../rpc/attention.ts";
+import { applyAttentionList } from "../../state/attentionStore.ts";
+import { loadRecord, saveRecord } from "../../state/stale-decisions.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { describeActionError, looksUnsent } from "./action-error.ts";
 import { AttentionCard } from "./AttentionCard.tsx";
 import { COMPLETION_KINDS, partitionOpen, splitAttention } from "./inbox-groups.ts";
 
@@ -23,11 +28,15 @@ import { COMPLETION_KINDS, partitionOpen, splitAttention } from "./inbox-groups.
 // N3: a tap on a card's head opens the item — a decision in the drawer (on the phone the link
 // from a notification opens it by itself), a notice on the phone is confirmed by the tap.
 //
+// N4: the page tells the truth about its own state — a refused pull is 「没拿到清单 · 重试」,
+// a gateway without the list is 「不支持」, lost to the gateway is a bar, a restart that took
+// decisions away is named, and coming back to the page pulls the list again.
+//
 // From 960 px the shell's selector column lists the items and carries the fold of “已处理”
 // (InboxNav reads and moves the same store); the page's own toggle stays for the phone and the
 // narrow layout, which have no selector column.
 
-const NOTICES = new Set(["run.error", "run.done", "handoff.done"]);
+const NOTICES = NOTICE_KINDS;
 
 export function InboxPage() {
   const { t } = useI18n();
@@ -37,6 +46,16 @@ export function InboxPage() {
   const { params } = useRoute();
   const items = stores.attention((state) => state.items);
   const attentionLoaded = stores.attention((state) => state.loaded);
+  const fetchError = stores.attention((state) => state.error);
+  const storeUnsupported = stores.attention((state) => state.unsupported);
+  const stale = stores.attention((state) => state.stale);
+  const connected = connection.status === "connected";
+  // 「不支持」 is read off the connection as well as the store: a hello without attention.list
+  // says it by itself, before any pull has set the flag.
+  const unsupported = storeUnsupported || (connected && !connection.capabilities.attention);
+  // The store keeps the raw reason of a refused pull; 「没连上」 is said in the reader's words.
+  const fetchFailedText = (reason: string) =>
+    t("inbox.fetchFailed", { reason: looksUnsent(reason) ? t("error.notConnected") : reason });
   // Where the selector column stands, it carries the fold of “已处理”; elsewhere the page does.
   const ownFold = !hasSelectorColumn(layout);
   // The same layouts also have no tab title in the topbar: the page keeps its own heading
@@ -114,6 +133,32 @@ export function InboxPage() {
       });
   }, [target, connection]);
 
+  // N4: the list pulled again — the retry of a refused pull, and the page coming back into view
+  // (what was decided on another screen, or what arrived while the phone was in a pocket).
+  const refresh = useCallback(async () => {
+    try {
+      const next = await fetchAttentionList((method, params) => connection.request(method, params));
+      stores.attention.setState((state) => applyAttentionList(state, next));
+    } catch (err) {
+      stores.attention.setState({ error: errorReasonText(err) });
+    }
+  }, [connection, stores]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && connection.status === "connected") {
+        void refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [connection.status, refresh]);
+  // 「重启时有 N 件没等到你，已失效」 is let go of here and in the record, so a reload does not
+  // bring it back.
+  const dismissStale = () => {
+    stores.attention.setState({ stale: null });
+    saveRecord({ ...loadRecord(), stale: null });
+  };
+
   // Scroll the target card into view once it is on the page; unfold the done group for it.
   const scrolledForRef = useRef<string | null>(null);
   useEffect(() => {
@@ -175,7 +220,8 @@ export function InboxPage() {
             item.id,
           );
         } catch (err) {
-          failures.push(String(err).slice(0, 120));
+          // Each refusal in the reader's words (N4), the raw reason after.
+          failures.push(describeActionError(err, t));
         }
       }
     } finally {
@@ -214,91 +260,153 @@ export function InboxPage() {
           {ackError}
         </p>
       ) : null}
-      {open.length === 0 && done.length === 0 ? (
-        attentionLoaded ? (
-          <p className="page-inbox__empty" data-testid="inbox-empty">
-            <span className="page-inbox__empty-icon" aria-hidden>
-              <CircleCheck size={26} />
-            </span>
-            {t("inbox.empty")}
-          </p>
-        ) : (
-          // Before the first attention pull (or while it runs) the list is UNKNOWN, not empty.
-          <p className="page-inbox__empty" data-testid="inbox-loading">
-            {t("inbox.loading")}
-          </p>
-        )
+      {stale ? (
+        // N4: the gateway restarted and took open decisions with it — said once, then let go.
+        <p className="page-inbox__notice" data-testid="inbox-stale" role="status">
+          <span>{t("inbox.stale", { count: String(stale.count) })}</span>
+          <button
+            type="button"
+            className="btn"
+            data-testid="inbox-stale-dismiss"
+            onClick={dismissStale}
+          >
+            {t("card.gotIt")}
+          </button>
+        </p>
+      ) : null}
+      {connection.status === "reconnecting" ? (
+        // Lost to the gateway: the list is what it was, the buttons are gray, and it comes back.
+        <p className="page-inbox__offline" data-testid="inbox-offline" role="status">
+          {t("inbox.offline")}
+        </p>
+      ) : null}
+      {unsupported ? (
+        // An older gateway has no list at all — that is not 「现在没有需要你的事」.
+        <p className="page-inbox__empty" data-testid="inbox-unsupported">
+          {t("inbox.unsupported")}
+        </p>
+      ) : fetchError && !attentionLoaded ? (
+        // The list was refused: the whole page says so and offers the pull again (N4).
+        <div className="page-inbox__empty page-inbox__retry" data-testid="inbox-retry">
+          <span>{fetchFailedText(fetchError)}</span>
+          <button
+            type="button"
+            className="btn"
+            data-testid="inbox-retry-button"
+            disabled={connection.status !== "connected"}
+            onClick={() => void refresh()}
+          >
+            {t("action.retry")}
+          </button>
+        </div>
       ) : (
         <>
-          {decisions.length > 0 ? (
-            <div className="page-inbox__group" data-testid="inbox-open">
-              {decisions.map(cardOf)}
-            </div>
+          {fetchError ? (
+            // A later pull was refused with a list already standing: say it above the list.
+            <p className="page-inbox__notice" data-testid="inbox-refresh-failed" role="status">
+              <span>{fetchFailedText(fetchError)}</span>
+              <button
+                type="button"
+                className="btn"
+                data-testid="inbox-retry-button"
+                disabled={connection.status !== "connected"}
+                onClick={() => void refresh()}
+              >
+                {t("action.retry")}
+              </button>
+            </p>
           ) : null}
-          {errors.length > 0 ? (
-            // A failed run waits for no decision: it stands apart, named by how many there are,
-            // and can be let go of together — 「都算了」 touches the failed runs only.
-            <section className="page-inbox__section" data-testid="inbox-errors">
-              <div className="page-inbox__heading-row">
-                <h2 className="page-inbox__heading" data-testid="inbox-errors-title">
-                  {t("inbox.groupErrors", { count: String(errors.length) })}
-                </h2>
-                <button
-                  type="button"
-                  className="btn"
-                  data-testid="inbox-errors-dismiss"
-                  disabled={acking || connection.status !== "connected"}
-                  onClick={() => void ackErrors()}
-                >
-                  {t("inbox.dismissErrors")}
-                </button>
-              </div>
-              <div className="page-inbox__group">{errors.map(cardOf)}</div>
-            </section>
-          ) : null}
-          {completions.length > 0 ? (
-            <div className="page-inbox__done" data-testid="inbox-completed">
-              {/* As with “已处理”: where the selector column stands, its toggle moves this fold. */}
-              {ownFold ? (
-                <button
-                  type="button"
-                  className="page-inbox__done-toggle"
-                  data-testid="inbox-completed-toggle"
-                  aria-expanded={showCompleted}
-                  onClick={() => setCompletedOpen(!showCompleted)}
-                >
-                  {t("inbox.showCompleted", { count: String(completions.length) })}
-                </button>
-              ) : null}
-              {showCompleted ? (
-                <div className="page-inbox__group" data-testid="inbox-completed-list">
-                  {completions.map(cardOf)}
+          {open.length === 0 && done.length === 0 ? (
+            attentionLoaded ? (
+              <p className="page-inbox__empty" data-testid="inbox-empty">
+                <span className="page-inbox__empty-icon" aria-hidden>
+                  <CircleCheck size={26} />
+                </span>
+                {t("inbox.empty")}
+              </p>
+            ) : (
+              // Before the first attention pull (or while it runs) the list is UNKNOWN, not empty.
+              <p className="page-inbox__empty" data-testid="inbox-loading">
+                {t("inbox.loading")}
+              </p>
+            )
+          ) : (
+            <>
+              {decisions.length > 0 ? (
+                <div className="page-inbox__group" data-testid="inbox-open">
+                  {decisions.map(cardOf)}
                 </div>
               ) : null}
-            </div>
-          ) : null}
-          {done.length > 0 ? (
-            <div className="page-inbox__done">
-              {ownFold ? (
-                <button
-                  type="button"
-                  className="page-inbox__done-toggle"
-                  data-testid="inbox-done-toggle"
-                  aria-expanded={showDone}
-                  onClick={() => setDoneOpen(!showDone)}
-                >
-                  {t("inbox.showDone", { count: String(done.length) })}
-                </button>
+              {errors.length > 0 ? (
+                // A failed run waits for no decision: it stands apart, named by how many there are,
+                // and can be let go of together — 「都算了」 touches the failed runs only.
+                <section className="page-inbox__section" data-testid="inbox-errors">
+                  <div className="page-inbox__heading-row">
+                    <h2 className="page-inbox__heading" data-testid="inbox-errors-title">
+                      {t("inbox.groupErrors", { count: String(errors.length) })}
+                    </h2>
+                    <button
+                      type="button"
+                      className="btn"
+                      data-testid="inbox-errors-dismiss"
+                      disabled={acking || connection.status !== "connected"}
+                      onClick={() => void ackErrors()}
+                    >
+                      {t("inbox.dismissErrors")}
+                    </button>
+                  </div>
+                  <div className="page-inbox__group">{errors.map(cardOf)}</div>
+                </section>
               ) : null}
-              {showDone ? (
-                <div className="page-inbox__group" data-testid="inbox-done-list">
-                  {done.map((item) => (
-                    <AttentionCard key={item.id} item={item} highlighted={item.id === targetId} />
-                  ))}
+              {completions.length > 0 ? (
+                <div className="page-inbox__done" data-testid="inbox-completed">
+                  {/* As with “已处理”: where the selector column stands, its toggle moves this fold. */}
+                  {ownFold ? (
+                    <button
+                      type="button"
+                      className="page-inbox__done-toggle"
+                      data-testid="inbox-completed-toggle"
+                      aria-expanded={showCompleted}
+                      onClick={() => setCompletedOpen(!showCompleted)}
+                    >
+                      {t("inbox.showCompleted", { count: String(completions.length) })}
+                    </button>
+                  ) : null}
+                  {showCompleted ? (
+                    <div className="page-inbox__group" data-testid="inbox-completed-list">
+                      {completions.map(cardOf)}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
-            </div>
-          ) : null}
+              {done.length > 0 ? (
+                <div className="page-inbox__done">
+                  {ownFold ? (
+                    <button
+                      type="button"
+                      className="page-inbox__done-toggle"
+                      data-testid="inbox-done-toggle"
+                      aria-expanded={showDone}
+                      onClick={() => setDoneOpen(!showDone)}
+                    >
+                      {t("inbox.showDone", { count: String(done.length) })}
+                    </button>
+                  ) : null}
+                  {showDone ? (
+                    <div className="page-inbox__group" data-testid="inbox-done-list">
+                      {done.map((item) => (
+                        <AttentionCard
+                          key={item.id}
+                          item={item}
+                          highlighted={item.id === targetId}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          )}
         </>
       )}
     </section>

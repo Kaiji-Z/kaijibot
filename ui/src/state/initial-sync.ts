@@ -1,5 +1,6 @@
 import { getGatewayConnection } from "../app/gateway-connection.ts";
 import { resolveSessionRedirect } from "../domain/deep-link.ts";
+import { errorReasonText } from "../domain/error-reason.ts";
 import type { AttentionItem } from "../domain/types.ts";
 import { asObject } from "../gateway/frames.ts";
 import type { GatewayHelloOk } from "../gateway/gateway.ts";
@@ -7,13 +8,14 @@ import type { GatewayRequest } from "../rpc/agents.ts";
 import { fetchAgents } from "../rpc/agents.ts";
 import { mapAttentionItem } from "../rpc/attention.ts";
 import { fetchSessions, subscribeSessionChanges } from "../rpc/sessions.ts";
-import { applyAttentionList, type AttentionState } from "./attentionStore.ts";
+import { applyAttentionList, EMPTY_ATTENTION_STATE } from "./attentionStore.ts";
 import { bootingFromHelloSnapshot } from "./bootStore.ts";
 import {
   applyCoordinationSnapshot,
   type CoordinationGetPayload,
   type CoordinationState,
 } from "./coordinationStore.ts";
+import { decideStale, loadRecord, nextRecord, saveRecord } from "./stale-decisions.ts";
 import type { AppStores } from "./stores.ts";
 
 // The hello pull (spec 9.7): after every hello — first connect, reconnect, and the seq-gap
@@ -22,16 +24,27 @@ import type { AppStores } from "./stores.ts";
 //   → attention.list {status:"all", limit:200} (when the gateway has it)
 //   → coordination.get (when the gateway has it).
 // A failing query never breaks the others; the result records what failed.
+//
+// N4 (.goal/SPEC-needs-you-activity.md §3): the pull tells the attention store what it did —
+// a refusal of attention.list stays on the store as one, a gateway without the method is
+// 不支持 rather than an empty list — and after a good pull the open decisions last seen are
+// compared with the list (stale-decisions.ts).
 
 export type PullResult = {
   pulled: string[];
   failed: { method: string; error: string }[];
 };
 
-const EMPTY_ATTENTION: AttentionState = { items: [], loaded: false };
 const EMPTY_COORDINATION: CoordinationState = { rooms: [], loaded: false };
 /** How long after a hello whose pull was partly refused the refused queries are asked again. */
 export const FAILED_PULL_RETRY_MS = 1_500;
+
+/** When the gateway process started, by hello's `snapshot.uptimeMs`; null when hello did not
+ *  say — then a restart cannot be told from a decision made elsewhere. */
+export function gatewayStartedAtOf(hello: GatewayHelloOk, now: number): number | null {
+  const uptime = (hello.snapshot as { uptimeMs?: unknown } | undefined)?.uptimeMs;
+  return typeof uptime === "number" && Number.isFinite(uptime) && uptime >= 0 ? now - uptime : null;
+}
 
 function itemsFromListPayload(payload: unknown): AttentionItem[] {
   const items = asObject(payload)?.items;
@@ -57,7 +70,11 @@ export async function runInitialSync(
   const { request, stores } = deps;
   const pulled: string[] = [];
   const failed: { method: string; error: string }[] = [];
-  const step = async (method: string, run: () => Promise<void>) => {
+  const step = async (
+    method: string,
+    run: () => Promise<void>,
+    refused?: (error: unknown) => void,
+  ) => {
     if (only && !only.has(method)) {
       return;
     }
@@ -66,6 +83,7 @@ export async function runInitialSync(
       pulled.push(method);
     } catch (error) {
       failed.push({ method, error: String(error).slice(0, 200) });
+      refused?.(error);
     }
   };
 
@@ -83,16 +101,24 @@ export async function runInitialSync(
     await subscribeSessionChanges(request);
   });
   if (deps.attentionCapable) {
-    await step("attention.list", async () => {
-      const payload = await request("attention.list", { status: "all", limit: 200 });
-      stores.attention.setState(() =>
-        applyAttentionList(EMPTY_ATTENTION, itemsFromListPayload(payload)),
-      );
-    });
+    await step(
+      "attention.list",
+      async () => {
+        const payload = await request("attention.list", { status: "all", limit: 200 });
+        stores.attention.setState(() =>
+          applyAttentionList(EMPTY_ATTENTION_STATE, itemsFromListPayload(payload)),
+        );
+      },
+      // The refusal stays on the store (N4): the inbox says 没拿到清单 and offers a retry,
+      // where it used to load for good once the one later ask had failed too.
+      (error) => {
+        stores.attention.setState({ error: errorReasonText(error) });
+      },
+    );
   } else if (!only) {
-    // No attention method on this gateway: the pull is DONE (an empty list that is final),
-    // so the inbox shows its empty state instead of an eternal loading (review finding).
-    stores.attention.setState(() => ({ items: [], loaded: true }));
+    // No attention method on this gateway (an older version): the pull is DONE, and what it
+    // found is 不支持 — not an empty list, which would read as 「现在没有需要你的事」 (N4).
+    stores.attention.setState(() => ({ items: [], loaded: true, unsupported: true }));
   }
   if (deps.coordinationCapable) {
     await step("coordination.get", async () => {
@@ -149,6 +175,19 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
       attentionCapable: methods.includes("attention.list"),
       coordinationCapable: methods.includes("coordination.get"),
     });
+    // N4: a list that arrived is compared with the decisions last seen open. One that was
+    // refused judges nothing — the list is unknown, not empty.
+    const reconcileDecisions = () => {
+      const now = Date.now();
+      const items = deps.stores.attention.getState().items;
+      const record = loadRecord();
+      const stale = decideStale(record, items, gatewayStartedAtOf(hello, now), now);
+      saveRecord({ ...nextRecord(record, items, now), stale });
+      deps.stores.attention.setState({ stale });
+    };
+    if (result.pulled.includes("attention.list")) {
+      reconcileDecisions();
+    }
     if (result.failed.length > 0) {
       console.warn(
         "[KaijiBot] initial pull incomplete:",
@@ -156,7 +195,8 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
       );
       // The refused queries are asked again, once, a moment later — off the hello's own path,
       // which ends here. Nothing else re-pulls while the connection stays up, so one refusal at
-      // boot left the inbox on 「loading」 for good (review 2026-12-23).
+      // boot left the inbox on 「loading」 for good (review 2026-12-23). Since N4 the inbox also
+      // says a refused list is refused, with a retry of its own.
       const again = new Set(result.failed.map((entry) => entry.method));
       setTimeout(() => {
         void runInitialSync(
@@ -167,7 +207,13 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
             coordinationCapable: methods.includes("coordination.get"),
           },
           again,
-        ).catch(() => undefined);
+        )
+          .then((retry) => {
+            if (retry.pulled.includes("attention.list")) {
+              reconcileDecisions();
+            }
+          })
+          .catch(() => undefined);
       }, FAILED_PULL_RETRY_MS);
     }
     const redirect = resolveSessionRedirect(deps.hash());

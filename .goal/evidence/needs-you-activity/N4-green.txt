@@ -1,0 +1,48 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/state/stale-decisions.test.ts ui/src/features/inbox/action-error.test.ts ui/src/domain/error-reason.test.ts ui/src/state/initial-sync.test.ts ui/src/features/inbox/InboxPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/domain/error-reason.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/state/stale-decisions.test.ts (13 tests) 3ms
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that restarted since the open decisions were seen names them 已失效
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that was up all along says nothing — they were handled elsewhere
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a refused pull does not judge the record — the list is unknown, not empty
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe, attention.list
+
+ ✓ |ui| ui/src/state/initial-sync.test.ts (13 tests) 7ms
+(node:68106) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/action-error.test.ts (4 tests) 1ms
+ ✓ |ui| ui/src/features/inbox/InboxPage.test.tsx (21 tests) 1000ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  597ms
+
+ Test Files  5 passed (5)
+      Tests  55 passed (55)
+   Start at  04:21:16
+   Duration  1.64s (transform 86ms, setup 29ms, import 273ms, tests 1.01s, environment 1.69s)
+
+
+=== 门：pnpm test ui/（2026-12-31，改完 error-reason 之后）===
+ Test Files  134 passed (134)
+      Tests  1207 passed (1207)
+exit=0
+
+=== pnpm ui:i18n:check ===
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=180ms
+zh-CN: clean (fallbacks=0)
+exit=0
+
+=== pnpm check ===
+Found 0 warnings and 0 errors.
+exit=0
+
+=== pnpm format:check ===
+Finished in 5748ms on 9771 files using 1 threads.
+exit=0

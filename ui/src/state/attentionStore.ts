@@ -13,11 +13,23 @@ export type AttentionState = {
   items: AttentionItem[];
   /** newest first (spec 5.5). */
   loaded: boolean;
+  /** N4 (.goal/SPEC-needs-you-activity.md §3): the last pull of the list was refused, with its
+   *  words — the inbox says 没拿到清单 and offers a retry instead of loading for good. Cleared
+   *  by the next pull that succeeds. */
+  error: string | null;
+  /** The gateway has no attention.list (an older version): 不支持, not an empty list. */
+  unsupported: boolean;
+  /** N4: a hello found open decisions gone with a gateway that had restarted — 「重启时有 N 件
+   *  没等到你，已失效」 — until the reader lets it go. */
+  stale: { count: number; at: number } | null;
 };
 
 export const EMPTY_ATTENTION_STATE: AttentionState = {
   items: [],
   loaded: false,
+  error: null,
+  unsupported: false,
+  stale: null,
 };
 
 function upsert(items: AttentionItem[], item: AttentionItem): AttentionItem[] {
@@ -30,8 +42,9 @@ function upsert(items: AttentionItem[], item: AttentionItem): AttentionItem[] {
   return next;
 }
 
+/** A list that arrived: the truth as of now, and whatever an earlier pull got wrong is gone. */
 export function applyAttentionList(state: AttentionState, items: AttentionItem[]): AttentionState {
-  return { items, loaded: true };
+  return { ...state, items, loaded: true, error: null };
 }
 
 export type AttentionChangedPayload = {

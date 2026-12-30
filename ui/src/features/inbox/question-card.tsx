@@ -4,12 +4,14 @@ import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/attention.ts";
 import { answerQuestion } from "../../rpc/questions.ts";
+import { describeActionError } from "./action-error.ts";
 
 // The question card of `ask_user` (spec §8.8): the question text, one button per option, and a
 // free-input row for everything the options don't cover. Answering calls `question.answer`
 // with the item's id; the resolved `attention.changed` moves the card out of the open group.
 // The question opens with why the bot stopped — 「它要你选：…」 (N2) — and is on the card once:
-// the attention card leaves its own detail line out for an open question.
+// the attention card leaves its own detail line out for an open question. Lost to the gateway,
+// its buttons go gray until it is back (N4).
 
 export function QuestionCard({
   item,
@@ -24,6 +26,7 @@ export function QuestionCard({
 }) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
+  const offline = connection.status !== "connected" && request === undefined;
   const question =
     typeof item.detail.question === "string" && item.detail.question
       ? item.detail.question
@@ -56,7 +59,8 @@ export function QuestionCard({
     answerQuestion(effectiveRequest, item.id, answer)
       .then(() => onAnswered?.())
       .catch((err: unknown) => {
-        setError(String(err).slice(0, 200));
+        // Said in the reader's words first (N4), the raw reason after.
+        setError(describeActionError(err, t));
         setBusy(false);
       })
       .finally(() => {
@@ -83,7 +87,7 @@ export function QuestionCard({
               key={option}
               type="button"
               className="btn"
-              disabled={busy}
+              disabled={busy || offline}
               data-testid={`question-option-${option}`}
               onClick={() => send(option)}
             >
@@ -99,7 +103,7 @@ export function QuestionCard({
           data-testid="question-input"
           value={freeText}
           placeholder={t("question.freeInput")}
-          disabled={busy}
+          disabled={busy || offline}
           onChange={(event) => setFreeText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && freeText.trim()) {
@@ -111,7 +115,7 @@ export function QuestionCard({
           type="button"
           className="btn btn--primary"
           data-testid="question-send"
-          disabled={busy || !freeText.trim()}
+          disabled={busy || offline || !freeText.trim()}
           onClick={() => freeText.trim() && send(freeText.trim())}
         >
           {t("action.send")}

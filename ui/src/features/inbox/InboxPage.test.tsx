@@ -41,12 +41,20 @@ function InboxFixture() {
   );
 }
 
+/** The gateway as the tests see it: it has the list (a gateway without it is N4's 不支持). */
+const METHODS = ["attention.list"];
 const HELLO = {
   type: "hello-ok" as const,
   protocol: 3,
   server: { version: "test" },
-  features: { methods: [], events: [] },
+  features: { methods: METHODS, events: [] },
 };
+
+/** What attention.list answers from now on, and how many times it was asked. */
+let listPayload: unknown = { items: [] };
+let listCalls = 0;
+/** When set, exec.approval.resolve is refused with this error (N4: a failure said in words). */
+let resolveRefusal: { code: string; message: string } | null = null;
 
 let itemSeq = 0;
 
@@ -76,6 +84,9 @@ beforeEach(async () => {
   await i18n.setLocale("en");
   stores = createAppStores();
   ackCalls = [];
+  listPayload = { items: [] };
+  listCalls = 0;
+  resolveRefusal = null;
 });
 
 /** Answers the singleton's connect (the request gate opens only after a real hello) and
@@ -93,13 +104,24 @@ function wireSocketResponder() {
           type: "hello-ok",
           protocol: 3,
           server: { version: "test" },
-          features: { methods: [], events: [] },
+          features: { methods: METHODS, events: [] },
         },
       });
     }
     if (frame.type === "req" && frame.method === "attention.ack") {
       ackCalls.push({ id: (frame as { params?: { id?: string } }).params?.id ?? "" });
       socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: { ok: true } });
+    }
+    if (frame.type === "req" && frame.method === "attention.list") {
+      listCalls += 1;
+      socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: listPayload });
+    }
+    if (frame.type === "req" && frame.method === "exec.approval.resolve") {
+      if (resolveRefusal) {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: false, error: resolveRefusal });
+      } else {
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload: { ok: true } });
+      }
     }
   };
 }
@@ -408,5 +430,136 @@ describe("InboxPage decides in the drawer (N3)", () => {
       expect(ackCalls).toContainEqual({ id: "run.error:r1" });
     });
     expect(openInspector).not.toHaveBeenCalled();
+  });
+});
+
+// N4 (.goal/SPEC-needs-you-activity.md §3): the page tells the truth about its own state. A
+// refused pull is 「没拿到清单 · 重试」 — not an eternal loading; a gateway without the list is
+// 「不支持」 — not 「现在没有需要你的事」; lost to the gateway is a bar and gray buttons; an
+// action that fails is said in the reader's words first; a restart that took decisions away is
+// named; coming back to the page pulls the list again.
+describe("InboxPage tells the truth (N4)", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a refused pull shows 没拿到清单 · 重试, and the retry pulls the list again", async () => {
+    stores.attention.setState(() => ({ items: [], loaded: false, error: "boom" }));
+    await boot();
+    act(() => {
+      useConnectionStore.getState().connected(HELLO);
+    });
+    const retry = screen.getByTestId("inbox-retry");
+    expect(retry.textContent).toContain(i18n.t("inbox.fetchFailed", { reason: "boom" }));
+    expect(screen.queryByTestId("inbox-empty")).toBeNull();
+    expect(screen.queryByTestId("inbox-loading")).toBeNull();
+    listPayload = {
+      items: [
+        {
+          id: "approval.exec:ap9",
+          kind: "approval.exec",
+          status: "open",
+          createdAtMs: Date.now() - 1000,
+          updatedAtMs: Date.now() - 1000,
+          detail: { command: "ls" },
+        },
+      ],
+    };
+    const before = listCalls;
+    fireEvent.click(screen.getByTestId("inbox-retry-button"));
+    await waitFor(() => {
+      expect(listCalls).toBe(before + 1);
+    });
+    await waitFor(() => {
+      expect(document.getElementById("attention-approval.exec:ap9")).not.toBeNull();
+    });
+    expect(screen.queryByTestId("inbox-retry")).toBeNull();
+  });
+
+  it("an old gateway without the list is 不支持, not 「nothing needs you」", async () => {
+    stores.attention.setState(() => ({ items: [], loaded: true }));
+    await boot();
+    act(() => {
+      useConnectionStore.getState().connected({ ...HELLO, features: { methods: [], events: [] } });
+    });
+    expect(screen.getByTestId("inbox-unsupported").textContent).toContain(
+      i18n.t("inbox.unsupported"),
+    );
+    expect(screen.queryByTestId("inbox-empty")).toBeNull();
+    expect(screen.queryByTestId("inbox-loading")).toBeNull();
+  });
+
+  it("lost to the gateway: a bar over the page, the buttons gray until it is back", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    await boot();
+    expect(screen.queryByTestId("inbox-offline")).toBeNull();
+    act(() => {
+      useConnectionStore
+        .getState()
+        .reconnecting({ attempt: 1, delayMs: 1000, error: "socket closed", errorCode: null });
+    });
+    expect(screen.getByTestId("inbox-offline").textContent).toContain(i18n.t("inbox.offline"));
+    expect((screen.getByTestId("attention-allow-once") as HTMLButtonElement).disabled).toBe(true);
+    act(() => {
+      useConnectionStore.getState().connected(HELLO);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("inbox-offline")).toBeNull();
+    });
+    await waitFor(() => {
+      expect((screen.getByTestId("attention-allow-once") as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+    });
+  });
+
+  it("an action that fails is said in the reader's words first, the reason after", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    await boot();
+    resolveRefusal = { code: "INVALID_REQUEST", message: "approval not found: expired" };
+    fireEvent.click(screen.getByTestId("attention-deny"));
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-error").textContent).toContain("approval not found");
+    });
+    expect(screen.getByTestId("attention-error").textContent).toBe(
+      i18n.t("error.actionFailed", {
+        reason: i18n.t("error.gatewayRefused", { reason: "approval not found: expired" }),
+      }),
+    );
+  });
+
+  it("a restart that took open decisions away is named, and can be let go of", async () => {
+    stores.attention.setState(() => ({
+      items: [],
+      loaded: true,
+      stale: { count: 2, at: Date.now() },
+    }));
+    await boot();
+    act(() => {
+      useConnectionStore.getState().connected(HELLO);
+    });
+    expect(screen.getByTestId("inbox-stale").textContent).toContain(
+      i18n.t("inbox.stale", { count: "2" }),
+    );
+    fireEvent.click(screen.getByTestId("inbox-stale-dismiss"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("inbox-stale")).toBeNull();
+    });
+  });
+
+  it("coming back to the page pulls the list again; going away does not", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    await boot();
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(listCalls).toBe(0);
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(listCalls).toBe(1);
+    });
+    visibility.mockRestore();
   });
 });

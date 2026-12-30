@@ -4369,6 +4369,42 @@ kbd {
   font-size: var(--text-label);
 }
 
+/* N4: the page telling the truth about its state. Lost to the gateway is a yellow bar; a
+ * restart that took decisions away, or a later pull refused, is a quiet line with a way out. */
+.page-inbox__offline {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--warn) 55%, transparent);
+  background: var(--warn-subtle);
+  color: var(--ink-strong);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+.page-inbox__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+.page-inbox__notice .btn {
+  flex: none;
+}
+
+.page-inbox__retry {
+  padding: 28px 20px;
+}
+
 .page-inbox__empty {
   display: flex;
   flex-direction: column;

@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/index.ts";
 import type { ApprovalDecision } from "../../rpc/approvals.ts";
 import { fetchExecApprovalInfo } from "../../rpc/approvals.ts";
 import type { GatewayRequest } from "../../rpc/attention.ts";
+import { describeActionError } from "./action-error.ts";
 import {
   actionsForItem,
   execApprovalActions,
@@ -119,7 +120,8 @@ export function AttentionActions({
       }
       onResolved?.();
     } catch (err) {
-      setError(String(err).slice(0, 200));
+      // Said in the reader's words first (N4), the raw reason after.
+      setError(describeActionError(err, t));
     } finally {
       setBusy(false);
     }

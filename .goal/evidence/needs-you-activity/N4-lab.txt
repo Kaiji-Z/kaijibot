@@ -1,0 +1,43 @@
+N4 浏览器证据的实验室说明（2026-12-31 04:08–04:24）
+====================================================
+
+环境与 N3 相同（一次性实验网关 kaijibot.mjs gateway --port 18796，HOME 与 KAIJIBOT_HOME 都是
+/tmp/n3-lab/home；脚本化的模型替身 127.0.0.1:18797；Chrome 无头 9223，390×844；界面由 pnpm ui:build
+产出）。新增一个一次性的 WebSocket 代理（/tmp/n4-lab/ws-proxy.mjs，127.0.0.1:18799 → 18796）：原样
+转发，另按一个开关文件制造三种状况——refuse（attention.list 由代理回一个错误）、old（把 attention.list
+从 hello 的 methods 里去掉 = 老版本网关）、cut（把上游断开 6 秒 = 和网关断开）。页面用文档里已有的
+调试参数 ?gatewayUrl=ws://127.0.0.1:18799/ws 连代理，#token= 带令牌。模型仍是替身，不是真模型。
+
+经过与结果（zh-CN 与 en 各一套，都是 390 px）
+--------------------------------------------
+1. 清单（N4-390-zh-CN-list.png、N4-390-en-list.png）：新会话里一句话 → 一条待批准的命令
+   （「等你批准一条命令 · main」「到点它会停下」「允许一次」「拒绝」；en 同）。
+2. 断开（cut）：页面出黄条「和网关断开了，连上后清单会自己更新。」，「允许一次」「拒绝」变灰
+   （disabled = true），顶栏「连接中断 · 重试」（N4-390-zh-CN-offline.png、N4-390-en-offline.png）；
+   6 秒后自己连上，黄条消失，按钮恢复（disabled = false）。
+3. 拉取失败（refuse）：整页「没拿到清单：清单读不出来（实验室故意）」加「重试」，顶栏仍是「已连接」
+   ——连着，只是清单没拿到（N4-390-zh-CN-fetch-failed.png、N4-390-en-fetch-failed.png）。
+   开关拨回去再点「重试」→ 清单回来、卡片在、重试块没了（N4-390-zh-CN-after-retry.png）。
+   实验室里抓到并修掉的一处：这一行第一次显示成「没拿到清单：GatewayRequestError: 清单读不出来…」——
+   存储里放的是 String(error)，带着错误类的名字。现在 ui/src/domain/error-reason.ts 的 errorReasonText
+   把任何「…Error:」前缀都去掉（initial-sync 与页面的重拉都经它），回归测试
+   ui/src/domain/error-reason.test.ts。
+4. 不支持（old）：「这个网关版本没有「需要你」清单，升级网关后才有。」，不是「现在没有需要你的事」
+   （N4-390-zh-CN-unsupported.png、N4-390-en-unsupported.png）。
+5. 重启：一条批准还开着时重启实验网关（清单在内存里，随之消失）。下一次 hello 之后，页面写
+   「重启时有 1 件没等到你，已失效。」「知道了」，下面才是「现在没有需要你的事。」
+   （N4-390-zh-CN-restart.png）。点「知道了」→ 存储与记录里都清掉；刷新后不再出现
+   （N4-390-zh-CN-restart-dismissed.png）。只在 zh-CN 拍了一次：它靠一次真实的网关重启，en 那套
+   用的是重启后新造的批准。
+
+代理上踩到的四件事（都是实验室工具的事，不是界面的问题）
+- `ws` 库把 Buffer 当二进制帧发；浏览器端拿到的是 Blob，JSON.parse 失败，connect.challenge 被当成
+  杂音丢掉，750 ms 的兜底计时器发了一个空 nonce 的 connect，网关回「/device/nonce 至少 1 个字符」。
+  转发一律转成字符串。
+- 浏览器的 Origin 头要带给网关，否则网关答「origin not allowed」。
+- hello-ok 是 connect 响应（type: "res"）的 payload，不是一个帧类型。
+- 这台 Mac 上 18798 端口已被另一个本机 Express 服务占着（回 401），代理改用 18799。
+
+记下一条现状，没有改：网关从一开始就连不上时，页面在顶栏「连接中断 · 重试」和黄条之下仍写
+「加载中…」——那时没有任何东西被拒绝，清单随时可能来，「加载中」仍是实话。
+实验室进程与临时目录（/tmp/n3-lab、/tmp/n4-lab）在阶段二的截图拍完后一并清理。

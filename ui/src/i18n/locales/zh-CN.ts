@@ -99,6 +99,10 @@ export const zh_CN: TranslationMap = {
     title: "需要你",
     ackAll: "全部标为已确认",
     dismissErrors: "都算了",
+    fetchFailed: "没拿到清单：{reason}",
+    unsupported: "这个网关版本没有「需要你」清单，升级网关后才有。",
+    offline: "和网关断开了，连上后清单会自己更新。",
+    stale: "重启时有 {count} 件没等到你，已失效。",
     empty: "现在没有需要你的事。",
     loading: "加载中…",
     showDone: "已处理（{count}）",
@@ -304,6 +308,12 @@ export const zh_CN: TranslationMap = {
     protocolVersion: "协议",
     docs: "文档",
     docsLink: "GitHub 仓库",
+  },
+  error: {
+    actionFailed: "没办成。{reason}",
+    gatewayRefused: "网关没接受：{reason}",
+    notConnected: "和网关断开了，没送到。",
+    unknown: "出错了：{reason}",
   },
   action: {
     retry: "重试",

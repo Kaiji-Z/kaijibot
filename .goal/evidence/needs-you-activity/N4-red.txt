@@ -1,0 +1,745 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/state/stale-decisions.test.ts ui/src/features/inbox/action-error.test.ts ui/src/state/initial-sync.test.ts ui/src/features/inbox/InboxPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/inbox/action-error.test.ts (0 test)
+ ❯ |ui| ui/src/state/initial-sync.test.ts (0 test)
+ ❯ |ui| ui/src/state/stale-decisions.test.ts (0 test)
+(node:60654) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/inbox/InboxPage.test.tsx (21 tests | 6 failed) 2043ms
+     ✓ empty state when nothing needs you 72ms
+     ✓ open group puts must-handle first; run.error is a notice with ack-all available 13ms
+     ✓ completion notices fold under 今天完成 and each one carries 知道了 (N1) 12ms
+     ✓ only errors: no decisions group, and the errors group names its count (N1) 7ms
+     ✓ done group is folded until the toggle opens it 7ms
+     ✓ ack-all acks every open notice and nothing else 19ms
+     ✓ an attention.changed acknowledged event moves the card out of its group 10ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  589ms
+     ✓ a deep-linked completion notice opens 今天完成 and counts as seen (N1) 10ms
+     ✓ 「都算了」 confirms the failed runs only, one by one 15ms
+     ✓ no failed runs, no 「都算了」 5ms
+     ✓ on the phone a tap on a decision card asks for the drawer and names the item 5ms
+     ✓ on the phone a tap on a notice confirms it and asks for no drawer 6ms
+     ✓ a deep link to an open decision asks for the drawer once 40ms
+     ✓ a deep link to a notice confirms it and asks for no drawer 5ms
+     × a refused pull shows 没拿到清单 · 重试, and the retry pulls the list again 58ms
+     × an old gateway without the list is 不支持, not 「nothing needs you」 55ms
+     × lost to the gateway: a bar over the page, the buttons gray until it is back 7ms
+     × an action that fails is said in the reader's words first, the reason after 9ms
+     × a restart that took open decisions away is named, and can be let go of 56ms
+     × coming back to the page pulls the list again; going away does not 1043ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/state/initial-sync.test.ts [ ui/src/state/initial-sync.test.ts ]
+Error: Failed to resolve import "./stale-decisions.ts" from "ui/src/state/initial-sync.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/state/initial-sync.test.ts:11:39
+  2  |  import { applyDeepLink, parseDeepLink, resolveSessionRedirect } from "../domain/deep-link.ts";
+  3  |  import { createOnHello, FAILED_PULL_RETRY_MS, runInitialSync } from "./initial-sync.ts";
+  4  |  import { loadRecord, saveRecord } from "./stale-decisions.ts";
+     |                                          ^
+  5  |  import { createAppStores } from "./stores.ts";
+  6  |  // The hello pull of spec 9.7, in order, capability-gated, never failing as a whole; and the
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |ui| ui/src/state/stale-decisions.test.ts [ ui/src/state/stale-decisions.test.ts ]
+Error: Failed to resolve import "./stale-decisions.ts" from "ui/src/state/stale-decisions.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/state/stale-decisions.test.ts:11:7
+  1  |  import { beforeEach, describe, expect, it } from "vitest";
+  2  |  ...RD, loadRecord, nextRecord, saveRecord, STORAGE_KEY } from "./stale-decisions.ts";
+     |                                                                 ^
+  3  |  // N4 (.goal/SPEC-needs-you-activity.md §3): what a hello says about the decisions that were
+  4  |  // open the last time the page looked. The gateway keeps them in memory — a restart takes the
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/action-error.test.ts [ ui/src/features/inbox/action-error.test.ts ]
+Error: Failed to resolve import "./action-error.ts" from "ui/src/features/inbox/action-error.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/features/inbox/action-error.test.ts:4:36
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { GatewayRequestError } from "../../gateway/gateway.ts";
+  3  |  import { describeActionError } from "./action-error.ts";
+     |                                       ^
+  4  |  // N4 (.goal/SPEC-needs-you-activity.md §3): an action that fails is said in the reader's words
+  5  |  // first — what happened — and the raw reason after it, never the raw reason alone.
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > a refused pull shows 没拿到清单 · 重试, and the retry pulls the list again
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-retry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"conv-nav__skeleton"[39m
+      [36m>[39m
+        [36m<span />[39m
+        [36m<span />[39m
+        [36m<span />[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m/>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"page-inbox__empty"[39m
+        [33mdata-testid[39m=[32m"inbox-loading"[39m
+      [36m>[39m
+        [0mLoading…[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:452:26
+    450|       useConnectionStore.getState().connected(HELLO);
+    451|     });
+    452|     const retry = screen.getByTestId("inbox-retry");
+       |                          ^
+    453|     expect(retry.textContent).toContain(i18n.t("inbox.fetchFailed"));
+    454|     expect(screen.queryByTestId("inbox-empty")).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > an old gateway without the list is 不支持, not 「nothing needs you」
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-unsupported"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"pane-nav__empty"[39m
+      [36m>[39m
+        [0mNothing waiting[0m
+      [36m</p>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m/>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"page-inbox__empty"[39m
+        [33mdata-testid[39m=[32m"inbox-empty"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"page-inbox__empty-icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"26"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"26"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"12"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"10"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [0mNothing needs you right now.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:485:19
+    483|       useConnectionStore.getState().connected({ ...HELLO, features: { …
+    484|     });
+    485|     expect(screen.getByTestId("inbox-unsupported").textContent).toCont…
+       |                   ^
+    486|       i18n.t("inbox.unsupported"),
+    487|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > lost to the gateway: a bar over the page, the buttons gray until it is back
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-offline"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mCommands to approve[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-nav__count"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"inbox-row-approval.exec:ap1"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+            [33mdata-tone[39m=[32m"accent"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA command is waiting for your approval[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+            [33mdata-tone[39m=[32m"warn"[39m
+          [36m>[39m
+            [0mWaiting 31s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-inbox__group"[39m
+        [33mdata-testid[39m=[32m"inbox-open"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card attention-card--open"[39m
+          [33mdata-kind[39m=[32m"approval.exec"[39m
+          [33mdata-testid[39m=[32m"attention-card"[39m
+          [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"attention-card__icon"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"17"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"17"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m7 11 2-2-2-2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 13h4"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"18"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mry[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"18"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"3"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"attention-card__open"[39m
+              [33mdata-testid[39m=[32m"attention-open"[39m
+              [33mtitle[39m=[32m"Open details"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA command is waiting for your approval[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+                [33mdata-testid[39m=[32m"attention-waited"[39m
+              [36m>[39m
+                [0mWaiting 31s[0m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-allow-once"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mAllow once[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-deny"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDeny[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-allow-always"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mAlways allow[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-inspect"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDetails[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:501:19
+    499|         .reconnecting({ attempt: 1, delayMs: 1000, error: "socket clos…
+    500|     });
+    501|     expect(screen.getByTestId("inbox-offline").textContent).toContain(…
+       |                   ^
+    502|     expect((screen.getByTestId("attention-allow-once") as HTMLButtonEl…
+    503|     act(() => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > an action that fails is said in the reader's words first, the reason after
+AssertionError: expected 'GatewayRequestError: approval not fou…' to be 'error.actionFailed' // Object.is equality
+
+Expected: "error.actionFailed"
+Received: "GatewayRequestError: approval not found: expired"
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:524:63
+    522|       expect(screen.getByTestId("attention-error").textContent).toCont…
+    523|     });
+    524|     expect(screen.getByTestId("attention-error").textContent).toBe(
+       |                                                               ^
+    525|       i18n.t("error.actionFailed", {
+    526|         reason: i18n.t("error.gatewayRefused", { reason: "approval not…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > a restart that took open decisions away is named, and can be let go of
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-stale"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"pane-nav__empty"[39m
+      [36m>[39m
+        [0mNothing waiting[0m
+      [36m</p>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m/>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"page-inbox__empty"[39m
+        [33mdata-testid[39m=[32m"inbox-empty"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"page-inbox__empty-icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"26"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"26"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"12"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"10"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [0mNothing needs you right now.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:541:19
+    539|       useConnectionStore.getState().connected(HELLO);
+    540|     });
+    541|     expect(screen.getByTestId("inbox-stale").textContent).toContain(
+       |                   ^
+    542|       i18n.t("inbox.stale", { count: "2" }),
+    543|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage tells the truth (N4) > coming back to the page pulls the list again; going away does not
+AssertionError: expected +0 to be 1 // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav"[39m
+        [33mdata-testid[39m=[32m"inbox-nav"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"pane-nav__section"[39m
+          [33mdata-testid[39m=[32m"inbox-group"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"pane-nav__section-title"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [0mCommands to approve[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-nav__count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</p>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"pane-row"[39m
+            [33mdata-testid[39m=[32m"inbox-row-approval.exec:ap1"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"pane-row__tile"[39m
+              [33mdata-tone[39m=[32m"accent"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m7 11 2-2-2-2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 13h4"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"18"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mry[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"18"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"3"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__body"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"pane-row__name"[39m
+              [36m>[39m
+                [0mA command is waiting for your approval[0m
+              [36m</span>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__tail"[39m
+              [33mdata-tone[39m=[32m"warn"[39m
+            [36m>[39m
+              [0mWaiting 29s[0m
+            [36m</span>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"page-inbox"[39m
+        [33mdata-testid[39m=[32m"page-inbox"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"page-inbox__head"[39m
+        [36m/>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-inbox__group"[39m
+          [33mdata-testid[39m=[32m"inbox-open"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open"[39m
+            [33mdata-kind[39m=[32m"approval.exec"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m7 11 2-2-2-2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M11 13h4"[39m
+                  [36m/>[39m
+                  [36m<rect[39m
+                    [33mheight[39m=[32m"18"[39m
+                    [33mrx[39m=[32m"2"[39m
+                    [33mry[39m=[32m"2"[39m
+                    [33mwidth[39m=[32m"18"[39m
+                    [33mx[39m=[32m"3"[39m
+                    [33my[39m=[32m"3"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"attention-card__open"[39m
+                [33mdata-testid[39m=[32m"attention-open"[39m
+                [33mtitle[39m=[32m"Open details"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"attention-card__title"[39m
+                [36m>[39m
+                  [0mA command is waiting for your approval[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"attention-card__time"[39m
+                  [33mdata-testid[39m=[32m"attention-waited"[39m
+                [36m>[39m
+                  [0mWaiting 29s[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-allow-once"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mAllow once[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-deny"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDeny[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-allow-always"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mAlways allow[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:561:25
+    559|     fireEvent(document, new Event("visibilitychange"));
+    560|     await waitFor(() => {
+    561|       expect(listCalls).toBe(1);
+       |                         ^
+    562|     });
+    563|     visibility.mockRestore();
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  4 failed (4)
+      Tests  6 failed | 15 passed (21)
+   Start at  03:50:34
+   Duration  2.57s (transform 116ms, setup 23ms, import 242ms, tests 2.04s, environment 960ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

@@ -1,14 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyDeepLink, parseDeepLink, resolveSessionRedirect } from "../domain/deep-link.ts";
 import type { GatewayHelloOk } from "../gateway/gateway.ts";
 import type { GatewayRequest } from "../rpc/agents.ts";
+import { installFakeStorage, type InstalledStorage } from "../test-fixtures/fake-storage.ts";
 import {
   createOnHello,
   FAILED_PULL_RETRY_MS,
   runInitialSync,
   type InitialSyncDeps,
 } from "./initial-sync.ts";
+import { loadRecord, saveRecord } from "./stale-decisions.ts";
 import { createAppStores, type AppStores } from "./stores.ts";
+
+// The decision record lives in localStorage, and jsdom without a URL has none of it.
+let local: InstalledStorage;
+beforeEach(() => {
+  local = installFakeStorage("localStorage");
+});
+afterEach(() => {
+  local.restore();
+});
 
 // The hello pull of spec 9.7, in order, capability-gated, never failing as a whole; and the
 // `session=<key>` half of the deep link that lands after it.
@@ -127,6 +138,59 @@ describe("runInitialSync", () => {
     expect(result).toEqual({ pulled: ["sessions.list"], failed: [] });
     expect(stores.bots.getState().rows["agent:main:main"]?.key).toBe("agent:main:main");
   });
+
+  // N4 (.goal/SPEC-needs-you-activity.md §3): the attention store carries what the pull did —
+  // a refusal stays a refusal (the inbox offers a retry instead of loading for good), a gateway
+  // without the method is 不支持 rather than an empty list.
+  it("a refused attention.list leaves the refusal on the attention store; the next good pull clears it", async () => {
+    const stores = freshStores();
+    const failing = fakeRequest({ "attention.list": new Error("boom") });
+    await runInitialSync({
+      request: failing.request,
+      stores,
+      attentionCapable: true,
+      coordinationCapable: false,
+    });
+    expect(stores.attention.getState()).toMatchObject({
+      loaded: false,
+      error: expect.stringContaining("boom"),
+    });
+    const ok = fakeRequest({
+      "attention.list": {
+        items: [
+          {
+            id: "approval.exec:1",
+            kind: "approval.exec",
+            status: "open",
+            createdAtMs: 1,
+            updatedAtMs: 1,
+            detail: {},
+          },
+        ],
+      },
+    });
+    await runInitialSync(
+      { request: ok.request, stores, attentionCapable: true, coordinationCapable: false },
+      new Set(["attention.list"]),
+    );
+    expect(stores.attention.getState()).toMatchObject({ loaded: true, error: null });
+    expect(stores.attention.getState().items.map((entry) => entry.id)).toEqual(["approval.exec:1"]);
+  });
+
+  it("a gateway without the method is marked unsupported, not empty", async () => {
+    const stores = freshStores();
+    await runInitialSync({
+      request: fakeRequest({}).request,
+      stores,
+      attentionCapable: false,
+      coordinationCapable: false,
+    });
+    expect(stores.attention.getState()).toMatchObject({
+      loaded: true,
+      unsupported: true,
+      items: [],
+    });
+  });
 });
 
 describe("createOnHello", () => {
@@ -167,6 +231,56 @@ describe("createOnHello", () => {
         options: { replace: true },
       },
     ]);
+  });
+
+  // N4 (.goal/SPEC-needs-you-activity.md §3): after a hello the page compares the decisions it
+  // last saw open with the list. The gateway keeps them in memory, so a gateway that started
+  // after they were seen took them away — 「重启时有 N 件没等到你，已失效」; a gateway up all
+  // along means they were handled elsewhere, and nothing is said.
+  it("a hello from a gateway that restarted since the open decisions were seen names them 已失效", async () => {
+    const seen = { seenAt: Date.now() - 600_000 };
+    saveRecord({ open: { "approval.exec:a": seen, "question:q": seen }, stale: null });
+    const stores = freshStores();
+    const { request } = fakeRequest({ "attention.list": { items: [] } });
+    const onHello = createOnHello({ stores, navigate: () => {}, hash: () => "", request });
+    await onHello({
+      ...HELLO,
+      features: { methods: ["attention.list"], events: [] },
+      snapshot: { uptimeMs: 60_000 },
+    });
+    expect(stores.attention.getState().stale).toMatchObject({ count: 2 });
+    // The record now holds what is open after the hello — nothing — and the notice, so a reload
+    // does not lose it.
+    expect(loadRecord().open).toEqual({});
+    expect(loadRecord().stale).toMatchObject({ count: 2 });
+  });
+
+  it("a hello from a gateway that was up all along says nothing — they were handled elsewhere", async () => {
+    saveRecord({ open: { "approval.exec:a": { seenAt: Date.now() - 600_000 } }, stale: null });
+    const stores = freshStores();
+    const { request } = fakeRequest({ "attention.list": { items: [] } });
+    const onHello = createOnHello({ stores, navigate: () => {}, hash: () => "", request });
+    await onHello({
+      ...HELLO,
+      features: { methods: ["attention.list"], events: [] },
+      snapshot: { uptimeMs: 24 * 3_600_000 },
+    });
+    expect(stores.attention.getState().stale).toBeNull();
+    expect(loadRecord().stale).toBeNull();
+  });
+
+  it("a refused pull does not judge the record — the list is unknown, not empty", async () => {
+    saveRecord({ open: { "approval.exec:a": { seenAt: Date.now() - 600_000 } }, stale: null });
+    const stores = freshStores();
+    const { request } = fakeRequest({ "attention.list": new Error("boom") });
+    const onHello = createOnHello({ stores, navigate: () => {}, hash: () => "", request });
+    await onHello({
+      ...HELLO,
+      features: { methods: ["attention.list"], events: [] },
+      snapshot: { uptimeMs: 60_000 },
+    });
+    expect(stores.attention.getState().stale).toBeNull();
+    expect(loadRecord().open).toEqual({ "approval.exec:a": { seenAt: expect.any(Number) } });
   });
 
   // The gateway answers before its startup sequence is over and a turn sent then waits; hello's
