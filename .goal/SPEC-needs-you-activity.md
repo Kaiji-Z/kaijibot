@@ -134,8 +134,9 @@
 
 ### 阶段三：「动态」的日记流（D1–D4）
 
-- [ ] **D1 日记流成为全端默认。** `ActivityView` 多一个 `diary`，不带 `view` 的地址落到它；看板、事件墙、时间线降为视图（`ui/src/features/activity/activity-params.ts:37-62`）。1.3 列出的钉住的测试与 `docs/web/control-ui.md` 同步改，注释里写明是操作者 2026-12-30 的决定取代了 2026-12-22 的。
+- [x] **D1 日记流成为全端默认。** `ActivityView` 多一个 `diary`，不带 `view` 的地址落到它；看板、事件墙、时间线降为视图（`ui/src/features/activity/activity-params.ts:37-62`）。1.3 列出的钉住的测试与 `docs/web/control-ui.md` 同步改，注释里写明是操作者 2026-12-30 的决定取代了 2026-12-22 的。
   - 测试：`activity-params.test.ts`、`ActivityPage.test.tsx`、`ActivityNav.test.tsx` 的默认视图用例先红后绿；三个旧视图各自的用例原样通过。
+  - 落地记录（2026-12-31）：`ActivityView` 多了 `diary`，不带 `view` 的地址落到它；带 `row` 不带 `view` 的旧链接照旧落到事件墙。看板、事件墙、时间线的地址各写自己的 `view`（日记的默认地址不写）。选择栏和手机页头的视图开关第一项是「日记」；种类筛选只在事件墙出现（原先看板也躲开了，日记同样没有种类）。日记的容器是 `ui/src/features/activity/DiaryStream.tsx`（D1 只放视图和空态，卡片是 D2 的，页头是 D3 的）。被这条决定取代的断言（都是「不带 view 的地址是看板」这一个意思），注释里写明操作者 2026-12-30 的决定取代了 2026-12-22 的：`activity-params.test.ts` 五处（空地址、不可用的值、只带种类的地址、`writeActivityParams({}, BOARD)` 现在写出 `view=board`、patch 与 same 对日记也成立）；`ActivityPage.test.tsx` 看板的三条用例改从 `?view=board` 打开，断言原样；`ActivityNav.test.tsx` 两条（空地址是日记；手机页头点看板后地址带 `view=board`）。`docs/web/control-ui.md` 的两处（页面一览表、动态一节）同步改。证据：`D1-red.txt`（35 条里 7 红 28 绿）、`D1-green.txt`（35/35；门：`pnpm test ui/` 1215/1215、`pnpm ui:i18n:check` 干净、`pnpm check` 0 警告 0 错误、`pnpm format:check` 干净）。
 - [ ] **D2 日记卡。** 一张卡一件事，从同一份缓冲区来；卡头一枚来源章，第一步三种：替你做了、在等你、出错了；三行：一句结果（第一步用回复的首行）、为什么（用户当时的话截一行，或它的理由）、动了什么和时间；点卡 = 抽屉：结果 → 为什么 → 经过（工具行默认收起）→ 参数。
   - 测试：`derive` 的新函数——一次有工具调用的运行折成一张卡，结果行取回复首行；出错的运行章是「出错了」；等待中的运行章是「在等你」。
 - [ ] **D3 页头与各种空。** 标题「动态」加日期，「从 hh:mm 连接起」降为页脚小字；离开超过 30 分钟回来给一句「你不在的这段时间」，写明覆盖范围（只含最近 24 小时、最近 12 段对话，不含定时与心跳）；「现在」压成一行可横滑的状态胶囊，点开才列卡；动态 tab 不挂数字徽标。空（今天真没事）、没读到记录、断线各有文案。手机上的可见标题改 `ui/src/app/panes.tsx:33` 的名单与 `ui/src/app/AppShell.test.tsx:221-227` 的断言。

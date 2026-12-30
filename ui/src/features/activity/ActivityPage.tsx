@@ -11,12 +11,14 @@ import { ActivityBoard, useBoardCards } from "./ActivityBoard.tsx";
 import { ActivityFilters, ActivityViewSwitch, useActivityControls } from "./ActivityNav.tsx";
 import { backfillActivity } from "./backfill.ts";
 import { laneRunsOf, wallRowsOf, type LaneRun, type WallRow } from "./derive.ts";
+import { DiaryStream } from "./DiaryStream.tsx";
 
-// The 动态 page (spec §5.8) has three views over the rolling buffer (spec §14.3, operator
-// 2026-12-22). The board — the default — puts every conversation that did something in the wall's
-// day in the column of where it stands. The event wall lists one row per edge (time, bot, verb,
-// object, duration, outcome); the swim-lane timeline lays one bar per run per bot lane, subagent
-// runs nested inside. The view and the filters live in the address (activity-params.ts): the
+// The 动态 page (spec §5.8) has four views over the rolling buffer (spec §14.3). The diary — the
+// default on every screen size since 2026-12-30 (D1) — is one card per thing that happened. The
+// board — the default from 2026-12-22 until that decision — puts every conversation that did
+// something in the wall's day in the column of where it stands. The event wall lists one row per
+// edge (time, bot, verb, object, duration, outcome); the swim-lane timeline lays one bar per run
+// per bot lane, subagent runs nested inside. The view and the filters live in the address (activity-params.ts): the
 // selector column writes it from 960 px, the page's own header writes it on the phone and the
 // narrow layout. 暂停滚动 (stops the wall's auto-scroll and freezes the timeline clock) and the
 // 「从 hh:mm 连接起」 anchor stay in the header.
@@ -238,8 +240,9 @@ export function ActivityPage() {
           </span>
         ) : null}
         {ownControls ? <ActivityViewSwitch view={current.view} /> : null}
-        {/* Only the wall's scroll and the timeline's clock can be paused; the board has neither. */}
-        {current.view === "board" ? null : (
+        {/* Only the wall's scroll and the timeline's clock can be paused; the diary and the board
+            have neither. */}
+        {current.view === "board" || current.view === "diary" ? null : (
           <button
             type="button"
             className="activity-pause"
@@ -256,7 +259,9 @@ export function ActivityPage() {
         <ActivityFilters bots={bots} current={current} categories={current.view === "wall"} />
       ) : null}
 
-      {current.view === "board" ? (
+      {current.view === "diary" ? (
+        <DiaryStream entries={entries} now={now} botFilter={current.bot} botNameOf={botNameOf} />
+      ) : current.view === "board" ? (
         <ActivityBoard
           cards={cards}
           bots={bots}

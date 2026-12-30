@@ -2,8 +2,9 @@ import type { WallCategory } from "./derive.ts";
 
 // What the 动态 tab keeps in its address (spec §14.1, §14.3): the view, the category and the bot
 // filter, and the one row or run the details column is about. Default values are left out, so
-// the plain `/activity` is the board (operator 2026-12-22: everything at a glance); the event
-// wall and the swim-lane timeline are the other two views.
+// the plain `/activity` is the diary (operator 2026-12-30, .goal/SPEC-needs-you-activity.md D1:
+// the diary is the default on every screen size); the board — the default from 2026-12-22 until
+// that decision — the event wall and the swim-lane timeline are the other three views.
 
 export const WALL_CATEGORIES: readonly WallCategory[] = [
   "tool",
@@ -13,7 +14,11 @@ export const WALL_CATEGORIES: readonly WallCategory[] = [
   "error",
 ];
 
-export type ActivityView = "board" | "wall" | "timeline";
+export type ActivityView = "diary" | "board" | "wall" | "timeline";
+
+function isView(value: string | undefined): value is ActivityView {
+  return value === "diary" || value === "board" || value === "wall" || value === "timeline";
+}
 
 export type ActivityParams = {
   view: ActivityView;
@@ -35,12 +40,7 @@ function isCategory(value: string): value is WallCategory {
 /** The params of the address, with anything unusable back at its default. A link that names a
  *  row but no view is a link from before the board: it lands on the wall, where a row belongs. */
 export function readActivityParams(params: Record<string, string>): ActivityParams {
-  const view: ActivityView =
-    params.view === "timeline" || params.view === "wall"
-      ? params.view
-      : params.view === "board" || !params.row
-        ? "board"
-        : "wall";
+  const view: ActivityView = isView(params.view) ? params.view : params.row ? "wall" : "diary";
   const category = params.cat ?? "";
   return {
     view,
@@ -62,7 +62,7 @@ export function writeActivityParams(
       out[key] = value;
     }
   }
-  if (next.view !== "board") {
+  if (next.view !== "diary") {
     out.view = next.view;
   }
   if (next.category !== "*") {

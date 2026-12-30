@@ -26,12 +26,15 @@ import { ActivityPage } from "./ActivityPage.tsx";
 // ids), all of them in the address; on the phone the page's header carries them itself. The
 // assertions are the ones they were.
 //
-// 2026-12-22 (operator: 动态 like a kanban): the board is the default view — one card per
-// conversation in the column of where it stands — and the page reads what happened before the
-// connection into the buffer. Those tests sit at the end; the wall and the timeline ones start
-// from `?view=wall`.
+// 2026-12-22 (operator: 动态 like a kanban): the board — one card per conversation in the
+// column of where it stands — and the page reads what happened before the connection into the
+// buffer. Since 2026-12-30 (operator, .goal/SPEC-needs-you-activity.md D1) the plain address is
+// the diary on every screen size and the board, the wall and the timeline are views: that
+// decision supersedes the 2026-12-22 one, and the board tests open `?view=board`; their
+// assertions are the ones they were.
 
 const WALL_URL = "/activity?view=wall";
+const BOARD_URL = "/activity?view=board";
 
 // Runs are drawn against a 1-hour window ending at `now`, so fixture times sit ~1 min ago.
 const T0 = Date.now() - 60_000;
@@ -404,8 +407,26 @@ const cardOf = (key: string) =>
   screen.getAllByTestId("activity-card").find((card) => card.getAttribute("data-session") === key);
 
 describe("ActivityPage — the board", () => {
-  it("the plain address is the board: one card per conversation in the column of where it stands", () => {
+  // D1 (.goal/SPEC-needs-you-activity.md §3): the plain address is the diary, on every layout.
+  it("the plain address is the diary (D1); the board is reached by its own address", () => {
     window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    seedBoard(stores);
+    renderPage(stores);
+    expect(screen.getByTestId("activity-diary")).toBeTruthy();
+    expect(screen.queryByTestId("activity-board")).toBeNull();
+    expect(screen.getByTestId("activity-view-diary").getAttribute("aria-pressed")).toBe("true");
+    // The kinds narrow the wall alone: they are not offered on the diary either.
+    expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
+    expect(address()).toBe("/activity");
+    fireEvent.click(screen.getByTestId("activity-view-board"));
+    expect(address()).toBe("/activity?view=board");
+    expect(screen.getByTestId("activity-board")).toBeTruthy();
+    expect(screen.queryByTestId("activity-diary")).toBeNull();
+  });
+
+  it("the board's address is the board: one card per conversation in the column of where it stands", () => {
+    window.history.replaceState(null, "", BOARD_URL);
     const stores = seed();
     seedBoard(stores);
     renderPage(stores);
@@ -458,7 +479,7 @@ describe("ActivityPage — the board", () => {
   });
 
   it("an open question moves its conversation to 「等你」", () => {
-    window.history.replaceState(null, "", "/activity");
+    window.history.replaceState(null, "", BOARD_URL);
     const stores = seed();
     seedBoard(stores);
     stores.attention.setState({
@@ -482,7 +503,7 @@ describe("ActivityPage — the board", () => {
   });
 
   it("a conversation with nothing to show has no card; one used today that the page never saw has", () => {
-    window.history.replaceState(null, "", "/activity");
+    window.history.replaceState(null, "", BOARD_URL);
     const stores = seed();
     stores.bots.getState().sessionSnapshot([
       { key: "agent:writer:dashboard:new", kind: "direct", updatedAt: Date.now(), sessionId: "s3" },

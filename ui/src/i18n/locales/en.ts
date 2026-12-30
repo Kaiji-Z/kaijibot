@@ -592,6 +592,7 @@ export const en: TranslationMap = {
     viewWall: "Event wall",
     viewTimeline: "Timeline",
     viewBoard: "Board",
+    viewDiary: "Diary",
     colRunning: "In progress",
     colWaiting: "Needs you",
     colError: "Failed",

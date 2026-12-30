@@ -552,6 +552,7 @@ export const zh_CN: TranslationMap = {
     viewWall: "事件墙",
     viewTimeline: "时间线",
     viewBoard: "看板",
+    viewDiary: "日记",
     colRunning: "进行中",
     colWaiting: "等你",
     colError: "出错了",

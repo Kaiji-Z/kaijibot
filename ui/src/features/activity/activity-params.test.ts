@@ -10,15 +10,21 @@ import {
 
 // The 动态 tab keeps its view, its filters and what the details column is about in the address
 // (spec §14.1, §14.3), so a link, a reload and the back button all land on the same view. Since
-// 2026-12-22 the plain address is the board (operator: 动态 like a kanban); a link that names a
-// row still lands on the wall, where a row belongs.
+// 2026-12-30 (operator, .goal/SPEC-needs-you-activity.md D1) the plain address is the diary on
+// every screen size, and the board is one view among three; that decision supersedes the one of
+// 2026-12-22, which made the board the default (动态 like a kanban). A link that names a row
+// still lands on the wall, where a row belongs.
 
+const DIARY = { view: "diary", category: "*", bot: "*", row: null, run: null } as const;
 const BOARD = { view: "board", category: "*", bot: "*", row: null, run: null } as const;
 const WALL = { view: "wall", category: "*", bot: "*", row: null, run: null } as const;
 
 describe("readActivityParams", () => {
-  it("the plain address is the board with everything in it", () => {
-    expect(readActivityParams({})).toEqual(BOARD);
+  it("the plain address is the diary with everything in it (D1)", () => {
+    expect(readActivityParams({})).toEqual(DIARY);
+    expect(readActivityParams({ view: "diary" })).toEqual(DIARY);
+    // The board keeps its own address.
+    expect(readActivityParams({ view: "board" })).toEqual(BOARD);
   });
 
   it("reads the view, the category, the bot and what is picked", () => {
@@ -33,27 +39,31 @@ describe("readActivityParams", () => {
       row: "w5-0",
       run: null,
     });
-    expect(readActivityParams({ cat: "tool" })).toEqual({ ...BOARD, category: "tool" });
+    // No view named is the diary (D1), with the kind kept for when the wall is opened.
+    expect(readActivityParams({ cat: "tool" })).toEqual({ ...DIARY, category: "tool" });
   });
 
   it("an unusable value is back at its default", () => {
     expect(
       readActivityParams({ view: "grid", cat: "nonsense", bot: "*", row: "", run: "x" }),
-    ).toEqual(BOARD);
+    ).toEqual(DIARY);
   });
 
   it("a row belongs to the wall and a run to the timeline", () => {
     expect(readActivityParams({ view: "timeline", row: "w1-0" }).row).toBeNull();
     expect(readActivityParams({ view: "board", row: "w1-0" }).row).toBeNull();
+    expect(readActivityParams({ view: "diary", row: "w1-0", run: "r1" })).toEqual(DIARY);
     expect(readActivityParams({ run: "r1" }).run).toBeNull();
   });
 });
 
 describe("writeActivityParams", () => {
   it("defaults are left out; any other key of the address is kept", () => {
-    expect(writeActivityParams({ view: "wall", foo: "bar" }, BOARD)).toEqual({
+    expect(writeActivityParams({ view: "board", foo: "bar" }, DIARY)).toEqual({
       foo: "bar",
     });
+    // The board is a view now: its address says so.
+    expect(writeActivityParams({}, BOARD)).toEqual({ view: "board" });
   });
 
   it("writes what is not default, under its short name", () => {
@@ -66,8 +76,8 @@ describe("writeActivityParams", () => {
     expect(
       writeActivityParams({}, { view: "wall", category: "*", bot: "*", row: "w9-1", run: null }),
     ).toEqual({ view: "wall", row: "w9-1" });
-    // The board is the default: its plain address says no view.
-    expect(writeActivityParams({}, BOARD)).toEqual({});
+    // The diary is the default: its plain address says no view.
+    expect(writeActivityParams({}, DIARY)).toEqual({});
   });
 
   it("a row is written only for the wall and a run only for the timeline", () => {
@@ -89,12 +99,14 @@ describe("patchActivityParams", () => {
     });
     const timeline = { ...WALL, view: "timeline" as const, run: "r1" };
     expect(patchActivityParams(timeline, { view: "wall" })).toEqual(WALL);
-    // The board picks nothing: a row or a run it is handed is let go.
+    // The board and the diary pick nothing: a row or a run they are handed is let go.
     expect(patchActivityParams(wall, { view: "board" })).toEqual(BOARD);
+    expect(patchActivityParams(timeline, { view: "diary" })).toEqual(DIARY);
   });
 
   it("a change that changes nothing says so", () => {
     expect(sameActivityParams(BOARD, patchActivityParams(BOARD, { bot: "*" }))).toBe(true);
+    expect(sameActivityParams(DIARY, patchActivityParams(DIARY, { row: "w1-0" }))).toBe(true);
     // A row the board cannot hold changes nothing there.
     expect(sameActivityParams(BOARD, patchActivityParams(BOARD, { row: "w1-0" }))).toBe(true);
     expect(sameActivityParams(WALL, patchActivityParams(WALL, { row: "w1-0" }))).toBe(false);

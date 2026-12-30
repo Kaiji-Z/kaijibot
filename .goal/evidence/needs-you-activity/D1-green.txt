@@ -1,0 +1,31 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/activity-params.test.ts ui/src/features/activity/ActivityPage.test.tsx ui/src/features/activity/ActivityNav.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/activity/activity-params.test.ts (10 tests) 3ms
+(node:74646) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:74646) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/activity/ActivityNav.test.tsx (12 tests) 136ms
+ ✓ |ui| ui/src/features/activity/ActivityPage.test.tsx (13 tests) 264ms
+
+ Test Files  3 passed (3)
+      Tests  35 passed (35)
+   Start at  04:51:06
+   Duration  707ms (transform 105ms, setup 16ms, import 344ms, tests 403ms, environment 688ms)
+
+
+=== 门 ===
+ Test Files  134 passed (134)
+      Tests  1215 passed (1215)
+pnpm test ui/ exit=0
+zh-CN: clean (fallbacks=0)
+pnpm ui:i18n:check exit=0
+Found 0 warnings and 0 errors.
+pnpm check exit=0
+Finished in 5701ms on 9772 files using 1 threads.
+pnpm format:check exit=0

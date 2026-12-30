@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CircleX,
   Columns3,
   GitBranch,
@@ -27,10 +28,10 @@ import {
 } from "./activity-params.ts";
 import { wallRowsOf, type WallCategory } from "./derive.ts";
 
-// The 动态 tab's selector (spec §14.3): the view — the board (the default), the event wall, the
-// timeline — the categories (the wall's) with how many events each has under the bot filter, and
-// the bot filter itself; all of it in the address, so a link, a reload and the back button all
-// land on the same view. The phone and the narrow layout have no selector column: there the
+// The 动态 tab's selector (spec §14.3): the view — the diary (the default since 2026-12-30,
+// D1), the board (the default until then), the event wall, the timeline — the categories (the
+// wall's) with how many events each has under the bot filter, and the bot filter itself; all of
+// it in the address, so a link, a reload and the back button all land on the same view. The phone and the narrow layout have no selector column: there the
 // page's header carries the same controls (ActivityViewSwitch, ActivityFilters), writing the
 // same address.
 
@@ -77,6 +78,15 @@ export function ActivityViewSwitch({ view }: { view: ActivityView }) {
   const { set } = useActivityControls();
   return (
     <div className="activity-tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={view === "diary"}
+        data-testid="activity-view-diary"
+        onClick={() => set({ view: "diary" })}
+      >
+        {t("activity.viewDiary")}
+      </button>
       <button
         type="button"
         role="tab"
@@ -183,6 +193,13 @@ export function ActivityNav() {
       <div className="pane-nav__section">
         <NavSectionTitle title={t("activity.navView")} />
         <NavRow
+          testId="activity-view-diary"
+          active={current.view === "diary"}
+          onPick={() => set({ view: "diary" })}
+          tile={<BookOpen />}
+          name={t("activity.viewDiary")}
+        />
+        <NavRow
           testId="activity-view-board"
           active={current.view === "board"}
           onPick={() => set({ view: "board" })}
@@ -204,8 +221,8 @@ export function ActivityNav() {
           name={t("activity.viewTimeline")}
         />
       </div>
-      {/* The kinds narrow the wall alone; the board and the timeline have no use for them. */}
-      {current.view === "board" ? null : (
+      {/* The kinds narrow the wall alone; the diary, the board and the timeline have no use for them. */}
+      {current.view === "wall" ? (
         <div className="pane-nav__section">
           <NavSectionTitle title={t("activity.navCategory")} />
           <NavRow
@@ -231,7 +248,7 @@ export function ActivityNav() {
             );
           })}
         </div>
-      )}
+      ) : null}
       <div className="pane-nav__section">
         <NavSectionTitle title={t("activity.filterBot")} />
         <span className="select-wrap pane-nav__select">

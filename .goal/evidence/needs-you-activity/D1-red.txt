@@ -1,0 +1,1119 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/activity-params.test.ts ui/src/features/activity/ActivityPage.test.tsx ui/src/features/activity/ActivityNav.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/activity/activity-params.test.ts (10 tests | 5 failed) 6ms
+     × the plain address is the diary with everything in it (D1) 4ms
+     ✓ reads the view, the category, the bot and what is picked 0ms
+     × an unusable value is back at its default 0ms
+     × a row belongs to the wall and a run to the timeline 0ms
+     × defaults are left out; any other key of the address is kept 0ms
+     × writes what is not default, under its short name 0ms
+     ✓ a row is written only for the wall and a run only for the timeline 0ms
+     ✓ switching views lets go of what the other view had picked 0ms
+     ✓ a change that changes nothing says so 0ms
+     ✓ every wall category has its name 0ms
+(node:73846) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:73846) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/activity/ActivityNav.test.tsx (12 tests | 1 failed) 155ms
+     × the plain address is the diary (D1); the board's own address says how full each column is 33ms
+     ✓ each kind shows how many events it has; a pick narrows the wall and the address says so 27ms
+     ✓ a link naming a bot the list no longer has filters nothing 10ms
+     ✓ a link from before the board that names a row lands on the wall 7ms
+     ✓ a row's pick is the address's, and the details column shows what was called and how it went 13ms
+     ✓ a reply's row carries its whole text; a second click on the picked row puts it back 10ms
+     ✓ a filter change lets go of the picked row 10ms
+     ✓ a link to a row that has left the buffer says so 5ms
+     ✓ the runs of the buffer are listed, newest first; one opens with its steps and a way back 21ms
+     ✓ a failed run lists its steps up to the error; the bot filter narrows the list of runs 8ms
+     ✓ a run that left only lifecycle frames says it has no steps 4ms
+     ✓ the page's header keeps the view switch and the filters, writing the same address 7ms
+ ❯ |ui| ui/src/features/activity/ActivityPage.test.tsx (13 tests | 1 failed) 243ms
+     ✓ shows one row per edge with verb, object, duration and outcome 26ms
+     ✓ filters narrow by bot and by kind 12ms
+     ✓ lays one bar per run on the bot lane; failed is danger; a click opens the bot page 10ms
+     ✓ a subagent run draws nested inside its parent's bar 7ms
+     ✓ 暂停滚动 freezes the timeline clock; resuming lets it tick again 9ms
+     × the plain address is the diary (D1); the board is reached by its own address 10ms
+     ✓ the board's address is the board: one card per conversation in the column of where it stands 9ms
+     ✓ an open question moves its conversation to 「等你」 4ms
+     ✓ a conversation with nothing to show has no card; one used today that the page never saw has 3ms
+     ✓ the header says when the buffer holds what happened before the connection 4ms
+     ✓ is read once the connection is up and the sessions are in, once per page; a later visit reads nothing more 24ms
+     ✓ a read that every conversation refused is asked again, later, until one comes back 64ms
+     ✓ a read refused every time is asked a few times, then no more 61ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityNav.test.tsx > ActivityNav — the selector writes the address, the page follows > the plain address is the diary (D1); the board's own address says how full each column is
+TestingLibraryElementError: Unable to find an element by: [data-testid="activity-diary"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"activity-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mView[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"pane-row is-active"[39m
+          [33mdata-testid[39m=[32m"activity-view-board"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-columns-3 lucide-panels-left-right"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M9 3v18"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15 3v18"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mBoard[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"activity-view-wall"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-rows-3 lucide-panels-top-bottom"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 9H3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 15H3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mEvent wall[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"activity-view-timeline"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-layers lucide-layers-3"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mTimeline[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mBot[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"select-wrap pane-nav__select"[39m
+        [36m>[39m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Bot"[39m
+            [33mclass[39m=[32m"activity-filter-bot"[39m
+            [33mdata-testid[39m=[32m"activity-filter-bot"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"*"[39m
+            [36m>[39m
+              [0mAll bots[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"main"[39m
+            [36m>[39m
+              [0mmain[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"writer"[39m
+            [36m>[39m
+              [0mwriter[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</span>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"activity-page"[39m
+      [33mdata-testid[39m=[32m"activity-page"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"activity-header"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"activity-since"[39m
+          [33mdata-testid[39m=[32m"activity-since"[39m
+        [36m>[39m
+          [0mConnected since 04:48[0m
+        [36m</span>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"activity-board"[39m
+        [33mdata-loaded[39m=[32m"true"[39m
+        [33mdata-testid[39m=[32m"activity-board"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"In progress"[39m
+          [33mclass[39m=[32m"activity-col is-running"[39m
+          [33mdata-column[39m=[32m"running"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mIn progress[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"activity-col__empty"[39m
+            [36m>[39m
+              [0mNothing here[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Needs you"[39m
+          [33mclass[39m=[32m"activity-col is-waiting"[39m
+          [33mdata-column[39m=[32m"waiting"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mNeeds you[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"activity-col__empty"[39m
+            [36m>[39m
+              [0mNothing here[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Failed"[39m
+          [33mclass[39m=[32m"activity-col is-error"[39m
+          [33mdata-column[39m=[32m"error"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mFailed[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"activity-card"[39m
+              [33mdata-column[39m=[32m"error"[39m
+              [33mdata-session[39m=[32m"agent:writer:main"[39m
+              [33mdata-testid[39m=[32m"activity-card"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"activity-row__bot activity-card__bot"[39m
+              [36m>[39m
+                [0mW[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"activity-card__body"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__title"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"activity-card__name"[39m
+                  [36m>[39m
+                    [0mNew conversation[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__line"[39m
+                [36m>[39m
+                  [0mFailed · boom[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__meta"[39m
+                [36m>[39m
+                  [0mwriter · 53s ago[0m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Done"[39m
+          [33mclass[39m=[32m"activity-col is-done"[39m
+          [33mdata-column[39m=[32m"done"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mDone[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"activity-card"[39m
+              [33mdata-column[39m=[32m"done"[39m
+              [33mdata-session[39m=[32m"agent:main:main"[39m
+              [33mdata-testid[39m=[32m"activity-card"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"activity-row__bot activity-card__bot"[39m
+              [36m>[39m
+                [0mM[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"activity-card__body"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__title"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"activity-card__name"[39m
+                  [36m>[39m
+                    [0mNew conversation[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__line"[39m
+                [36m>[39m
+                  [0mReplied · 读完了[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__meta"[39m
+                [36m>[39m
+                  [0mmain · 56s ago[0m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"inspector"[39m
+      [33mdata-kind[39m=[32m"board"[39m
+      [33mdata-testid[39m=[32m"inspector-activity"[39m
+    [36m>[39m
+      [36m<h2[39m
+        [33mclass[39m=[32m"inspector__title"[39m
+      [36m>[39m
+        [0mBoard[0m
+      [36m</h2>[39m
+      [36m<ul[39m
+        [33mclass[39m=[32m"inspector__list"[39m
+      [36m>[39m
+        [36m<li>[39m
+          [36m<span>[39m
+            [0mIn progress[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inspector__muted"[39m
+            [33mdata-testid[39m=[32m"inspector-activity-count-running"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</li>[39m
+        [36m<li>[39m
+          [36m<span>[39m
+            [0mNeeds you[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inspector__muted"[39m
+            [33mdata-testid[39m=[32m"inspector-activity-count-waiting"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</li>[39m
+        [36m<li>[39m
+          [36m<span>[39m
+            [0mFailed[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inspector__muted"[39m
+            [33mdata-testid[39m=[32m"inspector-activity-count-error"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</li>[39m
+        [36m<li>[39m
+          [36m<span>[39m
+            [0mDone[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inspector__muted"[39m
+            [33mdata-testid[39m=[32m"inspector-activity-count-done"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</li>[39m
+      [36m</ul>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"inspector__note"[39m
+      [36m>[39m
+        [0mA card opens its conversation.[0m
+      [36m</p>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/activity/ActivityNav.test.tsx:136:19
+    134|     renderTab();
+    135|     expect(address()).toBe("/activity");
+    136|     expect(screen.getByTestId("activity-diary")).toBeTruthy();
+       |                   ^
+    137|     expect(screen.queryByTestId("activity-board")).toBeNull();
+    138|     expect(screen.getByTestId("activity-view-diary").getAttribute("ari…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityPage.test.tsx > ActivityPage — the board > the plain address is the diary (D1); the board is reached by its own address
+TestingLibraryElementError: Unable to find an element by: [data-testid="activity-diary"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"activity-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mView[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"pane-row is-active"[39m
+          [33mdata-testid[39m=[32m"activity-view-board"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-columns-3 lucide-panels-left-right"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M9 3v18"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15 3v18"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mBoard[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"activity-view-wall"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-rows-3 lucide-panels-top-bottom"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 9H3"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 15H3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mEvent wall[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"activity-view-timeline"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-layers lucide-layers-3"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mTimeline[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mBot[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"select-wrap pane-nav__select"[39m
+        [36m>[39m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Bot"[39m
+            [33mclass[39m=[32m"activity-filter-bot"[39m
+            [33mdata-testid[39m=[32m"activity-filter-bot"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"*"[39m
+            [36m>[39m
+              [0mAll bots[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"main"[39m
+            [36m>[39m
+              [0mmain[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"writer"[39m
+            [36m>[39m
+              [0mwriter[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</span>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"activity-page"[39m
+      [33mdata-testid[39m=[32m"activity-page"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"activity-header"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"activity-since"[39m
+          [33mdata-testid[39m=[32m"activity-since"[39m
+        [36m>[39m
+          [0mConnected since 04:48[0m
+        [36m</span>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"activity-board"[39m
+        [33mdata-loaded[39m=[32m"true"[39m
+        [33mdata-testid[39m=[32m"activity-board"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"In progress"[39m
+          [33mclass[39m=[32m"activity-col is-running"[39m
+          [33mdata-column[39m=[32m"running"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mIn progress[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"activity-col__empty"[39m
+            [36m>[39m
+              [0mNothing here[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Needs you"[39m
+          [33mclass[39m=[32m"activity-col is-waiting"[39m
+          [33mdata-column[39m=[32m"waiting"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mNeeds you[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"activity-col__empty"[39m
+            [36m>[39m
+              [0mNothing here[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Failed"[39m
+          [33mclass[39m=[32m"activity-col is-error"[39m
+          [33mdata-column[39m=[32m"error"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mFailed[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"activity-card"[39m
+              [33mdata-column[39m=[32m"error"[39m
+              [33mdata-session[39m=[32m"agent:writer:main"[39m
+              [33mdata-testid[39m=[32m"activity-card"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"activity-row__bot activity-card__bot"[39m
+              [36m>[39m
+                [0mW[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"activity-card__body"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__title"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"activity-card__name"[39m
+                  [36m>[39m
+                    [0mNew conversation[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__line"[39m
+                [36m>[39m
+                  [0mFailed · 出错了[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__meta"[39m
+                [36m>[39m
+                  [0mwriter · 53s ago[0m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Done"[39m
+          [33mclass[39m=[32m"activity-col is-done"[39m
+          [33mdata-column[39m=[32m"done"[39m
+          [33mdata-testid[39m=[32m"activity-column"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"activity-col__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"activity-col__dot"[39m
+            [36m/>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"activity-col__name"[39m
+            [36m>[39m
+              [0mDone[0m
+            [36m</h2>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"activity-col__count"[39m
+              [33mdata-testid[39m=[32m"activity-col-count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"activity-col__body"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"activity-card"[39m
+              [33mdata-column[39m=[32m"done"[39m
+              [33mdata-session[39m=[32m"agent:main:main"[39m
+              [33mdata-testid[39m=[32m"activity-card"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"activity-row__bot activity-card__bot"[39m
+              [36m>[39m
+                [0mM[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"activity-card__body"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__title"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"activity-card__name"[39m
+                  [36m>[39m
+                    [0m输出是 hi[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__line"[39m
+                [36m>[39m
+                  [0mReplied · 输出是 hi[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"activity-card__meta"[39m
+                [36m>[39m
+                  [0mmain · 57s ago[0m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/activity/ActivityPage.test.tsx:416:19
+    414|     seedBoard(stores);
+    415|     renderPage(stores);
+    416|     expect(screen.getByTestId("activity-diary")).toBeTruthy();
+       |                   ^
+    417|     expect(screen.queryByTestId("activity-board")).toBeNull();
+    418|     expect(screen.getByTestId("activity-view-diary").getAttribute("ari…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/activity-params.test.ts > readActivityParams > the plain address is the diary with everything in it (D1)
+AssertionError: expected { view: 'board', category: '*', …(3) } to deeply equal { view: 'diary', category: '*', …(3) }
+
+- Expected
++ Received
+
+  {
+    "bot": "*",
+    "category": "*",
+    "row": null,
+    "run": null,
+-   "view": "diary",
++   "view": "board",
+  }
+
+ ❯ ui/src/features/activity/activity-params.test.ts:24:36
+     22| describe("readActivityParams", () => {
+     23|   it("the plain address is the diary with everything in it (D1)", () =…
+     24|     expect(readActivityParams({})).toEqual(DIARY);
+       |                                    ^
+     25|     expect(readActivityParams({ view: "diary" })).toEqual(DIARY);
+     26|     // The board keeps its own address.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/activity-params.test.ts > readActivityParams > an unusable value is back at its default
+AssertionError: expected { view: 'board', category: '*', …(3) } to deeply equal { view: 'diary', category: '*', …(3) }
+
+- Expected
++ Received
+
+  {
+    "bot": "*",
+    "category": "*",
+    "row": null,
+    "run": null,
+-   "view": "diary",
++   "view": "board",
+  }
+
+ ❯ ui/src/features/activity/activity-params.test.ts:48:7
+     46|     expect(
+     47|       readActivityParams({ view: "grid", cat: "nonsense", bot: "*", ro…
+     48|     ).toEqual(DIARY);
+       |       ^
+     49|   });
+     50|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/activity-params.test.ts > readActivityParams > a row belongs to the wall and a run to the timeline
+AssertionError: expected { view: 'wall', category: '*', …(3) } to deeply equal { view: 'diary', category: '*', …(3) }
+
+- Expected
++ Received
+
+  {
+    "bot": "*",
+    "category": "*",
+-   "row": null,
++   "row": "w1-0",
+    "run": null,
+-   "view": "diary",
++   "view": "wall",
+  }
+
+ ❯ ui/src/features/activity/activity-params.test.ts:54:75
+     52|     expect(readActivityParams({ view: "timeline", row: "w1-0" }).row).…
+     53|     expect(readActivityParams({ view: "board", row: "w1-0" }).row).toB…
+     54|     expect(readActivityParams({ view: "diary", row: "w1-0", run: "r1" …
+       |                                                                           ^
+     55|     expect(readActivityParams({ run: "r1" }).run).toBeNull();
+     56|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/activity-params.test.ts > writeActivityParams > defaults are left out; any other key of the address is kept
+AssertionError: expected { foo: 'bar', view: 'diary' } to deeply equal { foo: 'bar' }
+
+- Expected
++ Received
+
+  {
+    "foo": "bar",
++   "view": "diary",
+  }
+
+ ❯ ui/src/features/activity/activity-params.test.ts:61:71
+     59| describe("writeActivityParams", () => {
+     60|   it("defaults are left out; any other key of the address is kept", ()…
+     61|     expect(writeActivityParams({ view: "board", foo: "bar" }, DIARY)).…
+       |                                                                       ^
+     62|       foo: "bar",
+     63|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |ui| ui/src/features/activity/activity-params.test.ts > writeActivityParams > writes what is not default, under its short name
+AssertionError: expected { view: 'diary' } to deeply equal {}
+
+- Expected
++ Received
+
+- {}
++ {
++   "view": "diary",
++ }
+
+ ❯ ui/src/features/activity/activity-params.test.ts:79:44
+     77|     ).toEqual({ view: "wall", row: "w9-1" });
+     78|     // The diary is the default: its plain address says no view.
+     79|     expect(writeActivityParams({}, DIARY)).toEqual({});
+       |                                            ^
+     80|   });
+     81|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  7 failed | 28 passed (35)
+   Start at  04:48:04
+   Duration  736ms (transform 133ms, setup 16ms, import 418ms, tests 404ms, environment 764ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

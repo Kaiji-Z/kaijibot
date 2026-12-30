@@ -123,7 +123,9 @@ afterEach(() => {
 });
 
 describe("ActivityNav — the selector writes the address, the page follows", () => {
-  it("the plain address is the board; its details column says how full each column is", () => {
+  // D1 (.goal/SPEC-needs-you-activity.md §3): since 2026-12-30 (operator) the plain address is
+  // the diary on every screen size; the board is a view. That supersedes 2026-12-22's default.
+  it("the plain address is the diary (D1); the board's own address says how full each column is", () => {
     replay();
     stores.bots.getState().sessionSnapshot([
       { key: "agent:main:main", kind: "direct", updatedAt: T0 + 4100, sessionId: "s1" },
@@ -131,10 +133,18 @@ describe("ActivityNav — the selector writes the address, the page follows", ()
     ]);
     renderTab();
     expect(address()).toBe("/activity");
+    expect(screen.getByTestId("activity-diary")).toBeTruthy();
+    expect(screen.queryByTestId("activity-board")).toBeNull();
+    expect(screen.getByTestId("activity-view-diary").getAttribute("aria-pressed")).toBe("true");
+    // The kinds narrow the wall alone: they are not offered on the diary either.
+    expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("activity-view-board"));
+    expect(address()).toBe("/activity?view=board");
     expect(screen.getByTestId("activity-board")).toBeTruthy();
+    expect(screen.queryByTestId("activity-diary")).toBeNull();
     expect(screen.queryByTestId("activity-wall")).toBeNull();
     expect(screen.getByTestId("activity-view-board").getAttribute("aria-pressed")).toBe("true");
-    // The kinds narrow the wall alone: they are not offered here.
     expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
     // main's run finished, writer's failed.
     const inspector = screen.getByTestId("inspector-activity");
@@ -359,9 +369,10 @@ describe("ActivityPage without a selector column (the phone)", () => {
     fireEvent.click(screen.getByTestId("activity-view-timeline"));
     expect(address()).toBe("/activity?view=timeline&cat=tool&bot=main");
     expect(screen.getByTestId("activity-timeline")).toBeTruthy();
-    // The board keeps the bot filter on the phone too; the kinds are the wall's alone.
+    // The board keeps the bot filter on the phone too; the kinds are the wall's alone. Since D1
+    // (2026-12-30) the board is a view, so its address names it; the diary's would not.
     fireEvent.click(screen.getByTestId("activity-view-board"));
-    expect(address()).toBe("/activity?cat=tool&bot=main");
+    expect(address()).toBe("/activity?view=board&cat=tool&bot=main");
     expect(screen.getByTestId("activity-board")).toBeTruthy();
     expect(screen.getByTestId("activity-filter-bot")).toBeTruthy();
     expect(screen.queryByTestId("activity-filter-cat-tool")).toBeNull();
