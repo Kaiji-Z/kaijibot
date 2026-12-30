@@ -94,7 +94,9 @@ describe("InboxNav", () => {
     const titles = screen
       .getAllByTestId("inbox-group")
       .map((group) => group.querySelector(".pane-nav__section-title")?.textContent);
-    expect(titles).toEqual(["Commands to approve1", "Questions1", "Failed runs1"]);
+    // The failed run has a group of its own since N1 — it is not a kind among the decisions.
+    expect(titles).toEqual(["Commands to approve1", "Questions1"]);
+    expect(screen.getByTestId("inbox-nav-errors").textContent).toContain("Failed (1)");
     const row = screen.getByTestId("inbox-row-approval.exec:ap1");
     expect(row.textContent).toContain("总管");
     expect(row.textContent).toContain("rm -rf /tmp/x");
@@ -174,5 +176,44 @@ describe("InboxNav", () => {
     seed([EXEC]);
     renderColumns("/inbox?item=ghost");
     expect(screen.getByTestId("inspector-inbox").textContent).toBe("This entry is gone.");
+  });
+});
+
+// N1 (.goal/SPEC-needs-you-activity.md §3): the selector column keeps the same three parts as
+// the page — the decisions, the failed runs in a group of their own, the completion notices
+// under a fold that is closed until opened.
+describe("InboxNav keeps errors and completions apart (N1)", () => {
+  it("a failed run stands in 「出错了」, apart from the decisions", () => {
+    seed([
+      item("run.error:r1", "run.error", { agentId: "main", detail: { errorMessage: "boom" } }),
+      EXEC,
+    ]);
+    renderColumns();
+    const titles = screen
+      .getAllByTestId("inbox-group")
+      .map((group) => group.querySelector(".pane-nav__section-title")?.textContent);
+    expect(titles).toEqual(["Commands to approve1"]);
+    const errors = screen.getByTestId("inbox-nav-errors");
+    expect(errors.querySelector(".pane-nav__section-title")?.textContent).toBe("Failed (1)");
+    expect(screen.getByTestId("inbox-row-run.error:r1").textContent).toContain("boom");
+  });
+
+  it("a completion notice waits under the 今天完成 fold, closed until opened", () => {
+    seed([EXEC, item("run.done:d1", "run.done", { agentId: "main", detail: { preview: "ok" } })]);
+    renderColumns();
+    expect(screen.queryByTestId("inbox-row-run.done:d1")).toBeNull();
+    const toggle = screen.getByTestId("inbox-completed-toggle");
+    expect(toggle.textContent).toBe("Completed today (1)");
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("inbox-row-run.done:d1").textContent).toContain("ok");
+    // The page's toggle and this one move the same fold.
+    expect(stores.inbox.getState().completedOpen).toBe(true);
+  });
+
+  it("nothing open but a completion: no kind group, the fold alone", () => {
+    seed([item("run.done:d1", "run.done", { agentId: "main" })]);
+    renderColumns();
+    expect(screen.queryByTestId("inbox-group")).toBeNull();
+    expect(screen.getByTestId("inbox-completed-toggle").textContent).toBe("Completed today (1)");
   });
 });

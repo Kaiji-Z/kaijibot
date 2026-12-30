@@ -21,6 +21,7 @@ import { AsciiLogo } from "../components/AsciiLogo.tsx";
 import { cn } from "../components/cn.ts";
 import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { Sheet } from "../components/Sheet.tsx";
+import { attentionBadgeOf } from "../features/inbox/inbox-groups.ts";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
@@ -72,10 +73,13 @@ const SIDE_ITEMS: readonly NavItem[] = [
 function NavButton({ item, current }: { item: NavItem; current: string }) {
   const { t } = useI18n();
   const stores = useStores();
-  const openCount = stores.attention(
-    (state) => state.items.filter((entry) => entry.status === "open").length,
-  );
+  // N1: the number is the decisions waiting; a failed run is only pointed at, with a dot.
+  // Two primitives, not the object the helper returns: a fresh object from a selector would
+  // re-render on every store change (zustand compares by identity).
+  const openCount = stores.attention((state) => attentionBadgeOf(state.items).decisions);
+  const errorCount = stores.attention((state) => attentionBadgeOf(state.items).errors);
   const badgeRef = useRef<HTMLSpanElement | null>(null);
+  const dotRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     if (!item.badge || !badgeRef.current) {
       return;
@@ -89,6 +93,13 @@ function NavButton({ item, current }: { item: NavItem; current: string }) {
       span.hidden = true;
     }
   }, [item.badge, openCount]);
+  useEffect(() => {
+    if (!item.badge || !dotRef.current) {
+      return;
+    }
+    const span = dotRef.current;
+    span.hidden = errorCount <= 0;
+  }, [item.badge, errorCount]);
   const label = t(item.labelKey);
   const Icon = item.icon;
   // A tab is the open one when the route belongs to it (a bot's conversation is the 对话 tab).
@@ -108,15 +119,27 @@ function NavButton({ item, current }: { item: NavItem; current: string }) {
       <Icon className="nav-item__icon" aria-hidden />
       <span className="nav-item__label">{label}</span>
       {item.badge ? (
-        <span
-          className="nav-item__badge"
-          data-testid="nav-inbox-badge"
-          ref={badgeRef}
-          hidden
-          aria-label={
-            openCount > 0 ? t("inbox.badgeAria", { count: String(openCount) }) : undefined
-          }
-        />
+        <>
+          <span
+            className="nav-item__badge"
+            data-testid="nav-inbox-badge"
+            ref={badgeRef}
+            hidden
+            aria-label={
+              openCount > 0 ? t("inbox.badgeAria", { count: String(openCount) }) : undefined
+            }
+          />
+          <span
+            className="nav-item__dot"
+            data-testid="nav-inbox-dot"
+            ref={dotRef}
+            hidden
+            role="img"
+            aria-label={
+              errorCount > 0 ? t("inbox.dotAria", { count: String(errorCount) }) : undefined
+            }
+          />
+        </>
       ) : null}
     </a>
   );

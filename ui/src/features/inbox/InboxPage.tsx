@@ -6,15 +6,18 @@ import { appRouter, useRoute } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { useLayout } from "../../app/useLayout.ts";
+import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { ackAttentionItem } from "../../rpc/attention.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { AttentionCard } from "./AttentionCard.tsx";
-import { splitAttention } from "./inbox-groups.ts";
+import { COMPLETION_KINDS, partitionOpen, splitAttention } from "./inbox-groups.ts";
 
-// The “needs you” inbox (spec §5.5, §14.3): “等你处理” first (must-handle before notices, newest
-// first), “已处理” (acknowledged/resolved within 24 h) folded by default. “全部标为已确认”
-// only ever touches the notice kinds — approvals and pairings need their own action.
+// The “needs you” inbox (spec §5.5, §14.3): the decisions first (must-handle, newest first),
+// then — N1 (.goal/SPEC-needs-you-activity.md §3) — the failed runs in a group of their own and
+// the completion notices folded under 「今天完成」 with a 「知道了」 on each; “已处理”
+// (acknowledged/resolved within 24 h) folded by default. “全部标为已确认” only ever touches the
+// notice kinds — approvals and pairings need their own action.
 //
 // From 960 px the shell's selector column lists the items and carries the fold of “已处理”
 // (InboxNav reads and moves the same store); the page's own toggle stays for the phone and the
@@ -37,6 +40,8 @@ export function InboxPage() {
   const ownTitle = pageHasOwnHeading("inbox", layout);
   const showDone = stores.inbox((state) => state.doneOpen);
   const setDoneOpen = stores.inbox((state) => state.setDoneOpen);
+  const showCompleted = stores.inbox((state) => state.completedOpen);
+  const setCompletedOpen = stores.inbox((state) => state.setCompletedOpen);
   const [ackError, setAckError] = useState<string | null>(null);
   const [acking, setAcking] = useState(false);
   // The deep link's target (spec 9.6 step 3): ?item=<id> highlights and scrolls to the card.
@@ -50,6 +55,7 @@ export function InboxPage() {
   };
 
   const { open, done } = splitAttention(items);
+  const { decisions, errors, completions } = partitionOpen(open);
 
   const target = targetId ? (items.find((item) => item.id === targetId) ?? null) : null;
   const targetIsDone = target?.status !== "open" && target != null;
@@ -82,8 +88,13 @@ export function InboxPage() {
     if (!attentionLoaded) {
       return;
     }
+    // The two folds open for the card they hide: “已处理” for a handled one, 「今天完成」 for a
+    // completion notice still waiting for its 「知道了」.
     if (targetIsDone) {
       setDoneOpen(true);
+    }
+    if (target?.status === "open" && COMPLETION_KINDS.has(target.kind)) {
+      setCompletedOpen(true);
     }
     // The card may arrive with a later attention pull, so the scroll waits until it exists —
     // and runs ONCE per target. This effect re-runs on every attention change, and each new
@@ -101,7 +112,16 @@ export function InboxPage() {
       element.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [targetId, targetIsDone, attentionLoaded, items, setDoneOpen]);
+  }, [targetId, target, targetIsDone, attentionLoaded, items, setDoneOpen, setCompletedOpen]);
+
+  const cardOf = (item: AttentionItem) => (
+    <AttentionCard
+      key={item.id}
+      item={item}
+      highlighted={item.id === targetId}
+      onInspect={() => inspect(item.id)}
+    />
+  );
 
   const ackAll = async () => {
     setAckError(null);
@@ -168,16 +188,41 @@ export function InboxPage() {
         )
       ) : (
         <>
-          <div className="page-inbox__group" data-testid="inbox-open">
-            {open.map((item) => (
-              <AttentionCard
-                key={item.id}
-                item={item}
-                highlighted={item.id === targetId}
-                onInspect={() => inspect(item.id)}
-              />
-            ))}
-          </div>
+          {decisions.length > 0 ? (
+            <div className="page-inbox__group" data-testid="inbox-open">
+              {decisions.map(cardOf)}
+            </div>
+          ) : null}
+          {errors.length > 0 ? (
+            // A failed run waits for no decision: it stands apart, named by how many there are.
+            <section className="page-inbox__section" data-testid="inbox-errors">
+              <h2 className="page-inbox__heading" data-testid="inbox-errors-title">
+                {t("inbox.groupErrors", { count: String(errors.length) })}
+              </h2>
+              <div className="page-inbox__group">{errors.map(cardOf)}</div>
+            </section>
+          ) : null}
+          {completions.length > 0 ? (
+            <div className="page-inbox__done" data-testid="inbox-completed">
+              {/* As with “已处理”: where the selector column stands, its toggle moves this fold. */}
+              {ownFold ? (
+                <button
+                  type="button"
+                  className="page-inbox__done-toggle"
+                  data-testid="inbox-completed-toggle"
+                  aria-expanded={showCompleted}
+                  onClick={() => setCompletedOpen(!showCompleted)}
+                >
+                  {t("inbox.showCompleted", { count: String(completions.length) })}
+                </button>
+              ) : null}
+              {showCompleted ? (
+                <div className="page-inbox__group" data-testid="inbox-completed-list">
+                  {completions.map(cardOf)}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {done.length > 0 ? (
             <div className="page-inbox__done">
               {ownFold ? (

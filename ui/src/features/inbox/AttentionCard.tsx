@@ -27,6 +27,7 @@ import {
   titleKeyOf,
   type AttentionActionId,
 } from "./attention-actions.ts";
+import { COMPLETION_KINDS } from "./inbox-groups.ts";
 import { QuestionCard } from "./question-card.tsx";
 
 // One “needs you” entry (spec §5.5): type icon, bot name, title, detail, relative time,
@@ -193,7 +194,12 @@ export function AttentionCard({
               disabled={busy || (!connected && request === undefined)}
               onClick={() => void run(action)}
             >
-              {t(ACTION_LABEL_KEYS[action])}
+              {/* A completion's confirm reads 知道了; a failed run keeps the notice wording. */}
+              {t(
+                action === "ack" && COMPLETION_KINDS.has(item.kind)
+                  ? "card.gotIt"
+                  : ACTION_LABEL_KEYS[action],
+              )}
             </button>
           ))}
           {onInspect ? (

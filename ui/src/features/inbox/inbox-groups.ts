@@ -83,3 +83,50 @@ export function kindLabelKey(kind: AttentionKind): string {
 export function isMustHandle(kind: AttentionKind): boolean {
   return MUST_HANDLE_KINDS.has(kind);
 }
+
+// N1 (.goal/SPEC-needs-you-activity.md §3, operator decisions 3 and 7): what is open splits
+// three ways. The decisions wait for the user and are the only thing the badge counts. A failed
+// run waits for no decision — it is pushed, stands in its own group and is pointed at with a
+// dot without a number. A completion notice is folded away under 「今天完成」 until the diary
+// stream takes it over.
+
+/** The kinds that stand in the errors group. */
+export const ERROR_KINDS: ReadonlySet<AttentionKind> = new Set(["run.error"]);
+
+/** The completion notices: things that went fine and only want a 「知道了」. */
+export const COMPLETION_KINDS: ReadonlySet<AttentionKind> = new Set(["run.done", "handoff.done"]);
+
+export type OpenPartition = {
+  decisions: AttentionItem[];
+  errors: AttentionItem[];
+  completions: AttentionItem[];
+};
+
+/** The open items three ways. `open` is already in display order (splitAttention); each part
+ *  keeps that order. A kind this build does not know stays with the decisions, so it is never
+ *  lost — it is shown and counted rather than filed as a notice. */
+export function partitionOpen(open: readonly AttentionItem[]): OpenPartition {
+  const decisions: AttentionItem[] = [];
+  const errors: AttentionItem[] = [];
+  const completions: AttentionItem[] = [];
+  for (const item of open) {
+    if (ERROR_KINDS.has(item.kind)) {
+      errors.push(item);
+    } else if (COMPLETION_KINDS.has(item.kind)) {
+      completions.push(item);
+    } else {
+      decisions.push(item);
+    }
+  }
+  return { decisions, errors, completions };
+}
+
+/** What the tab shows: the number of open decisions and whether any run has failed. Notices
+ *  that are not open any more count for nothing. */
+export function attentionBadgeOf(items: readonly AttentionItem[]): {
+  decisions: number;
+  errors: number;
+} {
+  const { decisions, errors } = partitionOpen(items.filter((item) => item.status === "open"));
+  return { decisions: decisions.length, errors: errors.length };
+}

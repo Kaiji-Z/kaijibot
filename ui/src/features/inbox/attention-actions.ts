@@ -60,9 +60,10 @@ export function actionsForItem(item: AttentionItem): AttentionActionId[] {
     case "run.error":
       return ["view", "ack"];
     case "run.done":
-      return ["view"];
+      // N1: a completion notice carries 「知道了」; opening it still counts as seen (openSeen).
+      return ["view", "ack"];
     case "handoff.done":
-      return ["view-result", "back-to-sender"];
+      return ["view-result", "back-to-sender", "ack"];
     default:
       return [];
   }

@@ -153,8 +153,47 @@ describe("InboxPage", () => {
     await boot();
     const group = screen.getByTestId("inbox-open");
     const kinds = Array.from(group.children).map((card) => (card as HTMLElement).dataset.kind);
-    expect(kinds).toEqual(["approval.exec", "pairing", "run.error"]);
+    // N1 (.goal/SPEC-needs-you-activity.md §3): a failed run waits for no decision, so it
+    // stands in its own group below the decisions instead of among them.
+    expect(kinds).toEqual(["approval.exec", "pairing"]);
+    const errorKinds = Array.from(
+      screen.getByTestId("inbox-errors").querySelectorAll("[data-testid='attention-card']"),
+    ).map((card) => (card as HTMLElement).dataset.kind);
+    expect(errorKinds).toEqual(["run.error"]);
     expect(screen.getByTestId("inbox-ack-all")).toBeDefined();
+  });
+
+  it("completion notices fold under 今天完成 and each one carries 知道了 (N1)", async () => {
+    seed([item("run.done:r2", "run.done"), item("approval.exec:ap1", "approval.exec")]);
+    await boot();
+    expect(screen.queryByTestId("inbox-completed-list")).toBeNull();
+    const kinds = Array.from(screen.getByTestId("inbox-open").children).map(
+      (card) => (card as HTMLElement).dataset.kind,
+    );
+    expect(kinds).toEqual(["approval.exec"]);
+    const toggle = screen.getByTestId("inbox-completed-toggle");
+    expect(toggle.textContent).toBe(i18n.t("inbox.showCompleted", { count: "1" }));
+    fireEvent.click(toggle);
+    const list = screen.getByTestId("inbox-completed-list");
+    expect(list.children.length).toBe(1);
+    const ack = list.querySelector("[data-testid='attention-ack']") as HTMLElement | null;
+    expect(ack?.textContent).toBe(i18n.t("card.gotIt"));
+    fireEvent.click(ack as HTMLElement);
+    await waitFor(() => {
+      expect(ackCalls).toContainEqual({ id: "run.done:r2" });
+    });
+  });
+
+  it("only errors: no decisions group, and the errors group names its count (N1)", async () => {
+    seed([item("run.error:r1", "run.error"), item("run.error:r2", "run.error")]);
+    await boot();
+    expect(screen.queryByTestId("inbox-open")).toBeNull();
+    expect(screen.getByTestId("inbox-errors-title").textContent).toBe(
+      i18n.t("inbox.groupErrors", { count: "2" }),
+    );
+    expect(
+      screen.getByTestId("inbox-errors").querySelectorAll("[data-testid='attention-card']").length,
+    ).toBe(2);
   });
 
   it("done group is folded until the toggle opens it", async () => {
@@ -185,10 +224,13 @@ describe("InboxPage", () => {
     ]);
   });
 
-  it("an attention.changed acknowledged event moves the card out of the open group", async () => {
+  it("an attention.changed acknowledged event moves the card out of its group", async () => {
     seed([item("run.error:r1", "run.error")]);
     await boot();
-    expect(screen.getByTestId("inbox-open").children.length).toBe(1);
+    // N1: a failed run stands in the errors group, not among the decisions.
+    expect(
+      screen.getByTestId("inbox-errors").querySelectorAll("[data-testid='attention-card']").length,
+    ).toBe(1);
     const frame: GatewayFrame = {
       type: "event",
       event: "attention.changed",
@@ -201,7 +243,7 @@ describe("InboxPage", () => {
       stores.dispatch(frame);
     });
     await waitFor(() => {
-      expect(screen.getByTestId("inbox-open").children.length).toBe(0);
+      expect(screen.queryByTestId("inbox-errors")).toBeNull();
     });
     fireEvent.click(screen.getByTestId("inbox-done-toggle"));
     expect(screen.getByTestId("inbox-done-list").children.length).toBe(1);
@@ -237,7 +279,11 @@ describe("InboxPage", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 260));
     });
-    expect(screen.getByTestId("inbox-open").children.length).toBe(3);
+    // N1: the failed run that arrived stands in the errors group; the decisions stay two.
+    expect(screen.getByTestId("inbox-open").children.length).toBe(2);
+    expect(
+      screen.getByTestId("inbox-errors").querySelectorAll("[data-testid='attention-card']").length,
+    ).toBe(1);
     expect(scroll).toHaveBeenCalledTimes(1);
 
     // Picked again later (another notification tapped), it is looked for again.
@@ -249,6 +295,22 @@ describe("InboxPage", () => {
     });
     await waitFor(() => {
       expect(scroll).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // Last on purpose: it leaves the address naming a completion, and no later test may inherit it.
+  it("a deep-linked completion notice opens 今天完成 and counts as seen (N1)", async () => {
+    seed([item("run.done:r2", "run.done")]);
+    await boot();
+    act(() => {
+      appRouter.navigate("inbox", { item: "run.done:r2" });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("inbox-completed-list")).toBeTruthy();
+    });
+    expect(document.getElementById("attention-run.done:r2")).not.toBeNull();
+    await waitFor(() => {
+      expect(ackCalls).toContainEqual({ id: "run.done:r2" });
     });
   });
 });

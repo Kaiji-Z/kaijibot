@@ -16,6 +16,7 @@ import { useStores } from "../../state/stores-context.tsx";
 import { ConversationList, NewRoomButton } from "../conversations/ConversationNav.tsx";
 import { sortOpenAttention } from "../inbox/attention-actions.ts";
 import { AttentionCard } from "../inbox/AttentionCard.tsx";
+import { partitionOpen } from "../inbox/inbox-groups.ts";
 import { SetupWizard } from "../system/wizard/SetupWizard.tsx";
 import { fetchModelConfigured, SetupCard } from "./setup-card.tsx";
 
@@ -426,15 +427,14 @@ function BotCard({
 }
 
 /** The “needs you” strip (spec 5.4): the count line plus the first open card, inline-actionable
- * like the inbox (§5.5); hidden while the gateway has no open items. */
+ *  like the inbox (§5.5). N1 (.goal/SPEC-needs-you-activity.md §3): the count is the decisions
+ *  waiting; with only failed runs and nothing to decide the line says how many failed and
+ *  carries the first one; a completion notice alone is no reason for the strip. */
 export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
   const { t } = useI18n();
-  const open = items.filter((entry) => entry.status === "open");
-  if (open.length === 0) {
-    return null;
-  }
-  const first = sortOpenAttention(open)[0];
-  return (
+  const open = sortOpenAttention(items.filter((entry) => entry.status === "open"));
+  const { decisions, errors } = partitionOpen(open);
+  const strip = (line: string, card: AttentionItem | undefined) => (
     <div className="home-strip home-strip--needs-you">
       <a
         className="home-strip__line"
@@ -448,17 +448,22 @@ export function NeedsYouStrip({ items }: { items: AttentionItem[] }) {
         <span className="home-strip__icon" aria-hidden>
           <Bell size={16} />
         </span>
-        <span data-testid="home-needs-you-count">
-          {t("home.needsYouStrip", { count: String(open.length) })}
-        </span>
+        <span data-testid="home-needs-you-count">{line}</span>
         <span className="home-strip__action">
           {t("home.view")}
           <ChevronRight size={14} aria-hidden />
         </span>
       </a>
-      {first ? <AttentionCard item={first} /> : null}
+      {card ? <AttentionCard item={card} /> : null}
     </div>
   );
+  if (decisions.length > 0) {
+    return strip(t("home.needsYouStrip", { count: String(decisions.length) }), decisions[0]);
+  }
+  if (errors.length > 0) {
+    return strip(t("home.errorsStrip", { count: String(errors.length) }), errors[0]);
+  }
+  return null;
 }
 
 /** The rooms strip (spec 5.4): hidden until a room exists (the rooms page comes in T4). */

@@ -6,7 +6,13 @@ import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { titleKeyOf } from "./attention-actions.ts";
 import { KIND_ICONS } from "./AttentionCard.tsx";
-import { groupOpenAttention, isMustHandle, kindLabelKey, splitAttention } from "./inbox-groups.ts";
+import {
+  groupOpenAttention,
+  isMustHandle,
+  kindLabelKey,
+  partitionOpen,
+  splitAttention,
+} from "./inbox-groups.ts";
 
 // The 需要你 tab's selector (spec §14.3): what is open, the kinds that need a decision first,
 // one row per item with how long it has been waiting; “已处理” under a fold. Which item is
@@ -57,12 +63,17 @@ export function InboxNav() {
   const bots = stores.bots((state) => state.bots);
   const doneOpen = stores.inbox((state) => state.doneOpen);
   const setDoneOpen = stores.inbox((state) => state.setDoneOpen);
+  const completedOpen = stores.inbox((state) => state.completedOpen);
+  const setCompletedOpen = stores.inbox((state) => state.setCompletedOpen);
   const targetId = route.params.item ?? null;
   const nameOf = (id: string): string =>
     (id ? (bots.find((bot) => bot.id === id)?.name ?? id) : "") || "";
 
   const { open, done } = splitAttention(items);
-  const groups = groupOpenAttention(open);
+  // N1: three parts, as on the page — the decisions by kind, the failed runs in a group of
+  // their own, the completion notices under a fold that is closed until opened.
+  const { decisions, errors, completions } = partitionOpen(open);
+  const groups = groupOpenAttention(decisions);
   const now = Date.now();
   const rowOf = (item: AttentionItem) => {
     const Icon = KIND_ICONS[item.kind];
@@ -97,6 +108,23 @@ export function InboxNav() {
           </div>
         ))
       )}
+      {errors.length > 0 ? (
+        <div className="pane-nav__section" data-testid="inbox-nav-errors">
+          <NavSectionTitle title={t("inbox.groupErrors", { count: String(errors.length) })} />
+          {errors.map(rowOf)}
+        </div>
+      ) : null}
+      {completions.length > 0 ? (
+        <div className="pane-nav__section" data-testid="inbox-completed">
+          <NavFold
+            open={completedOpen}
+            onToggle={() => setCompletedOpen(!completedOpen)}
+            label={t("inbox.showCompleted", { count: String(completions.length) })}
+            testId="inbox-completed-toggle"
+          />
+          {completedOpen ? completions.map(rowOf) : null}
+        </div>
+      ) : null}
       {done.length > 0 ? (
         <div className="pane-nav__section" data-testid="inbox-done">
           <NavFold

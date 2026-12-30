@@ -13,12 +13,14 @@ import { AppShell } from "./AppShell.tsx";
 import { configureGatewayConnection, getGatewayConnection } from "./gateway-connection.ts";
 
 // Spec 5.4's badge expectation: the tab shows the number of open items and it disappears
-// when the last one is handled.
+// when the last one is handled. N1 (.goal/SPEC-needs-you-activity.md §3, operator decision 7)
+// narrows what counts: the number is the decisions waiting (approvals, questions, pairings);
+// failed runs are only pointed at with a dot and completion notices are not counted at all.
 
-function badgeItem(id: string): AttentionItem {
+function badgeItem(id: string, kind: AttentionItem["kind"] = "approval.exec"): AttentionItem {
   return {
     id,
-    kind: "run.error",
+    kind,
     status: "open",
     createdAt: Date.now() - 1000,
     updatedAt: Date.now() - 1000,
@@ -73,5 +75,60 @@ describe("AppShell inbox badge", () => {
     });
     expect(badge.hidden).toBe(true);
     expect(badge.textContent).toBe("");
+  });
+});
+
+describe("AppShell inbox badge counts decisions only (N1)", () => {
+  function mount(items: AttentionItem[]) {
+    render(
+      <StoresProvider value={stores}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    act(() => {
+      stores.attention.setState(() => ({ items, loaded: true }));
+    });
+    return {
+      badge: screen.getByTestId("nav-inbox-badge"),
+      dot: screen.queryByTestId("nav-inbox-dot"),
+    };
+  }
+
+  it("one approval and one error: the badge says 1 and the error dot is on", () => {
+    const { badge, dot } = mount([badgeItem("a"), badgeItem("r", "run.error")]);
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe("1");
+    expect(dot).not.toBeNull();
+    expect((dot as HTMLElement).hidden).toBe(false);
+  });
+
+  it("only an error: no badge, the dot is on", () => {
+    const { badge, dot } = mount([badgeItem("r", "run.error")]);
+    expect(badge.hidden).toBe(true);
+    expect(badge.textContent).toBe("");
+    expect(dot).not.toBeNull();
+    expect((dot as HTMLElement).hidden).toBe(false);
+  });
+
+  it("a completion notice alone: no badge and no dot", () => {
+    const { badge, dot } = mount([badgeItem("d", "run.done")]);
+    expect(badge.hidden).toBe(true);
+    // The dot is kept in the tree and hidden — the same way the number is.
+    expect(dot).not.toBeNull();
+    expect((dot as HTMLElement).hidden).toBe(true);
+  });
+
+  it("the dot goes out with the last open error and says how many there are", () => {
+    const { dot } = mount([badgeItem("r1", "run.error"), badgeItem("r2", "run.error")]);
+    expect(dot).not.toBeNull();
+    expect((dot as HTMLElement).getAttribute("aria-label")).toBe(
+      i18n.t("inbox.dotAria", { count: "2" }),
+    );
+    act(() => {
+      stores.attention.setState((state) => ({
+        items: state.items.map((entry) => ({ ...entry, status: "acknowledged" as const })),
+      }));
+    });
+    expect(screen.getByTestId("nav-inbox-dot").hidden).toBe(true);
   });
 });

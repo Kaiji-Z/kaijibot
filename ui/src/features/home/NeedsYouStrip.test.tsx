@@ -59,9 +59,36 @@ describe("NeedsYouStrip", () => {
         ]}
       />,
     );
-    expect(screen.getByTestId("home-needs-you-count").textContent).toContain("2");
+    // N1: the count is the decisions waiting — the failed run beside the approval is not in it.
+    expect(screen.getByTestId("home-needs-you-count").textContent).toContain("1");
     expect(screen.getByTestId("attention-card").dataset.kind).toBe("approval.exec");
     expect(screen.getByTestId("attention-allow-once")).toBeDefined();
     expect(screen.getByText("rm -rf dist")).toBeDefined();
+  });
+
+  // N1 (.goal/SPEC-needs-you-activity.md §3): only failed runs and nothing to decide — the
+  // line says how many failed and carries the first one; a completion notice is not a reason
+  // for the strip at all.
+  it("only errors: the line says how many failed and carries the first error", () => {
+    render(
+      <NeedsYouStrip
+        items={[
+          item("run.error:r1", "run.error", { errorMessage: "first boom" }),
+          item("run.error:r2", "run.error", { errorMessage: "second boom" }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("home-needs-you-count").textContent).toBe(
+      i18n.t("home.errorsStrip", { count: "2" }),
+    );
+    expect(screen.getByTestId("attention-card").dataset.kind).toBe("run.error");
+    expect(screen.getByText("first boom")).toBeDefined();
+  });
+
+  it("a completion notice alone shows no strip", () => {
+    const { container } = render(
+      <NeedsYouStrip items={[item("run.done:d1", "run.done", { preview: "done" })]} />,
+    );
+    expect(container.querySelector(".home-strip--needs-you")).toBeNull();
   });
 });

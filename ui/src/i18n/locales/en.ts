@@ -91,6 +91,8 @@ export const en: TranslationMap = {
     approve: "Approve",
     reject: "Reject",
     ack: "Mute",
+    // A completion notice's confirm (N1).
+    gotIt: "Got it",
     view: "View",
     viewResult: "View result",
     backToSender: "Back to sender",
@@ -101,7 +103,10 @@ export const en: TranslationMap = {
     empty: "Nothing needs you right now.",
     loading: "Loading…",
     showDone: "Handled ({count})",
+    showCompleted: "Completed today ({count})",
+    groupErrors: "Failed ({count})",
     badgeAria: "{count} items need you",
+    dotAria: "{count} failed runs, nothing for you to decide",
     navEmpty: "Nothing waiting",
     waited: "Waiting {duration}",
     // A kind's short name: the selector column's group title and the details column's counts.
@@ -405,6 +410,7 @@ export const en: TranslationMap = {
     stopFailed: "Stop failed: {error}",
     defaultMark: "default",
     needsYouStrip: "{count} thing(s) need you",
+    errorsStrip: "{count} failed run(s)",
     view: "View",
     rooms: "Rooms",
   },

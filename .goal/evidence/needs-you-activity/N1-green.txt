@@ -1,0 +1,42 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/AppShell.badge.test.tsx ui/src/app/AppShell.test.tsx ui/src/features/home/NeedsYouStrip.test.tsx ui/src/features/inbox/ ui/src/features/home/HomePage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:39936) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:39936) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/home/HomePage.test.tsx (6 tests) 171ms
+(node:39936) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/InboxPage.test.tsx (9 tests) 720ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  582ms
+ ✓ |ui| ui/src/app/AppShell.badge.test.tsx (6 tests) 146ms
+ ✓ |ui| ui/src/features/inbox/QuestionCard.test.tsx (4 tests) 894ms
+     ✓ a typed answer sends on the button and on Enter  809ms
+ ✓ |ui| ui/src/app/AppShell.test.tsx (32 tests) 1031ms
+ ✓ |ui| ui/src/features/inbox/InboxNav.test.tsx (10 tests) 55ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests) 78ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.test.tsx (6 tests) 63ms
+ ✓ |ui| ui/src/features/inbox/inbox-groups.test.ts (5 tests) 3ms
+ ✓ |ui| ui/src/features/inbox/inbox-partition.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/features/home/NeedsYouStrip.test.tsx (4 tests) 28ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx (3 tests) 23ms
+
+ Test Files  12 passed (12)
+      Tests  94 passed (94)
+   Start at  00:49:57
+   Duration  2.14s (transform 200ms, setup 42ms, import 1.55s, tests 3.21s, environment 2.98s)
+
+
+## 门（2026-12-31，N1 实现后）
+$ pnpm test ui/   → exit 0
+ Test Files  130 passed (130)
+      Tests  1148 passed (1148)
+$ pnpm ui:i18n:check   → exit 0
+zh-CN: clean (fallbacks=0)
+$ pnpm check   → exit 0
+Found 0 warnings and 0 errors.

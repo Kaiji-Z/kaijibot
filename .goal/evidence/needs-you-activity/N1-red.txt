@@ -1,0 +1,1403 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/AppShell.badge.test.tsx ui/src/features/home/NeedsYouStrip.test.tsx ui/src/features/inbox/InboxPage.test.tsx ui/src/features/inbox/inbox-partition.test.ts ui/src/features/inbox/AttentionCard.completions.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx (3 tests | 2 failed) 29ms
+     × run.done: 知道了 confirms the notice 23ms
+     × handoff.done keeps both ways in and adds 知道了 3ms
+     ✓ a failed run's button still reads the notice wording 3ms
+(node:38600) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38600) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/home/NeedsYouStrip.test.tsx (4 tests | 3 failed) 36ms
+     ✓ renders nothing when nothing is open 9ms
+     × shows the open count and the first must-handle card with its actions 17ms
+     × only errors: the line says how many failed and carries the first error 5ms
+     × a completion notice alone shows no strip 5ms
+ ❯ |ui| ui/src/app/AppShell.badge.test.tsx (6 tests | 4 failed) 134ms
+     ✓ hidden while there are no open items 43ms
+     ✓ shows the open count and clears it when the last item is handled 23ms
+     × one approval and one error: the badge says 1 and the error dot is on 20ms
+     × only an error: no badge, the dot is on 20ms
+     × a completion notice alone: no badge and no dot 14ms
+     × the dot goes out with the last open error and says how many there are 12ms
+ ❯ |ui| ui/src/features/inbox/inbox-partition.test.ts (4 tests | 4 failed) 3ms
+     × splits the open items into decisions, errors and completion notices 2ms
+     × a kind this build does not know counts as a decision, so it is never lost 0ms
+     × counts open decisions and open errors, and nothing else 0ms
+     × an empty list is no badge and no dot 0ms
+ ❯ |ui| ui/src/features/inbox/InboxPage.test.tsx (9 tests | 6 failed) 1583ms
+     ✓ empty state when nothing needs you 75ms
+     × open group puts must-handle first; run.error is a notice with ack-all available 14ms
+     × completion notices fold under 今天完成 and each one carries 知道了 (N1) 7ms
+     × only errors: no decisions group, and the errors group names its count (N1) 7ms
+     ✓ done group is folded until the toggle opens it 10ms
+     ✓ ack-all acks every open notice and nothing else 19ms
+     × an attention.changed acknowledged event moves the card out of its group 10ms
+     × a deep-linked card is scrolled to once; later attention events leave the reader where they are 427ms
+     × a deep-linked completion notice opens 今天完成 and counts as seen (N1) 1013ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 19 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/AppShell.badge.test.tsx > AppShell inbox badge counts decisions only (N1) > one approval and one error: the badge says 1 and the error dot is on
+AssertionError: expected '2' to be '1' // Object.is equality
+
+Expected: "1"
+Received: "2"
+
+ ❯ ui/src/app/AppShell.badge.test.tsx:100:31
+     98|     const { badge, dot } = mount([badgeItem("a"), badgeItem("r", "run.…
+     99|     expect(badge.hidden).toBe(false);
+    100|     expect(badge.textContent).toBe("1");
+       |                               ^
+    101|     expect(dot).not.toBeNull();
+    102|     expect((dot as HTMLElement).hidden).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/19]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.badge.test.tsx > AppShell inbox badge counts decisions only (N1) > only an error: no badge, the dot is on
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ ui/src/app/AppShell.badge.test.tsx:107:26
+    105|   it("only an error: no badge, the dot is on", () => {
+    106|     const { badge, dot } = mount([badgeItem("r", "run.error")]);
+    107|     expect(badge.hidden).toBe(true);
+       |                          ^
+    108|     expect(badge.textContent).toBe("");
+    109|     expect(dot).not.toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/19]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.badge.test.tsx > AppShell inbox badge counts decisions only (N1) > a completion notice alone: no badge and no dot
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ ui/src/app/AppShell.badge.test.tsx:115:26
+    113|   it("a completion notice alone: no badge and no dot", () => {
+    114|     const { badge, dot } = mount([badgeItem("d", "run.done")]);
+    115|     expect(badge.hidden).toBe(true);
+       |                          ^
+    116|     expect(dot).toBeNull();
+    117|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/19]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.badge.test.tsx > AppShell inbox badge counts decisions only (N1) > the dot goes out with the last open error and says how many there are
+AssertionError: expected null not to be null
+ ❯ ui/src/app/AppShell.badge.test.tsx:121:21
+    119|   it("the dot goes out with the last open error and says how many ther…
+    120|     const { dot } = mount([badgeItem("r1", "run.error"), badgeItem("r2…
+    121|     expect(dot).not.toBeNull();
+       |                     ^
+    122|     expect((dot as HTMLElement).getAttribute("aria-label")).toBe(
+    123|       i18n.t("inbox.dotAria", { count: "2" }),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/19]⎯
+
+ FAIL  |ui| ui/src/features/home/NeedsYouStrip.test.tsx > NeedsYouStrip > shows the open count and the first must-handle card with its actions
+AssertionError: expected '2 thing(s) need you' to contain '1'
+
+Expected: "1"
+Received: "2 thing(s) need you"
+
+ ❯ ui/src/features/home/NeedsYouStrip.test.tsx:63:68
+     61|     );
+     62|     // N1: the count is the decisions waiting — the failed run beside …
+     63|     expect(screen.getByTestId("home-needs-you-count").textContent).toC…
+       |                                                                    ^
+     64|     expect(screen.getByTestId("attention-card").dataset.kind).toBe("ap…
+     65|     expect(screen.getByTestId("attention-allow-once")).toBeDefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/19]⎯
+
+ FAIL  |ui| ui/src/features/home/NeedsYouStrip.test.tsx > NeedsYouStrip > only errors: the line says how many failed and carries the first error
+AssertionError: expected '2 thing(s) need you' to be 'home.errorsStrip' // Object.is equality
+
+Expected: "home.errorsStrip"
+Received: "2 thing(s) need you"
+
+ ❯ ui/src/features/home/NeedsYouStrip.test.tsx:81:68
+     79|       />,
+     80|     );
+     81|     expect(screen.getByTestId("home-needs-you-count").textContent).toB…
+       |                                                                    ^
+     82|       i18n.t("home.errorsStrip", { count: "2" }),
+     83|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/19]⎯
+
+ FAIL  |ui| ui/src/features/home/NeedsYouStrip.test.tsx > NeedsYouStrip > a completion notice alone shows no strip
+AssertionError: expected <div …(1)><a …(2)>…(3)</a>
+…(1)</div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="home-strip home-strip--needs-you"
+>
+  <a
+    class="home-strip__line"
+    href="/inbox"
+  >
+    <span
+      aria-hidden="true"
+      class="home-strip__icon"
+    >
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-bell"
+        fill="none"
+        height="16"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="16"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M10.268 21a2 2 0 0 0 3.464 0"
+        />
+        <path
+          d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+        />
+      </svg>
+    </span>
+    <span
+      data-testid="home-needs-you-count"
+    >
+      1 thing(s) need you
+    </span>
+    <span
+      class="home-strip__action"
+    >
+      View
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-chevron-right"
+        fill="none"
+        height="14"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="14"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="m9 18 6-6-6-6"
+        />
+      </svg>
+    </span>
+  </a>
+  <div
+    class="attention-card attention-card--open"
+    data-kind="run.done"
+    data-testid="attention-card"
+    id="attention-run.done:d1"
+  >
+    <div
+      class="attention-card__head"
+    >
+      <span
+        aria-hidden="true"
+        class="attention-card__icon"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-circle-check lucide-check-circle-2"
+          fill="none"
+          height="17"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="17"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="10"
+          />
+          <path
+            d="m16 9-5.5 5.5L8 12"
+          />
+        </svg>
+      </span>
+      <span
+        class="attention-card__title"
+      >
+        A long task finished
+      </span>
+      <span
+        class="attention-card__time"
+      >
+        1m ago
+      </span>
+    </div>
+    <pre
+      class="attention-card__detail"
+    >
+      done
+    </pre>
+    <div
+      class="attention-card__actions"
+    >
+      <button
+        class="btn"
+        data-testid="attention-view"
+        disabled=""
+        type="button"
+      >
+        View
+      </button>
+    </div>
+  </div>
+</div>
+
+ ❯ ui/src/features/home/NeedsYouStrip.test.tsx:92:63
+     90|       <NeedsYouStrip items={[item("run.done:d1", "run.done", { preview…
+     91|     );
+     92|     expect(container.querySelector(".home-strip--needs-you")).toBeNull…
+       |                                                               ^
+     93|   });
+     94| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx > completion notices carry 知道了 (N1) > run.done: 知道了 confirms the notice
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-ack"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"run.done"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-run.done:r2"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"12"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"10"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA long task finished[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1m ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mdone[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-view"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mView[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/AttentionCard.completions.test.tsx:62:24
+     60|       />,
+     61|     );
+     62|     const ack = screen.getByTestId("attention-ack");
+       |                        ^
+     63|     expect(ack.textContent).toBe(i18n.t("card.gotIt"));
+     64|     fireEvent.click(ack);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx > completion notices carry 知道了 (N1) > handoff.done keeps both ways in and adds 知道了
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-ack"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"handoff.done"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-handoff.done:h1"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-arrow-right-left"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m16 3 4 4-4 4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M20 7H4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m8 21-4-4 4-4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M4 17h16"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA handoff finished[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1m ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-view-result"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mView result[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-back-to-sender"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mBack to sender[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/AttentionCard.completions.test.tsx:82:19
+     80|     expect(screen.getByTestId("attention-view-result")).toBeDefined();
+     81|     expect(screen.getByTestId("attention-back-to-sender")).toBeDefined…
+     82|     expect(screen.getByTestId("attention-ack").textContent).toBe(i18n.…
+       |                   ^
+     83|   });
+     84|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > open group puts must-handle first; run.error is a notice with ack-all available
+AssertionError: expected [ 'approval.exec', 'pairing', …(1) ] to deeply equal [ 'approval.exec', 'pairing' ]
+
+- Expected
++ Received
+
+  [
+    "approval.exec",
+    "pairing",
++   "run.error",
+  ]
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:158:19
+    156|     // N1 (.goal/SPEC-needs-you-activity.md §3): a failed run waits fo…
+    157|     // stands in its own group below the decisions instead of among th…
+    158|     expect(kinds).toEqual(["approval.exec", "pairing"]);
+       |                   ^
+    159|     const errorKinds = Array.from(
+    160|       screen.getByTestId("inbox-errors").querySelectorAll("[data-testi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > completion notices fold under 今天完成 and each one carries 知道了 (N1)
+AssertionError: expected [ 'approval.exec', 'run.done' ] to deeply equal [ 'approval.exec' ]
+
+- Expected
++ Received
+
+  [
+    "approval.exec",
++   "run.done",
+  ]
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:173:19
+    171|       (card) => (card as HTMLElement).dataset.kind,
+    172|     );
+    173|     expect(kinds).toEqual(["approval.exec"]);
+       |                   ^
+    174|     const toggle = screen.getByTestId("inbox-completed-toggle");
+    175|     expect(toggle.textContent).toBe(i18n.t("inbox.showCompleted", { co…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > only errors: no decisions group, and the errors group names its count (N1)
+AssertionError: expected <div …(2)>…(2)</div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="page-inbox__group"
+  data-testid="inbox-open"
+>
+  <div
+    class="attention-card attention-card--open"
+    data-kind="run.error"
+    data-testid="attention-card"
+    id="attention-run.error:r2"
+  >
+    <div
+      class="attention-card__head"
+    >
+      <span
+        aria-hidden="true"
+        class="attention-card__icon"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-circle-x lucide-x-circle"
+          fill="none"
+          height="17"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="17"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="10"
+          />
+          <path
+            d="m15 9-6 6"
+          />
+          <path
+            d="m9 9 6 6"
+          />
+        </svg>
+      </span>
+      <span
+        class="attention-card__title"
+      >
+        A run failed
+      </span>
+      <span
+        class="attention-card__time"
+      >
+        53s ago
+      </span>
+    </div>
+    <div
+      class="attention-card__actions"
+    >
+      <button
+        class="btn"
+        data-testid="attention-view"
+        type="button"
+      >
+        View
+      </button>
+      <button
+        class="btn"
+        data-testid="attention-ack"
+        type="button"
+      >
+        Mute
+      </button>
+      <button
+        class="btn"
+        data-testid="attention-inspect"
+        type="button"
+      >
+        Details
+      </button>
+    </div>
+  </div>
+  <div
+    class="attention-card attention-card--open"
+    data-kind="run.error"
+    data-testid="attention-card"
+    id="attention-run.error:r1"
+  >
+    <div
+      class="attention-card__head"
+    >
+      <span
+        aria-hidden="true"
+        class="attention-card__icon"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-circle-x lucide-x-circle"
+          fill="none"
+          height="17"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="17"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="10"
+          />
+          <path
+            d="m15 9-6 6"
+          />
+          <path
+            d="m9 9 6 6"
+          />
+        </svg>
+      </span>
+      <span
+        class="attention-card__title"
+      >
+        A run failed
+      </span>
+      <span
+        class="attention-card__time"
+      >
+        54s ago
+      </span>
+    </div>
+    <div
+      class="attention-card__actions"
+    >
+      <button
+        class="btn"
+        data-testid="attention-view"
+        type="button"
+      >
+        View
+      </button>
+      <button
+        class="btn"
+        data-testid="attention-ack"
+        type="button"
+      >
+        Mute
+      </button>
+      <button
+        class="btn"
+        data-testid="attention-inspect"
+        type="button"
+      >
+        Details
+      </button>
+    </div>
+  </div>
+</div>
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:190:48
+    188|     seed([item("run.error:r1", "run.error"), item("run.error:r2", "run…
+    189|     await boot();
+    190|     expect(screen.queryByTestId("inbox-open")).toBeNull();
+       |                                                ^
+    191|     expect(screen.getByTestId("inbox-errors-title").textContent).toBe(
+    192|       i18n.t("inbox.groupErrors", { count: "2" }),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > an attention.changed acknowledged event moves the card out of its group
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-errors"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mFailed runs[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-nav__count"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"inbox-row-run.error:r1"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+            [33mdata-tone[39m=[32m"danger"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m15 9-6 6"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m9 9 6 6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA run failed[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+          [36m>[39m
+            [0mWaiting 47s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"inbox-ack-all"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMark notices read[0m
+        [36m</button>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-inbox__group"[39m
+        [33mdata-testid[39m=[32m"inbox-open"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card attention-card--open"[39m
+          [33mdata-kind[39m=[32m"run.error"[39m
+          [33mdata-testid[39m=[32m"attention-card"[39m
+          [33mid[39m=[32m"attention-run.error:r1"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"attention-card__icon"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"17"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"17"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<circle[39m
+                  [33mcx[39m=[32m"12"[39m
+                  [33mcy[39m=[32m"12"[39m
+                  [33mr[39m=[32m"10"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m15 9-6 6"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m9 9 6 6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__title"[39m
+            [36m>[39m
+              [0mA run failed[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__time"[39m
+            [36m>[39m
+              [0m47s ago[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-view"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-ack"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mMute[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-inspect"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDetails[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:232:14
+    230|     // N1: a failed run stands in the errors group, not among the deci…
+    231|     expect(
+    232|       screen.getByTestId("inbox-errors").querySelectorAll("[data-testi…
+       |              ^
+    233|     ).toBe(1);
+    234|     const frame: GatewayFrame = {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > a deep-linked card is scrolled to once; later attention events leave the reader where they are
+AssertionError: expected 3 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 3
+
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:283:62
+    281|     });
+    282|     // N1: the failed run that arrived stands in the errors group; the…
+    283|     expect(screen.getByTestId("inbox-open").children.length).toBe(2);
+       |                                                              ^
+    284|     expect(
+    285|       screen.getByTestId("inbox-errors").querySelectorAll("[data-testi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage > a deep-linked completion notice opens 今天完成 and counts as seen (N1)
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-completed-list"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mFinished tasks[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-nav__count"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"pane-row is-active"[39m
+          [33mdata-testid[39m=[32m"inbox-row-run.done:r2"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA long task finished[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+          [36m>[39m
+            [0mWaiting 43s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"inbox-ack-all"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMark notices read[0m
+        [36m</button>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-inbox__group"[39m
+        [33mdata-testid[39m=[32m"inbox-open"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card attention-card--open is-highlighted"[39m
+          [33mdata-kind[39m=[32m"run.done"[39m
+          [33mdata-testid[39m=[32m"attention-card"[39m
+          [33mid[39m=[32m"attention-run.done:r2"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"attention-card__icon"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"17"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"17"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<circle[39m
+                  [33mcx[39m=[32m"12"[39m
+                  [33mcy[39m=[32m"12"[39m
+                  [33mr[39m=[32m"10"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__title"[39m
+            [36m>[39m
+              [0mA long task finished[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__time"[39m
+            [36m>[39m
+              [0m43s ago[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-view"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-inspect"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDetails[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav"[39m
+        [33mdata-testid[39m=[32m"inbox-nav"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"pane-nav__section"[39m
+          [33mdata-testid[39m=[32m"inbox-group"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"pane-nav__section-title"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [0mFinished tasks[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-nav__count"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</p>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row is-active"[39m
+            [33mdata-testid[39m=[32m"inbox-row-run.done:r2"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"pane-row__tile"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<circle[39m
+                  [33mcx[39m=[32m"12"[39m
+                  [33mcy[39m=[32m"12"[39m
+                  [33mr[39m=[32m"10"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__body"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"pane-row__name"[39m
+              [36m>[39m
+                [0mA long task finished[0m
+              [36m</span>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__tail"[39m
+            [36m>[39m
+              [0mWaiting 43s[0m
+            [36m</span>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"page-inbox"[39m
+        [33mdata-testid[39m=[32m"page-inbox"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"page-inbox__head"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"inbox-ack-all"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mMark notices read[0m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-inbox__group"[39m
+          [33mdata-testid[39m=[32m"inbox-open"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open is-highlighted"[39m
+            [33mdata-kind[39m=[32m"run.done"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-run.done:r2"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-circle-check lucide-check-circle-2"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m16 9-5.5 5.5L8 12"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA long task finished[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+              [36m>[39m
+                [0m43s ago[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-view"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mView[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:308:11
+    306|       appRouter.navigate("inbox", { item: "run.done:r2" });
+    307|     });
+    308|     await waitFor(() => {
+       |           ^
+    309|       expect(screen.getByTestId("inbox-completed-list")).toBeTruthy();
+    310|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/inbox-partition.test.ts > partitionOpen > splits the open items into decisions, errors and completion notices
+TypeError: partitionOpen is not a function
+ ❯ ui/src/features/inbox/inbox-partition.test.ts:22:48
+     20| describe("partitionOpen", () => {
+     21|   it("splits the open items into decisions, errors and completion noti…
+     22|     const { decisions, errors, completions } = partitionOpen([
+       |                                                ^
+     23|       item("run.error:r1", "run.error", "open", NOW - 1_000),
+     24|       item("question:q1", "question", "open", NOW - 2_000),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/inbox-partition.test.ts > partitionOpen > a kind this build does not know counts as a decision, so it is never lost
+TypeError: partitionOpen is not a function
+ ❯ ui/src/features/inbox/inbox-partition.test.ts:43:48
+     41|
+     42|   it("a kind this build does not know counts as a decision, so it is n…
+     43|     const { decisions, errors, completions } = partitionOpen([
+       |                                                ^
+     44|       item("future:x1", "future.kind" as AttentionItem["kind"]),
+     45|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/inbox-partition.test.ts > attentionBadgeOf > counts open decisions and open errors, and nothing else
+TypeError: attentionBadgeOf is not a function
+ ❯ ui/src/features/inbox/inbox-partition.test.ts:55:7
+     53|   it("counts open decisions and open errors, and nothing else", () => {
+     54|     expect(
+     55|       attentionBadgeOf([
+       |       ^
+     56|         item("approval.exec:ap1", "approval.exec"),
+     57|         item("question:q1", "question"),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/19]⎯
+
+ FAIL  |ui| ui/src/features/inbox/inbox-partition.test.ts > attentionBadgeOf > an empty list is no badge and no dot
+TypeError: attentionBadgeOf is not a function
+ ❯ ui/src/features/inbox/inbox-partition.test.ts:67:12
+     65|
+     66|   it("an empty list is no badge and no dot", () => {
+     67|     expect(attentionBadgeOf([])).toEqual({ decisions: 0, errors: 0 });
+       |            ^
+     68|   });
+     69| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/19]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: element.scrollIntoView is not a function
+ ❯ Timeout._onTimeout ui/src/features/inbox/InboxPage.tsx:101:15
+     99|       }
+    100|       scrolledForRef.current = targetId;
+    101|       element.scrollIntoView({ block: "center", behavior: "smooth" });
+       |               ^
+    102|     }, 150);
+    103|     return () => window.clearTimeout(timer);
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ process.processTimers node:internal/timers:618:7
+
+This error originated in "ui/src/features/inbox/InboxPage.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "a deep-linked completion notice opens 今天完成 and counts as seen (N1)". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  5 failed (5)
+      Tests  19 failed | 7 passed (26)
+     Errors  1 error
+   Start at  00:43:33
+   Duration  2.13s (transform 136ms, setup 25ms, import 778ms, tests 1.78s, environment 1.35s)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1
+
+## 附：选择栏（InboxNav）的红——2026-12-31，页面分三部分后补的同一条规则的测试
+$ pnpm test ui/src/features/inbox/InboxNav.test.tsx
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/inbox/InboxNav.test.tsx
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+ ❯ |ui| ui/src/features/inbox/InboxNav.test.tsx (10 tests | 3 failed) 62ms
+     ✓ lists what is open by kind — what needs a decision first — with how long it has waited 22ms
+     ✓ a row's pick is the address's, and the details column follows it 9ms
+     ✓ the way into the conversation lands in the item's own session when it names one 4ms
+     ✓ a handoff opens the receiving bot's conversation 4ms
+     ✓ the fold of “已处理” moves the store the page reads 4ms
+     ✓ before the first pull the column holds its place; with nothing open it says so 3ms
+     ✓ an address naming an item that is gone says so instead of drawing an empty column 2ms
+     × a failed run stands in 「出错了」, apart from the decisions 8ms
+     × a completion notice waits under the 今天完成 fold, closed until opened 3ms
+     × nothing open but a completion: no kind group, the fold alone 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/inbox/InboxNav.test.tsx > InboxNav keeps errors and completions apart (N1) > a failed run stands in 「出错了」, apart from the decisions
+AssertionError: expected [ 'Commands to approve1', …(1) ] to deeply equal [ 'Commands to approve1' ]
+- Expected
++ Received
+  [
+    "Commands to approve1",
++   "Failed runs1",
+  ]
+ ❯ ui/src/features/inbox/InboxNav.test.tsx:193:20
+    191|       .getAllByTestId("inbox-group")
+    192|       .map((group) => group.querySelector(".pane-nav__section-title")?…
+    193|     expect(titles).toEqual(["Commands to approve1"]);
+       |                    ^
+    194|     const errors = screen.getByTestId("inbox-nav-errors");
+    195|     expect(errors.querySelector(".pane-nav__section-title")?.textConte…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  |ui| ui/src/features/inbox/InboxNav.test.tsx > InboxNav keeps errors and completions apart (N1) > a completion notice waits under the 今天完成 fold, closed until opened
+AssertionError: expected <button type="button" …(3)>…(3)</button> to be null
+- Expected:
+null
++ Received:
+<button
+  aria-pressed="false"
+  class="pane-row"
+  data-testid="inbox-row-run.done:d1"
+  type="button"
+>
+  <span
+    aria-hidden="true"
+    class="pane-row__tile"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-circle-check lucide-check-circle-2"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+      />
+      <path
+        d="m16 9-5.5 5.5L8 12"
+      />
+    </svg>
+  </span>
+  <span
+    class="pane-row__body"
+  >
+    <span
+      class="pane-row__name"
+    >
+      总管
+    </span>
+    <span
+      class="pane-row__line"
+    >
