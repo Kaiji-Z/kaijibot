@@ -1,0 +1,1401 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/inbox/AttentionCard.test.tsx ui/src/domain/bot-status.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/domain/bot-status.test.ts (13 tests | 1 failed) 7ms
+     ✓ waiting: an open approval or question item beats everything 1ms
+     ✓ working, mid-join: only a running session row, no events → 在处理 (step.generic) 0ms
+     ✓ working with events: the step line comes from the run's last event; thinking wins 0ms
+     ✓ working: a run without steps shows the generic line and uses the row when no run started at 0ms
+     ✓ error: the newest failed run counts only while nothing newer started 0ms
+     ✓ idle: no activity shows the last preview; the injected-failure final makes an error run 0ms
+     ✓ the same runId's events after its end change nothing (steps, stream, thinking) 0ms
+     ✓ is not believed once the run the page saw on it has ended: the bot is idle, not working 0ms
+     ✓ is believed while nothing the page saw says otherwise — a run joined mid-flight 0ms
+     ✓ a newer run in flight makes it busy again; a stopped run settles its own session's row only 0ms
+     ✓ waiting > working > error > idle; within a state the default bot leads, then newest 0ms
+     ✓ seconds, minutes with leftover seconds, hours with leftover minutes 0ms
+     × a day and more reads in days, with the leftover hours 3ms
+ ❯ |ui| ui/src/features/inbox/AttentionCard.test.tsx (16 tests | 9 failed) 6136ms
+     ✓ approval.exec resolves allow-once / deny / allow-always on the exec method 25ms
+     ✓ approval.plugin resolves on the plugin method 4ms
+     ✓ pairing approves and rejects on the device or node method by source 5ms
+     ✓ run.error navigates to the bot page and acks by item id 7ms
+     ✓ run.done acks itself when viewed 6ms
+     ✓ a failing action keeps the card open and shows the error inline 6ms
+     × 「已等」 reads on the card and moves every minute 4ms
+     × more than a day reads in days 1ms
+     × the question is drawn once, and the card says it wants a choice 6ms
+     × asks before every command and drops it unanswered: the card says it stops 1006ms
+     × a fallback that lets the command run says so 1009ms
+     × an allowlist fallback is spelled both ways 1008ms
+     × the stricter of the two settings decides: a file that never asks, a config that always asks 1006ms
+     × an agent's own policy outranks the defaults 1006ms
+     × says nothing about the deadline when the setting cannot be read 1009ms
+     ✓ a card that is not a command asks nothing about the policy 26ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > formatDuration > a day and more reads in days, with the leftover hours
+AssertionError: expected '26 小时' to be '1 天 2 小时' // Object.is equality
+
+Expected: "1 天 2 小时"
+Received: "26 小时"
+
+ ❯ ui/src/domain/bot-status.test.ts:310:44
+    308|   // N2: a wait longer than a day reads in days, not in dozens of hour…
+    309|   it("a day and more reads in days, with the leftover hours", () => {
+    310|     expect(formatDuration(93_600_000, zh)).toBe("1 天 2 小时");
+       |                                            ^
+    311|     expect(formatDuration(172_800_000, zh)).toBe("2 天");
+    312|     // Just under a day is still hours.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > 「已等」 reads on the card and moves every minute
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-waited"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1m 10s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-always"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAlways allow[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ waited ui/src/features/inbox/AttentionCard.test.tsx:287:31
+    285|     vi.useFakeTimers({ now: T0 });
+    286|     const view = render(<AttentionCard item={command} request={makeReq…
+    287|     const waited = () => view.getByTestId("attention-waited").textCont…
+       |                               ^
+    288|     expect(waited()).toBe("Waiting 1m");
+    289|     // The tick is aligned to the minute: 12:00:30 → 12:01:00, and the…
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:288:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > more than a day reads in days
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-waited"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m6h 55m ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-always"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAlways allow[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:307:19
+    305|       />,
+    306|     );
+    307|     expect(screen.getByTestId("attention-waited").textContent).toBe("W…
+       |                   ^
+    308|   });
+    309|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > the question is drawn once, and the card says it wants a choice
+AssertionError: expected 'A bot wants to ask you something1m ag…' to contain 'It needs you to choose: 周报发到哪'
+
+Expected: "It needs you to choose: 周报发到哪"
+Received: "A bot wants to ask you something1m ago周报发到哪周报发到哪邮件飞书Send"
+
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:320:18
+    318|     );
+    319|     const text = screen.getByTestId("attention-card").textContent ?? "…
+    320|     expect(text).toContain("It needs you to choose: 周报发到哪");
+       |                  ^
+    321|     expect(text.split("周报发到哪").length - 1).toBe(1);
+    322|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > asks before every command and drops it unanswered: the card says it stops
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-expiry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:334:11
+    332|       />,
+    333|     );
+    334|     await waitFor(() => {
+       |           ^
+    335|       expect(screen.getByTestId("attention-expiry").textContent).toBe(…
+    336|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > a fallback that lets the command run says so
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-expiry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:349:11
+    347|       />,
+    348|     );
+    349|     await waitFor(() => {
+       |           ^
+    350|       expect(screen.getByTestId("attention-expiry").textContent).toBe(…
+    351|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > an allowlist fallback is spelled both ways
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-expiry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:364:11
+    362|       />,
+    363|     );
+    364|     await waitFor(() => {
+       |           ^
+    365|       expect(screen.getByTestId("attention-expiry").textContent).toBe(
+    366|         "Commands on the allowlist run; the rest stop",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > the stricter of the two settings decides: a file that never asks, a config that always asks
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-expiry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:383:11
+    381|     );
+    382|     // Every command is asked (kaijibot.json), and the fallback stays …
+    383|     await waitFor(() => {
+       |           ^
+    384|       expect(screen.getByTestId("attention-expiry").textContent).toBe(…
+    385|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > an agent's own policy outranks the defaults
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-expiry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__bot"[39m
+          [36m>[39m
+            [0m · [0m
+            [0mmain[0m
+          [36m</span>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+        [36m>[39m
+          [0m1s ago[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mrm -rf dist[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:402:11
+    400|       />,
+    401|     );
+    402|     await waitFor(() => {
+       |           ^
+    403|       expect(screen.getByTestId("attention-expiry").textContent).toBe(…
+    404|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard lines (N2) > says nothing about the deadline when the setting cannot be read
+AssertionError: expected false to be true // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap3"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__bot"[39m
+            [36m>[39m
+              [0m · [0m
+              [0mmain[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:419:66
+    417|     );
+    418|     await waitFor(() => {
+    419|       expect(log.some((entry) => entry.method === "config.get")).toBe(…
+       |                                                                  ^
+    420|     });
+    421|     await new Promise((resolve) => setTimeout(resolve, 20));
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  10 failed | 19 passed (29)
+   Start at  00:56:06
+   Duration  6.80s (transform 78ms, setup 12ms, import 228ms, tests 6.14s, environment 825ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

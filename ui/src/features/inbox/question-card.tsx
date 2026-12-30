@@ -8,6 +8,8 @@ import { answerQuestion } from "../../rpc/questions.ts";
 // The question card of `ask_user` (spec §8.8): the question text, one button per option, and a
 // free-input row for everything the options don't cover. Answering calls `question.answer`
 // with the item's id; the resolved `attention.changed` moves the card out of the open group.
+// The question opens with why the bot stopped — 「它要你选：…」 (N2) — and is on the card once:
+// the attention card leaves its own detail line out for an open question.
 
 export function QuestionCard({
   item,
@@ -67,7 +69,9 @@ export function QuestionCard({
 
   return (
     <div className="question-card" data-testid="question-card">
-      <p className="question-card__question">{question}</p>
+      <p className="question-card__question" data-testid="question-why">
+        {t("card.whyQuestion", { question })}
+      </p>
       {options.length > 0 ? (
         <div className="question-card__options" data-testid="question-options">
           {options.map((option) => (

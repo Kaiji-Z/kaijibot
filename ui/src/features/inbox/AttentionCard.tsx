@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
-import { formatRelative } from "../../domain/bot-status.ts";
+import { formatWaited } from "../../domain/bot-status.ts";
 import type { AttentionItem, AttentionKind } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { ApprovalDecision } from "../../rpc/approvals.ts";
@@ -27,11 +27,16 @@ import {
   titleKeyOf,
   type AttentionActionId,
 } from "./attention-actions.ts";
+import { expiryOutcomeOf, fetchExpiryPolicy, type ExpiryOutcome } from "./exec-expiry.ts";
 import { COMPLETION_KINDS } from "./inbox-groups.ts";
 import { QuestionCard } from "./question-card.tsx";
 
 // One “needs you” entry (spec §5.5): type icon, bot name, title, detail, relative time,
 // per-kind actions. Failure keeps the card in place and shows the error inline.
+//
+// N2 (.goal/SPEC-needs-you-activity.md §3) — the card's lines: the type word with 「已等 X」
+// that moves every minute; why it stopped; the content once; the buttons, and for a command
+// what happens at its deadline by the setting that applies.
 
 /** The kind's icon: what is being asked of the user, drawn in the kind's color by the CSS. */
 export const KIND_ICONS: Record<AttentionKind, LucideIcon> = {
@@ -89,6 +94,63 @@ function useExecApprovalAllowedDecisions(
     };
   }, [approvalId, request, connectionRequest]);
   return allowed;
+}
+
+/** `Date.now()`, read again every minute on the minute, so 「已等」 moves while the card is up. */
+function useMinuteNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    // The first tick lands on the next minute boundary; the cards on a page turn together.
+    let timer = window.setTimeout(
+      function tick() {
+        setNow(Date.now());
+        timer = window.setTimeout(tick, 60_000);
+      },
+      60_000 - (Date.now() % 60_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+  return now;
+}
+
+const EXPIRY_KEY: Record<ExpiryOutcome, string> = {
+  stops: "card.expiryStops",
+  runs: "card.expiryRuns",
+  list: "card.expiryList",
+};
+
+/** What happens to an open command nobody answers (N2), by the setting that applies —
+ *  `undefined` until the policy is read, and for good when it cannot be: then the card says
+ *  nothing about the deadline rather than guessing. */
+function useExpiryOutcome(
+  item: AttentionItem,
+  request?: GatewayRequest,
+): ExpiryOutcome | undefined {
+  const connection = useGatewayConnection();
+  const connectionRequest = connection.request;
+  const approvalId = pendingExecApprovalIdOf(item);
+  const open = item.status === "open";
+  const [outcome, setOutcome] = useState<ExpiryOutcome | undefined>(undefined);
+  useEffect(() => {
+    if (!approvalId || !open) {
+      setOutcome(undefined);
+      return;
+    }
+    const effectiveRequest: GatewayRequest =
+      request ?? ((method, params) => connectionRequest(method, params));
+    let cancelled = false;
+    fetchExpiryPolicy(effectiveRequest)
+      .then((policy) => {
+        if (!cancelled) {
+          setOutcome(expiryOutcomeOf(policy, item.agentId));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [approvalId, open, item.agentId, request, connectionRequest]);
+  return outcome;
 }
 
 export type AttentionCardProps = {
@@ -149,6 +211,11 @@ export function AttentionCard({
   const allowedDecisions = useExecApprovalAllowedDecisions(item, request);
   const actions =
     item.kind === "approval.exec" ? execApprovalActions(allowedDecisions) : actionsForItem(item);
+  const now = useMinuteNow();
+  const expiry = useExpiryOutcome(item, request);
+  // An open question is on the card once: the question card draws it with its 「它要你选：」.
+  const questionDrawnElsewhere = item.kind === "question" && item.status === "open";
+  const detail = detailLinesOf(item, { questionDrawnElsewhere });
 
   return (
     <div
@@ -167,12 +234,15 @@ export function AttentionCard({
           {t(titleKeyOf(item))}
           {item.agentId ? <span className="attention-card__bot"> · {item.agentId}</span> : null}
         </span>
-        <span className="attention-card__time">
-          {formatRelative(item.createdAt, Date.now(), t)}
+        <span className="attention-card__time" data-testid="attention-waited">
+          {t("card.waited", { duration: formatWaited(now - item.createdAt, t) })}
         </span>
       </div>
-      {detailLinesOf(item).length > 0 ? (
-        <pre className="attention-card__detail">{detailLinesOf(item).join("\n")}</pre>
+      {detail.length > 0 ? <pre className="attention-card__detail">{detail.join("\n")}</pre> : null}
+      {expiry ? (
+        <p className="attention-card__expiry" data-testid="attention-expiry">
+          {t(EXPIRY_KEY[expiry])}
+        </p>
       ) : null}
       {error ? (
         <p className="attention-card__error" role="alert" data-testid="attention-error">

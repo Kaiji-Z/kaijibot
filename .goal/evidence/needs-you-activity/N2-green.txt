@@ -1,0 +1,46 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/inbox/ ui/src/domain/bot-status.test.ts ui/src/features/home/ ui/src/app/AppShell.badge.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:42103) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/AttentionCard.test.tsx (16 tests) 130ms
+ ✓ |ui| ui/src/features/home/HomePage.test.tsx (6 tests) 154ms
+(node:42103) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests) 81ms
+ ✓ |ui| ui/src/app/AppShell.badge.test.tsx (6 tests) 114ms
+ ✓ |ui| ui/src/features/inbox/InboxPage.test.tsx (9 tests) 732ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  588ms
+ ✓ |ui| ui/src/features/inbox/QuestionCard.test.tsx (4 tests) 894ms
+     ✓ a typed answer sends on the button and on Enter  810ms
+ ✓ |ui| ui/src/features/inbox/InboxNav.test.tsx (10 tests) 60ms
+ ✓ |ui| ui/src/features/home/HomePage.loading.test.tsx (3 tests) 40ms
+ ✓ |ui| ui/src/features/home/NeedsYouStrip.test.tsx (4 tests) 28ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx (3 tests) 27ms
+ ✓ |ui| ui/src/domain/bot-status.test.ts (14 tests) 4ms
+ ✓ |ui| ui/src/features/home/setup-card.test.tsx (5 tests) 17ms
+ ✓ |ui| ui/src/features/inbox/inbox-groups.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/features/inbox/inbox-partition.test.ts (4 tests) 2ms
+
+ Test Files  14 passed (14)
+      Tests  94 passed (94)
+   Start at  01:01:04
+   Duration  1.92s (transform 148ms, setup 60ms, import 1.45s, tests 2.28s, environment 3.09s)
+
+
+## 门（2026-12-31，N2 实现后）
+$ pnpm test ui/   → exit 0
+ Test Files  130 passed (130)
+      Tests  1160 passed (1160)
+$ pnpm ui:i18n:check   → exit 0
+zh-CN: clean (fallbacks=0)
+$ pnpm check   → exit 0
+Found 0 warnings and 0 errors.
+
+## 红（同一次运行，改代码之前）
+ Test Files  2 failed (2)
+      Tests  10 failed | 19 passed (29)

@@ -96,6 +96,13 @@ export const en: TranslationMap = {
     view: "View",
     viewResult: "View result",
     backToSender: "Back to sender",
+    // N2: how long the card has waited, why a question stopped the bot, and what happens to an
+    // unanswered command at its deadline.
+    waited: "Waiting {duration}",
+    whyQuestion: "It needs you to choose: {question}",
+    expiryStops: "At the deadline it stops",
+    expiryRuns: "At the deadline it runs it",
+    expiryList: "Commands on the allowlist run; the rest stop",
   },
   inbox: {
     title: "Needs you",
@@ -390,6 +397,7 @@ export const en: TranslationMap = {
     s: "{n}s",
     m: "{n}m",
     h: "{n}h",
+    d: "{n}d",
   },
   home: {
     setupCardTitle: "Set up KaijiBot first",

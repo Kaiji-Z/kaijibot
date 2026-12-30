@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { GatewayFrame } from "../gateway/frames.ts";
 import { EMPTY_BOTS_STATE, type BotsState } from "../state/botsStore.ts";
-import { deriveBotStatus, formatDuration, sessionBusy, sortBots } from "./bot-status.ts";
+import {
+  deriveBotStatus,
+  formatDuration,
+  formatWaited,
+  sessionBusy,
+  sortBots,
+} from "./bot-status.ts";
 import { applyAgentEvent, newRun } from "./run-steps.ts";
 import type { AttentionItem, Bot, RunView, SessionRow } from "./types.ts";
 
@@ -295,6 +301,7 @@ describe("formatDuration", () => {
       "duration.s": `${vars?.n} 秒`,
       "duration.m": `${vars?.n} 分`,
       "duration.h": `${vars?.n} 小时`,
+      "duration.d": `${vars?.n} 天`,
     };
     return table[key] ?? key;
   };
@@ -303,5 +310,21 @@ describe("formatDuration", () => {
     expect(formatDuration(130_000, zh)).toBe("2 分 10 秒");
     expect(formatDuration(3_780_000, zh)).toBe("1 小时 3 分");
     expect(formatDuration(0, zh)).toBe("1 秒");
+  });
+  // N2: a wait longer than a day reads in days, not in dozens of hours.
+  it("a day and more reads in days, with the leftover hours", () => {
+    expect(formatDuration(93_600_000, zh)).toBe("1 天 2 小时");
+    expect(formatDuration(172_800_000, zh)).toBe("2 天");
+    // Just under a day is still hours.
+    expect(formatDuration(86_100_000, zh)).toBe("23 小时 55 分");
+  });
+  // N2: a card's 「已等」 counts whole minutes — it re-reads the clock once a minute, so a
+  // leftover second count would stand still between ticks.
+  it("a wait reads in whole minutes, then hours, then days", () => {
+    expect(formatWaited(70_000, zh)).toBe("1 分");
+    expect(formatWaited(130_000, zh)).toBe("2 分");
+    expect(formatWaited(3_780_000, zh)).toBe("1 小时 3 分");
+    expect(formatWaited(93_600_000 + 40_000, zh)).toBe("1 天 2 小时");
+    expect(formatWaited(40_000, zh)).toBe("40 秒");
   });
 });

@@ -196,8 +196,13 @@ export function titleKeyOf(item: AttentionItem): string {
   }
 }
 
-/** The monospace detail lines under the title (command / package / device / error). */
-export function detailLinesOf(item: AttentionItem): string[] {
+/** The monospace detail lines under the title (command / package / device / error). An open
+ *  question is drawn by the question card with its 「它要你选：」 line (N2), so the card leaves
+ *  it out here — the question is on the card once. */
+export function detailLinesOf(
+  item: AttentionItem,
+  opts: { questionDrawnElsewhere?: boolean } = {},
+): string[] {
   const lines: string[] = [];
   const push = (value: unknown) => {
     if (typeof value === "string" && value.trim()) {
@@ -219,7 +224,7 @@ export function detailLinesOf(item: AttentionItem): string[] {
       push(item.detail.clientId);
       break;
     case "question":
-      push(item.detail.question);
+      push(opts.questionDrawnElsewhere ? undefined : item.detail.question);
       break;
     case "run.error":
       push(item.detail.errorMessage);

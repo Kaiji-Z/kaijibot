@@ -193,7 +193,8 @@ export function sortBots<T extends { bot: Bot; status: BotStatus }>(entries: T[]
   });
 }
 
-/** 「已 2 分 10 秒」-style duration, in the translator's locale templates. */
+/** 「已 2 分 10 秒」-style duration, in the translator's locale templates; from a day on,
+ *  「1 天 2 小时」 (N2: a wait of thirty hours used to read as thirty hours). */
 export function formatDuration(ms: number, t: StepTranslator): string {
   const totalSeconds = Math.max(1, Math.round(ms / 1000));
   if (totalSeconds < 60) {
@@ -205,9 +206,27 @@ export function formatDuration(ms: number, t: StepTranslator): string {
     const minutes = t("duration.m", { n: String(totalMinutes) });
     return seconds > 0 ? `${minutes} ${t("duration.s", { n: String(seconds) })}` : minutes;
   }
-  const hours = t("duration.h", { n: String(Math.floor(totalMinutes / 60)) });
-  const minutes = totalMinutes % 60;
-  return minutes > 0 ? `${hours} ${t("duration.m", { n: String(minutes) })}` : hours;
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) {
+    const hours = t("duration.h", { n: String(totalHours) });
+    const minutes = totalMinutes % 60;
+    return minutes > 0 ? `${hours} ${t("duration.m", { n: String(minutes) })}` : hours;
+  }
+  const days = t("duration.d", { n: String(Math.floor(totalHours / 24)) });
+  const hours = totalHours % 24;
+  return hours > 0 ? `${days} ${t("duration.h", { n: String(hours) })}` : days;
+}
+
+/** 「已等 2 分」 for a card that has waited `ms`: whole minutes, hours, days — no seconds. The
+ *  card re-reads the clock once a minute (N2), so a leftover second count would stand still
+ *  between ticks; a number that moves by one every minute is the honest one. Under a minute
+ *  still reads in seconds, as a run's length does. */
+export function formatWaited(ms: number, t: StepTranslator): string {
+  const elapsed = Math.max(0, ms);
+  if (elapsed < 60_000) {
+    return formatDuration(elapsed, t);
+  }
+  return formatDuration(elapsed - (elapsed % 60_000), t);
 }
 
 /** 「3 小时前」-style relative time for the idle card's footer. */

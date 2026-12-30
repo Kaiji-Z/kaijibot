@@ -88,6 +88,11 @@ export const zh_CN: TranslationMap = {
     view: "查看",
     viewResult: "查看结果",
     backToSender: "回到发起方",
+    waited: "已等 {duration}",
+    whyQuestion: "它要你选：{question}",
+    expiryStops: "到点它会停下",
+    expiryRuns: "到点它会照做",
+    expiryList: "清单里的命令照做，其余停下",
   },
   inbox: {
     title: "需要你",
@@ -100,7 +105,7 @@ export const zh_CN: TranslationMap = {
     badgeAria: "{count} 条需要你处理",
     dotAria: "{count} 件出错，不需要你决定",
     navEmpty: "没有待处理的",
-    waited: "等了 {duration}",
+    waited: "已等 {duration}",
     kind: {
       approvalExec: "命令许可",
       approvalPlugin: "插件许可",
@@ -364,6 +369,7 @@ export const zh_CN: TranslationMap = {
     s: "{n} 秒",
     m: "{n} 分",
     h: "{n} 小时",
+    d: "{n} 天",
   },
   home: {
     setupCardTitle: "先把 KaijiBot 设置好",

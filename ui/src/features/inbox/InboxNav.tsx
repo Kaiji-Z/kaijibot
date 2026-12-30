@@ -1,6 +1,6 @@
 import { NavEmpty, NavFold, NavRow, NavSectionTitle, NavSkeleton } from "../../app/pane-nav.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
-import { formatDuration } from "../../domain/bot-status.ts";
+import { formatWaited } from "../../domain/bot-status.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
@@ -77,7 +77,7 @@ export function InboxNav() {
   const now = Date.now();
   const rowOf = (item: AttentionItem) => {
     const Icon = KIND_ICONS[item.kind];
-    const waiting = formatDuration(Math.max(0, now - item.createdAt), t);
+    const waiting = formatWaited(now - item.createdAt, t);
     return (
       <NavRow
         key={item.id}

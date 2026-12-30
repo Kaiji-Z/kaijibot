@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { appRouter } from "../../app/router.ts";
@@ -228,5 +228,220 @@ describe("AttentionCard actions", () => {
     // The card is still in the document with its actions enabled again (nothing moved).
     expect(screen.getByTestId("attention-card").dataset.kind).toBe("approval.exec");
     expect((screen.getByTestId("attention-allow-once") as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+// N2 (.goal/SPEC-needs-you-activity.md §3): the card's lines — the type word with 「已等 X」
+// that moves every minute and reads in days past a day, why it stopped (the question card
+// says it wants a choice), the content once, and what happens at the deadline by the setting
+// that actually applies (the stricter of the policy file and kaijibot.json's tools.exec).
+describe("AttentionCard lines (N2)", () => {
+  const T0 = new Date("2026-12-31T12:00:30Z").getTime();
+
+  /** Answers the policy lookups: `file` is the policy file (exec.approvals.get), `toolsExec` is
+   *  kaijibot.json's tools.exec (config.get) — or "reject" when the config cannot be read. */
+  function policyRequest(
+    log: RequestLog,
+    policy: { file: Record<string, unknown>; toolsExec?: Record<string, unknown> | "reject" },
+  ): GatewayRequest {
+    const fn = (method: string, params?: unknown) => {
+      log.push({ method, params });
+      if (method === "exec.approvals.get") {
+        return Promise.resolve({ path: "/approvals.json", exists: true, file: policy.file });
+      }
+      if (method === "config.get") {
+        return policy.toolsExec === "reject"
+          ? Promise.reject(new Error("no config"))
+          : Promise.resolve({
+              exists: true,
+              resolved: { tools: { exec: policy.toolsExec ?? {} } },
+            });
+      }
+      if (method === "exec.approval.get") {
+        return Promise.resolve({
+          id: "ap3",
+          allowedDecisions: ["allow-once", "deny"],
+          expiresAtMs: T0 + 1_000_000,
+        });
+      }
+      return Promise.resolve({ ok: true });
+    };
+    return fn as GatewayRequest;
+  }
+
+  const command = item("approval.exec", {
+    id: "approval.exec:ap3",
+    agentId: "main",
+    createdAt: T0 - 70_000,
+    updatedAt: T0 - 70_000,
+    detail: { kind: "approval.exec", approvalId: "ap3", command: "rm -rf dist" },
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("「已等」 reads on the card and moves every minute", () => {
+    vi.useFakeTimers({ now: T0 });
+    const view = render(<AttentionCard item={command} request={makeRequest([])} />);
+    const waited = () => view.getByTestId("attention-waited").textContent;
+    expect(waited()).toBe("Waiting 1m");
+    // The tick is aligned to the minute, not to the mount: 12:00:30 → 12:01:00 is the first
+    // one, and the wait is then 100 s — still one whole minute.
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(waited()).toBe("Waiting 1m");
+    // The next one, 12:02:00, finds 160 s.
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(waited()).toBe("Waiting 2m");
+  });
+
+  it("more than a day reads in days", () => {
+    vi.useFakeTimers({ now: T0 });
+    render(
+      <AttentionCard
+        item={{
+          ...command,
+          createdAt: T0 - 26 * 3_600_000,
+          updatedAt: T0 - 26 * 3_600_000,
+        }}
+        request={makeRequest([])}
+      />,
+    );
+    expect(screen.getByTestId("attention-waited").textContent).toBe("Waiting 1d 2h");
+  });
+
+  it("the question is drawn once, and the card says it wants a choice", () => {
+    render(
+      <AttentionCard
+        item={item("question", {
+          id: "question:q9",
+          detail: { question: "周报发到哪", options: ["邮件", "飞书"] },
+        })}
+      />,
+    );
+    const text = screen.getByTestId("attention-card").textContent ?? "";
+    expect(text).toContain("It needs you to choose: 周报发到哪");
+    expect(text.split("周报发到哪").length - 1).toBe(1);
+  });
+
+  it("asks before every command and drops it unanswered: the card says it stops", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: { version: 1, defaults: { ask: "always", askFallback: "deny" } },
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-expiry").textContent).toBe("At the deadline it stops");
+    });
+  });
+
+  it("a fallback that lets the command run says so", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: { version: 1, defaults: { ask: "always", askFallback: "full" } },
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-expiry").textContent).toBe("At the deadline it runs it");
+    });
+  });
+
+  it("an allowlist fallback is spelled both ways", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: { version: 1, defaults: { ask: "always", askFallback: "allowlist" } },
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-expiry").textContent).toBe(
+        "Commands on the allowlist run; the rest stop",
+      );
+    });
+  });
+
+  it("the stricter of the two settings decides: a file that never asks, a config that always asks", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: { version: 1, defaults: { ask: "off", askFallback: "full" } },
+          toolsExec: { ask: "always" },
+        })}
+      />,
+    );
+    // Every command is asked (kaijibot.json), and the fallback stays the file's: it runs.
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-expiry").textContent).toBe("At the deadline it runs it");
+    });
+  });
+
+  it("an agent's own policy outranks the defaults", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: {
+            version: 1,
+            defaults: { ask: "always", askFallback: "full" },
+            agents: { main: { askFallback: "deny" } },
+          },
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("attention-expiry").textContent).toBe("At the deadline it stops");
+    });
+  });
+
+  it("says nothing about the deadline when the setting cannot be read", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={command}
+        request={policyRequest(log, {
+          file: { version: 1, defaults: { ask: "always", askFallback: "deny" } },
+          toolsExec: "reject",
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(log.some((entry) => entry.method === "config.get")).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("attention-expiry")).toBeNull();
+    // Not knowing is not a failure of the card: the buttons stay, no error line.
+    expect(screen.queryByTestId("attention-error")).toBeNull();
+    expect(screen.getByTestId("attention-allow-once")).toBeDefined();
+  });
+
+  it("a card that is not a command asks nothing about the policy", async () => {
+    const log: RequestLog = [];
+    render(
+      <AttentionCard
+        item={item("question", { id: "question:q9", detail: { question: "哪天？" } })}
+        request={policyRequest(log, { file: { version: 1, defaults: {} } })}
+      />,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(log.filter((entry) => entry.method === "exec.approvals.get")).toEqual([]);
+    expect(log.filter((entry) => entry.method === "config.get")).toEqual([]);
   });
 });
