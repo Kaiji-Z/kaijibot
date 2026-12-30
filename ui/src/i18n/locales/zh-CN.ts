@@ -93,10 +93,12 @@ export const zh_CN: TranslationMap = {
     expiryStops: "到点它会停下",
     expiryRuns: "到点它会照做",
     expiryList: "清单里的命令照做，其余停下",
+    openDetails: "打开详情",
   },
   inbox: {
     title: "需要你",
     ackAll: "全部标为已确认",
+    dismissErrors: "都算了",
     empty: "现在没有需要你的事。",
     loading: "加载中…",
     showDone: "已处理（{count}）",

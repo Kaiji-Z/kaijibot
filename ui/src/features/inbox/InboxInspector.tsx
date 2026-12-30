@@ -1,4 +1,5 @@
 import { appRouter, useRoute } from "../../app/router.ts";
+import { useLayout } from "../../app/useLayout.ts";
 import { formatDuration } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import type { AttentionItem } from "../../domain/types.ts";
@@ -9,7 +10,8 @@ import { isMustHandle, KIND_ORDER, kindLabelKey, splitAttention } from "./inbox-
 
 // The 需要你 tab's details column (spec §14.3): the selected item's context — which bot, which
 // run, the whole of what it asks — and a way into that conversation. The decision itself stays
-// on the card in the middle column. With nothing selected: how many of each kind are open.
+// on the card in the middle column — except on the phone, where this is the bottom drawer and
+// its footer carries the decision (N3). With nothing selected: how many of each kind are open.
 
 /** Longer text is cut here; a command or an error is read in full well before that. */
 const TEXT_CAP = 4000;
@@ -107,7 +109,13 @@ const STATUS_KEY: Record<AttentionItem["status"], string> = {
 
 function ItemInspector({ item, nameOf }: { item: AttentionItem; nameOf: (id: string) => string }) {
   const { t } = useI18n();
-  const { fields, long } = detailOf(item, nameOf);
+  // On the phone this is the bottom drawer and its footer carries the decision (N3): the note
+  // that sends the reader to the card is true only where the card stands beside, and an open
+  // question is asked once — in the footer, with its options.
+  const decidedInDrawer = useLayout() === "phone";
+  const { fields, long: detail } = detailOf(item, nameOf);
+  const long =
+    decidedInDrawer && item.kind === "question" && item.status === "open" ? null : detail;
   const conversation = conversationOf(item);
   const head: Field[] = [];
   if (item.agentId) {
@@ -159,7 +167,7 @@ function ItemInspector({ item, nameOf }: { item: AttentionItem; nameOf: (id: str
           {t("insp.openChat")}
         </button>
       ) : null}
-      {item.status === "open" && isMustHandle(item.kind) ? (
+      {item.status === "open" && isMustHandle(item.kind) && !decidedInDrawer ? (
         <p className="inspector__note">{t("insp.inboxDecide")}</p>
       ) : null}
     </div>

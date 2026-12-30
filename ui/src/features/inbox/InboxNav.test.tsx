@@ -6,6 +6,7 @@ import type { AttentionItem } from "../../domain/types.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores, type AppStores } from "../../state/stores.ts";
+import { installFakeLayoutMedia } from "../../test-fixtures/fake-match-media.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -215,5 +216,45 @@ describe("InboxNav keeps errors and completions apart (N1)", () => {
     renderColumns();
     expect(screen.queryByTestId("inbox-group")).toBeNull();
     expect(screen.getByTestId("inbox-completed-toggle").textContent).toBe("Completed today (1)");
+  });
+});
+
+// N3: on the phone the details are the bottom drawer and its footer carries the decision, so
+// the details must not send the reader back to the card — that note is for the layouts where
+// the card stands beside.
+describe("InboxInspector in the drawer (N3)", () => {
+  it("on the phone the details do not point back at the card; beside the list they do", () => {
+    seed([EXEC]);
+    const media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/inbox?item=approval.exec:ap1");
+    const view = render(
+      <StoresProvider value={stores}>
+        <InboxInspector />
+      </StoresProvider>,
+    );
+    expect(screen.getByTestId("inspector-inbox").textContent).not.toContain("Decide on its card");
+    view.unmount();
+    media.set("wide");
+    renderColumns("/inbox?item=approval.exec:ap1");
+    expect(screen.getByTestId("inspector-inbox").textContent).toContain("Decide on its card");
+    media.restore();
+  });
+
+  it("on the phone an open question is not repeated in the details — the footer asks it", () => {
+    seed([item("question:q1", "question", { detail: { question: "Which way?", options: ["a"] } })]);
+    const media = installFakeLayoutMedia("phone");
+    window.history.replaceState(null, "", "/inbox?item=question:q1");
+    const view = render(
+      <StoresProvider value={stores}>
+        <InboxInspector />
+      </StoresProvider>,
+    );
+    expect(screen.queryByTestId("inspector-inbox-text")).toBeNull();
+    view.unmount();
+    // Beside the list the question stands in the details, whole.
+    media.set("wide");
+    renderColumns("/inbox?item=question:q1");
+    expect(screen.getByTestId("inspector-inbox-text").textContent).toBe("Which way?");
+    media.restore();
   });
 });

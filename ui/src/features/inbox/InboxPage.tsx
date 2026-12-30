@@ -17,7 +17,11 @@ import { COMPLETION_KINDS, partitionOpen, splitAttention } from "./inbox-groups.
 // then — N1 (.goal/SPEC-needs-you-activity.md §3) — the failed runs in a group of their own and
 // the completion notices folded under 「今天完成」 with a 「知道了」 on each; “已处理”
 // (acknowledged/resolved within 24 h) folded by default. “全部标为已确认” only ever touches the
-// notice kinds — approvals and pairings need their own action.
+// notice kinds — approvals and pairings need their own action; the failed runs also have their
+// own 「都算了」 (N3), which leaves the completions alone.
+//
+// N3: a tap on a card's head opens the item — a decision in the drawer (on the phone the link
+// from a notification opens it by itself), a notice on the phone is confirmed by the tap.
 //
 // From 960 px the shell's selector column lists the items and carries the fold of “已处理”
 // (InboxNav reads and moves the same store); the page's own toggle stays for the phone and the
@@ -48,8 +52,12 @@ export function InboxPage() {
   const targetId = params.item ?? null;
   const ackedTargetRef = useRef<string | null>(null);
   const shell = useShell();
+  // N3: the drawer was asked for this item already — by a deep link or by the tap that named
+  // it — so the effect below does not ask a second time for the same one.
+  const openedForRef = useRef<string | null>(null);
   // A card's 详情 names the item in the address and opens the details beside (or over) the list.
   const inspect = (id: string) => {
+    openedForRef.current = id;
     appRouter.navigate("inbox", id === targetId ? {} : { item: id });
     shell.openInspector();
   };
@@ -59,6 +67,35 @@ export function InboxPage() {
 
   const target = targetId ? (items.find((item) => item.id === targetId) ?? null) : null;
   const targetIsDone = target?.status !== "open" && target != null;
+  const isPhone = layout === "phone";
+
+  // N3 (.goal/SPEC-needs-you-activity.md §3): a tap on a card. A decision opens in the drawer
+  // with its buttons at the bottom; a notice on the phone is confirmed by the tap — there is
+  // nothing to decide, and a drawer must not stay open over a card that is gone. When the
+  // confirm is refused the notice opens like a decision, where its button and the error are.
+  const tap = (item: AttentionItem) => {
+    if (isPhone && item.status === "open" && NOTICES.has(item.kind)) {
+      void ackAttentionItem((method, reqParams) => connection.request(method, reqParams), item.id)
+        .then(() => undefined)
+        .catch(() => inspect(item.id));
+      return;
+    }
+    inspect(item.id);
+  };
+
+  // A deep link to an open decision on the phone opens the drawer by itself (N3): the user
+  // arrives from the notification to the buttons, not to the list. Asked for once per item —
+  // the drawer is then the user's to close, and a later attention change must not reopen it.
+  useEffect(() => {
+    if (!isPhone || !target || target.status !== "open" || NOTICES.has(target.kind)) {
+      return;
+    }
+    if (openedForRef.current === target.id) {
+      return;
+    }
+    openedForRef.current = target.id;
+    shell.openInspector();
+  }, [isPhone, target, shell]);
 
   // The deep-linked notice is confirmed by opening the inbox (§4.5's contract: tapping the
   // notification means seen) — only the notice kinds; approvals and questions stay open.
@@ -120,18 +157,18 @@ export function InboxPage() {
       item={item}
       highlighted={item.id === targetId}
       onInspect={() => inspect(item.id)}
+      onOpen={() => tap(item)}
     />
   );
 
-  const ackAll = async () => {
+  /** Confirms each of `targets` by its own call — one refused ack must not stop the others,
+   *  every remaining one still gets its chance, and the failures surface together. */
+  const ackItems = async (targets: AttentionItem[]) => {
     setAckError(null);
     setAcking(true);
     const failures: string[] = [];
     try {
-      const noticeIds = items.filter((item) => item.status === "open" && NOTICES.has(item.kind));
-      for (const item of noticeIds) {
-        // One refused ack must not stop the others — every remaining notice still gets its
-        // chance, and the failures surface together (review finding).
+      for (const item of targets) {
         try {
           await ackAttentionItem(
             (method, reqParams) => connection.request(method, reqParams),
@@ -148,6 +185,11 @@ export function InboxPage() {
       setAcking(false);
     }
   };
+  const ackAll = () =>
+    ackItems(items.filter((item) => item.status === "open" && NOTICES.has(item.kind)));
+  // 「都算了」 is the failed runs' own: the header's 「全部标为已确认」 would take the
+  // completions along with them (N3).
+  const ackErrors = () => ackItems(errors);
 
   return (
     <section className="page-inbox" data-testid="page-inbox">
@@ -194,11 +236,23 @@ export function InboxPage() {
             </div>
           ) : null}
           {errors.length > 0 ? (
-            // A failed run waits for no decision: it stands apart, named by how many there are.
+            // A failed run waits for no decision: it stands apart, named by how many there are,
+            // and can be let go of together — 「都算了」 touches the failed runs only.
             <section className="page-inbox__section" data-testid="inbox-errors">
-              <h2 className="page-inbox__heading" data-testid="inbox-errors-title">
-                {t("inbox.groupErrors", { count: String(errors.length) })}
-              </h2>
+              <div className="page-inbox__heading-row">
+                <h2 className="page-inbox__heading" data-testid="inbox-errors-title">
+                  {t("inbox.groupErrors", { count: String(errors.length) })}
+                </h2>
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="inbox-errors-dismiss"
+                  disabled={acking || connection.status !== "connected"}
+                  onClick={() => void ackErrors()}
+                >
+                  {t("inbox.dismissErrors")}
+                </button>
+              </div>
               <div className="page-inbox__group">{errors.map(cardOf)}</div>
             </section>
           ) : null}

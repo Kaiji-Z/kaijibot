@@ -22,6 +22,7 @@ import { cn } from "../components/cn.ts";
 import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { Sheet } from "../components/Sheet.tsx";
 import { attentionBadgeOf } from "../features/inbox/inbox-groups.ts";
+import { InboxDecisionFooter, useOpenInboxItem } from "../features/inbox/InboxDecisionFooter.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
@@ -246,16 +247,36 @@ export function AppShell({ children }: AppShellProps) {
   const railOpen = columnar && hasInspector(tab) && (prefs.rail?.[tab] ?? true);
   const [sheets, setSheets] = useState<Partial<Record<TabId, boolean>>>({});
   const sheetOpen = sheeted && hasInspector(tab) && (sheets[tab] ?? false);
-  const [drawer, setDrawer] = useState(false);
-  const drawerOpen = drawerLayout && hasInspector(tab) && drawer;
+  // The drawer belongs to the tab that opened it: the next tab starts closed because it is no
+  // longer that tab's — derived here, not reset in an effect. An effect keyed on the tab would
+  // also close a drawer the page asks for in the same commit as the tab change (N3: the inbox
+  // opens its drawer for a deep link on arrival, and from the home strip that is a tab change).
+  const [drawerState, setDrawerState] = useState<{ tab: TabId | null; open: boolean }>({
+    tab: null,
+    open: false,
+  });
+  const setDrawer = useCallback((open: boolean) => setDrawerState({ tab, open }), [tab]);
+  const drawerOpen =
+    drawerLayout && hasInspector(tab) && drawerState.open && drawerState.tab === tab;
+  // N3 (.goal/SPEC-needs-you-activity.md §3): on the inbox the drawer's footer is the open item
+  // the address names, and the drawer goes with that item — handled from the footer, from the
+  // card under it or from another screen. Nothing stays open over a card that is gone.
+  const openInboxItem = useOpenInboxItem(route);
+  const drawerDecidedRef = useRef(false);
+  useEffect(() => {
+    if (openInboxItem) {
+      drawerDecidedRef.current = true;
+      return;
+    }
+    if (drawerDecidedRef.current && drawerOpen) {
+      setDrawer(false);
+    }
+    drawerDecidedRef.current = false;
+  }, [openInboxItem, drawerOpen, setDrawer]);
   const setSheet = useCallback(
     (open: boolean) => setSheets((current) => ({ ...current, [tab]: open })),
     [tab],
   );
-  // A drawer is not a choice to remember: the next tab starts closed.
-  useEffect(() => {
-    setDrawer(false);
-  }, [tab]);
   // One delegated listener serves the copy button of every code block, on every page.
   useEffect(() => installCodeCopyHandler(document), []);
   // Esc closes the side page — unless one of the page's own dialogs is open; that takes the key.
@@ -422,7 +443,7 @@ export function AppShell({ children }: AppShellProps) {
                   } else if (sheeted) {
                     setSheet(!sheetOpen);
                   } else {
-                    setDrawer(!drawer);
+                    setDrawer(!drawerOpen);
                   }
                 }}
               >
@@ -507,12 +528,18 @@ export function AppShell({ children }: AppShellProps) {
         ) : null}
         {compact && drawerOpen ? (
           // The phone's details (spec §14.2): the bottom sheet — the existing one, with its own
-          // backdrop, Esc and focus handling.
+          // backdrop, Esc and focus handling. On the inbox its footer is the open item's own
+          // decision (N3), and a decision closes it.
           <Sheet
             open={drawerOpen}
             onOpenChange={setDrawer}
             side="bottom"
             title={t("shell.details")}
+            footer={
+              openInboxItem ? (
+                <InboxDecisionFooter item={openInboxItem} onResolved={() => setDrawer(false)} />
+              ) : undefined
+            }
           >
             <PaneInspector route={route} />
           </Sheet>

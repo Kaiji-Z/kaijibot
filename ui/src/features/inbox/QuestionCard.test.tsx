@@ -111,4 +111,33 @@ describe("QuestionCard", () => {
     });
     expect(screen.getByTestId("question-card")).toBeDefined();
   });
+
+  // N3: in the phone's drawer the question is answered from the footer, and the drawer closes
+  // on an answer that was accepted — not on one that was refused.
+  it("reports back when the answer is accepted", async () => {
+    const onAnswered = vi.fn();
+    const log: RequestLog = [];
+    render(<QuestionCard item={item()} request={makeRequest(log)} onAnswered={onAnswered} />);
+    fireEvent.click(screen.getByTestId("question-option-fast"));
+    await waitFor(() => {
+      expect(onAnswered).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not report back when the answer is refused", async () => {
+    const onAnswered = vi.fn();
+    const log: RequestLog = [];
+    render(
+      <QuestionCard
+        item={item()}
+        request={makeRequest(log, "question.answer")}
+        onAnswered={onAnswered}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("question-option-fast"));
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("gateway exploded");
+    });
+    expect(onAnswered).not.toHaveBeenCalled();
+  });
 });

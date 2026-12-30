@@ -4434,6 +4434,20 @@ kbd {
   color: var(--ink-muted);
 }
 
+/* N3: the failed runs' heading with its 「都算了」 at the end of the row; the words give way
+ * first, the button never wraps. */
+.page-inbox__heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.page-inbox__heading-row .btn {
+  flex: none;
+}
+
 /* `--kind` is the card's color: set by data-kind, used by the edge bar and the icon tile. */
 .attention-card {
   --kind: var(--accent-text);
@@ -4498,6 +4512,30 @@ kbd {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+
+/* N3: the head is the way into the drawer where there is one — a button that reads as the
+ * head, not as a button. Its own text is the accessible name (type word, bot, how long). */
+.attention-card__open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.attention-card__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 .attention-card__icon {

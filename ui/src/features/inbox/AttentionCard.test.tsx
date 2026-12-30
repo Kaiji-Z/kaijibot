@@ -445,3 +445,30 @@ describe("AttentionCard lines (N2)", () => {
     expect(log.filter((entry) => entry.method === "config.get")).toEqual([]);
   });
 });
+
+// N3 (.goal/SPEC-needs-you-activity.md §3): the card's head is the way into the drawer — it
+// opens the item when the page asks for it, and the buttons inside the card are not that.
+describe("AttentionCard opens (N3)", () => {
+  const command = item("approval.exec", {
+    id: "approval.exec:ap5",
+    detail: { kind: "approval.exec", approvalId: "ap5", command: "ls" },
+  });
+
+  it("the head opens the item when asked; deciding on the card does not", async () => {
+    const onOpen = vi.fn();
+    const log: RequestLog = [];
+    render(<AttentionCard item={command} request={makeRequest(log)} onOpen={onOpen} />);
+    fireEvent.click(screen.getByTestId("attention-open"));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("attention-allow-once"));
+    await waitFor(() => {
+      expect(log.some((entry) => entry.method === "exec.approval.resolve")).toBe(true);
+    });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("without a way to open, the head is not a button", () => {
+    render(<AttentionCard item={command} request={makeRequest([])} />);
+    expect(screen.queryByTestId("attention-open")).toBeNull();
+  });
+});

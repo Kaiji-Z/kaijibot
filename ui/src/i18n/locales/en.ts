@@ -103,10 +103,13 @@ export const en: TranslationMap = {
     expiryStops: "At the deadline it stops",
     expiryRuns: "At the deadline it runs it",
     expiryList: "Commands on the allowlist run; the rest stop",
+    openDetails: "Open details",
   },
   inbox: {
     title: "Needs you",
     ackAll: "Mark notices read",
+    // N3: the failed runs' own confirm, on the group's heading.
+    dismissErrors: "Dismiss all",
     empty: "Nothing needs you right now.",
     loading: "Loading…",
     showDone: "Handled ({count})",

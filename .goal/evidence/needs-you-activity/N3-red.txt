@@ -1,0 +1,2049 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/AppShell.drawer.test.tsx ui/src/features/inbox/InboxPage.test.tsx ui/src/features/inbox/AttentionCard.test.tsx ui/src/features/inbox/QuestionCard.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:43241) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:43241) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/inbox/AttentionCard.test.tsx (18 tests | 1 failed) 147ms
+     ✓ approval.exec resolves allow-once / deny / allow-always on the exec method 29ms
+     ✓ approval.plugin resolves on the plugin method 7ms
+     ✓ pairing approves and rejects on the device or node method by source 7ms
+     ✓ run.error navigates to the bot page and acks by item id 7ms
+     ✓ run.done acks itself when viewed 7ms
+     ✓ a failing action keeps the card open and shows the error inline 6ms
+     ✓ 「已等」 reads on the card and moves every minute 3ms
+     ✓ more than a day reads in days 2ms
+     ✓ the question is drawn once, and the card says it wants a choice 3ms
+     ✓ asks before every command and drops it unanswered: the card says it stops 4ms
+     ✓ a fallback that lets the command run says so 4ms
+     ✓ an allowlist fallback is spelled both ways 4ms
+     ✓ the stricter of the two settings decides: a file that never asks, a config that always asks 6ms
+     ✓ an agent's own policy outranks the defaults 4ms
+     ✓ says nothing about the deadline when the setting cannot be read 25ms
+     ✓ a card that is not a command asks nothing about the policy 23ms
+     × the head opens the item when asked; deciding on the card does not 5ms
+     ✓ without a way to open, the head is not a button 2ms
+ ❯ |ui| ui/src/features/inbox/QuestionCard.test.tsx (6 tests | 1 failed) 1908ms
+     ✓ renders the question with an option button and a free input 16ms
+     ✓ an option click calls question.answer with the item id 5ms
+     ✓ a typed answer sends on the button and on Enter  810ms
+     ✓ a failing answer keeps the card and shows the error inline 58ms
+     × reports back when the answer is accepted 1008ms
+     ✓ does not report back when the answer is refused 11ms
+ ❯ |ui| ui/src/features/inbox/InboxPage.test.tsx (15 tests | 4 failed) 1780ms
+     ✓ empty state when nothing needs you 73ms
+     ✓ open group puts must-handle first; run.error is a notice with ack-all available 13ms
+     ✓ completion notices fold under 今天完成 and each one carries 知道了 (N1) 14ms
+     ✓ only errors: no decisions group, and the errors group names its count (N1) 8ms
+     ✓ done group is folded until the toggle opens it 7ms
+     ✓ ack-all acks every open notice and nothing else 14ms
+     ✓ an attention.changed acknowledged event moves the card out of its group 8ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  592ms
+     ✓ a deep-linked completion notice opens 今天完成 and counts as seen (N1) 9ms
+     × 「都算了」 confirms the failed runs only, one by one 14ms
+     ✓ no failed runs, no 「都算了」 4ms
+     × on the phone a tap on a decision card asks for the drawer and names the item 5ms
+     × on the phone a tap on a notice confirms it and asks for no drawer 5ms
+     × a deep link to an open decision asks for the drawer once 1007ms
+     ✓ a deep link to a notice confirms it and asks for no drawer 8ms
+ ❯ |ui| ui/src/app/AppShell.drawer.test.tsx (3 tests | 3 failed) 3143ms
+     × a deep link to an open command opens the drawer with its buttons in the footer; a decision closes it 1065ms
+     × a deep link to a notice confirms it and opens no drawer 1039ms
+     × the drawer is asked for once per link: closing it does not bring it back 1038ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/AppShell.drawer.test.tsx > AppShell phone drawer decides (N3) > a deep link to an open command opens the drawer with its buttons in the footer; a decision closes it
+TestingLibraryElementError: Unable to find an element by: [data-testid="sheet"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"inbox"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"inbox"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+...
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ui/src/app/AppShell.drawer.test.tsx:131:33
+    129|     const { sent } = await bootPhone("/inbox?item=approval.exec:ap1", …
+    130|     // Opened by the link — nobody pressed anything.
+    131|     const drawer = await screen.findByTestId("sheet");
+       |                                 ^
+    132|     expect(drawer.getAttribute("data-side")).toBe("bottom");
+    133|     const footer = screen.getByTestId("sheet-footer");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.drawer.test.tsx > AppShell phone drawer decides (N3) > a deep link to a notice confirms it and opens no drawer
+AssertionError: expected [] to deep equally contain { method: 'attention.ack', …(1) }
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head>[39m
+    [36m<title>[39m
+      [0mNeeds you · KaijiBot[0m
+    [36m</title>[39m
+  [36m</head>[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"app-shell"[39m
+        [33mdata-layout[39m=[32m"phone"[39m
+        [33mdata-tab[39m=[32m"inbox"[39m
+        [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mclass[39m=[32m"skip-link"[39m
+          [33mhref[39m=[32m"#main"[39m
+        [36m>[39m
+          [0mSkip to content[0m
+        [36m</a>[39m
+        [36m<main[39m
+          [33mclass[39m=[32m"app-main"[39m
+          [33mdata-testid[39m=[32m"app-main"[39m
+          [33mid[39m=[32m"main"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"app-topbar"[39m
+            [33mdata-connection-word[39m=[32m"connected"[39m
+            [33mdata-testid[39m=[32m"app-topbar"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"app-topbar__brand"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-label[39m=[32m"KaijiBot"[39m
+                [33mclass[39m=[32m"ascii-logo"[39m
+                [33mdata-testid[39m=[32m"ascii-logo"[39m
+                [33mfill[39m=[32m"currentColor"[39m
+                [33mrole[39m=[32m"img"[39m
+                [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"0"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3"[39m
+                  [33mx[39m=[32m"5.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"9.6"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"14.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"16.2"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3.6"[39m
+                  [33mx[39m=[32m"18"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                  [33mfi...
+
+- Expected:
+{
+  "method": "attention.ack",
+  "params": {
+    "id": "run.done:d1",
+  },
+}
+
++ Received:
+[]
+
+ ❯ ui/src/app/AppShell.drawer.test.tsx:156:20
+    154|     const { sent } = await bootPhone("/inbox?item=run.done:d1", [NOTIC…
+    155|     await waitFor(() => {
+    156|       expect(sent).toContainEqual({ method: "attention.ack", params: {…
+       |                    ^
+    157|     });
+    158|     // Give a drawer every chance to show before judging.
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.drawer.test.tsx > AppShell phone drawer decides (N3) > the drawer is asked for once per link: closing it does not bring it back
+TestingLibraryElementError: Unable to find an element by: [data-testid="sheet"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"inbox"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"inbox"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+...
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ui/src/app/AppShell.drawer.test.tsx:165:18
+    163|   it("the drawer is asked for once per link: closing it does not bring…
+    164|     await bootPhone("/inbox?item=approval.exec:ap1", [COMMAND]);
+    165|     await screen.findByTestId("sheet");
+       |                  ^
+    166|     fireEvent.click(screen.getByTestId("sheet").querySelector("[aria-l…
+    167|     await waitFor(() => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.test.tsx > AttentionCard opens (N3) > the head opens the item when asked; deciding on the card does not
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-open"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"attention-card attention-card--open"[39m
+      [33mdata-kind[39m=[32m"approval.exec"[39m
+      [33mdata-testid[39m=[32m"attention-card"[39m
+      [33mid[39m=[32m"attention-approval.exec:ap5"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__head"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"attention-card__icon"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"17"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"17"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m7 11 2-2-2-2"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M11 13h4"[39m
+            [36m/>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mx[39m=[32m"3"[39m
+              [33my[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__title"[39m
+        [36m>[39m
+          [0mA command is waiting for your approval[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"attention-card__time"[39m
+          [33mdata-testid[39m=[32m"attention-waited"[39m
+        [36m>[39m
+          [0mWaiting 1m[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"attention-card__detail"[39m
+      [36m>[39m
+        [0mls[0m
+      [36m</pre>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card__actions"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-once"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAllow once[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-deny"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDeny[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"attention-allow-always"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAlways allow[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/AttentionCard.test.tsx:461:28
+    459|     const log: RequestLog = [];
+    460|     render(<AttentionCard item={command} request={makeRequest(log)} on…
+    461|     fireEvent.click(screen.getByTestId("attention-open"));
+       |                            ^
+    462|     expect(onOpen).toHaveBeenCalledTimes(1);
+    463|     fireEvent.click(screen.getByTestId("attention-allow-once"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage decides in the drawer (N3) > 「都算了」 confirms the failed runs only, one by one
+TestingLibraryElementError: Unable to find an element by: [data-testid="inbox-errors-dismiss"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"inbox-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mCommands to approve[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-nav__count"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"inbox-row-approval.exec:ap1"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+            [33mdata-tone[39m=[32m"accent"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA command is waiting for your approval[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+            [33mdata-tone[39m=[32m"warn"[39m
+          [36m>[39m
+            [0mWaiting 38s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-nav-errors"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mFailed (2)[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"inbox-row-run.error:r2"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+            [33mdata-tone[39m=[32m"danger"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m15 9-6 6"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m9 9 6 6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA run failed[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+          [36m>[39m
+            [0mWaiting 40s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"inbox-row-run.error:r1"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+            [33mdata-tone[39m=[32m"danger"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m15 9-6 6"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m9 9 6 6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mA run failed[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__tail"[39m
+          [36m>[39m
+            [0mWaiting 41s[0m
+          [36m</span>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"inbox-completed"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-nav__fold"[39m
+          [33mdata-testid[39m=[32m"inbox-completed-toggle"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-right pane-nav__fold-icon"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m9 18 6-6-6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mCompleted today (1)[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"inbox-ack-all"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMark notices read[0m
+        [36m</button>[39m
+      [36m</header>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-inbox__group"[39m
+        [33mdata-testid[39m=[32m"inbox-open"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card attention-card--open"[39m
+          [33mdata-kind[39m=[32m"approval.exec"[39m
+          [33mdata-testid[39m=[32m"attention-card"[39m
+          [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__head"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"attention-card__icon"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"17"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"17"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m7 11 2-2-2-2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 13h4"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"18"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mry[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"18"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"3"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__title"[39m
+            [36m>[39m
+              [0mA command is waiting for your approval[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"attention-card__time"[39m
+              [33mdata-testid[39m=[32m"attention-waited"[39m
+            [36m>[39m
+              [0mWaiting 38s[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card__actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-allow-once"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mAllow once[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-deny"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDeny[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-allow-always"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mAlways allow[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn"[39m
+              [33mdata-testid[39m=[32m"attention-inspect"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mDetails[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"page-inbox__section"[39m
+        [33mdata-testid[39m=[32m"inbox-errors"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"page-inbox__heading"[39m
+          [33mdata-testid[39m=[32m"inbox-errors-title"[39m
+        [36m>[39m
+          [0mFailed (2)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-inbox__group"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open"[39m
+            [33mdata-kind[39m=[32m"run.error"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-run.error:r2"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m15 9-6 6"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m9 9 6 6"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA run failed[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+                [33mdata-testid[39m=[32m"attention-waited"[39m
+              [36m>[39m
+                [0mWaiting 40s[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-view"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mView[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-ack"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mMute[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open"[39m
+            [33mdata-kind[39m=[32m"run.error"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-run.error:r1"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m15 9-6 6"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m9 9 6 6"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA run failed[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+                [33mdata-testid[39m=[32m"attention-waited"[39m
+              [36m>[39m
+                [0mWaiting 41s[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-view"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mView[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-ack"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mMute[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-inbox__done"[39m
+        [33mdata-testid[39m=[32m"inbox-completed"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:352:28
+    350|     ]);
+    351|     await boot();
+    352|     fireEvent.click(screen.getByTestId("inbox-errors-dismiss"));
+       |                            ^
+    353|     await waitFor(() => {
+    354|       expect(ackCalls.map((call) => call.id).toSorted()).toEqual(["run…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage decides in the drawer (N3) > on the phone a tap on a decision card asks for the drawer and names the item
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-open"]
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33mclass[39m=[32m"attention-card attention-card--open"[39m
+  [33mdata-kind[39m=[32m"approval.exec"[39m
+  [33mdata-testid[39m=[32m"attention-card"[39m
+  [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"attention-card__head"[39m
+  [36m>[39m
+    [36m<span[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"attention-card__icon"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"17"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"17"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m7 11 2-2-2-2"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M11 13h4"[39m
+        [36m/>[39m
+        [36m<rect[39m
+          [33mheight[39m=[32m"18"[39m
+          [33mrx[39m=[32m"2"[39m
+          [33mry[39m=[32m"2"[39m
+          [33mwidth[39m=[32m"18"[39m
+          [33mx[39m=[32m"3"[39m
+          [33my[39m=[32m"3"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+    [36m</span>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"attention-card__title"[39m
+    [36m>[39m
+      [0mA command is waiting for your approval[0m
+    [36m</span>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"attention-card__time"[39m
+      [33mdata-testid[39m=[32m"attention-waited"[39m
+    [36m>[39m
+      [0mWaiting 36s[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"attention-card__actions"[39m
+  [36m>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn"[39m
+      [33mdata-testid[39m=[32m"attention-allow-once"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mAllow once[0m
+    [36m</button>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn"[39m
+      [33mdata-testid[39m=[32m"attention-deny"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mDeny[0m
+    [36m</button>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn"[39m
+      [33mdata-testid[39m=[32m"attention-allow-always"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mAlways allow[0m
+    [36m</button>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn"[39m
+      [33mdata-testid[39m=[32m"attention-inspect"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mDetails[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</div>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:371:34
+    369|     const { openInspector } = await bootPhone();
+    370|     const card = screen.getByTestId("attention-card");
+    371|     fireEvent.click(within(card).getByTestId("attention-open"));
+       |                                  ^
+    372|     expect(openInspector).toHaveBeenCalledTimes(1);
+    373|     expect(address()).toBe("/inbox?item=approval.exec:ap1");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage decides in the drawer (N3) > on the phone a tap on a notice confirms it and asks for no drawer
+TestingLibraryElementError: Unable to find an element by: [data-testid="attention-open"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-inbox"[39m
+      [33mdata-testid[39m=[32m"page-inbox"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"page-inbox__head"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mclass[39m=[32m"page-inbox__title"[39m
+        [36m>[39m
+          [0mNeeds you[0m
+        [36m</h1>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn"[39m
+          [33mdata-testid[39m=[32m"inbox-ack-all"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMark notices read[0m
+        [36m</button>[39m
+      [36m</header>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"page-inbox__section"[39m
+        [33mdata-testid[39m=[32m"inbox-errors"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"page-inbox__heading"[39m
+          [33mdata-testid[39m=[32m"inbox-errors-title"[39m
+        [36m>[39m
+          [0mFailed (1)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-inbox__group"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open"[39m
+            [33mdata-kind[39m=[32m"run.error"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-run.error:r1"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-circle-x lucide-x-circle"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m15 9-6 6"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m9 9 6 6"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA run failed[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+                [33mdata-testid[39m=[32m"attention-waited"[39m
+              [36m>[39m
+                [0mWaiting 35s[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-view"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mView[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-ack"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mMute[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:381:28
+    379|     seed([item("run.error:r1", "run.error")]);
+    380|     const { openInspector } = await bootPhone();
+    381|     fireEvent.click(screen.getByTestId("attention-open"));
+       |                            ^
+    382|     await waitFor(() => {
+    383|       expect(ackCalls).toContainEqual({ id: "run.error:r1" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/InboxPage.test.tsx > InboxPage decides in the drawer (N3) > a deep link to an open decision asks for the drawer once
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"page-inbox"[39m
+        [33mdata-testid[39m=[32m"page-inbox"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"page-inbox__head"[39m
+        [36m>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"page-inbox__title"[39m
+          [36m>[39m
+            [0mNeeds you[0m
+          [36m</h1>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-inbox__group"[39m
+          [33mdata-testid[39m=[32m"inbox-open"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"attention-card attention-card--open is-highlighted"[39m
+            [33mdata-kind[39m=[32m"approval.exec"[39m
+            [33mdata-testid[39m=[32m"attention-card"[39m
+            [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__head"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"attention-card__icon"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"17"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"17"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m7 11 2-2-2-2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M11 13h4"[39m
+                  [36m/>[39m
+                  [36m<rect[39m
+                    [33mheight[39m=[32m"18"[39m
+                    [33mrx[39m=[32m"2"[39m
+                    [33mry[39m=[32m"2"[39m
+                    [33mwidth[39m=[32m"18"[39m
+                    [33mx[39m=[32m"3"[39m
+                    [33my[39m=[32m"3"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__title"[39m
+              [36m>[39m
+                [0mA command is waiting for your approval[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"attention-card__time"[39m
+                [33mdata-testid[39m=[32m"attention-waited"[39m
+              [36m>[39m
+                [0mWaiting 34s[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"attention-card__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-allow-once"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mAllow once[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-deny"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDeny[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-allow-always"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mAlways allow[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn"[39m
+                [33mdata-testid[39m=[32m"attention-inspect"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mDetails[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ ui/src/features/inbox/InboxPage.test.tsx:392:29
+    390|     const { openInspector } = await bootPhone("/inbox?item=approval.ex…
+    391|     await waitFor(() => {
+    392|       expect(openInspector).toHaveBeenCalledTimes(1);
+       |                             ^
+    393|     });
+    394|     // A later attention change must not ask again — the drawer is the…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  |ui| ui/src/features/inbox/QuestionCard.test.tsx > QuestionCard > reports back when the answer is accepted
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"question-card"[39m
+        [33mdata-testid[39m=[32m"question-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"question-card__question"[39m
+          [33mdata-testid[39m=[32m"question-why"[39m
+        [36m>[39m
+          [0mIt needs you to choose: Which way?[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"question-card__options"[39m
+          [33mdata-testid[39m=[32m"question-options"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"question-option-fast"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mfast[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"question-option-safe"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0msafe[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"question-card__free"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"question-card__input"[39m
+            [33mdata-testid[39m=[32m"question-input"[39m
+            [33mplaceholder[39m=[32m"Or type your own answer…"[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m""[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn--primary"[39m
+            [33mdata-testid[39m=[32m"question-send"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSend[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ ui/src/features/inbox/QuestionCard.test.tsx:123:26
+    121|     fireEvent.click(screen.getByTestId("question-option-fast"));
+    122|     await waitFor(() => {
+    123|       expect(onAnswered).toHaveBeenCalledTimes(1);
+       |                          ^
+    124|     });
+    125|   });
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: element.scrollIntoView is not a function
+ ❯ Timeout._onTimeout ui/src/features/inbox/InboxPage.tsx:112:15
+    110|       }
+    111|       scrolledForRef.current = targetId;
+    112|       element.scrollIntoView({ block: "center", behavior: "smooth" });
+       |               ^
+    113|     }, 150);
+    114|     return () => window.clearTimeout(timer);
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ process.processTimers node:internal/timers:618:7
+
+This error originated in "ui/src/features/inbox/InboxPage.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "a deep link to an open decision asks for the drawer once". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  4 failed (4)
+      Tests  9 failed | 33 passed (42)
+     Errors  1 error
+   Start at  01:06:37
+   Duration  3.83s (transform 221ms, setup 23ms, import 815ms, tests 6.98s, environment 1.47s)
+
+ ELIFECYCLE  Test failed. See above for more details.

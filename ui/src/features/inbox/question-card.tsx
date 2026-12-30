@@ -14,10 +14,13 @@ import { answerQuestion } from "../../rpc/questions.ts";
 export function QuestionCard({
   item,
   request,
+  onAnswered,
 }: {
   item: AttentionItem;
   /** Overrides the connected singleton (tests). */
   request?: GatewayRequest;
+  /** Called once the gateway took an answer (N3: the phone's drawer closes on it). */
+  onAnswered?: () => void;
 }) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
@@ -51,6 +54,7 @@ export function QuestionCard({
     const effectiveRequest: GatewayRequest =
       request ?? ((method, params) => connection.request(method, params));
     answerQuestion(effectiveRequest, item.id, answer)
+      .then(() => onAnswered?.())
       .catch((err: unknown) => {
         setError(String(err).slice(0, 200));
         setBusy(false);

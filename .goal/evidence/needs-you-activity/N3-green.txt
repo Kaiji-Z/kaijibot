@@ -1,0 +1,124 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/inbox/ ui/src/app/ ui/src/features/home/ ui/src/features/bot/ ui/src/features/notifications/
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/QuestionCard.test.tsx (6 tests) 947ms
+     ✓ a typed answer sends on the button and on Enter  809ms
+ ✓ |ui| ui/src/features/bot/BotPage.test.tsx (15 tests) 1126ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/AppShell.test.tsx (32 tests) 873ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (35 tests) 2302ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx (5 tests) 863ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/InboxPage.test.tsx (15 tests) 814ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  589ms
+ ✓ |ui| ui/src/features/bot/info-panel/InfoPanel.test.tsx (11 tests) 767ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.stream.test.tsx (3 tests) 688ms
+     ✓ a run that spoke before its tool call: the reply is on screen once, all the way through  354ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/composer/attachments.test.tsx (8 tests) 602ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.submit.test.tsx (7 tests) 525ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.commands.test.tsx (4 tests) 600ms
+     ✓ /new: a turn that did work before it leaves no block under the divider, nor above what follows  384ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/composer/Composer.draft.test.tsx (6 tests) 379ms
+ ✓ |ui| ui/src/app/router.test.ts (33 tests) 538ms
+ ✓ |ui| ui/src/features/bot/BotPage.history.test.tsx (4 tests) 444ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.test.tsx (17 tests) 298ms
+ ✓ |ui| ui/src/features/bot/BotPage.session-key.test.tsx (3 tests) 247ms
+ ✓ |ui| ui/src/app/AppShell.drawer.test.tsx (3 tests) 300ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/ConnectionStatusBadge.test.tsx (3 tests) 186ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.live.test.tsx (1 test) 191ms
+ ✓ |ui| ui/src/app/shell-drawers.test.tsx (4 tests) 155ms
+ ✓ |ui| ui/src/features/home/HomePage.test.tsx (6 tests) 149ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.states.test.tsx (8 tests) 135ms
+ ✓ |ui| ui/src/app/AppShell.badge.test.tsx (6 tests) 152ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.test.tsx (18 tests) 133ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.work.test.tsx (5 tests) 129ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/run/WorkBlock.test.tsx (22 tests) 105ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/run/RunActivity.test.tsx (8 tests) 105ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests) 82ms
+ ✓ |ui| ui/src/features/inbox/InboxNav.test.tsx (12 tests) 67ms
+ ✓ |ui| ui/src/features/bot/timeline/stream-caret.test.ts (4 tests) 58ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/panes.test.tsx (9 tests) 53ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.edit.test.tsx (5 tests) 53ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.regenerate.test.tsx (4 tests) 47ms
+ ✓ |ui| ui/src/features/bot/handoff-card.test.tsx (3 tests) 44ms
+ ✓ |ui| ui/src/features/home/HomePage.loading.test.tsx (3 tests) 38ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx (3 tests) 26ms
+ ✓ |ui| ui/src/features/bot/run/CurrentStepBar.test.tsx (2 tests) 19ms
+ ✓ |ui| ui/src/features/home/NeedsYouStrip.test.tsx (4 tests) 27ms
+ ✓ |ui| ui/src/features/home/setup-card.test.tsx (5 tests) 18ms
+ ✓ |ui| ui/src/app/pane-prefs.test.ts (10 tests) 11ms
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (15 tests) 8ms
+ ✓ |ui| ui/src/app/breakpoints.test.ts (7 tests) 9ms
+ ✓ |ui| ui/src/app/gateway-connection.test.ts (15 tests) 6ms
+ ✓ |ui| ui/src/app/bootstrap.test.ts (6 tests) 7ms
+ ✓ |ui| ui/src/features/notifications/notifier.test.ts (12 tests) 6ms
+ ✓ |ui| ui/src/app/reconnect-backoff.test.ts (6 tests) 5ms
+ ✓ |ui| ui/src/features/bot/composer/speech-script.test.ts (10 tests) 5ms
+ ✓ |ui| ui/src/features/bot/composer/audio-playback.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/picker-options.test.ts (10 tests) 3ms
+ ✓ |ui| ui/src/features/notifications/install.test.tsx (6 tests) 4ms
+ ✓ |ui| ui/src/features/inbox/inbox-groups.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/features/inbox/inbox-partition.test.ts (4 tests) 2ms
+(node:59671) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/display-prefs.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/app/connection-label.test.ts (2 tests) 1ms
+
+ Test Files  54 passed (54)
+      Tests  463 passed (463)
+   Start at  03:44:24
+   Duration  11.32s (transform 245ms, setup 159ms, import 5.07s, tests 14.36s, environment 12.02s)
+
+
+## 门（2026-12-31，N3 实现后）
+$ pnpm test ui/   → exit 0
+ Test Files  131 passed (131)
+      Tests  1175 passed (1175)
+$ pnpm ui:i18n:check   → exit 0
+zh-CN: clean (fallbacks=0)
+$ pnpm check   → exit 0
+Found 0 warnings and 0 errors.
+
+## 红（同一次运行，改代码之前）
+ Test Files  4 failed (4)
+      Tests  9 failed | 33 passed (42)
+
+浏览器：见 N3-lab.txt 与 11 张 390 px 截图。

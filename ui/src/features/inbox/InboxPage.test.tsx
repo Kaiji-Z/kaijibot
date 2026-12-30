@@ -1,9 +1,11 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hasSelectorColumn } from "../../app/breakpoints.ts";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import { appRouter } from "../../app/router.ts";
+import { ShellContext } from "../../app/shell-context.tsx";
 import { useLayout } from "../../app/useLayout.ts";
 import type { AttentionItem } from "../../domain/types.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
@@ -11,6 +13,7 @@ import { i18n } from "../../i18n/index.ts";
 import { useConnectionStore } from "../../state/connectionStore.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores, type AppStores } from "../../state/stores.ts";
+import { installFakeLayoutMedia } from "../../test-fixtures/fake-match-media.ts";
 import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
@@ -111,12 +114,8 @@ afterEach(() => {
 /** Renders the page and drives the connection to hello-ok: the request gate (R10b) only opens
  * after the singleton has processed a real hello, so the test waits for the connect frame —
  * the onSend responder answers it — and flushes before returning. */
-async function boot() {
-  const view = render(
-    <StoresProvider value={stores}>
-      <InboxFixture />
-    </StoresProvider>,
-  );
+async function boot(ui: ReactNode = <InboxFixture />) {
+  const view = render(<StoresProvider value={stores}>{ui}</StoresProvider>);
   const socket = sockets.last();
   wireSocketResponder();
   socket.open();
@@ -312,5 +311,102 @@ describe("InboxPage", () => {
     await waitFor(() => {
       expect(ackCalls).toContainEqual({ id: "run.done:r2" });
     });
+  });
+});
+
+// N3 (.goal/SPEC-needs-you-activity.md §3): a decision is made where it is opened. On the phone
+// a tap on a decision card asks the shell for the drawer; a tap on a notice confirms it —
+// nothing is left open over a card that is gone; a deep link asks for the drawer once. The
+// 「出错了」 group confirms its own with 「都算了」, one by one, and touches nothing else.
+describe("InboxPage decides in the drawer (N3)", () => {
+  let media: ReturnType<typeof installFakeLayoutMedia> | null = null;
+  const address = () => decodeURIComponent(window.location.pathname + window.location.search);
+
+  afterEach(() => {
+    media?.restore();
+    media = null;
+    window.history.replaceState(null, "", "/");
+  });
+
+  /** The page on the phone, inside a shell that only records what it is asked to open. */
+  async function bootPhone(url = "/inbox") {
+    media = installFakeLayoutMedia("phone");
+    const openInspector = vi.fn();
+    window.history.replaceState(null, "", url);
+    await boot(
+      <ShellContext.Provider value={{ railManaged: true, openInspector }}>
+        <InboxFixture />
+      </ShellContext.Provider>,
+    );
+    return { openInspector };
+  }
+
+  it("「都算了」 confirms the failed runs only, one by one", async () => {
+    seed([
+      item("run.error:r1", "run.error"),
+      item("run.error:r2", "run.error"),
+      item("run.done:d1", "run.done"),
+      item("approval.exec:ap1", "approval.exec"),
+    ]);
+    await boot();
+    fireEvent.click(screen.getByTestId("inbox-errors-dismiss"));
+    await waitFor(() => {
+      expect(ackCalls.map((call) => call.id).toSorted()).toEqual(["run.error:r1", "run.error:r2"]);
+    });
+    // The completion and the command are still waiting (the fold is on the page and in the column).
+    expect(screen.getByTestId("inbox-open")).toBeTruthy();
+    expect(screen.getAllByTestId("inbox-completed").length).toBeGreaterThan(0);
+  });
+
+  it("no failed runs, no 「都算了」", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    await boot();
+    expect(screen.queryByTestId("inbox-errors-dismiss")).toBeNull();
+  });
+
+  it("on the phone a tap on a decision card asks for the drawer and names the item", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    const { openInspector } = await bootPhone();
+    const card = screen.getByTestId("attention-card");
+    fireEvent.click(within(card).getByTestId("attention-open"));
+    expect(openInspector).toHaveBeenCalledTimes(1);
+    expect(address()).toBe("/inbox?item=approval.exec:ap1");
+    // Opening is not deciding.
+    expect(ackCalls).toEqual([]);
+  });
+
+  it("on the phone a tap on a notice confirms it and asks for no drawer", async () => {
+    seed([item("run.error:r1", "run.error")]);
+    const { openInspector } = await bootPhone();
+    fireEvent.click(screen.getByTestId("attention-open"));
+    await waitFor(() => {
+      expect(ackCalls).toContainEqual({ id: "run.error:r1" });
+    });
+    expect(openInspector).not.toHaveBeenCalled();
+  });
+
+  it("a deep link to an open decision asks for the drawer once", async () => {
+    seed([item("approval.exec:ap1", "approval.exec")]);
+    const { openInspector } = await bootPhone("/inbox?item=approval.exec:ap1");
+    await waitFor(() => {
+      expect(openInspector).toHaveBeenCalledTimes(1);
+    });
+    // A later attention change must not ask again — the drawer is the user's to close.
+    act(() => {
+      stores.attention.setState((state) => ({
+        items: [...state.items, item("question:q1", "question")],
+      }));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(openInspector).toHaveBeenCalledTimes(1);
+  });
+
+  it("a deep link to a notice confirms it and asks for no drawer", async () => {
+    seed([item("run.error:r1", "run.error")]);
+    const { openInspector } = await bootPhone("/inbox?item=run.error:r1");
+    await waitFor(() => {
+      expect(ackCalls).toContainEqual({ id: "run.error:r1" });
+    });
+    expect(openInspector).not.toHaveBeenCalled();
   });
 });
