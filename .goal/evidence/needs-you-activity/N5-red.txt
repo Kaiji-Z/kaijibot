@@ -1,0 +1,184 @@
+N5 red（2026-12-31）：改代码之前，先写回归测试，跑一遍。
+
+===== ui/src/features/notifications/ =====
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/notifications/
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/notifications/notifier.test.ts (18 tests | 5 failed) 10ms
+     ✓ sends nothing while the page is visible (the foreground rule of §4.5) 1ms
+     ✓ needs the granted permission even when hidden 0ms
+     ✓ the master switch mutes both channels 0ms
+     ✓ the level switches mute their own channel only 0ms
+     ✓ a must-handle item notifies with the inbox route and no ack (approvals refuse it) 1ms
+     ✓ only added items notify; updates and acknowledgements never re-disturb 0ms
+     ✓ run.error merges per bot within the window and clears after it 0ms
+     ✓ a run.error click opens the bot page and acks the item 0ms
+     ✓ a run.done item swallows its own run's final reply (the §4.5 dedup) 0ms
+     ✓ a handoff.done click opens the sender's page and acks 0ms
+     ✓ a final assistant reply notifies with a bot-page route; user finals and injected failures do not 0ms
+     ✓ titles follow the locale 2ms
+     × a run.done whose start this page saw opens that run's session, and is acked 2ms
+     × a run.error is pushed, and opens the conversation that failed 0ms
+     × a handoff.done opens the delegated run's conversation when it is known 0ms
+     × an item that carries its own sessionKey needs no remembered run 1ms
+     ✓ a run this page never saw start opens the bot's page, as before 0ms
+     × remembers a bounded number of runs; the newest are kept 0ms
+Not implemented: Window's focus() method
+ ❯ |ui| ui/src/features/notifications/install.test.tsx (7 tests | 1 failed) 11ms
+     ✓ not one notification while the page is visible 2ms
+     ✓ hidden + granted: a needs-you item surfaces through the real bus path 0ms
+     ✓ hidden + granted: a final reply surfaces with the bot as the title 0ms
+     ✓ a run.done notification swallows the same run's final reply on the live path 0ms
+     ✓ the master switch in the real settings store mutes the live path 0ms
+     ✓ a frame on the gateway event bus reaches the adapter (the connection's emit seam) 0ms
+     × a run start seen on the bus is remembered; its done notification opens that conversation 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/notifications/install.test.tsx > notification install > a run start seen on the bus is remembered; its done notification opens that conversation
+AssertionError: expected "navigate" to be called with arguments: [ 'bot', { id: 'main', …(1) } ]
+
+Received:
+
+  1st navigate call:
+
+  [
+    "bot",
+    {
+      "id": "main",
+-     "session": "agent:main:report",
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ ui/src/features/notifications/install.test.tsx:217:22
+    215|     expect(FakeNotification.instances).toHaveLength(1);
+    216|     FakeNotification.instances[0]?.activate();
+    217|     expect(navigate).toHaveBeenCalledWith("bot", { id: "main", session…
+       |                      ^
+    218|   });
+    219| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |ui| ui/src/features/notifications/notifier.test.ts > a notice lands on the conversation it happened in (N5) > a run.done whose start this page saw opens that run's session, and is acked
+TypeError: notifier.rememberRun is not a function
+ ❯ ui/src/features/notifications/notifier.test.ts:260:14
+    258|     const deps = makeDeps(port);
+    259|     const notifier = createNotifier(deps);
+    260|     notifier.rememberRun("agent:main:report", "r9");
+       |              ^
+    261|     notifier.handleAttentionItem(doneItem("r9"), "added");
+    262|     shown[0]?.onclick();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |ui| ui/src/features/notifications/notifier.test.ts > a notice lands on the conversation it happened in (N5) > a run.error is pushed, and opens the conversation that failed
+TypeError: notifier.rememberRun is not a function
+ ❯ ui/src/features/notifications/notifier.test.ts:274:14
+    272|     const deps = makeDeps(port);
+    273|     const notifier = createNotifier(deps);
+    274|     notifier.rememberRun("agent:main:broken", "r8");
+       |              ^
+    275|     notifier.handleAttentionItem(item("run.error", { id: "run.error:r8…
+    276|     expect(shown).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |ui| ui/src/features/notifications/notifier.test.ts > a notice lands on the conversation it happened in (N5) > a handoff.done opens the delegated run's conversation when it is known
+TypeError: notifier.rememberRun is not a function
+ ❯ ui/src/features/notifications/notifier.test.ts:289:14
+    287|     const deps = makeDeps(port);
+    288|     const notifier = createNotifier(deps);
+    289|     notifier.rememberRun("agent:writer:main", "rh1");
+       |              ^
+    290|     notifier.handleAttentionItem(
+    291|       item("handoff.done", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |ui| ui/src/features/notifications/notifier.test.ts > a notice lands on the conversation it happened in (N5) > an item that carries its own sessionKey needs no remembered run
+AssertionError: expected "vi.fn()" to be called with arguments: [ { route: 'bot', params: { …(2) } } ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    {
+      "params": {
+        "id": "main",
+-       "session": "agent:main:own",
+      },
+      "route": "bot",
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ ui/src/features/notifications/notifier.test.ts:321:24
+    319|     );
+    320|     shown[0]?.onclick();
+    321|     expect(deps.route).toHaveBeenCalledWith({
+       |                        ^
+    322|       route: "bot",
+    323|       params: { id: "main", session: "agent:main:own" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |ui| ui/src/features/notifications/notifier.test.ts > a notice lands on the conversation it happened in (N5) > remembers a bounded number of runs; the newest are kept
+TypeError: notifier.rememberRun is not a function
+ ❯ ui/src/features/notifications/notifier.test.ts:341:16
+    339|     const notifier = createNotifier(deps);
+    340|     for (let index = 0; index < 600; index += 1) {
+    341|       notifier.rememberRun(`agent:main:s${index}`, `r${index}`);
+       |                ^
+    342|     }
+    343|     notifier.handleAttentionItem(doneItem("r0"), "added");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed | 19 passed (25)
+   Start at  04:27:53
+   Duration  329ms (transform 57ms, setup 12ms, import 86ms, tests 21ms, environment 452ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1
+
+===== android: ANDROID_HOME=~/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest --tests '*AttentionEventsTest*' =====
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///Users/kaiji/dev/kaijibot/android/app/src/test/java/com/kaiji/launcher/core/AttentionEventsTest.kt:79:42 Unresolved reference: lockScreenVersion
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 685ms
+23 actionable tasks: 2 executed, 21 up-to-date
+exit=
+(android 红：Unresolved reference: lockScreenVersion —— 编译失败即红)

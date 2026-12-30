@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
+import { appRouter } from "../../app/router.ts";
 import { gatewayEventBus } from "../../gateway/event-bus.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { GatewayEventFrame } from "../../gateway/gateway.ts";
@@ -175,5 +176,44 @@ describe("notification install", () => {
     // The store path is the same one the stores use, so the badge and the notification agree.
     gatewayEventBus.emit(replyFinal as GatewayEventFrame);
     expect(FakeNotification.instances).toHaveLength(2);
+  });
+
+  // N5 (.goal/SPEC-needs-you-activity.md §3): the adapter learns run → session from the run
+  // start every connection sees, so a later done notification opens that conversation.
+  it("a run start seen on the bus is remembered; its done notification opens that conversation", () => {
+    showVisibility("hidden");
+    const navigate = vi.spyOn(appRouter, "navigate");
+    const installed = browserNotifierDeps();
+    uninstall = installed.install();
+    installed.onFrame({
+      type: "event",
+      event: "sessions.changed",
+      payload: { sessionKey: "agent:main:report", phase: "start", runId: "r9", ts: 1 },
+    });
+    // Other phases and a start without a run say nothing about any run.
+    installed.onFrame({
+      type: "event",
+      event: "sessions.changed",
+      payload: { sessionKey: "agent:main:other", phase: "end", runId: "r8", ts: 2 },
+    });
+    installed.onFrame({
+      type: "event",
+      event: "attention.changed",
+      payload: {
+        reason: "added",
+        item: {
+          id: "run.done:r9",
+          kind: "run.done",
+          status: "open",
+          agentId: "main",
+          createdAtMs: 1,
+          updatedAtMs: 1,
+          detail: { kind: "run.done", durationMs: 200_000, preview: "done", runId: "r9" },
+        },
+      },
+    });
+    expect(FakeNotification.instances).toHaveLength(1);
+    FakeNotification.instances[0]?.activate();
+    expect(navigate).toHaveBeenCalledWith("bot", { id: "main", session: "agent:main:report" });
   });
 });

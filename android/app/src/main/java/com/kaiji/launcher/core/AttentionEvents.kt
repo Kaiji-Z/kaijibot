@@ -81,7 +81,24 @@ object AttentionEvents {
         "run.done",
         "handoff.done",
     )
+
+    /**
+     * N5 (.goal/SPEC-needs-you-activity.md §3): what a locked screen may show about an attention
+     * item — the bot and that it needs the user, whatever the kind; never the command, the
+     * question or the error text. The notification itself keeps its text (unlocked, the shade
+     * reads as before); this is the public version Android puts on a locked screen in its place.
+     */
+    fun lockScreenVersion(item: AttentionItemView): LockScreenText = LockScreenText(
+        title = "KaijiBot",
+        text = "需要你",
+    )
 }
+
+/** The two lines of a notification's lock-screen version. */
+data class LockScreenText(
+    val title: String,
+    val text: String,
+)
 
 /** The parsed item the notification path needs. */
 data class AttentionItemView(

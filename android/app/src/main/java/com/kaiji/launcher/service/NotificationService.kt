@@ -531,6 +531,16 @@ class NotificationService : Service() {
             ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // N5: a locked screen shows only 「KaijiBot 需要你」 — the command, the question or
+        // the error stay off it; unlocked, the notification reads as before. The tap is the same.
+        val public = AttentionEvents.lockScreenVersion(item)
+        val publicNotification = NotificationCompat.Builder(this, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(public.title)
+            .setContentText(public.text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
         val notification = NotificationCompat.Builder(this, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("KaijiBot · ${current.label}")
@@ -540,6 +550,8 @@ class NotificationService : Service() {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setGroup(current.profileId)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicNotification)
             .build()
         try {
             manager.notify(requestId, notification)

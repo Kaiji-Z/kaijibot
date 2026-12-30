@@ -64,6 +64,26 @@ class AttentionEventsTest {
         assertEquals(AttentionEvents.NOTIFY_KINDS.size, 7)
     }
 
+    /**
+     * N5 (.goal/SPEC-needs-you-activity.md §3): the lock screen says 「KaijiBot 需要你」 and
+     * nothing of the item — not the command, the question or the error — whatever the kind.
+     * The notification itself keeps its text; the public version is what a locked screen shows.
+     */
+    @Test
+    fun lockScreenVersionNamesTheBotAndNothingOfTheItem() {
+        val command = requireNotNull(AttentionEvents.addedItem(payload(kind = "approval.exec", detail = "\"command\":\"rm -rf /tmp/x\"")))
+        val question = requireNotNull(AttentionEvents.addedItem(payload()))
+        val error = requireNotNull(AttentionEvents.addedItem(payload(kind = "run.error", detail = "\"errorMessage\":\"token sk-abc123 rejected\"")))
+        val handoff = requireNotNull(AttentionEvents.addedItem(payload(kind = "handoff.done", detail = "\"toAgentId\":\"writer\",\"runId\":\"r-9\"")))
+        for (item in listOf(command, question, error, handoff)) {
+            val public = AttentionEvents.lockScreenVersion(item)
+            assertEquals("KaijiBot", public.title)
+            assertEquals("需要你", public.text)
+            assertFalse(public.text.contains(item.text))
+            assertFalse(public.title.contains(item.text))
+        }
+    }
+
     @Test
     fun settledItemsWithdrawTheirNotification() {
         assertEquals("att-1", AttentionEvents.withdrawnItemId(payload(reason = "acknowledged")))

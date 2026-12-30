@@ -48,6 +48,21 @@ const REPLY_PREVIEW_CHARS = 120;
 
 const MAX_NOTIFIED_RUNS = 200;
 
+/** N5: run → session is kept for the last few hundred runs this connection saw start. */
+const MAX_REMEMBERED_RUNS = 500;
+
+const RUN_ERROR_ID_PREFIX = "run.error:";
+
+/** The bot page as the `session=<key>` deep link opens it (domain/deep-link.ts): a key of the
+ *  shape `agent:<id>:…` names its bot; any other key leaves the id to the page. */
+export function botRouteOf(sessionKey: string | undefined, agentId: string): NotifierRoute {
+  if (!sessionKey) {
+    return { route: "bot", params: { id: agentId } };
+  }
+  const match = /^agent:([^:]+):/.exec(sessionKey);
+  return { route: "bot", params: { id: match ? match[1] : agentId, session: sessionKey } };
+}
+
 export type ChatFinalPayload = {
   runId?: string;
   sessionKey?: string;
@@ -59,6 +74,8 @@ export function createNotifier(deps: NotifierDeps) {
   const runErrorAt = new Map<string, number>();
   /** Runs whose run.done / handoff.done already notified; their final reply stays silent. */
   const notifiedRuns = new Set<string>();
+  /** runId → the session it ran in, from the run starts the connection saw (N5). */
+  const runSessions = new Map<string, string>();
 
   function gate(level: "must" | "reminder" | "reply"): boolean {
     const settings = deps.settings();
@@ -109,7 +126,46 @@ export function createNotifier(deps: NotifierDeps) {
     return t("page.bot", { id: agent });
   }
 
+  /** The run an item is about: the field, the detail, or the id of an error. */
+  function runIdOf(item: AttentionItem): string | undefined {
+    if (item.runId) {
+      return item.runId;
+    }
+    const detailRunId = item.detail.runId;
+    if (typeof detailRunId === "string" && detailRunId) {
+      return detailRunId;
+    }
+    if (item.kind === "run.error" && item.id.startsWith(RUN_ERROR_ID_PREFIX)) {
+      return item.id.slice(RUN_ERROR_ID_PREFIX.length) || undefined;
+    }
+    return undefined;
+  }
+
+  /** The conversation an item happened in — its own key, else the one remembered for its run. */
+  function sessionOf(item: AttentionItem): string | undefined {
+    if (item.sessionKey) {
+      return item.sessionKey;
+    }
+    const runId = runIdOf(item);
+    return runId ? runSessions.get(runId) : undefined;
+  }
+
   return {
+    /** N5: a run started in a session — every connection sees it (`sessions.changed`
+     *  phase=start); remembered so the run's notice can open that conversation. */
+    rememberRun(sessionKey: string, runId: string): void {
+      if (!sessionKey || !runId || runSessions.has(runId)) {
+        return;
+      }
+      runSessions.set(runId, sessionKey);
+      if (runSessions.size > MAX_REMEMBERED_RUNS) {
+        const oldest = runSessions.keys().next().value;
+        if (oldest !== undefined) {
+          runSessions.delete(oldest);
+        }
+      }
+    },
+
     /** Channel 2: a new “needs you” entry (only `added` notifies; updates never re-disturb). */
     handleAttentionItem(item: AttentionItem, reason: string): void {
       if (reason !== "added") {
@@ -142,14 +198,19 @@ export function createNotifier(deps: NotifierDeps) {
           t(titleKeyOf(item)),
           botLabel(item),
           `run.error:${agent}`,
-          { route: "bot", params: { id: agent } },
+          // N5: the conversation that failed, when its run's start was seen.
+          botRouteOf(sessionOf(item), agent),
           item.id,
         );
         return;
       }
       if (item.kind === "run.done" || item.kind === "handoff.done") {
-        if (item.runId) {
-          markNotifiedRun(item.runId);
+        // The wire item carries its run in the detail (the registry's shape); a top-level
+        // `runId` is kept for the store's replay path. Until N5 only the top-level one was
+        // read, so a long run's final reply notified a second time.
+        const runId = runIdOf(item);
+        if (runId) {
+          markNotifiedRun(runId);
         }
         const from =
           typeof item.detail.fromAgentId === "string" ? item.detail.fromAgentId : undefined;
@@ -161,7 +222,9 @@ export function createNotifier(deps: NotifierDeps) {
             ? t("page.bot", { id: String(item.detail.toAgentId ?? agent) })
             : botLabel(item),
           `${item.kind}:${item.id}`,
-          { route: "bot", params: { id: agent } },
+          // N5: the conversation it happened in when the run's start was seen — a handoff's
+          // delegated run, a long run's own session; otherwise the bot's page as before.
+          botRouteOf(sessionOf(item), agent),
           item.id,
         );
       }

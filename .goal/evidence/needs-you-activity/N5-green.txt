@@ -1,0 +1,39 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/notifications/
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/notifications/notifier.test.ts (18 tests) 8ms
+Not implemented: Window's focus() method
+ ✓ |ui| ui/src/features/notifications/install.test.tsx (7 tests) 7ms
+
+ Test Files  2 passed (2)
+      Tests  25 passed (25)
+   Start at  04:34:45
+   Duration  430ms (transform 30ms, setup 12ms, import 56ms, tests 15ms, environment 685ms)
+
+
+=== 安卓：ANDROID_HOME=~/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest :app:assembleDebug（2026-12-31，改完之后）===
+> Task :app:testDebugUnitTest
+> Task :app:assembleDebug
+BUILD SUCCESSFUL in 2s
+43 actionable tasks: 9 executed, 34 up-to-date
+exit=0
+AttentionEventsTest: tests="10" skipped="0" failures="0" errors="0"
+改之前的基线（同一条命令，改动之前跑通）：BUILD SUCCESSFUL in 17s
+
+=== 门：pnpm test ui/ ===
+ Test Files  134 passed (134)
+      Tests  1214 passed (1214)
+exit=0
+=== pnpm ui:i18n:check ===
+zh-CN: clean (fallbacks=0)
+exit=0
+=== pnpm check ===
+Found 0 warnings and 0 errors.
+exit=0
+=== pnpm format:check ===
+Finished in 5813ms on 9771 files using 1 threads.
+exit=0

@@ -1,0 +1,41 @@
+N5 浏览器证据的实验室说明（2026-12-31 04:25–04:40）
+====================================================
+
+环境与 N4 相同（一次性实验网关 18796、模型替身 18797、WebSocket 代理 18799）。为了能出真正的浏览器通知，
+无头 Chrome 这次不带 --disable-notifications 重启；通知权限用 CDP 的 Browser.grantPermissions 授予；
+页面里把 Notification 换成一个记下每个实例的子类（仍然 new 真的 Notification），好让脚本能触发它的 click；
+另开一个标签页放到前台，让这一页变成 hidden（通知只在页面不在前台时出，这是现有规矩）。
+
+经过与结果
+----------
+1. 先在「需要你」里拒绝上一轮留下的那条批准（有批准挂着时，新会话的输入框是「补一句」，发不进新会话——
+   N3 记过的同一件事，这次是批准不是提问）。
+2. 新会话 agent:main:n5d 里发一句「这次请失败」，替身回 HTTP 500，这一轮出错了。页面 hidden 的那一刻
+   attention.changed（run.error）到达 → 真的通知对象出现了：
+   {title: 「一次运行出错了」, body: 「bot main」, tag: 「run.error:main」}。——出错照推。
+3. 触发它的 click → 地址变成 /bot?id=main&session=agent%3Amain%3An5d：落到出错的那段对话
+   （N5-390-zh-CN-after-click.png：那句话、出错了那一轮、「重试」「复制错误」）。改之前这个 click 去的是
+   /bot?id=main——机器人的页面，打开的是哪段对话看运气。click 同时发了 attention.ack（通知类点开即确认，
+   现状没动）。
+4. run.done（要跑满 3 分钟的运行）和 handoff.done（要两个机器人转交）实验室里造不出来，这两条路径只有
+   单元测试：notifier.test.ts 里按网关的真实形状（detail.runId）写了四条；install.test.tsx 里一条走真实的
+   事件总线。
+
+安卓
+----
+本机能构建：~/Library/Android/sdk 在（platform 34、build-tools 34.0.0），Gradle 8.7 有缓存，
+ANDROID_HOME=~/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest :app:assembleDebug 改动前 17 秒
+跑通，改动后也通过（AttentionEventsTest 10 条，0 失败）。没有写 local.properties，SDK 位置只经环境变量。
+改法：通知本身照旧带原文（没锁屏时读起来和以前一样），另建一份公开版本（标题「KaijiBot」、正文「需要你」），
+通知设 VISIBILITY_PRIVATE 并挂上它——锁屏上系统只显示公开版本，命令、提问、报错原文都不露
+（android/app/src/main/java/com/kaiji/launcher/core/AttentionEvents.kt 的 lockScreenVersion，
+NotificationService.kt 的 postAttentionNotification）。
+没验证的：锁屏上的实际显示。这台 Mac 上没有安卓模拟器，也没有接真机，只有单元测试（lockScreenVersion 对
+四种条目都只给出那两行）和编译通过。普通的聊天回复通知（NotificationService.kt 另一处）不在本条范围，仍带
+回复预览上锁屏——记在这里，等操作者定。
+
+顺带记下、没有改的两处现状
+- 对话页输入框下方的报错是原文带类名（「失败：GatewayRequestError: session not found: …」）。ui/src/features/bot
+  不在本目标的范围里，没动。
+- 出错卡上运行本身的报错也是原文（N4 记过）。
+实验室进程与临时目录在阶段二的截图拍完后一并清理。

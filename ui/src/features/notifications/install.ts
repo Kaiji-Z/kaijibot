@@ -60,6 +60,18 @@ export function browserNotifierDeps() {
       }
       return;
     }
+    if (frame.event === "sessions.changed") {
+      // N5: a run starting names its session; the run's later notice opens that conversation.
+      const payload = asObject(frame.payload);
+      if (
+        payload?.phase === "start" &&
+        typeof payload.runId === "string" &&
+        typeof payload.sessionKey === "string"
+      ) {
+        notifier.rememberRun(payload.sessionKey, payload.runId);
+      }
+      return;
+    }
     if (frame.event === "chat") {
       const payload = asObject(frame.payload);
       if (payload && payload.state === "final") {
@@ -78,9 +90,11 @@ export function browserNotifierDeps() {
       const onBusEvent = (_payload: unknown, frame: GatewayEventFrame) => onFrame(frame);
       const offAttention = gatewayEventBus.on("attention.changed", onBusEvent);
       const offChat = gatewayEventBus.on("chat", onBusEvent);
+      const offSessions = gatewayEventBus.on("sessions.changed", onBusEvent);
       return () => {
         offAttention();
         offChat();
+        offSessions();
       };
     },
     // Re-exported for the tests: the frame adapter is the piece under test.
