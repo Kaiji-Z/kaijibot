@@ -159,7 +159,7 @@ export const SECTION_METHODS: Readonly<Record<string, readonly string[]>> = {
     "voicewake.get",
     "voicewake.set",
   ],
-  security: ["exec.approvals.get", "exec.approvals.set"],
+  security: ["exec.approvals.get", "exec.approvals.set", "config.get"],
   plugins: ["config.get", "config.patch"],
   heartbeat: ["last-heartbeat", "set-heartbeats"],
   nodes: [

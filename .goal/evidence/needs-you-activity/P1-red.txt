@@ -1,0 +1,2724 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/security/SecuritySection.test.tsx ui/src/features/inbox/AttentionCard.permissions.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/system/security/SecuritySection.test.tsx (13 tests | 12 failed) 1785ms
+     × reads the full-access preset as 完全访问 88ms
+     × reads the ask preset as 请求批准 55ms
+     × picks 完全访问: asks nothing and writes ask=off behind the confirm, security untouched 58ms
+     × picks 请求批准: writes ask=always and askFallback=deny behind the confirm 58ms
+     × names the mode in the confirm and writes nothing on 取消 59ms
+     × reads a configuration matching neither preset as 自定义 and leaves it alone 57ms
+     × reads an edit under 高级 as 自定义 before it is saved 1064ms
+     × keeps the four selects under the 高级 fold 59ms
+     × explains when kaijibot.json is stricter than the written mode 58ms
+     × lists the effective values when the stricter result matches no mode 58ms
+     × explains an allowlist in kaijibot.json on top of 完全访问 58ms
+     ✓ shows no note when the two configs agree 57ms
+     × shows no note while kaijibot.json is unknown 57ms
+ ❯ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests | 4 failed) 4085ms
+     × asks the gateway what the request allows, by approval id 1030ms
+     × drops 总是允许 when the request allows only allow-once and deny 1009ms
+     × keeps 总是允许 when the request allows it 1008ms
+     × keeps the three buttons when the lookup fails 1009ms
+     ✓ does not look up a resolved item or another kind 27ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx > AttentionCard under 请求批准 > asks the gateway what the request allows, by approval id
+AssertionError: expected [] to deep equally contain { method: 'exec.approval.get', …(1) }
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1m ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-always"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAlways allow[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+{
+  "method": "exec.approval.get",
+  "params": {
+    "id": "ap1",
+  },
+}
+
++ Received:
+[]
+
+ ❯ ui/src/features/inbox/AttentionCard.permissions.test.tsx:71:19
+     69|     );
+     70|     await waitFor(() => {
+     71|       expect(log).toContainEqual({ method: "exec.approval.get", params…
+       |                   ^
+     72|     });
+     73|   });
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx > AttentionCard under 请求批准 > drops 总是允许 when the request allows only allow-once and deny
+AssertionError: expected <button type="button" …(2)></button> to be null
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1m 1s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-always"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAlways allow[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+null
+
++ Received:
+<button
+  class="btn"
+  data-testid="attention-allow-always"
+  type="button"
+>
+  Always allow
+</button>
+
+ ❯ ui/src/features/inbox/AttentionCard.permissions.test.tsx:88:62
+     86|     );
+     87|     await waitFor(() => {
+     88|       expect(screen.queryByTestId("attention-allow-always")).toBeNull(…
+       |                                                              ^
+     89|     });
+     90|     expect(screen.getByTestId("attention-allow-once")).toBeDefined();
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx > AttentionCard under 请求批准 > keeps 总是允许 when the request allows it
+AssertionError: expected [] to deep equally contain { method: 'exec.approval.get', …(1) }
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1m 2s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-always"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAlways allow[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+{
+  "method": "exec.approval.get",
+  "params": {
+    "id": "ap1",
+  },
+}
+
++ Received:
+[]
+
+ ❯ ui/src/features/inbox/AttentionCard.permissions.test.tsx:107:19
+    105|     );
+    106|     await waitFor(() => {
+    107|       expect(log).toContainEqual({ method: "exec.approval.get", params…
+       |                   ^
+    108|     });
+    109|     // Let the lookup's render land before judging the button.
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx > AttentionCard under 请求批准 > keeps the three buttons when the lookup fails
+AssertionError: expected false to be true // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"attention-card attention-card--open"[39m
+        [33mdata-kind[39m=[32m"approval.exec"[39m
+        [33mdata-testid[39m=[32m"attention-card"[39m
+        [33mid[39m=[32m"attention-approval.exec:ap1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__head"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"attention-card__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-square-terminal lucide-terminal-square"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"17"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"17"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m7 11 2-2-2-2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 13h4"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"18"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"18"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__title"[39m
+          [36m>[39m
+            [0mA command is waiting for your approval[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"attention-card__time"[39m
+          [36m>[39m
+            [0m1m 3s ago[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<pre[39m
+          [33mclass[39m=[32m"attention-card__detail"[39m
+        [36m>[39m
+          [0mrm -rf dist[0m
+        [36m</pre>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"attention-card__actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-once"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAllow once[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-deny"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mDeny[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn"[39m
+            [33mdata-testid[39m=[32m"attention-allow-always"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAlways allow[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ ui/src/features/inbox/AttentionCard.permissions.test.tsx:123:73
+    121|     render(<AttentionCard item={approvalItem} request={requestAnswerin…
+    122|     await waitFor(() => {
+    123|       expect(log.some((entry) => entry.method === "exec.approval.get")…
+       |                                                                         ^
+    124|     });
+    125|     // The lookup is not an action: its failure must not show as the c…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > reads the full-access preset as 完全访问
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-full"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:75:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > reads the ask preset as 请求批准
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-ask"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:82:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > picks 完全访问: asks nothing and writes ask=off behind the confirm, security untouched
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-full"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ pickAndConfirm ui/src/features/system/security/SecuritySection.test.tsx:60:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:90:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > picks 请求批准: writes ask=always and askFallback=deny behind the confirm
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-ask"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ pickAndConfirm ui/src/features/system/security/SecuritySection.test.tsx:60:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:100:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > names the mode in the confirm and writes nothing on 取消
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-ask"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:110:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > reads a configuration matching neither preset as 自定义 and leaves it alone
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-custom"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:129:27
+    127|       agents: {},
+    128|     });
+    129|     const custom = screen.getByTestId("security-mode-custom");
+       |                           ^
+    130|     expect(custom.textContent).toContain(i18n.t("security.mode.custom"…
+    131|     expect(radio("full").checked).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > reads an edit under 高级 as 自定义 before it is saved
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-custom"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mUnsaved changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-section"[39m
+        [33mdata-testid[39m=[32m"system-security"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-card"[39m
+          [33mdata-testid[39m=[32m"security-card"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"ops-card__title"[39m
+          [36m>[39m
+            [0mCommand approval policy[0m
+          [36m</p>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"ops-row__meta"[39m
+          [36m>[39m
+            [0m/approvals.json[0m
+          [36m</p>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ops-form"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"cfg-field"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"cfg-field__label"[39m
+              [36m>[39m
+                [0mSecurity[0m
+              [36m</span>[39m
+              [36m<select[39m
+                [33mdata-testid[39m=[32m"security-select"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"deny"[39m
+                [36m>[39m
+                  [0mDeny all[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"allowlist"[39m
+                [36m>[39m
+                  [0mAllowlist[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"full"[39m
+                [36m>[39m
+                  [0mAllow all[0m
+                [36m</option>[39m
+              [36m</select>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"cfg-help"[39m
+              [36m>[39m
+                [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"cfg-field"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"cfg-field__label"[39m
+              [36m>[39m
+                [0mAsk[0m
+              [36m</span>[39m
+              [36m<select[39m
+                [33mdata-testid[39m=[32m"security-ask-select"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"off"[39m
+                [36m>[39m
+                  [0mNever ask[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"on-miss"[39m
+                [36m>[39m
+                  [0mAsk on allowlist miss[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"always"[39m
+                [36m>[39m
+                  [0mAlways ask[0m
+                [36m</option>[39m
+              [36m</select>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"cfg-help"[39m
+              [36m>[39m
+                [0mWhen to ask before a command runs.[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"cfg-field"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"cfg-field__label"[39m
+              [36m>[39m
+                [0mFallback when no ask decision arrives[0m
+              [36m</span>[39m
+              [36m<select[39m
+                [33mdata-testid[39m=[32m"security-fallback-select"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"deny"[39m
+                [36m>[39m
+                  [0mDeny all[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"allowlist"[39m
+                [36m>[39m
+                  [0mAllowlist[0m
+                [36m</option>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"full"[39m
+                [36m>[39m
+                  [0mAllow all[0m
+                [36m</option>[39m
+              [36m</select>[39m
+            [36m</label>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+            [36m>[39m
+              [36m<input[39m
+                [33mdata-testid[39m=[32m"security-auto-skills"[39m
+                [33mtype[39m=[32m"checkbox"[39m
+              [36m/>[39m
+              [36m<span>[39m
+                [0mAuto-allow skill commands[0m
+              [36m</span>[39m
+            [36m</label>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ops-toolbar"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"ops-dirty"[39m
+            [36m>[39m
+              [0mUnsaved changes[0m
+            [36m</span>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+              [33mdata-size[39m=[32m"sm"[39m
+              [33mdata-testid[39m=[32m"security-save"[39m
+              [33mdata-variant[39m=[32m"primary"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mSave[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:144:11
+    142|     await startSection({ defaults: FULL_PRESET, agents: {} });
+    143|     fireEvent.change(screen.getByTestId("security-ask-select"), { targ…
+    144|     await waitFor(() => {
+       |           ^
+    145|       expect(screen.getByTestId("security-mode-custom")).toBeDefined();
+    146|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > keeps the four selects under the 高级 fold
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-advanced"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:152:29
+    150|   it("keeps the four selects under the 高级 fold", async () => {
+    151|     await startSection({ defaults: FULL_PRESET, agents: {} });
+    152|     const advanced = screen.getByTestId("security-advanced") as HTMLDe…
+       |                             ^
+    153|     for (const id of [
+    154|       "security-select",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > explains when kaijibot.json is stricter than the written mode
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-note"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:170:25
+    168|       { tools: { exec: { ask: "always" } } },
+    169|     );
+    170|     const note = screen.getByTestId("security-mode-note");
+       |                         ^
+    171|     expect(note.textContent).toContain(i18n.t("security.mode.ask"));
+    172|     expect(note.textContent).toContain("kaijibot.json");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > lists the effective values when the stricter result matches no mode
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-note"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:179:25
+    177|     // is "asks, but runs unanswered after the timeout" — not 请求批准, wh…
+    178|     await startSection({ defaults: FULL_PRESET, agents: {} }, { tools:…
+    179|     const note = screen.getByTestId("security-mode-note").textContent …
+       |                         ^
+    180|     expect(note).toContain(i18n.t("security.askOpt.always"));
+    181|     expect(note).toContain(i18n.t("security.opt.full"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > explains an allowlist in kaijibot.json on top of 完全访问
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-note"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:190:25
+    188|       { tools: { exec: { security: "allowlist" } } },
+    189|     );
+    190|     const note = screen.getByTestId("security-mode-note").textContent …
+       |                         ^
+    191|     expect(note).toContain(i18n.t("security.opt.allowlist"));
+    192|     expect(note).toContain(i18n.t("security.askOpt.off"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯
+
+ FAIL  |ui| ui/src/features/system/security/SecuritySection.test.tsx > SecuritySection permission modes > shows no note while kaijibot.json is unknown
+TestingLibraryElementError: Unable to find an element by: [data-testid="security-mode-full"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"ops-section"[39m
+      [33mdata-testid[39m=[32m"system-security"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"ops-card"[39m
+        [33mdata-testid[39m=[32m"security-card"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-card__title"[39m
+        [36m>[39m
+          [0mCommand approval policy[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"ops-row__meta"[39m
+        [36m>[39m
+          [0m/approvals.json[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-form"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mSecurity[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mdeny blocks commands, allowlist needs a match, full allows everything.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mAsk[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-ask-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"off"[39m
+              [36m>[39m
+                [0mNever ask[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"on-miss"[39m
+              [36m>[39m
+                [0mAsk on allowlist miss[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"always"[39m
+              [36m>[39m
+                [0mAlways ask[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-help"[39m
+            [36m>[39m
+              [0mWhen to ask before a command runs.[0m
+            [36m</span>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"cfg-field__label"[39m
+            [36m>[39m
+              [0mFallback when no ask decision arrives[0m
+            [36m</span>[39m
+            [36m<select[39m
+              [33mdata-testid[39m=[32m"security-fallback-select"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deny"[39m
+              [36m>[39m
+                [0mDeny all[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"allowlist"[39m
+              [36m>[39m
+                [0mAllowlist[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"full"[39m
+              [36m>[39m
+                [0mAllow all[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"cfg-field cfg-field--check"[39m
+          [36m>[39m
+            [36m<input[39m
+              [33mdata-testid[39m=[32m"security-auto-skills"[39m
+              [33mtype[39m=[32m"checkbox"[39m
+            [36m/>[39m
+            [36m<span>[39m
+              [0mAuto-allow skill commands[0m
+            [36m</span>[39m
+          [36m</label>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ops-toolbar"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"ops-dirty"[39m
+          [36m>[39m
+            [0mNo changes[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-accent text-accent-foreground hover:bg-accent-hover h-7 px-2 text-xs btn-push"[39m
+            [33mdata-size[39m=[32m"sm"[39m
+            [33mdata-testid[39m=[32m"security-save"[39m
+            [33mdata-variant[39m=[32m"primary"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSave[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ radio ui/src/features/system/security/SecuritySection.test.tsx:49:10
+     47|
+     48| const radio = (mode: "full" | "ask"): HTMLInputElement =>
+     49|   screen.getByTestId(`security-mode-${mode}`) as HTMLInputElement;
+       |          ^
+     50|
+     51| const lastSetParams = () =>
+ ❯ ui/src/features/system/security/SecuritySection.test.tsx:215:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  16 failed | 2 passed (18)
+   Start at  23:56:42
+   Duration  4.48s (transform 34ms, setup 11ms, import 198ms, tests 5.87s, environment 430ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

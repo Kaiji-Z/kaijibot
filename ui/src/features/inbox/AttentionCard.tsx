@@ -9,16 +9,20 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
 import { formatRelative } from "../../domain/bot-status.ts";
 import type { AttentionItem, AttentionKind } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
+import type { ApprovalDecision } from "../../rpc/approvals.ts";
+import { fetchExecApprovalInfo } from "../../rpc/approvals.ts";
 import type { GatewayRequest } from "../../rpc/attention.ts";
 import {
   actionsForItem,
   detailLinesOf,
+  execApprovalActions,
   openSeen,
+  pendingExecApprovalIdOf,
   runAttentionAction,
   titleKeyOf,
   type AttentionActionId,
@@ -51,6 +55,40 @@ const ACTION_LABEL_KEYS: Record<AttentionActionId, string> = {
   "view-result": "card.viewResult",
   "back-to-sender": "card.backToSender",
 };
+
+/** What the gateway will accept for one pending command (P1): asked once per open command.
+ *  `undefined` until it answers — and for good when the lookup fails — and the card then keeps
+ *  every button. Under 请求批准 the answer leaves allow-always out. */
+function useExecApprovalAllowedDecisions(
+  item: AttentionItem,
+  request?: GatewayRequest,
+): readonly ApprovalDecision[] | undefined {
+  const connection = useGatewayConnection();
+  const connectionRequest = connection.request;
+  const [allowed, setAllowed] = useState<readonly ApprovalDecision[] | undefined>(undefined);
+  const approvalId = pendingExecApprovalIdOf(item);
+  useEffect(() => {
+    if (!approvalId) {
+      setAllowed(undefined);
+      return;
+    }
+    // The lookup is not an action: its failure shows nothing and changes nothing.
+    const effectiveRequest: GatewayRequest =
+      request ?? ((method, params) => connectionRequest(method, params));
+    let cancelled = false;
+    fetchExecApprovalInfo(effectiveRequest, approvalId)
+      .then((info) => {
+        if (!cancelled) {
+          setAllowed(info.allowedDecisions);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [approvalId, request, connectionRequest]);
+  return allowed;
+}
 
 export type AttentionCardProps = {
   item: AttentionItem;
@@ -106,6 +144,10 @@ export function AttentionCard({
 
   // A kind this build does not know still gets a card; the bell stands in for its icon.
   const KindIcon = KIND_ICONS[item.kind] ?? Bell;
+  // A command's buttons follow what the gateway allows for it (P1); every other kind its table.
+  const allowedDecisions = useExecApprovalAllowedDecisions(item, request);
+  const actions =
+    item.kind === "approval.exec" ? execApprovalActions(allowedDecisions) : actionsForItem(item);
 
   return (
     <div
@@ -140,9 +182,9 @@ export function AttentionCard({
         // §8.8: the question answers in place — options plus a free input, no generic actions.
         <QuestionCard item={item} />
       ) : null}
-      {item.kind !== "question" && actionsForItem(item).length > 0 ? (
+      {item.kind !== "question" && actions.length > 0 ? (
         <div className="attention-card__actions">
-          {actionsForItem(item).map((action) => (
+          {actions.map((action) => (
             <button
               key={action}
               type="button"

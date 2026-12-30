@@ -62,6 +62,19 @@ A searchable provider list (runtime plugins ∪ manifest entries) with per-provi
 
 All writes go through `config.patch` (RFC 7386 merge semantics — deleting a key requires an explicit `null`).
 
+## Command permission (系统›安全)
+
+Two modes at the top of the security page (2026-12-31), each a preset over the exec-approval policy file's existing keys — no new config value:
+
+- **完全访问 (Full access)** — the default: `ask: off`. Commands run without asking; nothing stops to wait for you. Neither mode touches the security level, and this one leaves the no-answer fallback as it is — with no question it is never consulted.
+- **请求批准 (Ask first)**: `ask: always`, `askFallback: deny`. Every command asks first; with no answer in 30 minutes (the gateway's approval timeout) it does not run.
+- **Picking a card asks right away.** The confirm strip comes up on the pick — on a phone a card that only waits for 保存 reads as done when it is not — and 确认 writes through the same `exec.approvals.set {file, baseHash}`. 取消 closes the strip and leaves the change in the form as unsaved; 保存 is the way back.
+- **高级** holds the four settings that used to be the page (security, ask, fallback, auto-allow skills). A configuration that matches neither mode reads as 自定义 and is left alone until a mode is picked; 完全访问 also needs security `full`, since an allowlist or deny level blocks commands without asking.
+- **A stricter kaijibot.json is explained under the cards.** What applies is the stricter of the policy file and the config's `tools.exec` on each axis. When that lands on another mode the note names it; when it lands on none — a file that never asks with a config that always asks leaves the fallback at its permissive default: it asks every time, but runs a command unanswered after the timeout — the note lists the three effective values instead of claiming a mode.
+- **Under 请求批准 a permission card offers no 总是允许.** The gateway rejects that decision there, so the card asks `exec.approval.get` what the request allows (`allowedDecisions`) and draws only those buttons; until it answers, or when the lookup fails, the three buttons stay.
+
+Where it lives: `ui/src/features/system/security/SecuritySection.tsx` and `permission-mode.ts` (the presets and the stricter-of rule, the same one `resolveExecPolicyScopeSnapshot` applies in `src/infra/exec-approvals-effective.ts`), `ui/src/rpc/approvals.ts` (`fetchExecApprovalInfo`), `ui/src/features/inbox/attention-actions.ts` (`execApprovalActions`).
+
 ## Sessions under a bot
 
 A bot's page is one continuous conversation, but the gateway holds sessions under the bot, and the page's info rail (the third column on a desktop, the 「详情」 drawer on a phone) has a **会话** tab for them (operator decision 2026-12-22):

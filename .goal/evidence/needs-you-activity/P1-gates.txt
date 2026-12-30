@@ -1,0 +1,76 @@
+P1 的门禁输出摘录（2026-12-31，最终工作区）
+
+== pnpm test ui/ ==
+194: Test Files  128 passed (128)
+195:      Tests  1129 passed (1129)
+197:   Duration  23.39s (transform 282ms, setup 383ms, import 7.97s, tests 28.87s, environment 27.98s)
+199:exit=0
+
+== pnpm ui:i18n:check ==
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=199ms
+zh-CN: clean (fallbacks=0)
+exit=0
+
+== pnpm check ==
+25:Found 0 warnings and 0 errors.
+46:exit=0
+
+== pnpm check:ci ==
+7:▶ pnpm check
+54:▶ pnpm format:check
+64:▶ pnpm plugin-sdk:check-exports
+71:▶ NODE_OPTIONS=--max-old-space-size=8192 pnpm plugin-sdk:api:check
+80:▶ node scripts/check-doc-paths.mjs
+83:▶ pnpm config:docs:check
+90:▶ pnpm config:schema:check
+3504:▶ pnpm check:import-cycles
+3513:▶ pnpm docs:check-links
+3521:✅ every step passed (9/9).
+3522:exit=0
+
+== pnpm build（完成判据 7，当前工作区）==
+✓ built in 462ms
+[build-control-ui] Control UI built successfully.
+exit=0
+
+== 全量 pnpm test（完成判据 8，当前工作区；只看退出码）==
+12 个分片，每片的 Test Files / Tests 行：
+ Test Files  323 passed | 23 skipped (346)
+      Tests  3986 passed | 148 skipped (4134)
+ Test Files  8 passed (8)
+      Tests  64 passed (64)
+ Test Files  1 passed (1)
+      Tests  67 passed | 5 skipped (72)
+ Test Files  127 passed (127)
+      Tests  956 passed | 12 skipped (968)
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+ Test Files  112 passed (112)
+      Tests  1010 passed | 5 skipped (1015)
+ Test Files  41 passed (41)
+      Tests  370 passed (370)
+ Test Files  427 passed | 6 skipped (433)
+      Tests  3983 passed | 19 skipped (4002)
+ Test Files  240 passed (240)
+      Tests  2581 passed | 2 skipped (2583)
+ Test Files  213 passed (213)
+      Tests  1412 passed (1412)
+ Test Files  317 passed (317)
+      Tests  3612 passed | 7 skipped (3619)
+ Test Files  22 passed (22)
+      Tests  251 passed (251)
+exit=0
+
+== pnpm test src/config / src/gateway / src/cognitive（完成判据 4，当前工作区）==
+-- /tmp/p1-lane-src-config.txt
+ Test Files  127 passed (127)
+      Tests  956 passed | 12 skipped (968)
+exit=0
+-- /tmp/p1-lane-src-gateway.txt
+ Test Files  240 passed (240)
+      Tests  2581 passed | 2 skipped (2583)
+exit=0
+-- /tmp/p1-lane-src-cognitive.txt
+ Test Files  90 passed | 8 skipped (98)
+      Tests  1564 passed | 62 skipped (1626)
+exit=0

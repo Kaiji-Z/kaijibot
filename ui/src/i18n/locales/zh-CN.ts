@@ -1030,6 +1030,22 @@ export const zh_CN: TranslationMap = {
   },
   security: {
     title: "命令审批策略",
+    mode: {
+      label: "命令权限",
+      full: "完全访问",
+      fullDesc: "它跑命令前不问你，直接做。",
+      fullWhen: "不会停下来等你。",
+      ask: "请求批准",
+      askDesc: "它每跑一条命令都先问你。",
+      askWhen: "30 分钟没人回，就不执行。",
+      custom: "自定义",
+      customLine: "自定义：现在的设置不属于任何一档，按「高级」里的四项执行。",
+    },
+    modeConfirm: "把命令权限改成「{mode}」？",
+    modeStricter: "kaijibot.json 里的设置更严，实际按「{mode}」执行。",
+    modeStricterCustom:
+      "kaijibot.json 里的设置更严，实际生效的不属于任何一档：安全级别{security}，{ask}，无应答时{fallback}。",
+    advanced: "高级",
     execSecurity: "安全级别",
     execSecurityHelp: "deny 全部拒绝，allowlist 按白名单，full 全部放行。",
     ask: "询问",

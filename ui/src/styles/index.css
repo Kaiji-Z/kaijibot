@@ -8631,6 +8631,98 @@ button.activity-card:hover {
   display: grid;
   gap: 10px;
 }
+/* P1: the two command-permission cards (系统 › 安全). Radio inputs keep the native keyboard
+   and screen-reader behavior; the label around each one is the tap target. Two cards stand side
+   by side from 720 px and stack below — on a phone each card is a full-width row. */
+.ops-modes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ops-modes__legend {
+  grid-column: 1 / -1;
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.ops-mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.ops-mode:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.ops-mode:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ops-mode input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.ops-mode__name {
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.ops-mode__desc,
+.ops-mode__when {
+  grid-column: 2;
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+.ops-mode__desc {
+  color: var(--ink-muted);
+}
+.ops-mode__when {
+  color: var(--ink-faint);
+}
+.ops-mode-custom,
+.ops-mode-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+.ops-mode-custom {
+  border: 1px dashed var(--line);
+  color: var(--ink-muted);
+}
+.ops-mode-note {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+.ops-advanced > summary {
+  cursor: pointer;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.ops-advanced[open] > summary {
+  margin-bottom: 10px;
+  color: var(--ink-strong);
+}
+@media (min-width: 720px) {
+  .ops-modes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .ops-confirm {
   display: inline-flex;
   flex-wrap: wrap;

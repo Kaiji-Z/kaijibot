@@ -1,5 +1,6 @@
 import { appRouter } from "../../app/router.ts";
 import type { AttentionItem } from "../../domain/types.ts";
+import type { ApprovalDecision } from "../../rpc/approvals.ts";
 import { resolveExecApproval, resolvePluginApproval } from "../../rpc/approvals.ts";
 import { ackAttentionItem, type GatewayRequest } from "../../rpc/attention.ts";
 import {
@@ -48,7 +49,7 @@ export function sortOpenAttention(items: AttentionItem[]): AttentionItem[] {
 export function actionsForItem(item: AttentionItem): AttentionActionId[] {
   switch (item.kind) {
     case "approval.exec":
-      return ["allow-once", "deny", "allow-always"];
+      return execApprovalActions();
     case "approval.plugin":
       return ["allow", "reject"];
     case "pairing":
@@ -65,6 +66,36 @@ export function actionsForItem(item: AttentionItem): AttentionActionId[] {
     default:
       return [];
   }
+}
+
+const EXEC_APPROVAL_DECISION_OF: Partial<Record<AttentionActionId, ApprovalDecision>> = {
+  "allow-once": "allow-once",
+  "allow-always": "allow-always",
+  deny: "deny",
+};
+
+/** A pending command's buttons, narrowed to the decisions the gateway allows for it. Under
+ *  请求批准 allow-always is not among them (the resolve would be rejected), so the card does not
+ *  draw it. No answer yet — or a lookup that failed — keeps every button. */
+export function execApprovalActions(allowed?: readonly ApprovalDecision[]): AttentionActionId[] {
+  const base: AttentionActionId[] = ["allow-once", "deny", "allow-always"];
+  if (!allowed) {
+    return base;
+  }
+  const narrowed = base.filter((action) => {
+    const decision = EXEC_APPROVAL_DECISION_OF[action];
+    return decision !== undefined && allowed.includes(decision);
+  });
+  return narrowed.length > 0 ? narrowed : base;
+}
+
+/** The id to look a pending command up by (exec.approval.get); null for every other item and for
+ *  a command already resolved. */
+export function pendingExecApprovalIdOf(item: AttentionItem): string | null {
+  if (item.kind !== "approval.exec" || item.status !== "open") {
+    return null;
+  }
+  return typeof item.detail.approvalId === "string" ? item.detail.approvalId : item.id;
 }
 
 /** Runs one action; a rejected promise leaves the card in place (§5.5 failure rule). */

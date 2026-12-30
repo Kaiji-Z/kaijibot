@@ -1085,6 +1085,23 @@ export const en: TranslationMap = {
 
   security: {
     title: "Command approval policy",
+    mode: {
+      label: "Command permission",
+      full: "Full access",
+      fullDesc: "It runs commands without asking you first.",
+      fullWhen: "Nothing stops to wait for you.",
+      ask: "Ask first",
+      askDesc: "It asks you before every command.",
+      askWhen: "No answer in 30 minutes: it does not run.",
+      custom: "Custom",
+      customLine:
+        "Custom: the current settings match neither mode; the four settings under Advanced apply.",
+    },
+    modeConfirm: "Change command permission to {mode}?",
+    modeStricter: "kaijibot.json is stricter, so {mode} is what actually applies.",
+    modeStricterCustom:
+      "kaijibot.json is stricter; what applies is neither mode: security {security}, {ask}, and {fallback} when no answer arrives.",
+    advanced: "Advanced",
     execSecurity: "Security",
     execSecurityHelp: "deny blocks commands, allowlist needs a match, full allows everything.",
     ask: "Ask",

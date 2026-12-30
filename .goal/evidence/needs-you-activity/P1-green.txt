@@ -1,0 +1,20 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/security/ ui/src/features/inbox/AttentionCard.permissions.test.tsx ui/src/features/inbox/AttentionCard.test.tsx ui/src/features/system/OpsSections.test.tsx ui/src/features/system/SystemInspector.test.tsx ui/src/features/system/system-sections.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests) 77ms
+ ✓ |ui| ui/src/features/system/SystemInspector.test.tsx (8 tests) 160ms
+ ✓ |ui| ui/src/features/system/system-sections.test.ts (4 tests) 7ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.test.tsx (6 tests) 59ms
+ ✓ |ui| ui/src/features/system/OpsSections.test.tsx (8 tests) 556ms
+ ✓ |ui| ui/src/features/system/security/SecuritySection.test.tsx (13 tests) 775ms
+
+ Test Files  6 passed (6)
+      Tests  44 passed (44)
+   Start at  00:07:22
+   Duration  1.13s (transform 62ms, setup 27ms, import 532ms, tests 1.63s, environment 1.36s)
+
+exit=0

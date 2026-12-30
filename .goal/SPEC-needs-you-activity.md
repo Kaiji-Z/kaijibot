@@ -1,0 +1,199 @@
+# 「需要你」与「动态」重做 · 命令权限两档 · 入口前置的多用户画像 · 规格（SPEC）
+
+> 本文件是 goal 的自包含规格。goal 执行跨上下文压缩、换会话，以本文件为准。
+> 若本文件与 goal 文本冲突，以 goal 文本的判据为准；机制细节按第 5 节的推进规则裁决。
+> 状态：**执行中**（2026-12-30 立项，2026-12-31 用第 7 节的 goal 文本启动；进度看第 3 节的勾选）。2026-12-31 操作者把停止条件改为「目标完成前不再停下，一切由执行者判断」（第 5 节）——阶段判据过了即提交并继续。来源：设计评审 `.goal/evidence/ui-review-needs-you-activity/review.md`（现状截图在它旁边的 `current/`）和操作者 2026-12-30 的决定（第 1.1 节）。第 1.2 节的判断操作者已复核并改了两条。
+
+## 1. 背景
+
+控制界面（`ui/`）的两个 tab——「需要你」（`ui/src/features/inbox/`）和「动态」（`ui/src/features/activity/`）——要配得上一个 24 小时在线、跑在用户自己安卓手机上的个人生活助手。2026-12-30 的设计评审核实了现状（需要你页 22 条缺口、动态页 11 条缺口，评审稿第 3 章，均带 `路径:行号`，每条由两个人各读一遍代码），操作者据此做了决定。
+
+判定基准：KaijiBot 是住在中国用户自己手机里的生活助手，以手机上的体验为准；不装新依赖。
+
+### 1.1 操作者的决定（2026-12-30）
+
+| #   | 决定                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 跑命令的权限给用户选，**默认完全访问**（从不问）。原定三档，同日改为**先做两档**：**请求批准**（每条命令都等用户点）和**完全访问**；「自主模式」（只有危险命令问）先不做，连它要用的危险命令判定器一起放到后续目标。 |
+| 2   | 问了之后**是否等待由档位决定**：请求批准等用户，完全访问从不等。                                                                                                                                                     |
+| 3   | 完成通知移出「需要你」（按评审推荐；等新启动器发出后生效，见 N1）。                                                                                                                                                  |
+| 4   | 「动态」的日记流成为**全端默认**，看板降为一种视图。这推翻 2026-12-22「看板为默认」的决定（`ui/src/features/activity/activity-params.ts:3-6`）。                                                                     |
+| 5   | 画像**入口前置**：用户配自己的用户名，可以配多个；每个用户名有自己的画像，每个机器人都能认出他；进界面时选哪个用户名，用的就是谁的画像。所有控制界面用户共用 `operator` 的做法是旧的，不再沿用。**多用户默认开。**   |
+| 6   | 后台任务保持默认关，本目标不动它。                                                                                                                                                                                   |
+| 7   | 出错要推送、不计数；免打扰不在本目标（等第 2 项的落地稳定后再定）。                                                                                                                                                  |
+| 8   | 「稍后」不在本目标。                                                                                                                                                                                                 |
+| 9   | 重跑的结果只落控制界面；重跑本身属于后续目标。                                                                                                                                                                       |
+
+**两档卡的文案（2026-12-31 定：A 套「直白」）。** 规格只定了两张卡的名字和「一句说明 + 到点会怎样」；文案曾带三个选项（A 直白 / B 用户视角 / C 短句加提醒）问过操作者，没有等到回答，先按 A 套落地；同日操作者授权「一切由你判断」，A 套即为定稿。落地的两句——
+
+- 完全访问：「它跑命令前不问你，直接做。」/「不会停下来等你。」（Full access: It runs commands without asking you first. / Nothing stops to wait for you.）
+- 请求批准：「它每跑一条命令都先问你。」/「30 分钟没人回，就不执行。」（Ask first: It asks you before every command. / No answer in 30 minutes: it does not run.）
+
+文案只在 `ui/src/i18n/locales/zh-CN.ts` 与 `en.ts` 的 `security.mode` 里，换哪一套都是改这几行，不影响测试（测试按行为写，不按文案写）。
+
+### 1.2 判断（写规格的人定的；操作者 2026-12-30 已复核，改了两条，其余没有异议）
+
+1. **请求批准问了没人答：30 分钟后停下、不执行**，卡上事先写明「到点它会停下」。今天已经设成「询问」的用户，他的回退设置不动——不替用户改已有的选择。理由：睡一觉醒来看到「它夜里想删 X，你没回，停了」，比醒来发现一条没见过的命令已经跑了要好。
+2. **两档是两组预设**（见阶段一的表），不加新的配置取值；高级折叠里保留现有的四个下拉。界面显示的「生效档位」按两处配置取严后的结果算，不只看界面写的那一份。
+3. **身份就是入口选的用户名**（握手增量字段带上来），不做一人一个令牌：设备配对和操作者令牌仍是准入；同一个人在几台设备上选同一个用户名，读到的是同一份画像。
+4. **第一个用户名接在现有 `operator` 的数据上**，不搬任何文件；其余用户名各自新建。旧用户的会话键仍是 `agent:<机器人>:main`，新用户是 `agent:<机器人>:ui:<用户名>`——认知层从会话键末段取用户号（`src/cognitive/identity.ts:118-124`），解析器不用改。
+5. **第一版只隔离「画像 + 与机器人的主对话」。** 从界面打开的其他会话、机器人的记忆文件（`MEMORY.md`、每日记忆）、待办清单仍按机器人共享、全员可见。要不要继续隔离，见停止条件 5。
+6. **开关 `gateway.controlUi.multiUser` 默认开**（操作者 2026-12-30）；关掉即回到今天的单用户行为。**只有一个用户名时不出现选择屏**，登记表在第一次改动时才落盘——所以老用户升级后看到的和今天一样，默认开才是安全的。
+
+前两个阶段不需要开关：它们不改任何现有用户的默认行为，或者是对操作者已选定的呈现方式的替换。
+
+### 1.3 现状（2026-12-30 在代码里核对过；改动前别重查，引用这里）
+
+**命令审批**
+
+| 处           | 事实                                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 配置         | `tools.exec.security`（`deny` / `allowlist` / `full`）与 `tools.exec.ask`（`off` / `on-miss` / `always`）在 `src/config/types.tools.ts:244-246`、`src/config/zod-schema.agent-runtime.ts:441-442`；回退 `askFallback`（`deny` / `allowlist` / `full`）只存在于 `~/.kaijibot/exec-approvals.json`（`src/infra/exec-approvals.ts:122-141`、清洗 `:311-314`） |
+| 默认值       | `security: full`、`ask: off`、`askFallback: full`、超时 30 分钟（`src/infra/exec-approvals.ts:167-172`）——今天的默认安装就是「完全访问」，且问了没人答 30 分钟后照跑                                                                                                                                                                                       |
+| 生效策略     | `kaijibot.json` 与策略文件两处取更严：`effectiveAsk = maxAsk(...)`（`src/infra/exec-approvals-effective.ts:199-201`）；`maxAsk` 的顺序表 `{ off: 0, "on-miss": 1, always: 2 }`（`src/infra/exec-approvals.ts:932-935`）                                                                                                                                    |
+| 何时问       | `requiresExecApproval`（`src/infra/exec-approvals.ts:699-717`）：`always` 必问；已有「总是允许」记录的不问；`on-miss` 且白名单模式且未命中才问。到点回退 `resolveBaseExecApprovalDecision`（`src/agents/bash-tools.exec-host-shared.ts:169-190`）                                                                                                          |
+| 危险命令判定 | **不存在。** 安全模型纯白名单，默认白名单为空（`src/infra/exec-approvals.ts:389-391`、`:420-423`）；仓库里没有任何危险模式表，也没有模型判定——这是「自主模式」放到后续目标的原因                                                                                                                                                                           |
+| 「总是允许」 | `ask === "always"` 时网关不允许（`src/infra/exec-approvals.ts:944-952`、`src/gateway/server-methods/exec-approval.ts:367-376`）；界面照画这个按钮                                                                                                                                                                                                          |
+| 界面入口     | `ui/src/features/system/security/SecuritySection.tsx:16-17`（四个下拉：安全级别、询问、回退、技能自动允许）；文案 `ui/src/i18n/locales/zh-CN.ts:1029-1050`、`en.ts:1088-1104`；读写 `exec.approvals.get` / `exec.approvals.set`（`src/gateway/server-methods/exec-approvals.ts:99-130`）                                                                   |
+
+**控制界面的身份**
+
+| 处             | 事实                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 聊天时的用户号 | `chat.send` 一律映射成 `operator`：`SenderId: resolveOperatorSenderId(clientInfo?.id) ?? clientInfo?.id`，名字取 `clientInfo.displayName`（`src/gateway/server-methods/chat.ts:1947-1949`）。`OPERATOR_USER_ID = "operator"`、五个映射的客户端 id 在 `src/cognitive/identity.ts:17`、`:30-36`                                                                                                                                                                              |
+| 界面写死的名字 | `displayName: "KaijiBot Control UI"`、角色 `operator`（`ui/src/gateway/gateway.ts:143-146`、`:385-394`）——模型看到的「发话人」是这个名字，不是用户的名字                                                                                                                                                                                                                                                                                                                   |
+| 认证           | 网关只有一个令牌（`gateway.auth.token` 是单个 `SecretInput`），没有多令牌；配对设备各有一份 ed25519 身份和按角色签发的设备令牌，但设备记录里没有用户（`src/infra/device-pairing.ts:65-81`）。握手参数里没有可自由填写的用户字段（`src/gateway/protocol/schema/frames.ts:20-70`）                                                                                                                                                                                           |
+| 会话键         | 控制界面固定用 `agent:<机器人>:main`（`src/routing/session-key.ts:156-163`）；飞书私聊是 `agent:<机器人>:direct:<open_id>`。界面写死 `agent:<机器人>:main` 的地方：`ui/src/domain/session-list.ts:34-36`、`ui/src/features/bot/BotPage.tsx:59-66`、`ui/src/app/panes.tsx:78`、`ui/src/features/conversations/ConversationNav.tsx:210`、`ui/src/features/home/HomePage.tsx:185`、`ui/src/features/system/bots/BotsToolsTab.tsx:75`、`ui/src/features/activity/board.ts:174` |
+| 认知数据的键   | 画像、纠错、演化、洞察、碎片、任务都是 `cognitive/<子系统>/<agentId>/<userId>.json`（各 `store.ts`）；发话人优先于会话键（`src/cognitive/identity.ts:88-98`、`src/auto-reply/reply/get-reply-run.ts:308-326`）。两个控制界面用户会撞在同一个 `(agentId, "operator")` 上                                                                                                                                                                                                    |
+| 读画像的页面   | 认知页默认读列表里第一个人，不管是谁（`ui/src/features/system/cognitive/CognitiveSection.tsx:125`）；主动洞察对 `operator` 的投递靠找任何一个以 `:main` 结尾的会话（`src/gateway/cognitive-delivery.ts:52-61`）                                                                                                                                                                                                                                                            |
+| 启动器         | 每个网关档案存 `wsUrl / deviceToken / scopes / notifyEnabled`，没有用户名；网页里的令牌是网关注入给本机客户端的                                                                                                                                                                                                                                                                                                                                                            |
+
+**「动态」的默认视图**
+
+| 处     | 事实                                                                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 默认   | 不带 `view` 的地址就是看板（`ui/src/features/activity/activity-params.ts:37-51`、`:54-62`）                                                                               |
+| 钉住的 | `ui/src/features/activity/activity-params.test.ts:13-16`、`:47`、`:69`、`:93`；`ActivityPage.test.tsx:29`；`ActivityNav.test.tsx:141`；`docs/web/control-ui.md:34`、`:82` |
+
+两页的其余缺口与证据见评审稿第 3 章。
+
+### 1.4 已经做好、不要弄坏的地方
+
+命令许可卡的「允许一次 / 拒绝」、提问卡的选项加自己输入、tab 徽标与首页横条、事件墙和泳道时间线两个视图、「从通知点进来落到那一条」的深链（`ui/src/domain/deep-link.ts:69-80`）、设备配对、文档附件，以及 chat-parity 修好的流式对话（C1–C8）。顶栏的短标签不折行契约（`ui/src/app/topbar-layout.test.ts`）。
+
+## 2. 验证环境
+
+沿用 chat-parity 的做法（长期记忆 `control-ui-verify-without-model-key`，评审的截图员 2026-12-30 按它跑通过一遍）：一次性开发网关（临时 `KAIJIBOT_CONFIG_PATH` / `KAIJIBOT_STATE_DIR`，端口 18796 起，`gateway.mode: "local"`，固定实验令牌经 `#token=` 打开）+ 脚本化 OpenAI 兼容模型（应答 `/v1/chat/completions`，记录请求体）+ Chrome 无头（`--remote-debugging-port=9223`）。浏览器核对 320 / 390 / 480 px，zh-CN 和 en 各一遍。证据放 `.goal/evidence/needs-you-activity/`。收尾停掉实验进程、删临时目录、关实验页；不碰生产网关，不复制其认证文件。
+
+多用户阶段的实验配置要有两个用户名；权限阶段要让脚本模型发起一次工具调用。权限阶段起，实验室把 `HOME` 和 `KAIJIBOT_HOME` 一起指进临时目录，只设状态目录不够：审批策略文件的路径写死为 `~/.kaijibot/exec-approvals.json`（`src/infra/exec-approvals.ts:183-185`），不跟 `KAIJIBOT_STATE_DIR` 走，界面上的 `exec.approvals.set` 会写到操作者的生产审批设置（P1 的发现，2026-12-31）。
+
+## 3. 清单（16 项，四个阶段）
+
+每项都先写回归测试（或先留复现记录），确认它在改代码前是红的，再改到绿。证据两份放 `.goal/evidence/needs-you-activity/<编号>-red.txt` 与 `<编号>-green.txt`。完成一项就在这里打勾。
+
+### 阶段一：命令权限两档（P1）
+
+两档是两组预设，落在现有的键上，不加新取值；`security` 两组都不动（今天是 `full`）：
+
+| 模式     | `ask`    | `askFallback`    |
+| -------- | -------- | ---------------- |
+| 完全访问 | `off`    | （不问，用不上） |
+| 请求批准 | `always` | `deny`           |
+
+- [x] **P1 界面：两种模式。** `ui/src/features/system/security/SecuritySection.tsx` 顶部两张单选卡（完全访问 / 请求批准），每张一句说明和到点会怎样；选中即写入上表（走现有的 `exec.approvals.set`，仍要确认）。四个原有下拉收进「高级」折叠。两组都对不上现有配置时显示「自定义」并保留原值，直到用户点了一档；生效档位与写入的不一致时（`kaijibot.json` 更严，`src/infra/exec-approvals-effective.ts:199-201`）在卡下说明。「请求批准」下许可卡不画「总是允许」（网关会拒，`src/gateway/server-methods/exec-approval.ts:367-376`）。
+  - 测试：`SecuritySection` 的测试——读出两组预设各显示对应的档位；点每一档写入对应的键；自定义配置不被改写；高级折叠展开后四个下拉仍在；`AttentionCard` 的测试——「请求批准」下没有「总是允许」。
+  - 文案：中英同时加，`pnpm ui:i18n:check` 过。
+  - 落地记录（2026-12-31，第 1 轮）：预设与取严的算法在 `ui/src/features/system/security/permission-mode.ts`；测试是同目录的 `SecuritySection.test.tsx`（13 条）与 `ui/src/features/inbox/AttentionCard.permissions.test.tsx`（5 条）。写规格时没想到、实现时定下的四点：(1) 点卡立刻出确认条（手机上点完只等「保存」会让人以为已经生效），取消只是收起确认条、改动留在表单里；(2) 「完全访问」只把 `ask` 写成 `off`，回退留原值（不问就用不上），`security` 两档都不动；(3) 「完全访问」的判定还要求 `security` 是 `full`——白名单或全部拒绝会不问就拦下命令，不算完全访问；(4) 取严后的结果可能哪一档都不是（策略文件从不问、`kaijibot.json` 总是问，回退停在默认的「全部放行」：每条都问，但到点照样跑），这时说明里列出三个实际值，不冒充「请求批准」。许可卡不猜配置：它用 `exec.approval.get` 问网关这条命令允许哪些决定（`allowedDecisions`），按答案画按钮，查不到或查失败就保持今天的三颗按钮（`ui/src/rpc/approvals.ts` 的 `fetchExecApprovalInfo`）。证据：`P1-red.txt`（同一套测试对原始代码 16 红 2 绿）、`P1-green.txt`（44/44）、`P1-lab.txt` 与 9 张截图（390 px 中英、一张确认条、一张宽屏并排）。实验室要把 `HOME` 和 `KAIJIBOT_HOME` 一起指进临时目录，因为审批文件的路径不跟状态目录走（`src/infra/exec-approvals.ts:183-185`）。收尾判据里属于 P1 的部分同日做完：`docs/web/control-ui.md` 多了一节「Command permission (系统›安全)」；`pnpm check:ci` 9/9（门禁输出摘录在 `P1-gates.txt`）。
+
+阶段判据：P1 勾选；`pnpm test ui/`、`pnpm check` 退出码 0；浏览器证据（390 px 中英，两档各一张，「请求批准」下的一张许可卡）。
+
+### 阶段二：「需要你」的口径与诚实（N1–N5）
+
+只改界面和浏览器通知，不改协议。
+
+- [ ] **N1 徽标只数决定。** 徽标与首页横条只数许可、提问、配对三类（`ui/src/app/AppShell.tsx:75-91`、`ui/src/features/home/HomePage.tsx:430-434`）；运行出错单独成组「出错了」，推送、挂不带数字的红点、不进徽标；只有出错而没有待决定的事时，横条写「N 件出错」。完成通知先收进「今天完成」折叠、每张带「知道了」，等新启动器发出后移到「动态」（决定 3）。
+  - 测试：`AppShell.badge.test.tsx`、`InboxNav.test.tsx`、`HomePage` 的测试——一条许可 + 一条出错 → 徽标 1、红点在；只有一条出错 → 徽标无、红点在。
+- [ ] **N2 卡片四行。** ① 类型词 + 「已等 X」，每分钟走字，有「天」单位（`ui/src/features/inbox/AttentionCard.tsx:128`、`ui/src/domain/bot-status.ts:197-217`）；② 为什么停：提问卡「它要你选：…」，许可卡写是哪件事引出的（这一行要等条目带会话键，现在先留空）；③ 具体内容只出现一次；④ 按钮。卡上写到点会怎样，按生效设置写（读 `exec.approvals.get`）：请求批准「到点它会停下」，完全访问不出现这张卡。
+  - 测试：`AttentionCard.test.tsx`——「已等」每分钟变化、超过 24 小时显示「天」；提问只画一次；两种设置下的到点文案。
+- [ ] **N3 点开就能做决定。** 手机上点卡片 = 底部抽屉，动作按钮固定在抽屉底部（`ui/src/components/Sheet.tsx` 的 `footer`）；从通知点进来直接开抽屉；通知类点开即「知道了」并且抽屉随之关闭（今天抽屉还开着、底下的卡已经没了，`ui/src/features/inbox/InboxPage.tsx:47-72`）；「出错了」组有「都算了」，逐条确认（现有的「全部标为已确认」会连完成一起清，`src/gateway/attention-registry.ts:712-726`，不用它）。
+  - 测试：`InboxPage.test.tsx`、`AttentionCard.test.tsx`——抽屉里有按钮；点「详情」后通知类条目被确认且抽屉关闭；「都算了」只确认出错类。
+  - 浏览器：390 px，软键盘不会盖住抽屉底部的按钮（盖住就把按钮挪到抽屉顶部，并在汇报里说明）。
+- [ ] **N4 状态说实话。** 拉取失败整页「没拿到清单 · 重试」（`ui/src/state/initial-sync.ts:152-172`、`InboxPage.tsx:163-168`）；老版本网关写「不支持」（`initial-sync.ts:92-96`）；界面和网关断开时出黄条、按钮变灰；动作失败先给中文（`AttentionCard.tsx:100-101`、`question-card.tsx:78`）；网关重启后有未决条目对不上时写「重启时有 N 件没等到你，已失效」，只在网关运行时长（`uptimeMs`，`src/gateway/protocol/schema/snapshot.ts:51`）短于上次间隔时才立，分得清「重启了」和「你已经在别处批了」；页面重新可见时重拉清单。
+  - 测试：`InboxPage.test.tsx`——拉取失败一次后重试按钮出现并可用；不支持时不出「现在没有需要你的事」；短运行时长立「已失效」、长运行时长不立。
+- [ ] **N5 通知与锁屏。** 出错照推、不计数；浏览器通知点开即确认（现状）；安卓锁屏只写「KaijiBot 需要你」，不露原始命令（`android/app/src/main/java/com/kaiji/launcher/core/AttentionEvents.kt:58-63`）；完成与转交的通知落到那段对话（`#session=<key>`，`ui/src/domain/deep-link.ts:67-80` 的解析路径）。
+  - 安卓那一处需要本机构建；构建不了就停下汇报（停止条件 3）。
+
+阶段判据：N1–N5 勾选；`pnpm test ui/`、`pnpm ui:i18n:check`、`pnpm check` 退出码 0；浏览器证据（320 / 390 / 480 px 中英，至少：有一条许可、一条提问、一条出错、只有出错、拉取失败、抽屉里做决定）。
+
+### 阶段三：「动态」的日记流（D1–D4）
+
+- [ ] **D1 日记流成为全端默认。** `ActivityView` 多一个 `diary`，不带 `view` 的地址落到它；看板、事件墙、时间线降为视图（`ui/src/features/activity/activity-params.ts:37-62`）。1.3 列出的钉住的测试与 `docs/web/control-ui.md` 同步改，注释里写明是操作者 2026-12-30 的决定取代了 2026-12-22 的。
+  - 测试：`activity-params.test.ts`、`ActivityPage.test.tsx`、`ActivityNav.test.tsx` 的默认视图用例先红后绿；三个旧视图各自的用例原样通过。
+- [ ] **D2 日记卡。** 一张卡一件事，从同一份缓冲区来；卡头一枚来源章，第一步三种：替你做了、在等你、出错了；三行：一句结果（第一步用回复的首行）、为什么（用户当时的话截一行，或它的理由）、动了什么和时间；点卡 = 抽屉：结果 → 为什么 → 经过（工具行默认收起）→ 参数。
+  - 测试：`derive` 的新函数——一次有工具调用的运行折成一张卡，结果行取回复首行；出错的运行章是「出错了」；等待中的运行章是「在等你」。
+- [ ] **D3 页头与各种空。** 标题「动态」加日期，「从 hh:mm 连接起」降为页脚小字；离开超过 30 分钟回来给一句「你不在的这段时间」，写明覆盖范围（只含最近 24 小时、最近 12 段对话，不含定时与心跳）；「现在」压成一行可横滑的状态胶囊，点开才列卡；动态 tab 不挂数字徽标。空（今天真没事）、没读到记录、断线各有文案。手机上的可见标题改 `ui/src/app/panes.tsx:33` 的名单与 `ui/src/app/AppShell.test.tsx:221-227` 的断言。
+  - 测试：`ActivityPage.test.tsx`——三种空态文案；离开摘要只在超过 30 分钟时出现并写明覆盖范围；手机布局有可见标题。
+- [ ] **D4 回填与断线。** 重连后补读重做：只读上次读到之后、这次连上之前结束的轮次，与实时帧按时间戳去重，给回填的轮次一个稳定键（今天整段替换、只有上界，重读会让同一件事出现两次：`ui/src/state/activityBuffer.ts:78-86`、`:143`，`ui/src/features/activity/backfill.ts:19-21`、`:40-47`）；断线时横幅「hh:mm–hh:mm 的记录没读到 · 重试」；页面重新可见时补读；时间线的时钟往上翻时暂停、离开再回来还在（`ActivityPage.tsx:87`）。
+  - 测试：`backfill.test.ts`、`activityBuffer` 的测试——同一轮次补读两次只出现一次；断线期间的轮次在重连后被读到；暂停状态跨离开保留。
+
+阶段判据：D1–D4 勾选；`pnpm test ui/`、`pnpm ui:i18n:check`、`pnpm check` 退出码 0；浏览器证据（320 / 390 / 480 px 中英，至少：默认落在日记流、有替你做了 / 在等你 / 出错了三种卡、离开摘要、断线横幅、三个旧视图各一张）。
+
+### 阶段四：入口前置的多用户画像（U1–U6）
+
+- [ ] **U1 开关与用户名登记表。** 新配置键 `gateway.controlUi.multiUser`，**默认 `true`**（五个地方同步：zod、标签、帮助、类型、生成文件）。登记表放状态目录 `users.json`（原子写），第一项是旧身份 `{ id: "operator", legacy: true }`，名字可改；其余项 `{ id: 用户名的 slug, name }`。登记表在第一次改动时才落盘，不为只有旧身份的安装创建文件。四个增量方法：`ui.users.list` / `create` / `rename` / `remove`，都要 `operator.admin` 范围。删用户名不删画像数据（文件留在原地，同名重建可接回）。开关关掉时这些方法回「不支持」，握手不带用户，其余行为与改前逐字相同。
+  - 测试：`src/config` 的回归测试走 `validateConfigObject`（默认值与关闭两种）；登记表的增改删、slug 冲突、删除保留数据、未改动不落盘；方法在开关关掉时的回应。
+- [ ] **U2 握手带用户。** `connect` 参数增量加 `user?: { id }`（`src/gateway/protocol/schema/frames.ts:20-70`），`hello-ok` 回显生效的用户；`chat.send` 的发话人取它：旧身份仍是 `operator`，其余是用户名，名字是用户起的名字（`src/gateway/server-methods/chat.ts:1947-1949`）。新用户的会话键是 `agent:<机器人>:ui:<用户名>`；从 `sessions.create` 开的会话也归这个用户。协议文档 `docs/gateway/protocol.md` 同步。
+  - 测试：握手带用户与不带用户的两种连接；`chat.send` 的 `SenderId` / `SenderName`；会话键的形状；`resolveCognitiveUserId("agent:main:ui:kaiji")` 得 `kaiji`。
+- [ ] **U3 界面入口：谁在用。** 连上后，用户名多于一个时第一屏列出它们（记住上次的选择；有「添加用户名」），选一个再进界面；顶栏菜单里可切换。只有一个用户名时不出现这一屏，和今天一样。界面里写死 `agent:<机器人>:main` 的地方（1.3 列了七处）改成「当前用户的主会话」；对话页列表里当前用户的主会话排最前。
+  - 测试：`AppShell` / 新的入口组件的测试——两个用户名时出现选择屏，选择后连接带上用户；一个用户名时不出现；切换后主会话键随之变化。
+  - 浏览器：390 px 中英，选择屏、添加用户名、切换。
+- [ ] **U4 每个机器人认得出他。** 发话人名字进模型的上下文（`SenderName`，`src/auto-reply/reply/get-reply-run.ts:869-871`）；画像与纠错按 `(agentId, 用户名)` 各读各的（`get-reply-run.ts:308-326` 现状即如此）；认知页读当前用户（`ui/src/features/system/cognitive/CognitiveSection.tsx:125` 不再取列表第一个人）。先在 `docs/ACCEPTANCE.md` 加一节「控制界面多用户画像」的 happy path 与 reverse acceptance，再写测试。
+  - 测试：两个用户名、两份不同的画像 → 模型请求体里的「User Cognitive Profile」不同、发话人名字不同；一个用户的新画像不写进另一个的文件。
+- [ ] **U5 先查后定：主动洞察对控制界面用户的投递。** 查清 `src/gateway/cognitive-delivery.ts:52-61` 对非 `operator` 的控制界面用户怎么找落点、节奏调度怎么判定「用户 24 小时内活跃」，写成一页结论（证据目录 `U5-notes.md`）再定做法；需要改调度或投递的部分超出「增量」就停下汇报。
+- [ ] **U6 启动器。** 先查：入口选择在网页里做完后，启动器要不要改 Kotlin 才能在手机上达成「入口前置」（记住用户名、档案与用户名的对应）。要改且本机构建不了 → 停下汇报。
+
+阶段判据：U1–U6 勾选；`pnpm test src/config`、`pnpm test src/gateway`、`pnpm test src/cognitive`、`pnpm test ui/`、`pnpm check`、`pnpm check:ci` 退出码 0；`node scripts/regression-flag-diff.mjs src/gateway --flag gateway.controlUi.multiUser` 退出码 0（开关开与关各跑一遍）；浏览器证据（两个用户名各自的对话与认知页；只有一个用户名时没有选择屏）。
+
+### 收尾判据
+
+全量 `pnpm test` 退出码 0（单独跑，按仓库说明）；`docs/web/control-ui.md`、`docs/gateway/protocol.md`、`docs/ACCEPTANCE.md` 已更新；`AGENTS.md` 里「操作者身份」那段改成新的做法；本规格各项勾选；证据齐全。
+
+### 不在本目标里（后续目标）
+
+自主模式（仅危险命令问）和它的危险命令判定器——加一个 `ask` 取值要动这些地方：`src/infra/exec-approvals.ts`（含 `maxAsk` 的顺序表 `:932-935`）、`src/config/zod-schema.agent-runtime.ts`、`src/config/schema.base.generated.ts`（生成）、`src/config/types.tools.ts`、`src/node-host/invoke.ts`、`src/commands/doctor-security.ts`、`src/auto-reply/commands-registry.shared.ts`、`src/auto-reply/reply/exec/directive.ts`、`src/gateway/sessions-patch.ts`、`ui/src/features/system/security/SecuritySection.tsx`、两份语言文件。认知层接进两页（「主动找你」「学到了」「忍住没说」「在盯」）；飞书、微信里直接回答提问与审批；条目补字段（会话键、运行号、过期时间、来源）、过期时广播、`attention.ack_all {kinds}`、重跑、稍后、24 小时以外的读法；免打扰。
+
+## 4. 通用规则
+
+- 动代码前读 `VERIFICATION.md` 并照做：先有红的回归测试，再改到绿；汇报时说清哪些验证过、哪些没有。
+- 协议只做增量，不改既有字段的语义；`src/gateway/protocol/*` 是契约，改动要同步文档。
+- 新配置键走五个地方（zod、标签、帮助、类型、生成文件），回归测试走 `validateConfigObject`。
+- 界面短标签永不折行；新增的栏、胶囊、徽章按 `ui/src/app/topbar-layout.test.ts` 的契约做，并在真实浏览器 320–480 px 中英双语核对。语言文件两份手改，键集一致。
+- 不得为了达标去改测试、基准或判据；不得删减或放宽既有断言；不得改基线、快照、期望失败文件。D1 改默认视图时改的是被决定取代的断言，要在提交说明里写明。
+- 提交只用 `scripts/committer "<msg>" <file…>`。操作者 2026-12-31 授权：阶段判据过了即提交并进入下一阶段，不再等发话；仍不推送、不发版、不改版本号。不用 git stash，不切分支。
+- 不装新依赖、不动 `pnpm-lock.yaml`。生产网关（launchd、全局安装、`~/.kaijibot` 下的配置和认证）不碰。
+- 不替用户改已有的审批设置：两档只在用户点选时写入。
+- 仓库内文件引用用相对仓库根的路径。汇报用中文，结论先行。
+
+## 5. 推进规则（原「停止条件」；操作者 2026-12-31 改为：目标完成前不再停下，一切由执行者判断）
+
+操作者原话：「我不希望在目标完成前再有停下，你修改目标条件，不要再等我操作，一切由你判断」。原来的七条停止条件改写如下——能做的直接做，做不了的如实记下、继续下一项：
+
+1. 任一阶段的判据全部通过：用 `scripts/committer` 提交（不推送），直接进入下一阶段，不等发话。
+2. 危险命令相关、自主模式相关的内容仍不在本目标：遇到就绕开，记进「不在本目标里」。
+3. 要改安卓启动器但本机构构建不了，或需要新增依赖、做非增量的协议改动：该子项记为「做不了」并写明原因，继续其余项，不等待。
+4. 要搬动或改写 `~/.kaijibot/cognitive/` 下的现有数据：仍然不做（这是禁碰，不是等待）；改用不碰数据的做法，换不了的子项记为「做不了」。生产网关、其认证文件、`pnpm-lock.yaml`、既有测试断言、用户已有的审批设置、版本号同理——禁碰清单不变。
+5. 多用户的隔离范围要扩大时（从界面开的其他会话、机器人的记忆文件、待办清单按用户分开）：不扩大，按第 1.2 节判断 4 执行（v1 只隔离画像和主对话）；问题和备选记进规格，留给后续目标。
+6. 本规格没覆盖的设计选择（入口选择屏的样子、日记卡的版面、两档卡的文案）：自行决定，把决定和放弃的备选记进规格，操作者事后可改。
+7. 某一项用同一思路连续 3 轮没通过：换思路；预算用尽仍不过的，如实不勾、写明卡在哪，继续下一项。第 6 节的轮数是参考，不是停点。
+
+## 6. 预算
+
+最多 74 轮迭代：阶段一 ≤ 6，阶段二 ≤ 20，阶段三 ≤ 20，阶段四 ≤ 28。每轮只推进一项，并跑它的判据。提交之后用同一段目标文本续跑，进度以第 3 节的勾选为准。
+
+## 7. 启动用的 goal 文本（操作者 2026-12-30 确认并启动的就是这一版）
+
+```
+目标：先读 .goal/SPEC-needs-you-activity.md 再执行。命令权限两档（请求批准 / 完全访问，默认完全访问；请求批准问了没人答，30 分钟后停下不执行）、「需要你」只数决定并点开就能做决定、「动态」的日记流成为全端默认、控制界面入口前置的多用户画像（默认开；每个用户名自己的画像，每个机器人认得出他）。按规格第 3 节的 P1、N1–N5、D1–D4、U1–U6 共 16 项逐项推进并勾选，每轮只推进一项并跑它的判据；先有红的回归测试再改到绿。范围：只许动规格各项点名的文件——界面 ui/src 下的 inbox、activity、system/security、system/cognitive、home、notifications、app、state、domain、gateway、components、rpc、i18n；网关与协议仅做增量（src/gateway/protocol/schema、server-methods、server/ws-connection，以及 U5 定了之后的 cognitive-delivery.ts）；新配置键的五个地方与生成文件（src/config）；U4 需要的认知层增量（src/cognitive、src/auto-reply/reply/get-reply-run.ts）；文档 docs/web/control-ui.md、docs/gateway/protocol.md、docs/ACCEPTANCE.md 与 AGENTS.md 的「操作者身份」一段；安卓仅 N5、U6，且只在本机能构建时改；证据写 .goal/evidence/needs-you-activity/，勾选写规格第 3 节。禁碰：生产网关（launchd、全局安装、~/.kaijibot 下的配置和认证）；pnpm-lock.yaml 与任何新依赖；既有测试断言、基线、快照、期望失败文件（D1 改默认视图时被决定取代的断言除外，提交说明里写明）；用户已有的审批设置（两档只在用户点选时写入）；版本号；git stash、切分支、推送、发版。完成判据：(1) 规格第 3 节 16 项全部勾选，每项在证据目录有 <编号>-red.txt 与 <编号>-green.txt；(2) pnpm test ui/ 退出码 0；(3) pnpm ui:i18n:check 退出码 0；(4) pnpm test src/config、pnpm test src/gateway、pnpm test src/cognitive 退出码均为 0；(5) node scripts/regression-flag-diff.mjs src/gateway --flag gateway.controlUi.multiUser 退出码 0 且输出没有 REGRESSIONS；(6) pnpm check 与 pnpm check:ci 退出码均为 0；(7) pnpm build 退出码 0；(8) 全量 pnpm test 退出码 0（单独跑，只看退出码）；(9) 各阶段判据列出的浏览器截图齐全（320 / 390 / 480 px，zh-CN 与 en），含「只有一个用户名时没有选择屏」。停止条件（2026-12-31 操作者改为「目标完成前不再停下，一切由你判断」，细则见第 5 节）：(1) 任一阶段判据全部通过——用 scripts/committer 提交（不推送），直接进入下一阶段，不等发话；(2) 危险命令相关、自主模式相关的内容不在本目标，遇到就绕开并记下；(3) 要改安卓启动器但本机构构建不了，或要新增依赖、做非增量的协议改动——该子项记为「做不了」并写明原因，继续其余项；(4) 要搬动或改写 ~/.kaijibot/cognitive/ 下的现有数据——仍然不做，改用不碰数据的做法，禁碰清单不变；(5) 多用户的隔离范围要扩大——不扩大，按规格判断 4 执行，问题和备选记进规格；(6) 规格没覆盖的设计选择——自行决定，把决定和放弃的备选记进规格；(7) 某一项用同一思路连续 3 轮没通过——换思路，仍不过的如实不勾、写明卡在哪，继续下一项；(8) 提交用 scripts/committer，每个阶段判据过了就提交，不推送。汇报用中文，结论先行。预算：最多 74 轮迭代（阶段一 ≤ 6，阶段二 ≤ 20，阶段三 ≤ 20，阶段四 ≤ 28）。
+```
+
+提交之后续跑，用同一段文本前面加 `/goal` 即可；进度以第 3 节的勾选为准。

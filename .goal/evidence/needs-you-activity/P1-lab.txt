@@ -1,0 +1,32 @@
+P1 浏览器证据的实验室说明（2026-12-31 00:03–00:06）
+====================================================
+
+环境：一次性实验网关，仓库构建产物（kaijibot.mjs gateway --port 18796），家目录整个指进临时目录
+（HOME 与 KAIJIBOT_HOME 都是 /tmp/p1-lab）。这样做的理由：审批策略文件的路径写死为
+~/.kaijibot/exec-approvals.json（src/infra/exec-approvals.ts:183-185，expandHomePrefix → KAIJIBOT_HOME
+优先），不跟 KAIJIBOT_STATE_DIR 走；只设状态目录的话，界面上的 exec.approvals.set 会写到操作者的
+生产审批设置。真实文件 ~/.kaijibot/exec-approvals.json 全程修改时间保持 2026-12-30 20:48，未被动。
+模型：脚本化的 OpenAI 兼容替身（/tmp/p1-lab/stand-in.mjs，127.0.0.1:18797），对话里还没有工具结果时
+发一次 exec 工具调用（command: "ls -la"），之后用文字回答。不是真模型。配置：gateway.mode local、
+auth token、cognitive.enabled false；dist/control-ui 由 pnpm ui:build 产出。
+浏览器：Chrome 无头，--remote-debugging-port=9223，390×844（另有一张 900×700 看宽屏并排），
+语言靠 localStorage["kaijibot.i18n.locale"]（zh-CN / en）。
+
+经过与结果
+----------
+1. 初始（没有审批文件 → 网关默认 ask off）：
+   - P1-390-zh-CN-full.png、P1-390-en-full.png：完全访问选中；「高级」折叠收起；没有修改。
+2. 点「请求批准」→ 立刻出确认条「把命令权限改成「请求批准」？」（P1-390-zh-CN-ask-confirm.png）→ 确认：
+   - 实验室 exec-approvals.json：defaults { security: "full", ask: "always", askFallback: "deny", autoAllowSkills: false }
+   - P1-390-zh-CN-ask.png、P1-390-en-ask.png：请求批准选中，「审批策略已保存。」
+3. 在「请求批准」下，对话页发「帮我看看当前目录里有什么文件」→ 替身发 exec 调用 → 网关请求批准：
+   - P1-390-zh-CN-approval-ask.png、P1-390-zh-CN-inbox-ask.png、P1-390-en-approval-ask.png：
+     「需要你」里的许可卡只有 允许一次 / 拒绝 / 详情，没有「总是允许」。
+     卡片自己问 exec.approval.get（allowedDecisions: ["allow-once","deny"]），按答案画按钮。
+4. 点「允许一次」：网关日志 exec.approval.waitDecision 79347ms 后返回，卡片进「已处理 (1)」，替身收到后续请求。
+5. 切回「完全访问」（确认条「Change command permission to Full access?」）：
+   - 实验室 exec-approvals.json：defaults { security: "full", ask: "off", askFallback: "deny", autoAllowSkills: false }
+     （完全访问只把 ask 写成 off；回退留原值，不问就用不上；security 两档都不动）。
+6. P1-wide-en-full.png：900 px 下两张卡并排，图例横跨。
+
+替身收到的请求数：5 次 /v1/chat/completions。实验室进程、临时目录在收尾时删除。
