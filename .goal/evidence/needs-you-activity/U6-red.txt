@@ -1,0 +1,13 @@
+U6 red（2026-12-31）：无红——查清结论是「不需要改 Kotlin」（全文见 U6-notes.md），本轮没有启动器生产改动，也就没有「先红后绿」的改动点。新增的 4 条 Kotlin 锁行为测试（android/app/src/test/java/com/kaiji/launcher/core/MultiUserLinksTest.kt）在未改的启动器上直接绿，运行输出如下。
+
+===== cd android && ANDROID_HOME=/Users/kaiji/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest --tests "com.kaiji.launcher.core.MultiUserLinksTest" --rerun-tasks =====
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 4s
+25 actionable tasks: 25 executed
+TEST-com.kaiji.launcher.core.MultiUserLinksTest.xml: tests="4" skipped="0" failures="0" errors="0"
+退出码 0
+
+4 条：具名用户的会话键 agent:main:ui:kaiji 在深链 fragment 里编码一致、logSafe 不含令牌；设备身份键 kaijibot-device-identity-v1 ≠ 记住的用户键 kaijibot.uiUser，种子页在网关 origin 下；原生握手帧不带 user；带 user 的 hello-ok 照常解析。

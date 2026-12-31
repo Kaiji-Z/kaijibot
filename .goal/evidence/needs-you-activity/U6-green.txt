@@ -1,0 +1,23 @@
+U6 green（2026-12-31）：查清不需要改 Kotlin；新增 4 条锁行为测试，定向与全套都绿。
+
+===== 定向：cd android && ANDROID_HOME=/Users/kaiji/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest --tests "com.kaiji.launcher.core.MultiUserLinksTest" --rerun-tasks =====
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 4s
+25 actionable tasks: 25 executed
+TEST-com.kaiji.launcher.core.MultiUserLinksTest.xml: tests="4" skipped="0" failures="0" errors="0"
+
+===== 全套：cd android && ANDROID_HOME=/Users/kaiji/Library/Android/sdk ./gradlew --offline :app:testDebugUnitTest --rerun-tasks =====
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 4s
+25 actionable tasks: 25 executed
+21 个测试类汇总：tests=126 skipped=0 failures=0 errors=0  退出码 0
+
+===== 结论 =====
+- 不改 Kotlin：WebView domStorageEnabled=true（GatewayActivity.kt:334），android/app/src/main 无任何清 WebView 存储的调用 → 网页记住的用户名（localStorage["kaijibot.uiUser"]，ui/src/domain/ui-user.ts:16）跨启动保留；localStorage 按网关 origin 分开存，档案（GatewayProfile，Profiles.kt:13-25）不带用户名字段 → 每个网关档案各记各的「谁在用」。
+- 种子页只写设备身份键 kaijibot-device-identity-v1（GatewayActivity.kt:287、GatewayLinks.kt:16），不碰 kaijibot.uiUser。
+- 深链 GatewayLinks.pageFor（GatewayLinks.kt:32-45）对 agent:main:ui:kaiji 与旧身份同规则编码；原生握手不带 user（GatewayFrames.kt:62），hello-ok 新字段被忽略（GatewayFrames.kt:137-153）。
