@@ -1,18 +1,26 @@
 import { leadLineOf, plainMarks } from "../../domain/lead-line.ts";
+import { isRunReason, type RunReason } from "../../domain/run-reason.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { textOfContent } from "../../domain/timeline.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { ActivityEntry } from "../../state/activityBuffer.ts";
 import { objectOfArgs, SUBTASK_SESSION, verbOfTool, type WallOutcome } from "./derive.ts";
 
-// The diary (D2, .goal/SPEC-needs-you-activity.md §3): the rolling buffer folded one card per
+// The diary (D2, D3; .goal/SPEC-needs-you-activity.md §3): the rolling buffer folded one card per
 // thing that happened. A card is a run — what the user asked, what the bot did with it and how
 // it went — in three lines: the result (the reply's first line; the gateway will have the model
-// write one in a later step), why (the user's words when the buffer has them), and what it
-// touched and when. The stamp over it is one of three: 替你做了, 在等你, 出错了. Pure, like
-// the wall's and the timeline's folds; the page renders what this returns.
+// write one in a later step), why (the user's words when the buffer has them, else the reason
+// the gateway started it), and what it touched and when. The stamp over it is one of four:
+// 替你做了, 在等你, 出错了, and 在做 for a run still working — that one is the now line's
+// (D3), left out of the default stream. Pure, like the wall's and the timeline's folds; the
+// page renders what this returns.
 
-export type DiaryStamp = "done" | "waiting" | "failed";
+export type DiaryStamp = "done" | "waiting" | "failed" | "running";
+
+/** The now line's pills (D3): every stamp but as a filter. */
+export type DiaryPill = DiaryStamp;
+
+export type NowPills = Record<DiaryPill, number>;
 
 export type DiaryStepKind = "tool" | "reply" | "error";
 
@@ -47,7 +55,67 @@ export type DiaryCard = {
   toolCount: number;
   waitingFor: { kind: "approval" | "question"; itemId?: string } | null;
   steps: DiaryStep[];
+  /** A turn the gateway started itself (a heartbeat, a cron…) rather than a person. */
+  system: boolean;
+  /** Why the gateway started it; null for a person's turn, or when the row did not say. */
+  reason: RunReason | null;
+  /** A running card's 「what it is on」: its last call still open. */
+  doing: { verbKey: string; object: string } | null;
 };
+
+/** What a frame says of the turn it belongs to (a backfilled frame says all three). */
+type Turn = { userText: string; system: boolean; reason: RunReason | null };
+
+const NO_TURN: Turn = { userText: "", system: false, reason: null };
+
+function turnOf(payload: Record<string, unknown>): Turn {
+  const userText = typeof payload.userText === "string" ? payload.userText : "";
+  const system = payload.system === true;
+  const reason = isRunReason(payload.reason) ? payload.reason : null;
+  return userText || system || reason ? { userText, system, reason } : NO_TURN;
+}
+
+/** A running card's line: the call it is on, if any has opened. */
+function doingOf(steps: readonly DiaryStep[]): DiaryCard["doing"] {
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const step = steps[index];
+    if (step?.kind === "tool" && step.outcome === "running") {
+      return { verbKey: step.verbKey ?? "activity.verbOther", object: step.object ?? "" };
+    }
+  }
+  return null;
+}
+
+/** The now line's counts (D3): the cards by stamp. */
+export function nowPillsOf(cards: readonly DiaryCard[]): NowPills {
+  const pills: NowPills = { running: 0, waiting: 0, failed: 0, done: 0 };
+  for (const card of cards) {
+    pills[card.stamp] += 1;
+  }
+  return pills;
+}
+
+/** 「你不在的这段时间」 (D3): what was done for the user since the page was last seen — the
+ *  runs that ended, done or failed — leaving out the gateway's own turns (不含定时与心跳) and
+ *  what still waits. */
+export function awaySummaryOf(
+  cards: readonly DiaryCard[],
+  since: number,
+  until: number = Number.POSITIVE_INFINITY,
+): { done: number; failed: number } {
+  const summary = { done: 0, failed: 0 };
+  for (const card of cards) {
+    if (card.system || card.startMs < since || card.startMs >= until) {
+      continue;
+    }
+    if (card.stamp === "done") {
+      summary.done += 1;
+    } else if (card.stamp === "failed") {
+      summary.failed += 1;
+    }
+  }
+  return summary;
+}
 
 /** How many tool calls a card's third line names; the drawer lists them all. */
 const TOUCHED_CAP = 3;
@@ -104,8 +172,9 @@ const closeCard = (state: OpenCard, endMs: number): void => {
   state.waiting = null;
 };
 
-/** The diary's cards, newest first. A run still working with nothing waiting is left out — it
- *  is the 「现在」 line's — and so is a subagent's run, which is its parent's work. */
+/** The diary's cards, newest first. A run still working is a card under 在做 (the now line's,
+ *  D3; the default stream leaves it out) and a subagent's run is not a card: it is its parent's
+ *  work. */
 export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
   const states = new Map<string, OpenCard>();
   /** The run open on a session, for the approval frames that carry no run of their own. */
@@ -115,7 +184,7 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
     .map((entry) => ({ entry, at: frameTs(payloadOf(entry.frame), entry.receivedAt) }))
     .toSorted((a, b) => a.at - b.at);
 
-  const stateOf = (runId: string, sessionKey: string, at: number, userText?: string) => {
+  const stateOf = (runId: string, sessionKey: string, at: number, turn: Turn = NO_TURN) => {
     let state = states.get(runId);
     if (!state) {
       state = {
@@ -132,6 +201,9 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
           toolCount: 0,
           waitingFor: null,
           steps: [],
+          system: false,
+          reason: null,
+          doing: null,
         },
         open: true,
         calls: new Map(),
@@ -143,8 +215,12 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
         openOnSession.set(sessionKey, state);
       }
     }
-    if (userText && state.card.why === null) {
-      state.card.why = oneLine(userText);
+    if (turn.userText && state.card.why === null) {
+      state.card.why = oneLine(turn.userText);
+    }
+    if (turn.system && !state.card.system) {
+      state.card.system = true;
+      state.card.reason = turn.reason;
     }
     return state;
   };
@@ -159,8 +235,7 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
         : typeof (payload.request as Record<string, unknown> | undefined)?.sessionKey === "string"
           ? String((payload.request as Record<string, unknown>).sessionKey)
           : "";
-    const userText =
-      typeof payload.userText === "string" && payload.userText ? payload.userText : undefined;
+    const turn = turnOf(payload);
 
     const mirroredTool = frame.event === "session.tool" && payload.stream === "tool";
     if (frame.event === "agent" || mirroredTool) {
@@ -219,7 +294,7 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
           }
           toolEdgesSeen.add(edge);
         }
-        const state = stateOf(runId, sessionKey, at, userText);
+        const state = stateOf(runId, sessionKey, at, turn);
         const name = typeof data.name === "string" ? data.name : "";
         const callId = typeof data.toolCallId === "string" ? data.toolCallId : "";
         if (phase === "start") {
@@ -287,7 +362,7 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
       const message = payload.message as { role?: string; content?: unknown } | undefined;
       if (message?.role === "user") {
         // The words as sent from this page (the gateway broadcasts no user message).
-        stateOf(runId, sessionKey, at, textOfContent(message.content));
+        stateOf(runId, sessionKey, at, turn);
         continue;
       }
       const stateName = typeof payload.state === "string" ? payload.state : "";
@@ -332,7 +407,7 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
         continue;
       }
       if (phase === "start") {
-        stateOf(runId, sessionKey, at, userText);
+        stateOf(runId, sessionKey, at, turn);
       } else if (phase === "end") {
         const state = states.get(runId);
         if (state?.open) {
@@ -387,11 +462,13 @@ export function diaryCardsOf(entries: readonly ActivityEntry[]): DiaryCard[] {
     if (SUBTASK_SESSION.test(card.sessionKey)) {
       continue;
     }
-    if (state.open && !state.waiting) {
-      continue;
-    }
-    if (state.open && state.waiting) {
-      card.stamp = "waiting";
+    if (state.open) {
+      if (state.waiting) {
+        card.stamp = "waiting";
+      } else {
+        card.stamp = "running";
+        card.doing = doingOf(card.steps);
+      }
     }
     const steps = card.steps.toSorted((a, b) => a.at - b.at);
     cards.push({ ...card, steps });

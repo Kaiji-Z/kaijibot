@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasDetailsColumn, hasSelectorColumn } from "../../app/breakpoints.ts";
+import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter } from "../../app/router.ts";
 import { useShell } from "../../app/shell-context.tsx";
 import { useGatewayConnection } from "../../app/useGatewayConnection.ts";
@@ -9,10 +10,11 @@ import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
 import { ActivityBoard, useBoardCards } from "./ActivityBoard.tsx";
 import { ActivityFilters, ActivityViewSwitch, useActivityControls } from "./ActivityNav.tsx";
+import { activityStorage, markSeen, readAway } from "./away.ts";
 import { backfillActivity } from "./backfill.ts";
 import { laneRunsOf, wallRowsOf, type LaneRun, type WallRow } from "./derive.ts";
-import type { DiaryCard } from "./diary.ts";
-import { DiaryStream } from "./DiaryStream.tsx";
+import { awaySummaryOf, diaryCardsOf, type DiaryCard, type DiaryPill } from "./diary.ts";
+import { DiaryStream, type DiaryEmpty } from "./DiaryStream.tsx";
 
 // The 动态 page (spec §5.8) has four views over the rolling buffer (spec §14.3). The diary — the
 // default on every screen size since 2026-12-30 (D1) — is one card per thing that happened. The
@@ -21,8 +23,16 @@ import { DiaryStream } from "./DiaryStream.tsx";
 // edge (time, bot, verb, object, duration, outcome); the swim-lane timeline lays one bar per run
 // per bot lane, subagent runs nested inside. The view and the filters live in the address (activity-params.ts): the
 // selector column writes it from 960 px, the page's own header writes it on the phone and the
-// narrow layout. 暂停滚动 (stops the wall's auto-scroll and freezes the timeline clock) and the
-// 「从 hh:mm 连接起」 anchor stay in the header.
+// narrow layout — and there the header names the page too, 动态 with the date (D3; from 960 px
+// the topbar's tab title stands in). 暂停滚动 (stops the wall's auto-scroll and freezes the
+// timeline clock) stays in the header; 「从 hh:mm 连接起」 is the footer's small print (D3), with
+// the line that says the gateway is away.
+//
+// The diary's head (D3): the now line of pills (DiaryStream) and, back after more than half an
+// hour away, one line of what was done since — read off the cards that began after the page was
+// last seen, the gateway's own turns left out. The three empties have their own words: a quiet
+// day (the stream), records that could not be read (a line with a retry), a lost gateway (the
+// footer).
 //
 // What happened before the page connected is not in the buffer; on the first visit (once the
 // sessions are in) the page reads the recent conversations' transcripts into it (backfill.ts), so
@@ -55,6 +65,9 @@ const BACKFILL_RETRY_MS: ReadonlyArray<number> = [3_000, 10_000, 30_000];
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** What became of the history read; the page's words for it hang on this. */
+type ReadState = "idle" | "reading" | "done" | "failed";
+
 /** One wall event's cells: time, the bot's tile, the verb, what it touched, how long, how it went. */
 function RowCells({ row, botName }: { row: WallRow; botName: string }) {
   const { t } = useI18n();
@@ -77,7 +90,7 @@ function RowCells({ row, botName }: { row: WallRow; botName: string }) {
 }
 
 export function ActivityPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const stores = useStores();
   const layout = useLayout();
   const connection = useGatewayConnection();
@@ -93,6 +106,11 @@ export function ActivityPage() {
   const [paused, setPaused] = useState(false);
   const [windowMs, setWindowMs] = useState(WINDOWS[0]!.ms);
   const [now, setNow] = useState(() => Date.now());
+  const [readState, setReadState] = useState<ReadState>("idle");
+  /** Bumped by the retry button: the read runs again even when the count is already at zero. */
+  const [retryToken, setRetryToken] = useState(0);
+  // The page names itself only where the topbar shows no tab title (D3).
+  const ownTitle = pageHasOwnHeading("activity", layout);
   const wallRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
 
@@ -109,6 +127,7 @@ export function ActivityPage() {
       if (backfillTry !== 0) {
         setBackfillTry(0);
       }
+      setReadState("idle");
       return;
     }
     if (
@@ -120,6 +139,7 @@ export function ActivityPage() {
       return;
     }
     reading.current = true;
+    setReadState("reading");
     let timer: number | undefined;
     let left = false;
     void backfillActivity(stores, connection.request, stores.activity.firstConnectAt())
@@ -131,6 +151,7 @@ export function ActivityPage() {
         if (left) {
           return;
         }
+        setReadState(result.sessions > 0 && result.failed === result.sessions ? "failed" : "done");
         // Every conversation refused is not 「nothing happened before the connection」: asked
         // again, later, a few times. Nothing else re-runs this effect while the connection
         // stays up, so one burst of refusals right after the hello meant the history chip never
@@ -141,12 +162,36 @@ export function ActivityPage() {
           timer = window.setTimeout(() => setBackfillTry((value) => value + 1), wait);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!left) {
+          setReadState("failed");
+        }
+      });
     return () => {
       left = true;
       window.clearTimeout(timer);
     };
-  }, [connection.status, connection.request, sessionsLoaded, stores, backfillTry]);
+  }, [connection.status, connection.request, sessionsLoaded, stores, backfillTry, retryToken]);
+
+  // 「你不在的这段时间」 (D3): read once when the page opens — more than half an hour since it
+  // was last seen — and bounded by this visit's start, so what arrives now is not counted. The
+  // moment is written when the page is left (hidden or closed) and when it opens (a reload a
+  // moment later is no absence).
+  const [away] = useState(() => readAway(activityStorage(), Date.now()));
+  const [visitAt] = useState(() => Date.now());
+  useEffect(() => {
+    markSeen(activityStorage(), Date.now());
+    const onHide = () => {
+      if (document.visibilityState === "hidden") {
+        markSeen(activityStorage(), Date.now());
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      markSeen(activityStorage(), Date.now());
+    };
+  }, []);
 
   // The timeline clock ticks once a second while live; pausing freezes it at that moment —
   // running bars stop stretching and screenshots stay stable.
@@ -172,6 +217,25 @@ export function ActivityPage() {
 
   const entries = stores.activity.items();
   const connectAtMs = stores.activity.connectAt();
+  const connected = connection.status === "connected";
+  // The read is done when this visit's read said so, or an earlier one already put history in.
+  const readDone = readState === "done" || stores.activity.backfilled();
+  const readFailed = readState === "failed";
+  const retryRead = () => {
+    setBackfillTry(0);
+    setRetryToken((value) => value + 1);
+  };
+  // Which empty the diary's stream is (D3): nothing while the gateway is away (the footer says
+  // it) or when the read failed (its own line does); reading, until the read is done; a quiet
+  // day, once it is.
+  const diaryEmpty: DiaryEmpty | null = !connected
+    ? null
+    : readFailed
+      ? null
+      : readDone
+        ? "quiet"
+        : "reading";
+  const diaryDate = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(now);
   // What the transcripts gave back (the 「含连接前的记录」 of the header).
   const historyCount = stores.activity.backfillCount();
   const botNameOf = (id: string | null) =>
@@ -232,6 +296,8 @@ export function ActivityPage() {
       shell.openInspector();
     }
   };
+  // The now line's pill narrows the diary; a second tap on the open pill lets go of it.
+  const pickStamp = (stamp: DiaryPill | "*") => set({ stamp });
 
   // A bar has always opened its run's conversation; the details column lists the runs of the
   // window for anyone who wants to read one first.
@@ -242,16 +308,23 @@ export function ActivityPage() {
     appRouter.navigate("bot", { id: run.botId, session: run.sessionKey });
   };
 
+  // What was done while away (D3): the diary's cards under the bot filter, since the page was
+  // last seen and before this visit began.
+  const diaryCards = away
+    ? diaryCardsOf(entries).filter((card) => current.bot === "*" || card.botId === current.bot)
+    : [];
+  const dayText = away ? awaySummaryOf(diaryCards, away.since, visitAt) : null;
+
   return (
     <section className="activity-page" data-testid="activity-page">
       <header className="activity-header">
-        <span className="activity-since" data-testid="activity-since">
-          {t("activity.since", { time: hhmm(connectAtMs) })}
-        </span>
-        {historyCount > 0 ? (
-          <span className="activity-since is-history" data-testid="activity-history">
-            {t("activity.withHistory")}
-          </span>
+        {ownTitle ? (
+          <div className="activity-titlebar">
+            <h1 className="activity-title">{t("nav.activity")}</h1>
+            <span className="activity-date" data-testid="activity-date">
+              {diaryDate}
+            </span>
+          </div>
         ) : null}
         {ownControls ? <ActivityViewSwitch view={current.view} /> : null}
         {/* Only the wall's scroll and the timeline's clock can be paused; the diary and the board
@@ -273,13 +346,38 @@ export function ActivityPage() {
         <ActivityFilters bots={bots} current={current} categories={current.view === "wall"} />
       ) : null}
 
+      {/* The history could not be read: said once, over every view, with the way to try again */}
+      {readFailed ? (
+        <p className="activity-note is-failed" data-testid="activity-read-failed">
+          <span>{t("activity.readFailed")}</span>
+          <button type="button" className="btn" data-testid="activity-retry" onClick={retryRead}>
+            {t("activity.retry")}
+          </button>
+        </p>
+      ) : null}
+
+      {current.view === "diary" && away && dayText ? (
+        <p className="activity-away" data-testid="activity-away">
+          {dayText.done + dayText.failed > 0
+            ? t("activity.away", {
+                duration: formatDuration(away.awayMs, t),
+                done: String(dayText.done),
+                failed: String(dayText.failed),
+              })
+            : t("activity.awayNothing", { duration: formatDuration(away.awayMs, t) })}
+        </p>
+      ) : null}
+
       {current.view === "diary" ? (
         <DiaryStream
           entries={entries}
           botFilter={current.bot}
+          stamp={current.stamp}
+          empty={diaryEmpty}
           botNameOf={botNameOf}
           picked={current.item}
           onPick={pickCard}
+          onStamp={pickStamp}
         />
       ) : current.view === "board" ? (
         <ActivityBoard
@@ -409,6 +507,22 @@ export function ActivityPage() {
           })}
         </div>
       )}
+
+      <footer className="activity-footer" data-testid="activity-footer">
+        <span className="activity-since" data-testid="activity-since">
+          {t("activity.since", { time: hhmm(connectAtMs) })}
+        </span>
+        {historyCount > 0 ? (
+          <span className="activity-since is-history" data-testid="activity-history">
+            {t("activity.withHistory")}
+          </span>
+        ) : null}
+        {connected ? null : (
+          <span className="activity-since is-offline" data-testid="activity-offline">
+            {t("activity.offline")}
+          </span>
+        )}
+      </footer>
     </section>
   );
 }

@@ -11,7 +11,7 @@ import {
   type InstalledFakeWebSocket,
 } from "../test-fixtures/fake-websocket.ts";
 import { configureGatewayConnection, getGatewayConnection } from "./gateway-connection.ts";
-import { hasInspector, PaneInspector, PaneSelector, tabOf } from "./panes.tsx";
+import { hasInspector, pageHasOwnHeading, PaneInspector, PaneSelector, tabOf } from "./panes.tsx";
 import type { Location, Route } from "./router.ts";
 
 // Which tab a route belongs to and what the two side columns hold for it (spec §14.1).
@@ -25,6 +25,17 @@ describe("tabOf", () => {
     expect(tabOf("activity")).toBe("activity");
     expect(tabOf("system")).toBe("system");
     expect(tabOf("settings")).toBe("settings");
+  });
+});
+
+describe("pageHasOwnHeading", () => {
+  // D3 (.goal/SPEC-needs-you-activity.md §3): the 动态 page names itself where the topbar shows
+  // no tab title; from 960 px the tab title stands in.
+  it("the 动态 page names itself on the phone and the narrow layout, not from the medium layout on", () => {
+    expect(pageHasOwnHeading("activity", "phone")).toBe(true);
+    expect(pageHasOwnHeading("activity", "narrow")).toBe(true);
+    expect(pageHasOwnHeading("activity", "medium")).toBe(false);
+    expect(pageHasOwnHeading("activity", "wide")).toBe(false);
   });
 });
 

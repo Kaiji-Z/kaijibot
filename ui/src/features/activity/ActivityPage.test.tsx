@@ -9,6 +9,8 @@ import type { GatewayFrame } from "../../gateway/frames.ts";
 import { i18n } from "../../i18n/index.ts";
 import { StoresProvider } from "../../state/stores-context.tsx";
 import { createAppStores } from "../../state/stores.ts";
+import { installFakeLayoutMedia } from "../../test-fixtures/fake-match-media.ts";
+import { installFakeStorage } from "../../test-fixtures/fake-storage.ts";
 import {
   installFakeWebSocket,
   type InstalledFakeWebSocket,
@@ -152,6 +154,8 @@ async function handshake(socket: ReturnType<InstalledFakeWebSocket["last"]>) {
 }
 
 beforeEach(async () => {
+  // A Storage the page's 「你不在的这段时间」 can keep the moment it was last seen in (D3).
+  installFakeStorage("localStorage");
   sockets = installFakeWebSocket();
   configureGatewayConnection("ws://127.0.0.1:5174/ws");
   await i18n.setLocale("en");
@@ -163,6 +167,9 @@ afterEach(() => {
     getGatewayConnection().stop();
     sockets.restore();
     sockets = null;
+  }
+  if ("localStorage" in globalThis) {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
   }
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -859,5 +866,146 @@ describe("ActivityPage — the history before the connection", () => {
     expect(histories).toHaveLength(4);
     expect(held).toHaveLength(3);
     expect(screen.queryByTestId("activity-history")).toBeNull();
+    // Left alone, the page says the records could not be read and offers to try again (D3);
+    // the tap reads once more right away.
+    expect(screen.getByTestId("activity-read-failed").textContent).toContain("could not be read");
+    fireEvent.click(screen.getByTestId("activity-retry"));
+    await waitFor(() => {
+      expect(histories).toHaveLength(5);
+    });
+  });
+});
+
+describe("ActivityPage — the page head and the empties (D3)", () => {
+  // .goal/SPEC-needs-you-activity.md §3 D3: the page names itself with the date where the topbar
+  // shows no tab title, 「从 hh:mm 连接起」 is the footer's small print, one now line of pills
+  // lists a kind of cards on a tap, an absence over half an hour is answered with one line, and
+  // each empty state has its own words.
+  const SEEN = "kaijibot.activity.seenAt";
+
+  it("names itself where the topbar does not — 动态 with today's date; 「从 hh:mm 连接起」 is the footer's small print", () => {
+    // The page's own title is the phone's and the narrow layout's (from 960 px the topbar's
+    // tab title stands in): the tab is laid out as the phone lays it.
+    const media = installFakeLayoutMedia("phone");
+    try {
+      window.history.replaceState(null, "", "/activity");
+      renderPage(seed());
+      const heading = screen.getByRole("heading", { level: 1 });
+      expect(heading.textContent).toBe("Activity");
+      const today = new Intl.DateTimeFormat("en", { month: "long", day: "numeric" }).format(
+        new Date(),
+      );
+      expect(screen.getByTestId("activity-date").textContent).toBe(today);
+      const footer = screen.getByTestId("activity-footer");
+      expect(footer.contains(screen.getByTestId("activity-since"))).toBe(true);
+      expect(footer.textContent).toContain("Connected since");
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("the now line: one row of pills counting the cards; a tap lists that kind alone, and a running run is a card only there", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    seedBoard(stores);
+    stores.dispatch(
+      ev("agent", {
+        runId: "r3",
+        stream: "lifecycle",
+        sessionKey: MAIN,
+        ts: T0 + 8000,
+        data: { phase: "start", startedAt: T0 + 8000 },
+      }),
+    );
+    stores.dispatch(
+      ev("agent", {
+        runId: "r3",
+        stream: "tool",
+        sessionKey: MAIN,
+        ts: T0 + 8100,
+        data: { phase: "start", name: "exec", toolCallId: "c3", args: { command: "sleep 9" } },
+      }),
+    );
+    stores.dispatch(
+      ev("agent", {
+        runId: "q1",
+        stream: "lifecycle",
+        sessionKey: WRITER,
+        ts: T0 + 9000,
+        data: { phase: "start", startedAt: T0 + 9000 },
+      }),
+    );
+    stores.dispatch(
+      ev("agent", {
+        runId: "q1",
+        stream: "tool",
+        sessionKey: WRITER,
+        ts: T0 + 9100,
+        data: {
+          phase: "start",
+          name: "ask_user",
+          toolCallId: "c9",
+          args: { question: "周报发到哪？" },
+        },
+      }),
+    );
+    renderPage(stores);
+    const now = screen.getByTestId("activity-now");
+    expect(within(now).getByTestId("activity-pill-running").textContent).toBe("Doing 1");
+    expect(within(now).getByTestId("activity-pill-waiting").textContent).toBe("Waiting for you 1");
+    expect(within(now).getByTestId("activity-pill-failed").textContent).toBe("Failed 1");
+    expect(within(now).getByTestId("activity-pill-done").textContent).toBe("Done 1");
+    // The default stream is the cards, newest first; the running one is the now line's alone.
+    expect(
+      screen.getAllByTestId("diary-card").map((card) => card.getAttribute("data-stamp")),
+    ).toEqual(["waiting", "failed", "done"]);
+    fireEvent.click(within(now).getByTestId("activity-pill-running"));
+    expect(address()).toBe("/activity?stamp=running");
+    const running = screen.getAllByTestId("diary-card");
+    expect(running).toHaveLength(1);
+    expect(running[0]!.getAttribute("data-stamp")).toBe("running");
+    expect(running[0]!.textContent).toContain("Run · sleep 9");
+    // A second tap on the pill lets go of it.
+    fireEvent.click(
+      within(screen.getByTestId("activity-now")).getByTestId("activity-pill-running"),
+    );
+    expect(address()).toBe("/activity");
+    expect(screen.getAllByTestId("diary-card")).toHaveLength(3);
+  });
+
+  it("away for more than half an hour: one line says what was done since, with its coverage; a short absence or a first visit says nothing", () => {
+    window.history.replaceState(null, "", "/activity");
+    localStorage.setItem(SEEN, String(Date.now() - 9 * 3_600_000));
+    const stores = seed();
+    seedBoard(stores);
+    renderPage(stores);
+    const away = screen.getByTestId("activity-away");
+    expect(away.textContent).toContain("Away 9h: 1 done, 1 failed.");
+    expect(away.textContent).toContain("scheduled tasks and heartbeats are not counted");
+    cleanup();
+    localStorage.setItem(SEEN, String(Date.now() - 10 * 60_000));
+    renderPage(seed());
+    expect(screen.queryByTestId("activity-away")).toBeNull();
+    cleanup();
+    localStorage.removeItem(SEEN);
+    renderPage(seed());
+    expect(screen.queryByTestId("activity-away")).toBeNull();
+  });
+
+  it("a quiet day says so once the records were read; the gateway away says so in the footer and claims nothing", async () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    stores.activity.markConnected(Date.now() - 1000);
+    stores.activity.backfill([]);
+    renderPage(stores);
+    // Not connected yet: the footer says so, and the stream says nothing.
+    expect(screen.getByTestId("activity-footer").textContent).toContain("Disconnected");
+    expect(screen.queryByTestId("activity-diary-empty")).toBeNull();
+    await handshake(sockets!.last());
+    expect(screen.getByTestId("activity-footer").textContent).not.toContain("Disconnected");
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-diary-empty").textContent).toBe("It did nothing today.");
+    });
+    expect(screen.queryByTestId("activity-read-failed")).toBeNull();
   });
 });

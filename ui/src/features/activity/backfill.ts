@@ -1,4 +1,6 @@
-import { stripRowText } from "../../domain/timeline.ts";
+import { splitDrainedSystemEvents } from "../../../../src/shared/system-event-turn.js";
+import { systemTurnOf, type RunReason } from "../../domain/run-reason.ts";
+import { stripUserTurn } from "../../domain/timeline.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
 import type { ChatMessageRow } from "../../rpc/chat.ts";
@@ -22,11 +24,25 @@ function runIdOf(sessionKey: string, turn: number): string {
   return `hist:${sessionKey}:${turn}`;
 }
 
-/** The first line of a stored user turn's own words: the envelope and the per-turn context are
- *  the model's, not the user's (ui/src/domain/timeline.ts strips them the way every surface
- *  does). The diary's card says them as its why (D2). */
-function firstWordsOf(row: ChatMessageRow): string {
-  return stripRowText(row).split("\n", 1)[0]?.trim() ?? "";
+/** What a stored user row says of its turn: a person's words — the first line, the envelope and
+ *  the per-turn context dropped (ui/src/domain/timeline.ts strips them the way every surface
+ *  does), read from behind any queued `System:` block — or, for a turn the gateway started
+ *  itself, the reason it did (D3). The diary's card says them as its why (D2). */
+type Turn = { userText: string; system: boolean; reason: RunReason | null };
+
+const NO_WORDS: Turn = { userText: "", system: false, reason: null };
+
+function turnOf(row: ChatMessageRow): Turn {
+  const raw = textOf(row.content);
+  const system = systemTurnOf(raw);
+  if (system) {
+    return { userText: "", system: true, reason: system.reason };
+  }
+  // Real words that rode behind queued events are the person's; the block is not (the way
+  // every display surface reads such a row — stripSystemEventTurn's `strip` callback).
+  const { eventsBlock, body } = splitDrainedSystemEvents(raw);
+  const words = stripUserTurn(eventsBlock ? body : raw);
+  return { ...NO_WORDS, userText: words.split("\n", 1)[0]?.trim() ?? "" };
 }
 
 /** The words of a message's text blocks (a thought is not a reply). */
@@ -64,25 +80,26 @@ export function historyEntriesOf(
   let open = false;
   /** Where the open turn's start edge sits in `entries`, to take it back if it stays open. */
   let openStart = -1;
-  /** The open turn's words, said on its tool frames too (see `openTurn`). */
-  let turnWords = "";
+  /** The open turn's words (or reason), said on its tool frames too (see `openTurn`). */
+  let turnSaid: Turn = NO_WORDS;
   const put = (at: number, frame: GatewayFrame) => {
     entries.push({ receivedAt: at, frame });
   };
   // `userText` is the user's words that opened the turn, one line — "" for a turn the tail cut
-  // at the head. (The gateway's live start frame carries no words; a turn read back here does.)
-  // The turn's tool frames say them too: a turn left open by the tail loses its start frame
-  // below, and the diary's waiting card would not know why it waits.
-  const openTurn = (at: number, userText: string) => {
+  // at the head; `system` and `reason` say when the gateway opened the turn itself (D3).
+  // (The gateway's live start frame carries none of this; a turn read back here does.) The
+  // turn's tool frames say it too: a turn left open by the tail loses its start frame below,
+  // and the diary's waiting card would not know why it waits.
+  const openTurn = (at: number, said: Turn) => {
     turn += 1;
     runId = runIdOf(sessionKey, turn);
-    turnWords = userText;
+    turnSaid = said;
     open = true;
     openStart = entries.length;
     put(at, {
       type: "event",
       event: "sessions.changed",
-      payload: { sessionKey, phase: "start", runId, ts: at, userText },
+      payload: { sessionKey, phase: "start", runId, ts: at, ...turnSaid },
     });
   };
   for (const row of rows) {
@@ -104,10 +121,10 @@ export function historyEntriesOf(
           payload: { sessionKey, phase: "end", runId, ts: start },
         });
       }
-      openTurn(start, firstWordsOf(row));
+      openTurn(start, turnOf(row));
     } else if (row.role === "assistant") {
       if (!open) {
-        openTurn(start, "");
+        openTurn(start, NO_WORDS);
       }
       const blocks = Array.isArray(row.content) ? row.content : [];
       for (const block of blocks) {
@@ -128,7 +145,7 @@ export function historyEntriesOf(
             runId,
             sessionKey,
             ts: start,
-            userText: turnWords,
+            ...turnSaid,
             data: {
               phase: "start",
               name: typeof call.name === "string" ? call.name : "",

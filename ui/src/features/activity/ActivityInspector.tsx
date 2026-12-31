@@ -50,6 +50,7 @@ const STAMP_KEY: Record<DiaryStamp, string> = {
   done: "activity.diaryStampDone",
   waiting: "activity.diaryStampWaiting",
   failed: "activity.diaryStampFailed",
+  running: "activity.diaryStampRunning",
 };
 
 const OUTCOME_KEY: Record<WallOutcome, string> = {

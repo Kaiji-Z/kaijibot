@@ -15,9 +15,33 @@ import {
 // 2026-12-22, which made the board the default (动态 like a kanban). A link that names a row
 // still lands on the wall, where a row belongs.
 
-const DIARY = { view: "diary", category: "*", bot: "*", row: null, run: null, item: null } as const;
-const BOARD = { view: "board", category: "*", bot: "*", row: null, run: null, item: null } as const;
-const WALL = { view: "wall", category: "*", bot: "*", row: null, run: null, item: null } as const;
+const DIARY = {
+  view: "diary",
+  category: "*",
+  bot: "*",
+  row: null,
+  run: null,
+  item: null,
+  stamp: "*",
+} as const;
+const BOARD = {
+  view: "board",
+  category: "*",
+  bot: "*",
+  row: null,
+  run: null,
+  item: null,
+  stamp: "*",
+} as const;
+const WALL = {
+  view: "wall",
+  category: "*",
+  bot: "*",
+  row: null,
+  run: null,
+  item: null,
+  stamp: "*",
+} as const;
 
 describe("readActivityParams", () => {
   it("the plain address is the diary with everything in it (D1)", () => {
@@ -29,7 +53,15 @@ describe("readActivityParams", () => {
 
   it("reads the view, the category, the bot and what is picked", () => {
     expect(readActivityParams({ view: "timeline", cat: "tool", bot: "writer", run: "r1" })).toEqual(
-      { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1", item: null },
+      {
+        view: "timeline",
+        category: "tool",
+        bot: "writer",
+        row: null,
+        run: "r1",
+        item: null,
+        stamp: "*",
+      },
     );
     // A link that names a row is a link to the wall, whatever it says of the view.
     expect(readActivityParams({ cat: "error", bot: "main", row: "w5-0" })).toEqual({
@@ -39,6 +71,7 @@ describe("readActivityParams", () => {
       row: "w5-0",
       run: null,
       item: null,
+      stamp: "*",
     });
     // No view named is the diary (D1), with the kind kept for when the wall is opened.
     expect(readActivityParams({ cat: "tool" })).toEqual({ ...DIARY, category: "tool" });
@@ -74,14 +107,22 @@ describe("writeActivityParams", () => {
     expect(
       writeActivityParams(
         {},
-        { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1", item: null },
+        {
+          view: "timeline",
+          category: "tool",
+          bot: "writer",
+          row: null,
+          run: "r1",
+          item: null,
+          stamp: "*",
+        },
       ),
     ).toEqual({ view: "timeline", cat: "tool", bot: "writer", run: "r1" });
     expect(writeActivityParams({}, { ...DIARY, item: "h1" })).toEqual({ item: "h1" });
     expect(
       writeActivityParams(
         {},
-        { view: "wall", category: "*", bot: "*", row: "w9-1", run: null, item: null },
+        { view: "wall", category: "*", bot: "*", row: "w9-1", run: null, item: null, stamp: "*" },
       ),
     ).toEqual({ view: "wall", row: "w9-1" });
     // The diary is the default: its plain address says no view.
@@ -92,7 +133,15 @@ describe("writeActivityParams", () => {
     expect(
       writeActivityParams(
         {},
-        { view: "timeline", category: "*", bot: "*", row: "w1-0", run: null, item: null },
+        {
+          view: "timeline",
+          category: "*",
+          bot: "*",
+          row: "w1-0",
+          run: null,
+          item: null,
+          stamp: "*",
+        },
       ),
     ).toEqual({ view: "timeline" });
   });
@@ -112,6 +161,12 @@ describe("patchActivityParams", () => {
     expect(patchActivityParams(timeline, { view: "diary" })).toEqual(DIARY);
     // A card the wall cannot hold is let go.
     expect(patchActivityParams({ ...DIARY, item: "h1" }, { view: "wall" })).toEqual(WALL);
+    // The now line's pill is the diary's alone (D3).
+    expect(readActivityParams({ view: "diary", stamp: "waiting" }).stamp).toBe("waiting");
+    expect(readActivityParams({ view: "board", stamp: "waiting" }).stamp).toBe("*");
+    expect(readActivityParams({ stamp: "nonsense" }).stamp).toBe("*");
+    expect(writeActivityParams({}, { ...DIARY, stamp: "failed" })).toEqual({ stamp: "failed" });
+    expect(patchActivityParams({ ...DIARY, stamp: "failed" }, { view: "wall" })).toEqual(WALL);
   });
 
   it("a change that changes nothing says so", () => {

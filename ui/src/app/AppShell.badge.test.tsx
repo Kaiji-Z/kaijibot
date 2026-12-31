@@ -132,3 +132,24 @@ describe("AppShell inbox badge counts decisions only (N1)", () => {
     expect(screen.getByTestId("nav-inbox-dot").hidden).toBe(true);
   });
 });
+
+// D3 (.goal/SPEC-needs-you-activity.md §3): the 动态 tab carries no number and no dot — a run
+// that failed is pointed at in 需要你, not here. It never had one; this pins it.
+describe("AppShell activity tab (D3)", () => {
+  it("carries no number and no dot, whatever is waiting or has failed", () => {
+    render(
+      <StoresProvider value={stores}>
+        <AppShell />
+      </StoresProvider>,
+    );
+    act(() => {
+      stores.attention.setState(() => ({
+        items: [badgeItem("a"), badgeItem("r", "run.error")],
+        loaded: true,
+      }));
+    });
+    const link = screen.getByRole("link", { name: "Activity" });
+    expect(link.querySelector("[data-testid$='-badge'], [data-testid$='-dot']")).toBeNull();
+    expect(screen.getByTestId("nav-inbox-badge").hidden).toBe(false);
+  });
+});

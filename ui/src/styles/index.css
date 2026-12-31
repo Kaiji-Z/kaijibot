@@ -5816,7 +5816,10 @@ kbd {
 .activity-filters,
 .activity-wall,
 .activity-timeline,
-.activity-diary {
+.activity-diary,
+.activity-footer,
+.activity-away,
+.activity-note {
   width: 100%;
   max-width: 960px;
   margin-right: auto;
@@ -5835,6 +5838,77 @@ kbd {
   color: var(--ink-faint);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
+}
+
+/* The page's own title (the phone and the narrow layout, D3): 动态 with the date beside it — the
+   heading stays the name alone, the date is its own label. */
+.activity-titlebar {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.activity-title {
+  margin: 0;
+  color: var(--ink-strong);
+  font-size: var(--text-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.activity-date {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 「从 hh:mm 连接起」 is the footer's small print (D3), with the gateway-away line in the
+   warning color. */
+.activity-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 16px 12px;
+}
+
+.activity-since.is-offline {
+  color: var(--warn-text);
+}
+
+/* 「你不在的这段时间」 (D3): one line over the diary, as wide as the cards. */
+.activity-away {
+  width: calc(100% - 32px);
+  margin: 0 auto 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+/* The history could not be read (D3): said once over every view, with the way to try again. */
+.activity-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% - 32px);
+  margin: 0 auto 4px;
+  color: var(--ink-muted);
+  font-size: var(--text-label);
+}
+
+.activity-note.is-failed {
+  color: var(--danger-text);
+}
+
+.activity-note .btn {
+  flex: none;
 }
 
 /* 「含连接前的记录」: the history the transcripts gave back is on the wall too. */
@@ -6578,6 +6652,81 @@ button.activity-card:hover {
   white-space: nowrap;
 }
 
+/* The now line (D3): the board's four columns as one row of pills that scrolls sideways — the
+   stream below lists one kind on a tap. A pill never wraps; the row gives way. */
+.activity-now {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.activity-now::-webkit-scrollbar {
+  display: none;
+}
+
+.activity-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    color var(--dur-fast) var(--motion-quart);
+}
+
+.activity-pill:hover {
+  background: var(--surface-3);
+}
+
+.activity-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.activity-pill.is-running .activity-pill__dot {
+  background: var(--ink-muted);
+}
+
+.activity-pill.is-waiting .activity-pill__dot {
+  background: var(--accent);
+}
+
+.activity-pill.is-failed .activity-pill__dot {
+  background: var(--danger);
+}
+
+.activity-pill.is-done .activity-pill__dot {
+  background: var(--ok);
+}
+
+.activity-pill.is-active,
+.activity-pill.is-active:hover {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.diary-card.is-running .diary-card__stamp {
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+}
+
 /* The way to 「需要你」, where a waiting card is answered. */
 .diary-card__go {
   align-self: flex-start;
@@ -6610,6 +6759,22 @@ button.activity-card:hover {
   .activity-diary {
     padding-left: 12px;
     padding-right: 12px;
+  }
+
+  .activity-footer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .activity-now {
+    margin: 0 -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .activity-away,
+  .activity-note {
+    width: calc(100% - 24px);
   }
 
   .activity-axis {

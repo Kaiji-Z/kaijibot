@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { ActivityEntry } from "../../state/activityBuffer.ts";
-import { diaryCardsOf } from "./diary.ts";
+import { awaySummaryOf, diaryCardsOf, nowPillsOf } from "./diary.ts";
 
 // D2 (.goal/SPEC-needs-you-activity.md §3): the diary folds the same rolling buffer one card per
 // thing that happened. A card is a run: its stamp (替你做了 / 在等你 / 出错了), its result line
@@ -160,13 +160,18 @@ describe("diaryCardsOf", () => {
     expect(after).toMatchObject({ stamp: "done", result: "删好了", waitingFor: null });
   });
 
-  it("a run still working with nothing waiting is no card yet; neither is a subagent's run", () => {
-    expect(
-      diaryCardsOf([
-        start("r1"),
-        tool("r1", "c1", "start", "exec", T + 100, { command: "sleep 9" }),
-      ]),
-    ).toEqual([]);
+  // D3 (.goal/SPEC-needs-you-activity.md §3): a run still working is the now line's alone — a
+  // card under 在做 that says what it is on; the default stream leaves it out.
+  it("a run still working is a card for 在做, saying what it is on; a subagent's run is no card", () => {
+    const [card] = diaryCardsOf([
+      start("r1"),
+      tool("r1", "c1", "start", "exec", T + 100, { command: "sleep 9" }),
+    ]);
+    expect(card).toMatchObject({
+      stamp: "running",
+      endMs: null,
+      doing: { verbKey: "activity.verbExec", object: "sleep 9" },
+    });
     expect(
       diaryCardsOf([
         start("sub1", "agent:main:subagent:x"),
@@ -255,6 +260,70 @@ describe("diaryCardsOf", () => {
     ]);
     expect(card.touched).toEqual(["a.md", "b.md", "c.md"]);
     expect(card.toolCount).toBe(4);
+  });
+
+  it("the now line counts the cards by stamp", () => {
+    const cards = [
+      ...diaryCardsOf([
+        start("run"),
+        tool("run", "c1", "start", "exec", T + 100, { command: "sleep 9" }),
+      ]),
+      ...diaryCardsOf([
+        start("wait"),
+        tool("wait", "c9", "start", "ask_user", T + 100, { question: "哪？" }),
+      ]),
+      ...diaryCardsOf([start("bad"), reply("bad", "坏了", T + 100, "error")]),
+      ...diaryCardsOf([start("good"), reply("good", "好了", T + 100)]),
+    ];
+    expect(nowPillsOf(cards)).toEqual({ running: 1, waiting: 1, failed: 1, done: 1 });
+    expect(nowPillsOf([])).toEqual({ running: 0, waiting: 0, failed: 0, done: 0 });
+  });
+
+  it("a turn the gateway started itself carries its reason and no words", () => {
+    const [card] = diaryCardsOf([
+      entry("sessions.changed", {
+        sessionKey: MAIN,
+        phase: "start",
+        runId: "h5",
+        ts: T,
+        userText: "",
+        system: true,
+        reason: "heartbeat",
+      }),
+      reply("h5", "没事", T + 500),
+    ]);
+    expect(card).toMatchObject({ stamp: "done", system: true, reason: "heartbeat", why: null });
+    const [mine] = diaryCardsOf([start("r1"), reply("r1", "好了", T + 100)]);
+    expect(mine).toMatchObject({ system: false, reason: null });
+  });
+
+  it("the away summary counts what was done for the user since the last visit, not the gateway's own turns", () => {
+    const since = T + 500;
+    const cards = [
+      // Before the visit ended: not counted.
+      ...diaryCardsOf([start("old"), reply("old", "早的事", T + 100)]),
+      ...diaryCardsOf([start("late", MAIN, T + 1000), reply("late", "晚了", T + 1100, "error")]),
+      // A heartbeat that said nothing to the user: not counted (不含定时与心跳).
+      ...diaryCardsOf([
+        entry("sessions.changed", {
+          sessionKey: MAIN,
+          phase: "start",
+          runId: "beat",
+          ts: T + 2000,
+          system: true,
+          reason: "heartbeat",
+        }),
+        reply("beat", "没事", T + 2500),
+      ]),
+      ...diaryCardsOf([start("done", MAIN, T + 3000), reply("done", "好了", T + 3500)]),
+      // Still waiting: neither done nor failed.
+      ...diaryCardsOf([
+        start("wait", MAIN, T + 4000),
+        tool("wait", "c9", "start", "ask_user", T + 4100, { question: "哪？" }),
+      ]),
+    ];
+    expect(awaySummaryOf(cards, since)).toEqual({ done: 1, failed: 1 });
+    expect(awaySummaryOf(cards, T + 999_999)).toEqual({ done: 0, failed: 0 });
   });
 
   it("newest first", () => {

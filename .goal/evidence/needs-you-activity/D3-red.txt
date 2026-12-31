@@ -1,0 +1,29 @@
+D3 red（2026-12-31）：改代码之前。
+
+===== diary.test.ts / backfill.test.ts / activity-params.test.ts =====
+     × the plain address is the diary with everything in it (D1)
+     × reads the view, the category, the bot and what is picked
+     × an unusable value is back at its default
+     × a row belongs to the wall and a run to the timeline
+     × switching views lets go of what the other view had picked      ← 以上五条：常量里加了 stamp: "*"，readActivityParams 还不返回它
+     × a run still working is a card for 在做, saying what it is on; a subagent's run is no card
+     × the now line counts the cards by stamp
+     × a turn the gateway started itself carries its reason and no words
+     × the away summary counts what was done for the user since the last visit, not the gateway's own turns
+     × a turn the gateway started itself is flagged with its reason and carries no words  (backfill)
+ Tests  10 failed | 29 passed (39)
+
+===== ActivityPage.test.tsx / AppShell.test.tsx / AppShell.badge.test.tsx / panes.test.tsx =====
+     × the 动态 page names itself on the phone and the narrow layout, not from the medium layout on  (panes.test.tsx)
+     × a read refused every time is asked a few times, then no more                 ← 用例原样，末尾加了两条断言：读不成要说、点重试再读一次
+     × names itself where the topbar does not — 动态 with today's date; 「从 hh:mm 连接起」 is the footer's small print
+     × the now line: one row of pills counting the cards; a tap lists that kind alone, and a running run is a card only there
+     × away for more than half an hour: one line says what was done since, with its coverage; a short absence or a first visit says nothing
+     × empty, three ways: a quiet day says so once the records were read; disconnected says so and claims nothing
+     × the page has one top heading and the window is named after the tab, on every layout  (AppShell.test.tsx 手机那段：标题仍是壳的藏起来的那个)
+ Tests  7 failed | 62 passed (69)
+     ✓ carries no number and no dot, whatever is waiting or has failed  (AppShell.badge.test.tsx)
+       ——「动态 tab 不挂数字徽标」是现状：从来没有过徽标，这条从写下就是绿的，只把它钉住。
+
+（「a run still working with nothing waiting is no card yet」是 D2 今天早上写的断言；D3 的「现在」行要把正在跑的轮次列成卡，
+所以它改写成「正在跑的轮次是在做的一张卡，默认流里不出现」。）

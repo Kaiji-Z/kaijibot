@@ -280,6 +280,50 @@ describe("historyEntriesOf", () => {
     });
   });
 
+  // D3 (.goal/SPEC-needs-you-activity.md §3): a turn the gateway started itself — a heartbeat,
+  // a cron — is flagged with its reason and carries no words; the away summary leaves it out.
+  it("a turn the gateway started itself is flagged with its reason and carries no words", () => {
+    const beat = [
+      "System: [Thu 2026-12-31 20:00:00 GMT+8] heartbeat due",
+      "",
+      "Read HEARTBEAT.md if it exists",
+      "Check it and act on it.",
+      "",
+      "Current time: 2026-12-31 20:00:00 GMT+8",
+    ].join("\n");
+    const [beatStart] = historyEntriesOf(KEY, [user(beat, T0), reply(T0 + 2000, "没事")], CUTOFF);
+    expect((beatStart.frame as { payload: Record<string, unknown> }).payload).toMatchObject({
+      phase: "start",
+      system: true,
+      reason: "heartbeat",
+      userText: "",
+    });
+    const timer = [
+      "System: [Thu 2026-12-31 08:00:00 GMT+8] cron 日报",
+      "",
+      "A scheduled cron event was triggered",
+      "Name: 日报",
+      "",
+      "Current time: 2026-12-31 08:00:00 GMT+8",
+    ].join("\n");
+    const [timerStart] = historyEntriesOf(KEY, [user(timer, T0), reply(T0 + 2000, "好")], CUTOFF);
+    expect((timerStart.frame as { payload: Record<string, unknown> }).payload).toMatchObject({
+      system: true,
+      reason: "cron",
+    });
+    // A person's turn behind queued events is still the person's: words kept, not a system turn.
+    const mixed = `${beat.split("\n").slice(0, 2).join("\n")}\n帮我看下 README`.replace(
+      /Current time:[\s\S]*$/,
+      "",
+    );
+    const [mine] = historyEntriesOf(KEY, [user(mixed, T0), reply(T0 + 2000, "好")], CUTOFF);
+    expect((mine.frame as { payload: Record<string, unknown> }).payload).toMatchObject({
+      system: false,
+      reason: null,
+      userText: "帮我看下 README",
+    });
+  });
+
   it("a thought-only reply closes its turn without a wall row", () => {
     const entries = historyEntriesOf(
       KEY,

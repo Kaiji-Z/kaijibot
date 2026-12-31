@@ -30,7 +30,12 @@ export function tabOf(route: Route): TabId {
 
 /** The tabs whose page carries its own visible heading where the topbar shows no tab title
  *  (the phone and the narrow layout). */
-const PAGES_WITH_OWN_HEADING: ReadonlySet<TabId> = new Set(["inbox", "system", "settings"]);
+const PAGES_WITH_OWN_HEADING: ReadonlySet<TabId> = new Set([
+  "inbox",
+  "activity",
+  "system",
+  "settings",
+]);
 
 /**
  * Whether the page names itself on this layout. The page shows its heading exactly when this is

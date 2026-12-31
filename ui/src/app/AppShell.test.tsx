@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asciiLogoGeometry, KAIJIBOT_ASCII } from "../components/ascii-logo.ts";
+import { ActivityPage } from "../features/activity/ActivityPage.tsx";
 import { InboxPage } from "../features/inbox/InboxPage.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { SystemPage } from "../features/system/SystemPage.tsx";
@@ -218,20 +219,33 @@ describe("AppShell", () => {
 
     cleanup();
     window.history.replaceState(null, "", "/activity");
-    boot("phone");
-    // The phone's top bar shows no tab title; for a page without a heading of its own (the
-    // 动态 page) it is there for screen readers only.
+    media.restore();
+    media = installFakeLayoutMedia("phone");
+    // The phone's top bar shows no tab title. Until D3 (.goal/SPEC-needs-you-activity.md, the
+    // operator's decision of 2026-12-30) the shell said it for screen readers only; now the
+    // 动态 page names itself — 动态 with the date — and the shell's heading stays out. That
+    // supersedes the assertion that the shell's heading was there (2026-12-23).
+    render(
+      <StoresProvider value={createAppStores()}>
+        <AppShell>
+          <ActivityPage />
+        </AppShell>
+      </StoresProvider>,
+    );
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toBe("Activity");
-    expect(heading.className).toContain("visually-hidden");
+    expect(heading.className).not.toContain("visually-hidden");
+    expect(screen.getByTestId("activity-date")).toBeTruthy();
     expect(document.title).toBe("Activity · KaijiBot");
   });
 
   it("a page that carries its own heading is the only one: the shell's stays out", () => {
     // Accessibility scan 2026-12-23, live at 390 px: 需要你, 设置 and 系统 each read their name
     // twice on a heading walk — the shell's screen-reader heading and the page's own.
+    // The 动态 page joined them with D3 (.goal/SPEC-needs-you-activity.md, 2026-12-30).
     const pages = [
       { url: "/inbox", title: "Needs you", page: <InboxPage /> },
+      { url: "/activity", title: "Activity", page: <ActivityPage /> },
       { url: "/settings", title: "Settings", page: <SettingsPage /> },
       { url: "/system", title: "System", page: <SystemPage /> },
     ];

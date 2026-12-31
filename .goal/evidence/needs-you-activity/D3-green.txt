@@ -1,0 +1,29 @@
+D3 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+ui/src/features/activity/ + ui/src/app/AppShell.test.tsx + AppShell.badge.test.tsx + panes.test.tsx + ui/src/domain/run-reason.test.ts
+ Test Files  11 passed (11)   Tests  150 passed (150)
+（diary 15、away 2、run-reason 3、backfill 15、activity-params 10、ActivityPage 的 D3 四条 + 回填重试用例末尾的两条断言、
+  AppShell 两处、panes 一条、badge 钉住的一条）
+
+===== 门 =====
+pnpm test ui/        → Test Files 137 passed (137)  Tests 1248 passed (1248)   退出码 0
+pnpm ui:i18n:check   → zh-CN: clean (fallbacks=0)                              退出码 0
+pnpm check           → oxlint Found 0 warnings and 0 errors；tsgo 无错；        退出码 0
+pnpm format:check    → All matched files use the correct format.              退出码 0
+
+===== 实现中改过的三处（都在第一次绿之前） =====
+- openTurn 的参数取名 turn，把外层的轮次计数器遮住了（runId 变成 hist:…:NaN）——改名 said。
+- 一个人真的话排在 System 块后面时，词要从块后面读（stripUserTurn(body)），不是首行。
+- 日期先放在 h1 里面，文本变成「ActivityDecember 31」，和「页面自带标题时壳的标题让位」那条用例的 [title] 断言不合——
+  日期挪成标题旁的独立标签。
+
+===== 浏览器（实验室：一次性网关 18796 + 模型替身 18797 + 代理 18799；代理加了一个 refuse-history 模式，chat.history 一律拒）=====
+390 px zh-CN   标题「动态 12月31日」；离开摘要「你离开了 9 小时：做完了 13 件，出错了 12 件。只含最近 24 小时、最近 12 段对话，
+                不含定时与心跳。」；「现在」行 等你 1 · 出错了 12 · 做完 13（在做 0 不画）；第一张卡顶在 297 px（视口 844）。
+                点「出错了 12」→ /activity?stamp=failed，12 张出错的卡；再点放开。点「在做」（0 张）→「这一类没有。」
+320 px zh-CN    同一页；「现在」行 scrollWidth 346 > clientWidth 320（横滑）；第一张卡顶在 319 px（视口 700）
+480 px en       Activity · December 31；Away 9h: 13 done, 12 failed. Covers the last 24 hours and 12 conversations only;
+                scheduled tasks and heartbeats are not counted.
+refuse-history  「没读到今天的记录」+「重试」；点重试再读一次，仍被拒，行还在（390 zh-CN、480 en 两张）
+cut             页脚多一行「Disconnected — nothing new until the gateway is back.」；连回来后消失（D3-480-en-offline.png）

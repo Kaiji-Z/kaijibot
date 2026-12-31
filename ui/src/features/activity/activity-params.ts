@@ -1,4 +1,5 @@
 import type { WallCategory } from "./derive.ts";
+import type { DiaryPill } from "./diary.ts";
 
 // What the 动态 tab keeps in its address (spec §14.1, §14.3): the view, the category and the bot
 // filter, and the one row or run the details column is about. Default values are left out, so
@@ -30,10 +31,16 @@ export type ActivityParams = {
   run: string | null;
   /** A diary card the details column is about; only the diary has one (D2). */
   item: string | null;
+  /** The now line's pill the diary is narrowed to (D3); "*" is every card. */
+  stamp: DiaryPill | "*";
 };
 
 /** The keys this tab owns; any other key of the address is kept as it was. */
-const KEYS: ReadonlySet<string> = new Set(["view", "cat", "bot", "row", "run", "item"]);
+const KEYS: ReadonlySet<string> = new Set(["view", "cat", "bot", "row", "run", "item", "stamp"]);
+
+function isPill(value: string | undefined): value is DiaryPill {
+  return value === "running" || value === "waiting" || value === "failed" || value === "done";
+}
 
 function isCategory(value: string): value is WallCategory {
   return (WALL_CATEGORIES as readonly string[]).includes(value);
@@ -51,6 +58,7 @@ export function readActivityParams(params: Record<string, string>): ActivityPara
     row: view === "wall" ? params.row || null : null,
     run: view === "timeline" ? params.run || null : null,
     item: view === "diary" ? params.item || null : null,
+    stamp: view === "diary" && isPill(params.stamp) ? params.stamp : "*",
   };
 }
 
@@ -83,11 +91,14 @@ export function writeActivityParams(
   if (next.view === "diary" && next.item) {
     out.item = next.item;
   }
+  if (next.view === "diary" && next.stamp !== "*") {
+    out.stamp = next.stamp;
+  }
   return out;
 }
 
-/** The next params after a change: a row belongs to the wall and a run to the timeline, so
- *  switching views lets the other one go. */
+/** The next params after a change: a row belongs to the wall, a run to the timeline, a card and
+ *  a pill to the diary, so switching views lets the others go. */
 export function patchActivityParams(
   current: ActivityParams,
   patch: Partial<ActivityParams>,
@@ -96,6 +107,7 @@ export function patchActivityParams(
   next.row = next.view === "wall" ? next.row : null;
   next.run = next.view === "timeline" ? next.run : null;
   next.item = next.view === "diary" ? next.item : null;
+  next.stamp = next.view === "diary" ? next.stamp : "*";
   return next;
 }
 
@@ -112,6 +124,7 @@ export function sameActivityParams(a: ActivityParams, b: ActivityParams): boolea
     a.bot === b.bot &&
     a.row === b.row &&
     a.run === b.run &&
-    a.item === b.item
+    a.item === b.item &&
+    a.stamp === b.stamp
   );
 }
