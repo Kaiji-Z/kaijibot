@@ -1,0 +1,99 @@
+U4 red（2026-12-31）：改认知页之前（CognitiveSection.tsx 暂回 HEAD 版本跑新测试，随后恢复）。
+
+===== ui/src/features/system/cognitive/CognitiveSection.test.tsx =====
+pnpm test ui/src/features/system/cognitive/CognitiveSection.test.tsx
+
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/cognitive/CognitiveSection.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx (8 tests | 3 failed) 652ms
+     ✓ shows the same disabled card on all four sub-tabs when the gateway says UNAVAILABLE 80ms
+     ✓ renders the persona detail blocks from the persona tree 78ms
+     ✓ sends insight feedback and reloads the list with the new state 68ms
+     ✓ shows evolution records plus the audit log 64ms
+     ✓ picks the corrections user from corrections.users and lists the records 115ms
+     × opens on the current user's profile, not the first user in the list 66ms
+     × opens corrections on the current user too 117ms
+     × stays on the current user when they have no profile yet, instead of showing the first user's 63ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx > CognitiveSection — current Control UI user (U4) > opens on the current user's profile, not the first user in the list
+AssertionError: expected { agentId: 'main', userId: 'operator' } to deeply equal { agentId: 'main', userId: 'kaiji' }
+
+- Expected
++ Received
+
+  {
+    "agentId": "main",
+-   "userId": "kaiji",
++   "userId": "operator",
+  }
+
+ ❯ ui/src/features/system/cognitive/CognitiveSection.test.tsx:350:67
+    348|       expect(screen.getByTestId("persona-identity")).toBeDefined();
+    349|     });
+    350|     expect(rig.frames("cognitive.persona.detail").at(-1)?.params).toEq…
+       |                                                                   ^
+    351|       agentId: "main",
+    352|       userId: "kaiji",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx > CognitiveSection — current Control UI user (U4) > opens corrections on the current user too
+AssertionError: expected { agentId: 'main', userId: 'operator' } to deeply equal { agentId: 'main', userId: 'kaiji' }
+
+- Expected
++ Received
+
+  {
+    "agentId": "main",
+-   "userId": "kaiji",
++   "userId": "operator",
+  }
+
+ ❯ ui/src/features/system/cognitive/CognitiveSection.test.tsx:378:69
+    376|       expect(screen.getByTestId("correction-card")).toBeDefined();
+    377|     });
+    378|     expect(rig.frames("cognitive.corrections.list").at(-1)?.params).to…
+       |                                                                     ^
+    379|       agentId: "main",
+    380|       userId: "kaiji",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx > CognitiveSection — current Control UI user (U4) > stays on the current user when they have no profile yet, instead of showing the first user's
+AssertionError: expected [ 'operator' ] to deeply equal [ 'kaiji' ]
+
+- Expected
++ Received
+
+  [
+-   "kaiji",
++   "operator",
+  ]
+
+ ❯ ui/src/features/system/cognitive/CognitiveSection.test.tsx:411:19
+    409|     // The detail was asked for the current user only — never the oper…
+    410|     const asked = rig.frames("cognitive.persona.detail").map((frame) =…
+    411|     expect(asked).toEqual(["kaiji"]);
+       |                   ^
+    412|     expect((screen.getByTestId("cognitive-user-select") as HTMLSelectE…
+    413|     // The picker still offers the current user by their chosen name.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+   Start at  11:59:09
+   Duration  1.13s (transform 29ms, setup 6ms, import 98ms, tests 652ms, environment 338ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+
+===== src/auto-reply/reply/get-reply-run.users.test.ts =====
+服务端这条在 U2 落地后就已经是绿的（规格 U4 原话：「画像与纠错按 (agentId, 用户名) 各读各的——现状即如此」；发话人名字靠 U2 的 chat.send SenderName/SenderId 进上下文），所以它的红不在本轮：它是 U4 的回归锁，见 U4-green.txt。

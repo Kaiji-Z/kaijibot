@@ -1,0 +1,23 @@
+U4 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+pnpm test src/auto-reply/reply/get-reply-run.users.test.ts → Test Files 1 passed (1)  Tests 3 passed (3)
+  - 凯继的一轮：extraSystemPrompt 含「## User Cognitive Profile」「Expert: 摄影」「Interested: 咖啡」「用户称呼：凯继」，不含运维/钓鱼/老操作员；用户消息的 Sender (untrusted metadata) 是 {"label":"凯继 (kaiji)","name":"凯继","id":"kaiji"}，turnContext 含他自己的纠错「改用 git revert 并保留历史」、不含「先备份再发布」；commandBody 与排队的 followupRun.prompt 同一份上下文；followupRun.run.senderId/senderName = kaiji / 凯继。
+  - 旧身份 operator 的一轮：只带「Expert: 运维」「用户称呼：老操作员」和他的纠错「先备份再发布」，不含摄影/咖啡/修图/凯继；Sender 块是 Operator (operator)。
+  - 只写说话人的文件：两个用户都种了未送达洞察与 10 小时前的 lastActiveAt → 凯继一轮后凯继的 pendingInsightDelivery 被清空、prompt 里出现的是「凯继的未送达洞察」不是「操作者的未送达洞察」；operator 的 persona 文件与 correction 文件逐字节未变，pending 还在。
+pnpm test ui/src/features/system/cognitive/CognitiveSection.test.tsx → Test Files 1 passed (1)  Tests 8 passed (8)
+  - 新增 3 条（红：U4-red.txt，3 红 5 绿）：当前用户是凯继、列表里 Operator 在前 → persona.detail 最后一条 params 是 {agentId:"main",userId:"kaiji"}，详情卡显示凯继/摄影而不是 Operator/运维，用户下拉值 kaiji；纠错页 corrections.list 最后一条 userId=kaiji、卡片是他的「use git revert」、纠错用户下拉值 kaiji；当前用户还没有画像（列表只有 operator）→ 只问过 kaiji 的 detail、下拉仍是 kaiji 且选项里带「凯继」、详情卡不出现 Operator/运维。
+
+===== 套件 =====
+pnpm test ui/                         → Test Files 140 passed (140)  Tests 1284 passed (1284)  退出码 0
+pnpm test src/auto-reply/reply/       → Test Files 139 passed (139)  Tests 1198 passed (1198)  退出码 0
+pnpm ui:i18n:check                    → zh-CN: clean (fallbacks=0)  退出码 0（未加新键）
+pnpm check                            → oxlint 0 warnings 0 errors；tsgo 无错；loop-layer importingFiles=0；退出码 0
+pnpm format:check                     → All matched files use the correct format  退出码 0
+
+===== 实现里定下的 =====
+- docs/ACCEPTANCE.md 新增第 10 节「Control UI Multi-User Profile（控制界面多用户画像）」：happy path 六行（入口 / 握手 / 对话 / 模型上下文 / 画像隔离 / 认知页）+ 一段 Passes iff + 五条 reverse acceptance（跨用户泄漏、写进别人文件、握手收未知 id 或具名用户落回旧身份、只有一个名字或开关关时还问、当前用户有画像却显示列表第一个人）。
+- 服务端 U4 没有新的生产代码改动：chat.send（U2）已把具名用户写成 SenderId=user.id、SenderName/SenderUsername=user.name；get-reply-run 的认知段按 resolveCognitiveUserId(undefined, sessionCtx.SenderId) 读 cognitive/persona/{agentId}/{userId}.json 与 cognitive/corrections/{agentId}/{userId}.json（规格说的「现状即如此」）；inbound-meta 的 Sender (untrusted metadata) 块本来就会把 SenderName 写进用户消息。新增 src/auto-reply/reply/get-reply-run.users.test.ts 用真实 PersonaStore/CorrectionStore/identity/context-writer/inbound-meta + 临时状态目录锁住这些行为（只 mock runner 与 session 管道、looksLikeImperativeInjection）。
+- 认知页 ui/src/features/system/cognitive/CognitiveSection.tsx 读当前用户（useCurrentUiUser）：首次载入 pickInitialTarget —— 当前用户有画像就选中他所在的 agent 与他本人；没有画像也仍选中他本人（agent 取第一个），不落回列表第一个人；切 agent 时 pickUserForAgent 同样优先当前用户（该 agent 认识他时）；当前用户在清单里没有条目时 withCurrentUserOption 把他的注册名补进下拉，避免空白选项；纠错页 corrections.users 同样优先当前用户，没有记录也仍选中他本人；空态文案从「currentUser 存在吗」改成「userId 非空吗」——当前用户没画像时说「该用户还没有画像数据」而不是「还没有记录过用户」。没有 StoresProvider 时（独立渲染/旧测试）useCurrentUiUser 返回 null，行为与从前一致。
+- 被这条取代的断言：无（CognitiveSection.test.tsx 原有 5 条不改，新加 3 条；get-reply-run 其他测试不改）。
+- 记下的边界：认知页的「当前用户」是 hello 解析出的 user.id（U2/U3），对旧身份是 operator、对具名用户是名字的小写 slug；profile 文件名就是它，所以下拉的 userId 与当前用户 id 直接对得上。

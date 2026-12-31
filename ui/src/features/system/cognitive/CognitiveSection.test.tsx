@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { i18n } from "../../../i18n/index.ts";
+import { StoresProvider } from "../../../state/stores-context.tsx";
+import { createAppStores } from "../../../state/stores.ts";
 import { SystemRig, type Responder } from "../../../test-fixtures/system-rig.tsx";
 import { CognitiveSection } from "./CognitiveSection.tsx";
 
@@ -270,5 +272,149 @@ describe("CognitiveSection", () => {
     expect(card).toContain("git");
     expect(card).toContain("use git revert");
     expect(card).toContain("×2");
+  });
+});
+
+// U4 (.goal/SPEC-needs-you-activity.md §3, docs/ACCEPTANCE.md §10): the cognitive page reads the
+// current Control UI user (U3: the person picked at the entrance), not the first user in the
+// list. Two registered users hold different profiles; the page must open on the current one for
+// both the persona/insights/evolution picker and the corrections picker.
+const twoUserResponders = (): Record<string, Responder> => ({
+  ...enabledResponders(),
+  "cognitive.persona.list": () => ({
+    agents: [
+      {
+        agentId: "main",
+        users: [
+          { userId: "operator", displayName: "Operator", domainCount: 0, trustScore: 0.5 },
+          { userId: "kaiji", displayName: "凯继", domainCount: 1, trustScore: 0.8 },
+        ],
+      },
+    ],
+  }),
+  "cognitive.persona.detail": (params) => {
+    const tree = personaTree();
+    if (params?.userId === "kaiji") {
+      return {
+        ...tree,
+        identity: { ...tree.identity, displayName: "凯继", expertDomains: ["摄影"] },
+      };
+    }
+    return {
+      ...tree,
+      identity: { ...tree.identity, displayName: "Operator", expertDomains: ["运维"] },
+    };
+  },
+  "cognitive.insights.list": () => ({ insights: [] }),
+  "cognitive.evolution.list": () => ({ records: [] }),
+  "cognitive.evolution.audit": () => ({ entries: [] }),
+  "cognitive.corrections.users": () => ({ userIds: ["operator", "kaiji"] }),
+  "cognitive.corrections.list": (params) => ({
+    corrections: [
+      {
+        id: params?.userId === "kaiji" ? "c-kaiji" : "c-operator",
+        domain: "git",
+        mistake: params?.userId === "kaiji" ? "used reset --hard" : "overwrote prod",
+        correction: params?.userId === "kaiji" ? "use git revert" : "back up first",
+        reinforcedCount: 1,
+      },
+    ],
+  }),
+});
+
+function storesForCurrentUser(user: { id: string; name: string }) {
+  const stores = createAppStores();
+  stores.uiUser.setState({
+    current: user,
+    users: [user],
+    loaded: true,
+    unsupported: false,
+    error: null,
+  });
+  return stores;
+}
+
+describe("CognitiveSection — current Control UI user (U4)", () => {
+  it("opens on the current user's profile, not the first user in the list", async () => {
+    rig = await SystemRig.start(twoUserResponders());
+    const stores = storesForCurrentUser({ id: "kaiji", name: "凯继" });
+    render(
+      <StoresProvider value={stores}>
+        <CognitiveSection />
+      </StoresProvider>,
+    );
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("persona-identity")).toBeDefined();
+    });
+    expect(rig.frames("cognitive.persona.detail").at(-1)?.params).toEqual({
+      agentId: "main",
+      userId: "kaiji",
+    });
+    const identity = screen.getByTestId("persona-identity").textContent ?? "";
+    expect(identity).toContain("凯继");
+    expect(identity).toContain("摄影");
+    expect(identity).not.toContain("Operator");
+    expect(identity).not.toContain("运维");
+    expect((screen.getByTestId("cognitive-user-select") as HTMLSelectElement).value).toBe("kaiji");
+  });
+
+  it("opens corrections on the current user too", async () => {
+    rig = await SystemRig.start(twoUserResponders());
+    const stores = storesForCurrentUser({ id: "kaiji", name: "凯继" });
+    render(
+      <StoresProvider value={stores}>
+        <CognitiveSection />
+      </StoresProvider>,
+    );
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("persona-identity")).toBeDefined();
+    });
+    fireEvent.click(screen.getByTestId("cognitive-tab-corrections"));
+    await waitAnswered(() => {
+      expect(screen.getByTestId("correction-card")).toBeDefined();
+    });
+    expect(rig.frames("cognitive.corrections.list").at(-1)?.params).toEqual({
+      agentId: "main",
+      userId: "kaiji",
+    });
+    expect(screen.getByTestId("correction-card").textContent).toContain("use git revert");
+    expect((screen.getByTestId("cognitive-corr-user-select") as HTMLSelectElement).value).toBe(
+      "kaiji",
+    );
+  });
+
+  it("stays on the current user when they have no profile yet, instead of showing the first user's", async () => {
+    const responders = twoUserResponders();
+    responders["cognitive.persona.list"] = () => ({
+      agents: [
+        {
+          agentId: "main",
+          users: [{ userId: "operator", displayName: "Operator", domainCount: 0, trustScore: 0.5 }],
+        },
+      ],
+    });
+    rig = await SystemRig.start(responders);
+    const stores = storesForCurrentUser({ id: "kaiji", name: "凯继" });
+    render(
+      <StoresProvider value={stores}>
+        <CognitiveSection />
+      </StoresProvider>,
+    );
+    await rig.settle();
+    await waitFor(() => {
+      expect(rig.frames("cognitive.persona.detail").length).toBeGreaterThan(0);
+    });
+    // The detail was asked for the current user only — never the operator's profile.
+    const asked = rig.frames("cognitive.persona.detail").map((frame) => frame.params?.userId);
+    expect(asked).toEqual(["kaiji"]);
+    expect((screen.getByTestId("cognitive-user-select") as HTMLSelectElement).value).toBe("kaiji");
+    // The picker still offers the current user by their chosen name.
+    expect(screen.getByTestId("cognitive-user-select").textContent).toContain("凯继");
+    // The detail card, when it renders at all, never shows the other user's profile.
+    const identity = screen.queryByTestId("persona-identity")?.textContent ?? "";
+    expect(identity).not.toContain("Operator");
+    expect(identity).not.toContain("运维");
   });
 });

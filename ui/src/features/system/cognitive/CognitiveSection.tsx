@@ -15,6 +15,7 @@ import {
   type PersonaAgentList,
   type PersonaUser,
 } from "../../../rpc/system-data.ts";
+import { useCurrentUiUser } from "../../../state/uiUserStore.ts";
 
 // 系统 › 认知 (T5.3, the old cognitive/insights/evolution/corrections tabs): four sub-tabs
 // under one shared user picker (persona.list drives persona/insights/evolution; corrections
@@ -88,11 +89,53 @@ function userLabel(user: PersonaUser): string {
   return user.displayName || user.userId;
 }
 
+// U4 (.goal/SPEC-needs-you-activity.md §3): the page opens on the current Control UI user (the
+// person picked at the entrance, U3), not on the first user in the list. When the current user
+// has no profile yet they stay selected — the page says so, rather than showing someone else's.
+function pickInitialTarget(
+  agents: PersonaAgentList[],
+  currentUserId: string | undefined,
+): { agentId: string; userId: string } {
+  const first = agents[0];
+  if (!currentUserId) {
+    return { agentId: first?.agentId ?? "", userId: first?.users[0]?.userId ?? "" };
+  }
+  const agentWithUser = agents.find((agent) =>
+    agent.users.some((user) => user.userId === currentUserId),
+  );
+  return { agentId: agentWithUser?.agentId ?? first?.agentId ?? "", userId: currentUserId };
+}
+
+/** The user to select after an agent change: the current user when that agent knows them. */
+function pickUserForAgent(
+  agent: PersonaAgentList | undefined,
+  currentUserId: string | undefined,
+): string {
+  if (currentUserId && agent?.users.some((user) => user.userId === currentUserId)) {
+    return currentUserId;
+  }
+  return agent?.users[0]?.userId ?? currentUserId ?? "";
+}
+
+/** The options of a user picker; the current Control UI user is listed when the data has no
+ * entry for them yet, so the picker never shows a blank selection. */
+function withCurrentUserOption(
+  options: { value: string; label: string }[],
+  currentUiUser: { id: string; name: string } | null,
+): { value: string; label: string }[] {
+  if (!currentUiUser || options.some((option) => option.value === currentUiUser.id)) {
+    return options;
+  }
+  return [{ value: currentUiUser.id, label: currentUiUser.name }, ...options];
+}
+
 export function CognitiveSection() {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
   const request = connection.request;
+  const currentUiUser = useCurrentUiUser();
+  const currentUserId = currentUiUser?.id;
   const [tab, setTab] = useState<CognitiveTab>("persona");
   const [disabledError, setDisabledError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -120,21 +163,16 @@ export function CognitiveSection() {
     fetchPersonaList(request)
       .then((list) => {
         setAgents(list);
-        const first = list[0];
-        setAgentId(first?.agentId ?? "");
-        setUserId(first?.users[0]?.userId ?? "");
-        const firstAgent = first?.agentId ?? "";
-        if (firstAgent) {
-          setCorrAgentId(firstAgent);
+        const initial = pickInitialTarget(list, currentUserId);
+        setAgentId(initial.agentId);
+        setUserId(initial.userId);
+        if (initial.agentId) {
+          setCorrAgentId(initial.agentId);
         }
       })
       .catch((cause: unknown) => setDisabledError(shortError(cause)))
       .finally(() => setLoading(false));
-  }, [connected, request]);
-
-  const currentUser = agents
-    .find((agent) => agent.agentId === agentId)
-    ?.users.find((user) => user.userId === userId);
+  }, [connected, request, currentUserId]);
 
   useEffect(() => {
     if (!connected || disabledError) {
@@ -221,7 +259,11 @@ export function CognitiveSection() {
         .then((userIds) => {
           if (!cancelled) {
             setCorrUsers(userIds);
-            setCorrUserId(userIds[0] ?? "");
+            setCorrUserId(
+              currentUserId && userIds.includes(currentUserId)
+                ? currentUserId
+                : (currentUserId ?? userIds[0] ?? ""),
+            );
           }
         })
         .catch((cause: unknown) => {
@@ -238,7 +280,7 @@ export function CognitiveSection() {
     return () => {
       cancelled = true;
     };
-  }, [connected, disabledError, tab, agentId, userId, corrAgentId]);
+  }, [connected, disabledError, tab, agentId, userId, corrAgentId, currentUserId]);
 
   useEffect(() => {
     if (!connected || disabledError || tab !== "corrections" || !corrAgentId || !corrUserId) {
@@ -324,7 +366,12 @@ export function CognitiveSection() {
             value={agentId}
             onChange={(next) => {
               setAgentId(next);
-              setUserId(agents.find((agent) => agent.agentId === next)?.users[0]?.userId ?? "");
+              setUserId(
+                pickUserForAgent(
+                  agents.find((agent) => agent.agentId === next),
+                  currentUserId,
+                ),
+              );
             }}
             options={agents.map((agent) => ({ value: agent.agentId, label: agent.agentId }))}
           />
@@ -332,11 +379,12 @@ export function CognitiveSection() {
             testid="cognitive-user-select"
             value={userId}
             onChange={setUserId}
-            options={(agents.find((agent) => agent.agentId === agentId)?.users ?? []).map(
-              (user) => ({
+            options={withCurrentUserOption(
+              (agents.find((agent) => agent.agentId === agentId)?.users ?? []).map((user) => ({
                 value: user.userId,
                 label: userLabel(user),
-              }),
+              })),
+              currentUiUser,
             )}
           />
           <button
@@ -514,7 +562,7 @@ export function CognitiveSection() {
           </div>
         ) : (
           <p className="cognitive-empty" data-testid="persona-empty">
-            {currentUser ? t("cognitive.personaEmpty") : t("cognitive.noUsers")}
+            {userId ? t("cognitive.personaEmpty") : t("cognitive.noUsers")}
           </p>
         )
       ) : null}
@@ -523,7 +571,7 @@ export function CognitiveSection() {
         <div className="cognitive-list" data-testid="insight-list">
           {insights.length === 0 ? (
             <p className="cognitive-empty">
-              {currentUser ? t("cognitive.insightsEmpty") : t("cognitive.noUsers")}
+              {userId ? t("cognitive.insightsEmpty") : t("cognitive.noUsers")}
             </p>
           ) : (
             insights.map((insight, index) => {
@@ -589,7 +637,7 @@ export function CognitiveSection() {
             <h3 className="cognitive-card__title">{t("cognitive.recordsTitle")}</h3>
             {records.length === 0 ? (
               <p className="cognitive-empty">
-                {currentUser ? t("cognitive.recordsEmpty") : t("cognitive.noUsers")}
+                {userId ? t("cognitive.recordsEmpty") : t("cognitive.noUsers")}
               </p>
             ) : (
               records.map((record) => (
@@ -638,7 +686,10 @@ export function CognitiveSection() {
               testid="cognitive-corr-user-select"
               value={corrUserId}
               onChange={setCorrUserId}
-              options={corrUsers.map((id) => ({ value: id, label: id }))}
+              options={withCurrentUserOption(
+                corrUsers.map((id) => ({ value: id, label: id })),
+                currentUiUser,
+              )}
             />
           </div>
           {corrections.length === 0 ? (

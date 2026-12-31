@@ -356,6 +356,46 @@ Added 2026-12-25. The ⓘ line under each bot reply shows what that reply's own 
 
 ---
 
+## 10. Control UI Multi-User Profile (控制界面多用户画像)
+
+> Scope: who the Control UI says is talking, and that each registered name keeps its own
+> cognitive profile. `gateway.controlUi.multiUser` (on by default) registers names in
+> `users.json`; the Control UI entrance asks who is using when more than one name exists; the
+> handshake names the picked user (U2), the chat entry speaks as that user, and every bot reads
+> that user's own persona and corrections. The legacy operator identity (`operator`) keeps the
+> files it always had; a new user is a lowercase slug of the name they chose (凯继 → `kaiji`).
+> Verified by `src/gateway/server-methods/ui-users.test.ts`, `src/gateway/server.ui-users.test.ts`,
+> `src/gateway/server-methods/chat.sender.test.ts`, `ui/src/app/AppShell.users.test.tsx`,
+> `ui/src/features/system/cognitive/CognitiveSection.test.tsx`, and
+> `src/auto-reply/reply/get-reply-run.users.test.ts`.
+
+### Happy path
+
+| Stage             | Condition                                                                                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entrance          | More than one registered name and no remembered pick → the Control UI asks who is using (谁在用？ / Who's using KaijiBot?); one name, or the switch off → no screen                                                               |
+| Handshake         | `connect` carries `user: { id }`; `hello-ok` echoes the resolved user; an id the registry does not know is refused (`UNKNOWN_USER`) and the UI forgets the pick and asks again                                                    |
+| Conversation      | `chat.send` speaks as the user: `SenderId` = user id, `SenderName` = the chosen name; a named user's main conversation is `agent:<bot>:ui:<id>`                                                                                   |
+| Model context     | The user's message carries `Sender (untrusted metadata)` with the name and id; the system prompt carries `## User Cognitive Profile` built from that user's persona file only; that user's corrections appear in the turn context |
+| Profile isolation | Persona and corrections live under `cognitive/{persona,corrections}/{agentId}/{userId}.json`; a turn by user A reads and writes A's files only, user B's bytes stay as they were                                                  |
+| Cognitive page    | 系统 › 认知 opens on the current Control UI user (the person picked at the entrance) — persona, insights, evolution and corrections — instead of the first user in the list                                                       |
+
+**Passes iff**: with two registered users holding different profiles, each user's model-facing
+turn carries their own sender name, `## User Cognitive Profile` and corrections and nothing of the
+other; one user's turn never writes into the other's file; the cognitive page shows the current
+user's profile without a pick; and with one name or the switch off, nothing asks and the turn is
+the pre-multi-user turn.
+
+### Reverse acceptance (MUST NEVER)
+
+- A model-facing turn for user A carries user B's cognitive profile, sender name, or corrections (cross-user leak).
+- A turn by user A writes into user B's persona or correction file.
+- The handshake accepts an id the registry does not know, or a Control UI connection that named a registered user falls back to the operator identity.
+- The Control UI asks who is using when there is only one registered name or the multi-user switch is off.
+- The cognitive page silently shows the first user in the list when the current Control UI user has a profile.
+
+---
+
 ## How these criteria are used
 
 - **Supervisor** (`test/helpers/eval/supervisor.ts`): the `expected` field of a `SupervisionInput` is drawn from a workflow's happy path above; the `actual` field is the run trace/output.
