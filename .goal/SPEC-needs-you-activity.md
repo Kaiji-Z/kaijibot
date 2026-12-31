@@ -171,9 +171,13 @@
 
 阶段判据：U1–U6 勾选；`pnpm test src/config`、`pnpm test src/gateway`、`pnpm test src/cognitive`、`pnpm test ui/`、`pnpm check`、`pnpm check:ci` 退出码 0；`node scripts/regression-flag-diff.mjs src/gateway --flag gateway.controlUi.multiUser` 退出码 0（开关开与关各跑一遍）；浏览器证据（两个用户名各自的对话与认知页；只有一个用户名时没有选择屏）。
 
+阶段四判据落地记录（2026-12-31）：U1–U6 全部勾选。门槛全部退出码 0：`pnpm test src/config` 957 通过 12 跳过、`pnpm test src/gateway` 2614 通过 2 跳过、`pnpm test src/cognitive` 1566 通过 62 跳过、`pnpm test ui/` 1284 通过、`pnpm check` 0/0、`pnpm check:ci` 9/9、`pnpm format:check` 干净、`pnpm build` 成功；`node scripts/regression-flag-diff.mjs src/gateway --flag gateway.controlUi.multiUser` 退出码 0，REGRESSIONS 0（on/off 各 2616 条；Always-broken 6 条是 `src/gateway/server.talk-runtime.test.ts`，flag-diff 复制操作者真实配置设 `KAIJIBOT_CONFIG_PATH` 让 talk 相关 6 条在两侧同样失败，与开关无关，正常 gateway 套件 2614 通过）。浏览器证据（`.goal/evidence/needs-you-activity/U6-*.png`，headless Chrome + 实验室网关 dist 构建，320/390/480 px × zh-CN/en）：两个用户名各自的对话与认知页 24 张（operator 的对话 `agent:main:main` 只有自己的往来、认知页 `老操作员·运维/发布·钓鱼`；凯继的对话 `agent:main:ui:凯继` 有自己的「你好，我是凯继」+ 回复、认知页 `凯继·摄影/修图·咖啡`；日志断言对方文字不出现、认知页 user 选择器与身份卡是当前用户）；只有一个用户名时没有选择屏 6 张（users.json 只剩 operator、localStorage 无 `kaijibot.uiUser`：无 `user-entrance`、无 `user-menu`，首屏即主页）。全文 `.goal/evidence/needs-you-activity/stage4-gates.txt`。
+
 ### 收尾判据
 
 全量 `pnpm test` 退出码 0（单独跑，按仓库说明）；`docs/web/control-ui.md`、`docs/gateway/protocol.md`、`docs/ACCEPTANCE.md` 已更新；`AGENTS.md` 里「操作者身份」那段改成新的做法；本规格各项勾选；证据齐全。
+
+收尾判据落地记录（2026-12-31）：全量 `pnpm test` 单独跑退出码 0（12 个 shard 全部通过）。文档：`docs/web/control-ui.md` 的「Control UI users (multi-user)」补了「Whose profile」（每轮按发话用户读/写画像与纠错、认知页开在当前用户、没画像时留在当前用户）与「Where the pick lives」（localStorage 按 origin 存、安卓启动器不用改、保留词 `INVALID_NAME`）；`docs/gateway/protocol.md` 的「Control UI user registry」补了 create 的 slug 规则与保留词 `main/topic/thread/heartbeat` 的 `INVALID_NAME`、rename 保留 id；`docs/ACCEPTANCE.md` §10 在 U4 已加（控制界面多用户画像 happy path + reverse acceptance）。`AGENTS.md`「Identity Resolution」下的 **Operator identity** 一段改写为 **Operator identity and Control UI users**：`gateway.controlUi.multiUser`、`users.json` 登记表与四个方法、slug 与保留词、握手 `connect.user` 与 `hello-ok.user`、`chat.send` 的 SenderId/SenderName、具名用户主会话 `agent:<bot>:ui:<id>` 与旧身份 `agent:<bot>:main`、TUI 与原生应用仍是旧身份、安卓启动器无需改、`findSessionKeyForUserId` 的 ui 优先与 `:main` 兜底只给 operator、入口选择屏与认知页当前用户。本规格 16 项全部勾选，证据目录每项有 red/green（U6 为无红说明 + 定向/全套绿），浏览器截图 30 张齐全。
 
 ### 不在本目标里（后续目标）
 

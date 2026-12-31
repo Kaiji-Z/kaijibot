@@ -590,8 +590,11 @@ manage the names the Control UI entrance offers:
 
 - `ui.users.list` returns `{ users }` — the legacy operator identity first
   (`legacy: true`), then the users added by name.
-- `ui.users.create` (`{ name }`) returns `{ user, users }`.
-- `ui.users.rename` (`{ id, name }`) returns `{ user, users }`.
+- `ui.users.create` (`{ name }`) returns `{ user, users }`. The id is the slug of the
+  name; a name whose slug is a session-key keyword (`main`, `topic`, `thread`,
+  `heartbeat`) is refused (`INVALID_NAME`) because the user's main conversation key
+  `agent:<agent>:ui:<id>` could not resolve back to that user.
+- `ui.users.rename` (`{ id, name }`) returns `{ user, users }` — the id is kept.
 - `ui.users.remove` (`{ id }`) returns `{ users }`. Removing the legacy identity is
   refused (`details.reason: "LEGACY_REMOVAL"`); removing a user removes only the
   registry entry — the user's profile files stay.

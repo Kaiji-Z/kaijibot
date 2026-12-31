@@ -1,0 +1,34 @@
+阶段四判据 + 收尾判据（2026-12-31，全部门槛退出码 0）
+
+===== 套件 =====
+pnpm test ui/            → Test Files 140 passed (140)  Tests 1284 passed (1284)  退出码 0
+pnpm ui:i18n:check       → zh-CN: clean (fallbacks=0)  退出码 0
+pnpm test src/config     → Test Files 127 passed (127)  Tests 957 passed | 12 skipped (969)  退出码 0
+pnpm test src/gateway    → Test Files 244 passed (244)  Tests 2614 passed | 2 skipped (2616)  退出码 0
+pnpm test src/cognitive  → Test Files 90 passed | 8 skipped (98)  Tests 1566 passed | 62 skipped (1628)  退出码 0
+pnpm check               → oxlint 0 warnings 0 errors；tsgo 无错；loop-layer importingFiles=0；退出码 0
+pnpm check:ci            → ✅ every step passed (9/9)；退出码 0
+pnpm format:check        → All matched files use the correct format；退出码 0
+pnpm build               → [build-control-ui] Control UI built successfully；退出码 0
+
+===== 开关回归 =====
+node scripts/regression-flag-diff.mjs src/gateway --flag gateway.controlUi.multiUser
+  → Tests run: 2616 (on) / 2616 (off)
+    Stable: 2601 pass, 0 same-status-non-pass
+    Feature-only (pass-on / fail-off): 0
+    Skipped on both sides: 2
+    Always-broken (fail both): 6
+    🔴 REGRESSIONS (pass-off / fail-on): 0
+    ✅ No regressions introduced by gateway.controlUi.multiUser=on.  退出码 0
+  注：Always-broken 的 6 条是 src/gateway/server.talk-runtime.test.ts（脚本把操作者真实配置复制成临时配置并设 KAIJIBOT_CONFIG_PATH，真实配置里的 talk 设置让这 6 条在开/关两侧同样失败；与开关无关，正常 `pnpm test src/gateway` 2614 通过）。
+
+===== 浏览器证据（headless Chrome 9223 + 实验室网关 18796，dist 构建后） =====
+两个用户名各自的对话与认知页（320 / 390 / 480 px × zh-CN / en × operator / 凯继 × 对话 / 认知 = 24 张）：
+  U6-{320,390,480}-{zh-CN,en}-{operator,kaiji}-conv.png      对话页：各自的主会话（operator=agent:main:main，凯继=agent:main:ui:凯继）；凯继的对话页显示「你好，我是凯继」+ 回复，operator 的对话页只有 operator 自己的往来；顶栏用户菜单名字与头像为当前用户
+  U6-{320,390,480}-{zh-CN,en}-{operator,kaiji}-cognitive.png 认知页（系统›认知）：user 选择器 = 当前用户，身份卡/信任/领域图谱为各自的画像（operator=老操作员·运维/发布·钓鱼；凯继=凯继·摄影/修图·咖啡）
+只有一个用户名时没有选择屏（320 / 390 / 480 px × zh-CN / en = 6 张，users.json 只剩旧身份 operator，localStorage 无 kaijibot.uiUser）：
+  U6-{320,390,480}-{zh-CN,en}-single.png                     首屏直接是主页（无「谁在用？」选择屏，无顶栏用户菜单），document lang 与界面语言对应
+日志断言：两个用户各自的对话页 otherUserText=false（看不到对方的文字）；认知页 userSelect=当前用户、identity 含该用户画像字段。
+
+===== 全量 =====
+pnpm test（单独跑，只看退出码）→ FULLTEST EXIT=0（12 个 shard 全部 Test Files passed，无 failed 文件）
