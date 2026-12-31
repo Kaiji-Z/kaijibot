@@ -70,6 +70,18 @@ export function userIdForName(name: string): string {
   return Array.from(slug).slice(0, 32).join("");
 }
 
+// U5 (.goal/SPEC-needs-you-activity.md §3): ids that are session-key keywords. A user's main
+// conversation key is `agent:<bot>:ui:<id>`, and the cognitive identity resolver reads the key's
+// tail: `main` maps to the legacy operator, `topic`/`thread` are stripped as a thread scope, and
+// `heartbeat` marks a heartbeat session. A user with such an id would get the wrong profile or
+// the wrong delivery target, so the registry refuses the name at creation.
+export const RESERVED_USER_IDS: ReadonlySet<string> = new Set([
+  "main",
+  "topic",
+  "thread",
+  "heartbeat",
+]);
+
 function legacyUser(): UiUser {
   return { id: OPERATOR_USER_ID, name: LEGACY_USER_NAME, legacy: true };
 }
@@ -155,6 +167,13 @@ export function createUiUsersStore(deps: { filePath: string }): UiUsersStore {
             ok: false,
             code: "INVALID_NAME",
             message: `name "${name}" has no letters or digits`,
+          };
+        }
+        if (RESERVED_USER_IDS.has(id)) {
+          return {
+            ok: false,
+            code: "INVALID_NAME",
+            message: `the name "${name}" is reserved (its id "${id}" is a session keyword)`,
           };
         }
         const users = await load();

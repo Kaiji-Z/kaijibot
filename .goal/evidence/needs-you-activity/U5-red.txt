@@ -1,0 +1,120 @@
+U5 red（2026-12-31）：改之前（ui-users.ts 与 cognitive-delivery.ts 暂回 HEAD 版本跑新测试，随后恢复）。
+
+===== pnpm test src/gateway/ui-users.test.ts src/gateway/cognitive-delivery.test.ts =====
+
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/ui-users.test.ts src/gateway/cognitive-delivery.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/ui-users.test.ts (11 tests | 1 failed) 144ms
+     ✓ is on unless gateway.controlUi.multiUser is false 1ms
+     ✓ is the lowercase slug of the name: letters and digits stay, spaces and punctuation fold to - 2ms
+     ✓ starts with the legacy operator alone and writes nothing until the first change 1ms
+     ✓ creates a user under the slug of the name, persists the registry, and another store reads it back 18ms
+     ✓ refuses a second user whose slug or name is taken — the legacy name and slug included 14ms
+     × refuses names whose slug is a session-key keyword 23ms (retry x1)
+     ✓ refuses a name with nothing a slug can keep, and a name over 40 characters 10ms
+     ✓ renames any entry — the legacy operator too — keeping its id 18ms
+     ✓ removes a new user but not the legacy operator, and leaves the user's data files alone 26ms
+     ✓ serializes concurrent changes: two creates at once do not lose one 20ms
+     ✓ falls back to the legacy identity when the file is unreadable, and rewrites it on the next change 10ms
+ ❯ |gateway| src/gateway/cognitive-delivery.test.ts (28 tests | 2 failed) 49ms
+     ✓ returns direct key when agent:main:{userId} entry exists 5ms
+     ✓ returns channel-routed key for Feishu session 5ms
+     ✓ prefers direct match over channel-routed match 5ms
+     ✓ finds the user's topic session when no key ends with the user id 4ms
+     ✓ does not match the topic session of another user 1ms
+     ✓ prefers a key that ends with the user id over the user's topic session 4ms
+     ✓ returns undefined when no matching session exists 4ms
+     ✓ returns undefined when session store file does not exist 0ms
+     ✓ skips subagent session keys 1ms
+     ✓ skips cron session keys 1ms
+     ✓ returns undefined when cfg is undefined 0ms
+     ✓ uses agentId parameter to search the correct agent store 1ms
+     ✓ finds a named Control UI user's main session key (agent:<bot>:ui:<id>) 1ms
+     × prefers the named user's main ui session over a dashboard session of the same user 5ms (retry x1)
+     ✓ keeps the named user's dashboard session when that is the only one 1ms
+     × prefers the ui main session for an id that also ends an operator main key 2ms (retry x1)
+     ✓ falls back to main session for operator userId 1ms
+     ✓ operator fallback skips subagent and cron main sessions 1ms
+     ✓ operator fallback returns undefined when no main session exists 1ms
+     ✓ returns delivery target when session has lastChannel and lastTo 1ms
+     ✓ returns undefined when session has no lastChannel 1ms
+     ✓ returns undefined when session has lastChannel 'none' 1ms
+     ✓ returns undefined when session has lastChannel but no lastTo 1ms
+     ✓ returns undefined when no session exists for userId 1ms
+     ✓ skips subagent and cron session keys 1ms
+     ✓ returns undefined when querying non-existent user after migration 1ms
+     ✓ returns undefined for a Control UI-only session (webchat, no lastTo) 1ms
+     ✓ returns undefined when config is undefined 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/cognitive-delivery.test.ts > findSessionKeyForUserId > prefers the named user's main ui session over a dashboard session of the same user
+ FAIL  |gateway| src/gateway/cognitive-delivery.test.ts > findSessionKeyForUserId > prefers the named user's main ui session over a dashboard session of the same user
+AssertionError: expected 'agent:main:dashboard:abc:sender:kaiji' to be 'agent:main:ui:kaiji' // Object.is equality
+
+Expected: "agent:main:ui:kaiji"
+Received: "agent:main:dashboard:abc:sender:kaiji"
+
+ ❯ src/gateway/cognitive-delivery.test.ts:163:66
+    161|       "agent:main:ui:kaiji": { lastChannel: "webchat" },
+    162|     });
+    163|     expect(findSessionKeyForUserId(makeCfg(storePath), "kaiji")).toBe(…
+       |                                                                  ^
+    164|   });
+    165|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |gateway| src/gateway/cognitive-delivery.test.ts > findSessionKeyForUserId > prefers the ui main session for an id that also ends an operator main key
+ FAIL  |gateway| src/gateway/cognitive-delivery.test.ts > findSessionKeyForUserId > prefers the ui main session for an id that also ends an operator main key
+AssertionError: expected 'agent:main:main' to be 'agent:main:ui:main' // Object.is equality
+
+Expected: "agent:main:ui:main"
+Received: "agent:main:main"
+
+ ❯ src/gateway/cognitive-delivery.test.ts:180:65
+    178|       "agent:main:ui:main": { lastChannel: "webchat" },
+    179|     });
+    180|     expect(findSessionKeyForUserId(makeCfg(storePath), "main")).toBe("…
+       |                                                                 ^
+    181|   });
+    182|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |gateway| src/gateway/ui-users.test.ts > the user registry > refuses names whose slug is a session-key keyword
+ FAIL  |gateway| src/gateway/ui-users.test.ts > the user registry > refuses names whose slug is a session-key keyword
+AssertionError: expected { ok: true, …(2) } to match object { ok: false, code: 'INVALID_NAME' }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "code": "INVALID_NAME",
+-   "ok": false,
++   "ok": true,
+  }
+
+ ❯ src/gateway/ui-users.test.ts:87:40
+     85|     const store = createUiUsersStore({ filePath });
+     86|     for (const name of ["Main", "topic", "Thread", "heartbeat"]) {
+     87|       expect(await store.create(name)).toMatchObject({ ok: false, code…
+       |                                        ^
+     88|     }
+     89|     expect(await store.list()).toEqual([LEGACY]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 36 passed (39)
+   Start at  12:06:31
+   Duration  219ms (transform 39ms, setup 14ms, import 133ms, tests 193ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

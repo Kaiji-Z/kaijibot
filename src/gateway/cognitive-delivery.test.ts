@@ -143,6 +143,43 @@ describe("findSessionKeyForUserId", () => {
     expect(mainResult).toBe("agent:main:ou_test");
   });
 
+  // U5 (.goal/SPEC-needs-you-activity.md §3): a named Control UI user's main conversation is
+  // `agent:<bot>:ui:<id>` (U2/U3). It ends with the user id, so the generic suffix loop finds
+  // it; it must also win over a dashboard session the same user opened (whose key sorts before
+  // `ui:` and ends with the same `:sender:<id>`), and over an operator main key for an id that
+  // happens to be "main".
+  it("finds a named Control UI user's main session key (agent:<bot>:ui:<id>)", () => {
+    const storePath = writeSessionStore({
+      "agent:main:ui:kaiji": { lastChannel: "webchat" },
+    });
+    expect(findSessionKeyForUserId(makeCfg(storePath), "kaiji")).toBe("agent:main:ui:kaiji");
+  });
+
+  it("prefers the named user's main ui session over a dashboard session of the same user", () => {
+    const storePath = writeSessionStore({
+      "agent:main:dashboard:abc:sender:kaiji": { lastChannel: "webchat" },
+      "agent:main:ui:kaiji": { lastChannel: "webchat" },
+    });
+    expect(findSessionKeyForUserId(makeCfg(storePath), "kaiji")).toBe("agent:main:ui:kaiji");
+  });
+
+  it("keeps the named user's dashboard session when that is the only one", () => {
+    const storePath = writeSessionStore({
+      "agent:main:dashboard:abc:sender:kaiji": { lastChannel: "webchat" },
+    });
+    expect(findSessionKeyForUserId(makeCfg(storePath), "kaiji")).toBe(
+      "agent:main:dashboard:abc:sender:kaiji",
+    );
+  });
+
+  it("prefers the ui main session for an id that also ends an operator main key", () => {
+    const storePath = writeSessionStore({
+      "agent:main:main": { lastChannel: "webchat" },
+      "agent:main:ui:main": { lastChannel: "webchat" },
+    });
+    expect(findSessionKeyForUserId(makeCfg(storePath), "main")).toBe("agent:main:ui:main");
+  });
+
   it("falls back to main session for operator userId", () => {
     const storePath = writeSessionStore({
       "agent:main:main": { lastChannel: "webchat", lastTo: "operator" },
@@ -296,6 +333,15 @@ describe("resolveCognitiveDeliveryTarget", () => {
     // querying for a different user yields nothing.
     const result = resolveCognitiveDeliveryTarget(makeCfg(storePath), "ou_nonexistent");
     expect(result).toBeUndefined();
+  });
+
+  // U5 boundary: a Control UI-only session records lastChannel "webchat" and no lastTo;
+  // webchat is not a deliverable channel, so there is no outbound target to resolve.
+  it("returns undefined for a Control UI-only session (webchat, no lastTo)", () => {
+    const storePath = writeSessionStore({
+      "agent:main:ui:kaiji": { sessionId: "s1", updatedAt: Date.now(), lastChannel: "webchat" },
+    });
+    expect(resolveCognitiveDeliveryTarget(makeCfg(storePath), "kaiji")).toBeUndefined();
   });
 
   it("returns undefined when config is undefined", () => {

@@ -24,6 +24,19 @@ export function findSessionKeyForUserId(
   const store = loadSessionStore(storePath);
   const lowerUserId = userId.toLowerCase();
 
+  // U5 (.goal/SPEC-needs-you-activity.md §3): a named Control UI user's main conversation is
+  // `agent:<bot>:ui:<id>` (U2/U3). It ends with the user id, but so does a dashboard session
+  // the same user opened (`agent:<bot>:dashboard:<uuid>:sender:<id>`, which sorts first), and
+  // for an id that is "main" so does the operator's legacy `agent:<bot>:main` — which the
+  // direct key below would also match. Prefer the user's own main conversation, as the
+  // operator's `:main` fallback below prefers theirs.
+  if (lowerUserId !== OPERATOR_USER_ID) {
+    const uiKey = `agent:${agentId}:ui:${lowerUserId}`;
+    if (store[uiKey] && !isSubagentSessionKey(uiKey) && !isCronSessionKey(uiKey)) {
+      return uiKey;
+    }
+  }
+
   const directKey = `agent:${agentId}:${userId}`;
   if (store[directKey] && !isSubagentSessionKey(directKey) && !isCronSessionKey(directKey)) {
     return directKey;

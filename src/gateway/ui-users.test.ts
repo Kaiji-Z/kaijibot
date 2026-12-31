@@ -77,6 +77,24 @@ describe("the user registry", () => {
     expect(await store.list()).toEqual([LEGACY, { id: "kaiji", name: "Kaiji" }]);
   });
 
+  // U5 (.goal/SPEC-needs-you-activity.md §3): a slug that is a session-key keyword would break
+  // identity resolution — `agent:<bot>:ui:main` reads as the operator's main session,
+  // `:topic`/`:thread` as a thread scope, `:heartbeat` as a heartbeat session — so the registry
+  // refuses such a name at creation.
+  it("refuses names whose slug is a session-key keyword", async () => {
+    const store = createUiUsersStore({ filePath });
+    for (const name of ["Main", "topic", "Thread", "heartbeat"]) {
+      expect(await store.create(name)).toMatchObject({ ok: false, code: "INVALID_NAME" });
+    }
+    expect(await store.list()).toEqual([LEGACY]);
+    expect(existsSync(filePath)).toBe(false);
+    // A name whose slug merely starts with a keyword is fine.
+    expect(await store.create("Main 2")).toMatchObject({
+      ok: true,
+      user: { id: "main-2", name: "Main 2" },
+    });
+  });
+
   it("refuses a name with nothing a slug can keep, and a name over 40 characters", async () => {
     const store = createUiUsersStore({ filePath });
     expect(await store.create("   ")).toMatchObject({ ok: false, code: "INVALID_NAME" });
