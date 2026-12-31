@@ -1446,6 +1446,45 @@ kbd {
   font-weight: 600;
 }
 
+/* A diary step's row (D2): the verb and what it touched give way and wrap; the time and the
+   folded arguments keep one line (at 320 px the row read 「进行 / 中」, 2026-12-31). */
+.inspector__list li.inspector-diary-step {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.inspector-diary-step > span:first-child {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspector-diary-step > .inspector__muted {
+  flex: none;
+  white-space: nowrap;
+}
+
+.inspector-diary-step > pre {
+  flex: 1 1 100%;
+}
+
+/* A diary step's arguments, folded inside their row until asked for (D2). */
+.inspector__details {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+}
+
+.inspector__details > summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+
+.inspector__details > pre {
+  margin-top: 4px;
+}
+
 .inspector__note {
   margin: 4px 0 0;
   color: var(--ink-faint);
@@ -5776,7 +5815,8 @@ kbd {
 .activity-header,
 .activity-filters,
 .activity-wall,
-.activity-timeline {
+.activity-timeline,
+.activity-diary {
   width: 100%;
   max-width: 960px;
   margin-right: auto;
@@ -6414,6 +6454,145 @@ button.activity-card:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* The diary (D2): one card per thing that happened. A raised tile like the board's; over it a
+   stamp (替你做了 / 在等你 / 出错了), the bot and the time; then three lines. The stamp and the
+   time keep their width and never wrap; the bot's name is cut, the result is held to two lines. */
+.activity-diary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+}
+
+.diary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    box-shadow var(--dur-fast) var(--motion-quart);
+}
+
+.diary-card:hover {
+  background: var(--surface-3);
+  box-shadow: var(--shadow-elevated);
+}
+
+.diary-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The card the address names, the way the picked wall row looks. */
+.diary-card.is-active,
+.diary-card.is-active:hover {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+.diary-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diary-card__stamp {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.diary-card.is-done .diary-card__stamp {
+  background: var(--ok-subtle);
+  color: var(--ok-text);
+}
+
+.diary-card.is-waiting .diary-card__stamp {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.diary-card.is-failed .diary-card__stamp {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+}
+
+.diary-card__bot {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-card__time {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diary-card__result {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.diary-card.is-failed .diary-card__result {
+  color: var(--danger-text);
+}
+
+.diary-card__why,
+.diary-card__touched {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The way to 「需要你」, where a waiting card is answered. */
+.diary-card__go {
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--accent-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.diary-card__go:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 599px) {
   .activity-header,
   .activity-filters {
@@ -6427,7 +6606,8 @@ button.activity-card:hover {
     padding-right: 12px;
   }
 
-  .activity-board {
+  .activity-board,
+  .activity-diary {
     padding-left: 12px;
     padding-right: 12px;
   }

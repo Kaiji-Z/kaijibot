@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/activity"}
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configureGatewayConnection, getGatewayConnection } from "../../app/gateway-connection.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
@@ -341,6 +341,99 @@ describe("ActivityInspector — on the timeline", () => {
     expect(inspector.textContent).toContain("main · Done");
     expect(screen.queryByTestId("inspector-activity-steps")).toBeNull();
     expect(inspector.textContent).toContain("This run left no events in the buffer.");
+  });
+});
+
+describe("ActivityPage with a details column — the diary (D2)", () => {
+  // .goal/SPEC-needs-you-activity.md §3 D2: a tap on a card opens its details — the result, why,
+  // the steps folded until asked for, the parameters last. The details live in the inspector,
+  // so the tab is rendered whole here (selector, page, details).
+  const MAIN = "agent:main:main";
+
+  it("a tap opens the details: result, why, the steps folded, the parameters last", () => {
+    window.history.replaceState(null, "", "/activity");
+    stores.bots
+      .getState()
+      .sessionSnapshot([{ key: MAIN, kind: "direct", sessionId: "s1", updatedAt: T0 }]);
+    stores.activity.backfill([
+      {
+        receivedAt: T0 - 1000,
+        frame: {
+          type: "event",
+          event: "sessions.changed",
+          payload: {
+            sessionKey: MAIN,
+            phase: "start",
+            runId: "h1",
+            ts: T0 - 1000,
+            userText: "看一下 README",
+          },
+        },
+      },
+      {
+        receivedAt: T0,
+        frame: {
+          type: "event",
+          event: "agent",
+          payload: {
+            runId: "h1",
+            stream: "tool",
+            sessionKey: MAIN,
+            ts: T0,
+            data: { phase: "start", name: "read", toolCallId: "c1", args: { path: "README.md" } },
+          },
+        },
+      },
+      {
+        receivedAt: T0 + 800,
+        frame: {
+          type: "event",
+          event: "agent",
+          payload: {
+            runId: "h1",
+            stream: "tool",
+            sessionKey: MAIN,
+            ts: T0 + 800,
+            data: { phase: "result", name: "read", toolCallId: "c1", isError: false },
+          },
+        },
+      },
+      {
+        receivedAt: T0 + 900,
+        frame: {
+          type: "event",
+          event: "chat",
+          payload: {
+            runId: "h1",
+            sessionKey: MAIN,
+            state: "final",
+            ts: T0 + 900,
+            message: {
+              role: "assistant",
+              content: [{ type: "text", text: "README 讲安装\n还有一节讲配置" }],
+            },
+          },
+        },
+      },
+    ]);
+    renderTab();
+    const card = screen.getByTestId("diary-card");
+    expect(card.textContent).toContain("看一下 README");
+    fireEvent.click(card);
+    expect(address()).toBe("/activity?item=h1");
+    const inspector = screen.getByTestId("inspector-activity");
+    expect(inspector.getAttribute("data-kind")).toBe("diary");
+    expect(inspector.textContent).toContain("README 讲安装");
+    expect(inspector.textContent).toContain("看一下 README");
+    // The steps are folded until asked for.
+    expect(screen.queryByTestId("inspector-diary-steps")).toBeNull();
+    fireEvent.click(screen.getByTestId("inspector-diary-toggle"));
+    const steps = screen.getByTestId("inspector-diary-steps");
+    expect(within(steps).getAllByTestId("inspector-diary-step")).toHaveLength(2);
+    // The parameters come last: the run, the session, when.
+    expect(inspector.textContent).toContain("README.md");
+    expect(inspector.textContent).toContain("h1");
+    expect(inspector.textContent).toContain(MAIN);
   });
 });
 

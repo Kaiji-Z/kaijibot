@@ -57,9 +57,14 @@ export function useActivityControls() {
   const set = useCallback(
     (patch: Partial<ActivityParams>) => {
       const merged: ActivityParams = { ...current, ...patch };
-      // A row the new filter hides is let go.
-      if ((patch.category !== undefined || patch.bot !== undefined) && patch.row === undefined) {
-        merged.row = null;
+      // A row or a card the new filter hides is let go.
+      if (patch.category !== undefined || patch.bot !== undefined) {
+        if (patch.row === undefined) {
+          merged.row = null;
+        }
+        if (patch.item === undefined) {
+          merged.item = null;
+        }
       }
       const next = patchActivityParams(current, merged);
       if (sameActivityParams(next, current)) {

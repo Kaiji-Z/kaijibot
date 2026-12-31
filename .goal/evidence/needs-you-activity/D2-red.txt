@@ -1,0 +1,145 @@
+D2 red（2026-12-31）：改代码之前。
+
+===== ui/src/features/activity/diary.test.ts（模块还不存在）=====
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/diary.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/activity/diary.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/activity/diary.test.ts [ ui/src/features/activity/diary.test.ts ]
+Error: Cannot find module '/ui/src/features/activity/diary.ts' imported from /Users/kaiji/dev/kaijibot/ui/src/features/activity/diary.test.ts
+ ❯ ui/src/features/activity/diary.test.ts:4:1
+      2| import type { GatewayFrame } from "../../gateway/frames.ts";
+      3| import type { ActivityEntry } from "../../state/activityBuffer.ts";
+      4| import { diaryCardsOf } from "./diary.ts";
+       | ^
+      5|
+      6| // D2 (.goal/SPEC-needs-you-activity.md §3): the diary folds the same …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  04:56:25
+   Duration  259ms (transform 3ms, setup 5ms, import 0ms, tests 0ms, environment 209ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+
+===== ActivityPage.test.tsx -t "the diary"（页面还没画卡片）=====
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/ActivityPage.test.tsx -t 'the diary'
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:76096) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/activity/ActivityPage.test.tsx (16 tests | 3 failed | 12 skipped) 40ms
+     ↓ shows one row per edge with verb, object, duration and outcome
+     ↓ filters narrow by bot and by kind
+     ↓ lays one bar per run on the bot lane; failed is danger; a click opens the bot page
+     ↓ a subagent run draws nested inside its parent's bar
+     ↓ 暂停滚动 freezes the timeline clock; resuming lets it tick again
+     ✓ the plain address is the diary (D1); the board is reached by its own address 27ms
+     ↓ the board's address is the board: one card per conversation in the column of where it stands
+     ↓ an open question moves its conversation to 「等你」
+     ↓ a conversation with nothing to show has no card; one used today that the page never saw has
+     ↓ the header says when the buffer holds what happened before the connection
+     × one card per run, newest first: the stamp, the reply's first line, what it touched 7ms
+     × a run waiting on a question wears 在等你 and points at 需要你 3ms
+     × a tap opens the details: result, why, the steps folded, the parameters last 3ms
+     ↓ is read once the connection is up and the sessions are in, once per page; a later visit reads nothing more
+     ↓ a read that every conversation refused is asked again, later, until one comes back
+     ↓ a read refused every time is asked a few times, then no more
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityPage.test.tsx > ActivityPage — the diary (D2) > one card per run, newest first: the stamp, the reply's first line, what it touched
+AssertionError: expected [ null, null ] to deeply equal [ 'failed', 'done' ]
+
+- Expected
++ Received
+
+  [
+-   "failed",
+-   "done",
++   null,
++   null,
+  ]
+
+ ❯ ui/src/features/activity/ActivityPage.test.tsx:562:66
+    560|     renderPage(stores);
+    561|     const cards = screen.getAllByTestId("diary-card");
+    562|     expect(cards.map((card) => card.getAttribute("data-stamp"))).toEqu…
+       |                                                                  ^
+    563|     const done = cards.find((card) => card.getAttribute("data-stamp") …
+    564|     expect(done.getAttribute("data-run-id")).toBe("r1");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityPage.test.tsx > ActivityPage — the diary (D2) > a run waiting on a question wears 在等你 and points at 需要你
+AssertionError: expected null to be 'waiting' // Object.is equality
+
+- Expected:
+"waiting"
+
++ Received:
+null
+
+ ❯ ui/src/features/activity/ActivityPage.test.tsx:603:45
+    601|     renderPage(stores);
+    602|     const card = screen.getByTestId("diary-card");
+    603|     expect(card.getAttribute("data-stamp")).toBe("waiting");
+       |                                             ^
+    604|     expect(card.textContent).toContain("Waiting for you");
+    605|     expect(card.textContent).toContain("周报发到哪？");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityPage.test.tsx > ActivityPage — the diary (D2) > a tap opens the details: result, why, the steps folded, the parameters last
+AssertionError: expected 'main' to contain '看一下 README'
+
+Expected: "看一下 README"
+Received: "main"
+
+ ❯ ui/src/features/activity/ActivityPage.test.tsx:667:30
+    665|     renderPage(stores);
+    666|     const card = screen.getByTestId("diary-card");
+    667|     expect(card.textContent).toContain("看一下 README");
+       |                              ^
+    668|     fireEvent.click(card);
+    669|     expect(address()).toBe("/activity?item=h1");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed | 12 skipped (16)
+   Start at  04:56:25
+   Duration  495ms (transform 72ms, setup 5ms, import 209ms, tests 40ms, environment 202ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+
+补记（同一轮，实现之前）：「点卡 = 详情」那条用例从 ActivityPage.test.tsx 挪到 ActivityNav.test.tsx——详情住在
+检查栏里，页面的测试夹具不渲染它，整栏的夹具才渲染（选择栏、页面、详情）。挪过去照旧红：
+
+     × a turn's start frame carries the user's words: one line, the stored turn's envelope dropped  (backfill.test.ts)
+     × a tap opens the details: result, why, the steps folded, the parameters last  (ActivityNav.test.tsx)
+     × one card per run, newest first: the stamp, the reply's first line, what it touched  (ActivityPage.test.tsx)
+     × a run waiting on a question wears 在等你 and points at 需要你  (ActivityPage.test.tsx)
+AssertionError: expected undefined to be '帮我看下 README 讲了什么'        ← 回填的开始帧没有 userText
+AssertionError: expected 'main' to contain '看一下 README'                ← 卡片还是 D1 的骨架
+AssertionError: expected [ null, null ] to deeply equal [ 'failed', 'done' ]
+AssertionError: expected null to be 'waiting'
+ Tests  4 failed | 37 passed (41)
+
+（activity-params.test.ts 的 item 断言在上一段记录之后已经转绿：10/10，实现在断言之前落了盘，红的那一次是 6 条
+失败——readActivityParams 已经返回 item: null 而常量里还没有。）

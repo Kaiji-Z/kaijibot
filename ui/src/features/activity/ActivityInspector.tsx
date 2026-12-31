@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { NavEmpty, NavRow } from "../../app/pane-nav.tsx";
 import { appRouter } from "../../app/router.ts";
 import { formatDuration } from "../../domain/bot-status.ts";
@@ -16,8 +16,11 @@ import {
   type WallOutcome,
   type WallRow,
 } from "./derive.ts";
+import { diaryCardsOf, type DiaryCard, type DiaryStamp } from "./diary.ts";
 
-// The 动态 tab's details column (spec §14.3). On the board: how full each column is under the bot
+// The 动态 tab's details column (spec §14.3). On the diary: the picked card — the result, why,
+// the steps (folded until asked for) and the run's parameters last (D2); nothing picked: how many
+// cards of each stamp the buffer holds. On the board: how full each column is under the bot
 // filter, and how much of it came from before the connection. On the wall: the picked row — its
 // arguments, its result, the run it belongs to — and a way into that conversation; nothing
 // picked: how many events of each kind the buffer holds under the bot filter. On the timeline:
@@ -42,6 +45,12 @@ function clock(ms: number): string {
 function cut(text: string): string {
   return text.length > TEXT_CAP ? `${text.slice(0, TEXT_CAP)}\n…` : text;
 }
+
+const STAMP_KEY: Record<DiaryStamp, string> = {
+  done: "activity.diaryStampDone",
+  waiting: "activity.diaryStampWaiting",
+  failed: "activity.diaryStampFailed",
+};
 
 const OUTCOME_KEY: Record<WallOutcome, string> = {
   running: "activity.outcomeRunning",
@@ -204,6 +213,101 @@ function RunInspector({
 
 type BotNameOf = (id: string | null) => string;
 
+/** A diary card's details: the result, why, the steps (a tool row's arguments folded inside its
+ *  row), and the run's parameters last. */
+function DiaryInspector({ card, botNameOf }: { card: DiaryCard; botNameOf: BotNameOf }) {
+  const { t } = useI18n();
+  const [showSteps, setShowSteps] = useState(false);
+  const toolSteps = card.steps.filter((step) => step.kind === "tool").length;
+  const ended = card.endMs ?? null;
+  const rows: FieldRow[] = [{ key: "insp.activityStart", value: clock(card.startMs) }];
+  if (ended !== null) {
+    rows.push({
+      key: "insp.activityDuration",
+      value: formatDuration(Math.max(0, ended - card.startMs), t),
+      mono: false,
+    });
+  }
+  rows.push(
+    { key: "insp.activityRun", value: card.id },
+    { key: "insp.activitySession", value: card.sessionKey },
+  );
+  return (
+    <div className="inspector" data-testid="inspector-activity" data-kind="diary">
+      <h2 className="inspector__title">
+        {t(STAMP_KEY[card.stamp])} · {botNameOf(card.botId)}
+      </h2>
+      <h3 className="inspector__subtitle">{t("insp.activityDiaryResult")}</h3>
+      <p className="inspector__text" data-testid="inspector-diary-result">
+        {card.result}
+      </p>
+      <h3 className="inspector__subtitle">{t("insp.activityDiaryWhy")}</h3>
+      {card.why ? (
+        <p className="inspector__text" data-testid="inspector-diary-why">
+          {card.why}
+        </p>
+      ) : (
+        <p className="inspector__note">{t("insp.activityDiaryNoWhy")}</p>
+      )}
+      <h3 className="inspector__subtitle">{t("insp.activitySteps")}</h3>
+      {card.steps.length === 0 ? (
+        <p className="inspector__note">{t("insp.activityDiaryNoSteps")}</p>
+      ) : (
+        <>
+          {/* The steps are folded until asked for: the three lines are the card, the steps are
+              the look behind them. */}
+          <button
+            type="button"
+            className="btn"
+            data-testid="inspector-diary-toggle"
+            aria-expanded={showSteps}
+            onClick={() => setShowSteps((value) => !value)}
+          >
+            {showSteps
+              ? t("insp.activityDiaryHideSteps")
+              : t("insp.activityDiaryShowSteps", { n: String(toolSteps) })}
+          </button>
+          {showSteps ? (
+            <ul className="inspector__list" data-testid="inspector-diary-steps">
+              {card.steps.map((step, index) => (
+                <li
+                  key={`${step.at}:${index}`}
+                  className="inspector-diary-step"
+                  data-testid="inspector-diary-step"
+                >
+                  <span>
+                    {step.kind === "tool"
+                      ? `${t(step.verbKey ?? "activity.verbOther")}${step.object ? ` · ${step.object}` : ""}`
+                      : t(step.kind === "reply" ? "activity.verbReply" : "activity.verbError")}
+                  </span>
+                  <span className="inspector__muted">
+                    {clock(step.at)}
+                    {step.durationMs !== undefined
+                      ? ` · ${formatDuration(step.durationMs, t)}`
+                      : ""}
+                    {step.outcome ? ` · ${t(OUTCOME_KEY[step.outcome])}` : ""}
+                  </span>
+                  {step.args ? (
+                    <details className="inspector__details">
+                      <summary>{t("insp.activityArgs")}</summary>
+                      <pre className="inspector__pre">
+                        {cut(JSON.stringify(step.args, null, 2))}
+                      </pre>
+                    </details>
+                  ) : null}
+                  {step.text ? <pre className="inspector__pre">{cut(step.text)}</pre> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      )}
+      <Fields rows={rows} />
+      <OpenChat botId={card.botId} sessionKey={card.sessionKey} />
+    </div>
+  );
+}
+
 export function ActivityInspector() {
   const { t } = useI18n();
   const stores = useStores();
@@ -222,6 +326,35 @@ export function ActivityInspector() {
   const boardCards = useBoardCards(now).filter(
     (card) => current.bot === "*" || card.botId === current.bot,
   );
+
+  if (current.view === "diary") {
+    const cards = diaryCardsOf(entries).filter(
+      (card) => current.bot === "*" || card.botId === current.bot,
+    );
+    const card = current.item ? (cards.find((entry) => entry.id === current.item) ?? null) : null;
+    if (card) {
+      return <DiaryInspector card={card} botNameOf={botNameOf} />;
+    }
+    const countOf = (stamp: DiaryStamp): number =>
+      cards.filter((entry) => entry.stamp === stamp).length;
+    return (
+      <div className="inspector" data-testid="inspector-activity" data-kind="diary-list">
+        {current.item ? <p className="inspector__note">{t("insp.activityCardGone")}</p> : null}
+        <h2 className="inspector__title">{t("activity.viewDiary")}</h2>
+        <ul className="inspector__list">
+          {(Object.keys(STAMP_KEY) as DiaryStamp[]).map((stamp) => (
+            <li key={stamp}>
+              <span>{t(STAMP_KEY[stamp])}</span>
+              <span className="inspector__muted" data-testid={`inspector-activity-count-${stamp}`}>
+                {countOf(stamp)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {current.item ? null : <p className="inspector__note">{t("insp.activityPickCard")}</p>}
+      </div>
+    );
+  }
 
   if (current.view === "board") {
     return (

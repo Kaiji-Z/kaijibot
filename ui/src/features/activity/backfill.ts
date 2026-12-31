@@ -1,3 +1,4 @@
+import { stripRowText } from "../../domain/timeline.ts";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
 import type { ChatMessageRow } from "../../rpc/chat.ts";
@@ -19,6 +20,13 @@ export const BACKFILL_ROWS = 60;
  *  that stays the same for the same rows. */
 function runIdOf(sessionKey: string, turn: number): string {
   return `hist:${sessionKey}:${turn}`;
+}
+
+/** The first line of a stored user turn's own words: the envelope and the per-turn context are
+ *  the model's, not the user's (ui/src/domain/timeline.ts strips them the way every surface
+ *  does). The diary's card says them as its why (D2). */
+function firstWordsOf(row: ChatMessageRow): string {
+  return stripRowText(row).split("\n", 1)[0]?.trim() ?? "";
 }
 
 /** The words of a message's text blocks (a thought is not a reply). */
@@ -56,18 +64,25 @@ export function historyEntriesOf(
   let open = false;
   /** Where the open turn's start edge sits in `entries`, to take it back if it stays open. */
   let openStart = -1;
+  /** The open turn's words, said on its tool frames too (see `openTurn`). */
+  let turnWords = "";
   const put = (at: number, frame: GatewayFrame) => {
     entries.push({ receivedAt: at, frame });
   };
-  const openTurn = (at: number) => {
+  // `userText` is the user's words that opened the turn, one line — "" for a turn the tail cut
+  // at the head. (The gateway's live start frame carries no words; a turn read back here does.)
+  // The turn's tool frames say them too: a turn left open by the tail loses its start frame
+  // below, and the diary's waiting card would not know why it waits.
+  const openTurn = (at: number, userText: string) => {
     turn += 1;
     runId = runIdOf(sessionKey, turn);
+    turnWords = userText;
     open = true;
     openStart = entries.length;
     put(at, {
       type: "event",
       event: "sessions.changed",
-      payload: { sessionKey, phase: "start", runId, ts: at },
+      payload: { sessionKey, phase: "start", runId, ts: at, userText },
     });
   };
   for (const row of rows) {
@@ -89,10 +104,10 @@ export function historyEntriesOf(
           payload: { sessionKey, phase: "end", runId, ts: start },
         });
       }
-      openTurn(start);
+      openTurn(start, firstWordsOf(row));
     } else if (row.role === "assistant") {
       if (!open) {
-        openTurn(start);
+        openTurn(start, "");
       }
       const blocks = Array.isArray(row.content) ? row.content : [];
       for (const block of blocks) {
@@ -113,6 +128,7 @@ export function historyEntriesOf(
             runId,
             sessionKey,
             ts: start,
+            userText: turnWords,
             data: {
               phase: "start",
               name: typeof call.name === "string" ? call.name : "",

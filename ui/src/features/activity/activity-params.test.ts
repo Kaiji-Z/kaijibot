@@ -15,9 +15,9 @@ import {
 // 2026-12-22, which made the board the default (动态 like a kanban). A link that names a row
 // still lands on the wall, where a row belongs.
 
-const DIARY = { view: "diary", category: "*", bot: "*", row: null, run: null } as const;
-const BOARD = { view: "board", category: "*", bot: "*", row: null, run: null } as const;
-const WALL = { view: "wall", category: "*", bot: "*", row: null, run: null } as const;
+const DIARY = { view: "diary", category: "*", bot: "*", row: null, run: null, item: null } as const;
+const BOARD = { view: "board", category: "*", bot: "*", row: null, run: null, item: null } as const;
+const WALL = { view: "wall", category: "*", bot: "*", row: null, run: null, item: null } as const;
 
 describe("readActivityParams", () => {
   it("the plain address is the diary with everything in it (D1)", () => {
@@ -29,7 +29,7 @@ describe("readActivityParams", () => {
 
   it("reads the view, the category, the bot and what is picked", () => {
     expect(readActivityParams({ view: "timeline", cat: "tool", bot: "writer", run: "r1" })).toEqual(
-      { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1" },
+      { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1", item: null },
     );
     // A link that names a row is a link to the wall, whatever it says of the view.
     expect(readActivityParams({ cat: "error", bot: "main", row: "w5-0" })).toEqual({
@@ -38,6 +38,7 @@ describe("readActivityParams", () => {
       bot: "main",
       row: "w5-0",
       run: null,
+      item: null,
     });
     // No view named is the diary (D1), with the kind kept for when the wall is opened.
     expect(readActivityParams({ cat: "tool" })).toEqual({ ...DIARY, category: "tool" });
@@ -54,6 +55,9 @@ describe("readActivityParams", () => {
     expect(readActivityParams({ view: "board", row: "w1-0" }).row).toBeNull();
     expect(readActivityParams({ view: "diary", row: "w1-0", run: "r1" })).toEqual(DIARY);
     expect(readActivityParams({ run: "r1" }).run).toBeNull();
+    // A diary card belongs to the diary (D2).
+    expect(readActivityParams({ view: "board", item: "h1" }).item).toBeNull();
+    expect(readActivityParams({ item: "h1" })).toEqual({ ...DIARY, item: "h1" });
   });
 });
 
@@ -70,11 +74,15 @@ describe("writeActivityParams", () => {
     expect(
       writeActivityParams(
         {},
-        { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1" },
+        { view: "timeline", category: "tool", bot: "writer", row: null, run: "r1", item: null },
       ),
     ).toEqual({ view: "timeline", cat: "tool", bot: "writer", run: "r1" });
+    expect(writeActivityParams({}, { ...DIARY, item: "h1" })).toEqual({ item: "h1" });
     expect(
-      writeActivityParams({}, { view: "wall", category: "*", bot: "*", row: "w9-1", run: null }),
+      writeActivityParams(
+        {},
+        { view: "wall", category: "*", bot: "*", row: "w9-1", run: null, item: null },
+      ),
     ).toEqual({ view: "wall", row: "w9-1" });
     // The diary is the default: its plain address says no view.
     expect(writeActivityParams({}, DIARY)).toEqual({});
@@ -84,7 +92,7 @@ describe("writeActivityParams", () => {
     expect(
       writeActivityParams(
         {},
-        { view: "timeline", category: "*", bot: "*", row: "w1-0", run: null },
+        { view: "timeline", category: "*", bot: "*", row: "w1-0", run: null, item: null },
       ),
     ).toEqual({ view: "timeline" });
   });
@@ -102,6 +110,8 @@ describe("patchActivityParams", () => {
     // The board and the diary pick nothing: a row or a run they are handed is let go.
     expect(patchActivityParams(wall, { view: "board" })).toEqual(BOARD);
     expect(patchActivityParams(timeline, { view: "diary" })).toEqual(DIARY);
+    // A card the wall cannot hold is let go.
+    expect(patchActivityParams({ ...DIARY, item: "h1" }, { view: "wall" })).toEqual(WALL);
   });
 
   it("a change that changes nothing says so", () => {

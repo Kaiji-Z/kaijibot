@@ -51,7 +51,7 @@ export type LaneRun = {
 
 const SUBTASK_TOOLS: ReadonlySet<string> = new Set(["sessions_spawn", "sessions_send"]);
 
-const SUBTASK_SESSION = /:subagent:/;
+export const SUBTASK_SESSION = /:subagent:/;
 
 /** How much of a message or an error a row keeps for the details column. */
 const TEXT_CAP = 4000;
@@ -64,6 +64,8 @@ const TOOL_VERBS: ReadonlyArray<readonly [ReadonlySet<string>, string]> = [
   [new Set(["browser", "web_fetch"]), "activity.verbWeb"],
   [new Set(["sessions_spawn"]), "activity.verbSpawn"],
   [new Set(["sessions_send"]), "activity.verbSend"],
+  // A question is read as one (D2): on the wall's row and on the diary's step.
+  [new Set(["ask_user"]), "activity.verbAsk"],
 ];
 
 /** The arg keys that name what a tool call touched, most descriptive first. */
@@ -72,13 +74,14 @@ const ARG_OBJECT_KEYS: ReadonlyArray<string> = [
   "path",
   "file",
   "query",
+  "question",
   "url",
   "pattern",
   "target",
   "id",
 ];
 
-function verbOfTool(name: string): string {
+export function verbOfTool(name: string): string {
   for (const [names, verbKey] of TOOL_VERBS) {
     if (names.has(name)) {
       return verbKey;
@@ -88,7 +91,7 @@ function verbOfTool(name: string): string {
 }
 
 /** One short object line for the wall row: the arg that says what the call touched. */
-function objectOfArgs(args: unknown, fallback: string): string {
+export function objectOfArgs(args: unknown, fallback: string): string {
   if (args && typeof args === "object") {
     const record = args as Record<string, unknown>;
     for (const key of ARG_OBJECT_KEYS) {

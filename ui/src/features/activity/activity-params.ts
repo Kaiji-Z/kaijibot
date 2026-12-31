@@ -28,10 +28,12 @@ export type ActivityParams = {
   row: string | null;
   /** A run of the timeline the details column is about; only the timeline has one. */
   run: string | null;
+  /** A diary card the details column is about; only the diary has one (D2). */
+  item: string | null;
 };
 
 /** The keys this tab owns; any other key of the address is kept as it was. */
-const KEYS: ReadonlySet<string> = new Set(["view", "cat", "bot", "row", "run"]);
+const KEYS: ReadonlySet<string> = new Set(["view", "cat", "bot", "row", "run", "item"]);
 
 function isCategory(value: string): value is WallCategory {
   return (WALL_CATEGORIES as readonly string[]).includes(value);
@@ -48,6 +50,7 @@ export function readActivityParams(params: Record<string, string>): ActivityPara
     bot: params.bot && params.bot !== "*" ? params.bot : "*",
     row: view === "wall" ? params.row || null : null,
     run: view === "timeline" ? params.run || null : null,
+    item: view === "diary" ? params.item || null : null,
   };
 }
 
@@ -77,6 +80,9 @@ export function writeActivityParams(
   if (next.view === "timeline" && next.run) {
     out.run = next.run;
   }
+  if (next.view === "diary" && next.item) {
+    out.item = next.item;
+  }
   return out;
 }
 
@@ -89,6 +95,7 @@ export function patchActivityParams(
   const next: ActivityParams = { ...current, ...patch };
   next.row = next.view === "wall" ? next.row : null;
   next.run = next.view === "timeline" ? next.run : null;
+  next.item = next.view === "diary" ? next.item : null;
   return next;
 }
 
@@ -104,6 +111,7 @@ export function sameActivityParams(a: ActivityParams, b: ActivityParams): boolea
     a.category === b.category &&
     a.bot === b.bot &&
     a.row === b.row &&
-    a.run === b.run
+    a.run === b.run &&
+    a.item === b.item
   );
 }

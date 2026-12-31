@@ -550,6 +550,109 @@ describe("ActivityPage — the board", () => {
   });
 });
 
+describe("ActivityPage — the diary (D2)", () => {
+  // One card per thing that happened: a stamp (替你做了 / 在等你 / 出错了), the result line,
+  // why when the buffer has the words, what it touched and when; a tap opens the details.
+  it("one card per run, newest first: the stamp, the reply's first line, what it touched", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    seedBoard(stores);
+    renderPage(stores);
+    const cards = screen.getAllByTestId("diary-card");
+    expect(cards.map((card) => card.getAttribute("data-stamp"))).toEqual(["failed", "done"]);
+    const done = cards.find((card) => card.getAttribute("data-stamp") === "done")!;
+    expect(done.getAttribute("data-run-id")).toBe("r1");
+    expect(done.textContent).toContain("Did it for you");
+    expect(done.textContent).toContain("输出是 hi");
+    expect(done.textContent).toContain("echo hi");
+    expect(done.textContent).toContain("main");
+    const failed = cards.find((card) => card.getAttribute("data-stamp") === "failed")!;
+    expect(failed.textContent).toContain("Failed");
+    expect(failed.textContent).toContain("出错了");
+    expect(screen.queryByTestId("activity-pause")).toBeNull();
+  });
+
+  it("what a card touched names three things and counts the rest; a question touches nothing", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    const tools = ["a.md", "b.md", "c.md", "d.md"].flatMap((path, index) => [
+      ev("agent", {
+        runId: "r5",
+        stream: "tool",
+        sessionKey: MAIN,
+        ts: T0 + index * 200,
+        data: { phase: "start", name: "read", toolCallId: `c${index}`, args: { path } },
+      }),
+      ev("agent", {
+        runId: "r5",
+        stream: "tool",
+        sessionKey: MAIN,
+        ts: T0 + index * 200 + 100,
+        data: { phase: "result", name: "read", toolCallId: `c${index}`, isError: false },
+      }),
+    ]);
+    stores.dispatch(
+      ev("agent", {
+        runId: "r5",
+        stream: "lifecycle",
+        sessionKey: MAIN,
+        ts: T0,
+        data: { phase: "start", startedAt: T0 },
+      }),
+    );
+    for (const frame of tools) {
+      stores.dispatch(frame);
+    }
+    stores.dispatch(
+      ev("chat", {
+        runId: "r5",
+        sessionKey: MAIN,
+        state: "final",
+        ts: T0 + 2000,
+        message: { role: "assistant", content: [{ type: "text", text: "读完了" }] },
+      }),
+    );
+    renderPage(stores);
+    const card = screen.getByTestId("diary-card");
+    expect(card.textContent).toContain("Touched a.md · b.md · c.md and 1 more");
+  });
+
+  it("a run waiting on a question wears 在等你 and points at 需要你", () => {
+    window.history.replaceState(null, "", "/activity");
+    const stores = seed();
+    stores.dispatch(
+      ev("agent", {
+        runId: "q1",
+        stream: "lifecycle",
+        sessionKey: MAIN,
+        ts: T0,
+        data: { phase: "start", startedAt: T0 },
+      }),
+    );
+    stores.dispatch(
+      ev("agent", {
+        runId: "q1",
+        stream: "tool",
+        sessionKey: MAIN,
+        ts: T0 + 100,
+        data: {
+          phase: "start",
+          name: "ask_user",
+          toolCallId: "c9",
+          args: { question: "周报发到哪？", options: ["发到飞书", "发邮件"] },
+        },
+      }),
+    );
+    renderPage(stores);
+    const card = screen.getByTestId("diary-card");
+    expect(card.getAttribute("data-stamp")).toBe("waiting");
+    expect(card.textContent).toContain("Waiting for you");
+    expect(card.textContent).toContain("周报发到哪？");
+    expect(card.textContent).toContain("No tool calls");
+    expect(screen.getByTestId("diary-waiting-link").getAttribute("href")).toBe("/inbox");
+  });
+});
+
 describe("ActivityPage — the history before the connection", () => {
   it("is read once the connection is up and the sessions are in, once per page; a later visit reads nothing more", async () => {
     const stores = seed();

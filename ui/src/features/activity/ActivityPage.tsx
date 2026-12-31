@@ -11,6 +11,7 @@ import { ActivityBoard, useBoardCards } from "./ActivityBoard.tsx";
 import { ActivityFilters, ActivityViewSwitch, useActivityControls } from "./ActivityNav.tsx";
 import { backfillActivity } from "./backfill.ts";
 import { laneRunsOf, wallRowsOf, type LaneRun, type WallRow } from "./derive.ts";
+import type { DiaryCard } from "./diary.ts";
 import { DiaryStream } from "./DiaryStream.tsx";
 
 // The 动态 page (spec §5.8) has four views over the rolling buffer (spec §14.3). The diary — the
@@ -25,7 +26,10 @@ import { DiaryStream } from "./DiaryStream.tsx";
 //
 // What happened before the page connected is not in the buffer; on the first visit (once the
 // sessions are in) the page reads the recent conversations' transcripts into it (backfill.ts), so
-// all three views start further back than the connection.
+// every view starts further back than the connection.
+//
+// What the details column (the sheet, the drawer) is about is the address's too: a wall row
+// (`?row=`), a timeline run (`?run=`) or, on the diary, a card (`?item=`, D2).
 
 const WINDOWS: ReadonlyArray<{ ms: number; key: string }> = [
   { ms: 3_600_000, key: "activity.window1h" },
@@ -80,8 +84,8 @@ export function ActivityPage() {
   const version = useSyncExternalStore(stores.activity.subscribe, stores.activity.version);
   const { current, set, bots } = useActivityControls();
   // Without a selector column the page's header carries the view switch and the filters; where
-  // the details can be shown (the wide layout's column, a sheet from 960, a drawer below) a wall
-  // row can be picked for it.
+  // the details can be shown (the wide layout's column, a sheet from 960, a drawer below) a
+  // diary card or a wall row can be picked for them.
   const ownControls = !hasSelectorColumn(layout);
   const drawerLayout = layout === "phone" || layout === "narrow";
   const canPick = hasDetailsColumn(layout) || layout === "medium" || drawerLayout;
@@ -219,6 +223,16 @@ export function ActivityPage() {
     return { left: `${Math.max(0, left)}%`, width: `${width}%` };
   };
 
+  // A tap on a diary card opens its details: the column where there is one, the drawer on the
+  // phone and the narrow layout (a second tap on the open card closes them).
+  const pickCard = (card: DiaryCard) => {
+    const picking = card.id !== current.item;
+    set({ item: picking ? card.id : null });
+    if (picking && drawerLayout) {
+      shell.openInspector();
+    }
+  };
+
   // A bar has always opened its run's conversation; the details column lists the runs of the
   // window for anyone who wants to read one first.
   const openRun = (run: LaneRun) => {
@@ -260,7 +274,13 @@ export function ActivityPage() {
       ) : null}
 
       {current.view === "diary" ? (
-        <DiaryStream entries={entries} now={now} botFilter={current.bot} botNameOf={botNameOf} />
+        <DiaryStream
+          entries={entries}
+          botFilter={current.bot}
+          botNameOf={botNameOf}
+          picked={current.item}
+          onPick={pickCard}
+        />
       ) : current.view === "board" ? (
         <ActivityBoard
           cards={cards}

@@ -1,0 +1,32 @@
+D2 green（2026-12-31）：改完之后。
+
+===== 定向：ui/src/features/activity/ =====
+ Test Files  7 passed (7)
+      Tests  88 passed (88)      ← diary 11、ActivityPage 的日记 3 条 + 「动了什么」1 条、ActivityNav 点卡 1 条、
+                                   activity-params 10 条（含 item 4 处断言）、backfill 13 条（含 userText 1 条）、derive（verbAsk）
+
+===== 门 =====
+pnpm test ui/        → Test Files 135 passed (135)  Tests 1233 passed (1233)   退出码 0
+pnpm ui:i18n:check   → zh-CN: clean (fallbacks=0)                              退出码 0
+pnpm format:check    → All matched files use the correct format.              退出码 0
+pnpm check           → tsgo 无错；oxlint Found 0 warnings and 0 errors；      退出码 0
+                        loop-layer importingFiles=0 mockingTestFiles=0；plugin-sdk boundary fresh
+
+===== 实验室里的两次发现（改之前先补了红的用例） =====
+第一次在 390 px 看真的回填数据：
+  「动了 {things} 等 1 项」——那一轮只有一次 ask_user。两处错：提问被算进了「动了什么」（名字列表却排除了它，
+  于是 {things} 为空、插值回落成花括号）；「等 n 项」的 n 传的是总数不是余数（页面用例立刻抓到：and 4 more）。
+  → diary.ts：toolCount 只数做了事的调用（ask_user、等批准都不算）；DiaryStream：n = toolCount - touched.length。
+  → 红的三条：diary.test「在等你 … toolCount 0」「第三行最多三个名字」、ActivityPage「names three things … and 1 more」「No tool calls」。
+第二次看「在等你」的卡（页面重载后由回填重建、开始帧被拿掉的开放轮次）：没有「为什么」一行。
+  → backfill.ts：一轮的话也挂在它的工具帧上（userText）；derive.ts：ask_user 的动词「问你」（原「使用」），对象取 question。
+  → 红的两条：backfill.test「开放轮次的话在工具帧上」、derive.test「ask_user asks」。
+320 px 的抽屉里经过的那一行「09:24:50 · 进行 / 中」折成两行 → .inspector-diary-step：动词让位换行，时间和收着的参数不折。
+
+===== 浏览器（实验室：一次性网关 18796 + 模型替身 18797 + 代理 18799，真实回填数据）=====
+D2-390-zh-CN-list.png     三种章同屏：在等你（问「周报发到哪？」，带「你说：问一下：周报发到哪？」和「去「需要你」回答」）、
+                           出错了（结果红字）、替你做了（带「你说：…」「动了 ls -la」）
+D2-390-zh-CN-steps.png    点卡 → 抽屉：在等你 · main → 结果 → 为什么 → 经过（展开后「问你 · 周报发到哪？ 09:24:50 · 进行中 ▶ 参数」）→ 开始/运行/会话 → 打开对话
+D2-320-zh-CN-drawer.png   320 px 的同一个抽屉，行不折
+D2-480-en-list.png        英文 480 px
+D2-480-en-details.png     英文 480 px 的详情（Asked you · …）

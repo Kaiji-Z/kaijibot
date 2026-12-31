@@ -239,6 +239,47 @@ describe("historyEntriesOf", () => {
     ]);
   });
 
+  // D2 (.goal/SPEC-needs-you-activity.md §3): the diary's card says why a run happened — the
+  // user's words, one line, read off the transcript (the live frames carry none).
+  it("a turn's start frame carries the user's words: one line, the stored turn's envelope dropped", () => {
+    // A user's turn as the transcript stores it for the model: the envelope, the per-turn
+    // context, then the stamped words (ui/src/domain/timeline.test.ts keeps one like it).
+    const stored = [
+      "Sender (untrusted metadata):",
+      "```json",
+      '{"label":"operator","id":"operator"}',
+      "```",
+      "",
+      "## Current Mode: Hybrid",
+      "Execute the task first, then offer a brief relevant insight",
+      "",
+      "[Thu 2026-12-24 20:22 GMT+8] 帮我看下 README 讲了什么",
+      "再总结一下要点",
+    ].join("\n");
+    const startsOf = (rows: ChatMessageRow[]) =>
+      historyEntriesOf(KEY, rows, CUTOFF)
+        .filter((entry) => outline([entry.frame])[0] === "sessions.changed:start")
+        .map((entry) => (entry.frame as { payload: Record<string, unknown> }).payload.userText);
+    expect(
+      startsOf([
+        user(stored, T0),
+        reply(T0 + 2000, "好"),
+        user("第二句\n换行", T0 + 3000),
+        reply(T0 + 5000, "好"),
+      ]),
+    ).toEqual(["帮我看下 README 讲了什么", "第二句"]);
+    // A turn the tail cut at the head has no words to say.
+    expect(startsOf([call(T0 + 10), reply(T0 + 2000, "好")])).toEqual([""]);
+    // A turn the tail leaves open loses its start frame (the timeline must not read it as a run
+    // that never closes): its words ride on the tool frames, so the diary's card still says them
+    // (a lab card asked 「周报发到哪？」 with no why, 2026-12-31).
+    const [openTool] = historyEntriesOf(KEY, [user("问一下周报", T0), call(T0 + 10)], CUTOFF);
+    expect((openTool.frame as { payload: Record<string, unknown> }).payload).toMatchObject({
+      stream: "tool",
+      userText: "问一下周报",
+    });
+  });
+
   it("a thought-only reply closes its turn without a wall row", () => {
     const entries = historyEntriesOf(
       KEY,

@@ -627,6 +627,7 @@ export const en: TranslationMap = {
     verbWeb: "Fetch",
     verbOther: "Used",
     verbReply: "Replied",
+    verbAsk: "Asked you",
     verbSpawn: "Delegated",
     verbSend: "Messaged bot",
     verbApprovalWait: "Awaiting approval",
@@ -639,6 +640,16 @@ export const en: TranslationMap = {
     outcomeStopped: "Stopped",
     navView: "View",
     navCategory: "Kind",
+    // D2: the diary's cards (.goal/SPEC-needs-you-activity.md).
+    diaryStampDone: "Did it for you",
+    diaryStampWaiting: "Waiting for you",
+    diaryStampFailed: "Failed",
+    diaryWhy: "You said: {text}",
+    diaryTouched: "Touched {things}",
+    diaryTouchedMore: "Touched {things} and {n} more",
+    diaryTouchedNothing: "No tool calls",
+    diaryGoAnswer: "Answer in Needs you",
+    diaryGoApprove: "Decide in Needs you",
   },
 
   bots: {
@@ -1419,6 +1430,14 @@ export const en: TranslationMap = {
     activityText: "Text",
     activitySteps: "What happened",
     activityNoSteps: "This run left no events in the buffer.",
+    // D2: a diary card's details.
+    activityDiaryResult: "Result",
+    activityDiaryWhy: "Why",
+    activityDiaryNoWhy: "The words that opened this run were not in the buffer.",
+    activityDiaryNoSteps: "This run made no tool calls and said nothing.",
+    activityDiaryShowSteps: "What happened ({n})",
+    activityDiaryHideSteps: "Fold the steps",
+    activityCardGone: "That card has scrolled out of the buffer.",
     // System: what the section is for, and the methods behind it.
     systemPick: "Pick a section on the left.",
     systemMethods: "Related methods",

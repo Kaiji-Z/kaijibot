@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GatewayFrame } from "../../gateway/frames.ts";
 import type { ActivityEntry } from "../../state/activityBuffer.ts";
-import { laneRunsOf, nestLanes, wallRowsOf } from "./derive.ts";
+import { laneRunsOf, nestLanes, objectOfArgs, verbOfTool, wallRowsOf } from "./derive.ts";
 
 // T5.1: the two folds of the rolling buffer, exercised as pure functions — the wall's rows
 // (verb / object / duration / outcome per edge) and the timeline's runs (state colors, the
@@ -389,5 +389,17 @@ describe("laneRunsOf", () => {
     const nested = nestLanes([grandparent, parent, child, stray]);
     expect(nested.find((run) => run.runId === "c")?.parentId).toBe("p");
     expect(nested.find((run) => run.runId === "s")?.parentId).toBeUndefined();
+  });
+});
+
+// D2 (.goal/SPEC-needs-you-activity.md §3): a question is read as a question — on the wall's
+// row and on the diary's step alike (it used to read 「使用」).
+describe("a tool's verb and object", () => {
+  it("ask_user asks; its object is the question", () => {
+    expect(verbOfTool("ask_user")).toBe("activity.verbAsk");
+    expect(objectOfArgs({ question: "周报发到哪？", options: ["a", "b"] }, "ask_user")).toBe(
+      "周报发到哪？",
+    );
+    expect(verbOfTool("something_else")).toBe("activity.verbOther");
   });
 });
