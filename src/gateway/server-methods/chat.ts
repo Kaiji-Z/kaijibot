@@ -1944,9 +1944,15 @@ export const chatHandlers: GatewayRequestHandlers = {
         ChatType: "direct",
         CommandAuthorized: true,
         MessageSid: clientRunId,
-        SenderId: resolveOperatorSenderId(clientInfo?.id) ?? clientInfo?.id,
-        SenderName: clientInfo?.displayName,
-        SenderUsername: clientInfo?.displayName,
+        // U2: a connection the handshake resolved to a Control UI user speaks as that user —
+        // the user's id and the name they chose, so the model and the cognitive layer know who is
+        // talking. Without one (the multi-user switch off, any other client) the mapping of
+        // before stands: an operator UI client is `operator` under its display name.
+        SenderId: client?.user
+          ? client.user.id
+          : (resolveOperatorSenderId(clientInfo?.id) ?? clientInfo?.id),
+        SenderName: client?.user ? client.user.name : clientInfo?.displayName,
+        SenderUsername: client?.user ? client.user.name : clientInfo?.displayName,
         GatewayClientScopes: client?.connect?.scopes,
       };
 

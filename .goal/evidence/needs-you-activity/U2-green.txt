@@ -1,0 +1,35 @@
+U2 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+pnpm test src/gateway/server.ui-users.test.ts src/gateway/server-methods/chat.sender.test.ts src/cognitive/identity.test.ts
+  identity            35 passed (35)
+  chat.sender.test.ts  4 passed (4)
+  server.ui-users      5 passed (5)
+（红：U2-red.txt —— 握手 5 条全红「unexpected property 'user'」，chat.sender 2 红 2 绿，identity 2 条新断言先就绿）
+
+===== 套件 =====
+pnpm test src/gateway → Test Files 244 passed (244)  Tests 2608 passed | 2 skipped (2610)  退出码 0
+pnpm check            → 退出码 0
+pnpm format:check     → 退出码 0（先 pnpm format）
+pnpm check:ci         → 9/9 步通过 退出码 0（protocol 类型进了 plugin-sdk 的 API 面，pnpm plugin-sdk:api:gen 重生成 hash）
+
+===== 实现（src/gateway/...）=====
+- 协议增量 src/gateway/protocol/schema/frames.ts：ConnectParamsSchema 加 `user?: { id }`（additionalProperties:false）；HelloOkSchema 加 `user?: UiUserSchema`（id/name/legacy?，来自 ./ui-users.js）。
+- 类型：GatewayWsClient（server/ws-types.ts）与 GatewayClient（server-methods/types.ts）各加 `user?: UiUser`（握手解析出的用户，开关关时没有）。
+- 握手 server/ws-connection/message-handler.ts（认证通过之后、组装 hello-ok 之前）：role=operator 且 isMultiUserEnabled(loadConfig()) 时读 buildRequestContext().uiUsers 的 list：
+    wanted 缺省或 === "operator" → 旧身份（登记表里 legacy:true 的项，名字取它登记的名字；没有则 { id:"operator", name:"Operator", legacy:true }）
+    wanted 是登记过的 id → 那个用户
+    wanted 没登记过 → markHandshakeFailure("unknown-user") + res 失败 INVALID_REQUEST `unknown user: <id>`（details.reason UNKNOWN_USER）+ close(1008)
+  解析出的用户写进 helloOk.user 与 nextClient.user。开关关：字段被忽略，hello-ok 不带 user。
+- chat.send（server-methods/chat.ts:1947 起）：client?.user 存在 → SenderId = user.id，SenderName/SenderUsername = user.name；没有 → 原样（operator UI 客户端 → operator + 客户端 displayName；其它客户端 → 自己的 id）。
+- sessions.create（server-methods/sessions.ts）：buildDashboardSessionKey(agentId, user?) —— 非 legacy 且 id !== operator 的用户 → `agent:<agent>:dashboard:<uuid>:sender:<id>`；旧身份/无用户不变。checkpoint 分支（sessions.compaction.branch）不取 client，保持原键（决定）。
+- 文档 docs/gateway/protocol.md：握手一节加 connect.user / hello-ok.user 的语义；新增「Control UI user registry」小节记 ui.users.* 四个方法与开关关的回应。
+- 测试：src/gateway/server.ui-users.test.ts（5 条：具名/无名/显式 operator 的 hello-ok 回显、改名后的旧身份回显、未登记拒绝连接、开关关忽略且不回显、sessions.create 的 :sender: 段）、src/gateway/server-methods/chat.sender.test.ts（4 条：具名用户、旧身份、开关关的 Control UI 按旧映射、其它客户端按旧映射）、src/cognitive/identity.test.ts（+2 条：agent:main:ui:kaiji → kaiji；dashboard…:sender:kaiji → kaiji）、src/gateway/test-helpers.server.ts（connectReq 加可选 user 参数）。
+
+===== 实现里定下的 =====
+- 连接不带 user（旧客户端）且开关开 → 解析成旧身份（operator），hello-ok 带上用户，行为与以往一致。
+- 不是 operator 角色的连接（节点）不读 user 字段，hello-ok 不带 user。
+- 未登记的用户只在开关开时是错误；开关关时照旧忽略字段。
+- 登记表读不出/context 没有登记表（精简测试网关）→ 退到旧身份默认值，不拒绝连接。
+- 用户按 id 匹配（界面发送已选用户的 id），不按名字匹配。
+- 被这条取代的断言：无。

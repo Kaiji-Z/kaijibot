@@ -893,6 +893,8 @@ export async function connectReq(
     deviceIdentityPath?: string;
     skipConnectChallengeNonce?: boolean;
     timeoutMs?: number;
+    /** U2: the Control UI user the connection speaks for, when the multi-user switch is on. */
+    user?: { id: string };
   },
 ): Promise<ConnectResponse> {
   const { randomUUID } = await import("node:crypto");
@@ -1000,6 +1002,7 @@ export async function connectReq(
               }
             : undefined,
         device,
+        user: opts?.user,
       },
     }),
   );

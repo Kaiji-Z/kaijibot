@@ -77,6 +77,19 @@ Gateway → Client:
 }
 ```
 
+When `gateway.controlUi.multiUser` is on (the default), `connect.params` may carry
+`"user": { "id": "<registry id>" }` — the Control UI user the connection speaks for. The
+gateway resolves it against the user registry: no `user` (or `operator`) is the legacy
+operator identity, a registered id is that user, and an id the registry does not know
+refuses the connect (`INVALID_REQUEST`, `unknown user: <id>`). `hello-ok` echoes the
+effective user as `"user": { "id": "…", "name": "…", "legacy": true? }`. With the switch
+off the field is ignored and `hello-ok` carries no `user`. A connection resolved to a
+named user speaks as that user: `chat.send` sends the user's id as `SenderId` and the
+user's name as `SenderName`/`SenderUsername`, and `sessions.create` without a key gives
+the new session the user's `:sender:<id>` segment
+(`agent:<agent>:dashboard:<uuid>:sender:<id>`); the Control UI's main conversation for
+the user is `agent:<agent>:ui:<id>`, whose tail resolves to the same cognitive user.
+
 When a device token is issued, `hello-ok` also includes:
 
 ```json
@@ -569,6 +582,22 @@ before setting` / `patching` / `applying`) while the file on disk does not
     the default agent workspace.
   - Config mode patches `skills.entries.<skillKey>` values such as `enabled`,
     `apiKey`, and `env`.
+
+### Control UI user registry
+
+While `gateway.controlUi.multiUser` is on (the default), four `operator.admin` methods
+manage the names the Control UI entrance offers:
+
+- `ui.users.list` returns `{ users }` — the legacy operator identity first
+  (`legacy: true`), then the users added by name.
+- `ui.users.create` (`{ name }`) returns `{ user, users }`.
+- `ui.users.rename` (`{ id, name }`) returns `{ user, users }`.
+- `ui.users.remove` (`{ id }`) returns `{ users }`. Removing the legacy identity is
+  refused (`details.reason: "LEGACY_REMOVAL"`); removing a user removes only the
+  registry entry — the user's profile files stay.
+
+With the switch off every method answers `INVALID_REQUEST`
+`not supported: gateway.controlUi.multiUser is off` (`details.reason: "MULTI_USER_OFF"`).
 
 ## Exec approvals
 

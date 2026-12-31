@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import { GatewayClientIdSchema, GatewayClientModeSchema, NonEmptyString } from "./primitives.js";
 import { SnapshotSchema, StateVersionSchema } from "./snapshot.js";
+import { UiUserSchema } from "./ui-users.js";
 
 export const TickEventSchema = Type.Object(
   {
@@ -65,6 +66,17 @@ export const ConnectParamsSchema = Type.Object(
     ),
     locale: Type.Optional(Type.String()),
     userAgent: Type.Optional(Type.String()),
+    // Additive (U2, .goal/SPEC-needs-you-activity.md §3): the Control UI user the connection
+    // speaks for — a registry id, `operator` for the legacy identity. Read only while
+    // gateway.controlUi.multiUser is on; with it off the field is ignored, as before it existed.
+    user: Type.Optional(
+      Type.Object(
+        {
+          id: NonEmptyString,
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -121,6 +133,9 @@ export const HelloOkSchema = Type.Object(
       },
       { additionalProperties: false },
     ),
+    // Additive (U2, 2026-12-31): the user the handshake resolved the connection to — echoed
+    // only while gateway.controlUi.multiUser is on; absent with the switch off.
+    user: Type.Optional(UiUserSchema),
   },
   { additionalProperties: false },
 );

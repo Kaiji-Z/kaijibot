@@ -11,6 +11,7 @@ import {
 import { compactEmbeddedPiSession } from "../../agents/pi-embedded.js";
 import { clearSessionQueues } from "../../auto-reply/reply/queue/cleanup.js";
 import { normalizeReasoningLevel, normalizeThinkLevel } from "../../auto-reply/thinking.js";
+import { OPERATOR_USER_ID } from "../../cognitive/identity.js";
 import { loadConfig } from "../../config/config.js";
 import {
   loadSessionStore,
@@ -87,6 +88,7 @@ import {
 } from "../session-utils.js";
 import { applySessionsPatchToStore } from "../sessions-patch.js";
 import { resolveSessionKeyFromResolveParams } from "../sessions-resolve.js";
+import type { UiUser } from "../ui-users.js";
 import { chatHandlers } from "./chat.js";
 import type {
   GatewayClient,
@@ -240,8 +242,15 @@ function rejectWebchatSessionMutation(params: {
   return true;
 }
 
-function buildDashboardSessionKey(agentId: string): string {
-  return `agent:${agentId}:dashboard:${randomUUID()}`;
+function buildDashboardSessionKey(agentId: string, user?: UiUser): string {
+  // U2 (.goal/SPEC-needs-you-activity.md §3): a dashboard session created by a named Control UI
+  // user carries the user in a `:sender:` segment, which resolveCognitiveUserId reads — so the
+  // session's cognitive profile, corrections and delivery target belong to that user. The legacy
+  // operator (and a connection without a user) keeps the key of before.
+  const sender = user && !user.legacy && user.id !== OPERATOR_USER_ID ? user.id : undefined;
+  return sender
+    ? `agent:${agentId}:dashboard:${randomUUID()}:sender:${sender}`
+    : `agent:${agentId}:dashboard:${randomUUID()}`;
 }
 
 function cloneCheckpointSessionEntry(params: {
@@ -833,7 +842,7 @@ export const sessionsHandlers: GatewayRequestHandlers = {
             requestKey: requestedKey,
             mainKey: cfg.session?.mainKey,
           })
-      : buildDashboardSessionKey(agentId);
+      : buildDashboardSessionKey(agentId, client?.user);
     const target = resolveGatewaySessionStoreTarget({ cfg, key });
     const targetAgentId = resolveAgentIdFromSessionKey(target.canonicalKey);
     const created = await updateSessionStore(target.storePath, async (store) => {

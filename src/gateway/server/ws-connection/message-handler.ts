@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import type { WebSocket } from "ws";
+import { OPERATOR_USER_ID } from "../../../cognitive/identity.js";
 import { loadConfig } from "../../../config/config.js";
 import {
   getBoundDeviceBootstrapProfile,
@@ -92,6 +93,7 @@ import {
 import { handleGatewayRequest } from "../../server-methods.js";
 import type { GatewayRequestContext, GatewayRequestHandlers } from "../../server-methods/types.js";
 import { formatError } from "../../server-utils.js";
+import { isMultiUserEnabled, LEGACY_USER_NAME, type UiUser } from "../../ui-users.js";
 import { formatForLog, logWs } from "../../ws-log.js";
 import { truncateCloseReason } from "../close-reason.js";
 import {
@@ -1151,6 +1153,45 @@ export function attachGatewayWsMessageHandler(params: {
           connectParams.commands = reconciliation.effectiveCommands;
         }
 
+        // U2 (.goal/SPEC-needs-you-activity.md §3): the Control UI user this connection speaks
+        // for — a registry id, `operator` for the legacy identity. Read only while
+        // gateway.controlUi.multiUser is on; with the switch off the field is ignored, hello-ok
+        // carries no user, and everything behaves as before the switch existed. A name the
+        // registry does not know refuses the connect: a stale pick in the UI must not land in
+        // someone else's profile.
+        let resolvedUser: UiUser | undefined;
+        if (role === "operator" && isMultiUserEnabled(loadConfig())) {
+          const store = buildRequestContext().uiUsers;
+          let users: UiUser[] = [];
+          if (store) {
+            try {
+              users = await store.list();
+            } catch (err) {
+              logWsControl.warn(`user registry unreadable conn=${connId}: ${formatForLog(err)}`);
+            }
+          }
+          const legacy: UiUser = users.find((u) => u.legacy) ?? {
+            id: OPERATOR_USER_ID,
+            name: LEGACY_USER_NAME,
+            legacy: true,
+          };
+          const wanted = connectParams.user?.id?.trim();
+          if (!wanted || wanted === OPERATOR_USER_ID) {
+            resolvedUser = legacy;
+          } else {
+            const found = users.find((u) => u.id === wanted);
+            if (!found) {
+              markHandshakeFailure("unknown-user", { userId: wanted });
+              sendHandshakeErrorResponse(ErrorCodes.INVALID_REQUEST, `unknown user: ${wanted}`, {
+                details: { reason: "UNKNOWN_USER", userId: wanted },
+              });
+              close(1008, "unknown user");
+              return;
+            }
+            resolvedUser = found;
+          }
+        }
+
         const shouldTrackPresence = !isGatewayCliClient(connectParams.client);
         const clientId = connectParams.client.id;
         const instanceId = connectParams.client.instanceId;
@@ -1234,6 +1275,7 @@ export function attachGatewayWsMessageHandler(params: {
             maxBufferedBytes: MAX_BUFFERED_BYTES,
             tickIntervalMs: TICK_INTERVAL_MS,
           },
+          ...(resolvedUser ? { user: resolvedUser } : {}),
         };
 
         clearHandshakeTimer();
@@ -1241,6 +1283,7 @@ export function attachGatewayWsMessageHandler(params: {
           socket,
           connect: connectParams,
           connId,
+          ...(resolvedUser ? { user: resolvedUser } : {}),
           usesSharedGatewayAuth: authMethod === "token" || authMethod === "password",
           sharedGatewaySessionGeneration,
           presenceKey,

@@ -83,6 +83,21 @@ describe("resolveCognitiveUserId", () => {
     expect(resolveCognitiveUserId(undefined, "kaijibot-control-ui")).toBe("operator");
   });
 
+  // U2 (.goal/SPEC-needs-you-activity.md §3): a Control UI user's main conversation is
+  // `agent:<bot>:ui:<user>` — the tail rule already yields the user; a session created through
+  // sessions.create by that user carries the same name in its :sender: segment.
+  it("resolves a Control UI user from their main session key", () => {
+    expect(resolveCognitiveUserId("agent:main:ui:kaiji")).toBe("kaiji");
+  });
+
+  it("resolves the user of a dashboard session created by a named user", () => {
+    expect(
+      resolveCognitiveUserId(
+        "agent:main:dashboard:6f0c0e36-3f8d-4f5e-9dbb-0f2a1b9b6a10:sender:kaiji",
+      ),
+    ).toBe("kaiji");
+  });
+
   it("passes through non-operator senderId (S7)", () => {
     expect(resolveCognitiveUserId(undefined, "ou_abc")).toBe("ou_abc");
   });

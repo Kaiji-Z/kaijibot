@@ -1,0 +1,20 @@
+U2 red（2026-12-31）：改代码之前。
+
+===== server.ui-users.test.ts（握手带用户） =====
+handshake with user is rejected by the schema today: invalid connect params: at root: unexpected property 'user'
+× hello-ok echoes the named user, or the legacy operator when nobody is named
+× a name the registry does not know refuses the connect
+× a renamed legacy operator is echoed with the name it was given
+× the field is ignored and hello-ok carries no user
+× the new session carries the user in a :sender: segment; the legacy operator's is unchanged
+Tests 5 failed (5)
+
+===== server-methods/chat.sender.test.ts =====
+× a named user speaks as that user, in the user's main conversation key        （实得 SenderId operator、名字 KaijiBot Control UI）
+× the legacy operator speaks as operator under the name the registry holds      （实得 KaijiBot Control UI）
+✓ without a user (the switch off) a Control UI connection is the operator as before   ← 现状，必须不变
+✓ without a user any other client is its own id, as before                          ← 现状，必须不变
+Tests 2 failed | 2 passed (4)
+
+===== cognitive/identity.test.ts =====
+两条新断言（agent:main:ui:kaiji → kaiji；dashboard …:sender:kaiji → kaiji）直接通过：解析器本来就从末段 / :sender: 取人，规格判断 4 说的「解析器不用改」成立。

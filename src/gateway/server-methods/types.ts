@@ -16,12 +16,14 @@ import type { QuestionManager } from "../question-manager.js";
 import type { GatewayBroadcastFn, GatewayBroadcastToConnIdsFn } from "../server-broadcast.js";
 import type { ChannelRuntimeSnapshot } from "../server-channels.js";
 import type { DedupeEntry } from "../server-shared.js";
-import type { UiUsersStore } from "../ui-users.js";
+import type { UiUser, UiUsersStore } from "../ui-users.js";
 
 type SubsystemLogger = ReturnType<typeof createSubsystemLogger>;
 
 export type GatewayClient = {
   connect: ConnectParams;
+  /** The Control UI user the handshake resolved this connection to (U2); absent with the switch off. */
+  user?: UiUser;
   connId?: string;
   clientIp?: string;
   canvasHostUrl?: string;
