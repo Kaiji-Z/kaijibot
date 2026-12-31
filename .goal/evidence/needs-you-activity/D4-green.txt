@@ -1,0 +1,42 @@
+D4 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+ui/src/features/activity/ + ui/src/state/activityBuffer.test.ts
+ Test Files  9 passed (9)   Tests  115 passed (115)
+（backfill 16、activityBuffer 8、diary 15、board 14、ActivityNav 13、activity-params 10、derive 12、away 2、ActivityPage 25；
+ ActivityPage 的 D4 五条：重连补读、第一次读在路上时重连、补读被拒的横幅与重试、重新可见补读、暂停跨页面且在墙上翻时暂停）
+
+===== 门 =====
+pnpm test ui/        → Test Files 137 passed (137)  Tests 1256 passed (1256)   退出码 0
+pnpm ui:i18n:check   → zh-CN: clean (fallbacks=0)                              退出码 0
+pnpm check           → oxlint Found 0 warnings and 0 errors；tsgo 无错；        退出码 0
+pnpm format:check    → All matched files use the correct format.              退出码 0
+
+===== 实现中改过、先红后绿的地方 =====
+- coveredUntil 按事件的时刻（帧里的 ts）算，不按到达时刻：实时帧的到达晚于它发生的时刻，按到达算会漏掉这段里开始的轮次。
+- 页面重新可见的监听器挂在首次渲染的 readGap 上（那时候 sessionsLoaded 还是 false），补读永远直接返回——readGap 放进 ref。
+- 第一次读还没回来时来了一次 hello，补读没东西可读；那次读落地后补发一次 gapTick，把两段之间的补读。
+  （补了一条用例：先红（期望 2 张卡、实得 1 张）后绿。）
+- 测试自己四处写错：这个文件的地址开的是事件墙（gapRig 少了 replaceState 到 /activity）；
+  "refuse" 在 markConnected 之后才 push（补读同步发出，吃到了空答案）；切回墙是新元素、旧的 wall 引用收不到 scroll；
+  可见性用例先 mock 了 Date.now 再隐藏（隐藏与显示同一时刻，没算离开）。
+
+===== 浏览器（实验室：一次性网关 18796 + 模型替身 18797 + 代理 18799）=====
+代理的 cut 段加了一个「cut 结束后切到 ws-proxy-cut-next.txt 写的模式」：cut → refuse-history，
+让重连后的补读一定被拒。每个宽度、每种语言各走一遍：
+  390 zh-CN  日记默认：26 张卡（在等你 1、出错了 12、做完 13），离开摘要「你离开了 9 小时：做完了 13 件，
+             出错了 12 件。只含最近 24 小时、最近 12 段对话，不含定时与心跳。」
+             cut → 页脚「断线了……」（S3-390-zh-CN-offline.png）
+             连回来 → 横幅「10:21–10:23 的记录没读到」+「重试」（S3-390-zh-CN-gap.png），卡 26 张不多不少
+             点重试 → 横幅消失（S3-390-zh-CN-after-retry.png），卡还是 26 张
+  390 en     同上：「Records from 10:21 to 10:23 were not read.」+ Retry；重试后消失
+  320 zh-CN / en   横幅一行放得下：「10:21–10:24 的记录没读到」/「Records from 10:21 to 10:25 were not read.」
+  480 zh-CN / en   同上（S3-480-en-gap.png 等）
+  三个旧视图（看板 / 事件墙 / 时间线）各一张，320 / 390 / 480 中英都有（S3-*-board.png、-wall.png、-timeline.png）
+  三种章：在等你（S3-*-waiting.png，新开会话问了一句「问一下：周报发到哪？」）、出错了（S3-*-failed.png）、
+  替你做了（默认日记里）
+
+===== 记下没改的 =====
+- 横幅只说「这一段没读到」，一部分对话被拒时不横幅（和首次读的规矩一致）。
+- 回填的开放轮次没有开始帧，时间线上不画条（D2 之前就在）。
+- 问过问题但已结束的卡仍带「去「需要你」回答」；时间线的暂停按钮文案是「暂停滚动」（旧文案）。

@@ -1,0 +1,21 @@
+D4 red（2026-12-31）：改代码之前。
+
+===== backfill.test.ts / activityBuffer.test.ts =====
+     × a turn is rebuilt as its edges: the start, the tool calls and their results, the reply, the end      ← run id 改成稳定键（见下）
+     × each turn gets its own run; one whose reply never landed is closed by the next question         ← 同上
+     × a windowed read takes only the turns that began since, and closes an open live run under its own id
+     × a window is handed through: a read after a reconnect adds the turns since the buffer's last moment
+     × a later read adds only what the buffer lacks, by edge, and says what it covers until
+ Tests  5 failed | 19 passed (24)
+
+===== ActivityPage.test.tsx -t "reconnect|refused gap|back in view|pause" =====
+     × after a reconnect the gap is read once: a turn that ended while away is a card once, an open live run is closed under its own id with its words
+     × a refused gap read is the banner 「hh:mm–hh:mm 的记录没读到 · 重试」, and the retry reads the same gap again
+     × back in view after a while the gap since the buffer's last moment is read; a moment away reads nothing
+     × the pause survives leaving the page; scrolling the wall up pauses the clock too, and the bottom resumes it
+AssertionError: expected [ { …(3) } ] to have a length of 2 but 1     ← 重连后没有再读（今天一页只读一次）
+AssertionError: expected 'false' to be 'true'                          ← 离开再回来暂停就没了
+ Tests  4 failed | 20 skipped (24)
+
+被这条决定取代的断言（都是同一个意思：回填轮次的键是它在尾巴里的序号）：backfill.test.ts 的 `hist:${KEY}:0`（三处）和
+`hist:${KEY}:0/1/2` 的集合（一处）。稳定键 = 会话 + 这一轮开始的时刻；序号每来一轮新对话就整体位移，重读时同一件事会变成另一个 id。

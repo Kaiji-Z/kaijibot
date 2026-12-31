@@ -65,6 +65,49 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
+/**
+ * What makes two entries the same edge (D4): a tool edge is its call and its phase on its run —
+ * the live copy and the transcript's copy of one call agree on those — and everything else is
+ * its event, session, run, phase, id and time (the same transcript read twice gives the same
+ * times; a live frame's arrival time is its own).
+ */
+function edgeKeyOf(entry: ActivityEntry): string {
+  const frame = entry.frame;
+  if (frame.type !== "event") {
+    return `x|${entry.receivedAt}`;
+  }
+  const payload = asRecord(frame.payload);
+  const data = asRecord(payload?.data);
+  const runId = typeof payload?.runId === "string" ? payload.runId : "";
+  const phase =
+    typeof data?.phase === "string"
+      ? data.phase
+      : typeof payload?.phase === "string"
+        ? payload.phase
+        : typeof payload?.state === "string"
+          ? payload.state
+          : "";
+  const callId = typeof data?.toolCallId === "string" ? data.toolCallId : "";
+  if (callId) {
+    return `${frame.event}|${runId}|${phase}|${callId}`;
+  }
+  const sessionKey = typeof payload?.sessionKey === "string" ? payload.sessionKey : "";
+  const id = typeof payload?.id === "string" ? payload.id : "";
+  return `${frame.event}|${sessionKey}|${runId}|${phase}|${id}|${entry.receivedAt}`;
+}
+
+/** When an entry's edge happened: the frame's own time when it carries one, else its arrival. */
+function eventTimeOf(entry: ActivityEntry): number {
+  const frame = entry.frame;
+  if (frame.type === "event") {
+    const ts = asRecord(frame.payload)?.ts;
+    if (typeof ts === "number") {
+      return ts;
+    }
+  }
+  return entry.receivedAt;
+}
+
 export type ActivityBuffer = {
   /** Tries to append; false when the frame is not one of the edges. */
   push: (frame: GatewayFrame, receivedAt?: number) => boolean;
@@ -82,12 +125,21 @@ export type ActivityBuffer = {
   firstConnectAt: () => number;
   /**
    * The history before the connection (operator 2026-12-22: 动态 must show what happened before
-   * the page connected), rebuilt from the sessions' transcripts. A later call replaces it whole;
-   * entries older than the wall's day are dropped as they are read.
+   * the page connected), rebuilt from the sessions' transcripts. A later call — the read after
+   * a reconnect (D4) — adds only what the buffer lacks, by edge (`edgeKeyOf`): the same edge
+   * read twice is once, and a tool edge the connection saw live gives way to its copy from the
+   * transcript (that copy is the one kept — it carries the turn's words). Entries older than
+   * the wall's day are dropped as they are read.
    */
   backfill: (entries: readonly ActivityEntry[]) => void;
   /** How many history entries the buffer holds (read before the connection). */
   backfillCount: () => number;
+  /**
+   * The last moment the buffer covers — a live frame's time or a history entry's — for the read
+   * after a reconnect or a return to the page (D4): everything after it, until the new hello,
+   * was missed.
+   */
+  coveredUntil: () => number;
   /** Whether the history was read for this page — once is enough, also when it found nothing. */
   backfilled: () => boolean;
   subscribe: (listener: () => void) => () => void;
@@ -121,9 +173,12 @@ export function createActivityBuffer(limit = 2000): ActivityBuffer {
       return true;
     },
     items() {
-      // The backfill is capped the same way, by the time its frames say.
+      // The backfill is capped the same way, by the time its frames say. Oldest first, as one
+      // stream (a read after a reconnect puts history between live frames).
       const cutoff = Date.now() - ACTIVITY_WINDOW_MS;
-      return [...history.filter((entry) => entry.receivedAt >= cutoff), ...items];
+      return [...history.filter((entry) => entry.receivedAt >= cutoff), ...items].toSorted(
+        (a, b) => a.receivedAt - b.receivedAt,
+      );
     },
     version() {
       return currentVersion;
@@ -141,7 +196,26 @@ export function createActivityBuffer(limit = 2000): ActivityBuffer {
       return firstConnectAtMs ?? connectAtMs;
     },
     backfill(entries) {
-      history = [...entries];
+      // Only what the buffer lacks (D4): against what was read before and what the connection
+      // brought (a read right after the hello can meet the frames of an open turn). A live edge
+      // the read gives back too yields to the copy from the transcript, which carries the
+      // turn's words.
+      const known = new Set(history.map(edgeKeyOf));
+      const added: ActivityEntry[] = [];
+      const yielded = new Set<string>();
+      for (const entry of entries) {
+        const key = edgeKeyOf(entry);
+        if (known.has(key)) {
+          continue;
+        }
+        known.add(key);
+        added.push(entry);
+        yielded.add(key);
+      }
+      if (yielded.size > 0) {
+        items = items.filter((entry) => !yielded.has(edgeKeyOf(entry)));
+      }
+      history = [...history, ...added].toSorted((a, b) => a.receivedAt - b.receivedAt);
       backfillDone = true;
       currentVersion += 1;
       notify();
@@ -151,6 +225,24 @@ export function createActivityBuffer(limit = 2000): ActivityBuffer {
     },
     backfilled() {
       return backfillDone;
+    },
+    coveredUntil() {
+      let last = 0;
+      // By the edges' own times, not their arrivals: a frame that landed a moment after it
+      // happened still says the page saw up to that earlier moment and nothing since.
+      for (const entry of items) {
+        const at = eventTimeOf(entry);
+        if (at > last) {
+          last = at;
+        }
+      }
+      for (const entry of history) {
+        const at = eventTimeOf(entry);
+        if (at > last) {
+          last = at;
+        }
+      }
+      return last;
     },
     subscribe(listener) {
       listeners.add(listener);

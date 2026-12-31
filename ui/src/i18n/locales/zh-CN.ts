@@ -631,6 +631,7 @@ export const zh_CN: TranslationMap = {
     readFailed: "没读到今天的记录",
     retry: "重试",
     offline: "断线了：连上之前看不到新的。",
+    gap: "{from}–{to} 的记录没读到",
   },
   bots: {
     tabOverview: "概况",

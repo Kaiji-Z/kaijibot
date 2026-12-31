@@ -82,21 +82,28 @@ describe("historyEntriesOf", () => {
     const [start, tool, done, final, end] = entries.map((entry) => entry.frame) as Array<{
       payload: Record<string, unknown>;
     }>;
+    // The run's id is its session and the moment the turn began (D4, 2026-12-31): a stable key,
+    // so a turn read again after a reconnect is the same run. It used to be the turn's ordinal in
+    // the tail (hist:…:0), which every new turn shifted.
     expect(start.payload).toMatchObject({
       sessionKey: KEY,
       phase: "start",
-      runId: `hist:${KEY}:0`,
+      runId: `hist:${KEY}:${T0}`,
     });
     expect(tool.payload).toMatchObject({
       stream: "tool",
-      runId: `hist:${KEY}:0`,
+      runId: `hist:${KEY}:${T0}`,
       data: { phase: "start", name: "read", toolCallId: "c1", args: { path: "README.md" } },
     });
     expect(done.payload).toMatchObject({
       data: { phase: "result", toolCallId: "c1", isError: false },
     });
-    expect(final.payload).toMatchObject({ state: "final", runId: `hist:${KEY}:0` });
-    expect(end.payload).toMatchObject({ phase: "end", runId: `hist:${KEY}:0`, ts: T0 + 4000 });
+    expect(final.payload).toMatchObject({ state: "final", runId: `hist:${KEY}:${T0}` });
+    expect(end.payload).toMatchObject({
+      phase: "end",
+      runId: `hist:${KEY}:${T0}`,
+      ts: T0 + 4000,
+    });
   });
 
   it("each turn gets its own run; one whose reply never landed is closed by the next question", () => {
@@ -127,7 +134,9 @@ describe("historyEntriesOf", () => {
     const runs = entries.map(
       (entry) => (entry.frame as { payload: { runId?: string } }).payload.runId,
     );
-    expect(new Set(runs)).toEqual(new Set([`hist:${KEY}:0`, `hist:${KEY}:1`, `hist:${KEY}:2`]));
+    expect(new Set(runs)).toEqual(
+      new Set([`hist:${KEY}:${T0}`, `hist:${KEY}:${T0 + 5000}`, `hist:${KEY}:${T0 + 9000}`]),
+    );
   });
 
   it("a failed turn ends in the error and no end; a stopped one in the abort", () => {
@@ -324,6 +333,47 @@ describe("historyEntriesOf", () => {
     });
   });
 
+  // D4 (.goal/SPEC-needs-you-activity.md §3): after a reconnect only the turns that began since
+  // the buffer's last moment are read — except a live run still open, which the read closes
+  // under the live run's own id (its words come with it), so one turn is never two runs.
+  it("a windowed read takes only the turns that began since, and closes an open live run under its own id", () => {
+    const rows = [
+      user("早的", T0),
+      reply(T0 + 2000, "早回"),
+      user("晚的", T0 + 100_000),
+      reply(T0 + 102_000, "晚回"),
+      user("开着的", T0 + 200_000),
+      call(T0 + 200_010),
+    ];
+    const since = T0 + 50_000;
+    const [lateStart, ...late] = historyEntriesOf(KEY, rows, CUTOFF, { since });
+    expect((lateStart.frame as { payload: { userText: string } }).payload.userText).toBe("晚的");
+    expect(outline([lateStart.frame, ...late.map((entry) => entry.frame)])).toEqual([
+      "sessions.changed:start",
+      "chat:final",
+      "sessions.changed:end",
+      "agent:start",
+    ]);
+    // A live run that began at that turn's first row: the turn is read under the live id, and
+    // its start frame stays (the live frames opened the run but never saw the words).
+    const adopted = historyEntriesOf(KEY, rows, CUTOFF, {
+      since,
+      liveRuns: [{ runId: "live1", sessionKey: KEY, startedAt: T0 + 200_000 + 900 }],
+    });
+    expect(outline(adopted.map((entry) => entry.frame))).toEqual([
+      "sessions.changed:start",
+      "chat:final",
+      "sessions.changed:end",
+      "sessions.changed:start",
+      "agent:start",
+    ]);
+    expect((adopted[3]!.frame as { payload: Record<string, unknown> }).payload).toMatchObject({
+      runId: "live1",
+      userText: "开着的",
+    });
+    expect((adopted[4]!.frame as { payload: { runId: string } }).payload.runId).toBe("live1");
+  });
+
   it("a thought-only reply closes its turn without a wall row", () => {
     const entries = historyEntriesOf(
       KEY,
@@ -417,6 +467,27 @@ describe("backfillActivity", () => {
     const times = stores.activity.items().map((entry) => entry.receivedAt);
     expect(times).toEqual([...times].toSorted((a, b) => a - b));
     expect(times[0]).toBe(T0 - 5000);
+  });
+
+  it("a window is handed through: a read after a reconnect adds the turns since the buffer's last moment", async () => {
+    const stores = rig({ [KEY]: { key: KEY, updatedAt: CUTOFF - 1000, sessionId: "s1" } });
+    stores.activity.backfill([
+      { receivedAt: T0 - 5000, frame: { type: "event", event: "x", payload: {} } as GatewayFrame },
+    ]);
+    const { request } = mockRequest(async () => ({
+      messages: [
+        user("早的", T0 - 4000),
+        reply(T0 - 3000, "早回"),
+        user("晚的", T0),
+        reply(T0 + 10, "晚回"),
+      ],
+    }));
+    const result = await backfillActivity(stores, request, CUTOFF, CUTOFF, {
+      since: T0 - 1000,
+      liveRuns: [],
+    });
+    expect(result).toEqual({ sessions: 1, entries: 3, failed: 0 });
+    expect(stores.activity.backfillCount()).toBe(4);
   });
 
   it("a conversation that was deleted meanwhile costs only itself", async () => {

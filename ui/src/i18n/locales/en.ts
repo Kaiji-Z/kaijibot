@@ -673,6 +673,7 @@ export const en: TranslationMap = {
     readFailed: "Today's records could not be read.",
     retry: "Retry",
     offline: "Disconnected — nothing new until the gateway is back.",
+    gap: "Records from {from} to {to} were not read.",
   },
 
   bots: {

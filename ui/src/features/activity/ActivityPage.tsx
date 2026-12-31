@@ -36,7 +36,10 @@ import { DiaryStream, type DiaryEmpty } from "./DiaryStream.tsx";
 //
 // What happened before the page connected is not in the buffer; on the first visit (once the
 // sessions are in) the page reads the recent conversations' transcripts into it (backfill.ts), so
-// every view starts further back than the connection.
+// every view starts further back than the connection. The same goes for a gap since the buffer's
+// last moment (D4): after a reconnect (a new hello moves the anchor), or back in view after a
+// while away, the page reads the turns that began since — by edge, so nothing is twice — and a
+// refused read is the banner 「hh:mm–hh:mm 的记录没读到 · 重试」.
 //
 // What the details column (the sheet, the drawer) is about is the address's too: a wall row
 // (`?row=`), a timeline run (`?run=`) or, on the diary, a card (`?item=`, D2).
@@ -62,6 +65,14 @@ function hhmmss(ms: number): string {
 
 /** Waits before the history read is tried again after every conversation refused it. */
 const BACKFILL_RETRY_MS: ReadonlyArray<number> = [3_000, 10_000, 30_000];
+
+/** A gap shorter than this is not read (D4): the frames of the last moment are still landing. */
+const GAP_MIN_MS = 2000;
+
+/** The timeline's pause (暂停滚动) outlives the page (D4): leaving and coming back keeps it. */
+const PAUSED_KEY = "kaijibot.activity.paused";
+
+const readPaused = (): boolean => activityStorage()?.getItem(PAUSED_KEY) === "1";
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -103,7 +114,15 @@ export function ActivityPage() {
   const drawerLayout = layout === "phone" || layout === "narrow";
   const canPick = hasDetailsColumn(layout) || layout === "medium" || drawerLayout;
   const shell = useShell();
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(readPaused);
+  /** The wall scrolled away from its bottom: the auto-scroll has stopped, the clock stops too. */
+  const [scrolledUp, setScrolledUp] = useState(false);
+  /** A gap (D4): since the buffer's last moment, until the hello (or the return) that ended it. */
+  type Gap = { since: number; until: number };
+  /** The gap whose read was refused (D4): named in the banner until a retry reads it. */
+  const [gap, setGap] = useState<Gap | null>(null);
+  /** Bumped when a new hello moves the buffer's anchor: the gap since its last moment is read. */
+  const [gapTick, setGapTick] = useState(0);
   const [windowMs, setWindowMs] = useState(WINDOWS[0]!.ms);
   const [now, setNow] = useState(() => Date.now());
   const [readState, setReadState] = useState<ReadState>("idle");
@@ -119,6 +138,79 @@ export function ActivityPage() {
   // conversations to read). The read is cut at the page's first hello.
   const sessionsLoaded = stores.bots((state) => state.sessionsLoaded);
   const reading = useRef(false);
+  const connectAtRef = useRef<number | null>(null);
+  const connectedRef = useRef(connection.status === "connected");
+  connectedRef.current = connection.status === "connected";
+  /** When the page went out of view (D4): back after more than a moment, the gap is read. */
+  const hiddenAtRef = useRef<number | null>(null);
+  const gapRequestRef = useRef(connection.request);
+
+  useEffect(() => {
+    try {
+      activityStorage()?.setItem(PAUSED_KEY, paused ? "1" : "0");
+    } catch {
+      // A blocked storage costs the memory of the pause, nothing else.
+    }
+  }, [paused]);
+
+  // A new hello moves the buffer's anchor (initial-sync marks it on every hello): a reconnect.
+  useEffect(() => {
+    const connectAt = stores.activity.connectAt();
+    if (connectAtRef.current === null) {
+      connectAtRef.current = connectAt;
+      return;
+    }
+    if (connectAt !== connectAtRef.current) {
+      connectAtRef.current = connectAt;
+      setGapTick((value) => value + 1);
+    }
+  }, [version, stores]);
+
+  /** Reads a gap (D4): the turns that began since the buffer's last moment and ended before
+   *  `until`, under the live runs still open (backfill.ts closes those under their own ids). */
+  const readGapRef = useRef<(until: number, sinceKnown?: number) => Promise<void>>(async () => {});
+  const readGap = async (until: number, sinceKnown?: number) => {
+    if (reading.current || !sessionsLoaded || !stores.activity.backfilled()) {
+      return;
+    }
+    // The retry of a refused gap reads the same gap: its start is the one the banner names,
+    // not wherever the buffer has moved since.
+    const since = sinceKnown ?? stores.activity.coveredUntil();
+    if (until - since < GAP_MIN_MS) {
+      return;
+    }
+    const liveRuns = laneRunsOf(stores.activity.items(), Date.now())
+      .filter((run) => run.state === "running" && !run.subtask)
+      .map((run) => ({ runId: run.runId, sessionKey: run.sessionKey, startedAt: run.startMs }));
+    reading.current = true;
+    const bounds = { since, until };
+    try {
+      const result = await backfillActivity(stores, gapRequestRef.current, until, Date.now(), {
+        since,
+        liveRuns,
+      });
+      setGap(result.sessions > 0 && result.failed === result.sessions ? bounds : null);
+    } catch {
+      setGap(bounds);
+    } finally {
+      reading.current = false;
+    }
+  };
+  readGapRef.current = readGap;
+
+  useEffect(() => {
+    if (
+      gapTick === 0 ||
+      connection.status !== "connected" ||
+      !sessionsLoaded ||
+      !stores.activity.backfilled()
+    ) {
+      return;
+    }
+    void readGap(stores.activity.connectAt());
+    // The read needs the stores, the session list and the connection's request; `readGap` closes
+    // over the render's copies and is rebuilt with them.
+  }, [gapTick, connection.status, connection.request, sessionsLoaded, stores]);
   /** How many times a read that got nothing (every conversation refused) has been tried again. */
   const [backfillTry, setBackfillTry] = useState(0);
   useEffect(() => {
@@ -152,6 +244,11 @@ export function ActivityPage() {
           return;
         }
         setReadState(result.sessions > 0 && result.failed === result.sessions ? "failed" : "done");
+        // A hello that came while this read was out found nothing to read the gap with yet
+        // (D4); its cut is still the first hello, so what landed between the two is read now.
+        if (stores.activity.connectAt() > stores.activity.firstConnectAt()) {
+          setGapTick((value) => value + 1);
+        }
         // Every conversation refused is not 「nothing happened before the connection」: asked
         // again, later, a few times. Nothing else re-runs this effect while the connection
         // stays up, so one burst of refusals right after the hello meant the history chip never
@@ -184,19 +281,37 @@ export function ActivityPage() {
     const onHide = () => {
       if (document.visibilityState === "hidden") {
         markSeen(activityStorage(), Date.now());
+        hiddenAtRef.current = Date.now();
+      }
+    };
+    const onShow = () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      // Back in view after more than a moment (a frozen tab, a phone that slept): the frames
+      // may have stopped without the socket closing — read what was missed (D4).
+      const hiddenAt = hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      if (hiddenAt !== null && Date.now() - hiddenAt >= GAP_MIN_MS && connectedRef.current) {
+        void readGapRef.current(Date.now());
       }
     };
     document.addEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      document.removeEventListener("visibilitychange", onShow);
       markSeen(activityStorage(), Date.now());
     };
+    // The listeners read the connection and the read through refs: a listener that mounted
+    // once must not close over the first render's `readGap` (its sessions were not in yet).
   }, []);
 
-  // The timeline clock ticks once a second while live; pausing freezes it at that moment —
-  // running bars stop stretching and screenshots stay stable.
+  // The timeline clock ticks once a second while live; pausing — the button, or the wall
+  // scrolled away from its bottom (D4) — freezes it at that moment: running bars stop
+  // stretching and screenshots stay stable.
   useEffect(() => {
-    if (paused) {
+    if (paused || scrolledUp) {
       return;
     }
     setNow(Date.now());
@@ -204,7 +319,7 @@ export function ActivityPage() {
     return () => {
       window.clearInterval(timer);
     };
-  }, [paused]);
+  }, [paused, scrolledUp]);
 
   // Auto-scroll follows the newest rows while the user sits near the bottom; 暂停滚动 stops it.
   useEffect(() => {
@@ -246,7 +361,10 @@ export function ActivityPage() {
     if (!el) {
       return;
     }
-    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    stickToBottom.current = near;
+    // Scrolled up (D4): the clock stops with the auto-scroll; the bottom resumes both.
+    setScrolledUp(!near);
   };
 
   const rows = wallRowsOf(entries).filter(
@@ -344,6 +462,25 @@ export function ActivityPage() {
 
       {ownControls ? (
         <ActivityFilters bots={bots} current={current} categories={current.view === "wall"} />
+      ) : null}
+
+      {/* The gap across a reconnect could not be read (D4) */}
+      {gap ? (
+        <p className="activity-note is-failed" data-testid="activity-gap">
+          <span>{t("activity.gap", { from: hhmm(gap.since ?? 0), to: hhmm(gap.until ?? 0) })}</span>
+          <button
+            type="button"
+            className="btn"
+            data-testid="activity-gap-retry"
+            onClick={() => {
+              const { since, until } = gap;
+              setGap(null);
+              void readGap(until, since).catch(() => undefined);
+            }}
+          >
+            {t("activity.retry")}
+          </button>
+        </p>
       ) : null}
 
       {/* The history could not be read: said once, over every view, with the way to try again */}

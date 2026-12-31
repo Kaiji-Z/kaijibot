@@ -157,6 +157,93 @@ describe("createActivityBuffer", () => {
     ]);
   });
 
+  // D4 (.goal/SPEC-needs-you-activity.md §3): a read after a reconnect adds only what the buffer
+  // lacks — the same edge read twice is once, and a tool edge the connection saw live is not
+  // repeated by its copy from the transcript (that copy, with the turn's words, is the one kept).
+  it("a later read adds only what the buffer lacks, by edge, and says what it covers until", () => {
+    const T = Date.now() - 60_000;
+    const buffer = createActivityBuffer();
+    const edge = (event: string, payload: Record<string, unknown>, receivedAt: number) => ({
+      receivedAt,
+      frame: { type: "event", event, payload } as GatewayFrame,
+    });
+    // Live: the call c1 opened on run live1 (still open when the gateway went away).
+    buffer.push(
+      edge(
+        "agent",
+        {
+          runId: "live1",
+          stream: "tool",
+          sessionKey: "s",
+          data: { phase: "start", name: "read", toolCallId: "c1" },
+        },
+        T + 10,
+      ).frame,
+      T + 10,
+    );
+    const read = [
+      edge("sessions.changed", { sessionKey: "s", phase: "start", runId: "hist:s:1", ts: T }, T),
+      edge(
+        "sessions.changed",
+        { sessionKey: "s", phase: "start", runId: "live1", ts: T + 5, userText: "看下" },
+        T + 5,
+      ),
+      // The live edge, read back with the words on it.
+      edge(
+        "agent",
+        {
+          runId: "live1",
+          stream: "tool",
+          sessionKey: "s",
+          ts: T + 10,
+          userText: "看下",
+          data: { phase: "start", name: "read", toolCallId: "c1" },
+        },
+        T + 10,
+      ),
+      edge(
+        "agent",
+        {
+          runId: "live1",
+          stream: "tool",
+          sessionKey: "s",
+          ts: T + 20,
+          data: { phase: "result", name: "read", toolCallId: "c1" },
+        },
+        T + 20,
+      ),
+    ];
+    buffer.backfill(read);
+    const names = buffer.items().map((entry) => {
+      const payload = entry.frame.payload as { runId?: string; data?: { phase?: string } };
+      return `${entry.frame.event}:${payload.runId ?? ""}:${payload.data?.phase ?? ""}`;
+    });
+    expect(names).toEqual([
+      "sessions.changed:hist:s:1:",
+      "sessions.changed:live1:",
+      "agent:live1:start",
+      "agent:live1:result",
+    ]);
+    // The kept copy of the start edge is the read one, with the words.
+    const kept = buffer.items().find((entry) => entry.frame.event === "agent");
+    expect((kept?.frame.payload as { userText?: string }).userText).toBe("看下");
+    // Read again: nothing twice.
+    buffer.backfill(read);
+    expect(buffer.items()).toHaveLength(4);
+    expect(buffer.backfillCount()).toBe(4);
+    expect(buffer.coveredUntil()).toBe(T + 20);
+    // A frame that arrives later moves the moment.
+    buffer.push(
+      edge(
+        "agent",
+        { runId: "live1", stream: "lifecycle", sessionKey: "s", data: { phase: "end" } },
+        T + 30,
+      ).frame,
+      T + 30,
+    );
+    expect(buffer.coveredUntil()).toBe(T + 30);
+  });
+
   it("the first hello stays the first although the anchor moves on a reconnect", () => {
     const buffer = createActivityBuffer();
     const beforeHello = buffer.firstConnectAt();

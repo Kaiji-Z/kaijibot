@@ -19,10 +19,27 @@ export const BACKFILL_SESSIONS = 12;
 export const BACKFILL_ROWS = 60;
 
 /** A run the transcript implies: the gateway's history carries no run ids, so each turn gets one
- *  that stays the same for the same rows. */
-function runIdOf(sessionKey: string, turn: number): string {
-  return `hist:${sessionKey}:${turn}`;
+ *  — its session and the moment the turn began (D4, 2026-12-31). A stable key: the same turn
+ *  read again after a reconnect is the same run. (It used to be the turn's ordinal in the tail,
+ *  which every new turn shifted, so a re-read made one thing two.) */
+function runIdOf(sessionKey: string, startedAt: number): string {
+  return `hist:${sessionKey}:${startedAt}`;
 }
+
+/** What a read after a reconnect (or a return to the page) is bound by (D4). */
+export type ReadWindow = {
+  /** Turns that began before this were seen already (live, or read before): not read again. */
+  since?: number;
+  /** The gap's end (the new hello, or now): the banner names it (D4); the cut itself is the
+   *  call's `cutoff`. */
+  until?: number;
+  /** Live runs still open when the gateway went away: a turn that began at the same moment on
+   *  the same session is theirs — read under their own id, so one turn is never two runs. */
+  liveRuns?: ReadonlyArray<{ runId: string; sessionKey: string; startedAt: number }>;
+};
+
+/** How far a live run's start and the turn's first row may sit apart and be the same turn. */
+const LIVE_MATCH_MS = 2000;
 
 /** What a stored user row says of its turn: a person's words — the first line, the envelope and
  *  the per-turn context dropped (ui/src/domain/timeline.ts strips them the way every surface
@@ -68,16 +85,25 @@ function textOf(content: unknown): string {
  * still counts from its first row. A turn still open at the cut — the one the connection saw
  * live, or one that never ended — keeps its edges as wall rows but opens no run: a run that
  * never closes would read as still running.
+ *
+ * A `window` (D4) narrows the read to the gap after the buffer's last moment: a turn that began
+ * before `since` is skipped whole, unless a live run still open is that turn — then the turn
+ * is read under the live run's id, start frame and all (the live frames opened the run but
+ * never saw the words), and it closes the run with the reply that landed while away.
  */
 export function historyEntriesOf(
   sessionKey: string,
   rows: readonly ChatMessageRow[],
   cutoff: number,
+  window: ReadWindow = {},
 ): ActivityEntry[] {
   const entries: ActivityEntry[] = [];
-  let turn = -1;
   let runId = "";
   let open = false;
+  /** A turn skipped by the window: its rows go unread until the next question. */
+  let skipping = false;
+  /** The open turn is a live run's: its start frame stays when the cut leaves it open. */
+  let adopted = false;
   /** Where the open turn's start edge sits in `entries`, to take it back if it stays open. */
   let openStart = -1;
   /** The open turn's words (or reason), said on its tool frames too (see `openTurn`). */
@@ -90,9 +116,10 @@ export function historyEntriesOf(
   // (The gateway's live start frame carries none of this; a turn read back here does.) The
   // turn's tool frames say it too: a turn left open by the tail loses its start frame below,
   // and the diary's waiting card would not know why it waits.
-  const openTurn = (at: number, said: Turn) => {
-    turn += 1;
-    runId = runIdOf(sessionKey, turn);
+  const openTurn = (at: number, said: Turn, liveRunId?: string) => {
+    runId = liveRunId ?? runIdOf(sessionKey, at);
+    adopted = liveRunId !== undefined;
+    skipping = false;
     turnSaid = said;
     open = true;
     openStart = entries.length;
@@ -121,9 +148,26 @@ export function historyEntriesOf(
           payload: { sessionKey, phase: "end", runId, ts: start },
         });
       }
-      openTurn(start, turnOf(row));
+      const live = window.liveRuns?.find(
+        (run) => run.sessionKey === sessionKey && Math.abs(run.startedAt - start) <= LIVE_MATCH_MS,
+      );
+      if (window.since !== undefined && start < window.since && !live) {
+        // Seen already (D4): not read again.
+        open = false;
+        skipping = true;
+        continue;
+      }
+      openTurn(start, turnOf(row), live?.runId);
     } else if (row.role === "assistant") {
+      if (skipping) {
+        continue;
+      }
       if (!open) {
+        if (window.since !== undefined) {
+          // A tail cut inside a turn the window did not open: its question is beyond the rows,
+          // so it began well before — leave it to the read that saw it.
+          continue;
+        }
         openTurn(start, NO_WORDS);
       }
       const blocks = Array.isArray(row.content) ? row.content : [];
@@ -198,7 +242,7 @@ export function historyEntriesOf(
       }
       open = false;
     } else if (row.role === "toolResult") {
-      if (!open || typeof row.toolCallId !== "string" || !row.toolCallId) {
+      if (skipping || !open || typeof row.toolCallId !== "string" || !row.toolCallId) {
         continue;
       }
       put(start, {
@@ -214,7 +258,7 @@ export function historyEntriesOf(
       });
     }
   }
-  if (open && openStart >= 0) {
+  if (open && openStart >= 0 && !adopted) {
     entries.splice(openStart, 1);
   }
   return entries;
@@ -250,12 +294,16 @@ export async function backfillActivity(
   request: GatewayRequest,
   cutoff: number,
   now = Date.now(),
+  window: ReadWindow = {},
 ): Promise<{ sessions: number; entries: number; failed: number }> {
   const keys = backfillSessionsOf(stores.bots.getState().rows, now);
   const tails = await Promise.all(
     keys.map((sessionKey) =>
       fetchChatHistory(request, { sessionKey, limit: BACKFILL_ROWS, maxChars: 20_000 })
-        .then((rows) => ({ rows: historyEntriesOf(sessionKey, rows, cutoff), failed: false }))
+        .then((rows) => ({
+          rows: historyEntriesOf(sessionKey, rows, cutoff, window),
+          failed: false,
+        }))
         .catch(() => ({ rows: [] as ActivityEntry[], failed: true })),
     ),
   );

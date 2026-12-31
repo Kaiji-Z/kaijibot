@@ -874,6 +874,325 @@ describe("ActivityPage — the history before the connection", () => {
       expect(histories).toHaveLength(5);
     });
   });
+
+  // D4 (.goal/SPEC-needs-you-activity.md §3): what happened across a reconnect used to be lost
+  // (the read was once per page) or doubled (the read had only an upper bound). Now the page
+  // reads the gap — since the buffer's last moment until the new hello — once per edge.
+  function gapRig() {
+    const stores = seed();
+    const connectedAt = Date.now() - 10_000;
+    // The diary is where the cards are read (this file's address opens the wall).
+    window.history.replaceState(null, "", "/activity");
+    stores.activity.markConnected(connectedAt);
+    stores.bots
+      .getState()
+      .sessionSnapshot([{ key: MAIN, kind: "direct", updatedAt: connectedAt, sessionId: "s1" }]);
+    renderPage(stores);
+    const socket = sockets!.last();
+    const histories: Array<Record<string, unknown>> = [];
+    const answers: Array<unknown[] | "refuse" | "hold"> = [];
+    /** Reads answered later by the test (`answers.push("hold")`): their request ids. */
+    const held: string[] = [];
+    socket.onSend = (raw) => {
+      const frame = JSON.parse(raw) as {
+        type?: string;
+        id?: string;
+        method?: string;
+        params?: Record<string, unknown>;
+      };
+      if (frame.type !== "req") {
+        return;
+      }
+      const answer = (payload: unknown) =>
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload });
+      if (frame.method !== "chat.history") {
+        answer({});
+        return;
+      }
+      histories.push(frame.params ?? {});
+      const next = answers.shift();
+      if (next === "refuse") {
+        socket.receive({
+          type: "res",
+          id: frame.id ?? "",
+          ok: false,
+          error: { code: "UNAVAILABLE", message: "not ready" },
+        });
+        return;
+      }
+      if (next === "hold") {
+        held.push(frame.id ?? "");
+        return;
+      }
+      answer({ messages: next ?? [] });
+    };
+    return { stores, socket, histories, answers, held, connectedAt };
+  }
+
+  it("after a reconnect the gap is read once: a turn that ended while away is a card once, an open live run is closed under its own id with its words", async () => {
+    const { stores, socket, histories, answers, connectedAt } = gapRig();
+    const asked = connectedAt - 120_000;
+    answers.push([
+      { role: "user", content: "读一下", timestamp: asked },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "更早的回复" }],
+        stopReason: "stop",
+        timestamp: asked + 1000,
+        durationMs: 1000,
+      },
+    ]);
+    await handshake(socket);
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    expect(
+      screen.getAllByTestId("diary-card").map((card) => card.getAttribute("data-run-id")),
+    ).toEqual([`hist:${MAIN}:${asked}`]);
+    // A run the page saw open live, then the gateway went away.
+    const liveAt = Date.now() - 5000;
+    stores.dispatch(
+      ev("agent", {
+        runId: "live1",
+        stream: "lifecycle",
+        sessionKey: MAIN,
+        ts: liveAt,
+        data: { phase: "start", startedAt: liveAt },
+      }),
+    );
+    // While away: that run's reply landed, and another turn came and went.
+    answers.push([
+      { role: "user", content: "看下 README", timestamp: liveAt + 100 },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "README 讲安装" }],
+        stopReason: "stop",
+        timestamp: liveAt + 2000,
+        durationMs: 1900,
+      },
+      { role: "user", content: "顺便总结", timestamp: liveAt + 3000 },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "总结好了" }],
+        stopReason: "stop",
+        timestamp: liveAt + 4000,
+        durationMs: 1000,
+      },
+    ]);
+    // The gateway is back: a new hello moves the anchor, and the page reads the gap.
+    act(() => {
+      stores.activity.markConnected(liveAt + 10_000);
+    });
+    await waitFor(() => {
+      expect(screen.getAllByTestId("diary-card")).toHaveLength(3);
+    });
+    expect(histories).toHaveLength(2);
+    const cards = screen.getAllByTestId("diary-card");
+    expect(
+      cards
+        .map((card) => `${card.getAttribute("data-run-id")}=${card.getAttribute("data-stamp")}`)
+        .toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
+    ).toEqual([`hist:${MAIN}:${asked}=done`, `hist:${MAIN}:${liveAt + 3000}=done`, "live1=done"]);
+    // The live run says its words now, and its tool edges are not doubled.
+    const live = cards.find((card) => card.getAttribute("data-run-id") === "live1")!;
+    expect(live.textContent).toContain("README 讲安装");
+    expect(live.textContent).toContain("You said: 看下 README");
+    expect(screen.queryByTestId("activity-gap")).toBeNull();
+  });
+
+  it("a hello that comes while the first read is out is not lost: once that read lands, the gap is read", async () => {
+    const { stores, socket, histories, answers, held, connectedAt } = gapRig();
+    const asked = connectedAt - 120_000;
+    answers.push("hold");
+    await handshake(socket);
+    await waitFor(() => {
+      expect(histories).toHaveLength(1);
+    });
+    // The gateway came back before the first read was answered; its cut is still the first hello.
+    const backAt = connectedAt + 30_000;
+    const whileAway = backAt - 5000;
+    answers.push([
+      { role: "user", content: "离开时问的", timestamp: whileAway },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "离开时答的" }],
+        stopReason: "stop",
+        timestamp: whileAway + 1000,
+        durationMs: 1000,
+      },
+    ]);
+    act(() => {
+      stores.activity.markConnected(backAt);
+    });
+    socket.receive({
+      type: "res",
+      id: held[0],
+      ok: true,
+      payload: {
+        messages: [
+          { role: "user", content: "读一下", timestamp: asked },
+          {
+            role: "assistant",
+            content: [{ type: "text", text: "更早的回复" }],
+            stopReason: "stop",
+            timestamp: asked + 1000,
+            durationMs: 1000,
+          },
+        ],
+      },
+    });
+    await waitFor(() => {
+      expect(screen.getAllByTestId("diary-card")).toHaveLength(2);
+    });
+    expect(histories).toHaveLength(2);
+    expect(
+      screen
+        .getAllByTestId("diary-card")
+        .map((card) => card.getAttribute("data-run-id"))
+        .toSorted((a, b) => (a ?? "").localeCompare(b ?? "")),
+    ).toEqual([`hist:${MAIN}:${asked}`, `hist:${MAIN}:${whileAway}`]);
+  });
+
+  it("a refused gap read is the banner 「hh:mm–hh:mm 的记录没读到 · 重试」, and the retry reads the same gap again", async () => {
+    const { stores, socket, histories, answers, connectedAt } = gapRig();
+    const asked = connectedAt - 120_000;
+    answers.push([
+      { role: "user", content: "读一下", timestamp: asked },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "更早的回复" }],
+        stopReason: "stop",
+        timestamp: asked + 1000,
+        durationMs: 1000,
+      },
+    ]);
+    await handshake(socket);
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    // The banner names the gap: since the last moment the page has (the reply it read) until
+    // the hello that brought it back.
+    const covered = asked + 1000;
+    const backAt = connectedAt + 20_000;
+    answers.push("refuse");
+    act(() => {
+      stores.activity.markConnected(backAt);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-gap")).toBeTruthy();
+    });
+    // (The page reads in English here; the Chinese says 「hh:mm–hh:mm 的记录没读到」.)
+    expect(screen.getByTestId("activity-gap").textContent).toContain(
+      `Records from ${twoDigit(new Date(covered).getHours())}:${twoDigit(new Date(covered).getMinutes())} to ${twoDigit(new Date(backAt).getHours())}:${twoDigit(new Date(backAt).getMinutes())} were not read`,
+    );
+    expect(screen.queryByTestId("activity-read-failed")).toBeNull();
+    answers.push([]);
+    fireEvent.click(screen.getByTestId("activity-gap-retry"));
+    await waitFor(() => {
+      expect(histories).toHaveLength(3);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("activity-gap")).toBeNull();
+    });
+  });
+
+  it("back in view after a while the gap since the buffer's last moment is read; a moment away reads nothing", async () => {
+    const { socket, histories, answers, connectedAt } = gapRig();
+    const asked = connectedAt - 120_000;
+    answers.push([
+      { role: "user", content: "读一下", timestamp: asked },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "更早的回复" }],
+        stopReason: "stop",
+        timestamp: asked + 1000,
+        durationMs: 1000,
+      },
+    ]);
+    await handshake(socket);
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    expect(histories).toHaveLength(1);
+    // A moment away (the clock has barely moved since the last frame): nothing to read.
+    setVisible("hidden");
+    setVisible("visible");
+    await act(async () => {});
+    expect(histories).toHaveLength(1);
+    // Away for minutes (the clock moves while the page is hidden): the gap is read on return.
+    setVisible("hidden");
+    vi.spyOn(Date, "now").mockReturnValue(connectedAt + 5 * 60_000);
+    answers.push([]);
+    setVisible("visible");
+    await waitFor(() => {
+      expect(histories).toHaveLength(2);
+    });
+    vi.restoreAllMocks();
+  });
+
+  function setVisible(state: "hidden" | "visible") {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    fireEvent(document, new Event("visibilitychange"));
+  }
+
+  function twoDigit(value: number): string {
+    return String(value).padStart(2, "0");
+  }
+});
+
+describe("ActivityPage — the pause (D4)", () => {
+  // .goal/SPEC-needs-you-activity.md §3 D4: the timeline's clock pauses when the wall is
+  // scrolled up, and the pause survives leaving the page and coming back.
+  it("the pause survives leaving the page; scrolling the wall up pauses the clock too, and the bottom resumes it", () => {
+    vi.useFakeTimers({ now: T0 + 9000 });
+    const stores = seed();
+    stores.dispatch(
+      ev("agent", {
+        runId: "r1",
+        stream: "lifecycle",
+        sessionKey: "agent:main:main",
+        ts: T0,
+        data: { phase: "start", startedAt: T0 },
+      }),
+    );
+    renderPage(stores);
+    fireEvent.click(screen.getByTestId("activity-view-timeline"));
+    fireEvent.click(screen.getByTestId("activity-pause"));
+    cleanup();
+    // Back on the page: the pause is still on.
+    renderPage(stores);
+    fireEvent.click(screen.getByTestId("activity-view-timeline"));
+    expect(screen.getByTestId("activity-pause").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("activity-pause"));
+    expect(screen.getByTestId("activity-pause").getAttribute("aria-pressed")).toBe("false");
+    // Scrolling the wall up from the bottom pauses the clock; the bottom resumes it.
+    fireEvent.click(screen.getByTestId("activity-view-wall"));
+    const wall = screen.getByTestId("activity-wall");
+    Object.defineProperty(wall, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(wall, "clientHeight", { value: 200, configurable: true });
+    wall.scrollTop = 0;
+    fireEvent.scroll(wall);
+    fireEvent.click(screen.getByTestId("activity-view-timeline"));
+    const frozen = screen.getByTestId("activity-timeline").getAttribute("data-now");
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(screen.getByTestId("activity-timeline").getAttribute("data-now")).toBe(frozen);
+    fireEvent.click(screen.getByTestId("activity-view-wall"));
+    // The wall is a new element since the view came back: measured again.
+    const back = screen.getByTestId("activity-wall");
+    Object.defineProperty(back, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(back, "clientHeight", { value: 200, configurable: true });
+    back.scrollTop = 790;
+    fireEvent.scroll(back);
+    fireEvent.click(screen.getByTestId("activity-view-timeline"));
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    expect(
+      Number(screen.getByTestId("activity-timeline").getAttribute("data-now")),
+    ).toBeGreaterThan(Number(frozen));
+  });
 });
 
 describe("ActivityPage — the page head and the empties (D3)", () => {
