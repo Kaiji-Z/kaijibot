@@ -49,6 +49,11 @@ describe.skipIf(process.env.CI)("method scope resolution", () => {
     ["wizard.start", ["operator.admin"]],
     ["update.run", ["operator.admin"]],
     ["gateway.stop", ["operator.admin"]],
+    // U1 (.goal/SPEC-needs-you-activity.md §3): the Control UI user registry is admin-only.
+    ["ui.users.list", ["operator.admin"]],
+    ["ui.users.create", ["operator.admin"]],
+    ["ui.users.rename", ["operator.admin"]],
+    ["ui.users.remove", ["operator.admin"]],
   ])("resolves least-privilege scopes for %s", (method, expected) => {
     expect(resolveLeastPrivilegeOperatorScopesForMethod(method)).toEqual(expected);
   });

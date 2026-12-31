@@ -259,4 +259,27 @@ describe("config schema regressions", () => {
       expect(unknown.issues[0]?.path).toBe("gateway.attachments");
     }
   });
+
+  // U1 (.goal/SPEC-needs-you-activity.md §3): gateway.controlUi.multiUser — the Control UI
+  // multi-user switch, default true. `controlUi` is a strict object, so the key has to be
+  // declared here; the default is zod's, and an explicit false is what turns the feature off.
+  it("accepts gateway.controlUi.multiUser, defaulting to true, with an explicit false", () => {
+    const byDefault = validateConfigObject({ gateway: { controlUi: {} } });
+    expect(byDefault.ok).toBe(true);
+    if (byDefault.ok) {
+      expect(byDefault.config.gateway?.controlUi?.multiUser).toBe(true);
+    }
+
+    const off = validateConfigObject({ gateway: { controlUi: { multiUser: false } } });
+    expect(off.ok).toBe(true);
+    if (off.ok) {
+      expect(off.config.gateway?.controlUi?.multiUser).toBe(false);
+    }
+
+    const notBoolean = validateConfigObject({ gateway: { controlUi: { multiUser: "yes" } } });
+    expect(notBoolean.ok).toBe(false);
+    if (!notBoolean.ok) {
+      expect(notBoolean.issues[0]?.path).toBe("gateway.controlUi.multiUser");
+    }
+  });
 });

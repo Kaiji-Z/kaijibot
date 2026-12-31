@@ -100,6 +100,12 @@ export type GatewayControlUiConfig = {
   allowInsecureAuth?: boolean;
   /** DANGEROUS: Disable device identity checks for the Control UI (default: false). */
   dangerouslyDisableDeviceAuth?: boolean;
+  /**
+   * Control UI multi-user profiles (default: true): the Control UI asks who is using it when
+   * more than one user is registered, and each user gets their own cognitive profile and their
+   * own main conversation with each bot. False restores the single-operator behavior exactly.
+   */
+  multiUser?: boolean;
 };
 
 export type GatewayAuthMode = "none" | "token" | "password" | "trusted-proxy";

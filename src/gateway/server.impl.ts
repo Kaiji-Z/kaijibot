@@ -178,6 +178,7 @@ import {
   mergeGatewayTailscaleConfig,
 } from "./startup-auth.js";
 import { maybeSeedControlUiAllowedOriginsAtStartup } from "./startup-control-ui-origins.js";
+import { createUiUsersStore } from "./ui-users.js";
 
 export { __resetModelCatalogCacheForTest } from "./server-model-catalog.js";
 
@@ -922,6 +923,9 @@ export async function startGatewayServer(
   const coordinationContextRef: {
     current: import("./server-methods/types.js").GatewayRequestContext | null;
   } = { current: null };
+  // The Control UI user registry (U1): who can be picked at the Control UI entrance (U3).
+  // `users.json` is written only on the first change; a single-identity install has none.
+  const uiUsers = createUiUsersStore({ filePath: path.join(resolveStateDir(), "users.json") });
   const coordinationStore = createCoordinationStore({
     filePath: path.join(resolveStateDir(), "coordination.json"),
     listAgentIds: () => listAgentIds(loadConfig()),
@@ -2628,6 +2632,7 @@ export async function startGatewayServer(
       attentionRegistry,
       questionManager,
       coordinationStore,
+      uiUsers,
       execApprovalManager,
       pluginApprovalManager,
       loadGatewayModelCatalog,

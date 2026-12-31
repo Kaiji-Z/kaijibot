@@ -16,6 +16,7 @@ import type { QuestionManager } from "../question-manager.js";
 import type { GatewayBroadcastFn, GatewayBroadcastToConnIdsFn } from "../server-broadcast.js";
 import type { ChannelRuntimeSnapshot } from "../server-channels.js";
 import type { DedupeEntry } from "../server-shared.js";
+import type { UiUsersStore } from "../ui-users.js";
 
 type SubsystemLogger = ReturnType<typeof createSubsystemLogger>;
 
@@ -44,6 +45,8 @@ export type GatewayRequestContext = {
   cron: CronService;
   cronStorePath: string;
   attentionRegistry?: AttentionRegistry;
+  /** The Control UI user registry (U1); present once the gateway context is built. */
+  uiUsers?: UiUsersStore;
   questionManager: QuestionManager;
   coordinationStore: CoordinationStore;
   execApprovalManager?: ExecApprovalManager;

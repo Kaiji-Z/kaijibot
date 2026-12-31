@@ -692,6 +692,7 @@ export const KaijiBotSchema = z
             dangerouslyAllowHostHeaderOriginFallback: z.boolean().optional(),
             allowInsecureAuth: z.boolean().optional(),
             dangerouslyDisableDeviceAuth: z.boolean().optional(),
+            multiUser: z.boolean().default(true),
           })
           .strict()
           .optional(),

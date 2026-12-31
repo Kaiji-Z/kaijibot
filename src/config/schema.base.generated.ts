@@ -20923,7 +20923,15 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                 description:
                   "Disables Control UI device identity checks and relies on token/password only. Use only for short-lived debugging on trusted networks, then turn it off immediately.",
               },
+              multiUser: {
+                default: true,
+                type: "boolean",
+                title: "Control UI Multi-User",
+                description:
+                  "Control UI multi-user profiles (default: true). With more than one user registered, the Control UI asks who is using it on connect; each user has their own cognitive profile and their own main conversation with each bot (the first user is the existing operator identity). Set to false to restore the single-operator behavior exactly.",
+              },
             },
+            required: ["multiUser"],
             additionalProperties: false,
             title: "Control UI",
             description:
@@ -24811,6 +24819,11 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
       label: "Dangerously Disable Control UI Device Auth",
       help: "Disables Control UI device identity checks and relies on token/password only. Use only for short-lived debugging on trusted networks, then turn it off immediately.",
       tags: ["security", "access", "network", "advanced", "dangerous"],
+    },
+    "gateway.controlUi.multiUser": {
+      label: "Control UI Multi-User",
+      help: "Control UI multi-user profiles (default: true). With more than one user registered, the Control UI asks who is using it on connect; each user has their own cognitive profile and their own main conversation with each bot (the first user is the existing operator identity). Set to false to restore the single-operator behavior exactly.",
+      tags: ["network"],
     },
     "gateway.push": {
       label: "Gateway Push Delivery",

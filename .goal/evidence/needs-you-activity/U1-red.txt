@@ -1,0 +1,27 @@
+U1 red（2026-12-31）：改代码之前。
+
+===== config.schema-regressions.test.ts =====
+     × accepts gateway.controlUi.multiUser, defaulting to true, with an explicit false 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed | 4 skipped (18)
+
+===== method-scopes.test.ts =====
+     × resolves least-privilege scopes for ui.users.list 4ms (retry x1)
+     × resolves least-privilege scopes for ui.users.create 0ms (retry x1)
+     × resolves least-privilege scopes for ui.users.rename 0ms (retry x1)
+     × resolves least-privilege scopes for ui.users.remove 0ms (retry x1)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  4 failed | 52 passed (56)
+
+===== gateway/ui-users.test.ts =====
+ FAIL  |gateway| src/gateway/ui-users.test.ts [ src/gateway/ui-users.test.ts ]
+Error: Cannot find module './ui-users.js' imported from /Users/kaiji/dev/kaijibot/src/gateway/ui-users.test.ts
+ Test Files  1 failed (1)
+
+===== server-methods/ui-users.test.ts =====
+ FAIL  |gateway| src/gateway/server-methods/ui-users.test.ts [ src/gateway/server-methods/ui-users.test.ts ]
+Error: Cannot find module '/src/gateway/ui-users.js' imported from /Users/kaiji/dev/kaijibot/src/gateway/server-methods/ui-users.test.ts
+ Test Files  1 failed (1)

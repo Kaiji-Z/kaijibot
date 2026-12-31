@@ -196,6 +196,11 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "set-heartbeats",
     "system-event",
     "agents.files.set",
+    // The Control UI user registry (U1): who may be picked at the Control UI entrance.
+    "ui.users.list",
+    "ui.users.create",
+    "ui.users.rename",
+    "ui.users.remove",
   ],
   [TALK_SECRETS_SCOPE]: [],
 };

@@ -48,6 +48,14 @@ import {
   AttentionAckParamsSchema,
   type AttentionListParams,
   AttentionListParamsSchema,
+  type UiUsersListParams,
+  UiUsersListParamsSchema,
+  type UiUsersCreateParams,
+  UiUsersCreateParamsSchema,
+  type UiUsersRenameParams,
+  UiUsersRenameParamsSchema,
+  type UiUsersRemoveParams,
+  UiUsersRemoveParamsSchema,
   type QuestionAskParams,
   QuestionAskParamsSchema,
   type QuestionAnswerParams,
@@ -420,6 +428,14 @@ export const validateAttentionListParams =
   compileTypeBoxValidator<AttentionListParams>(AttentionListParamsSchema);
 export const validateAttentionAckParams =
   compileTypeBoxValidator<AttentionAckParams>(AttentionAckParamsSchema);
+export const validateUiUsersListParams =
+  compileTypeBoxValidator<UiUsersListParams>(UiUsersListParamsSchema);
+export const validateUiUsersCreateParams =
+  compileTypeBoxValidator<UiUsersCreateParams>(UiUsersCreateParamsSchema);
+export const validateUiUsersRenameParams =
+  compileTypeBoxValidator<UiUsersRenameParams>(UiUsersRenameParamsSchema);
+export const validateUiUsersRemoveParams =
+  compileTypeBoxValidator<UiUsersRemoveParams>(UiUsersRemoveParamsSchema);
 export const validateQuestionAskParams =
   compileTypeBoxValidator<QuestionAskParams>(QuestionAskParamsSchema);
 export const validateQuestionAnswerParams = compileTypeBoxValidator<QuestionAnswerParams>(

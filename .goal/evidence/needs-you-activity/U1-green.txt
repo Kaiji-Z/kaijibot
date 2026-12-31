@@ -1,0 +1,22 @@
+U1 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+ Test Files  3 passed (3)
+      Tests  70 passed (70)
+ Test Files  1 passed (1)
+      Tests  14 passed | 4 skipped (18)
+（config 回归 1 条；ui-users 10 条；server-methods/ui-users 4 条；method-scopes 加 4 行 ui.users.* → operator.admin）
+
+===== 套件 =====
+pnpm test src/config   → Test Files 127 passed (127)  Tests 957 passed | 12 skipped (969)  退出码 0
+pnpm test src/gateway  → Test Files 242 passed (242)  Tests 2599 passed | 2 skipped (2601) 退出码 0
+pnpm check             → oxlint Found 0 warnings and 0 errors；tsgo 无错；退出码 0
+pnpm format:check      → All matched files use the correct format.  退出码 0
+pnpm check:ci          → 9/9 步通过（plugin-sdk:api:gen 重生成了 hash：config-baseline 进了 hash）退出码 0
+
+===== 实现里定下的 =====
+- 旧身份默认名字 Operator（id 是 operator），可改；改名同样要求名字能过 slug（"!!!" 回 INVALID_NAME）。
+- slug：小写；任何文字（含中文）的字母数字都留，空白和标点折成 -，连续折叠，最多 32 个码点。名字去掉首尾空白、内部空白并成一个空格，最多 40 字。
+- 名字或 slug 撞了（不区分大小写；operator 也算）→ NAME_TAKEN；删旧身份 → LEGACY_REMOVAL；删新用户只动登记表，画像文件不动；同一名字重建拿回同一个 id。
+- 开关关：四个方法回 INVALID_REQUEST，消息 not supported: gateway.controlUi.multiUser is off，details.reason = MULTI_USER_OFF；不写文件。
+- 文件坏了或没有：读成只有旧身份；下一次改动重写成合法文件。

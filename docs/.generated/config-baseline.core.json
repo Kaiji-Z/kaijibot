@@ -12161,6 +12161,21 @@
       "hasChildren": false
     },
     {
+      "path": "gateway.controlUi.multiUser",
+      "kind": "core",
+      "type": "boolean",
+      "required": true,
+      "defaultValue": true,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "network"
+      ],
+      "label": "Control UI Multi-User",
+      "help": "Control UI multi-user profiles (default: true). With more than one user registered, the Control UI asks who is using it on connect; each user has their own cognitive profile and their own main conversation with each bot (the first user is the existing operator identity). Set to false to restore the single-operator behavior exactly.",
+      "hasChildren": false
+    },
+    {
       "path": "gateway.controlUi.root",
       "kind": "core",
       "type": "string",
