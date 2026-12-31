@@ -235,7 +235,10 @@ export function AppShell({ children }: AppShellProps) {
   // for this connection's user asks who is using before the shell is drawn; with one name (or
   // the gateway's switch off) the shell opens exactly as before.
   const showEntrance = stores.uiUser((state) => entranceNeeded(state));
-  const showUserMenu = stores.uiUser((state) => state.current !== null && state.users.length > 1);
+  // The bar's user control stands whenever the gateway named a user — one name too, since the
+  // first other name is added from its menu (2026-12-31: behind "more than one name" it was, and
+  // a fresh install had no way to add a second one).
+  const showUserMenu = stores.uiUser((state) => state.current !== null);
   // The header names the connection word (`lost`, `restarting`, …): a long one makes a narrow
   // bar give way — the brand and the back button's word stand down (styles/index.css).
   const word = connectionWord(useGatewayConnection());
@@ -439,7 +442,8 @@ export function AppShell({ children }: AppShellProps) {
               </>
             )}
             <ConnectionStatusBadge />
-            {/* U3: who is using — the switch menu, shown only while more than one name exists. */}
+            {/* U3: who is using — the switch menu, standing while the gateway named a user (one
+                name too: the first other name is added from it). */}
             <UserMenu />
             {/* The details' switch: the wide layout's column (open or closed as remembered), the
                 medium layout's sheet, the narrow layout's drawer — or the phone's bottom sheet.

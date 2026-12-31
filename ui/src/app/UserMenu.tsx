@@ -7,8 +7,10 @@ import { chooseUiUser } from "../state/uiUserStore.ts";
 import { getGatewayConnection } from "./gateway-connection.ts";
 
 // U3 (.goal/SPEC-needs-you-activity.md §3): the topbar's user menu — who is using, and a tap to
-// switch (or add a name). Shown only while the gateway runs multi-user with more than one name;
-// with one name the bar carries nothing, as before.
+// switch (or add a name). Shown while the gateway runs multi-user, with one name too: the menu
+// is where the first other name is added, and the entrance only asks once there are two (until
+// 2026-12-31 it stood behind "more than one name", and a fresh install could add none). With
+// the switch off (no user in the hello) the bar carries nothing, as before.
 
 export function UserMenu() {
   const { t } = useI18n();
@@ -41,7 +43,7 @@ export function UserMenu() {
     };
   }, [open]);
   const current = state.current;
-  if (!current || state.users.length <= 1) {
+  if (!current) {
     return null;
   }
   const close = () => {

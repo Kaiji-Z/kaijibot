@@ -1,0 +1,372 @@
+
+> kaijibot@2026.12.31 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/AppShell.users.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:56105) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/app/AppShell.users.test.tsx (6 tests | 1 failed) 1200ms
+     ✓ two names ask first; the pick is remembered and the connection is made as that user 71ms
+     ✓ one name walks straight into the app, as today 18ms
+     × one name still carries the topbar menu: the first other name is added from it 1025ms
+     ✓ with the gateway's multi-user switch off the bar carries no user menu 21ms
+     ✓ a name can be added at the entrance, and the new user is who the app goes on as 33ms
+     ✓ the topbar menu switches user, and the bot page's own conversation follows 32ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/AppShell.users.test.tsx > the Control UI entrance — who is using > one name still carries the topbar menu: the first other name is added from it
+TestingLibraryElementError: Unable to find an element by: [data-testid="user-menu"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"home"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"visually-hidden"[39m
+          [36m>[39m
+            [0mChats[0m
+          [36m</h1>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"home"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"visually-hidden"[39m
+          [36m>[39m
+            [0mChats[0m
+          [36m</h1>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [...
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ui/src/app/AppShell.users.test.tsx:241:31
+    239|     // No entrance: one name walks in. The bar says who is using, and …
+    240|     expect(screen.queryByTestId("user-entrance")).toBeNull();
+    241|     const menu = await screen.findByTestId("user-menu");
+       |                               ^
+    242|     expect(menu.textContent).toContain("Operator");
+    243|     // The bar is marked as carrying the user control, so a narrow one…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  23:08:22
+   Duration  2.07s (transform 147ms, setup 6ms, import 367ms, tests 1.20s, environment 447ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

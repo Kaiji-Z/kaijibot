@@ -166,6 +166,8 @@ describe("the page header's words stay on one line", () => {
       ".app-topbar__back",
       ".app-topbar__title",
       ".nav-item__label",
+      // The user control's name — on every bar since 2026-12-31, one name or more.
+      ".app-topbar__user-name",
     ]) {
       expect(style(selector)["white-space"], selector).toBe("nowrap");
     }
@@ -193,6 +195,9 @@ describe("the page header's words stay on one line", () => {
       ".app-topbar__home",
       ".app-topbar__brand",
       ".badge-retry",
+      // The user control, on every bar since 2026-12-31: it and its button never shrink.
+      ".app-topbar__user",
+      ".app-topbar__user-button",
     ]) {
       expect(style(selector).flex, selector).toBe("none");
     }

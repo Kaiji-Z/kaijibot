@@ -1,0 +1,47 @@
+U3 补记（2026-12-31 晚，v2026.12.31 发布之后）：多用户引导缺口 —— 顶栏用户菜单在一个名字时也出现
+
+发现
+- v2026.12.31 里「添加用户名」只在两处：入口屏、顶栏用户菜单；两处都只在名字多于一个时出现
+  （ui/src/app/UserMenu.tsx 的 `state.users.length <= 1 → null`、ui/src/app/AppShell.tsx 的
+  `showUserMenu = current !== null && users.length > 1`）。新安装只有旧身份 operator、没有
+  users.json（登记表只在第一次改动时写）→ 界面上没有任何办法添加第一个名字，功能自己打不开。
+- 生产环境核对（只读）：安装包与网关都是 2026.12.31，gateway.controlUi 无 multiUser 键（默认开），
+  状态目录下没有 users.json → 操作者看到的就是「没有选择界面」。
+- 操作者选了方案 A：顶栏菜单常驻（多用户开着就显示，只有一个名字也能加）。
+
+红 → 绿
+- U3-fix-red.txt：AppShell.users.test.tsx 1 failed | 5 passed —— 新用例「one name still carries the
+  topbar menu」在 findByTestId("user-menu") 处失败（一个名字时没有菜单）。
+- U3-fix-green.txt：AppShell.users.test.tsx 6/6、topbar-layout.test.ts 15/15，exit=0。
+- 改动：UserMenu.tsx 只在 `!current` 时不画；AppShell.tsx `showUserMenu = current !== null`；
+  topbar-layout.test.ts 把 `.app-topbar__user` / `.app-topbar__user-button` 钉进「不收缩」、
+  `.app-topbar__user-name` 钉进「不换行」（钉的是已有样式，不是行为改动）。
+- 被取代的断言：无（旧用例「one name walks straight into the app」只断言不出入口屏，仍成立）。
+
+判据
+- pnpm test ui/ → 140 文件 1286 通过（原 1284 + 新 2），exit=0（U3-fix-ui-suite.txt）
+- pnpm ui:i18n:check → zh-CN clean (fallbacks=0)，exit=0
+- oxfmt --check 四个改动文件 → correct format，exit=0
+- pnpm check → Found 0 warnings and 0 errors，exit=0（U3-fix-check.txt）
+
+浏览器（headless Chrome 9223 + 实验室网关 18796，隔离 HOME/KAIJIBOT_HOME，pnpm ui:build 后的 dist）
+- 单用户名（无 users.json）：没有入口屏；顶栏 data-user-menu="true"，标签「O Operator」，
+  已连接；菜单列出 Operator ✓ + 「添加用户名」/ Add a name。
+  U3-fix-{320,390,480}-{zh-CN,en}-{bar,menu}.png  12 张，顶栏一行、不换行、按钮不收缩。
+  （390 与 320 下顶栏的品牌图标让位给标签 —— styles/index.css 的
+  `.app-topbar[data-user-menu] .app-topbar__brand`，<380 px；480 下品牌在。）
+- 引导闭环（真实网关代码）：菜单 → Add a name → 输入 Kaiji → Add
+  → 实验室 users.json 生成（operator + kaiji，version 1）
+  → 应用以 Kaiji 继续：标签「K Kaiji」、localStorage kaijibot.uiUser=kaiji、已连接、无入口屏
+  → 清掉 kaijibot.uiUser 再来：出现「Who's using KaijiBot?」（Operator Current、Kaiji、Add a name），
+    顶栏不画。
+  U3-fix-480-en-add-form.png、U3-fix-480-en-entrance-after-add.png
+- 对话页 /bot?id=main 320 px en：已连接一行（← Chats · Co… · K · ▣ · ⚙）、重启中一行
+  （← · T… · Retry · K · ▣ · ⚙）；标签 scrollWidth 166 / clientWidth 20，text-overflow ellipsis，
+  22 px 高（一行）。标签占了 48 px，英文连接词在 320 px 的对话页上被截短——按顶栏既定的让位顺序
+  （状态词是唯一可缩的部分）。主页（无返回键）320/390 en 的 Connected 是完整的。
+  U3-fix-320-en-bot-connected.png、U3-fix-320-en-bot-restarting.png
+- 取代的旧证据：U6-*-single.png 的「无顶栏用户菜单」一句不再成立（入口屏不出，仍成立）。
+
+没验证的
+- 真机（安卓启动器的 WebView）上没有跑；依据是同一份页面代码与上面桌面的无头 Chrome。

@@ -1,0 +1,17 @@
+
+> kaijibot@2026.12.31 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/app/AppShell.users.test.tsx ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (15 tests) 9ms
+(node:56305) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/AppShell.users.test.tsx (6 tests) 193ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  23:08:58
+   Duration  743ms (transform 130ms, setup 12ms, import 308ms, tests 202ms, environment 444ms)
+

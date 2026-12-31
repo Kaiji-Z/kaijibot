@@ -21,8 +21,10 @@ import { appRouter } from "./router.ts";
 
 // U3 (.goal/SPEC-needs-you-activity.md §3): who is using the Control UI. More than one
 // registered name: the first screen asks, the pick is remembered and the connection is made as
-// that user (U2's connect user). One name: the app opens as today. The topbar menu switches,
-// and the bot page's own conversation follows the current user.
+// that user (U2's connect user). One name: the app opens as today — and the topbar menu stands
+// all the same, because the first other name is added from it (2026-12-31: shipped with the menu
+// behind "more than one name", a fresh install had no way to add a second one). The menu
+// switches, and the bot page's own conversation follows the current user.
 
 type UiUser = { id: string; name: string; legacy?: boolean };
 const OPERATOR: UiUser = { id: "operator", name: "Operator", legacy: true };
@@ -43,27 +45,34 @@ type Frame = {
   params?: { user?: { id?: string }; sessionKey?: string; key?: string; name?: string };
 };
 
-/** The hello-ok a gateway with `gateway.controlUi.multiUser` on sends for `user`. */
-function helloOk(user: UiUser) {
+/** The hello-ok a gateway with `gateway.controlUi.multiUser` on sends for `user`; with the
+ *  switch off (`user` null) it names no user and has no registry method. */
+function helloOk(user: UiUser | null) {
   return {
     type: "hello-ok",
     protocol: 3,
     server: { version: "t" },
-    features: { methods: ["ui.users.list"], events: [] },
-    user,
+    features: { methods: user ? ["ui.users.list"] : [], events: [] },
+    ...(user ? { user } : {}),
   };
 }
 
 /** Answers one socket the way the gateway does: `connect` resolves `params.user` against the
  *  registry (the legacy identity when nobody is named), `ui.users.list`/`create` answer from it,
- *  and everything else the app asks (the hello pull, chat.history, subscriptions) is empty. */
-function wireSocket(socket: FakeWebSocket, users: UiUser[]): void {
+ *  and everything else the app asks (the hello pull, chat.history, subscriptions) is empty.
+ *  `multiUser: false` is a gateway with its switch off: no user is named and nobody is switched. */
+function wireSocket(socket: FakeWebSocket, users: UiUser[], options: { multiUser?: boolean } = {}) {
+  const multiUser = options.multiUser ?? true;
   socket.onSend = (raw: string) => {
     const frame = JSON.parse(raw) as Frame;
     if (frame.type !== "req") {
       return;
     }
     if (frame.method === "connect") {
+      if (!multiUser) {
+        socket.receive({ type: "res", id: frame.id, ok: true, payload: helloOk(null) });
+        return;
+      }
       const wanted = frame.params?.user?.id;
       if (wanted && wanted !== "operator") {
         const found = users.find((u) => u.id === wanted);
@@ -215,6 +224,51 @@ describe("the Control UI entrance — who is using", () => {
     expect(screen.queryByTestId("user-entrance")).toBeNull();
     expect(screen.getByTestId("app-topbar")).toBeTruthy();
     expect(stores.uiUser.getState().current).toMatchObject({ id: "operator", legacy: true });
+  });
+
+  it("one name still carries the topbar menu: the first other name is added from it", async () => {
+    // A fresh install has the legacy name alone and no registry file. Until 2026-12-31 the menu
+    // stood behind "more than one name" — and so did the entrance's add form — so the Control UI
+    // had no way to add a second name at all; the feature could not turn itself on.
+    const users = [OPERATOR];
+    boot();
+    const first = sockets.last();
+    wireSocket(first, users);
+    await connectFrame(first, null);
+    await waitFor(() => expect(stores.uiUser.getState().loaded).toBe(true));
+    // No entrance: one name walks in. The bar says who is using, and opens the add form.
+    expect(screen.queryByTestId("user-entrance")).toBeNull();
+    const menu = await screen.findByTestId("user-menu");
+    expect(menu.textContent).toContain("Operator");
+    // The bar is marked as carrying the user control, so a narrow one gives up the brand as it
+    // does with two names (styles/index.css, `.app-topbar[data-user-menu]`).
+    expect(screen.getByTestId("app-topbar").getAttribute("data-user-menu")).toBe("true");
+    fireEvent.click(menu);
+    expect(screen.getByTestId("user-option-operator").textContent).toContain("Operator");
+    fireEvent.click(screen.getByTestId("user-menu-add-open"));
+    fireEvent.change(screen.getByTestId("user-menu-add-name"), { target: { value: "Kaiji" } });
+    fireEvent.click(screen.getByTestId("user-menu-add-confirm"));
+    await waitFor(() => expect(sockets.count()).toBe(2));
+    const second = sockets.last();
+    wireSocket(second, users);
+    // The new name is who the app goes on as, as it is at the entrance.
+    await connectFrame(second, "kaiji");
+    expect(window.localStorage.getItem(UI_USER_KEY)).toBe("kaiji");
+    await waitFor(() => expect(stores.uiUser.getState().current).toEqual(KAIJI));
+    expect(screen.queryByTestId("user-entrance")).toBeNull();
+    expect(screen.getByTestId("user-menu").textContent).toContain("Kaiji");
+  });
+
+  it("with the gateway's multi-user switch off the bar carries no user menu", async () => {
+    boot();
+    const first = sockets.last();
+    wireSocket(first, [OPERATOR], { multiUser: false });
+    await connectFrame(first, null);
+    await waitFor(() => expect(stores.uiUser.getState().loaded).toBe(true));
+    expect(stores.uiUser.getState().unsupported).toBe(true);
+    expect(screen.queryByTestId("user-entrance")).toBeNull();
+    expect(screen.queryByTestId("user-menu")).toBeNull();
+    expect(screen.getByTestId("app-topbar").getAttribute("data-user-menu")).toBeNull();
   });
 
   it("a name can be added at the entrance, and the new user is who the app goes on as", async () => {
