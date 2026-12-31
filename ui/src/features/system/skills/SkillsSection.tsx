@@ -13,7 +13,12 @@ import {
 // 系统 › 技能 (T5.2, the old skills tab): installed skills grouped by source (eligibility
 // pill, status chips, missing deps and reasons, Update for kaijibot-managed skills) plus the
 // ClawHub search panel with Install. The old Details button only stashed state without
-// rendering it — the summary line takes its place (evidence R24 #22).
+// rendering it — the summary line takes its place (evidence R24 #22). Since 2027-01-01 (the
+// 系统 page review) the skills that can run come first in a group, and a paragraph-long
+// description is clamped to three lines until asked for.
+
+/** Past this many characters a description is clamped (about three lines on a phone). */
+const LONG_DESCRIPTION = 160;
 
 function groupOf(skill: SkillEntry): string {
   if (skill.source === "kaijibot-managed") {
@@ -40,6 +45,7 @@ export function SkillsSection() {
   const [acting, setActing] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const loadInstalled = () => {
     setLoading(true);
@@ -96,6 +102,10 @@ export function SkillsSection() {
     const bucket = groups.get(key) ?? [];
     bucket.push(skill);
     groups.set(key, bucket);
+  }
+  // Within a group, the skills that can run first; a stopped one no longer heads the list.
+  for (const bucket of groups.values()) {
+    bucket.sort((a, b) => Number(b.eligible) - Number(a.eligible));
   }
   const groupOrder = ["managed", "clawhub", "workspace", "bundled"];
   const groupLabels: Record<string, string> = {
@@ -181,11 +191,41 @@ export function SkillsSection() {
                     </span>
                   </span>
                   {skill.description ? (
-                    <span className="skills-row__desc">{skill.description}</span>
+                    <span
+                      className={
+                        skill.description.length > LONG_DESCRIPTION && !expanded.has(skill.name)
+                          ? "skills-row__desc skills-row__desc--clamp"
+                          : "skills-row__desc"
+                      }
+                      data-testid={`skills-desc-${skill.name}`}
+                    >
+                      {skill.description}
+                    </span>
+                  ) : null}
+                  {skill.description && skill.description.length > LONG_DESCRIPTION ? (
+                    <button
+                      type="button"
+                      className="skills-desc-toggle"
+                      data-testid={`skills-desc-toggle-${skill.name}`}
+                      aria-expanded={expanded.has(skill.name)}
+                      onClick={() =>
+                        setExpanded((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(skill.name)) {
+                            next.delete(skill.name);
+                          } else {
+                            next.add(skill.name);
+                          }
+                          return next;
+                        })
+                      }
+                    >
+                      {t(expanded.has(skill.name) ? "skills.less" : "skills.more")}
+                    </button>
                   ) : null}
                   {skill.missing.length ? (
                     <span className="skills-row__warn">
-                      {t("skills.missing", { list: skill.missing.join(", ") })}
+                      {t("skills.missing", { list: skill.missing.join(t("skills.listSep")) })}
                     </span>
                   ) : null}
                   {skill.source === "kaijibot-managed" ? (

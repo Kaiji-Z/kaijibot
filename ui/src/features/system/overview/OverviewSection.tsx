@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { appRouter } from "../../../app/router.ts";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import { fetchHealthSummary, type HealthSummaryView } from "../../../rpc/health.ts";
@@ -9,11 +10,13 @@ import {
   type MemoryDoctorStatus,
 } from "../../../rpc/system-data.ts";
 import { useStores } from "../../../state/stores-context.tsx";
+import { memoryStateOf } from "./memory-state.ts";
 
 // 系统 › 概览 (§5.9): the gateway's health at a glance — server version, channels with their
 // state, agents with session counts, the session total, plus the subsystem strip (T5.5: the
 // old settings status page's cognitive + memory-doctor probes, and the live presence count
-// from the presence event stream).
+// from the presence event stream). The memory row reads through memory-state.ts: a sentence a
+// person can act on, never the gateway's raw error.
 
 export function OverviewSection() {
   const { t } = useI18n();
@@ -56,6 +59,7 @@ export function OverviewSection() {
   }, [connection.status]);
 
   const version = connection.serverVersion;
+  const memoryState = memoryStateOf(memory);
 
   return (
     <div className="system-section-body" data-testid="system-overview">
@@ -103,23 +107,32 @@ export function OverviewSection() {
                     : t("system.overview.cognitiveOff")}
               </span>
             </li>
-            <li className="system-list__row" data-testid="overview-memory">
+            <li
+              className={`system-list__row${memoryState.kind === "ok" || memoryState.kind === "unknown" ? "" : " system-list__row--stack"}`}
+              data-testid="overview-memory"
+              data-memory={memoryState.kind}
+            >
               <span>{t("system.overview.memory")}</span>
               <span className="system-kv__value">
-                {memory === null
-                  ? "—"
-                  : memory.embeddingOk
-                    ? t("system.overview.memoryOk", { provider: memory.provider ?? "—" })
-                    : t("system.overview.memoryFail", {
-                        // The gateway's embedding error names every provider it probed AND the
-                        // auth store's path — a status row says what failed, not where the
-                        // state dir is (the full text is in the logs).
-                        error:
-                          (memory.embeddingError ?? "")
-                            .split("\n")[0]
-                            ?.replace(/\/[\w.-]+(?:\/[\w.-]+)+/g, "…")
-                            .slice(0, 120) ?? "",
-                      })}
+                {memoryState.kind === "ok" ? (
+                  t("system.overview.memoryOk", { provider: memoryState.provider })
+                ) : memoryState.kind === "unconfigured" ? (
+                  <span className="overview-memory__note">
+                    {t("system.overview.memoryNoModel")}{" "}
+                    <button
+                      type="button"
+                      className="btn"
+                      data-testid="overview-memory-setup"
+                      onClick={() => appRouter.navigate("system", { section: "models" })}
+                    >
+                      {t("system.overview.memorySetup")}
+                    </button>
+                  </span>
+                ) : memoryState.kind === "failed" ? (
+                  t("system.overview.memoryFail", { error: memoryState.reason })
+                ) : (
+                  "—"
+                )}
               </span>
             </li>
           </ul>

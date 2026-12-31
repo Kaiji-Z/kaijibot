@@ -3,6 +3,7 @@ import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
 import { fetchConfigFormSnapshot, runGatewayUpdate } from "../../../rpc/config.ts";
+import { FilePath } from "../FilePath.tsx";
 
 // 系统 › 更新 (T5.5, the old settings update block): the running version, the 检查更新 button
 // (update.run — the gateway builds, installs and hands off to its own restart), the result
@@ -65,7 +66,7 @@ export function UpdateSection() {
         <p className="update-card__version">
           {t("update.version")}: <strong>{version ?? "—"}</strong>
         </p>
-        {configPath ? <p className="update-card__path">{configPath}</p> : null}
+        {configPath ? <FilePath path={configPath} labelKey="update.file" /> : null}
         <p className="update-card__note">{t("update.note")}</p>
         {error ? (
           <p className="update-card__error" data-testid="update-error">

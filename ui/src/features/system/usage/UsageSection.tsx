@@ -61,6 +61,47 @@ export function UsageSection() {
     (a, b) => (b.totals?.totalCost ?? 0) - (a.totals?.totalCost ?? 0),
   );
   const maxDaily = Math.max(...daily.map((entry) => entry.totalCost), 0.01);
+  // Nothing spent yet (a fresh install): one sentence where four cards of zero, an empty chart
+  // and two empty tables stood (2027-01-01, the 系统 page review). A provider's quota windows
+  // are worth seeing either way.
+  const hasUsage =
+    (totals.totalCost ?? 0) > 0 ||
+    (totals.totalTokens ?? 0) > 0 ||
+    (aggregates.messages?.total ?? 0) > 0 ||
+    (aggregates.tools?.totalCalls ?? 0) > 0 ||
+    daily.length > 0 ||
+    byModel.length > 0;
+  const providerWindows = data?.providerStatus?.providers ?? [];
+
+  const renderProviders = () =>
+    providerWindows.length > 0 ? (
+      <div className="usage-section__block" data-testid="usage-providers">
+        <span className="usage-block__title">{t("usage.providerQuota")}</span>
+        {providerWindows.map((provider) => (
+          <div key={provider.provider} className="usage-provider">
+            <span className="usage-provider__name">
+              {provider.displayName ?? provider.provider}
+            </span>
+            {(provider.windows ?? []).length === 0 ? (
+              <span className="system-empty">{t("usage.noQuotaWindows")}</span>
+            ) : (
+              (provider.windows ?? []).map((window) => (
+                <div key={window.label} className="usage-window">
+                  <span className="usage-window__label">{window.label}</span>
+                  <span className="usage-window__pct">{Math.round(window.usedPercent)}%</span>
+                  <span className="usage-window__bar">
+                    <span
+                      className={`usage-window__fill${window.usedPercent >= 90 ? " is-danger" : window.usedPercent >= 70 ? " is-warn" : ""}`}
+                      style={{ width: `${Math.min(window.usedPercent, 100)}%` }}
+                    />
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   return (
     <div className="usage-section" data-testid="system-usage">
@@ -87,7 +128,16 @@ export function UsageSection() {
       ) : null}
       {loading && !data ? <p className="system-empty">{t("action.loading")}</p> : null}
 
-      {data ? (
+      {data && !hasUsage ? (
+        <>
+          <p className="system-empty" data-testid="usage-empty">
+            {t("usage.empty", { n: String(data.cost?.days ?? 30) })}
+          </p>
+          {renderProviders()}
+        </>
+      ) : null}
+
+      {data && hasUsage ? (
         <>
           <div className="usage-section__cards">
             <div className="usage-card" data-testid="usage-card-cost">
@@ -181,34 +231,7 @@ export function UsageSection() {
             )}
           </div>
 
-          {data.providerStatus?.providers?.length ? (
-            <div className="usage-section__block" data-testid="usage-providers">
-              <span className="usage-block__title">{t("usage.providerQuota")}</span>
-              {data.providerStatus.providers.map((provider) => (
-                <div key={provider.provider} className="usage-provider">
-                  <span className="usage-provider__name">
-                    {provider.displayName ?? provider.provider}
-                  </span>
-                  {(provider.windows ?? []).length === 0 ? (
-                    <span className="system-empty">{t("usage.noQuotaWindows")}</span>
-                  ) : (
-                    (provider.windows ?? []).map((window) => (
-                      <div key={window.label} className="usage-window">
-                        <span className="usage-window__label">{window.label}</span>
-                        <span className="usage-window__pct">{Math.round(window.usedPercent)}%</span>
-                        <span className="usage-window__bar">
-                          <span
-                            className={`usage-window__fill${window.usedPercent >= 90 ? " is-danger" : window.usedPercent >= 70 ? " is-warn" : ""}`}
-                            style={{ width: `${Math.min(window.usedPercent, 100)}%` }}
-                          />
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : null}
+          {renderProviders()}
         </>
       ) : null}
     </div>

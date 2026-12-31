@@ -1,0 +1,2 @@
+ ✓ |ui| ui/src/features/system/config/ConfigSection.test.tsx (8 tests) 568ms
+      Tests  8 passed (8)

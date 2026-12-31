@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/system?section=channels"}
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { i18n } from "../../i18n/index.ts";
 import { SystemRig, type Responder } from "../../test-fixtures/system-rig.tsx";
@@ -85,6 +85,29 @@ describe("ChannelsSection", () => {
     });
     expect(rig.frames("channels.logout").at(-1)?.params).toEqual({ channel: "feishu" });
   });
+
+  it("with no channel it says so and points the way to the setup wizard", async () => {
+    // 2027-01-01, the 系统 page review: 「还没有配置任何渠道。」 was a dead end — the way to
+    // add one is the wizard, two groups away under 日常.
+    rig = await SystemRig.start({
+      "channels.status": () => ({
+        channelOrder: [],
+        channels: {},
+        channelAccounts: {},
+        channelLabels: {},
+      }),
+    });
+    render(<ChannelsSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("channels-empty")).toBeDefined();
+    });
+    expect(screen.getByTestId("channels-empty").textContent).toContain(i18n.t("channels.empty"));
+    fireEvent.click(screen.getByTestId("channels-setup"));
+    await waitFor(() => {
+      expect(window.location.search).toContain("section=wizard");
+    });
+  });
 });
 
 describe("VoiceSection", () => {
@@ -118,6 +141,11 @@ describe("VoiceSection", () => {
       expect(screen.getByTestId("voice-tts-card")).toBeDefined();
     });
     expect(screen.getByTestId("voice-provider-microsoft").textContent).toContain("1 models");
+    // The settings file is named for what it is; its whole path sits folded under the name
+    // (2027-01-01, the 系统 page review — 「/prefs/tts.json」 used to be the card's one line).
+    expect(
+      within(screen.getByTestId("voice-tts-card")).getByTestId("file-path-summary").textContent,
+    ).toBe(i18n.t("voice.file", { name: "tts.json" }));
 
     // disable behind confirm
     expect(rig.sentMethods()).not.toContain("tts.disable");

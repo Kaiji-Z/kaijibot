@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { PagePlaceholder } from "../../app/PagePlaceholder.tsx";
 import { pageHasOwnHeading } from "../../app/panes.tsx";
 import { appRouter, useRoute } from "../../app/router.ts";
@@ -26,15 +26,19 @@ import { SecuritySection } from "./security/SecuritySection.tsx";
 import { SkillsSection } from "./skills/SkillsSection.tsx";
 import {
   DEFAULT_SECTION,
+  FOLDED_GROUP,
   GROUP_LABEL_KEYS,
+  QUICK_SECTIONS,
   sectionById,
   sectionsOf,
   SYSTEM_GROUPS,
+  type SystemSection,
 } from "./system-sections.ts";
 import { sectionTile } from "./SystemNav.tsx";
 import { TasksSection } from "./tasks/TasksSection.tsx";
 import { UpdateSection } from "./update/UpdateSection.tsx";
 import { UsageSection } from "./usage/UsageSection.tsx";
+import { UsersSection } from "./users/UsersSection.tsx";
 import { VoiceSection } from "./voice/VoiceSection.tsx";
 import { WizardSection } from "./wizard/WizardSection.tsx";
 
@@ -42,10 +46,15 @@ import { WizardSection } from "./wizard/WizardSection.tsx";
 // sections is system-sections.ts. Landed: overview, devices, logs (T3.4), coordination (T4.5),
 // bots / models / usage / tasks / skills (T5.2), the sections of T5.3–T5.6 and the wizard (T5.8).
 // The page is the section's body. From 960 px the shell's selector column (SystemNav) lists the
-// sections beside it; on the phone and the narrow layout the page lists them first — a title
-// above each group — and opens one as a page. The way back is the top bar's, the same button on
-// every page (AppShell): the page's own used to read as a filter (「全部分区») and nobody took
-// it for 「back」 (2026-12-27).
+// sections beside it; on the phone and the narrow layout the page lists them first — the 常用
+// row, then a title above each group — and opens one as a page. The way back is the top bar's,
+// the same button on every page (AppShell): the page's own used to read as a filter (「全部分区」)
+// and nobody took it for 「back」 (2026-12-27).
+//
+// 2027-01-01 (the 系统 page review, the operator's pick): the list leads with 常用 — what a person
+// opens most days — and the developer pages (config, console) stand folded under 高级 at the end.
+// The build-time note that ended the list (「其余分区随后续卡片到来。」 — "cards" named the spec's
+// task cards) is gone.
 
 function SectionBody({ section }: { section: string | null }) {
   if (section === "overview") {
@@ -68,6 +77,9 @@ function SectionBody({ section }: { section: string | null }) {
   }
   if (section === "cognitive") {
     return <CognitiveSection />;
+  }
+  if (section === "users") {
+    return <UsersSection />;
   }
   if (section === "cron") {
     return <CronSection />;
@@ -123,6 +135,26 @@ function SectionBody({ section }: { section: string | null }) {
   return <PagePlaceholder />;
 }
 
+/** A section's row in the list: its icon, its name and the way in. */
+function SectionRow({ entry, onPick }: { entry: SystemSection; onPick: (id: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      key={entry.id}
+      type="button"
+      className="system-section-item"
+      data-testid={`system-section-${entry.id}`}
+      onClick={() => onPick(entry.id)}
+    >
+      <span className="system-section-item__icon" aria-hidden>
+        {sectionTile(entry.id)}
+      </span>
+      <span className="system-section-item__label">{t(entry.labelKey)}</span>
+      <ChevronRight className="system-section-item__chevron" size={18} aria-hidden />
+    </button>
+  );
+}
+
 export function SystemPage() {
   const { t } = useI18n();
   const layout = useLayout();
@@ -134,6 +166,8 @@ export function SystemPage() {
   // first and opens one as a page of its own.
   const listFirst = layout === "phone" || layout === "narrow";
   const current = sectionById(section);
+  // 高级's fold in the list: closed until asked.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   // Arriving without a section where the selector column stands beside the page opens the first
   // one: the list is already in view, and the middle would hold only its placeholder. The address
@@ -157,28 +191,60 @@ export function SystemPage() {
           <h1 className="page-system__title">{t("system.title")}</h1>
         ) : null}
         <div className="system-section-list" data-testid="system-section-list">
-          {SYSTEM_GROUPS.map((group) => (
-            <Fragment key={group}>
-              <p className="system-subnav__group-title">{t(GROUP_LABEL_KEYS[group])}</p>
-              {sectionsOf(group).map((entry) => (
+          <p className="system-subnav__group-title">{t("system.group.quick")}</p>
+          <div className="system-quick" data-testid="system-quick" role="group">
+            {QUICK_SECTIONS.map((id) => {
+              const entry = sectionById(id);
+              if (!entry) {
+                return null;
+              }
+              return (
                 <button
                   key={entry.id}
                   type="button"
-                  className="system-section-item"
-                  data-testid={`system-section-${entry.id}`}
+                  className="system-quick__item"
+                  data-testid={`system-quick-${entry.id}`}
                   onClick={() => openSection(entry.id)}
                 >
-                  <span className="system-section-item__icon" aria-hidden>
+                  <span className="system-quick__icon" aria-hidden>
                     {sectionTile(entry.id)}
                   </span>
-                  <span className="system-section-item__label">{t(entry.labelKey)}</span>
-                  <ChevronRight className="system-section-item__chevron" size={18} aria-hidden />
+                  <span className="system-quick__label">{t(entry.labelKey)}</span>
                 </button>
+              );
+            })}
+          </div>
+          {SYSTEM_GROUPS.filter((group) => group !== FOLDED_GROUP).map((group) => (
+            <Fragment key={group}>
+              <p className="system-subnav__group-title">{t(GROUP_LABEL_KEYS[group])}</p>
+              {sectionsOf(group).map((entry) => (
+                <SectionRow key={entry.id} entry={entry} onPick={openSection} />
               ))}
             </Fragment>
           ))}
+          <button
+            type="button"
+            className="system-advanced-toggle"
+            data-testid="system-advanced-toggle"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen((value) => !value)}
+          >
+            <ChevronRight
+              className="system-advanced-toggle__chevron"
+              size={18}
+              aria-hidden
+              data-open={advancedOpen ? "true" : undefined}
+            />
+            {t(GROUP_LABEL_KEYS[FOLDED_GROUP])}
+          </button>
+          {advancedOpen ? (
+            <div className="system-advanced-rows" data-testid="system-advanced-rows">
+              {sectionsOf(FOLDED_GROUP).map((entry) => (
+                <SectionRow key={entry.id} entry={entry} onPick={openSection} />
+              ))}
+            </div>
+          ) : null}
         </div>
-        <p className="system-more-note">{t("system.moreComing")}</p>
       </section>
     );
   }

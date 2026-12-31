@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("SystemInspector", () => {
-  it("with no section open it is the table of contents: five groups, their sections", () => {
+  it("with no section open it is the table of contents: six groups, their sections", () => {
     window.history.replaceState(null, "", "/system");
     render(<SystemInspector />);
     const inspector = screen.getByTestId("inspector-system");
@@ -38,8 +38,10 @@ describe("SystemInspector", () => {
       "Setup & maintenance",
       "Access & security",
       "Diagnostics",
+      // 配置 and 控制台 since 2027-01-01 (the 系统 page review): the developer pages, last.
+      "Advanced",
     ]);
-    expect(inspector.querySelectorAll(".inspector__list li")).toHaveLength(24);
+    expect(inspector.querySelectorAll(".inspector__list li")).toHaveLength(25);
     expect(inspector.textContent).toContain("Pick a section on the left.");
     expect(screen.queryByTestId("inspector-system-desc")).toBeNull();
   });
@@ -93,7 +95,24 @@ describe("SystemInspector", () => {
     window.history.replaceState(null, "", "/system?section=nope");
     render(<SystemInspector />);
     expect(screen.getByTestId("inspector-system").getAttribute("data-section")).toBeNull();
-    expect(screen.getByTestId("inspector-system").querySelectorAll("li")).toHaveLength(24);
+    expect(screen.getByTestId("inspector-system").querySelectorAll("li")).toHaveLength(25);
+  });
+
+  it("the methods a section calls sit folded behind a developer's disclosure", () => {
+    // 2027-01-01, the 系统 page review: 「相关方法」 — config.get, config.set, cron.add — stood
+    // open in the details column beside every page, for whoever came to check a version.
+    window.history.replaceState(null, "", "/system?section=cron");
+    render(<SystemInspector />);
+    const fold = screen.getByTestId("inspector-system-methods");
+    expect(fold.tagName).toBe("DETAILS");
+    expect(fold.hasAttribute("open")).toBe(false);
+    expect(screen.getByTestId("inspector-system-methods-summary").textContent).toBe(
+      i18n.t("insp.systemMethodsFold"),
+    );
+    // The buttons are there, one tap in.
+    expect(screen.getByTestId("inspector-method-cron.list")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("inspector-system-methods-summary"));
+    expect(fold.hasAttribute("open")).toBe(true);
   });
 });
 

@@ -1,0 +1,5 @@
+ ✓ |ui| ui/src/features/system/FilePath.test.tsx (2 tests) 17ms
+ ✓ |ui| ui/src/features/system/OpsSections.test.tsx (9 tests) 630ms
+ ✓ |ui| ui/src/features/system/security/SecuritySection.test.tsx (13 tests) 779ms
+ Test Files  3 passed (3)
+      Tests  24 passed (24)

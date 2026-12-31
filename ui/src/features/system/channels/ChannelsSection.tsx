@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { appRouter } from "../../../app/router.ts";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -118,8 +119,14 @@ export function ChannelsSection() {
       {result ? <p className="ops-result">{result}</p> : null}
 
       {status && status.channelOrder.length === 0 ? (
-        <p className="ops-empty" data-testid="channels-empty">
-          {t("channels.empty")}
+        <p className="ops-empty ops-empty--with-action" data-testid="channels-empty">
+          {t("channels.empty")}{" "}
+          <Button
+            data-testid="channels-setup"
+            onClick={() => appRouter.navigate("system", { section: "wizard" })}
+          >
+            {t("channels.setup")}
+          </Button>
         </p>
       ) : null}
 

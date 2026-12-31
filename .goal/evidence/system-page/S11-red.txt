@@ -1,0 +1,22 @@
+     ✓ a chip's label never wraps: the chip stands its size and the row wraps instead 2ms
+     ✓ the 高级 fold's keys never wrap either 1ms
+     ✓ the overview's memory note wraps under its name, left-aligned 1ms
+     ✓ the 定时任务 filter pills and the switch around a job 1ms
+     × the 机器人 detail tabs and the 认知 tabs 2ms
+     ✓ three lines until asked for, and the ask is a 36 px line 0ms
+     ✓ 历史 stacks its list and its preview under 960 px, the way 模型 does 0ms
+     ✓ an empty pane's sentence names no side — it may be under the list 12ms
+     ✓ lists the bots with the default badge and shows the overview kv rows 78ms
+     × a bot card's second line is its model, or that it has none — not the workspace path 60ms
+     ✓ 新建 goes out as agents.create and the list reloads 124ms
+     ✓ 删除 sends agents.delete with deleteFiles; unchecking keeps the files 86ms
+     ✓ 设为默认 writes agents.defaultId through the config patch 62ms
+     ✓ the model tab writes entry.model through the config patch 72ms
+     ✓ the tools tab shows the effective set and writes the deny override 66ms
+     ✓ the preset buttons are named in the page's language 65ms
+     ✓ Enable all, then a tool switched off and on again, saves no allow beside alsoAllow 67ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be '36px' // Object.is equality
+AssertionError: expected 'Mmaindefaultzai/glm-5.3-flash · /ws/m…' not to contain '/ws/main'
+ Test Files  2 failed (2)
+      Tests  2 failed | 15 passed (17)

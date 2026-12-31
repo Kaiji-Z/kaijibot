@@ -18,12 +18,14 @@ import {
   type CronStatusResult,
 } from "../../../rpc/system-data.ts";
 import { CronForm, buildCronJobBody, formatCronSchedule, type CronFormState } from "./CronForm.tsx";
+import { describeSchedule } from "./schedule-text.ts";
 
 // 系统 › 定时任务 (T5.4, the old cron tab): the status strip (enabled state, job count, next
 // wake, refresh), the all/enabled/disabled filter pills, the query search, job cards with the
 // enable toggle, expandable details and recent runs (cron.runs), and the actions run-now /
 // edit / clone / remove. 新建 opens the form sheet (also used for edit and clone). The run
-// link opens the run's session on the owning bot's page.
+// link opens the run's session on the owning bot's page. A card says its schedule in words
+// (schedule-text.ts, 2027-01-01) and keeps the expression in its detail.
 
 function relative(ms: number | undefined): string {
   if (typeof ms !== "number" || ms <= 0) {
@@ -45,7 +47,7 @@ function relative(ms: number | undefined): string {
 type Filter = "all" | "enabled" | "disabled";
 
 export function CronSection() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
   const request = connection.request;
@@ -230,7 +232,7 @@ export function CronSection() {
           <span className="cron-strip__label">{t("cron.strip.nextWake")}</span>
           <strong>{status?.nextWakeAtMs ? relative(status.nextWakeAtMs) : "—"}</strong>
         </div>
-        <Button size="sm" data-testid="cron-refresh" onClick={refreshAll} disabled={loading}>
+        <Button data-testid="cron-refresh" onClick={refreshAll} disabled={loading}>
           {t("system.refresh")}
         </Button>
       </div>
@@ -265,7 +267,7 @@ export function CronSection() {
             }
           }}
         />
-        <Button size="sm" data-testid="cron-new" onClick={() => openForm(null, false)}>
+        <Button data-testid="cron-new" onClick={() => openForm(null, false)}>
           + {t("cron.new")}
         </Button>
       </div>
@@ -306,7 +308,13 @@ export function CronSection() {
                   {lastStatus === "ok" ? "✓" : lastStatus === "error" ? "✗" : "—"}
                 </span>
                 <span className="cron-card__info">
-                  <span className="cron-card__schedule">{formatCronSchedule(job.schedule)}</span>
+                  <span
+                    className="cron-card__schedule"
+                    title={formatCronSchedule(job.schedule)}
+                    data-testid={`cron-schedule-${job.id}`}
+                  >
+                    {describeSchedule(job.schedule, locale, t)}
+                  </span>
                   <span className="cron-card__name">{job.name || job.id}</span>
                   {job.agentId || (job.payload.kind === "agentTurn" && job.payload.model) ? (
                     <span className="cron-card__tags">
@@ -334,6 +342,9 @@ export function CronSection() {
               {expanded === job.id ? (
                 <div className="cron-card__detail" data-testid={`cron-detail-${job.id}`}>
                   <p className="cron-card__meta">
+                    <span className="cron-tag cron-tag--mono">
+                      {formatCronSchedule(job.schedule)}
+                    </span>
                     <span className="cron-tag">{job.sessionTarget}</span>
                     <span className="cron-tag">{job.wakeMode}</span>
                     <span className="cron-card__time">
@@ -381,22 +392,16 @@ export function CronSection() {
                     )}
                   </div>
                   <div className="cron-card__actions">
-                    <Button
-                      size="sm"
-                      data-testid={`cron-run-${job.id}`}
-                      onClick={() => runNow(job)}
-                    >
+                    <Button data-testid={`cron-run-${job.id}`} onClick={() => runNow(job)}>
                       {t("cron.runNow")}
                     </Button>
                     <Button
-                      size="sm"
                       data-testid={`cron-edit-${job.id}`}
                       onClick={() => openForm(job, false)}
                     >
                       {t("cron.edit")}
                     </Button>
                     <Button
-                      size="sm"
                       data-testid={`cron-clone-${job.id}`}
                       onClick={() => openForm(job, true)}
                     >
@@ -406,7 +411,6 @@ export function CronSection() {
                       <>
                         <span className="cron-confirm">{t("cron.removeConfirm")}</span>
                         <Button
-                          size="sm"
                           variant="danger"
                           data-testid={`cron-remove-yes-${job.id}`}
                           onClick={() => remove(job)}
@@ -414,7 +418,6 @@ export function CronSection() {
                           {t("cron.removeYes")}
                         </Button>
                         <Button
-                          size="sm"
                           data-testid={`cron-remove-no-${job.id}`}
                           onClick={() => setConfirmingRemove(null)}
                         >
@@ -423,7 +426,6 @@ export function CronSection() {
                       </>
                     ) : (
                       <Button
-                        size="sm"
                         variant="danger"
                         data-testid={`cron-remove-${job.id}`}
                         onClick={() => setConfirmingRemove(job)}
@@ -441,7 +443,7 @@ export function CronSection() {
 
       {hasMore && nextOffset !== null ? (
         <div className="cron-more">
-          <Button size="sm" disabled={loading} onClick={() => loadJobs(filter, query, nextOffset)}>
+          <Button disabled={loading} onClick={() => loadJobs(filter, query, nextOffset)}>
             {t("cron.loadMore")}
           </Button>
         </div>

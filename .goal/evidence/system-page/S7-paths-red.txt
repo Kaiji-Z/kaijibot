@@ -1,0 +1,28 @@
+     ✓ renders channel cards, probes on demand and logs out behind a confirm 98ms
+     ✓ with no channel it says so and points the way to the setup wizard 60ms
+     × renders TTS state, providers and wake triggers; writes behind confirms 66ms
+     ✓ edits the approval defaults and saves behind a confirm with the base hash 69ms
+     ✓ lists plugins.entries and flips enabled behind a confirm through config.patch 62ms
+     ✓ shows the last event and sends wake + heartbeat switches behind confirms 74ms
+     ✓ a gateway that has not recorded a heartbeat says so — once the answer is in 58ms
+     ✓ lists nodes + pending requests; approve/reject/rename behind confirms; describe expands 76ms
+     ✓ resolves refs behind a confirm, showing paths only, and reloads behind a confirm 66ms
+     × reads the full-access preset as 完全访问 79ms
+     ✓ reads the ask preset as 请求批准 56ms
+     ✓ picks 完全访问: asks nothing and writes ask=off behind the confirm, security untouched 66ms
+     ✓ picks 请求批准: writes ask=always and askFallback=deny behind the confirm 62ms
+     ✓ names the mode in the confirm and writes nothing on 取消 63ms
+     ✓ reads a configuration matching neither preset as 自定义 and leaves it alone 56ms
+     ✓ reads an edit under 高级 as 自定义 before it is saved 59ms
+     ✓ keeps the four selects under the 高级 fold 58ms
+     ✓ explains when kaijibot.json is stricter than the written mode 57ms
+     ✓ lists the effective values when the stricter result matches no mode 57ms
+     ✓ explains an allowlist in kaijibot.json on top of 完全访问 57ms
+     ✓ shows no note when the two configs agree 56ms
+     ✓ shows no note while kaijibot.json is unknown 57ms
+Error: Failed to resolve import "./FilePath.tsx" from "ui/src/features/system/FilePath.test.tsx". Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+TestingLibraryElementError: Unable to find an element by: [data-testid="file-path-summary"]
+TestingLibraryElementError: Unable to find an element by: [data-testid="file-path-summary"]
+ Test Files  3 failed (3)
+      Tests  2 failed | 20 passed (22)

@@ -83,6 +83,21 @@ const waitAnswered = async (check: () => void): Promise<void> => {
 };
 
 describe("HistorySection", () => {
+  it("with no sessions it says so once, and opens no second pane", async () => {
+    // 2027-01-01, the 系统 page review: an empty list used to stand beside an empty preview
+    // reading 「pick a session on the left」 — two boxes to say there is nothing.
+    sessions = [];
+    rig = await SystemRig.start(responders());
+    render(<HistorySection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("history-empty")).toBeDefined();
+    });
+    expect(screen.getByTestId("history-empty").textContent).toBe(i18n.t("history.empty"));
+    expect(screen.queryByTestId("history-layout")).toBeNull();
+    expect(screen.queryByText(/pick a session/i)).toBeNull();
+  });
+
   it("lists sessions, filters them, previews messages and deletes with a confirm", async () => {
     rig = await SystemRig.start(responders());
     render(<HistorySection />);

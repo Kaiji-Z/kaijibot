@@ -1,0 +1,19 @@
+
+> kaijibot@2026.12.31 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/system-sections.test.ts ui/src/features/system/SystemPage.test.tsx ui/src/features/system/system-layout.test.ts ui/src/app/topbar-layout.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/system/system-layout.test.ts (2 tests) 4ms
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (15 tests) 10ms
+ ✓ |ui| ui/src/features/system/system-sections.test.ts (6 tests) 7ms
+(node:88063) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/system/SystemPage.test.tsx (8 tests) 191ms
+
+ Test Files  4 passed (4)
+      Tests  31 passed (31)
+   Start at  01:47:47
+   Duration  712ms (transform 98ms, setup 22ms, import 288ms, tests 212ms, environment 965ms)
+

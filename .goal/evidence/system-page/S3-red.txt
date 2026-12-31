@@ -1,0 +1,23 @@
+     ✓ a chip's label never wraps: the chip stands its size and the row wraps instead 2ms
+     ✓ the 高级 fold's keys never wrap either 1ms
+     ✓ the overview's memory note wraps under its name, left-aligned 1ms
+     ✓ the 定时任务 filter pills and the switch around a job 0ms
+     × 历史 stacks its list and its preview under 960 px, the way 模型 does 2ms
+     × an empty pane's sentence names no side — it may be under the list 1ms
+     × with no sessions it says so once, and opens no second pane 81ms
+     ✓ lists sessions, filters them, previews messages and deletes with a confirm 135ms
+     ✓ lists compaction checkpoints and branches after a confirm 71ms
+     ✓ compacts the selected session through sessions.compact 65ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/system/system-layout.test.ts > two panes on a phone > 历史 stacks its list and its preview under 960 px, the way 模型 does
+AssertionError: @media (max-width: 959px) { .history-layout }: expected 0 to be greater than 0
+ FAIL  |ui| ui/src/features/system/system-layout.test.ts > two panes on a phone > an empty pane's sentence names no side — it may be under the list
+AssertionError: en history.selectOne: expected 'Pick a session on the left to preview…' not to match /\bleft\b|左侧/
+- Expected:
++ Received:
+ FAIL  |ui| ui/src/features/system/history/HistorySection.test.tsx > HistorySection > with no sessions it says so once, and opens no second pane
+AssertionError: expected <div class="history-layout" …(1)>…(2)</div> to be null
+- Expected:
++ Received:
+ Test Files  2 failed (2)
+      Tests  3 failed | 7 passed (10)

@@ -66,4 +66,35 @@ describe("UsageSection", () => {
     const fill = document.querySelector(".usage-window__fill");
     expect(fill?.className).toContain("is-danger");
   });
+
+  it("with nothing spent yet it says so in one sentence, and still shows the quotas", async () => {
+    // 2027-01-01, the 系统 page review: a fresh install showed four cards of zero, an empty
+    // chart and two empty tables under them.
+    const quiet = responders();
+    quiet["usage.cost"] = () => ({
+      days: 30,
+      updatedAt: Date.now(),
+      daily: [],
+      totals: { totalCost: 0, totalTokens: 0 },
+    });
+    quiet["sessions.usage"] = () => ({
+      aggregates: {
+        messages: { total: 0, user: 0, assistant: 0 },
+        tools: { totalCalls: 0, uniqueTools: 0 },
+        byModel: [],
+      },
+    });
+    rig = await SystemRig.start(quiet);
+    render(<UsageSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("usage-empty")).toBeDefined();
+    });
+    expect(screen.getByTestId("usage-empty").textContent).toBe(i18n.t("usage.empty", { n: "30" }));
+    expect(screen.queryByTestId("usage-card-cost")).toBeNull();
+    expect(screen.queryByTestId("usage-daily")).toBeNull();
+    expect(screen.queryByTestId("usage-models")).toBeNull();
+    // A provider's quota window is worth seeing with no spending of one's own.
+    expect(screen.getByTestId("usage-providers").textContent).toContain("Z.AI");
+  });
 });

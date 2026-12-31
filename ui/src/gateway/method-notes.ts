@@ -14,11 +14,11 @@ export type MethodNote = {
 export const METHOD_NOTES: Record<string, MethodNote> = {
   agent: {
     en: "Internal run channel: the chat page follows runs through chat events instead of calling this.",
-    zh: "内部运行通道：bot 页经 chat 事件跟随运行，不直接调用。",
+    zh: "内部运行通道：机器人页经 chat 事件跟随运行，不直接调用。",
   },
   "agent.identity.get": {
     en: "Reads one agent's identity card (persona shown on the bot page).",
-    zh: "读取一个 bot 的身份卡（bot 页展示的画像）。",
+    zh: "读取一个机器人的身份卡（机器人页展示的画像）。",
     exampleParams: '{"agentId":"main"}',
   },
   "agent.wait": {
@@ -27,29 +27,29 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "agents.list": {
     en: "Lists the configured bots.",
-    zh: "列出已配置的 bot。",
+    zh: "列出已配置的机器人。",
     exampleParams: "{}",
   },
   "agents.create": {
     en: "Creates a bot (the 系统 › 机器人 new-bot form).",
-    zh: "新建 bot（系统 › 机器人 的新建表单）。",
+    zh: "新建机器人（系统 › 机器人的新建表单）。",
     danger: true,
     exampleParams: '{"name":"Writer","workspace":"~/.kaijibot/workspace-writer"}',
   },
   "agents.update": {
     en: "Updates a bot's settings (bot page header and the bot form).",
-    zh: "修改 bot 配置（bot 页头部与 bot 表单）。",
+    zh: "修改机器人配置（机器人页头部与机器人表单）。",
     exampleParams: '{"agentId":"main","name":"Main"}',
   },
   "agents.delete": {
     en: "Deletes a bot and its sessions — irreversible.",
-    zh: "删除 bot 及其会话——不可撤销。",
+    zh: "删除机器人及其会话——不可撤销。",
     danger: true,
     exampleParams: '{"agentId":"writer"}',
   },
   "agents.files.list": {
     en: "Lists a workspace's editable files (bot 修改 tab).",
-    zh: "列出工作区可编辑文件（bot › 修改）。",
+    zh: "列出工作区可编辑文件（机器人 › 修改）。",
     exampleParams: '{"agentId":"main"}',
   },
   "agents.files.get": {
@@ -59,7 +59,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "agents.files.set": {
     en: "Writes one workspace file (bot 修改 editor save).",
-    zh: "写入一个工作区文件（bot › 修改编辑器保存）。",
+    zh: "写入一个工作区文件（机器人 › 修改编辑器保存）。",
     exampleParams: '{"agentId":"main","name":"AGENTS.md","content":"…"}',
   },
   "attention.list": {
@@ -74,7 +74,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "bots.handoff": {
     en: "Hands a conversation to another bot (retired from the UI 2026-12-22; kept for other clients).",
-    zh: "把对话转交给另一个 bot（UI 已于 2026-12-22 退场；为其他客户端保留）。",
+    zh: "把对话转交给另一个机器人（UI 已于 2026-12-22 退场；为其他客户端保留）。",
     exampleParams: '{"fromAgentId":"main","toAgentId":"writer","message":"…"}',
   },
   "channels.status": {
@@ -90,7 +90,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "chat.history": {
     en: "Loads a session's transcript (the bot page opens with it).",
-    zh: "载入会话记录（bot 页打开时调用）。",
+    zh: "载入会话记录（机器人页打开时调用）。",
     exampleParams: '{"sessionKey":"agent:main:main","limit":50}',
   },
   "chat.abort": {
@@ -228,7 +228,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "dialogues.list": {
     en: "The dialogue log files of every bot, with each file's date and size (系统 › 对话日志).",
-    zh: "每个 bot 的对话日志文件，带日期和大小（系统 › 对话日志）。",
+    zh: "每个机器人的对话日志文件，带日期和大小（系统 › 对话日志）。",
     exampleParams: "{}",
   },
   "dialogues.get": {
@@ -479,7 +479,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "question.answer": {
     en: "Answers a bot's question (the question card's options).",
-    zh: "回答 bot 的提问（提问卡的选项）。",
+    zh: "回答机器人的提问（提问卡的选项）。",
     // On the spec's danger list (§9.13): answering settles a run the bot parked on it.
     danger: true,
     exampleParams: '{"id":"…","answer":"…"}',
@@ -491,7 +491,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "rooms.create": {
     en: "Creates a multi-bot room (房间页 › 新建).",
-    zh: "新建多 bot 房间（房间页 › 新建房间）。",
+    zh: "新建多机器人房间（房间页 › 新建房间）。",
     exampleParams: '{"name":"发布小组","memberAgentIds":["main","writer"]}',
   },
   "rooms.patch": {
@@ -532,7 +532,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "sessions.subscribe": {
     en: "Subscribes to session row changes (bot/home pages).",
-    zh: "订阅会话行变化（bot/首页）。",
+    zh: "订阅会话行变化（机器人/首页）。",
     exampleParams: "{}",
   },
   "sessions.unsubscribe": {
@@ -578,7 +578,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "sessions.create": {
     en: "Creates a session (rooms, and the bot page's independent-dialog flows).",
-    zh: "创建会话（房间与 bot 页的独立对话流程）。",
+    zh: "创建会话（房间与机器人页的独立对话流程）。",
     exampleParams: '{"agentId":"main","label":"research"}',
   },
   "sessions.send": {
@@ -693,7 +693,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "tasks.list": {
     en: "Every bot's tasks: goal, status and how many steps each has used (系统 › 任务).",
-    zh: "各个 bot 的任务：目标、状态和已用的步数（系统 › 任务）。",
+    zh: "各个机器人的任务：目标、状态和已用的步数（系统 › 任务）。",
     exampleParams: '{"includeFinished":false}',
   },
   "tasks.get": {
@@ -714,7 +714,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   "tts.status": { en: "TTS state (语音 page).", zh: "TTS 状态（语音页）。", exampleParams: "{}" },
   "tts.providers": {
     en: "TTS providers and voices.",
-    zh: "TTS 供应商与音色。",
+    zh: "TTS 提供商与音色。",
     exampleParams: "{}",
   },
   "tts.enable": {
@@ -734,7 +734,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   },
   "tts.setProvider": {
     en: "Switches the TTS provider (语音, confirm).",
-    zh: "切换 TTS 供应商（语音页，确认）。",
+    zh: "切换 TTS 提供商（语音页，确认）。",
     exampleParams: '{"provider":"microsoft"}',
   },
   "update.run": {
@@ -785,23 +785,23 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     exampleParams: '{"sessionId":"<uuid>"}',
   },
   "ui.users.list": {
-    en: "Lists the Control UI users (the entrance screen and the topbar's user menu).",
-    zh: "列出控制界面用户（入口选择屏与顶栏的用户菜单）。",
+    en: "Lists the Control UI users (the entrance screen, the topbar's user menu and 系统 › 用户).",
+    zh: "列出控制界面用户（入口选择屏、顶栏的用户菜单与系统 › 用户）。",
     exampleParams: "{}",
   },
   "ui.users.create": {
-    en: "Adds a Control UI user by name (the entrance's 添加用户名 and the user menu).",
-    zh: "按名字添加控制界面用户（入口的「添加用户名」与用户菜单）。",
+    en: "Adds a Control UI user by name (the entrance's 添加用户名, the user menu and 系统 › 用户).",
+    zh: "按名字添加控制界面用户（入口的「添加用户名」、用户菜单与系统 › 用户）。",
     exampleParams: '{"name":"Kaiji"}',
   },
   "ui.users.rename": {
-    en: "Renames a Control UI user (the legacy identity may be renamed too).",
-    zh: "给控制界面用户改名（旧身份也可改名）。",
+    en: "Renames a Control UI user (系统 › 用户; the legacy identity may be renamed too — its id and data stay).",
+    zh: "给控制界面用户改名（系统 › 用户；旧身份也可改名——id 和数据不变）。",
     exampleParams: '{"id":"kaiji","name":"Kaiji"}',
   },
   "ui.users.remove": {
-    en: "Removes a Control UI user from the registry — irreversible; the profile files stay.",
-    zh: "从登记表删除一个控制界面用户——不可撤销；画像文件留在原地。",
+    en: "Removes a Control UI user from the registry (系统 › 用户, behind a confirm) — irreversible; the profile files stay. The legacy identity cannot be removed.",
+    zh: "从登记表删除一个控制界面用户（系统 › 用户，带确认）——不可撤销；画像文件留在原地。旧身份不能删除。",
     danger: true,
     exampleParams: '{"id":"kaiji"}',
   },
@@ -812,7 +812,7 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
 export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   agent: {
     en: "Runner plumbing: the bot page drives runs through chat.send + events, never polling agent.",
-    zh: "运行器底层通道：bot 页用 chat.send + 事件驱动运行，从不轮询 agent。",
+    zh: "运行器底层通道：机器人页用 chat.send + 事件驱动运行，从不轮询 agent。",
   },
   "agent.wait": {
     en: "Blocking wait helper for CLI scripts; the event-driven UI has no call for it.",
@@ -824,7 +824,7 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   },
   "bots.handoff": {
     en: "Handoffs were retired from the UI (2026-12-22): bots work together through rooms and spawned subtasks, so no screen sends one.",
-    zh: "转交已从 UI 退场（2026-12-22）：bot 只通过房间和派生子任务协作，没有页面再发起转交。",
+    zh: "转交已从 UI 退场（2026-12-22）：机器人只通过房间和派生子任务协作，没有页面再发起转交。",
   },
   "coordination.setOrchestrator": {
     en: "The 总管 pointer only decided who received handoffs; with handoffs retired (2026-12-22) nothing in the UI needs to set it.",
@@ -880,7 +880,7 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   },
   "question.ask": {
     en: "The ask_user tool's engine-side creation; the UI answers, it never asks on the bot's behalf.",
-    zh: "ask_user 工具的引擎侧创建；UI 负责回答，不替 bot 提问。",
+    zh: "ask_user 工具的引擎侧创建；UI 负责回答，不替机器人提问。",
   },
   "question.wait": {
     en: "The tool's park-while-waiting call; not callable from a UI.",
@@ -972,7 +972,7 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   },
   "sessions.create": {
     en: "Rooms create through rooms.create and bot sessions already exist; no UI flow needs a raw create.",
-    zh: "房间走 rooms.create，bot 会话本就存在；没有 UI 流程需要裸建会话。",
+    zh: "房间走 rooms.create，机器人会话本就存在；没有 UI 流程需要裸建会话。",
   },
   "sessions.abort": {
     en: "The step bar stops runs via chat.abort (same effect on the wire); abort stays console-only.",
@@ -997,14 +997,6 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   "question.cancel": {
     en: "Cancels a waiting question; the question card answers, cancel is an ops escape hatch.",
     zh: "取消等待中的提问；提问卡负责回答，取消是运维兜底入口。",
-  },
-  "ui.users.rename": {
-    en: "The entrance and the user menu list, add and switch; renaming an existing name is a rare admin act and stays in the console with the other operator.admin methods.",
-    zh: "入口与用户菜单只负责列出、添加和切换；改已有名字是少见的运维操作，与其他 operator.admin 方法一并留在控制台。",
-  },
-  "ui.users.remove": {
-    en: "The entrance and the user menu never delete a name; removing one is a rare admin act, done in the console with the danger confirm (profile files stay).",
-    zh: "入口与用户菜单从不删除名字；删除是少见的运维操作，在控制台带危险确认调用（画像文件留在原地）。",
   },
 };
 

@@ -1,0 +1,38 @@
+
+> kaijibot@2026.12.31 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/users/UsersSection.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/system/users/UsersSection.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/system/users/UsersSection.test.tsx [ ui/src/features/system/users/UsersSection.test.tsx ]
+Error: Failed to resolve import "./UsersSection.tsx" from "ui/src/features/system/users/UsersSection.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/features/system/users/UsersSection.test.tsx:8:29
+  6  |  import { createAppStores } from "../../../state/stores.ts";
+  7  |  import { SystemRig } from "../../../test-fixtures/system-rig.tsx";
+  8  |  import { UsersSection } from "./UsersSection.tsx";
+     |                                ^
+  9  |  var _jsxFileName = "/Users/kaiji/dev/kaijibot/ui/src/features/system/users/UsersSection.test.tsx";
+  10 |  import { jsxDEV as _jsxDEV } from "react/jsx-dev-runtime";
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  01:49:56
+   Duration  277ms (transform 2ms, setup 6ms, import 0ms, tests 0ms, environment 210ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

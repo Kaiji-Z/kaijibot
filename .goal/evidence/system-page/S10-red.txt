@@ -1,0 +1,7 @@
+     × groups installed skills and installs a ClawHub result 78ms
+     × the skills that can run come first in a group; a long description is clamped and opens on tap 57ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'weatherblocked by allowlistWeather lo…' to contain 'not on the allow list'
+AssertionError: expected +0 to be truthy
+ Test Files  1 failed (1)
+      Tests  2 failed (2)

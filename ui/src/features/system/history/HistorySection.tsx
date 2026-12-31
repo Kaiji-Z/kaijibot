@@ -236,177 +236,186 @@ export function HistorySection() {
         </p>
       ) : null}
 
-      <div className="history-layout" data-testid="history-layout">
-        <div className="history-list">
-          {filtered.map((row) => (
-            <button
-              key={row.key}
-              type="button"
-              className={selected === row.key ? "history-row history-row--on" : "history-row"}
-              data-testid={`history-row-${row.key}`}
-              onClick={() => openSession(row.key)}
-            >
-              <span className="history-row__key">{row.label || row.displayName || row.key}</span>
-              <span className="history-row__meta">
-                {row.key !== (row.label || row.displayName) ? row.key : ""}
-                {row.updatedAt ? ` · ${new Date(row.updatedAt).toLocaleString()}` : ""}
-                {typeof row.totalTokens === "number" ? ` · ${row.totalTokens} tok` : ""}
-              </span>
-            </button>
-          ))}
-        </div>
+      {sessions.length === 0 ? null : (
+        <div className="history-layout" data-testid="history-layout">
+          <div className="history-list">
+            {filtered.map((row) => (
+              <button
+                key={row.key}
+                type="button"
+                className={selected === row.key ? "history-row history-row--on" : "history-row"}
+                data-testid={`history-row-${row.key}`}
+                onClick={() => openSession(row.key)}
+              >
+                <span className="history-row__key">{row.label || row.displayName || row.key}</span>
+                <span className="history-row__meta">
+                  {row.key !== (row.label || row.displayName) ? row.key : ""}
+                  {row.updatedAt ? ` · ${new Date(row.updatedAt).toLocaleString()}` : ""}
+                  {typeof row.totalTokens === "number" ? ` · ${row.totalTokens} tok` : ""}
+                </span>
+              </button>
+            ))}
+          </div>
 
-        {selected ? (
-          <div className="history-detail" data-testid="history-detail">
-            <p className="history-detail__head">
-              <strong>{selectedRow?.label || selected}</strong>
-              {confirming === null ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    data-testid="history-delete"
-                    onClick={() => setConfirming({ kind: "delete" })}
-                  >
-                    {t("history.delete")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    data-testid="history-compact"
-                    onClick={compactNow}
-                    disabled={compacting}
-                  >
-                    {compacting ? t("system.loading") : t("history.compactNow")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    data-testid="history-checkpoints"
-                    onClick={() => loadCheckpoints(selected)}
-                  >
-                    {checkpoints === null
-                      ? t("history.showCheckpoints")
-                      : t("history.hideCheckpoints")}
-                  </Button>
-                </>
-              ) : null}
-            </p>
+          {selected ? (
+            <div className="history-detail" data-testid="history-detail">
+              <p className="history-detail__head">
+                <strong>{selectedRow?.label || selected}</strong>
+                {confirming === null ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      data-testid="history-delete"
+                      onClick={() => setConfirming({ kind: "delete" })}
+                    >
+                      {t("history.delete")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      data-testid="history-compact"
+                      onClick={compactNow}
+                      disabled={compacting}
+                    >
+                      {compacting ? t("system.loading") : t("history.compactNow")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      data-testid="history-checkpoints"
+                      onClick={() => loadCheckpoints(selected)}
+                    >
+                      {checkpoints === null
+                        ? t("history.showCheckpoints")
+                        : t("history.hideCheckpoints")}
+                    </Button>
+                  </>
+                ) : null}
+              </p>
 
-            {confirming?.kind === "delete" ? (
-              <div className="history-confirm" data-testid="history-confirm-delete">
-                <p>{t("history.deleteConfirm")}</p>
-                <div className="history-confirm__actions">
-                  <Button size="sm" variant="danger" data-testid="history-delete-yes" onClick={act}>
-                    {t("history.confirmYes")}
-                  </Button>
-                  <Button size="sm" onClick={() => setConfirming(null)}>
-                    {t("history.confirmNo")}
-                  </Button>
+              {confirming?.kind === "delete" ? (
+                <div className="history-confirm" data-testid="history-confirm-delete">
+                  <p>{t("history.deleteConfirm")}</p>
+                  <div className="history-confirm__actions">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      data-testid="history-delete-yes"
+                      onClick={act}
+                    >
+                      {t("history.confirmYes")}
+                    </Button>
+                    <Button size="sm" onClick={() => setConfirming(null)}>
+                      {t("history.confirmNo")}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {cpLoading ? <p className="history-loading">{t("system.loading")}</p> : null}
-            {checkpoints !== null ? (
-              <div className="history-checkpoints" data-testid="history-checkpoints-panel">
-                <p className="history-checkpoints__title">{t("history.checkpoints")}</p>
-                {checkpoints.length === 0 ? (
-                  <p className="history-empty">{t("history.noCheckpoints")}</p>
-                ) : (
-                  checkpoints.map((cp) => (
-                    <div key={cp.checkpointId} className="history-checkpoint">
-                      <p className="history-checkpoint__meta">
-                        <span className="history-checkpoint__time">
-                          {cp.createdAt ? new Date(cp.createdAt).toLocaleString() : "—"}
-                        </span>
-                        {cp.reason ? (
-                          <span className="history-checkpoint__reason">{cp.reason}</span>
-                        ) : null}
-                        {typeof cp.tokensBefore === "number" ? (
-                          <span>
-                            {cp.tokensBefore}
-                            {typeof cp.tokensAfter === "number" ? ` → ${cp.tokensAfter}` : ""} tok
+              {cpLoading ? <p className="history-loading">{t("system.loading")}</p> : null}
+              {checkpoints !== null ? (
+                <div className="history-checkpoints" data-testid="history-checkpoints-panel">
+                  <p className="history-checkpoints__title">{t("history.checkpoints")}</p>
+                  {checkpoints.length === 0 ? (
+                    <p className="history-empty">{t("history.noCheckpoints")}</p>
+                  ) : (
+                    checkpoints.map((cp) => (
+                      <div key={cp.checkpointId} className="history-checkpoint">
+                        <p className="history-checkpoint__meta">
+                          <span className="history-checkpoint__time">
+                            {cp.createdAt ? new Date(cp.createdAt).toLocaleString() : "—"}
                           </span>
+                          {cp.reason ? (
+                            <span className="history-checkpoint__reason">{cp.reason}</span>
+                          ) : null}
+                          {typeof cp.tokensBefore === "number" ? (
+                            <span>
+                              {cp.tokensBefore}
+                              {typeof cp.tokensAfter === "number"
+                                ? ` → ${cp.tokensAfter}`
+                                : ""} tok
+                            </span>
+                          ) : null}
+                        </p>
+                        {cp.summary ? (
+                          <p className="history-checkpoint__summary">{cp.summary}</p>
                         ) : null}
-                      </p>
-                      {cp.summary ? (
-                        <p className="history-checkpoint__summary">{cp.summary}</p>
-                      ) : null}
-                      {confirming?.kind && confirming.checkpointId === cp.checkpointId ? (
-                        <div className="history-confirm">
-                          <p>
-                            {confirming.kind === "branch"
-                              ? t("history.branchConfirm")
-                              : t("history.restoreConfirm")}
-                          </p>
-                          <div className="history-confirm__actions">
+                        {confirming?.kind && confirming.checkpointId === cp.checkpointId ? (
+                          <div className="history-confirm">
+                            <p>
+                              {confirming.kind === "branch"
+                                ? t("history.branchConfirm")
+                                : t("history.restoreConfirm")}
+                            </p>
+                            <div className="history-confirm__actions">
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                data-testid={`history-${confirming.kind}-yes`}
+                                onClick={act}
+                              >
+                                {t("history.confirmYes")}
+                              </Button>
+                              <Button size="sm" onClick={() => setConfirming(null)}>
+                                {t("history.confirmNo")}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="history-checkpoint__actions">
+                            <Button
+                              size="sm"
+                              data-testid={`history-branch-${cp.checkpointId}`}
+                              onClick={() =>
+                                setConfirming({ kind: "branch", checkpointId: cp.checkpointId })
+                              }
+                            >
+                              {t("history.branch")}
+                            </Button>
                             <Button
                               size="sm"
                               variant="danger"
-                              data-testid={`history-${confirming.kind}-yes`}
-                              onClick={act}
+                              data-testid={`history-restore-${cp.checkpointId}`}
+                              onClick={() =>
+                                setConfirming({ kind: "restore", checkpointId: cp.checkpointId })
+                              }
                             >
-                              {t("history.confirmYes")}
-                            </Button>
-                            <Button size="sm" onClick={() => setConfirming(null)}>
-                              {t("history.confirmNo")}
+                              {t("history.restore")}
                             </Button>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="history-checkpoint__actions">
-                          <Button
-                            size="sm"
-                            data-testid={`history-branch-${cp.checkpointId}`}
-                            onClick={() =>
-                              setConfirming({ kind: "branch", checkpointId: cp.checkpointId })
-                            }
-                          >
-                            {t("history.branch")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            data-testid={`history-restore-${cp.checkpointId}`}
-                            onClick={() =>
-                              setConfirming({ kind: "restore", checkpointId: cp.checkpointId })
-                            }
-                          >
-                            {t("history.restore")}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : null}
+
+              <div className="history-messages" data-testid="history-messages">
+                {messages.length === 0 ? (
+                  <p className="history-empty">{t("history.noMessages")}</p>
+                ) : (
+                  messages.map((message, index) => (
+                    <p
+                      key={index}
+                      className={
+                        message.role === "user"
+                          ? "history-message history-message--user"
+                          : "history-message"
+                      }
+                    >
+                      <span className="history-message__role">{message.role ?? "?"}</span>
+                      <span className="history-message__text">{messageText(message.content)}</span>
+                    </p>
                   ))
                 )}
               </div>
-            ) : null}
-
-            <div className="history-messages" data-testid="history-messages">
-              {messages.length === 0 ? (
-                <p className="history-empty">{t("history.noMessages")}</p>
-              ) : (
-                messages.map((message, index) => (
-                  <p
-                    key={index}
-                    className={
-                      message.role === "user"
-                        ? "history-message history-message--user"
-                        : "history-message"
-                    }
-                  >
-                    <span className="history-message__role">{message.role ?? "?"}</span>
-                    <span className="history-message__text">{messageText(message.content)}</span>
-                  </p>
-                ))
-              )}
             </div>
-          </div>
-        ) : (
-          <div className="history-detail history-detail--empty">
-            <p className="history-empty">{t("history.selectOne")}</p>
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className="history-detail history-detail--empty">
+              <p className="history-empty">{t("history.selectOne")}</p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

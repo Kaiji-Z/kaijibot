@@ -1,0 +1,14 @@
+     ✓ renders channel cards, probes on demand and logs out behind a confirm 94ms
+     × with no channel it says so and points the way to the setup wizard 60ms
+     ✓ renders TTS state, providers and wake triggers; writes behind confirms 75ms
+     ✓ edits the approval defaults and saves behind a confirm with the base hash 67ms
+     ✓ lists plugins.entries and flips enabled behind a confirm through config.patch 64ms
+     ✓ shows the last event and sends wake + heartbeat switches behind confirms 67ms
+     ✓ a gateway that has not recorded a heartbeat says so — once the answer is in 61ms
+     ✓ lists nodes + pending requests; approve/reject/rename behind confirms; describe expands 83ms
+     ✓ resolves refs behind a confirm, showing paths only, and reloads behind a confirm 67ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/system/OpsSections.test.tsx > ChannelsSection > with no channel it says so and points the way to the setup wizard
+TestingLibraryElementError: Unable to find an element by: [data-testid="channels-setup"]
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)

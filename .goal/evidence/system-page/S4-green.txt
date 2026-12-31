@@ -1,0 +1,6 @@
+ ✓ |ui| ui/src/features/system/system-layout.test.ts (4 tests) 5ms
+ ✓ |ui| ui/src/features/system/cron/schedule-text.test.ts (11 tests) 14ms
+ ✓ |ui| ui/src/features/system/cron/CronForm.body.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/features/system/cron/CronSection.test.tsx (6 tests) 541ms
+ Test Files  4 passed (4)
+      Tests  25 passed (25)

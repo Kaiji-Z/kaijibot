@@ -1,0 +1,5 @@
+ ✓ |ui| ui/src/features/system/system-layout.test.ts (8 tests) 19ms
+ ✓ |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx (8 tests) 627ms
+ ✓ |ui| ui/src/features/system/bots/BotsSection.test.tsx (9 tests) 665ms
+ Test Files  3 passed (3)
+      Tests  25 passed (25)

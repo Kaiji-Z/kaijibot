@@ -117,7 +117,7 @@ describe("RoomList", () => {
     const card = screen.getByTestId("room-card-r1");
     expect(card.getAttribute("href")).toBe("room?id=r1");
     expect(card.textContent).toContain("发布小组");
-    expect(card.textContent).toContain("2 个 bot");
+    expect(card.textContent).toContain("2 个机器人");
   });
 
   it("the create drawer fires rooms.create with ≥2 members and the default bot", async () => {

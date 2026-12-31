@@ -1,0 +1,15 @@
+     × the groups stand folded until opened, and a search opens the ones it finds 1096ms
+     × loads config.get + config.schema and renders the tree, issues and clean state 74ms
+     × masks the sensitive value until revealed and counts it 1066ms
+     ✓ patches the form through a quick-field toggle and saves with the base hash 88ms
+     ✓ surfaces a write-rejection message verbatim (config-clobber guard) 72ms
+     ✓ a config file the gateway cannot parse is shown as such, and nothing is saved over it 64ms
+     × a save re-syncs the form from what the gateway holds and says when a restart follows 72ms
+     ✓ filters the tree with the search box 63ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+TestingLibraryElementError: Unable to find an element by: [data-testid="cfg-group-cognitive"]
+TestingLibraryElementError: Unable to find an element by: [data-testid="cfg-group-cognitive"]
+TestingLibraryElementError: Unable to find an element by: [data-testid="cfg-group-websearch"]
+TestingLibraryElementError: Unable to find an element by: [data-testid="cfg-group-agent"]
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)

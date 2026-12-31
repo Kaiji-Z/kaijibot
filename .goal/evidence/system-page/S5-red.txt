@@ -1,0 +1,7 @@
+     ✓ renders the summary cards, daily bars, model table and provider quota fills 91ms
+     × with nothing spent yet it says so in one sentence, and still shows the quotas 1063ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/system/usage/UsageSection.test.tsx > UsageSection > with nothing spent yet it says so in one sentence, and still shows the quotas
+TestingLibraryElementError: Unable to find an element by: [data-testid="usage-empty"]
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)

@@ -1,0 +1,4 @@
+ ✓ |ui| ui/src/features/system/system-layout.test.ts (6 tests) 19ms
+ ✓ |ui| ui/src/features/system/history/HistorySection.test.tsx (4 tests) 341ms
+ Test Files  2 passed (2)
+      Tests  10 passed (10)

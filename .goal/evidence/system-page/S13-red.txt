@@ -1,0 +1,684 @@
+
+> kaijibot@2026.12.31 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/system/system-sections.test.ts ui/src/features/system/SystemPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/features/system/system-sections.test.ts (6 tests | 3 failed) 9ms
+     × six groups hold twenty-four sections, each in exactly one group 3ms
+     × config and console stand under 高级, and nothing else does 1ms
+     × the 常用 row names five real sections, in its own order, none under 高级 0ms
+     ✓ every section says what it is for, in both languages 3ms
+     ✓ every section's label and group's name resolve too 0ms
+     ✓ every method a section names is a real gateway method with a note 1ms
+(node:87308) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/system/SystemPage.test.tsx (8 tests | 3 failed) 174ms
+     ✓ the phone layout lists the sections first and enters one 39ms
+     ✓ the narrow layout lists the sections first too, and opens one 10ms
+     ✓ the desktop layout shows the sub-nav and the section content together 12ms
+     ✓ an unknown section shows the placeholder body 60ms
+     × on the phone the list leads with 常用, folds config and console under 高级, and carries no placeholder note 14ms
+     × in the selector column 常用 stands first, and 高级 opens by itself when one of its pages is open 11ms
+     × opening a page under 高级 shows its fold open and its row marked 15ms
+     ✓ arriving without a section opens the first one where the selector column stands 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/system/SystemPage.test.tsx > SystemPage > on the phone the list leads with 常用, folds config and console under 高级, and carries no placeholder note
+TestingLibraryElementError: Unable to find an element by: [data-testid="system-quick-overview"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33mclass[39m=[32m"page-system"[39m
+      [33mdata-testid[39m=[32m"page-system"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mclass[39m=[32m"page-system__title"[39m
+      [36m>[39m
+        [0mSystem[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"system-section-list"[39m
+        [33mdata-testid[39m=[32m"system-section-list"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"system-subnav__group-title"[39m
+        [36m>[39m
+          [0mEveryday[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"system-section-item"[39m
+          [33mdata-testid[39m=[32m"system-section-overview"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"system-section-item__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-gauge"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m12 14 4-4"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3.34 19a10 10 0 1 1 17.32 0"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"system-section-item__label"[39m
+          [36m>[39m
+            [0mOverview[0m
+          [36m</span>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-right system-section-item__chevron"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"18"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"18"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m9 18 6-6-6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"system-section-item"[39m
+          [33mdata-testid[39m=[32m"system-section-bots"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"system-section-item__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-bot"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 8V4H8"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mx[39m=[32m"4"[39m
+                [33my[39m=[32m"8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15 13v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M9 13v2"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"system-section-item__label"[39m
+          [36m>[39m
+            [0mBots[0m
+          [36m</span>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-right system-section-item__chevron"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"18"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"18"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m9 18 6-6-6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"system-section-item"[39m
+          [33mdata-testid[39m=[32m"system-section-models"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"system-section-item__icon"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-cpu"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[...
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/SystemPage.test.tsx:188:21
+    186|     // The 常用 row: five entries with their own test ids, so the groups…
+    187|     for (const id of ["overview", "bots", "models", "cognitive", "secu…
+    188|       expect(screen.getByTestId(`system-quick-${id}`).textContent).toC…
+       |                     ^
+    189|         i18n.t(`system.section.${id}`),
+    190|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |ui| ui/src/features/system/SystemPage.test.tsx > SystemPage > in the selector column 常用 stands first, and 高级 opens by itself when one of its pages is open
+TestingLibraryElementError: Unable to find an element by: [data-testid="system-quick-overview"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"system-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"system-nav-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mEveryday[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"pane-row is-active"[39m
+          [33mdata-testid[39m=[32m"system-section-overview"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-gauge"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m12 14 4-4"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3.34 19a10 10 0 1 1 17.32 0"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mOverview[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"system-section-bots"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-bot"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 8V4H8"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mx[39m=[32m"4"[39m
+                [33my[39m=[32m"8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15 13v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M9 13v2"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mBots[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"system-section-models"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-cpu"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 2v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17 2v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 12h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 17h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 7h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 12h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 17h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 7h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M7 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M7 2v2"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mx[39m=[32m"4"[39m
+                [3...
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/SystemPage.test.tsx:217:26
+    215|     const nav = screen.getByTestId("system-nav");
+    216|     // 常用 first: its entries come before the first group's title in do…
+    217|     const quick = screen.getByTestId("system-quick-overview");
+       |                          ^
+    218|     const everydayRow = screen.getByTestId("system-section-bots");
+    219|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |ui| ui/src/features/system/SystemPage.test.tsx > SystemPage > opening a page under 高级 shows its fold open and its row marked
+TestingLibraryElementError: Unable to find an element by: [data-testid="system-advanced-toggle"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"pane-nav"[39m
+      [33mdata-testid[39m=[32m"system-nav"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"pane-nav__section"[39m
+        [33mdata-testid[39m=[32m"system-nav-group"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"pane-nav__section-title"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mEveryday[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"system-section-overview"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-gauge"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m12 14 4-4"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3.34 19a10 10 0 1 1 17.32 0"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mOverview[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"system-section-bots"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-bot"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 8V4H8"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mx[39m=[32m"4"[39m
+                [33my[39m=[32m"8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 14h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15 13v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M9 13v2"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"pane-row__body"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"pane-row__name"[39m
+            [36m>[39m
+              [0mBots[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"pane-row"[39m
+          [33mdata-testid[39m=[32m"system-section-models"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"pane-row__tile"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-cpu"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 2v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17 2v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 12h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 17h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2 7h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 12h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 17h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 7h2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M7 20v2"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M7 2v2"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mx[39m=[32m"4"[39m
+                [33my[39m=...
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ ui/src/features/system/SystemPage.test.tsx:230:19
+    228|     window.history.replaceState(window.history.state, "", "/system?sec…
+    229|     await boot();
+    230|     expect(screen.getByTestId("system-advanced-toggle").getAttribute("…
+       |                   ^
+    231|     expect(screen.getByTestId("system-section-config").getAttribute("a…
+    232|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |ui| ui/src/features/system/system-sections.test.ts > the system page's sections > six groups hold twenty-four sections, each in exactly one group
+AssertionError: expected [ 'everyday', 'automation', …(3) ] to have a length of 6 but got 5
+
+- Expected
++ Received
+
+- 6
++ 5
+
+ ❯ ui/src/features/system/system-sections.test.ts:22:27
+     20| describe("the system page's sections", () => {
+     21|   it("six groups hold twenty-four sections, each in exactly one group"…
+     22|     expect(SYSTEM_GROUPS).toHaveLength(6);
+       |                           ^
+     23|     expect(SYSTEM_SECTIONS).toHaveLength(24);
+     24|     expect(new Set(SYSTEM_SECTIONS.map((entry) => entry.id)).size).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |ui| ui/src/features/system/system-sections.test.ts > the system page's sections > config and console stand under 高级, and nothing else does
+AssertionError: expected [] to deeply equal [ 'config', 'console' ]
+
+- Expected
++ Received
+
+- [
+-   "config",
+-   "console",
+- ]
++ []
+
+ ❯ ui/src/features/system/system-sections.test.ts:37:61
+     35|   // pages; they stay in 系统 under a folded 「高级」 instead of standing in…
+     36|   it("config and console stand under 高级, and nothing else does", () =>…
+     37|     expect(sectionsOf("advanced").map((entry) => entry.id)).toEqual(["…
+       |                                                             ^
+     38|     expect(sectionById("config")?.group).toBe("advanced");
+     39|     expect(sectionById("console")?.group).toBe("advanced");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |ui| ui/src/features/system/system-sections.test.ts > the system page's sections > the 常用 row names five real sections, in its own order, none under 高级
+AssertionError: expected undefined to deeply equal [ 'overview', 'bots', 'models', …(2) ]
+
+- Expected:
+[
+  "overview",
+  "bots",
+  "models",
+  "cognitive",
+  "security",
+]
+
++ Received:
+undefined
+
+ ❯ ui/src/features/system/system-sections.test.ts:48:28
+     46|
+     47|   it("the 常用 row names five real sections, in its own order, none unde…
+     48|     expect(QUICK_SECTIONS).toEqual(["overview", "bots", "models", "cog…
+       |                            ^
+     49|     for (const id of QUICK_SECTIONS) {
+     50|       expect(sectionById(id)?.group, id).not.toBe("advanced");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed | 8 passed (14)
+   Start at  01:44:15
+   Duration  940ms (transform 136ms, setup 12ms, import 349ms, tests 184ms, environment 791ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

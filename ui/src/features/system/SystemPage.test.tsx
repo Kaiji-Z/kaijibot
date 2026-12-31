@@ -176,6 +176,63 @@ describe("SystemPage", () => {
     expect(screen.queryByTestId("system-logs")).toBeNull();
   });
 
+  // 2027-01-01 (the 系统 page review, the operator's pick): the list leads with a 常用 row, folds
+  // the developer pages under 高级, and no longer ends with the build-time placeholder note.
+  it("on the phone the list leads with 常用, folds config and console under 高级, and carries no placeholder note", async () => {
+    layoutMedia.set("phone");
+    window.history.replaceState(window.history.state, "", "/system");
+    await boot();
+    const list = screen.getByTestId("system-section-list");
+    // The 常用 row: five entries with their own test ids, so the groups keep theirs.
+    for (const id of ["overview", "bots", "models", "cognitive", "security"]) {
+      expect(screen.getByTestId(`system-quick-${id}`).textContent).toContain(
+        i18n.t(`system.section.${id}`),
+      );
+    }
+    // The placeholder note is gone.
+    expect(screen.queryByText(i18n.t("system.moreComing"))).toBeNull();
+    expect(document.querySelector(".system-more-note")).toBeNull();
+    // 高级 stands closed until asked: its rows are not in the list.
+    const toggle = screen.getByTestId("system-advanced-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("system-section-config")).toBeNull();
+    expect(screen.queryByTestId("system-section-console")).toBeNull();
+    // The rest of the groups are still complete rows in the list, under their titles.
+    expect(list).toBeTruthy();
+    expect(screen.getByTestId("system-section-devices")).toBeTruthy();
+    expect(screen.getByTestId("system-section-logs")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByTestId("system-section-config"));
+    await waitFor(() => {
+      expect(window.location.search).toContain("section=config");
+    });
+  });
+
+  it("in the selector column 常用 stands first, and 高级 opens by itself when one of its pages is open", async () => {
+    window.history.replaceState(window.history.state, "", "/system?section=overview");
+    await boot();
+    const nav = screen.getByTestId("system-nav");
+    // 常用 first: its entries come before the first group's title in document order.
+    const quick = screen.getByTestId("system-quick-overview");
+    const everydayRow = screen.getByTestId("system-section-bots");
+    expect(
+      quick.compareDocumentPosition(everydayRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(nav).toBeTruthy();
+    // overview is open and is not one of 高级's: the fold stands closed.
+    expect(screen.getByTestId("system-advanced-toggle").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("opening a page under 高级 shows its fold open and its row marked", async () => {
+    window.history.replaceState(window.history.state, "", "/system?section=config");
+    await boot();
+    expect(screen.getByTestId("system-advanced-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("system-section-config").getAttribute("aria-pressed")).toBe("true");
+  });
+
   // R38 (spec §14.3): the list already stands beside the page there, so the middle column holds
   // something real from the first moment instead of the placeholder.
   it("arriving without a section opens the first one where the selector column stands", async () => {

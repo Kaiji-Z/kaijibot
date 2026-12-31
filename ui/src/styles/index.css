@@ -1126,6 +1126,46 @@ kbd {
   font-size: var(--text-caption);
 }
 
+/* The 高级 fold in the selector column (2027-01-01): the group's title is the fold's key — the
+   same caption as the other groups' titles, and a tap opens the two rows beneath it. */
+.pane-nav__fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-faint);
+  font: 600 var(--text-caption)/1.3 var(--font-body);
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pane-nav__fold:hover {
+  color: var(--ink-muted);
+  background: var(--ink-wash);
+}
+
+.pane-nav__fold-chevron {
+  flex: none;
+  color: var(--ink-faint);
+  transition: transform var(--dur-fast) var(--motion-quart);
+}
+
+.pane-nav__fold-chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.pane-nav__fold-rows {
+  display: flex;
+  flex-direction: column;
+}
+
 /* ── The other four tabs' selectors (spec §14.3): rows of a tile and two lines ── */
 
 .pane-nav {
@@ -1354,6 +1394,35 @@ kbd {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* The developer's disclosure over a section's methods (2027-01-01): closed until asked, a
+   36 px line, its label never wraps — the column is narrow and the sentence would squeeze. */
+.inspector__fold-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 4px;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.inspector__fold-summary::-webkit-details-marker {
+  display: none;
+}
+.inspector__fold-summary::before {
+  content: "▸";
+  flex: none;
+  transition: rotate var(--dur-fast) var(--motion-quart);
+}
+.inspector__methods-fold[open] > .inspector__fold-summary::before {
+  rotate: 90deg;
 }
 
 .inspector__rows {
@@ -4966,11 +5035,206 @@ kbd {
   min-width: 0;
 }
 
-.system-more-note {
-  margin: 0;
-  padding: 4px 4px 0;
+/* The 常用 row (2027-01-01, the 系统 page review): chips, not rows — five ways in that stand
+   above the fold on a phone, where the full list is two screens long. A chip's label never
+   wraps (the top bar's rule, app/topbar-layout.test.ts): the row wraps instead. */
+.system-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.system-quick__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-strong);
+  font: 500 var(--text-body)/1.3 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--motion-quart),
+    box-shadow var(--dur-base) var(--motion-quart);
+}
+
+.system-quick__item:hover {
+  background: var(--surface-2);
+  box-shadow: var(--shadow-elevated);
+}
+
+.system-quick__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.system-quick__icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.system-quick__label {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 高级's fold in the list: a caption that opens the developer pages' rows beneath it. */
+.system-advanced-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 6px 4px;
+  border: 0;
+  background: transparent;
   color: var(--ink-faint);
+  font: 600 var(--text-caption)/1.3 var(--font-body);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.system-advanced-toggle__chevron {
+  flex: none;
+  color: var(--ink-faint);
+  transition: transform var(--dur-fast) var(--motion-quart);
+}
+
+.system-advanced-toggle__chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.system-advanced-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── 系统 › 用户 (2027-01-01): a name per row — avatar, name, what it is, and its acts ── */
+
+.users-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.users-section__scope {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.users-section__toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row wraps: the name and its marks on the first line, the acts under them on a phone. */
+.users-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+}
+
+.users-row[data-in-use] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.users-row__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
   font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.users-row__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--text-lead);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.users-row__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.users-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.users-row__confirm {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.users-row__confirm p {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.users-rename {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.users-rename__name {
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 
 /* The section's body; the list of sections is the shell's selector column from 960 px, and the
@@ -5082,6 +5346,34 @@ kbd {
 
 .system-list__row:first-child {
   border-top: 0;
+}
+
+/* A sentence in place of a short value (the overview's memory row when no model is configured —
+   2027-01-01, the 系统 page review): it wraps under the name, left-aligned, instead of
+   squeezing into the narrow column a phone leaves the value. */
+.system-list__row--stack {
+  flex-wrap: wrap;
+}
+
+.system-list__row--stack > :first-child {
+  max-width: none;
+}
+
+.system-list__row--stack > :last-child {
+  flex: 1 1 100%;
+  text-align: left;
+}
+
+.overview-memory__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.overview-memory__note .btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .system-row-actions {
@@ -6923,7 +7215,9 @@ button.activity-card:hover {
 .bots-detail__tabs button {
   border: 0;
   background: var(--ink-wash);
-  padding: 4px 12px;
+  /* 36 px for a finger (31 px until 2027-01-01, the 系统 page review). */
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 10px;
   font: inherit;
   color: var(--ink-faint);
@@ -7838,6 +8132,25 @@ button.activity-card:hover {
 }
 .skills-row__desc {
   font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+/* A paragraph-long description: three lines until asked for (2027-01-01). */
+.skills-row__desc--clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.skills-desc-toggle {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+  cursor: pointer;
+  white-space: nowrap;
 }
 .skills-row__warn {
   font-size: var(--text-caption);
@@ -7871,7 +8184,9 @@ button.activity-card:hover {
   border-radius: 999px;
   background: var(--ink-wash);
   color: var(--ink-strong);
-  padding: 5px 14px;
+  /* 36 px for a finger (32 px until 2027-01-01, the 系统 page review). */
+  min-height: 36px;
+  padding: 6px 14px;
   font-size: var(--text-label);
   cursor: pointer;
   font-weight: 500;
@@ -8313,7 +8628,9 @@ button.activity-card:hover {
   background: var(--ink-wash);
   color: var(--ink-strong);
   font-size: var(--text-caption);
-  padding: 4px 12px;
+  /* 36 px for a finger (28 px until 2027-01-01, the 系统 page review). */
+  min-height: 36px;
+  padding: 6px 12px;
   cursor: pointer;
   font-weight: 500;
 }
@@ -8403,12 +8720,15 @@ button.activity-card:hover {
   gap: 2px;
   min-width: 0;
   flex: 1;
+  /* Room for the switch that stands over the card's top-right corner: a schedule said in
+     words (「Monday, Wednesday, Friday at 07:30」) wraps at 320 px instead of running under it. */
+  padding-right: 44px;
 }
+/* The schedule in words (schedule-text.ts); the expression as written is a mono tag below. */
 .cron-card__schedule {
-  font-family: var(--mono, monospace);
   font-size: var(--text-caption);
   color: var(--ink-faint);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .cron-card__name {
   font-size: var(--text-label);
@@ -8426,11 +8746,19 @@ button.activity-card:hover {
   font-size: var(--text-caption);
   padding: 1px 8px;
 }
+.cron-tag--mono {
+  font-family: var(--mono, monospace);
+}
+/* The label is the target: 36 px square around a 34×19 switch, so a finger never misses. */
 .cron-switch {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 4px;
+  right: 6px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   cursor: pointer;
 }
 .cron-switch input {
@@ -8667,6 +8995,20 @@ button.activity-card:hover {
   justify-content: center;
   min-height: 160px;
 }
+/* Under 960 px the list and its preview stack (2027-01-01, the 系统 page review): the grid
+   used to keep a 220 px list beside a 70 px preview on a 320 px phone. */
+@media (max-width: 959px) {
+  .history-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .history-list {
+    max-height: 320px;
+  }
+  .history-detail--empty {
+    min-height: 0;
+    padding: 12px;
+  }
+}
 .history-detail__head {
   display: flex;
   flex-wrap: wrap;
@@ -8854,6 +9196,52 @@ button.activity-card:hover {
   font-size: var(--text-caption);
   font-weight: 600;
   padding: 0 6px;
+}
+/* A top-level group of the config form (2027-01-01): a header, and its fields under it only
+   while it is open. The whole form is about 1,600 inputs; it used to render at once. */
+.cfg-group {
+  border-radius: 14px;
+  padding: 0 12px;
+  display: grid;
+  gap: 8px;
+  box-shadow: var(--shadow-card);
+}
+.cfg-group__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-strong);
+  font: 600 var(--text-label)/1.3 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.cfg-group__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cfg-group__chevron {
+  flex: none;
+  color: var(--ink-faint);
+  transition: rotate var(--dur-fast) var(--motion-quart);
+}
+.cfg-group__chevron[data-open] {
+  rotate: 90deg;
+}
+.cfg-group__body {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+.cfg-object--bare {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
 .cfg-array-row {
   display: flex;
@@ -9220,6 +9608,50 @@ button.activity-card:hover {
   margin: 0;
   font-size: var(--text-caption);
   color: var(--ink-faint);
+}
+/* An empty state that carries the way out (渠道 → 向导, 2027-01-01): sentence and button on
+   one row while there is room, the button under it on a phone. */
+.ops-empty--with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ops-empty--with-action .btn {
+  flex: none;
+}
+
+/* A file named for what it is, its whole path folded under the name (FilePath.tsx, 2027-01-01). */
+.path-fold {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--ink-faint);
+}
+.path-fold__summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.path-fold__summary::-webkit-details-marker {
+  display: none;
+}
+.path-fold__summary::before {
+  content: "▸";
+  flex: none;
+}
+.path-fold[open] > .path-fold__summary::before {
+  content: "▾";
+}
+.path-fold__path {
+  display: block;
+  padding: 2px 0 6px 14px;
+  font-family: var(--mono, monospace);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
 }
 .ops-dirty {
   font-size: var(--text-caption);

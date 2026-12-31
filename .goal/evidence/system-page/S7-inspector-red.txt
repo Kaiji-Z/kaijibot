@@ -1,0 +1,13 @@
+     ✓ with no section open it is the table of contents: six groups, their sections 17ms
+     ✓ an open section says what it is for, and offers the methods its screens call 3ms
+     ✓ a method's button puts the console in the address with the method's name 4ms
+     ✓ a section's details have a way to the console without a method 2ms
+     ✓ the console's own details: every method goes there directly 1ms
+     ✓ a section this build does not have is the table of contents again 2ms
+     × the methods a section calls sit folded behind a developer's disclosure 5ms
+     ✓ the console picks the method the address names, prefills its example, then drops the name 66ms
+     ✓ a name that came with the address is picked the same way 55ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+TestingLibraryElementError: Unable to find an element by: [data-testid="inspector-system-methods"]
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)

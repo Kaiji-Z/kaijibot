@@ -136,6 +136,23 @@ describe("BotsSection", () => {
     expect(screen.getByTestId("bots-overview").textContent).toContain("🤖 Main");
   });
 
+  it("a bot card's second line is its model, or that it has none — not the workspace path", async () => {
+    // 2027-01-01, the 系统 page review: the card's one line under the name was
+    // 「zai/glm-5.3-flash · /ws/main」, and a bot without a model read 「— · /ws/writer」.
+    await renderSection();
+    const main = screen.getByTestId("bots-card-main");
+    expect(main.textContent).toContain("zai/glm-5.3-flash");
+    expect(main.textContent).not.toContain("/ws/main");
+    const writer = screen.getByTestId("bots-card-writer");
+    expect(writer.textContent).toContain(i18n.t("bots.noModel"));
+    expect(writer.textContent).not.toContain("/ws/writer");
+    // The workspace is still one tap away, in the detail.
+    fireEvent.click(writer);
+    await waitAnswered(() => {
+      expect(screen.getByTestId("bots-overview").textContent).toContain("/ws/writer");
+    });
+  });
+
   it("新建 goes out as agents.create and the list reloads", async () => {
     await renderSection();
     fireEvent.click(screen.getByTestId("bots-create"));

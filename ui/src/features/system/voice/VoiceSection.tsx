@@ -13,6 +13,7 @@ import {
   type TtsProviderEntry,
   type TtsStatus,
 } from "../../../rpc/system-data.ts";
+import { FilePath } from "../FilePath.tsx";
 
 // 系统 › 语音 (T5.6, new surface): the TTS strip (enabled + prefs path) with the master toggle
 // (confirm → tts.enable/disable), the provider picker (tts.providers; save behind a confirm →
@@ -131,7 +132,7 @@ export function VoiceSection() {
               </Button>
             )}
           </div>
-          <p className="ops-row__meta">{status.prefsPath}</p>
+          {status.prefsPath ? <FilePath path={status.prefsPath} labelKey="voice.file" /> : null}
         </div>
       ) : null}
 

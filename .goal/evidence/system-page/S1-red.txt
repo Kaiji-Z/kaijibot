@@ -1,0 +1,19 @@
+     × with no model configured it says so in plain words and offers the way to the models page 76ms
+     × a real failure keeps its first line of reason — not the paths — and offers no setup 57ms
+     × a working memory reads as it did 55ms
+     ✓ tells the one case a person can act on — nothing configured — from any other failure 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/system/overview/OverviewSection.test.tsx > OverviewSection's memory row > with no model configured it says so in plain words and offers the way to the models page
+AssertionError: expected 'MemoryMemory is down: No API key foun…' to contain 'Memory isn\'t up yet because no model…'
+Expected: "Memory isn't up yet because no model is configured. It comes up on its own once one is."
+Received: "MemoryMemory is down: No API key found for provider "openai". Auth store: … (agentDir: …). Configure auth for this agent (kaijibot agents add)"
+ FAIL  |ui| ui/src/features/system/overview/OverviewSection.test.tsx > OverviewSection's memory row > a real failure keeps its first line of reason — not the paths — and offers no setup
+AssertionError: expected null to be 'failed' // Object.is equality
+- Expected:
++ Received:
+ FAIL  |ui| ui/src/features/system/overview/OverviewSection.test.tsx > OverviewSection's memory row > a working memory reads as it did
+AssertionError: expected null to be 'ok' // Object.is equality
+- Expected:
++ Received:
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)

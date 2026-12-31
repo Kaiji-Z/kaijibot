@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/system?section=security"}
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { i18n } from "../../../i18n/index.ts";
 import { SystemRig, type Responder } from "../../../test-fixtures/system-rig.tsx";
@@ -75,6 +75,11 @@ describe("SecuritySection permission modes", () => {
     expect(radio("full").checked).toBe(true);
     expect(radio("ask").checked).toBe(false);
     expect(screen.queryByTestId("security-mode-custom")).toBeNull();
+    // The permissions file is named for what it is; its whole path sits folded under the name
+    // (2027-01-01, the 系统 page review).
+    expect(
+      within(screen.getByTestId("security-card")).getByTestId("file-path-summary").textContent,
+    ).toBe(i18n.t("security.file", { name: "approvals.json" }));
   });
 
   it("reads the ask preset as 请求批准", async () => {

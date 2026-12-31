@@ -209,8 +209,9 @@ export function BotsSection() {
                   <span className="bots-card__badge">{t("bots.defaultBadge")}</span>
                 ) : null}
               </span>
+              {/* The model, or that there is none; the workspace is in the detail (2027-01-01). */}
               <span className="bots-card__sub">
-                {modelLabel(agent.model)} · {agent.workspace || "—"}
+                {modelLabel(agent.model) !== "—" ? modelLabel(agent.model) : t("bots.noModel")}
               </span>
             </span>
           </button>

@@ -1,0 +1,18 @@
+ ✓ |ui| ui/src/features/system/cron/CronForm.body.test.ts (4 tests) 2ms
+     × renders the strip, filter pills and job cards from cron.list 82ms
+     ✓ toggles a job through cron.update and runs it through cron.run 79ms
+     ✓ expands a card, loads its runs and links the run chat 62ms
+     × says each schedule in words on the card, and keeps the expression in the detail 59ms
+     ✓ creates a job through the form with the built cron.add body 147ms
+     ✓ deletes a job only after the inline confirm 115ms
+ FAIL  |ui| ui/src/features/system/cron/schedule-text.test.ts [ ui/src/features/system/cron/schedule-text.test.ts ]
+Error: Failed to resolve import "../../i18n/index.ts" from "ui/src/features/system/cron/schedule-text.test.ts". Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |ui| ui/src/features/system/cron/CronSection.test.tsx > CronSection > renders the strip, filter pills and job cards from cron.list
+AssertionError: expected '✓0 9 * * *morning briefmainzai/glm-5.1' to contain 'Daily at 09:00'
+Received: "✓0 9 * * *morning briefmainzai/glm-5.1"
+ FAIL  |ui| ui/src/features/system/cron/CronSection.test.tsx > CronSection > says each schedule in words on the card, and keeps the expression in the detail
+AssertionError: expected '✓0 9 * * *morning briefmainzai/glm-5.1' to contain 'Daily at 09:00'
+Received: "✓0 9 * * *morning briefmainzai/glm-5.1"
+ Test Files  2 failed | 1 passed (3)
+      Tests  2 failed | 8 passed (10)

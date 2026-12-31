@@ -11,8 +11,9 @@ export function AddUserForm({
   testIdPrefix,
   onDone,
 }: {
-  /** `user` for the entrance, `user-menu` for the topbar menu: test ids are `<prefix>-add-…`. */
-  testIdPrefix: "user" | "user-menu";
+  /** `user` for the entrance, `user-menu` for the topbar menu, `system-users` for 系统 › 用户:
+   *  test ids are `<prefix>-add-…`. */
+  testIdPrefix: "user" | "user-menu" | "system-users";
   onDone?: () => void;
 }) {
   const { t } = useI18n();

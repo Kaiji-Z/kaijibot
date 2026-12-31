@@ -1,8 +1,14 @@
-// The system page's table of contents (spec §5.9, §14.3): five groups, twenty-four sections,
+// The system page's table of contents (spec §5.9, §14.3): six groups, twenty-five sections,
 // and for each what it is for and which gateway methods its screens call. Pure data — the page,
 // the selector column and the details column all read it.
 
-export type SystemGroup = "everyday" | "automation" | "maintenance" | "access" | "diagnostics";
+export type SystemGroup =
+  | "everyday"
+  | "automation"
+  | "maintenance"
+  | "access"
+  | "diagnostics"
+  | "advanced";
 
 /** The groups in the order of the list and of the selector column. */
 export const SYSTEM_GROUPS: readonly SystemGroup[] = [
@@ -11,6 +17,8 @@ export const SYSTEM_GROUPS: readonly SystemGroup[] = [
   "maintenance",
   "access",
   "diagnostics",
+  // 2027-01-01 (the 系统 page review): the developer pages, folded at the end of the list.
+  "advanced",
 ];
 
 export const GROUP_LABEL_KEYS: Readonly<Record<SystemGroup, string>> = {
@@ -19,6 +27,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<SystemGroup, string>> = {
   maintenance: "system.group.maintenance",
   access: "system.group.access",
   diagnostics: "system.group.diagnostics",
+  advanced: "system.group.advanced",
 };
 
 export type SystemSection = {
@@ -35,10 +44,10 @@ export const SYSTEM_SECTIONS: readonly SystemSection[] = [
   { id: "tasks", labelKey: "system.section.tasks", group: "everyday" },
   { id: "skills", labelKey: "system.section.skills", group: "everyday" },
   { id: "cognitive", labelKey: "system.section.cognitive", group: "everyday" },
+  { id: "users", labelKey: "system.section.users", group: "everyday" },
   { id: "cron", labelKey: "system.section.cron", group: "automation" },
   { id: "history", labelKey: "system.section.history", group: "automation" },
   { id: "dialogues", labelKey: "system.section.dialogues", group: "automation" },
-  { id: "config", labelKey: "system.section.config", group: "maintenance" },
   { id: "update", labelKey: "system.section.update", group: "maintenance" },
   { id: "wizard", labelKey: "system.section.wizard", group: "maintenance" },
   { id: "devices", labelKey: "system.section.devices", group: "access" },
@@ -51,8 +60,28 @@ export const SYSTEM_SECTIONS: readonly SystemSection[] = [
   { id: "nodes", labelKey: "system.section.nodes", group: "access" },
   { id: "secrets", labelKey: "system.section.secrets", group: "access" },
   { id: "logs", labelKey: "system.section.logs", group: "diagnostics" },
-  { id: "console", labelKey: "system.section.console", group: "diagnostics" },
+  { id: "config", labelKey: "system.section.config", group: "advanced" },
+  { id: "console", labelKey: "system.section.console", group: "advanced" },
 ];
+
+/** The group whose pages stand folded at the end of the list until asked for. */
+export const FOLDED_GROUP: SystemGroup = "advanced";
+
+/**
+ * The 常用 row (2027-01-01): what a person opens most days, ahead of the groups — the list is
+ * two screens long on a phone, and 「安全」 (the command permission) stood eighteenth.
+ */
+export const QUICK_SECTIONS: readonly string[] = [
+  "overview",
+  "bots",
+  "models",
+  "cognitive",
+  "security",
+];
+
+export function isQuickSection(id: string | null | undefined): boolean {
+  return id != null && QUICK_SECTIONS.includes(id);
+}
 
 export function sectionsOf(group: SystemGroup): readonly SystemSection[] {
   return SYSTEM_SECTIONS.filter((entry) => entry.group === group);
@@ -110,6 +139,8 @@ export const SECTION_METHODS: Readonly<Record<string, readonly string[]>> = {
     "cognitive.corrections.list",
     "cognitive.corrections.users",
   ],
+  // 系统 › 用户 (2027-01-01): rename and remove were console-only until this page.
+  users: ["ui.users.list", "ui.users.create", "ui.users.rename", "ui.users.remove"],
   cron: [
     "cron.list",
     "cron.status",

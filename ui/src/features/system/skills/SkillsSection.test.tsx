@@ -67,11 +67,11 @@ describe("SkillsSection", () => {
     const weather = screen.getByTestId("skills-row-weather").textContent ?? "";
     expect(weather).toContain("curl");
     expect(weather).toContain("WEATHER_KEY");
-    expect(weather).toContain("blocked by allowlist");
+    expect(weather).toContain("not on the allow list");
     const nanoPdf = screen.getByTestId("skills-row-nano-pdf").textContent ?? "";
     expect(nanoPdf).toContain("disabled");
-    expect(nanoPdf).not.toContain("blocked");
-    expect(nanoPdf).not.toContain("Missing");
+    expect(nanoPdf).not.toContain("allow list");
+    expect(nanoPdf).not.toContain("Needs");
 
     fireEvent.change(screen.getByTestId("skills-search-input"), { target: { value: "pdf" } });
     fireEvent.click(screen.getByTestId("skills-search"));
@@ -88,5 +88,45 @@ describe("SkillsSection", () => {
       source: "clawhub",
       slug: "nano-pdf",
     });
+  });
+
+  it("the skills that can run come first in a group; a long description is clamped and opens on tap", async () => {
+    // 2027-01-01, the 系统 page review: a stopped skill listed first read as the group's head,
+    // and a skill's paragraph-long description pushed the next card off the screen.
+    const long = "A skill with a great deal to say about itself. ".repeat(8).trim();
+    const r = responders();
+    r["skills.status"] = () => ({
+      skills: [
+        {
+          name: "alpha-off",
+          source: "workspace",
+          eligible: false,
+          disabled: true,
+          description: "First in the list, but off.",
+        },
+        { name: "beta-on", source: "workspace", eligible: true, description: long },
+      ],
+    });
+    rig = await SystemRig.start(r);
+    render(<SkillsSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("skills-row-beta-on")).toBeDefined();
+    });
+    const off = screen.getByTestId("skills-row-alpha-off");
+    const on = screen.getByTestId("skills-row-beta-on");
+    // `on` precedes `off` in the document.
+    expect(on.compareDocumentPosition(off) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The long description is clamped to three lines until asked for; a short one never is.
+    const desc = screen.getByTestId("skills-desc-beta-on");
+    expect(desc.className).toContain("skills-row__desc--clamp");
+    const toggle = screen.getByTestId("skills-desc-toggle-beta-on");
+    expect(toggle.textContent).toBe(i18n.t("skills.more"));
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("skills-desc-beta-on").className).not.toContain("--clamp");
+    expect(screen.getByTestId("skills-desc-toggle-beta-on").textContent).toBe(
+      i18n.t("skills.less"),
+    );
+    expect(screen.queryByTestId("skills-desc-toggle-alpha-off")).toBeNull();
   });
 });

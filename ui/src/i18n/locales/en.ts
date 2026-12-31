@@ -162,6 +162,7 @@ export const en: TranslationMap = {
       tasks: "Tasks",
       skills: "Skills",
       cognitive: "Cognition",
+      users: "Users",
       cron: "Scheduled jobs",
       history: "History",
       dialogues: "Dialogue logs",
@@ -181,35 +182,35 @@ export const en: TranslationMap = {
       logs: "Logs",
     },
     coordinationIntro:
-      "Both switches are config keys and default OFF — turning them on lets bots hand work to each other.",
-    coordSpawnLabel: "Let bots spawn subtasks for other bots",
-    coordSpawnDesc: "On: any bot can sessions_spawn into any other bot.",
+      "Both switches are off by default. Turn them on to let bots hand work to each other and message each other.",
+    coordSpawnLabel: "Let bots hand subtasks to other bots",
+    coordSpawnDesc: "On: any bot can hand part of its work to any other bot.",
     coordSendLabel: "Let bots message other bots",
-    coordSendDesc: "On: cross-bot sessions_send works.",
+    coordSendDesc: "On: bots can talk to each other directly.",
     coordOn: "On",
     coordOff: "Off",
     coordSpawnConfirmOn:
-      'Turn ON cross-bot subtasks? This writes agents.defaults.subagents.allowAgents = ["*"].',
+      "Turn on cross-bot subtasks? Any bot will be able to hand work to any other bot.",
     coordSpawnConfirmOff:
-      "Turn OFF cross-bot subtasks? This writes agents.defaults.subagents.allowAgents = [].",
+      "Turn off cross-bot subtasks? Bots will no longer hand work to each other.",
     coordSendConfirmOn:
-      'Turn ON cross-bot messaging? This writes tools.agentToAgent.enabled = true with allow = ["*"].',
-    coordSendConfirmOff:
-      "Turn OFF cross-bot messaging? This writes tools.agentToAgent.enabled = false.",
-    coordConfirmNote: "The gateway hot-reloads the config; the page re-reads it to confirm.",
-    coordListReplaced: "This change replaces the configured list ({list}) in full.",
+      "Turn on cross-bot messaging? Any bot will be able to message any other bot.",
+    coordSendConfirmOff: "Turn off cross-bot messaging? Bots will no longer message each other.",
+    coordConfirmNote: "It takes effect right away; the page reads it again to confirm.",
+    coordListReplaced: "This replaces the bots now on the list ({list}).",
     coordinationLoadFailed: "The config could not be read: {error}",
     coordWriteFailed: "The write failed: {error}",
     coordNoteSendCap:
-      "Cross-bot messaging has an anti-spam cap (session.agentToAgent.maxPingPongTurns).",
+      "Bots messaging each other have a turn cap, so two of them can't go on forever.",
     coordNoteSpawnCap: "Each session runs at most 5 concurrent subtasks.",
-    moreComing: "More sections arrive with the later cards.",
     group: {
+      quick: "Quick access",
       everyday: "Everyday",
       automation: "Automation",
       maintenance: "Setup & maintenance",
       access: "Access & security",
       diagnostics: "Diagnostics",
+      advanced: "Advanced",
     },
     // What each section is for — the details column (spec §14.3).
     desc: {
@@ -226,6 +227,8 @@ export const en: TranslationMap = {
         "The skills a bot can use: bundled with the project, in the workspace, or installed from ClawHub; search, install and update them here.",
       cognitive:
         "What KaijiBot knows about each user: profiles, insights, corrections and the record of its self-evolution. Look here if you want the bot to understand you better.",
+      users:
+        "Who uses this KaijiBot: add, rename and remove names. Each name has its own profile and its own conversation with the bots; the bot's memory, skills and tasks, and the other sessions opened from this screen, are shared.",
       cron: "Scheduled jobs: when, and which bot does what. Create, change, delete, run one now, and read the run history.",
       history:
         "The record of every conversation: read the messages, compact the context, branch from a checkpoint, delete a conversation.",
@@ -255,6 +258,26 @@ export const en: TranslationMap = {
     loading: "Loading…",
     refresh: "Refresh",
     copy: "Copy",
+    // 系统 › 用户 (2027-01-01): who uses this KaijiBot.
+    users: {
+      scope:
+        "Each name has its own profile and its own conversation with the bots; the bot's memory, skills and tasks, and the other sessions opened from this screen, are shared by everyone.",
+      inUse: "Using now",
+      default: "Default",
+      use: "Use this name",
+      rename: "Rename",
+      newName: "New name",
+      save: "Save",
+      cancel: "Cancel",
+      remove: "Remove",
+      removeConfirm: "Remove “{name}”?",
+      removeStays:
+        "Its profile files and conversations stay on disk; the name just leaves the list.",
+      off: "Multi-user is off — the UI has one name. Turn it on and the names are listed here.",
+      listFailed: "Could not read the names: {error}",
+      actionFailed: "It did not work: {error}",
+      retry: "Retry",
+    },
     overview: {
       version: "Server version",
       sessions: "Sessions",
@@ -269,8 +292,11 @@ export const en: TranslationMap = {
       cognitiveOn: "on · {users} users · {domains} domains · {insights} insights",
       cognitiveOff: "off",
       memory: "Memory",
-      memoryOk: "embeddings ok ({provider})",
-      memoryFail: "embedding failed: {error}",
+      memoryOk: "working ({provider})",
+      memoryNoModel:
+        "Memory isn't up yet because no model is configured. It comes up on its own once one is.",
+      memorySetup: "Set up a model",
+      memoryFail: "Memory is down: {error}",
       unavailable: "The health summary is unavailable.",
     },
     devices: {
@@ -695,6 +721,7 @@ export const en: TranslationMap = {
     create: "New bot",
     createDesc: "Creates a bot (agents.create) — the id is derived from the name.",
     defaultBadge: "default",
+    noModel: "No model set",
     empty: "No bots yet.",
     kvId: "Bot ID",
     kvWorkspace: "Workspace",
@@ -775,7 +802,7 @@ export const en: TranslationMap = {
     searchPlaceholder: "Search providers",
     groupCustom: "Custom providers",
     addCustom: "Add custom provider",
-    noSelection: "Pick a provider on the left.",
+    noSelection: "Pick a provider to see its models.",
     protocol: "Protocol",
     baseUrl: "Base URL",
     modelId: "Model ID",
@@ -804,7 +831,8 @@ export const en: TranslationMap = {
   },
 
   usage: {
-    partial: "{n} of 3 usage RPCs failed — data may be incomplete.",
+    partial: "Couldn't load {n} of the 3 usage figures — the data may be incomplete.",
+    empty: "Nothing spent in the last {n} days. Numbers show up here after the first conversation.",
     updated: "Updated {time}",
     totalCost: "Total cost",
     periodDays: "{n}-day period",
@@ -862,8 +890,11 @@ export const en: TranslationMap = {
     groupBundled: "Bundled",
     enabled: "enabled",
     disabled: "disabled",
-    blocked: "blocked by allowlist",
-    missing: "Missing: {list}",
+    blocked: "not on the allow list",
+    missing: "Needs {list} before it can run.",
+    listSep: ", ",
+    more: "Show more",
+    less: "Show less",
     update: "Update",
     updating: "Updating…",
     clawhubSearch: "ClawHub search",
@@ -940,12 +971,33 @@ export const en: TranslationMap = {
       off: "Off",
       jobs: "Jobs",
       nextWake: "Next wake",
-      disabledNote: "The scheduler is off — enable it with config cron.enabled: true.",
+      disabledNote:
+        "Scheduled jobs are off and won't run when due. The switch is under Advanced › Config.",
     },
     filter: {
       all: "All",
       enabled: "Enabled",
       disabled: "Disabled",
+    },
+    schedule: {
+      daily: "Daily at {time}",
+      weekly: "{days} at {time}",
+      monthly: "Monthly on day {day} at {time}",
+      once: "Once, {time}",
+      day: { one: "Daily", other: "Every {n} days" },
+      hour: { one: "Hourly", other: "Every {n} hours" },
+      minute: { one: "Every minute", other: "Every {n} minutes" },
+      second: { one: "Every second", other: "Every {n} seconds" },
+      listSep: ", ",
+      weekday: {
+        0: "Sunday",
+        1: "Monday",
+        2: "Tuesday",
+        3: "Wednesday",
+        4: "Thursday",
+        5: "Friday",
+        6: "Saturday",
+      },
     },
     searchPlaceholder: "Search jobs…",
     new: "New job",
@@ -1029,7 +1081,7 @@ export const en: TranslationMap = {
   history: {
     searchPlaceholder: "Search sessions…",
     empty: "No sessions yet.",
-    selectOne: "Pick a session on the left to preview it.",
+    selectOne: "Pick a session to see what's in it.",
     delete: "Delete",
     deleteConfirm: "Delete this session and its transcript? This cannot be undone.",
     confirmYes: "Delete",
@@ -1051,7 +1103,7 @@ export const en: TranslationMap = {
   },
   config: {
     form: {
-      searchPlaceholder: "Search the config (tag:xxx filters by tag)…",
+      searchPlaceholder: "Search settings…",
       advanced: "Show advanced",
       quickFields: "Quick fields",
       analyze: "Analyze",
@@ -1110,7 +1162,8 @@ export const en: TranslationMap = {
 
   update: {
     version: "Server version",
-    note: "The gateway builds, installs and restarts itself; this page reconnects afterwards.",
+    file: "Config file: {name}",
+    note: "KaijiBot downloads and installs the new version itself, then restarts; this page reconnects afterwards.",
     run: "Check for updates & install",
     running: "Running…",
     confirm: "Run the update now? The gateway restarts itself.",
@@ -1130,7 +1183,8 @@ export const en: TranslationMap = {
 
   channels: {
     probe: "Probe accounts",
-    empty: "No channels configured.",
+    empty: "No channels configured yet.",
+    setup: "Set up a channel",
     noAccounts: "No accounts on this channel.",
     logout: "Log out",
     logoutConfirm: "Log {channel} out on the gateway?",
@@ -1141,6 +1195,7 @@ export const en: TranslationMap = {
 
   voice: {
     tts: "Text to speech",
+    file: "Speech settings live in {name}",
     enable: "Enable",
     disable: "Disable",
     enableConfirm: "Enable text-to-speech?",
@@ -1161,6 +1216,7 @@ export const en: TranslationMap = {
 
   security: {
     title: "Command approval policy",
+    file: "Permissions live in {name}",
     mode: {
       label: "Command permission",
       full: "Full access",
@@ -1199,7 +1255,7 @@ export const en: TranslationMap = {
   },
 
   plugins: {
-    note: "The list is the configured plugins.entries in kaijibot.json.",
+    note: "The plugins KaijiBot has installed; each one can be turned off or on.",
     empty: "No plugins configured.",
     enable: "Enable",
     disable: "Disable",
@@ -1216,8 +1272,7 @@ export const en: TranslationMap = {
     last: "Last heartbeat",
     none: "No heartbeat event recorded yet.",
     enableTitle: "Heartbeat switch",
-    enableNote:
-      "The gateway-wide heartbeat switch (the same toggle `kaijibot system heartbeat off` writes).",
+    enableNote: "The heartbeat switch for the whole service; it applies to every bot.",
     turnOn: "Turn on",
     turnOff: "Turn off",
     toggleConfirm: "Switch the heartbeat to {state}?",
@@ -1252,7 +1307,7 @@ export const en: TranslationMap = {
 
   secrets: {
     resolveTitle: "Resolve secret refs",
-    note: "Shows only which paths are set, inactive refs and diagnostics — values are never displayed.",
+    note: "Shows only which ones are set and which are not in effect — the values themselves are never shown.",
     command: "Command",
     targets: "Target ids",
     targetsPlaceholder: "comma-separated target ids…",
@@ -1275,7 +1330,7 @@ export const en: TranslationMap = {
     search: "Search methods…",
     count: "{count} methods",
     noMatch: "No method matches.",
-    pickOne: "Pick a method on the left to inspect and call it.",
+    pickOne: "Pick a method to read about it and call it.",
     dangerTag: "dangerous",
     noNote: "No note for this method yet.",
     docs: "Protocol docs",
@@ -1476,6 +1531,7 @@ export const en: TranslationMap = {
     // System: what the section is for, and the methods behind it.
     systemPick: "Pick a section on the left.",
     systemMethods: "Related methods",
+    systemMethodsFold: "Developer: gateway methods",
     systemConsoleNote: "Every gateway method can be called here directly.",
     systemDanger: "Changes things",
     systemOpenConsole: "Open the console",

@@ -8,6 +8,7 @@ import {
   setExecApprovals,
   type ExecApprovalsSnapshot,
 } from "../../../rpc/system-data.ts";
+import { FilePath } from "../FilePath.tsx";
 import {
   effectiveValuesOf,
   execPolicyValuesOf,
@@ -142,7 +143,7 @@ export function SecuritySection() {
 
       <div className="ops-card" data-testid="security-card">
         <p className="ops-card__title">{t("security.title")}</p>
-        {snapshot?.path ? <p className="ops-row__meta">{snapshot.path}</p> : null}
+        {snapshot?.path ? <FilePath path={snapshot.path} labelKey="security.file" /> : null}
         <fieldset className="ops-modes" data-testid="security-modes">
           <legend className="ops-modes__legend">{t("security.mode.label")}</legend>
           {PICKABLE_MODES.map((mode) => (

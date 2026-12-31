@@ -1,0 +1,2 @@
+All matched files use the correct format.
+Finished in 252ms on 48 files using 12 threads.

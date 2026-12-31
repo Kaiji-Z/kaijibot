@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { declarations, parseRules, selectorsOf, styleOf } from "../test-fixtures/css-rules.ts";
 
 // The page header's words on a narrow screen. A label there is one line, whatever the width:
 // CJK text may break between any two characters, so a word that is allowed to shrink collapses
@@ -10,75 +11,16 @@ import { describe, expect, it } from "vitest";
 // text (the way method-coverage.test.ts reads a source file): what never wraps, what gives way
 // and in which order, and that each threshold covers the widest the bar's parts really need.
 
-type CssRule = { context: string; selector: string; body: string };
-
-/** Every rule of a stylesheet, each with the at-rule it sits in (`""` at the top level). */
-function parseRules(css: string): CssRule[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@import[^;]*;/g, "");
-  const rules: CssRule[] = [];
-  const walk = (context: string, start: number, end: number): number => {
-    let index = start;
-    for (;;) {
-      const open = text.indexOf("{", index);
-      // Past the parent's closing brace, so the caller does not read it as part of a selector.
-      if (open < 0 || open >= end) {
-        return end + 1;
-      }
-      const prelude = text.slice(index, open).trim().replace(/\s+/g, " ");
-      let depth = 1;
-      let cursor = open + 1;
-      while (cursor < end && depth > 0) {
-        const char = text[cursor];
-        if (char === "{") {
-          depth += 1;
-        } else if (char === "}") {
-          depth -= 1;
-        }
-        cursor += 1;
-      }
-      const body = text.slice(open + 1, cursor - 1);
-      if (/^@(media|container|supports|layer)\b/.test(prelude)) {
-        index = walk(prelude, open + 1, cursor - 1);
-      } else {
-        rules.push({ context, selector: prelude, body });
-        index = cursor;
-      }
-    }
-  };
-  walk("", 0, text.length);
-  return rules;
-}
-
-function declarations(body: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const entry of body.split(";")) {
-    const colon = entry.indexOf(":");
-    if (colon > 0) {
-      out[entry.slice(0, colon).trim()] = entry
-        .slice(colon + 1)
-        .trim()
-        .replace(/\s+/g, " ");
-    }
-  }
-  return out;
-}
-
-const selectorsOf = (rule: CssRule): string[] =>
-  rule.selector.split(",").map((selector) => selector.trim());
-
-const css = readFileSync(path.join(import.meta.dirname, "../styles/index.css"), "utf8");
-const rules = parseRules(css);
+const rules = parseRules(
+  readFileSync(path.join(import.meta.dirname, "../styles/index.css"), "utf8"),
+);
 
 /**
  * What applies to `selector` in an at-rule (`""` at the top level): the declarations of every
  * rule that names it — its own, and those of the groups it is part of — later ones winning.
  */
 function style(selector: string, context = ""): Record<string, string> {
-  const found = rules.filter(
-    (rule) => rule.context === context && selectorsOf(rule).includes(selector),
-  );
-  expect(found.length, `${context ? `${context} ` : ""}{ ${selector} }`).toBeGreaterThan(0);
-  return Object.assign({}, ...found.map((rule) => declarations(rule.body)));
+  return styleOf(rules, selector, context);
 }
 
 /** The selectors a `@container topbar (…)` rule hides outright. */

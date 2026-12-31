@@ -15,6 +15,8 @@ const LONG_DESC = "x".repeat(220);
 
 const schema = {
   type: "object",
+  // The real schema is titled after itself; the root's legend used to say so.
+  title: "KaijiBotConfig",
   properties: {
     cognitive: {
       type: "object",
@@ -93,7 +95,40 @@ const waitAnswered = async (check: () => void): Promise<void> => {
   });
 };
 
+const openGroup = (key: string) => fireEvent.click(screen.getByTestId(`cfg-group-${key}`));
+
 describe("ConfigSection", () => {
+  it("the groups stand folded until opened, and a search opens the ones it finds", async () => {
+    // 2027-01-01, the 系统 page review: the real form is ~11,000 nodes and 1,600 inputs on
+    // first paint. Each top-level group is a header now; its fields render when it opens,
+    // and a search opens what it finds without a click.
+    rig = await SystemRig.start(responders());
+    render(<ConfigSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("cfg-group-cognitive")).toBeDefined();
+    });
+    expect(screen.getByTestId("cfg-group-cognitive").getAttribute("aria-expanded")).toBe("false");
+    // The root's own title is the schema's name; the page already says 配置.
+    expect(screen.getByTestId("cfg-tree").textContent).not.toContain("KaijiBotConfig");
+    expect(screen.queryByTestId("cfg-cognitive.enabled")).toBeNull();
+    expect(screen.queryByTestId("cfg-websearch.apiKey")).toBeNull();
+    expect(screen.queryByTestId("cfg-agent.message")).toBeNull();
+    // One opens; the others stay as they are.
+    openGroup("websearch");
+    expect(screen.getByTestId("cfg-group-websearch").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("cfg-websearch.apiKey")).toBeDefined();
+    expect(screen.queryByTestId("cfg-cognitive.enabled")).toBeNull();
+    // A search opens the groups it finds, folded or not.
+    fireEvent.change(screen.getByTestId("cfg-search"), { target: { value: "enabled" } });
+    expect(screen.getByTestId("cfg-cognitive.enabled")).toBeDefined();
+    expect(screen.queryByTestId("cfg-websearch.apiKey")).toBeNull();
+    // Clearing the search returns to what was opened by hand.
+    fireEvent.change(screen.getByTestId("cfg-search"), { target: { value: "" } });
+    expect(screen.queryByTestId("cfg-cognitive.enabled")).toBeNull();
+    expect(screen.getByTestId("cfg-websearch.apiKey")).toBeDefined();
+  });
+
   it("loads config.get + config.schema and renders the tree, issues and clean state", async () => {
     rig = await SystemRig.start(responders());
     render(<ConfigSection />);
@@ -101,6 +136,8 @@ describe("ConfigSection", () => {
     await waitFor(() => {
       expect(screen.getByTestId("cfg-tree")).toBeDefined();
     });
+    openGroup("cognitive");
+    openGroup("websearch");
     expect(screen.getByTestId("cfg-cognitive.enabled")).toBeDefined();
     expect(screen.getByTestId("cfg-websearch.apiKey")).toBeDefined();
     expect(screen.getByTestId("cfg-issues").textContent).toContain("should be a boolean");
@@ -112,8 +149,9 @@ describe("ConfigSection", () => {
     render(<ConfigSection />);
     await rig.settle();
     await waitFor(() => {
-      expect(screen.getByTestId("cfg-websearch.apiKey")).toBeDefined();
+      expect(screen.getByTestId("cfg-group-websearch")).toBeDefined();
     });
+    openGroup("websearch");
     const masked = screen.getByTestId("cfg-websearch.apiKey").querySelector("input");
     expect(masked?.getAttribute("type")).toBe("password");
     expect(masked?.value).toBe(REDACTED_PLACEHOLDER);
@@ -246,6 +284,7 @@ describe("ConfigSection", () => {
     });
     // The strip said 「No changes」 while the tree kept the typed values (the reload after a
     // save was skipped by the stale dirty flag). This field's long help makes it a textarea.
+    openGroup("agent");
     await waitAnswered(() => {
       const control = screen
         .getByTestId("cfg-agent.message")

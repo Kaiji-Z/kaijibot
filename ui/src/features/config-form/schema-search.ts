@@ -16,7 +16,7 @@ export type ConfigSearchCriteria = {
   tags: string[];
 };
 
-function hasSearchCriteria(criteria: ConfigSearchCriteria | undefined): boolean {
+export function hasSearchCriteria(criteria: ConfigSearchCriteria | undefined): boolean {
   return Boolean(criteria && (criteria.text.length > 0 || criteria.tags.length > 0));
 }
 

@@ -25,6 +25,7 @@ import { QUICK_FIELDS } from "../../config-form/quick-fields.ts";
 import { analyzeConfigSchema } from "../../config-form/schema-analyze.ts";
 import {
   fieldMeta as resolveFieldMeta,
+  hasSearchCriteria,
   matchesNodeSearch,
   parseConfigSearchQuery,
 } from "../../config-form/schema-search.ts";
@@ -43,6 +44,10 @@ import {
 // quick fields, search (text + tag:), the analyze panel (unsupported paths) and the
 // 保存/应用 writes (config.set / config.apply under the baseHash guard). The pure logic lives
 // in ../config-form/* (copied from the old app); this component is only the React skin.
+//
+// Since 2027-01-01 (the 系统 page review) each top-level property is a group that stands
+// folded: the real form is about 11,000 nodes and 1,600 inputs, all rendered at once before.
+// A group's fields render when it opens; a search opens every group it finds.
 
 type FormState = {
   form: Record<string, unknown>;
@@ -72,6 +77,10 @@ function SchemaNodeView({
   criteria,
   showAdvanced,
   revealedPaths,
+  openGroups,
+  searchActive,
+  onToggleGroup,
+  bare = false,
   onToggleReveal,
   onPatch,
   onRemove,
@@ -84,6 +93,13 @@ function SchemaNodeView({
   criteria: ReturnType<typeof parseConfigSearchQuery>;
   showAdvanced: boolean;
   revealedPaths: Set<string>;
+  /** The top-level groups opened by hand (only the root reads them). */
+  openGroups?: ReadonlySet<string>;
+  /** A search is on: every group it finds opens. */
+  searchActive?: boolean;
+  onToggleGroup?: (key: string) => void;
+  /** An object drawn without its own fieldset and legend — a group's body. */
+  bare?: boolean;
   onToggleReveal: (path: Array<string | number>) => void;
   onPatch: (path: Array<string | number>, value: unknown) => void;
   onRemove: (path: Array<string | number>) => void;
@@ -109,6 +125,107 @@ function SchemaNodeView({
     const childValue = (
       value && typeof value === "object" && !Array.isArray(value) ? value : {}
     ) as Record<string, unknown>;
+    const childProps = {
+      formValue: formValue,
+      hints: hints,
+      criteria: criteria,
+      showAdvanced: showAdvanced,
+      revealedPaths: revealedPaths,
+      openGroups: openGroups,
+      searchActive: searchActive,
+      onToggleGroup: onToggleGroup,
+      onToggleReveal: onToggleReveal,
+      onPatch: onPatch,
+      onRemove: onRemove,
+    };
+    if (path.length === 0) {
+      // The root: each top-level object property is a group under a header, its fields
+      // rendered only while open. A property that is not an object stands as it is.
+      // No legend of its own: the root's title is the schema's name (「KaijiBotConfig」), and
+      // the page already says 配置.
+      return (
+        <div className="cfg-object cfg-object--bare" data-testid={testId}>
+          {entries.map(([childKey, childSchema]) => {
+            if (schemaType(childSchema) !== "object") {
+              return (
+                <SchemaNodeView
+                  key={childKey}
+                  schema={childSchema}
+                  value={childValue[childKey]}
+                  path={[childKey]}
+                  {...childProps}
+                />
+              );
+            }
+            const open = searchActive === true || openGroups?.has(childKey) === true;
+            const groupMeta = resolveFieldMeta([childKey], childSchema, hints);
+            return (
+              <section key={childKey} className="cfg-group">
+                <button
+                  type="button"
+                  className="cfg-group__head"
+                  data-testid={`cfg-group-${childKey}`}
+                  aria-expanded={open}
+                  onClick={() => onToggleGroup?.(childKey)}
+                >
+                  <span
+                    className="cfg-group__chevron"
+                    data-open={open ? "true" : undefined}
+                    aria-hidden
+                  >
+                    ▸
+                  </span>
+                  <span className="cfg-group__label">{groupMeta.label}</span>
+                </button>
+                {open ? (
+                  <div className="cfg-group__body">
+                    {groupMeta.help ? <p className="cfg-help">{groupMeta.help}</p> : null}
+                    <SchemaNodeView
+                      schema={childSchema}
+                      value={childValue[childKey]}
+                      path={[childKey]}
+                      bare
+                      {...childProps}
+                    />
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+          {schema.additionalProperties && typeof schema.additionalProperties === "object" ? (
+            <DynamicMapEditor
+              schema={schema.additionalProperties}
+              value={childValue}
+              path={path}
+              {...childProps}
+            />
+          ) : null}
+        </div>
+      );
+    }
+    if (bare) {
+      return (
+        <div className="cfg-object cfg-object--bare" data-testid={testId}>
+          {entries.map(([childKey, childSchema]) => (
+            <SchemaNodeView
+              key={childKey}
+              schema={childSchema}
+              value={childValue[childKey]}
+              path={[...path, childKey]}
+              {...childProps}
+            />
+          ))}
+          {schema.additionalProperties && typeof schema.additionalProperties === "object" ? (
+            <DynamicMapEditor
+              schema={schema.additionalProperties}
+              value={childValue}
+              path={path}
+              {...childProps}
+            />
+          ) : null}
+        </div>
+      );
+    }
     return (
       <fieldset className="cfg-object" data-testid={testId}>
         <legend>{meta.label}</legend>
@@ -386,6 +503,7 @@ export function ConfigSection() {
   const [query, setQuery] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [revealedPaths, setRevealedPaths] = useState(new Set<string>());
+  const [openGroups, setOpenGroups] = useState(new Set<string>());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -545,6 +663,19 @@ export function ConfigSection() {
   };
 
   const issues: ConfigIssue[] = snapshot?.issues ?? [];
+  const searchActive = hasSearchCriteria(criteria);
+
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="config-section" data-testid="system-config">
@@ -715,6 +846,9 @@ export function ConfigSection() {
             criteria={criteria}
             showAdvanced={showAdvanced}
             revealedPaths={revealedPaths}
+            openGroups={openGroups}
+            searchActive={searchActive}
+            onToggleGroup={toggleGroup}
             onToggleReveal={toggleReveal}
             onPatch={patch}
             onRemove={remove}

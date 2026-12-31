@@ -1,0 +1,6 @@
+ ✓ |ui| ui/src/i18n/terminology.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/i18n/test/translate.test.ts (12 tests) 61ms
+ ✓ |ui| ui/src/features/room/RoomsPage.test.tsx (2 tests) 148ms
+ ✓ |ui| ui/src/features/room/RoomPage.test.tsx (14 tests) 1338ms
+ Test Files  4 passed (4)
+      Tests  31 passed (31)

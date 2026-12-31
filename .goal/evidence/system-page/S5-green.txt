@@ -1,0 +1,3 @@
+ ✓ |ui| ui/src/features/system/usage/UsageSection.test.tsx (2 tests) 145ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)

@@ -128,7 +128,7 @@ describe("CronSection", () => {
       expect(screen.getByTestId("cron-card-job-1")).toBeDefined();
     });
     expect(screen.getByTestId("cron-strip").textContent).toContain("2");
-    expect(screen.getByTestId("cron-card-job-1").textContent).toContain("0 9 * * *");
+    expect(screen.getByTestId("cron-card-job-1").textContent).toContain("Daily at 09:00");
     expect(screen.getByTestId("cron-card-job-1").textContent).toContain("zai/glm-5.1");
 
     fireEvent.click(screen.getByTestId("cron-filter-disabled"));
@@ -181,6 +181,30 @@ describe("CronSection", () => {
     });
     expect(screen.getByTestId("cron-runs-job-1").textContent).toContain("1200ms");
     expect(screen.getByTestId("cron-runs-job-1").textContent).toContain("open chat");
+  });
+
+  it("says each schedule in words on the card, and keeps the expression in the detail", async () => {
+    // 2027-01-01, the 系统 page review: 「0 9 * * *」 is how a schedule is written; the card
+    // says 「每天 09:00」 / "Daily at 09:00" and keeps the expression a tap away.
+    rig = await SystemRig.start(responders());
+    render(<CronSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("cron-card-job-1")).toBeDefined();
+    });
+    const head = screen.getByTestId("cron-card-head-job-1");
+    expect(head.textContent).toContain("Daily at 09:00");
+    expect(head.textContent).not.toContain("0 9 * * *");
+    // The expression as written stays one hover away.
+    expect(screen.getByTestId("cron-schedule-job-1").getAttribute("title")).toBe("0 9 * * *");
+    expect(screen.getByTestId("cron-card-head-job-2").textContent).toContain("Hourly");
+    fireEvent.click(head);
+    await rig.settle();
+    expect(screen.getByTestId("cron-detail-job-1").textContent).toContain("0 9 * * *");
+    // Every button here is the 36 px one; the 28 px small size left the page (2027-01-01).
+    for (const id of ["cron-refresh", "cron-new", "cron-run-job-1", "cron-edit-job-1"]) {
+      expect(screen.getByTestId(id).getAttribute("data-size"), id).toBe("md");
+    }
   });
 
   it("creates a job through the form with the built cron.add body", async () => {
