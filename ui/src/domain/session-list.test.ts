@@ -4,6 +4,7 @@ import {
   listableSessions,
   roomSessionKeysOf,
   searchSessions,
+  sessionMainKey,
   sessionTitleOf,
 } from "./session-list.ts";
 import type { SessionRow } from "./types.ts";
@@ -266,5 +267,41 @@ describe("pinned, search and day groups", () => {
       untitledTitle: "Untitled",
     });
     expect(groupSessions(entries, now).map((group) => group.bucket)).toEqual(["today"]);
+  });
+});
+
+// U3 (.goal/SPEC-needs-you-activity.md §3): for a named Control UI user the bot's own
+// conversation is the user's own — `agent:<bot>:ui:<id>` — and it stands first in the list.
+describe("a named user's own conversation", () => {
+  it("sessionMainKey follows the current user", () => {
+    expect(sessionMainKey("main")).toBe("agent:main:main");
+    expect(sessionMainKey("main", { id: "operator", name: "Operator", legacy: true })).toBe(
+      "agent:main:main",
+    );
+    expect(sessionMainKey("main", { id: "kaiji", name: "Kaiji" })).toBe("agent:main:ui:kaiji");
+  });
+
+  it("the list puts the user's own conversation first and lists the dashboard sessions beside it", () => {
+    const list = listableSessions({
+      rows: {
+        "agent:writer:ui:kaiji": row("agent:writer:ui:kaiji", { updatedAt: 5 }),
+        "agent:writer:dashboard:new": row("agent:writer:dashboard:new", { updatedAt: 20 }),
+        "agent:writer:dashboard:old": row("agent:writer:dashboard:old", { updatedAt: 10 }),
+        // The legacy operator's own conversation is not this user's to pick.
+        "agent:writer:main": row("agent:writer:main", { updatedAt: 99 }),
+      },
+      botId: "writer",
+      roomSessionKeys: new Set(),
+      mainTitle: "Main conversation",
+      untitledTitle: "Untitled",
+      user: { id: "kaiji", name: "Kaiji" },
+    });
+    expect(list.map((entry) => entry.key)).toEqual([
+      "agent:writer:ui:kaiji",
+      "agent:writer:dashboard:new",
+      "agent:writer:dashboard:old",
+    ]);
+    expect(list[0]?.main).toBe(true);
+    expect(list.slice(1).every((entry) => !entry.main)).toBe(true);
   });
 });

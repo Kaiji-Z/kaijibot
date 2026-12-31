@@ -1,3 +1,4 @@
+import { mainSessionKeyFor } from "../domain/ui-user.ts";
 import { ActivityInspector } from "../features/activity/ActivityInspector.tsx";
 import { ActivityNav } from "../features/activity/ActivityNav.tsx";
 import { ConversationNav } from "../features/conversations/ConversationNav.tsx";
@@ -14,6 +15,7 @@ import { SystemInspector } from "../features/system/SystemInspector.tsx";
 import { SystemNav } from "../features/system/SystemNav.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
+import { useCurrentUiUser } from "../state/uiUserStore.ts";
 import { hasSelectorColumn, type LayoutKind } from "./breakpoints.ts";
 import type { Location, Route } from "./router.ts";
 
@@ -76,11 +78,15 @@ export function PaneSelector({ route }: { route: Location }) {
 
 export function PaneInspector({ route }: { route: Location }) {
   const tab = tabOf(route.route);
+  const currentUser = useCurrentUiUser();
   if (tab === "home") {
     if (route.route === "bot") {
       const botId = route.params.id ?? "";
       return (
-        <BotInspector botId={botId} sessionKey={route.params.session ?? `agent:${botId}:main`} />
+        <BotInspector
+          botId={botId}
+          sessionKey={route.params.session ?? mainSessionKeyFor(botId, currentUser)}
+        />
       );
     }
     if (route.route === "room" && route.params.id !== undefined) {

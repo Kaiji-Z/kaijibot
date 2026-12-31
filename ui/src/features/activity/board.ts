@@ -2,6 +2,7 @@ import { sessionBusy, WAITING_KINDS } from "../../domain/bot-status.ts";
 import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { sessionTitleOf } from "../../domain/session-list.ts";
 import type { AttentionItem, RunView, SessionRow } from "../../domain/types.ts";
+import { mainSessionKeyFor, type UiUser } from "../../domain/ui-user.ts";
 import { ACTIVITY_WINDOW_MS } from "../../state/activityBuffer.ts";
 import type { LaneRun, WallRow } from "./derive.ts";
 
@@ -65,6 +66,8 @@ export function boardCardsOf(args: {
   roomSessionKeys: ReadonlySet<string>;
   untitledTitle: string;
   now: number;
+  /** The current Control UI user (U3): a visit to the bot lands on its own conversation. */
+  user?: UiUser | null;
 }): BoardCard[] {
   const runsOf = new Map<string, LaneRun[]>();
   for (const run of args.runs) {
@@ -153,7 +156,7 @@ export function boardCardsOf(args: {
     const target =
       own ??
       freshest.find((card) => card.column === "running") ??
-      homeCardOf(freshest, item.agentId);
+      homeCardOf(freshest, item.agentId, args.user);
     // Waiting outranks working, as in the bot list: a run may well be in flight behind an
     // approval it cannot pass. A failure only claims a conversation that is not busy again.
     if (!target || (item.kind !== "run.error" && !isWaiting(item.kind))) {
@@ -170,8 +173,14 @@ export function boardCardsOf(args: {
 }
 
 /** Where a visit to the bot lands: its own conversation, else the one touched last. */
-function homeCardOf(cards: BoardCard[], botId: string | undefined): BoardCard | undefined {
-  const main = botId ? cards.find((card) => card.key === `agent:${botId}:main`) : undefined;
+function homeCardOf(
+  cards: BoardCard[],
+  botId: string | undefined,
+  user?: UiUser | null,
+): BoardCard | undefined {
+  const main = botId
+    ? cards.find((card) => card.key === mainSessionKeyFor(botId, user))
+    : undefined;
   return main ?? cards[0];
 }
 

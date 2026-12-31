@@ -7,6 +7,7 @@ import {
   type CatalogTool,
   type EntryToolOverrides,
 } from "../../../domain/tool-policy.ts";
+import { mainSessionKeyFor } from "../../../domain/ui-user.ts";
 import { useI18n } from "../../../i18n/index.ts";
 import {
   fetchAgentConfigContext,
@@ -17,6 +18,7 @@ import {
   type EffectiveTools,
   type ToolCatalog,
 } from "../../../rpc/system-data.ts";
+import { useCurrentUiUser } from "../../../state/uiUserStore.ts";
 
 // The bot tools tab (T5.2, the old Tools panel): profile + source, the live effective set for
 // the bot's main session, profile preset buttons + Inherit, and the catalog groups with
@@ -54,6 +56,7 @@ function overridesOf(context: AgentConfigContext | null): EntryToolOverrides {
 
 export function BotsToolsTab({ agentId }: { agentId: string }) {
   const { t } = useI18n();
+  const currentUser = useCurrentUiUser();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
   const request = connection.request;
@@ -72,7 +75,9 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
     Promise.all([
       fetchToolsCatalog(request, agentId),
       fetchAgentConfigContext(request, agentId),
-      fetchToolsEffective(request, agentId, `agent:${agentId}:main`).catch(() => null),
+      fetchToolsEffective(request, agentId, mainSessionKeyFor(agentId, currentUser)).catch(
+        () => null,
+      ),
     ])
       .then(([nextCatalog, nextContext, nextEffective]) => {
         setCatalog(nextCatalog);
@@ -90,7 +95,7 @@ export function BotsToolsTab({ agentId }: { agentId: string }) {
       return;
     }
     reload();
-  }, [agentId, connected, request]);
+  }, [agentId, connected, request, currentUser]);
 
   const groups = catalog.groups ?? [];
   const tools: CatalogTool[] = groups.flatMap((group) => group.tools);

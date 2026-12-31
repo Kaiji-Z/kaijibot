@@ -672,3 +672,30 @@ describe("BotPage 编辑重发", () => {
     });
   });
 });
+
+// U3 (.goal/SPEC-needs-you-activity.md §3): a named Control UI user's own conversation is
+// `agent:<bot>:ui:<id>`; the page derives it from the current user, not a fixed :main.
+describe("BotPage with a named Control UI user", () => {
+  it("pulls and subscribes the user's own conversation, agent:main:ui:<id>", async () => {
+    window.history.replaceState(null, "", "/bot?id=main");
+    act(() => {
+      stores.uiUser.setState({ current: { id: "kaiji", name: "Kaiji" }, loaded: true });
+    });
+    await handshake();
+    await waitFor(() => {
+      const history = sockets
+        .last()
+        .sentFrames()
+        .filter((frame) => (frame as { method?: string }).method === "chat.history");
+      expect(history).toHaveLength(1);
+      expect((history[0] as { params?: { sessionKey?: string } }).params?.sessionKey).toBe(
+        "agent:main:ui:kaiji",
+      );
+    });
+    const subscribe = sockets
+      .last()
+      .sentFrames()
+      .find((frame) => (frame as { method?: string }).method === "sessions.messages.subscribe");
+    expect((subscribe as { params?: { key?: string } }).params?.key).toBe("agent:main:ui:kaiji");
+  });
+});

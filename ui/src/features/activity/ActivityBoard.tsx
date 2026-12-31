@@ -5,6 +5,7 @@ import { roomSessionKeysOf } from "../../domain/session-list.ts";
 import type { Bot } from "../../domain/types.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { useCurrentUiUser } from "../../state/uiUserStore.ts";
 import {
   BOARD_COLUMNS,
   BOARD_COLUMN_KEY,
@@ -38,6 +39,7 @@ export function useBoardCards(now: number): BoardCard[] {
   const attention = stores.attention((state) => state.items);
   const rooms = stores.coordination((state) => state.rooms);
   const untitledTitle = t("info.untitledSession");
+  const currentUser = useCurrentUiUser();
   return useMemo(
     () =>
       boardCardsOf({
@@ -49,9 +51,10 @@ export function useBoardCards(now: number): BoardCard[] {
         roomSessionKeys: roomSessionKeysOf(rooms),
         untitledTitle,
         now,
+        user: currentUser,
       }),
     // The buffer is not a store: its version is what says its items changed.
-    [rows, runViews, attention, rooms, untitledTitle, now, version, stores],
+    [rows, runViews, attention, rooms, untitledTitle, now, version, stores, currentUser],
   );
 }
 

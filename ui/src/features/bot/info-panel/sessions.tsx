@@ -25,6 +25,7 @@ import { requestHistoryReload } from "../../../state/chatStore.ts";
 import { useConnectionStore } from "../../../state/connectionStore.ts";
 import { newTopicStarted } from "../../../state/new-topic.ts";
 import { useStores } from "../../../state/stores-context.tsx";
+import { useCurrentUiUser } from "../../../state/uiUserStore.ts";
 
 // The info rail's 会话 tab (operator 2026-12-22): the sessions under this bot — its own
 // conversation first, the ones opened from here next — plus the commands used most on the open
@@ -67,6 +68,7 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
 
   const mainTitle = t("info.mainSession");
   const untitledTitle = t("info.untitledSession");
+  const currentUser = useCurrentUiUser();
   const sessions = useMemo(
     () =>
       listableSessions({
@@ -75,8 +77,9 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
         roomSessionKeys: roomSessionKeysOf(rooms),
         mainTitle,
         untitledTitle,
+        user: currentUser,
       }),
-    [rows, botId, rooms, mainTitle, untitledTitle],
+    [rows, botId, rooms, mainTitle, untitledTitle, currentUser],
   );
   const openRow = rows[sessionKey];
   const running = openRow?.status === "running";

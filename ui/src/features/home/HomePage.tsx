@@ -10,9 +10,11 @@ import { botIdOfSessionKey } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
 import { stripPreview } from "../../domain/timeline.ts";
 import type { AttentionItem, Bot, BotState, BotStatus, SessionRow } from "../../domain/types.ts";
+import { mainSessionKeyFor } from "../../domain/ui-user.ts";
 import { useI18n } from "../../i18n/index.ts";
 import { abortChat } from "../../rpc/chat.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { useCurrentUiUser } from "../../state/uiUserStore.ts";
 import { ConversationList, NewRoomButton } from "../conversations/ConversationNav.tsx";
 import { sortOpenAttention } from "../inbox/attention-actions.ts";
 import { AttentionCard } from "../inbox/AttentionCard.tsx";
@@ -91,6 +93,7 @@ export function previewLine(text: string): string {
 }
 
 export function HomePage() {
+  const currentUser = useCurrentUiUser();
   const stores = useStores();
   const bots = stores.bots();
   const attention = stores.attention();
@@ -183,7 +186,7 @@ export function HomePage() {
     setStopError(null);
     try {
       await abortChat(connection.request, {
-        sessionKey: entry.status.sessionKey ?? `agent:${entry.bot.id}:main`,
+        sessionKey: entry.status.sessionKey ?? mainSessionKeyFor(entry.bot.id, currentUser),
         runId: entry.status.runId,
       });
       setPendingStop(null);

@@ -1183,7 +1183,7 @@ export function attachGatewayWsMessageHandler(params: {
             if (!found) {
               markHandshakeFailure("unknown-user", { userId: wanted });
               sendHandshakeErrorResponse(ErrorCodes.INVALID_REQUEST, `unknown user: ${wanted}`, {
-                details: { reason: "UNKNOWN_USER", userId: wanted },
+                details: { code: "UNKNOWN_USER", reason: "UNKNOWN_USER", userId: wanted },
               });
               close(1008, "unknown user");
               return;

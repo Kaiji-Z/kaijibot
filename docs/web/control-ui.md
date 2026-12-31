@@ -50,6 +50,14 @@ One rule on every width (operator decisions, 2026-12-27). Before it the phone ha
 
 Where it lives: `ui/src/app/router.ts` (which routes are pages, what a page's history entry remembers — `kaijiPage`, `kaijiFrom`, `kaijiSteps` — and `back()`), `ui/src/app/AppShell.tsx` (the button, on every layout), `ui/src/app/host-back.ts` (`window.kaijiBack`, what the launcher asks first), `ui/src/app/launcher-bridge.ts` (`KaijiLauncher.showHome`), and `android/app/src/main/java/com/kaiji/launcher/core/PageBack.kt` (the key's rule, by the page's address).
 
+## Control UI users (multi-user)
+
+`gateway.controlUi.multiUser` (default `true`) gives the Control UI more than one name. The registry lives in the gateway's state directory (`users.json`; the methods and replies are in `docs/gateway/protocol.md`, "Control UI user registry"): the first entry is the legacy operator identity (renamable, not removable), the rest are names added from the UI.
+
+- **The entrance.** When the registry holds more than one name and this browser has not remembered one for the connection's user, the first screen asks 「谁在用？」 / "Who's using KaijiBot?" — every name as a row (the one the connection resolved to marked 「当前」 / "Current"), with 「添加用户名」 / "Add a name" under them. The pick is remembered in localStorage (`kaijibot.uiUser`) and the connection is made as that user (`connect.user`, U2); a name the registry no longer knows is forgotten on the next connect and the entrance asks again. With one name — or `gateway.controlUi.multiUser: false` — there is no entrance screen and the app opens as before.
+- **Switching.** With more than one name the top bar carries the current user (the name's first letter; its name where the bar has room). The menu lists the names (the current one ticked) and 「添加用户名」 / "Add a name"; a pick reconnects as that user.
+- **Whose conversation.** A named user's own conversation with a bot is `agent:<bot>:ui:<id>`; the legacy operator keeps `agent:<bot>:main`. The bot page, the details pane, the board's visit target and the info rail's session list all follow the current user, and the user's own conversation stands first in that list. The tail of the key resolves to the user id, so the cognitive layer keeps one profile per (bot, user).
+
 ## Model configuration (系统›模型)
 
 A searchable provider list (runtime plugins ∪ manifest entries) with per-provider detail:

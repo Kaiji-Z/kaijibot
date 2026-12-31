@@ -14,6 +14,17 @@ export const zh_CN: TranslationMap = {
     settings: "设置",
     rooms: "房间",
   },
+  user: {
+    gateTitle: "谁在用？",
+    gateLead: "每个名字有自己的画像和对话。",
+    add: "添加用户名",
+    addPlaceholder: "名字",
+    addConfirm: "添加",
+    addFailed: "添加失败：{error}",
+    menuLabel: "当前用户：{name}",
+    menu: "切换用户",
+    current: "当前",
+  },
   connection: {
     connected: "已连接",
     connecting: "连接中",

@@ -10060,3 +10060,280 @@ select {
     font-size: max(16px, 1em);
   }
 }
+
+/* ── Control UI users (U3, .goal/SPEC-needs-you-activity.md §3) ────────────── */
+
+/* The topbar's user control: the name's first letter (and, where the bar has room, the name);
+   a tap opens the list of names. The name gives way first — the button keeps its size, so the
+   bar's word stays on one line (app/topbar-layout.test.ts). */
+.app-topbar__user {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+
+.app-topbar__user-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  max-width: 10rem;
+  padding: 0 8px 0 4px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.app-topbar__user-button:hover {
+  color: var(--ink-strong);
+  background: var(--ink-wash);
+}
+
+.app-topbar__user-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.app-topbar__user-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A phone-sized bar keeps the avatar alone; the name is read out by the button's label. */
+@container topbar (width < 560px) {
+  .app-topbar__user-name {
+    display: none;
+  }
+
+  .app-topbar__user-button {
+    max-width: none;
+    padding: 0 4px;
+  }
+}
+
+/* With the user control in the bar, a narrow one gives up the brand sooner (the button and its
+   gap are 48 px the bar did not carry before). */
+@container topbar (width < 380px) {
+  .app-topbar[data-user-menu] .app-topbar__brand {
+    display: none;
+  }
+}
+
+.app-topbar__user-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 12rem;
+  max-width: min(18rem, 80vw);
+  max-height: 70vh;
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  animation: pop-in var(--dur-base) var(--motion-expo);
+}
+
+.app-topbar__user-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-topbar__user-item:hover {
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+}
+
+.app-topbar__user-item.is-current {
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+
+.app-topbar__user-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-topbar__user-check {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.app-topbar__user-add {
+  margin-top: 2px;
+  box-shadow: inset 0 1px 0 var(--ink-wash);
+  border-radius: 0 0 9px 9px;
+}
+
+/* The 「添加用户名」 form: an input and 添加, its refusal said under them. */
+.user-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+}
+
+.user-add__name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--ink-wash);
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+.user-add__name:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.user-add__confirm {
+  flex: none;
+}
+
+.user-add__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-caption);
+}
+
+/* The entrance: a centred card over the page, before the shell is drawn (U3). */
+.user-gate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background: var(--surface-0);
+}
+
+.user-gate__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 26rem);
+}
+
+.user-gate__title {
+  margin: 0;
+  color: var(--ink-strong);
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+.user-gate__lead {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-body);
+}
+
+.user-gate__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-gate__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-1);
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--dur-fast) var(--motion-quart),
+    background-color var(--dur-fast) var(--motion-quart);
+}
+
+.user-gate__option:hover {
+  background: var(--surface-2);
+}
+
+.user-gate__option.is-current {
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.user-gate__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  font-weight: 700;
+}
+
+.user-gate__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-gate__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.user-gate__add {
+  align-self: flex-start;
+}

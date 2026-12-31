@@ -322,3 +322,20 @@ describe("GatewayBrowserClient (copied from the old UI)", () => {
     expect(client?.willRetryWithDeviceToken).toBe(false);
   });
 });
+
+// U3 (.goal/SPEC-needs-you-activity.md §3): the Control UI's connect frame carries the chosen
+// user (U2's `user?: { id }`), and nothing when no one is remembered.
+describe("GatewayBrowserClient — the Control UI user", () => {
+  it("the connect frame carries user when one is given, and omits the key otherwise", async () => {
+    const named = start({ user: { id: "kaiji" } });
+    const params = await handshake(named);
+    expect(params.user).toEqual({ id: "kaiji" });
+    client?.stop();
+    client = null;
+    sockets.reset();
+
+    const plain = start();
+    const plainParams = await handshake(plain);
+    expect("user" in plainParams).toBe(false);
+  });
+});

@@ -3,6 +3,7 @@ import {
   GATEWAY_CLIENT_NAMES,
 } from "../../../src/gateway/protocol/client-info.js";
 import { ConnectErrorDetailCodes } from "../../../src/gateway/protocol/connect-error-details.js";
+import { clearStoredUiUser, readStoredUiUser } from "../domain/ui-user.ts";
 import { gatewayEventBus } from "../gateway/event-bus.ts";
 import {
   GatewayBrowserClient,
@@ -48,6 +49,11 @@ export type GatewayConnectionDeps = {
   computeDelayMs: (attempt: number, random: number) => number;
   /** The token of this tab for the gateway (gateway/token-store.ts). */
   loadToken: (gatewayUrl: string) => string;
+  /** The remembered Control UI user (domain/ui-user.ts); null when none is remembered. */
+  loadUser?: () => string | null;
+  /** Forgets the remembered user; true when there was one. The gateway's registry named a
+   *  user it no longer knows, so the next attempt goes on as nobody. */
+  clearUser?: () => boolean;
   /** Every gateway event frame reaches the bus here. */
   emit: (frame: GatewayEventFrame) => void;
   store: { getState: () => ConnectionStore };
@@ -69,6 +75,9 @@ export const CONNECTION_LOST_EVENT = "connection:lost";
 
 // 1012 = Service Restart: the gateway went down on purpose, which is not an error.
 const SERVICE_RESTART_CLOSE_CODE = 1012;
+
+// The connect detail code of a refused handshake user the registry does not know (U2).
+const UNKNOWN_USER_DETAIL_CODE = "UNKNOWN_USER";
 
 // The copied client has no handshake timeout. A socket that opens the TCP connection and then
 // never answers (a proxy that lost its upstream, a gateway stuck in a boot step) would keep the
@@ -197,12 +206,14 @@ export class GatewayConnection {
     // The callbacks must ignore a client that was stopped or replaced in the meantime.
     const holder: { client: GatewayClientLike | null } = { client: null };
     const isCurrent = () => holder.client !== null && holder.client === this.client;
+    const rememberedUser = this.deps.loadUser?.() ?? null;
     const client = this.deps.createClient({
       url: gatewayUrl,
       token: this.deps.loadToken(gatewayUrl) || undefined,
       clientName: GATEWAY_CLIENT_NAMES.CONTROL_UI,
       mode: GATEWAY_CLIENT_MODES.WEBCHAT,
       instanceId: this.instanceId,
+      ...(rememberedUser ? { user: { id: rememberedUser } } : {}),
       autoReconnect: false,
       onHello: (hello) => {
         if (!isCurrent()) {
@@ -251,6 +262,16 @@ export class GatewayConnection {
     const errorCode = detailCode ?? info.error?.code ?? null;
     const error = describeClose(info);
     this.deps.emit({ type: "event", event: CONNECTION_LOST_EVENT, payload: { error, errorCode } });
+
+    if (detailCode === UNKNOWN_USER_DETAIL_CODE && this.deps.clearUser?.()) {
+      // The remembered user is not in the gateway's registry any more (U3): forget the pick and
+      // connect as nobody at once, so the entrance asks again instead of the tab staying offline.
+      this.clearRetry();
+      this.clearAttemptTimeout();
+      this.attempt = 0;
+      this.connect();
+      return;
+    }
 
     if (isNonRecoverableAuthError(info.error)) {
       // Only the user can fix this (pair the device, change the token): stop trying.
@@ -328,6 +349,8 @@ export function createBrowserGatewayConnection(
     random: Math.random,
     computeDelayMs: computeReconnectDelayMs,
     loadToken: loadGatewayToken,
+    loadUser: readStoredUiUser,
+    clearUser: clearStoredUiUser,
     attemptTimeoutMs: CONNECT_ATTEMPT_TIMEOUT_MS,
     ...deps,
   });

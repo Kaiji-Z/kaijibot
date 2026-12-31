@@ -40,7 +40,10 @@ type FakeClient = Omit<GatewayClientLike, "willRetryWithDeviceToken"> & {
   willRetryWithDeviceToken: boolean;
 };
 
-function createHarness(random = () => 0.5) {
+function createHarness(
+  random = () => 0.5,
+  overrides: { loadUser?: () => string | null; clearUser?: () => boolean } = {},
+) {
   const store = createConnectionStore();
   const clients: FakeClient[] = [];
   const timers: FakeTimer[] = [];
@@ -81,6 +84,7 @@ function createHarness(random = () => 0.5) {
     random,
     computeDelayMs: computeReconnectDelayMs,
     loadToken: () => token,
+    ...overrides,
   });
   const pendingTimers = () => timers.filter((timer) => !timer.cancelled && !timer.fired);
   const fireKind = (kind: string) => {
@@ -415,5 +419,66 @@ describe("readShutdownNotice", () => {
       reason: "update",
       restartExpectedMs: 3000,
     });
+  });
+});
+
+// U3 (.goal/SPEC-needs-you-activity.md §3): the connection speaks for the remembered Control UI
+// user, and forgets a choice the registry no longer knows instead of sitting offline for good.
+describe("GatewayConnection — the Control UI user", () => {
+  it("the client is created with the remembered user; without one it carries none", () => {
+    let stored: string | null = null;
+    const h = createHarness(() => 0.5, { loadUser: () => stored });
+    h.connection.start();
+    expect(h.last().options.user).toBeUndefined();
+    stored = "kaiji";
+    h.connection.retryNow();
+    expect(h.last().options.user).toEqual({ id: "kaiji" });
+  });
+
+  it("an unknown user is forgotten and the connection goes on as nobody, so the entrance asks again", () => {
+    let stored: string | null = "kaiji";
+    const h = createHarness(() => 0.5, {
+      loadUser: () => stored,
+      clearUser: () => {
+        const had = stored !== null;
+        stored = null;
+        return had;
+      },
+    });
+    h.connection.start();
+    expect(h.last().options.user).toEqual({ id: "kaiji" });
+    h.callbacks().onClose?.({
+      code: 4008,
+      reason: "unknown user",
+      error: {
+        code: "INVALID_REQUEST",
+        message: "unknown user: kaiji",
+        details: { code: "UNKNOWN_USER", reason: "UNKNOWN_USER", userId: "kaiji" },
+      },
+    });
+    expect(stored).toBeNull();
+    expect(h.clients).toHaveLength(2);
+    expect(h.last().options.user).toBeUndefined();
+    expect(h.store.getState().status).toBe("connecting");
+  });
+
+  it("without anything remembered, an unknown user is an ordinary failure of the attempt", () => {
+    const h = createHarness(() => 0.5, {
+      loadUser: () => null,
+      clearUser: () => false,
+    });
+    h.connection.start();
+    h.store.getState().connected(HELLO);
+    h.callbacks().onClose?.({
+      code: 4008,
+      reason: "unknown user",
+      error: {
+        code: "INVALID_REQUEST",
+        message: "unknown user: kaiji",
+        details: { code: "UNKNOWN_USER", reason: "UNKNOWN_USER", userId: "kaiji" },
+      },
+    });
+    expect(h.clients).toHaveLength(1);
+    expect(h.store.getState().status).toBe("reconnecting");
   });
 });

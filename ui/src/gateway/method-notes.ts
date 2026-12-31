@@ -784,6 +784,27 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     zh: "向导会话状态（{status, error}）；UI 靠不带 answer 的 wizard.next 续接当前步。",
     exampleParams: '{"sessionId":"<uuid>"}',
   },
+  "ui.users.list": {
+    en: "Lists the Control UI users (the entrance screen and the topbar's user menu).",
+    zh: "列出控制界面用户（入口选择屏与顶栏的用户菜单）。",
+    exampleParams: "{}",
+  },
+  "ui.users.create": {
+    en: "Adds a Control UI user by name (the entrance's 添加用户名 and the user menu).",
+    zh: "按名字添加控制界面用户（入口的「添加用户名」与用户菜单）。",
+    exampleParams: '{"name":"Kaiji"}',
+  },
+  "ui.users.rename": {
+    en: "Renames a Control UI user (the legacy identity may be renamed too).",
+    zh: "给控制界面用户改名（旧身份也可改名）。",
+    exampleParams: '{"id":"kaiji","name":"Kaiji"}',
+  },
+  "ui.users.remove": {
+    en: "Removes a Control UI user from the registry — irreversible; the profile files stay.",
+    zh: "从登记表删除一个控制界面用户——不可撤销；画像文件留在原地。",
+    danger: true,
+    exampleParams: '{"id":"kaiji"}',
+  },
 };
 
 /** Methods with no dedicated screen yet; the console is their home. Reasons are binding —
@@ -976,6 +997,14 @@ export const CONSOLE_ONLY: Record<string, { en: string; zh: string }> = {
   "question.cancel": {
     en: "Cancels a waiting question; the question card answers, cancel is an ops escape hatch.",
     zh: "取消等待中的提问；提问卡负责回答，取消是运维兜底入口。",
+  },
+  "ui.users.rename": {
+    en: "The entrance and the user menu list, add and switch; renaming an existing name is a rare admin act and stays in the console with the other operator.admin methods.",
+    zh: "入口与用户菜单只负责列出、添加和切换；改已有名字是少见的运维操作，与其他 operator.admin 方法一并留在控制台。",
+  },
+  "ui.users.remove": {
+    en: "The entrance and the user menu never delete a name; removing one is a rare admin act, done in the console with the danger confirm (profile files stay).",
+    zh: "入口与用户菜单从不删除名字；删除是少见的运维操作，在控制台带危险确认调用（画像文件留在原地）。",
   },
 };
 

@@ -1,6 +1,7 @@
 import { plainMarks } from "./lead-line.ts";
 import { ENVELOPE_MARK_RE, stripPreview } from "./timeline.ts";
 import type { SessionRow } from "./types.ts";
+import { mainSessionKeyFor, type UiUser } from "./ui-user.ts";
 
 // The sessions a bot's page lists in its info rail (operator 2026-12-22: a bot is the center of
 // the console with one continuous conversation, but the gateway holds sessions under it — the
@@ -31,8 +32,10 @@ export type SessionGroup = {
   entries: SessionListEntry[];
 };
 
-export function sessionMainKey(botId: string): string {
-  return `agent:${botId}:main`;
+/** The bot's own conversation for the current user (U3): `agent:<bot>:ui:<id>` for a named
+ *  Control UI user, `agent:<bot>:main` for the legacy operator and when multi-user is off. */
+export function sessionMainKey(botId: string, user?: UiUser | null): string {
+  return mainSessionKeyFor(botId, user);
 }
 
 /** Where a user-opened session's key starts; a room member's looks the same, so those are
@@ -99,8 +102,10 @@ export function listableSessions(args: {
   /** The fallback names: the main conversation's and an untitled one's. */
   mainTitle: string;
   untitledTitle: string;
+  /** The current Control UI user (U3): its own conversation is the list's main one. */
+  user?: UiUser | null;
 }): SessionListEntry[] {
-  const main = sessionMainKey(args.botId);
+  const main = sessionMainKey(args.botId, args.user);
   const prefix = dashboardPrefix(args.botId);
   const out: SessionListEntry[] = [];
   for (const row of Object.values(args.rows)) {

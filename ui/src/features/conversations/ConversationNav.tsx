@@ -6,10 +6,12 @@ import { formatDuration } from "../../domain/bot-status.ts";
 import type { StepTranslator } from "../../domain/run-steps.ts";
 import { stepLineText } from "../../domain/step-text.ts";
 import type { Bot, BotStatus } from "../../domain/types.ts";
+import { mainSessionKeyFor } from "../../domain/ui-user.ts";
 import { useI18n } from "../../i18n/index.ts";
 import type { GatewayRequest } from "../../rpc/agents.ts";
 import { abortChat } from "../../rpc/chat.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { useCurrentUiUser } from "../../state/uiUserStore.ts";
 import { deriveBotEntries, previewLine, type BotEntry } from "../home/HomePage.tsx";
 import { NewRoomDrawer } from "../room/RoomDrawers.tsx";
 
@@ -191,6 +193,7 @@ function BotRow({
   request: GatewayRequest;
 }) {
   const { t } = useI18n();
+  const currentUser = useCurrentUiUser();
   const { bot, status } = entry;
   const working = status.state === "working";
   // Stop is two taps, like the step bar's: 停止 arms it, a second tap stops, anything else disarms.
@@ -207,7 +210,7 @@ function BotRow({
     setStopError(null);
     try {
       await abortChat(request, {
-        sessionKey: status.sessionKey ?? `agent:${bot.id}:main`,
+        sessionKey: status.sessionKey ?? mainSessionKeyFor(bot.id, currentUser),
         runId: status.runId,
       });
     } catch (error) {

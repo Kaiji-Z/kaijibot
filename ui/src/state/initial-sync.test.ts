@@ -402,3 +402,61 @@ describe("resolveSessionRedirect", () => {
     expect(replaced).toEqual({ search: "", hash: "#session=agent%3Amain%3Amain" });
   });
 });
+
+// U3 (.goal/SPEC-needs-you-activity.md §3): after a hello, who is using the Control UI is read
+// from the gateway — the user the handshake resolved (`hello.user`) and the registry list.
+describe("createOnHello — the Control UI user", () => {
+  it("reads the user registry when the hello names a user, and keeps the list", async () => {
+    const stores = freshStores();
+    const { request, calls } = fakeRequest({
+      "ui.users.list": {
+        users: [
+          { id: "operator", name: "Operator", legacy: true },
+          { id: "kaiji", name: "Kaiji" },
+        ],
+      },
+      "agents.list": { defaultId: "main", agents: [{ id: "main" }] },
+      "sessions.list": { sessions: [] },
+      "sessions.subscribe": { subscribed: true },
+    });
+    const onHello = createOnHello({ stores, navigate: () => {}, hash: () => "", request });
+    await onHello({
+      ...HELLO,
+      features: { methods: ["ui.users.list"], events: [] },
+      user: { id: "kaiji", name: "Kaiji" },
+    } as GatewayHelloOk);
+    expect(calls.map((call) => call.method)).toEqual([
+      "ui.users.list",
+      "agents.list",
+      "sessions.list",
+      "sessions.subscribe",
+    ]);
+    expect(stores.uiUser.getState()).toMatchObject({
+      users: [
+        { id: "operator", name: "Operator", legacy: true },
+        { id: "kaiji", name: "Kaiji" },
+      ],
+      current: { id: "kaiji", name: "Kaiji" },
+      loaded: true,
+      unsupported: false,
+    });
+  });
+
+  it("a hello without a user is the multi-user switch off: nothing is asked, the app stays as before", async () => {
+    const stores = freshStores();
+    const { request, calls } = fakeRequest({
+      "agents.list": { defaultId: "main", agents: [{ id: "main" }] },
+      "sessions.list": { sessions: [] },
+      "sessions.subscribe": { subscribed: true },
+    });
+    const onHello = createOnHello({ stores, navigate: () => {}, hash: () => "", request });
+    await onHello({ ...HELLO, features: { methods: ["ui.users.list"], events: [] } });
+    expect(calls.map((call) => call.method)).not.toContain("ui.users.list");
+    expect(stores.uiUser.getState()).toMatchObject({
+      users: [],
+      current: null,
+      loaded: true,
+      unsupported: true,
+    });
+  });
+});

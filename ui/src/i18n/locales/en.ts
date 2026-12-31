@@ -18,6 +18,17 @@ export const en: TranslationMap = {
     settings: "Settings",
     rooms: "Rooms",
   },
+  user: {
+    gateTitle: "Who's using KaijiBot?",
+    gateLead: "Each name has its own profile and conversations.",
+    add: "Add a name",
+    addPlaceholder: "Name",
+    addConfirm: "Add",
+    addFailed: "Couldn't add: {error}",
+    menuLabel: "Current user: {name}",
+    menu: "Switch user",
+    current: "Current",
+  },
   connection: {
     connected: "Connected",
     connecting: "Connecting",

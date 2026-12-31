@@ -23,8 +23,10 @@ import { installCodeCopyHandler } from "../components/code-copy.ts";
 import { Sheet } from "../components/Sheet.tsx";
 import { attentionBadgeOf } from "../features/inbox/inbox-groups.ts";
 import { InboxDecisionFooter, useOpenInboxItem } from "../features/inbox/InboxDecisionFooter.tsx";
+import { UserEntrance } from "../features/users/UserEntrance.tsx";
 import { useI18n } from "../i18n/index.ts";
 import { useStores } from "../state/stores-context.tsx";
+import { entranceNeeded } from "../state/uiUserStore.ts";
 import { hasDetailsColumn, hasSelectorColumn } from "./breakpoints.ts";
 import { connectionWord } from "./connection-label.ts";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge.tsx";
@@ -43,6 +45,7 @@ import { appRouter, closesPageScroll, useRoute, type BackTarget, type Route } fr
 import { ShellContext } from "./shell-context.tsx";
 import { useGatewayConnection } from "./useGatewayConnection.ts";
 import { useLayout } from "./useLayout.ts";
+import { UserMenu } from "./UserMenu.tsx";
 
 // The app shell (spec §14): a left column of tabs with the active tab's selector under them
 // (from 960 px; an icon rail from 600; a bottom tab bar on the phone), the work column in the
@@ -227,6 +230,12 @@ export function AppShell({ children }: AppShellProps) {
   const { t } = useI18n();
   const route = useRoute();
   const tab = tabOf(route.route);
+  const stores = useStores();
+  // U3 (.goal/SPEC-needs-you-activity.md §3): more than one registered name and none remembered
+  // for this connection's user asks who is using before the shell is drawn; with one name (or
+  // the gateway's switch off) the shell opens exactly as before.
+  const showEntrance = stores.uiUser((state) => entranceNeeded(state));
+  const showUserMenu = stores.uiUser((state) => state.current !== null && state.users.length > 1);
   // The header names the connection word (`lost`, `restarting`, …): a long one makes a narrow
   // bar give way — the brand and the back button's word stand down (styles/index.css).
   const word = connectionWord(useGatewayConnection());
@@ -326,7 +335,7 @@ export function AppShell({ children }: AppShellProps) {
   // built by the render and the effect follows the words: `t` is one stable function, and a
   // saved language arrives after the first render — keyed on `t`, the window kept the English
   // name of a Chinese page for good.
-  const windowTitle = `${t(`nav.${tab}`)} · ${t("shell.brand")}`;
+  const windowTitle = `${showEntrance ? t("user.gateTitle") : t(`nav.${tab}`)} · ${t("shell.brand")}`;
   useEffect(() => {
     document.title = windowTitle;
   }, [windowTitle]);
@@ -347,6 +356,9 @@ export function AppShell({ children }: AppShellProps) {
     () => ({ railManaged: columnar || sheeted || drawerLayout, openInspector }),
     [columnar, sheeted, drawerLayout, openInspector],
   );
+  if (showEntrance) {
+    return <UserEntrance />;
+  }
   return (
     <ShellContext.Provider value={shellInfo}>
       <div
@@ -400,6 +412,7 @@ export function AppShell({ children }: AppShellProps) {
             className="app-topbar"
             data-connection-word={word}
             data-launcher={home ? "true" : undefined}
+            data-user-menu={showUserMenu ? "true" : undefined}
             data-testid="app-topbar"
           >
             {compact || rail ? (
@@ -426,6 +439,8 @@ export function AppShell({ children }: AppShellProps) {
               </>
             )}
             <ConnectionStatusBadge />
+            {/* U3: who is using — the switch menu, shown only while more than one name exists. */}
+            <UserMenu />
             {/* The details' switch: the wide layout's column (open or closed as remembered), the
                 medium layout's sheet, the narrow layout's drawer — or the phone's bottom sheet.
                 Every layout has some detail to show (spec §14.3). */}

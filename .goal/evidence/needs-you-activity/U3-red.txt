@@ -1,0 +1,1194 @@
+
+> kaijibot@2026.12.29 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/ui-user.test.ts ui/src/state/uiUserStore.test.ts ui/src/state/initial-sync.test.ts ui/src/app/gateway-connection.test.ts ui/src/gateway/gateway.test.ts ui/src/domain/session-list.test.ts ui/src/features/bot/BotPage.test.tsx ui/src/app/AppShell.users.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that restarted since the open decisions were seen names them 已失效
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that was up all along says nothing — they were handled elsewhere
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a refused pull does not judge the record — the list is unknown, not empty
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe, attention.list
+
+ ❯ |ui| ui/src/state/initial-sync.test.ts (15 tests | 2 failed) 12ms
+     ✓ runs the five queries in order when the gateway has them all 2ms
+     ✓ skips the two capability-gated queries and keeps going past a failing one 0ms
+     ✓ runs only the named queries when asked (the retry of a refused one) 0ms
+     ✓ a refused attention.list leaves the refusal on the attention store; the next good pull clears it 1ms
+     ✓ a gateway without the method is marked unsupported, not empty 0ms
+     ✓ pulls with the capabilities of hello and then navigates the session deep link 0ms
+     ✓ a hello from a gateway that restarted since the open decisions were seen names them 已失效 0ms
+     ✓ a hello from a gateway that was up all along says nothing — they were handled elsewhere 0ms
+     ✓ a refused pull does not judge the record — the list is unknown, not empty 0ms
+     ✓ takes the gateway's 「still starting」 from hello's snapshot 0ms
+     ✓ asks a refused query again a moment later — only that query, and not after a clean pull 1ms
+     ✓ reads session= from the hash; agent keys carry the bot, others do not 0ms
+     ✓ the parsed hash keeps session= so the redirect can read it after the token left 0ms
+     × reads the user registry when the hello names a user, and keeps the list 4ms
+     × a hello without a user is the multi-user switch off: nothing is asked, the app stays as before 1ms
+ ❯ |ui| ui/src/gateway/gateway.test.ts (10 tests | 1 failed) 34ms
+     ✓ claims the identity the gateway and the launcher expect 20ms
+     ✓ without a challenge it sends connect after the 750 ms grace, with an empty nonce 3ms
+     ✓ reports a gap in the global seq exactly once 0ms
+     ✓ a gap the frame says was withheld from this connection is no gap 0ms
+     ✓ routes each response to its request and rejects with the gateway error 1ms
+     ✓ with autoReconnect off it does not reconnect by itself; start() connects again 1ms
+     ✓ keeps the old reconnect behavior when autoReconnect is not set 0ms
+     ✓ does not reconnect after a non-recoverable auth failure 1ms
+     ✓ still retries once with the cached device token after a token mismatch 2ms
+     × the connect frame carries user when one is given, and omits the key otherwise 4ms
+(node:37092) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37092) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/domain/session-list.test.ts (14 tests | 2 failed) 8ms
+     ✓ lists the bot's own conversation first, then its sessions freshest first 1ms
+     ✓ a bot never talked to still lists its own conversation 0ms
+     ✓ room members and spawned children are not the user's to pick 0ms
+     ✓ a running session says so 0ms
+     ✓ the bot's own conversation keeps its fixed title, whatever was said last 0ms
+     ✓ prefers the name the user gave, then the derived title, then the first line of the preview 0ms
+     ✓ a pinned session goes on top, before the bot's own; the rest keep their order 0ms
+     ✓ keeps the last message as plain words, whole, to find the session by 0ms
+     ✓ finds a session by its name or by its last message; a blank box lists them all 0ms
+     ✓ matches either way the case falls, and what the box has around the words 0ms
+     ✓ groups by day — pinned on top, then today, yesterday and earlier, none empty shown 0ms
+     ✓ a bot never talked to is a conversation of today 0ms
+     × sessionMainKey follows the current user 3ms
+     × the list puts the user's own conversation first and lists the dashboard sessions beside it 1ms
+ ❯ |ui| ui/src/app/gateway-connection.test.ts (18 tests | 2 failed) 10ms
+     ✓ goes idle → connecting → connected on hello and records what the gateway said 2ms
+     ✓ a hello disarms the attempt timeout, so one already due cannot cut a live connection 0ms
+     ✓ cuts an attempt that brings no hello in time, and the backoff goes on 0ms
+     ✓ reconnects with the backoff sequence, and the counter starts over after a hello 1ms
+     ✓ a restart close (1012) has no error text 0ms
+     ✓ a dropped socket is said on the bus: nothing will end what streamed on it 0ms
+     ✓ a non-recoverable auth failure stops the retries until the user asks for one 0ms
+     ✓ retryNow() after a drop is a fresh first attempt: connecting, not lost 0ms
+     ✓ waits while the client repairs a token mismatch with its cached device token 0ms
+     ✓ a token mismatch the client gave up on is an auth failure 0ms
+     ✓ stop() forgets the client, so its late close event is ignored 0ms
+     ✓ an in-flight retry is cancelled by stop() and by retryNow() 0ms
+     ✓ passes every event to the bus, notes a shutdown, and announces a seq gap 0ms
+     ✓ request() refuses while not connected and goes through the client when it is 1ms
+     ✓ fills in what the gateway left out 0ms
+     × the client is created with the remembered user; without one it carries none 3ms
+     × an unknown user is forgotten and the connection goes on as nobody, so the entrance asks again 0ms
+     ✓ without anything remembered, an unknown user is an ordinary failure of the attempt 0ms
+ ❯ |ui| ui/src/state/uiUserStore.test.ts (0 test)
+ ❯ |ui| ui/src/domain/ui-user.test.ts (0 test)
+ ❯ |ui| ui/src/features/bot/BotPage.test.tsx (16 tests | 1 failed) 1141ms
+     ✓ waits for the hello before pulling chat.history 90ms
+     ✓ opens the bot's OWN conversation even when a room or subagent session of it was active last 62ms
+     ✓ a session the gateway left `running` after a stop is not believed once the transcript says the turn was stopped 86ms
+     ✓ show the session row's own model and thinking level, with no draft typed yet 66ms
+     ✓ a session with no model of its own shows the bot's model 64ms
+     ✓ a thinking pick reaches the chip through the gateway's flat sessions.changed frame 124ms
+     ✓ a session other than the bot's own is named in the header; the bot's own is not 72ms
+     ✓ a side conversation is not 「running」 because the bot's own conversation is 70ms
+     ✓ the last reply offers it; a click sends the turn's words again and the reply stays 69ms
+     ✓ while the conversation runs, no reply offers it 68ms
+     ✓ words not yet sent are back in the box when the page is opened again 75ms
+     ✓ another conversation's box is not this one's 79ms
+     ✓ the last user message offers it; a click puts its words in the box, ready to be changed 71ms
+     ✓ the changed words go out as a new turn; the old message stays 72ms
+     ✓ while the conversation runs, no message offers it 68ms
+     × pulls and subscribes the user's own conversation, agent:main:ui:<id> 5ms
+ ❯ |ui| ui/src/app/AppShell.users.test.tsx (4 tests | 4 failed) 3126ms
+     × two names ask first; the pick is remembered and the connection is made as that user 1057ms
+     × one name walks straight into the app, as today 1025ms
+     × a name can be added at the entrance, and the new user is who the app goes on as 1025ms
+     × the topbar menu switches user, and the bot page's own conversation follows 18ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/ui-user.test.ts [ ui/src/domain/ui-user.test.ts ]
+Error: Failed to resolve import "./ui-user.ts" from "ui/src/domain/ui-user.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/domain/ui-user.test.ts:10:7
+  1  |  import { afterEach, beforeEach, describe, expect, it } from "vitest";
+  2  |  import { installFakeStorage } from "../test-fixtures/fake-storage.ts";
+  3  |  ...StoredUiUser, saveStoredUiUser, UI_USER_STORAGE_KEY } from "./ui-user.ts";
+     |                                                                 ^
+  4  |  // U3 (.goal/SPEC-needs-you-activity.md §3): who is using the Control UI. The legacy operator
+  5  |  // keeps `agent:<bot>:main`; a named user's own conversation is `agent:<bot>:ui:<id>` and the
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  |ui| ui/src/state/uiUserStore.test.ts [ ui/src/state/uiUserStore.test.ts ]
+Error: Failed to resolve import "../domain/ui-user.ts" from "ui/src/state/uiUserStore.test.ts". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/kaiji/dev/kaijibot/ui/src/state/uiUserStore.test.ts:2:51
+  1  |  import { afterEach, beforeEach, describe, expect, it } from "vitest";
+  2  |  import { readStoredUiUser, saveStoredUiUser } from "../domain/ui-user.ts";
+     |                                                      ^
+  3  |  import { installFakeStorage } from "../test-fixtures/fake-storage.ts";
+  4  |  import { addUiUser, chooseUiUser, createUiUserStore, entranceNeeded, syncUiUsers, usersFromListPayload } from "./uiUs...
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/app/AppShell.users.test.tsx > the Control UI entrance — who is using > two names ask first; the pick is remembered and the connection is made as that user
+TestingLibraryElementError: Unable to find an element by: [data-testid="user-entrance"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"home"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"visually-hidden"[39m
+          [36m>[39m
+            [0mChats[0m
+          [36m</h1>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [...
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head>[39m
+    [36m<title>[39m
+      [0mChats · KaijiBot[0m
+    [36m</title>[39m
+  [36m</head>[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"app-shell"[39m
+        [33mdata-layout[39m=[32m"phone"[39m
+        [33mdata-tab[39m=[32m"home"[39m
+        [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mclass[39m=[32m"skip-link"[39m
+          [33mhref[39m=[32m"#main"[39m
+        [36m>[39m
+          [0mSkip to content[0m
+        [36m</a>[39m
+        [36m<main[39m
+          [33mclass[39m=[32m"app-main"[39m
+          [33mdata-testid[39m=[32m"app-main"[39m
+          [33mid[39m=[32m"main"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"app-topbar"[39m
+            [33mdata-connection-word[39m=[32m"connected"[39m
+            [33mdata-testid[39m=[32m"app-topbar"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"visually-hidden"[39m
+            [36m>[39m
+              [0mChats[0m
+            [36m</h1>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"app-topbar__brand"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-label[39m=[32m"KaijiBot"[39m
+                [33mclass[39m=[32m"ascii-logo"[39m
+                [33mdata-testid[39m=[32m"ascii-logo"[39m
+                [33mfill[39m=[32m"currentColor"[39m
+                [33mrole[39m=[32m"img"[39m
+                [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"0"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3"[39m
+                  [33mx[39m=[32m"5.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"9.6"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"14.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"16.2"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3.6"[39m
+                  [33mx[39m=[32m"18"[39m
+                  [33my[39m=[32m"0...
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/app/AppShell.users.test.tsx:175:11
+    173|     wireSocket(first, users);
+    174|     await connectFrame(first, null);
+    175|     await waitFor(() => expect(screen.getByTestId("user-entrance")).to…
+       |           ^
+    176|     // The app's shell is not drawn behind the entrance.
+    177|     expect(screen.queryByTestId("app-topbar")).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.users.test.tsx > the Control UI entrance — who is using > one name walks straight into the app, as today
+TypeError: Cannot read properties of undefined (reading 'getState')
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head>[39m
+    [36m<title>[39m
+      [0mChats · KaijiBot[0m
+    [36m</title>[39m
+  [36m</head>[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"app-shell"[39m
+        [33mdata-layout[39m=[32m"phone"[39m
+        [33mdata-tab[39m=[32m"home"[39m
+        [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mclass[39m=[32m"skip-link"[39m
+          [33mhref[39m=[32m"#main"[39m
+        [36m>[39m
+          [0mSkip to content[0m
+        [36m</a>[39m
+        [36m<main[39m
+          [33mclass[39m=[32m"app-main"[39m
+          [33mdata-testid[39m=[32m"app-main"[39m
+          [33mid[39m=[32m"main"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"app-topbar"[39m
+            [33mdata-connection-word[39m=[32m"connected"[39m
+            [33mdata-testid[39m=[32m"app-topbar"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"visually-hidden"[39m
+            [36m>[39m
+              [0mChats[0m
+            [36m</h1>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"app-topbar__brand"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-label[39m=[32m"KaijiBot"[39m
+                [33mclass[39m=[32m"ascii-logo"[39m
+                [33mdata-testid[39m=[32m"ascii-logo"[39m
+                [33mfill[39m=[32m"currentColor"[39m
+                [33mrole[39m=[32m"img"[39m
+                [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"0"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3"[39m
+                  [33mx[39m=[32m"5.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"9.6"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"14.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"16.2"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3.6"[39m
+                  [33mx[39m=[32m"18"[39m
+                  [33my[39m=[32m"0...
+ ❯ ui/src/app/AppShell.users.test.tsx:197:46
+    195|     wireSocket(first, [OPERATOR]);
+    196|     await connectFrame(first, null);
+    197|     await waitFor(() => expect(stores.uiUser.getState().loaded).toBe(t…
+       |                                              ^
+    198|     expect(screen.queryByTestId("user-entrance")).toBeNull();
+    199|     expect(screen.getByTestId("app-topbar")).toBeTruthy();
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.users.test.tsx > the Control UI entrance — who is using > a name can be added at the entrance, and the new user is who the app goes on as
+TestingLibraryElementError: Unable to find an element by: [data-testid="user-entrance"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"app-shell"[39m
+      [33mdata-layout[39m=[32m"phone"[39m
+      [33mdata-tab[39m=[32m"home"[39m
+      [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#main"[39m
+      [36m>[39m
+        [0mSkip to content[0m
+      [36m</a>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"app-main"[39m
+        [33mdata-testid[39m=[32m"app-main"[39m
+        [33mid[39m=[32m"main"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"app-topbar"[39m
+          [33mdata-connection-word[39m=[32m"connected"[39m
+          [33mdata-testid[39m=[32m"app-topbar"[39m
+        [36m>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"visually-hidden"[39m
+          [36m>[39m
+            [0mChats[0m
+          [36m</h1>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"app-topbar__brand"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"KaijiBot"[39m
+              [33mclass[39m=[32m"ascii-logo"[39m
+              [33mdata-testid[39m=[32m"ascii-logo"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"0"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"3"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3"[39m
+                [33mx[39m=[32m"5.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"9.6"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"14.4"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"1.2"[39m
+                [33mx[39m=[32m"16.2"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"1"[39m
+                [33mwidth[39m=[32m"3.6"[39m
+                [33mx[39m=[32m"18"[39m
+                [33my[39m=[32m"0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M22 1 L22 0.4 L21.6 0.4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-width[39m=[32m"0.07"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.8 1 L21.8 0.6 L21.6 0.6"[39m
+                [33mfill[39m=[32m"none"[39m
+                [...
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mlang[39m=[32m"en"[39m
+[36m>[39m
+  [36m<head>[39m
+    [36m<title>[39m
+      [0mChats · KaijiBot[0m
+    [36m</title>[39m
+  [36m</head>[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"app-shell"[39m
+        [33mdata-layout[39m=[32m"phone"[39m
+        [33mdata-tab[39m=[32m"home"[39m
+        [33mstyle[39m=[32m"--pane-left: 280px; --pane-right: 320px;"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mclass[39m=[32m"skip-link"[39m
+          [33mhref[39m=[32m"#main"[39m
+        [36m>[39m
+          [0mSkip to content[0m
+        [36m</a>[39m
+        [36m<main[39m
+          [33mclass[39m=[32m"app-main"[39m
+          [33mdata-testid[39m=[32m"app-main"[39m
+          [33mid[39m=[32m"main"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"app-topbar"[39m
+            [33mdata-connection-word[39m=[32m"connected"[39m
+            [33mdata-testid[39m=[32m"app-topbar"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"visually-hidden"[39m
+            [36m>[39m
+              [0mChats[0m
+            [36m</h1>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"app-topbar__brand"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-label[39m=[32m"KaijiBot"[39m
+                [33mclass[39m=[32m"ascii-logo"[39m
+                [33mdata-testid[39m=[32m"ascii-logo"[39m
+                [33mfill[39m=[32m"currentColor"[39m
+                [33mrole[39m=[32m"img"[39m
+                [33mviewBox[39m=[32m"0 0 33.6 6"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"0"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.6 1 L1.6 0.4 L1.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M1.4 1 L1.4 0.6 L1.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.6 1 L4.6 0.4 L4.2 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4.4 1 L4.4 0.6 L4.2 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3"[39m
+                  [33mx[39m=[32m"5.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.8 1 L8.8 0.4 L8.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M8.6 1 L8.6 0.6 L8.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"9.6"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11.2 1 L11.2 0.4 L10.8 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M11 1 L11 0.6 L10.8 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"14.4"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M16 1 L16 0.4 L15.6 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M15.8 1 L15.8 0.6 L15.6 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"1.2"[39m
+                  [33mx[39m=[32m"16.2"[39m
+                  [33my[39m=[32m"0"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.8 1 L17.8 0.4 L17.4 0.4"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M17.6 1 L17.6 0.6 L17.4 0.6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-width[39m=[32m"0.07"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"1"[39m
+                  [33mwidth[39m=[32m"3.6"[39m
+                  [33mx[39m=[32m"18"[39m
+                  [33my[39m=[32m"0...
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ui/src/app/AppShell.users.test.tsx:209:11
+    207|     wireSocket(first, users);
+    208|     await connectFrame(first, null);
+    209|     await waitFor(() => expect(screen.getByTestId("user-entrance")).to…
+       |           ^
+    210|     fireEvent.click(screen.getByTestId("user-add-open"));
+    211|     fireEvent.change(screen.getByTestId("user-add-name"), { target: { …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  |ui| ui/src/app/AppShell.users.test.tsx > the Control UI entrance — who is using > the topbar menu switches user, and the bot page's own conversation follows
+AssertionError: expected undefined to deeply equal { id: 'kaiji' }
+
+- Expected:
+{
+  "id": "kaiji",
+}
+
++ Received:
+undefined
+
+ ❯ connectFrame ui/src/app/AppShell.users.test.tsx:128:32
+    126|     expect(frame.params?.user).toBeUndefined();
+    127|   } else if (expectedUser !== undefined) {
+    128|     expect(frame.params?.user).toEqual({ id: expectedUser });
+       |                                ^
+    129|   }
+    130|   return frame;
+ ❯ ui/src/app/AppShell.users.test.tsx:228:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  |ui| ui/src/app/gateway-connection.test.ts > GatewayConnection — the Control UI user > the client is created with the remembered user; without one it carries none
+AssertionError: expected undefined to deeply equal { id: 'kaiji' }
+
+- Expected:
+{
+  "id": "kaiji",
+}
+
++ Received:
+undefined
+
+ ❯ ui/src/app/gateway-connection.test.ts:435:35
+    433|     stored = "kaiji";
+    434|     h.connection.retryNow();
+    435|     expect(h.last().options.user).toEqual({ id: "kaiji" });
+       |                                   ^
+    436|   });
+    437|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  |ui| ui/src/app/gateway-connection.test.ts > GatewayConnection — the Control UI user > an unknown user is forgotten and the connection goes on as nobody, so the entrance asks again
+AssertionError: expected undefined to deeply equal { id: 'kaiji' }
+
+- Expected:
+{
+  "id": "kaiji",
+}
+
++ Received:
+undefined
+
+ ❯ ui/src/app/gateway-connection.test.ts:449:35
+    447|     });
+    448|     h.connection.start();
+    449|     expect(h.last().options.user).toEqual({ id: "kaiji" });
+       |                                   ^
+    450|     h.callbacks().onClose?.({
+    451|       code: 4008,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  |ui| ui/src/domain/session-list.test.ts > a named user's own conversation > sessionMainKey follows the current user
+AssertionError: expected 'agent:main:main' to be 'agent:main:ui:kaiji' // Object.is equality
+
+Expected: "agent:main:ui:kaiji"
+Received: "agent:main:main"
+
+ ❯ ui/src/domain/session-list.test.ts:281:68
+    279|       "agent:main:main",
+    280|     );
+    281|     expect(sessionMainKey("main", { id: "kaiji", name: "Kaiji" })).toB…
+       |                                                                    ^
+    282|   });
+    283|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  |ui| ui/src/domain/session-list.test.ts > a named user's own conversation > the list puts the user's own conversation first and lists the dashboard sessions beside it
+AssertionError: expected [ 'agent:writer:main', …(2) ] to deeply equal [ 'agent:writer:ui:kaiji', …(2) ]
+
+- Expected
++ Received
+
+  [
+-   "agent:writer:ui:kaiji",
++   "agent:writer:main",
+    "agent:writer:dashboard:new",
+    "agent:writer:dashboard:old",
+  ]
+
+ ❯ ui/src/domain/session-list.test.ts:299:44
+    297|       user: { id: "kaiji", name: "Kaiji" },
+    298|     });
+    299|     expect(list.map((entry) => entry.key)).toEqual([
+       |                                            ^
+    300|       "agent:writer:ui:kaiji",
+    301|       "agent:writer:dashboard:new",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  |ui| ui/src/gateway/gateway.test.ts > GatewayBrowserClient — the Control UI user > the connect frame carries user when one is given, and omits the key otherwise
+AssertionError: expected undefined to deeply equal { id: 'kaiji' }
+
+- Expected:
+{
+  "id": "kaiji",
+}
+
++ Received:
+undefined
+
+ ❯ ui/src/gateway/gateway.test.ts:332:25
+    330|     const named = start({ user: { id: "kaiji" } });
+    331|     const params = await handshake(named);
+    332|     expect(params.user).toEqual({ id: "kaiji" });
+       |                         ^
+    333|     client?.stop();
+    334|     client = null;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  |ui| ui/src/state/initial-sync.test.ts > createOnHello — the Control UI user > reads the user registry when the hello names a user, and keeps the list
+AssertionError: expected [ Array(3) ] to deeply equal [ Array(4) ]
+
+- Expected
++ Received
+
+  [
+-   "ui.users.list",
+    "agents.list",
+    "sessions.list",
+    "sessions.subscribe",
+  ]
+
+ ❯ ui/src/state/initial-sync.test.ts:428:46
+    426|       user: { id: "kaiji", name: "Kaiji" },
+    427|     } as GatewayHelloOk);
+    428|     expect(calls.map((call) => call.method)).toEqual([
+       |                                              ^
+    429|       "ui.users.list",
+    430|       "agents.list",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+ FAIL  |ui| ui/src/state/initial-sync.test.ts > createOnHello — the Control UI user > a hello without a user is the multi-user switch off: nothing is asked, the app stays as before
+TypeError: Cannot read properties of undefined (reading 'getState')
+ ❯ ui/src/state/initial-sync.test.ts:455:26
+    453|     await onHello({ ...HELLO, features: { methods: ["ui.users.list"], …
+    454|     expect(calls.map((call) => call.method)).not.toContain("ui.users.l…
+    455|     expect(stores.uiUser.getState()).toMatchObject({
+       |                          ^
+    456|       users: [],
+    457|       current: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+
+ FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage with a named Control UI user > pulls and subscribes the user's own conversation, agent:main:ui:<id>
+TypeError: Cannot read properties of undefined (reading 'setState')
+ ❯ ui/src/features/bot/BotPage.test.tsx:681:21
+    679|   it("pulls and subscribes the user's own conversation, agent:main:ui:…
+    680|     act(() => {
+    681|       stores.uiUser.setState({ current: { id: "kaiji", name: "Kaiji" }…
+       |                     ^
+    682|     });
+    683|     await handshake();
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/react/cjs/react.development.js:890:22
+ ❯ node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ ui/src/features/bot/BotPage.test.tsx:680:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+
+
+ Test Files  8 failed (8)
+      Tests  12 failed | 65 passed (77)
+   Start at  11:22:48
+   Duration  3.64s (transform 93ms, setup 33ms, import 464ms, tests 4.33s, environment 1.84s)
+
+ ELIFECYCLE  Test failed. See above for more details.

@@ -24,6 +24,7 @@ import {
 import { createDraftStore, type DraftState } from "./draftStore.ts";
 import { createInboxStore, type InboxState, type InboxStore } from "./inboxStore.ts";
 import { applyPresenceFrame, EMPTY_PRESENCE_STATE, type PresenceState } from "./presenceStore.ts";
+import { createUiUserStore, type UiUserState } from "./uiUserStore.ts";
 
 // The app-wide stores and the one place every gateway event flows through (spec 9.5: one
 // connection, one bus, the stores in a fixed order). main.tsx hands `dispatch` to the
@@ -42,6 +43,8 @@ export type AppStores = {
   boot: UseBoundStore<StoreApi<BootState>>;
   /** The inbox's view state (the fold of 「已处理」), shared by its selector column and its page. */
   inbox: UseBoundStore<StoreApi<InboxStore>>;
+  /** Who is using this Control UI (U3): the registry list, the connection's user, the entrance. */
+  uiUser: UseBoundStore<StoreApi<UiUserState>>;
   /** What the user has in hand, per conversation (spec §14.4). */
   drafts: UseBoundStore<StoreApi<DraftState>>;
   activity: ActivityBuffer;
@@ -59,6 +62,7 @@ export function createAppStores(): AppStores {
   const presence = create<PresenceState>()(() => EMPTY_PRESENCE_STATE);
   const boot = create<BootState>()(() => EMPTY_BOOT_STATE);
   const inbox = createInboxStore();
+  const uiUser = createUiUserStore();
   const drafts = createDraftStore();
   const activity = createActivityBuffer();
   const gapHandlers = new Set<() => void>();
@@ -93,6 +97,7 @@ export function createAppStores(): AppStores {
     presence,
     boot,
     inbox,
+    uiUser,
     drafts,
     activity,
     dispatch,
@@ -105,4 +110,12 @@ export function createAppStores(): AppStores {
   };
 }
 
-export type { AttentionState, BootState, CoordinationState, ChatState, InboxState, PresenceState };
+export type {
+  AttentionState,
+  BootState,
+  CoordinationState,
+  ChatState,
+  InboxState,
+  PresenceState,
+  UiUserState,
+};

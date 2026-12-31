@@ -17,6 +17,7 @@ import {
 } from "./coordinationStore.ts";
 import { decideStale, loadRecord, nextRecord, saveRecord } from "./stale-decisions.ts";
 import type { AppStores } from "./stores.ts";
+import { syncUiUsers } from "./uiUserStore.ts";
 
 // The hello pull (spec 9.7): after every hello — first connect, reconnect, and the seq-gap
 // re-pull alike — five queries restore the state, in this order:
@@ -135,7 +136,7 @@ export async function runInitialSync(
 export type OnHello = (hello: GatewayHelloOk) => Promise<void>;
 
 export type OnHelloDeps = {
-  stores: Pick<AppStores, "bots" | "attention" | "coordination" | "activity" | "boot">;
+  stores: Pick<AppStores, "bots" | "attention" | "coordination" | "activity" | "boot" | "uiUser">;
   navigate: (
     route: "bot",
     params: { session: string; id?: string },
@@ -169,6 +170,9 @@ export function createOnHello(deps: OnHelloDeps): OnHello {
         }
         return connection.request(method, params);
       });
+    // U3: who is using this Control UI — the user the handshake resolved and the registry list.
+    // The entrance is decided from this after the hello; a refused list never blocks the pull.
+    await syncUiUsers({ store: deps.stores.uiUser, hello, request });
     const result = await runInitialSync({
       request,
       stores: deps.stores,

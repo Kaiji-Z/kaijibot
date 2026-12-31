@@ -1,0 +1,30 @@
+U3 green（2026-12-31）：改完之后。
+
+===== 定向 =====
+pnpm test ui/src/domain/ui-user.test.ts ui/src/state/uiUserStore.test.ts ui/src/state/initial-sync.test.ts ui/src/app/gateway-connection.test.ts ui/src/gateway/gateway.test.ts ui/src/domain/session-list.test.ts ui/src/features/bot/BotPage.test.tsx ui/src/app/AppShell.users.test.tsx
+  → Test Files 8 passed (8)  Tests 89 passed (89)
+（红：U3-red.txt —— 8 个文件 12 红：ui-user 与 uiUserStore 两个新模块不存在；initial-sync 2 红；gateway-connection 2 红（3 红里的第 3 条原本就绿：无记忆时的 UNKNOWN_USER 走普通重试）；gateway.test 1 红；session-list 2 红；BotPage 1 红；AppShell.users 4 红）
+
+===== 套件 =====
+pnpm test ui/       → Test Files 140 passed (140)  Tests 1281 passed (1281)  退出码 0
+pnpm ui:i18n:check  → zh-CN: clean（先 pnpm format，再 node --import tsx scripts/control-ui-i18n.ts sync --write 重生成 zh-CN.meta.json）
+pnpm check          → oxlint 0 warnings 0 errors；tsgo 无错；退出码 0
+pnpm format:check   → 干净
+pnpm ui:build / pnpm build → 退出码 0（校用网关从 dist 跑，实验室要用新构建）
+
+===== 实现里定下的 =====
+- 当前用户状态 ui/src/state/uiUserStore.ts（每份 createAppStores 一个 uiUser store）：users（ui.users.list 的清单）、current（hello.user）、loaded/unsupported/error、rev。
+- 「要不要选择屏」entranceNeeded(state)：清单到了、开关开（hello 带 user）、名字多于一个、并且 localStorage kaijibot.uiUser 里记的名字 ≠ 连接当前解析到的用户。只记忆到「连接当前用户」就够：`hello.user` 是网关按 connect.user 解析出来的，记的名字和它一致才放行。
+- 选择的动作 chooseUiUser：写 localStorage、bump rev；选的不是当前连接的用户 → getGatewayConnection().retryNow() 重连（连接每次造 client 时读 loadUser）。选的就是当前用户（例如第一次选旧身份 operator）不重连。
+- 连接层 ui/src/gateway/gateway.ts / app/gateway-connection.ts：GatewayBrowserClientOptions.user / GatewayConnectParams.user / GatewayHelloOk.user；连接 deps 加 loadUser/clearUser（浏览器默认 readStoredUiUser/clearStoredUiUser）。握手回 UNKNOWN_USER（details.code，U2 补上 code 字段）且 clearUser 清掉过记忆 → 立刻以无用户重连（不再退避），入口重新问；没记忆可清则照普通失败重试。
+- syncUiUsers（createOnHello 里、runInitialSync 之前调用）：hello 带 user → 调 ui.users.list 拿清单；hello 不带 user（开关关或旧网关）→ unsupported=true、loaded=true、不问清单。清单被拒 → error 记下、users 空、loaded=true，不挡启动（入口不出现，应用以 hello 解析到的用户照常跑）。没有清单方法也当空清单。
+- 入口 UI：ui/src/features/users/UserEntrance.tsx（整屏、居中卡片、标题「谁在用？」/“Who's using KaijiBot?”、每个名字一行带首字母头像与「当前」徽标、「添加用户名」展开 AddUserForm）。AppShell 在 entranceNeeded 时只画 UserEntrance，不画壳。窗口标题换成「谁在用？ · KaijiBot」。
+- 添加表单 ui/src/features/users/AddUserForm.tsx：addUiUser 调 ui.users.create，清单换成返回的 users，并立刻 chooseUiUser 过去（新建即用）。入口与顶栏菜单共用（testid 前缀 user / user-menu）。
+- 顶栏菜单 ui/src/app/UserMenu.tsx：仅 current && users.length>1 时出现（一个名字或开关关都没它）。按钮 testid user-menu，内容是首字母头像 + 名字；<560 px 的容器查询只留头像（aria-label「当前用户：<名字>」）。菜单 role=menu，每个用户 role=menuitemradio + aria-checked，选另一个 → chooseUiUser；菜单里也有「添加用户名」。点外或 Esc 关闭。
+- 主会话键改成当前用户的四处组件 + 两处纯函数：domain/session-list.ts 的 sessionMainKey(botId, user?) 走 domain/ui-user.ts 的 mainSessionKeyFor（具名用户 agent:<bot>:ui:<id>，旧身份/无用户 agent:<bot>:main）；useCurrentUiUser() 钩子（useStoresOptional + useSyncExternalStore）。改过的地方：BotPage（两处）、panes.tsx 的 BotInspector 默认 sessionKey、ConversationNav 的 BotRow 停止兜底、HomePage 的 confirmStop 兜底、BotsToolsTab 的 tools.effective 会话、board.ts 的 homeCardOf（boardCardsOf 加 user 参数，ActivityBoard 传当前用户）；info-panel/sessions.tsx 的 listableSessions 传 user，当前用户的主会话仍排最前（置顶之后）。
+- 会话清单不过滤其他用户开的 dashboard 会话（只把「主会话」换成当前用户的；dashboard 会话本来就都列在这个 bot 下）。记下，不扩大隔离范围。
+- 外观：styles/index.css 末尾新增 User 段（.app-topbar__user*、.user-add*、.user-gate*；容器查询 <560px 隐名字、<380px 带 data-user-menu 时提前隐 brand——都是新阈值，不动 topbar-layout.test.ts 钉住的那些）。
+- i18n：locales/en.ts、zh-CN.ts 加 user 节（gateTitle/gateLead/add/addPlaceholder/addConfirm/addFailed/menuLabel/menu/current），zh-CN.meta.json 由 sync --write 重生。
+- method-coverage（既有断言，不改它）：给 ui.users.list/create/rename/remove 在 ui/src/gateway/method-notes.ts 补 METHOD_NOTES；rename/remove 没有界面入口，按机制进 CONSOLE_ONLY 并写原因（设计决定：入口与菜单只列出、添加、切换；改名/删除是少见的 operator.admin 运维操作，留在控制台）。
+- 被这条取代的断言：无。（method-notes 的 METHOD_NOTES/CONSOLE_ONLY 是新增条目，非改断言。）
+- 实验室（390 px 中英，U3-390-zh-CN-*.png / U3-390-en-*.png）：入口选择屏（谁在用？/ Who's using KaijiBot?，Operator 当前）、「添加用户名」输入状态、顶栏用户菜单（当前 凯继 ✓ / Operator ✓，添加用户名）；点凯继后 localStorage kaijibot.uiUser=凯继、顶栏 aria-label「当前用户：凯继」、菜单 ✓ 在凯继；切回 Operator 后 stored=operator、不弹入口。320/480 同理各 2 张（U3-320-*.png / U3-480-*.png）。单个用户名（users.json 只有旧身份）时无选择屏、顶栏也无用户菜单：U3-390-zh-CN-single.png、U3-390-en-single.png。

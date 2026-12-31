@@ -22,6 +22,7 @@ import {
 } from "../../state/chatStore.ts";
 import { newTopicStarted } from "../../state/new-topic.ts";
 import { useStores } from "../../state/stores-context.tsx";
+import { useCurrentUiUser } from "../../state/uiUserStore.ts";
 import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
 import { Composer, type SubmitInfo, type SubmitPhase } from "./composer/Composer.tsx";
@@ -41,6 +42,7 @@ export function BotPage() {
   const { t } = useI18n();
   const stores = useStores();
   const bots = stores.bots();
+  const currentUser = useCurrentUiUser();
   const connection = useGatewayConnection();
   const [infoOpen, setInfoOpen] = useState(false);
   /** The history pull this page last made for a conversation and could not finish (spec §14.4). */
@@ -61,8 +63,8 @@ export function BotPage() {
   // sessions (`agent:main:dashboard:…`) and subagent children (`agent:main:subagent:…`) carry
   // it too, so the page used to open — and send into — whichever was last active.
   const sessionKey = useMemo(
-    () => (params.session ? params.session : sessionMainKey(botId)),
-    [botId, params.session],
+    () => (params.session ? params.session : sessionMainKey(botId, currentUser)),
+    [botId, params.session, currentUser],
   );
 
   // The page owns one chat store; on session change it shows what the conversation last had
@@ -143,7 +145,7 @@ export function BotPage() {
   // A session other than the bot's own is named in the header — the name the user gave, else
   // what the gateway titled it (the rail's 会话 tab lists and renames them).
   const sessionTitle =
-    sessionKey === sessionMainKey(botId)
+    sessionKey === sessionMainKey(botId, currentUser)
       ? null
       : sessionTitleOf(bots.rows[sessionKey] ?? {}, t("info.untitledSession"));
 

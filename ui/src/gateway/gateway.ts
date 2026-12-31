@@ -124,6 +124,9 @@ export type GatewayHelloOk = {
   /** `maxPayload`: the largest frame the gateway's socket takes, in bytes — a bigger one closes
    *  the connection (chat-parity C7, 2026-12-28). */
   policy?: { tickIntervalMs?: number; maxPayload?: number };
+  /** The Control UI user the handshake resolved the connection to (U2, 2026-12-31); absent
+   *  while the gateway's multi-user switch is off. */
+  user?: { id: string; name: string; legacy?: boolean };
 };
 
 type Pending = {
@@ -188,6 +191,8 @@ export type GatewayConnectParams = {
   auth?: GatewayConnectAuth;
   userAgent: string;
   locale: string;
+  /** The Control UI user the connection speaks for (U2); omitted when nobody is remembered. */
+  user?: { id: string };
 };
 
 type ConnectPlan = {
@@ -199,6 +204,7 @@ type ConnectPlan = {
   auth?: GatewayConnectAuth;
   deviceIdentity: Awaited<ReturnType<typeof loadOrCreateDeviceIdentity>> | null;
   device?: GatewayConnectDevice;
+  user?: { id: string };
 };
 
 type DeviceTokenRetryDecision = {
@@ -220,6 +226,8 @@ export type GatewayBrowserClientOptions = {
   platform?: string;
   mode?: GatewayClientMode;
   instanceId?: string;
+  /** The remembered Control UI user (U3); sent as `connect.params.user` when set. */
+  user?: { id: string };
   autoReconnect?: boolean;
   onHello?: (hello: GatewayHelloOk) => void;
   onEvent?: (evt: GatewayEventFrame) => void;
@@ -411,6 +419,7 @@ export class GatewayBrowserClient {
       auth: plan.auth,
       userAgent: navigator.userAgent,
       locale: navigator.language,
+      user: plan.user,
     };
   }
 
@@ -459,6 +468,7 @@ export class GatewayBrowserClient {
         authToken: selectedAuth.authToken,
         connectNonce: this.connectNonce,
       }),
+      user: this.opts.user,
     };
   }
 
