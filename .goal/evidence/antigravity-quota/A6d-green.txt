@@ -1,0 +1,24 @@
+$ pnpm test src/acp/control-plane/manager.launch-input.test.ts; pnpm test src/acp; pnpm test <dispatch-acp*.test.ts>; pnpm check
+# 2027-01-01 — after: initializeSession makes the working directory (recursive) before the backend starts the agent in it; one that cannot be made is left to the launch to report. The embedded loop's start does the same for its own workspace
+
+## manager.launch-input.test.ts
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+exit=0
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  307 passed (307)
+exit=0
+
+## dispatch-acp files
+ Test Files  3 passed (3)
+      Tests  61 passed (61)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

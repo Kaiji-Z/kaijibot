@@ -1,0 +1,9 @@
+$ pnpm test src/acp/control-plane/manager.launch-input.test.ts
+# 2027-01-01 — before: an ACP session is started in the bot's workspace without making it; a fresh install (the lab gateway) has none, so the agent's spawn fails with ENOENT and the chat reads "the agent process ended before it answered"
+
+     × makes the working directory before the agent is started in it — a fresh bot has none yet 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected false to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+exit=1

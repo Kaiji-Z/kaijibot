@@ -118,6 +118,7 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
 
 17. **A6 的取舍（2027-01-01 执行中定）**：
 
+- **A6d 工作区目录**（实验网关上的真正根因）：ACP 会话直接 spawn 进机器人的工作区，而新装的机器（或新机器人）还没有这个目录——嵌入式循环启动时会建，ACP 路径不建；spawn 报 `ENOENT`，被翻成「进程提前结束」。管理器的 `initializeSession` 在起会话前 `mkdir -p` 那个 cwd（三条路径——`/acp spawn`、机器人级默认、绑定——共用这一处）；建不出来的留给启动器报。放弃的备选：让每个后端自己建——第二家厂商还得再写一遍，而且错在控制面给的路径上。
 - **A6c 可观测性**（在实验网关上第一次启动 agy 就撞上：进程起来即退，日志里只有一句「ended before it answered」）：客户端层在 agent 进程结束时把它 stderr 的最后 400 字交给诊断线（`ACP agent ended (code …, signal …): …`），给聊天的错误仍是那一行原因 + `next` 指引——stderr 原文是给排查用的，不整段进聊天。假 agent 加 `--stderr-on-start=<text>`。放弃的备选：把 stderr 尾巴拼进错误文案——会把这些话发给飞书群里的每个人。
 - **A6b「一人对一人的对话」补全**（A3f 的判定在实验网关的三条入口上不够）：`POST /v1/chat/completions` 与 Open Responses 的会话键是 `agent:<id>:openai-user:<user>` / `openai:<uuid>`（或 `openresponses…`），CLI `--session-id` 是 `explicit:<id>`，心跳一轮是 `<直接对话>:heartbeat`——原先都不算，会落到没有模型的嵌入式循环。现在都算：`isDirectConversationSessionKey` 加上 `openai` / `openresponses`（带不带 `-user`）、`explicit:`，以及任何直接对话的 `:heartbeat` 隔离；群、定时任务、派生的会话照旧不进。心跳在它自己那条隔离会话上跑，与主对话不是同一个 agy 会话（会话隔离是既有设计，不改）。放弃的备选：让心跳挤进主对话的 ACP 会话——破坏隔离，也可能把两个轮次叠在一个 agy 进程上。
 - **A6a 前置——agy 的家**：实验网关的 HOME 是临时目录，而启动器原先从 HOME 推 `~/.gemini`，agy 会拿到一个没有登录的家；`agy login --status` / `agy usage` 又没有 `--gemini-dir` 旗标（核过 `--help`）。按第 2 节「显式传、不靠继承的 HOME、写成回归测试」：antigravity 插件加设置 `geminiDir`（绝对路径；agy 的家换个名字）。给了它：启动照旧显式传 `--gemini-dir`，会话槽建在它下面；探测与 `/acp login` 把子进程的 HOME 指向它所在的那个家（目录名必须是 `.gemini` 才认得出家来，别的名字不猜）；相对路径报 `AGY_HOME_INVALID`；没给则一切照旧。放弃的备选：用 `os.userInfo().homedir`（读密码库、绕开 HOME）悄悄找真家——那会让测试隔离形同虚设，而且操作者该明说 agy 的家在哪。

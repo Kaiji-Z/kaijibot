@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import type { AcpRuntime, AcpRuntimeEnsureInput, AcpRuntimeHandle } from "../runtime/types.js";
@@ -104,6 +107,29 @@ describe("AcpSessionManager launch input (A3a)", () => {
         env: { KAIJIBOT_ACP_SLOT: "1" },
       }),
     );
+  });
+
+  it("makes the working directory before the agent is started in it — a fresh bot has none yet", async () => {
+    // The embedded loop creates the workspace when it starts; a session on a vendor's agent is
+    // spawned into it at once, and a spawn in a folder that does not exist fails with ENOENT
+    // (found on the lab gateway, 2027-01-01).
+    const root = mkdtempSync(join(tmpdir(), "kaijibot-acp-manager-cwd-"));
+    try {
+      const cwd = join(root, "workspace", "main");
+      expect(existsSync(cwd)).toBe(false);
+      const manager = new AcpSessionManager();
+      await manager.initializeSession({
+        cfg,
+        sessionKey: "agent:main:main",
+        agent: "main",
+        mode: "persistent",
+        cwd,
+      });
+      expect(existsSync(cwd)).toBe(true);
+      expect(ensureSession).toHaveBeenCalledWith(expect.objectContaining({ cwd }));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("passes nothing of the kind when the caller gave none, so a backend's own defaults stand", async () => {

@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import { resolveAgentTimeoutMs } from "../../agents/timeout.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { logVerbose } from "../../globals.js";
@@ -315,6 +316,12 @@ export class AcpSessionManager {
       const runtime = backend.runtime;
       const initialRuntimeOptions = validateRuntimeOptionPatch({ cwd: input.cwd });
       const requestedCwd = initialRuntimeOptions.cwd;
+      // The agent is started in that folder; a bot whose workspace does not exist yet (a fresh
+      // install) gets it, as the embedded loop's start does. One that cannot be made is left to
+      // the launch to report.
+      if (requestedCwd) {
+        await mkdir(requestedCwd, { recursive: true }).catch(() => {});
+      }
       this.enforceConcurrentSessionLimit({
         cfg: input.cfg,
         sessionKey,
