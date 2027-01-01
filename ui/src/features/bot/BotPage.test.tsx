@@ -244,6 +244,60 @@ describe("BotPage composer chips", () => {
     });
   });
 
+  it("a bot set on a vendor's own agent shows that vendor on the chip, not a model of KaijiBot's the bot does not have", async () => {
+    // C2 (.goal/SPEC-antigravity-quota.md): `agents.list` names a configured provider's first
+    // model as an ACP bot's nominal default (the gateway's fallback for a bot without a model),
+    // while the conversation runs on the vendor's agent. The page asks the gateway where the
+    // conversation runs (`acp.session.models`); the chip says the vendor — and the model once
+    // its session runs. With no model of KaijiBot's to go back to, 恢复默认 is not offered.
+    act(() => {
+      stores.bots.getState().agentList({
+        bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
+        defaultId: "main",
+      });
+    });
+    const socket = sockets.last();
+    socket.onSend = (raw: string) => {
+      const frame = JSON.parse(raw) as { type?: string; id?: string; method?: string };
+      if (frame.type !== "req") {
+        return;
+      }
+      const answer = (payload: unknown) =>
+        socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload });
+      if (frame.method === "acp.session.models") {
+        answer({
+          conversation: "configured",
+          backend: "antigravity",
+          current: null,
+          models: [],
+          reason: "ACP_SESSION_NOT_FOUND",
+        });
+      } else if (frame.method === "models.list") {
+        answer({
+          models: [{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
+        });
+      } else if (frame.method === "auth.listProviderStatus") {
+        answer({ providers: ["zai"] });
+      } else if (frame.method === "config.get") {
+        answer({ exists: true, valid: true, hash: "h1", resolved: {} });
+      }
+    };
+    await handshake();
+    await waitFor(() => {
+      expect(screen.getByTestId("composer-model-chip").textContent).toContain("antigravity");
+    });
+    expect(screen.getByTestId("composer-model-chip").textContent).not.toContain("zai/glm");
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => {
+      expect(screen.getByTestId("model-provider-antigravity")).toBeDefined();
+    });
+    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.queryByTestId("model-option-default")).toBeNull();
+    expect(screen.getByTestId("model-picker-vendor-empty").textContent).toContain("antigravity");
+  });
+
   it("a thinking pick reaches the chip through the gateway's flat sessions.changed frame", async () => {
     // 2026-12-22 (live capture on the isolated gateway): `sessions.patch` is answered and then
     // the gateway broadcasts `sessions.changed` with the row's fields FLAT beside `sessionKey`

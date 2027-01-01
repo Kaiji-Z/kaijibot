@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { searchChatCommands, type ChatCommand } from "../../../domain/chat-commands.ts";
 import { useI18n } from "../../../i18n/index.ts";
+import { setAcpSessionModel } from "../../../rpc/acp.ts";
 import { abortChat, sendChat } from "../../../rpc/chat.ts";
 import { patchSession, resetSession, sendSession, steerSession } from "../../../rpc/sessions.ts";
 import { draftOf, focusAskOf, type ComposerDraft } from "../../../state/draftStore.ts";
@@ -17,6 +18,7 @@ import {
 } from "./ComposerPanels.tsx";
 import { runLocalCommand } from "./local-commands.ts";
 import { ModelPicker, useModelCatalog } from "./ModelPicker.tsx";
+import type { PickerVendor } from "./picker-options.ts";
 import { SlashCommandIcon } from "./SlashCommandIcon.tsx";
 import type { ComposerMode, SendOutcome, SubmitInfo, SubmitPhase } from "./types.ts";
 import { useAttachmentPicker } from "./useAttachmentPicker.ts";
@@ -62,6 +64,7 @@ export function Composer({
   running,
   model,
   defaultModel,
+  vendor,
   thinkingLevel,
   onSend,
   onSubmit,
@@ -75,6 +78,9 @@ export function Composer({
   model?: string;
   /** The bot's configured model — what the picker's 「恢复默认」 returns to. */
   defaultModel?: string;
+  /** The vendor's own agent the conversation runs on, with the account's models; null when it
+   *  runs on KaijiBot's own models (asked by the page). */
+  vendor?: PickerVendor | null;
   /** The session's thinking level as the gateway holds it (`/think`, `sessions.patch`). */
   thinkingLevel?: string;
   onSend: (text: string) => void;
@@ -243,7 +249,7 @@ export function Composer({
   // fetched once per composer the first time the chip opens (ModelPicker.tsx). One of them
   // patches the session — the same call `/model` makes — and 「恢复默认」 clears the session's
   // own model with an explicit null.
-  const modelCatalog = useModelCatalog(modelOpen, currentModel, defaultModel);
+  const modelCatalog = useModelCatalog(modelOpen, currentModel, defaultModel, vendor ?? null);
   const openModelPicker = () => {
     setModelOpen(!modelOpen);
     setPanel(false);
@@ -257,6 +263,22 @@ export function Composer({
     setError(null);
     try {
       await patchSession(connection.request, { key: pickedFor, model: ref });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // One of a vendor's models: the live session on the vendor's own agent is switched there and
+  // the choice is kept with the conversation — what `/acp model` does — and the chip follows
+  // the row through `sessions.changed`, as after any pick.
+  const pickVendorModel = async (modelId: string) => {
+    const pickedFor = sessionKey;
+    setModelOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await setAcpSessionModel(connection.request, pickedFor, modelId);
     } catch (cause) {
       setError(String(cause).slice(0, 200));
     } finally {
@@ -497,6 +519,7 @@ export function Composer({
               defaultModel={defaultModel}
               onPick={(ref) => void pickModel(ref)}
               onPickDefault={() => void pickDefaultModel()}
+              onPickVendor={(modelId) => void pickVendorModel(modelId)}
             />
           ) : null}
 

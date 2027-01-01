@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  onSessionTranscriptUpdate,
+  type SessionTranscriptUpdate,
+} from "../../sessions/transcript-events.js";
 import { createAcpTurnRecorder, persistAcpTurnTranscript } from "./turn-transcript.js";
 import type { AcpRuntimeEvent } from "./types.js";
 
@@ -226,6 +230,50 @@ describe("persistAcpTurnTranscript", () => {
         totalTokens: 1400,
         cost: ZERO_COST,
       },
+    });
+  });
+
+  it("announces each row it wrote, with its id, so a page shows the reply's provider and model the moment the turn lands", async () => {
+    // C2 (.goal/SPEC-antigravity-quota.md): the gateway turns these announcements into the
+    // live `session.message` frames; a turn that only names the file leaves the page's reply
+    // without its metadata until a reload (lab, 2027-01-02).
+    const updates: SessionTranscriptUpdate[] = [];
+    const unsubscribe = onSessionTranscriptUpdate((update) => {
+      if (typeof update !== "string") {
+        updates.push(update);
+      }
+    });
+    try {
+      await persistAcpTurnTranscript({
+        body: "list the files",
+        turn,
+        provider: "antigravity",
+        model: "gemini-3-pro",
+        sessionKey,
+        agentId: "main",
+        storePath,
+        cwd: tempDir,
+      });
+    } finally {
+      unsubscribe();
+    }
+    const rows = updates.filter((update) => update.message !== undefined);
+    expect(rows.map((update) => (update.message as { role: string }).role)).toEqual([
+      "user",
+      "assistant",
+      "toolResult",
+      "toolResult",
+      "assistant",
+    ]);
+    expect(rows.every((update) => typeof update.messageId === "string" && update.messageId)).toBe(
+      true,
+    );
+    expect(rows.every((update) => update.sessionKey === sessionKey)).toBe(true);
+    const answer = rows.at(-1)?.message as Record<string, unknown>;
+    expect(answer).toMatchObject({
+      role: "assistant",
+      provider: "antigravity",
+      model: "gemini-3-pro",
     });
   });
 

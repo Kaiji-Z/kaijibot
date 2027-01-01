@@ -1314,6 +1314,8 @@ export const zh_CN: TranslationMap = {
     modelPickerLabel: "选择模型",
     modelUseDefault: "恢复默认（{model}）",
     modelPickerEmpty: "没有可选的模型。",
+    modelPickerVendorEmpty:
+      "对话在 {backend} 的智能体上开始后，这里列出该账号的模型——先发一条消息。",
     modelLoadFailed: "模型列表加载失败：{error}",
     modelPickerProviders: "提供商",
     modelPickerFavorites: "已收藏 {n} 个",

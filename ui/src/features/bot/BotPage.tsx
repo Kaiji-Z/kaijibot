@@ -26,6 +26,7 @@ import { useCurrentUiUser } from "../../state/uiUserStore.ts";
 import { QuestionCard } from "../inbox/question-card.tsx";
 import { setGatewayAudioClient } from "./composer/audio-playback.ts";
 import { Composer, type SubmitInfo, type SubmitPhase } from "./composer/Composer.tsx";
+import { useVendorConversation } from "./composer/use-vendor-conversation.ts";
 import { InfoPanel } from "./info-panel/InfoPanel.tsx";
 import { CurrentStepBar } from "./run/CurrentStepBar.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
@@ -141,7 +142,16 @@ export function BotPage() {
   // as a provider beside an id (live 2026-12-22), so a reload shows what was picked before, and
   // every pick arrives through `sessions.changed`. A row with no model yet means the bot's.
   const botModel = bot?.model?.primary;
-  const sessionModel = modelRefOfRow(bots.rows[sessionKey]) ?? botModel;
+  // A conversation on a vendor's own agent says so (C2): the vendor, and the model once its
+  // session runs — `agents.list` names a configured provider's first model as such a bot's
+  // nominal default, which is not what the conversation runs on. A switch names the vendor's
+  // model on the row itself, and that stands.
+  const vendor = useVendorConversation(sessionKey, bots.rows[sessionKey]?.updatedAt);
+  const rowModel = modelRefOfRow(bots.rows[sessionKey]);
+  const onVendor = vendor !== null && !(rowModel ?? "").startsWith(`${vendor.backend}/`);
+  const sessionModel = onVendor
+    ? `${vendor.backend}${vendor.current ? `/${vendor.current}` : ""}`
+    : (rowModel ?? botModel);
   // A session other than the bot's own is named in the header — the name the user gave, else
   // what the gateway titled it (the rail's 会话 tab lists and renames them).
   const sessionTitle =
@@ -405,7 +415,8 @@ export function BotPage() {
           botName={bot?.name ?? botId}
           running={sessionRun.state === "working" || sessionRun.state === "waiting"}
           model={sessionModel}
-          defaultModel={bot?.model?.primary}
+          defaultModel={vendor?.conversation === "configured" ? undefined : botModel}
+          vendor={vendor}
           thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}
           onSend={() => {}}
           onSubmit={onSubmit}

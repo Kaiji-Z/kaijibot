@@ -91,6 +91,8 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "tts.status",
     "tts.providers",
     "models.list",
+    // The Control UI model picker on a conversation that runs on a vendor's agent (C2): list.
+    "acp.session.models",
     "tools.catalog",
     "tools.effective",
     "agents.list",
@@ -185,6 +187,8 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "cron.run",
     "gateway.stop",
     "sessions.patch",
+    // ...and switch the live session's model (what /acp model does).
+    "acp.session.model",
     "sessions.reset",
     "sessions.delete",
     "sessions.compact",

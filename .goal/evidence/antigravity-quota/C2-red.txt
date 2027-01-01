@@ -1,0 +1,55 @@
+# C2 red — 2027-01-02 — HEAD b673d291 + working tree
+
+Each red is the new assertion against the code as it stood (the SPEC's item written as a test first).
+
+## Gateway: the picker's two methods (src/gateway/server-methods/acp.test.ts)
+    Error: Cannot find module '…/src/gateway/server-methods/acp.js' imported from …/acp.test.ts
+    Test Files  1 failed (1)   Tests  no tests
+  (9 tests: the models list for a switched conversation / none for an embedded one / the vendor with
+  no models before a configured bot's first message / unreadable params; the live switch and the
+  choice kept on the entry + `sessions.changed` / a refused id with the list / an id as given from an
+  agent that lists none / a refused non-vendor conversation / the reason on failure)
+
+## UI: the vendor's group (ui/src/features/bot/composer/picker-options.test.ts)
+    × stands as a provider of its own: the backend names the group, each model is backend/id
+    × keeps a conversation that has not started there yet as the vendor with no model to list
+    TypeError: vendorGroup is not a function
+    Test Files  1 failed (1)   Tests  2 failed | 10 passed (12)
+
+## UI: the picker and the pick (ui/src/features/bot/composer/Composer.test.tsx)
+    × on a vendor's own agent the picker lists that account's models first; a pick switches the live session there
+    × a bot configured for a vendor, before its first message, lists the vendor with nothing to pick and says why
+    AssertionError: expected undefined to be defined
+    Test Files  1 failed (1)   Tests  2 failed | 35 passed (37)
+
+## UI: the chip of a bot set on a vendor (ui/src/features/bot/BotPage.test.tsx) — found in the lab
+  The lab showed `模型: scripted/lab-model` on `agent:main:main`, a conversation of the ACP-configured
+  bot that runs on agy: `agents.list` names the first configured provider's first model as such a
+  bot's nominal default (the gateway's fallback for a bot without a model). The red:
+    × a bot set on a vendor's own agent shows that vendor on the chip, not a model of KaijiBot's the bot does not have
+    AssertionError: expected '模型: zai/glm-5.3-flash' to contain 'antigravity'
+    Test Files  1 failed (1)   Tests  1 failed | 16 passed (17)
+  With the question moved from the picker to the page (one asker per conversation, re-asked when its
+  row changes) the picker's two tests were red again until the prop carried the answer:
+    AssertionError: expected 1 to be +0 // Object.is equality   (`acp.session.models` asked twice)
+    TestingLibraryElementError: Unable to find an element by: [data-testid="model-provider-antigravity"]
+    Test Files  1 failed (1)   Tests  2 failed | 35 passed (37)
+
+## The reply's metadata the moment a turn lands (src/acp/runtime/turn-transcript.test.ts) — found in the lab
+  The reply of an ACP turn had its `antigravity/<model>` footer only after a reload: the writer
+  announced the file, not the rows, so the gateway sent no live `session.message` for them.
+    × announces each row it wrote, with its id, so a page shows the reply's provider and model the moment the turn lands
+    AssertionError: expected [] to deeply equal [ 'user', 'assistant', …(3) ]
+    Test Files  1 failed (1)   Tests  1 failed | 10 passed (11)
+
+## The console's notes (ui/src/gateway/method-coverage.test.ts, the UI lane)
+    × every BASE_METHODS name has a note entry
+    AssertionError: expected [ 'acp.session.models', …(1) ] to deeply equal []
+    Test Files  1 failed | 145 passed (146)   Tests  1 failed | 1339 passed (1340)
+
+## A pin that was green from the start (said as it is)
+  ui/src/domain/reply-meta.test.ts — a vendor's row (provider `antigravity`, the model as its agent
+  stated it, cost 0): `replyMetaOf` is provider-agnostic and already read it.
+    Test Files  1 passed (1)   Tests  7 passed (7)
+  What the pin cannot see was checked on the lab instead: `chat.history` hands the ACP rows with
+  provider / model / usage (16 rows of `agent:main:explicit:b2-d4`).

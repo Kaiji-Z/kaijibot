@@ -1378,6 +1378,8 @@ export const en: TranslationMap = {
     modelPickerLabel: "Choose a model",
     modelUseDefault: "Back to the default ({model})",
     modelPickerEmpty: "No model to choose from.",
+    modelPickerVendorEmpty:
+      "The account's models are listed once the conversation has started on {backend}'s agent — send a message first.",
     modelLoadFailed: "Could not load the models: {error}",
     modelPickerProviders: "Provider",
     modelPickerFavorites: "{n} favorites",

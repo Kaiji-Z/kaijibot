@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelCatalogEntry } from "../../../rpc/system-data.ts";
-import { pickerGroups, pickerRule, WHOLE_CATALOG_FLOOR } from "./picker-options.ts";
+import { pickerGroups, pickerRule, vendorGroup, WHOLE_CATALOG_FLOOR } from "./picker-options.ts";
 
 // What the chat's model picker lists (operator 2026-12-25). `models.list` without the full
 // catalog is what the gateway allows: the favorites (`agents.defaults.models`) when there are
@@ -111,5 +111,42 @@ describe("pickerGroups when the config could not be read", () => {
       running: ["vendor-70"],
     });
     expect(groups.map((group) => group.provider)).toEqual(["vendor-3"]);
+  });
+});
+
+describe("vendorGroup — a conversation on a vendor's own agent (C2)", () => {
+  it("stands as a provider of its own: the backend names the group, each model is backend/id", () => {
+    const group = vendorGroup({
+      conversation: "switched",
+      backend: "antigravity",
+      current: "gemini-4-carbon-low",
+      models: [
+        { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+        { id: "gemini-4-neon-high" },
+      ],
+    });
+    expect(group.provider).toBe("antigravity");
+    // The one the live session runs, as its agent states it — the picker marks it, whatever the
+    // page's row says.
+    expect(group.vendor).toEqual({ current: "gemini-4-carbon-low" });
+    expect(group.models).toEqual([
+      { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)", provider: "antigravity" },
+      { id: "gemini-4-neon-high", provider: "antigravity" },
+    ]);
+  });
+
+  it("keeps a conversation that has not started there yet as the vendor with no model to list", () => {
+    // A bot configured for the vendor, before its first message: there is no session to read
+    // the account's models off yet.
+    const group = vendorGroup({
+      conversation: "configured",
+      backend: "antigravity",
+      current: null,
+      models: [],
+      reason: "ACP_SESSION_NOT_FOUND",
+    });
+    expect(group.provider).toBe("antigravity");
+    expect(group.models).toEqual([]);
+    expect(group.vendor).toEqual({ current: null });
   });
 });

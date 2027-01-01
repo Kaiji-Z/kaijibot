@@ -1,0 +1,50 @@
+# C2 green — 2027-01-02T20:10Z — HEAD b673d291 + working tree (C2)
+
+## Unit / lanes / checks (exit codes)
+- src/gateway/server-methods/acp.test.ts — 9 passed (9): the models list (switched / none / the vendor with
+  no session yet, nothing asked of the vendor / unreadable params); the live switch with the choice kept on
+  the entry (providerOverride + modelOverride) and `sessions.changed` sent as `sessions.patch` does; a
+  refused id with the list; an id as given from an agent that lists none; a refused non-vendor conversation;
+  the reason on failure.
+- src/acp/runtime/turn-transcript.test.ts — 11 passed (11): each row announced with its id (+1).
+- ui picker-options 12 (+2), Composer 37 (+2), BotPage 17 (+1), reply-meta 7 (+1, a pin), method-coverage 4.
+- Lanes: pnpm test src/gateway — 245 files, 2623 passed | 2 skipped; pnpm test ui/src — 146 files, 1341
+  passed; pnpm test src/auto-reply — 179 files, 1792 passed; pnpm test src/acp — 32 files, 327 passed.
+- pnpm check — 0 warnings, 0 errors; pnpm format:check — all files formatted; pnpm ui:i18n:check — clean
+  (`sync --write` after the new key); pnpm build — passed (three times: after the picker, after the
+  transcript announcements, after the chip).
+- The terms grep on the C2 files: nothing (no credential path, no internal endpoint).
+
+## Lab (gateway on the C2 build, a dummy-configured feishu so channel plugins load; agy on the
+## operator's own sign-in; `fullAccess: true` in the lab plugin config only — A6's note)
+- The method live: `acp.session.models` for `agent:main:explicit:b2-d4` → `{conversation: "switched",
+  backend: "antigravity", current: "gemini-4-carbon-low", models: 23}`.
+- Picker at 390 px zh-CN (`.playwright-mcp/c2-picker-390-zh.png`): provider chips `antigravity 23`
+  (selected, 107×25 px, `white-space: nowrap`, the name on one line) and `scripted 1`; the vendor's models
+  first — `Gemini Neon (High)`, …, `Gemini Carbon (Low) ✓`; note 「已收藏 1 个」.
+- Picked `gemini-4-neon-high` from the page: picker closed, no inline error; the chip followed through
+  `sessions.changed` → `模型: antigravity/gemini-4-neon-high`; the store entry → `providerOverride:
+  "antigravity", modelOverride: "gemini-4-neon-high"`, `acp.runtimeOptions.model` the same.
+- The next turn, sent from the page: the stored row `provider: "antigravity", model: "gemini-4-neon-high"`
+  (transcript b771a3d0-…); the reply's footer read `antigravity/gemini-4-neon-high`.
+- Live metadata (the fourth red): before the fix the footer of a fresh reply was empty until a reload
+  (`.playwright-mcp` notes: 3 metas, the newest reply none). After it: 「只回复四个字：明白收到」→
+  the user bubble shows only the user's words; the reply 「明白收到」 carries
+  `antigravity/gemini-4-neon-high` the moment it lands; bubbles 12 → 14 (one reply, no double).
+- Widths and locales, chip one line each (`nameLines: 1`, height 25 px): 320 px zh-CN
+  (`c2-picker-320-zh.png`), 480 px zh-CN (`c2-picker-480-zh.png`), 390 px en (`c2-picker-390-en.png`,
+  chip `Model: antigravity/gemini-4-neon-high`, tabs aria-label `Provider`).
+- A fresh conversation of the ACP-configured bot before its first message (`agent:main:explicit:c2-fresh`,
+  320 px zh-CN, `c2-picker-320-zh-fresh.png`): the chip reads `模型: antigravity` — until the chip fix it
+  read `模型: scripted/lab-model`, the bot's nominal default from `agents.list`; the picker opens on
+  `antigravity 0` with 「对话在 antigravity 的智能体上开始后，这里列出该账号的模型——先发一条消息。」, no
+  恢复默认 row; the method answered `{conversation: "configured", backend: "antigravity", current: null,
+  models: [], reason: "ACP_SESSION_NOT_FOUND"}`.
+
+## Not done here (recorded in the SPEC, §1.2 §17 C2 ⑦)
+- `/acp model <id>` from the chat does not write the session entry; the chip catches up on the next pick
+  or `/model`, and a restart returns to the entry's model.
+- After a restart `resolveSession` reads the stored meta as ready: `current` names the last run's model.
+- An embedded conversation has no on-screen way to a vendor (no live session to list from): the command.
+- `sessions.patch {model: null}` (恢复默认) leaves the vendor's session open.
+- The 系统 page request that arrived mid-item is queued behind this commit (not part of C2).

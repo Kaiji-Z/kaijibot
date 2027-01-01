@@ -12,6 +12,16 @@ export type MethodNote = {
 };
 
 export const METHOD_NOTES: Record<string, MethodNote> = {
+  "acp.session.models": {
+    en: "Lists the vendor account's models for a conversation that runs on the vendor's own agent (the chat page's model picker).",
+    zh: "列出厂商账号的模型——对话跑在厂商自己的智能体上时（对话页的模型选择器）。",
+    exampleParams: '{"sessionKey":"agent:main:main"}',
+  },
+  "acp.session.model": {
+    en: "Switches that conversation's live session to one of the models; the conversation goes on in the same session.",
+    zh: "把该对话的会话切到其中一个模型——同一会话继续，不换会话。",
+    exampleParams: '{"sessionKey":"agent:main:main","model":"gemini-4-carbon-low"}',
+  },
   agent: {
     en: "Internal run channel: the chat page follows runs through chat events instead of calling this.",
     zh: "内部运行通道：机器人页经 chat 事件跟随运行，不直接调用。",

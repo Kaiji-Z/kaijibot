@@ -302,6 +302,21 @@ implemented in `src/gateway/server-methods/*.ts`.
 - `usage.cost` returns aggregated cost usage summaries for a date range.
 - `doctor.memory.status` returns vector-memory / embedding readiness for the
   active default agent workspace.
+- `acp.session.models` (`{ sessionKey }`, 2027-01-02) says whether the conversation
+  comes to a vendor's own agent — `conversation: "switched"` (moved there with
+  `/model <vendor>/<model>`) or `"configured"` (its bot is set on the vendor), `null`
+  when it does not — and lists the vendor account's models as the session's agent
+  states them (`backend`, `current`, `models: [{ id, name? }]`). Before the
+  conversation's first message on a configured bot there is no session to read yet:
+  the vendor is named with `models: []` and a `reason` code. Nothing is started for a
+  conversation that does not run on a vendor's agent; the way there is the `/model`
+  command.
+- `acp.session.model` (`{ sessionKey, model }`) switches that conversation's live
+  session to one of the listed models — what `/acp model` does — and keeps the choice
+  with the conversation as `/model <vendor>/<model>` leaves it (a session that has to
+  start again starts on it), then sends `sessions.changed` as `sessions.patch` does.
+  An id the account does not offer is refused with the list; a conversation that is
+  not on a vendor's agent is refused.
 - `sessions.usage` returns per-session usage summaries.
 - `sessions.usage.timeseries` returns timeseries usage for one session.
 - `sessions.usage.logs` returns usage log entries for one session.

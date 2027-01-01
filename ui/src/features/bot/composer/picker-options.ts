@@ -1,3 +1,4 @@
+import type { AcpSessionModel } from "../../../rpc/acp.ts";
 import type { ModelCatalogEntry } from "../../../rpc/system-data.ts";
 
 // What the chat's model picker lists (operator 2026-12-25). `models.list` without the full
@@ -13,7 +14,36 @@ export type PickerGroup = {
   /** The provider id, as the catalog names it (`""` for a model that names none). */
   provider: string;
   models: ModelCatalogEntry[];
+  /** Set when the group is a vendor's own agent: its models are switched on the live session,
+   *  not patched onto it (`acp.session.model`, not `sessions.patch`). */
+  vendor?: { current: string | null };
 };
+
+/**
+ * A conversation that comes to a vendor's own agent — switched to it, or its bot configured
+ * for it — and the account's models as the session's agent states them (C2).
+ */
+export type PickerVendor = {
+  conversation: "switched" | "configured";
+  /** The backend's id (`antigravity`); it stands as the provider. */
+  backend: string;
+  current: string | null;
+  models: AcpSessionModel[];
+  reason?: string;
+};
+
+/** The vendor's group: one of its own, named by the backend — the picker lists it first. */
+export function vendorGroup(vendor: PickerVendor): PickerGroup {
+  return {
+    provider: vendor.backend,
+    models: vendor.models.map((model) => ({
+      id: model.id,
+      ...(model.name ? { name: model.name } : {}),
+      provider: vendor.backend,
+    })),
+    vendor: { current: vendor.current },
+  };
+}
 
 /**
  * How far the list is cut:

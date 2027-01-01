@@ -4,6 +4,7 @@ import { consumeControlPlaneWriteBudget } from "./control-plane-rate-limit.js";
 import { ADMIN_SCOPE, authorizeOperatorScopesForMethod } from "./method-scopes.js";
 import { ErrorCodes, errorShape } from "./protocol/index.js";
 import { isRoleAuthorizedForMethod, parseGatewayRole } from "./role-policy.js";
+import { acpSessionHandlers } from "./server-methods/acp.js";
 import { agentHandlers } from "./server-methods/agent.js";
 import { agentsHandlers } from "./server-methods/agents.js";
 import { attentionHandlers } from "./server-methods/attention.js";
@@ -99,6 +100,7 @@ export const coreGatewayHandlers: GatewayRequestHandlers = {
   ...toolsCatalogHandlers,
   ...toolsEffectiveHandlers,
   ...ttsHandlers,
+  ...acpSessionHandlers,
   ...uiUsersHandlers,
   ...skillsHandlers,
   ...sttHandlers,

@@ -235,12 +235,22 @@ export async function persistAcpTurnTranscript(params: {
     ...(stated?.totalTokens !== undefined ? { totalTokens: stated.totalTokens } : {}),
   };
 
+  // Each row is announced as it is written, with its id — the gateway turns that into the
+  // live `session.message` frame, so a page shows a vendor's reply with its provider and model
+  // the moment the turn lands (C2). A turn that only named the file left it without them
+  // until a reload.
+  const announced: Array<{ message: unknown; messageId: string }> = [];
+  const appendRow = (message: Parameters<SessionManager["appendMessage"]>[0]) => {
+    const messageId = sessionManager.appendMessage(message);
+    announced.push({ message, messageId });
+  };
+
   if (body) {
-    sessionManager.appendMessage({ role: "user", content: body, timestamp: Date.now() });
+    appendRow({ role: "user", content: body, timestamp: Date.now() });
   }
 
   if (hasWork) {
-    sessionManager.appendMessage({
+    appendRow({
       role: "assistant",
       content: [
         ...(hasThought ? [{ type: "thinking" as const, thinking: turn.thoughtText }] : []),
@@ -269,7 +279,7 @@ export async function persistAcpTurnTranscript(params: {
       const isError = call.status === "failed";
       const text =
         call.output?.trim() || `${call.name}: ${call.status?.trim() || "no result reported"}`;
-      sessionManager.appendMessage({
+      appendRow({
         role: "toolResult",
         toolCallId: call.id,
         toolName: call.name,
@@ -281,7 +291,7 @@ export async function persistAcpTurnTranscript(params: {
   }
 
   if (hasAnswer || (!hasWork && hasThought)) {
-    sessionManager.appendMessage({
+    appendRow({
       role: "assistant",
       content: [
         ...(hasThought && !hasWork
@@ -297,6 +307,14 @@ export async function persistAcpTurnTranscript(params: {
     });
   }
 
+  for (const { message, messageId } of announced) {
+    emitSessionTranscriptUpdate({
+      sessionFile,
+      sessionKey: params.sessionKey,
+      message,
+      messageId,
+    });
+  }
   emitSessionTranscriptUpdate(sessionFile);
   return sessionEntry;
 }

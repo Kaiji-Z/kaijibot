@@ -133,6 +133,8 @@ const BASE_METHODS = [
   "agent.wait",
   "attention.list",
   "attention.ack",
+  "acp.session.models",
+  "acp.session.model",
   "ui.users.list",
   "ui.users.create",
   "ui.users.rename",

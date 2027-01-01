@@ -1,5 +1,6 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/"}
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configureGatewayConnection,
@@ -118,7 +119,14 @@ afterEach(() => {
 });
 
 /** The composer as the page mounts it; `over` stands for what the page hands down (the row). */
-function page(over: { model?: string; defaultModel?: string; thinkingLevel?: string } = {}) {
+type PageOver = {
+  model?: string;
+  defaultModel?: string;
+  thinkingLevel?: string;
+  vendor?: ComponentProps<typeof Composer>["vendor"];
+};
+
+function page(over: PageOver = {}) {
   return (
     <StoresProvider value={stores}>
       <Composer
@@ -137,11 +145,7 @@ function page(over: { model?: string; defaultModel?: string; thinkingLevel?: str
 
 /** `hello.policy` stands for what the gateway announced at hello; left out, it announced no
  *  frame limit (an older gateway). */
-async function boot(
-  running = false,
-  over: { model?: string; defaultModel?: string; thinkingLevel?: string } = {},
-  hello: { maxPayload?: number } = {},
-) {
+async function boot(running = false, over: PageOver = {}, hello: { maxPayload?: number } = {}) {
   const view = render(
     <StoresProvider value={stores}>
       <Composer
@@ -460,6 +464,95 @@ describe("Composer", () => {
     expect(screen.getByTestId("composer-model-chip").textContent).toContain("zai/glm-5.3-flash");
     // The catalog is not asked for again on the second open.
     expect(countFrames("models.list")).toBe(1);
+  });
+
+  it("on a vendor's own agent the picker lists that account's models first; a pick switches the live session there", async () => {
+    // C2: the conversation was moved to the vendor (`/model antigravity/<id>`), so the chip
+    // names its model. The vendor is a group of its own, first; its models are what the
+    // session's agent states, not the catalog of KaijiBot's own providers.
+    const view = await boot(false, {
+      model: "antigravity/gemini-4-carbon-low",
+      vendor: {
+        conversation: "switched",
+        backend: "antigravity",
+        current: "gemini-4-carbon-low",
+        models: [
+          { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+          { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    // The picker does not ask the gateway where the conversation runs: the page does, once per
+    // conversation, and hands the answer down.
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    expect(countFrames("acp.session.models")).toBe(0);
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      configured: ["zai"],
+    });
+    // The picker opens on the vendor's group, the model the session runs marked.
+    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    const current = screen.getByTestId("model-option-antigravity/gemini-4-carbon-low");
+    expect(current.textContent).toContain("Gemini Carbon (Low)");
+    expect(current.getAttribute("aria-selected")).toBe("true");
+    // KaijiBot's own providers stay a chip away — the way back is a pick among them.
+    expect(screen.getByTestId("model-provider-zai")).toBeDefined();
+    expect(screen.queryByTestId("model-option-zai/glm-5.3-flash")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-neon-high"));
+    await waitFor(() => expect(lastFrame("acp.session.model")).toBeDefined());
+    // The switch is the vendor's session's own (`/acp model` over the gateway), not a patch of
+    // the session onto a model of KaijiBot's.
+    expect(lastFrame("acp.session.model")!.params).toEqual({
+      sessionKey: "agent:main:main",
+      model: "gemini-4-neon-high",
+    });
+    expect(countFrames("sessions.patch")).toBe(0);
+    await respondOk("acp.session.model");
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+
+    // A pick the vendor refuses is said inline; the chip keeps the row's model.
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() =>
+      expect(screen.getByTestId("model-option-antigravity/gemini-4-neon-high")).toBeDefined(),
+    );
+    fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low"));
+    await waitFor(() => expect(countFrames("acp.session.model")).toBe(2));
+    await respondFailed("acp.session.model", "The agent could not switch the model.");
+    await waitFor(() =>
+      expect(screen.getByTestId("composer").textContent).toContain("could not switch"),
+    );
+    expect(screen.getByTestId("composer-model-chip").textContent).toContain(
+      "antigravity/gemini-4-carbon-low",
+    );
+    view.unmount();
+  });
+
+  it("a bot configured for a vendor, before its first message, lists the vendor with nothing to pick and says why", async () => {
+    const view = await boot(false, {
+      model: undefined,
+      defaultModel: undefined,
+      vendor: {
+        conversation: "configured",
+        backend: "antigravity",
+        current: null,
+        models: [],
+        reason: "ACP_SESSION_NOT_FOUND",
+      },
+    });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      configured: ["zai"],
+    });
+    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.queryByTestId(/^model-option-antigravity\//)).toBeNull();
+    expect(screen.getByTestId("model-picker").textContent).toContain("antigravity");
+    expect(screen.getByTestId("model-picker").textContent).toContain("先发一条消息");
+    view.unmount();
   });
 
   it("with no favorite saved the picker lists the keyed providers' models, and says where to star", async () => {

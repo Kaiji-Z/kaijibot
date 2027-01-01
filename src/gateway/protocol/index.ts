@@ -48,6 +48,10 @@ import {
   AttentionAckParamsSchema,
   type AttentionListParams,
   AttentionListParamsSchema,
+  type AcpSessionModelsParams,
+  AcpSessionModelsParamsSchema,
+  type AcpSessionModelParams,
+  AcpSessionModelParamsSchema,
   type UiUsersListParams,
   UiUsersListParamsSchema,
   type UiUsersCreateParams,
@@ -428,6 +432,12 @@ export const validateAttentionListParams =
   compileTypeBoxValidator<AttentionListParams>(AttentionListParamsSchema);
 export const validateAttentionAckParams =
   compileTypeBoxValidator<AttentionAckParams>(AttentionAckParamsSchema);
+export const validateAcpSessionModelsParams = compileTypeBoxValidator<AcpSessionModelsParams>(
+  AcpSessionModelsParamsSchema,
+);
+export const validateAcpSessionModelParams = compileTypeBoxValidator<AcpSessionModelParams>(
+  AcpSessionModelParamsSchema,
+);
 export const validateUiUsersListParams =
   compileTypeBoxValidator<UiUsersListParams>(UiUsersListParamsSchema);
 export const validateUiUsersCreateParams =

@@ -1,3 +1,4 @@
+export * from "./schema/acp.js";
 export * from "./schema/agent.js";
 export * from "./schema/attention.js";
 export * from "./schema/ui-users.js";

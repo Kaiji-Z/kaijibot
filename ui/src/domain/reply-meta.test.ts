@@ -111,6 +111,36 @@ describe("replyMetaOf", () => {
     expect(replyMetaOf([assistantRow({ model: "glm-5.4" })])).toEqual({ model: "glm-5.4" });
   });
 
+  it("reads a reply a vendor's own agent gave as it is: the backend is the provider, the model is the one its agent stated", () => {
+    // C2: an ACP turn is written with the backend as the provider and the model as the agent
+    // states it; a subscription quota has no per-token cost.
+    const meta = replyMetaOf([
+      assistantRow({
+        stopReason: "stop",
+        provider: "antigravity",
+        model: "gemini-4-carbon-low",
+        timestamp: 100,
+        usage: {
+          input: 26153,
+          output: 47,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 26200,
+          cost: { input: 0, output: 0, total: 0 },
+        },
+      }),
+    ]);
+    expect(meta).toMatchObject({
+      provider: "antigravity",
+      model: "gemini-4-carbon-low",
+      inputTokens: 26153,
+      outputTokens: 47,
+      costUsd: 0,
+    });
+    // The row carries no thinking level: the line leaves the part out.
+    expect(meta?.thinkingLevel).toBeUndefined();
+  });
+
   it("prefers responseModel when the provider names a different answerer", () => {
     const meta = replyMetaOf([
       assistantRow({

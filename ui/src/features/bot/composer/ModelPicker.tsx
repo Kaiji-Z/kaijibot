@@ -14,7 +14,14 @@ import {
   runningProvidersOf,
 } from "../../model-config/favorites.ts";
 import { modelRefOf } from "../../model-config/model-fields.ts";
-import { pickerGroups, pickerRule, type PickerGroup, type PickerRule } from "./picker-options.ts";
+import {
+  pickerGroups,
+  pickerRule,
+  vendorGroup,
+  type PickerGroup,
+  type PickerRule,
+  type PickerVendor,
+} from "./picker-options.ts";
 
 // The composer's model picker (operator 2026-12-25): one provider at a time. The list is what
 // the gateway allows a session to switch to (`models.list`, not the full catalog) — the
@@ -22,6 +29,12 @@ import { pickerGroups, pickerRule, type PickerGroup, type PickerRule } from "./p
 // A row of provider chips stands over the models when there is more than one; the picker opens
 // on the provider the session runs on. It lives beside the composer, not in it: the composer
 // was 884 lines, and the picker is a page of its own.
+//
+// A conversation on a vendor's own agent (C2) gets that vendor as a group of its own, first:
+// the account's models as the session's agent states them, each one a switch of the live
+// session (`acp.session.model`), not a patch of the session onto a model of KaijiBot's. The
+// page asks the gateway where the conversation runs (use-vendor-conversation.ts) and hands the
+// answer down.
 
 export type ModelCatalog =
   | { status: "loading" }
@@ -33,12 +46,13 @@ export type ModelCatalog =
  * it asks the two things that say how far the list is cut — the providers that hold a key, and
  * the config the favorites are read off; either may fail, and the picker still opens. A failed
  * catalog is asked for again on the next open: one refusal used to close the picker for the
- * page's lifetime (review 2026-12-23).
+ * page's lifetime (review 2026-12-23). The vendor's group is the answer the page holds.
  */
 export function useModelCatalog(
   open: boolean,
   currentModel: string | null,
   defaultModel?: string,
+  vendor: PickerVendor | null = null,
 ): ModelCatalog {
   const connection = useGatewayConnection();
   const request = connection.request;
@@ -97,9 +111,10 @@ export function useModelCatalog(
     return { status: "loading" };
   }
   const rule = pickerRule(fetched.favorites);
+  const own = pickerGroups(fetched.catalog, rule, { activated: [...fetched.activated], running });
   return {
     status: "ready",
-    groups: pickerGroups(fetched.catalog, rule, { activated: [...fetched.activated], running }),
+    groups: vendor ? [vendorGroup(vendor), ...own] : own,
     rule,
   };
 }
@@ -110,6 +125,7 @@ export function ModelPicker({
   defaultModel,
   onPick,
   onPickDefault,
+  onPickVendor,
 }: {
   catalog: ModelCatalog;
   currentModel: string | null;
@@ -117,6 +133,8 @@ export function ModelPicker({
   defaultModel?: string;
   onPick: (ref: string) => void;
   onPickDefault: () => void;
+  /** One of the vendor's models, by id: the live session is switched there. */
+  onPickVendor?: (model: string) => void;
 }) {
   const { t } = useI18n();
   const groups = catalog.status === "ready" ? catalog.groups : [];
@@ -188,25 +206,38 @@ export function ModelPicker({
         ) : null}
         {shown?.models.map((model) => {
           const ref = modelRefOf(model);
+          // A vendor's group marks the model its live session runs, as the agent stated it — the
+          // page's row may still name the one before a `/acp model` — and the row's own too.
+          const selected = shown.vendor
+            ? (shown.vendor.current !== null && shown.vendor.current === model.id) ||
+              ref === currentModel
+            : ref === currentModel;
           return (
             <button
               key={ref}
               type="button"
               role="option"
-              aria-selected={ref === currentModel}
-              className={`composer__command${ref === currentModel ? " is-selected" : ""}`}
+              aria-selected={selected}
+              className={`composer__command${selected ? " is-selected" : ""}`}
               data-testid={`model-option-${ref}`}
-              onClick={() => onPick(ref)}
+              onClick={() => (shown.vendor && onPickVendor ? onPickVendor(model.id) : onPick(ref))}
             >
               <span className="composer__command-name">
                 {model.name ?? model.id}
-                {ref === currentModel ? " ✓" : ""}
+                {selected ? " ✓" : ""}
               </span>
               <span className="composer__command-desc">{ref}</span>
             </button>
           );
         })}
       </div>
+      {shown?.vendor && shown.models.length === 0 ? (
+        // A bot configured for the vendor, before its first message: there is no session to
+        // read the account's models off yet.
+        <div className="composer__picker-note" data-testid="model-picker-vendor-empty">
+          {t("composer.modelPickerVendorEmpty", { backend: shown.provider })}
+        </div>
+      ) : null}
       {catalog.status === "ready" && catalog.rule.kind === "favorites" ? (
         <div className="composer__picker-note">
           {t("composer.modelPickerFavorites", { n: String(catalog.rule.count) })}
