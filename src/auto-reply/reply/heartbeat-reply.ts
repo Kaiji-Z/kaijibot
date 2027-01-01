@@ -54,6 +54,7 @@ export async function getHeartbeatReplyFromConfig(
       shouldRouteToOriginating: false,
       shouldSendToolSummaries: false,
       sendPolicy: "allow",
+      trigger: "heartbeat",
     },
     {
       cfg,

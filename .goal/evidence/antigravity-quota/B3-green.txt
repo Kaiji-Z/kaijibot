@@ -1,0 +1,73 @@
+# B3 green — 2027-01-01T15:20:36Z — working tree on 68e14b56 + B3
+
+## pnpm test src/cognitive/entry
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+exit=0
+
+## pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+ Test Files  1 passed (1)
+      Tests  40 passed (40)
+exit=0
+
+## pnpm test src/auto-reply/reply/heartbeat-reply.test.ts
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+exit=0
+
+## pnpm test src/infra/heartbeat-runner.acp-reply.test.ts
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+exit=0
+
+## pnpm test src/commands/agent.acp-configured-bot.test.ts
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+exit=0
+
+## pnpm test src/hooks/bundled/session-memory/transcript.test.ts
+ Test Files  1 passed (1)
+      Tests  57 passed (57)
+exit=0
+
+## pnpm test src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+exit=0
+
+
+## lanes (working tree on 68e14b56 + B3)
+## pnpm test src/cognitive
+ Test Files  91 passed | 8 skipped (99)
+      Tests  1573 passed | 62 skipped (1635)
+exit=0
+## pnpm test src/auto-reply
+ Test Files  176 passed (176)
+      Tests  1724 passed (1724)
+exit=0
+## pnpm test src/commands
+ Test Files  214 passed (214)
+      Tests  1423 passed (1423)
+exit=0
+## pnpm test src/hooks/bundled/session-memory
+ Test Files  3 passed (3)
+      Tests  95 passed (95)
+exit=0
+## pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+## pnpm test extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  65 passed (65)
+exit=0
+## pnpm test src/infra
+ Test Files  318 passed (318)
+      Tests  3614 passed | 7 skipped (3621)
+exit=0
+## pnpm test src/agents
+ Test Files  601 passed | 2 skipped (603)
+      Tests  5769 passed | 15 skipped (5784)
+exit=0
+
+## pnpm check → exit 0 (tsgo + oxlint + boundary checks)

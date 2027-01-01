@@ -88,6 +88,11 @@ const originalFetch = globalThis.fetch;
 type MockTtsReply = Awaited<ReturnType<typeof ttsMocks.maybeApplyTtsToPayload>>;
 let tryDispatchAcpReply: typeof import("./dispatch-acp.js").tryDispatchAcpReply;
 
+/** What the finished turn teaches the cognitive layer goes through one entry; here it is a spy. */
+const cognitiveMocks = vi.hoisted(() => ({
+  fireAfterTurn: vi.fn(),
+}));
+
 function createDispatcher(): {
   dispatcher: ReplyDispatcher;
   counts: Record<"tool" | "block" | "final", number>;
@@ -138,6 +143,7 @@ async function runDispatch(params: {
   ctxOverrides?: Record<string, unknown>;
   sessionKeyOverride?: string;
   runIdOverride?: string;
+  trigger?: string;
 }) {
   const targetSessionKey = params.sessionKeyOverride ?? sessionKey;
   return tryDispatchAcpReply({
@@ -163,6 +169,7 @@ async function runDispatch(params: {
     bypassForCommand: false,
     ...(params.onReplyStart ? { onReplyStart: params.onReplyStart } : {}),
     ...(params.runIdOverride ? { runId: params.runIdOverride } : {}),
+    ...(params.trigger ? { trigger: params.trigger } : {}),
     recordProcessed: vi.fn(),
     markIdle: vi.fn(),
   });
@@ -313,6 +320,10 @@ describe("tryDispatchAcpReply", () => {
         unbind: (input: unknown) => bindingServiceMocks.unbind(input),
       }),
     }));
+    vi.doMock("./dispatch-acp-cognitive.runtime.js", () => ({
+      fireAfterTurn: async (record: unknown, deps: unknown) =>
+        cognitiveMocks.fireAfterTurn(record, deps),
+    }));
     ({ tryDispatchAcpReply } = await import("./dispatch-acp.js"));
     managerMocks.resolveSession.mockReset();
     managerMocks.runTurn.mockReset();
@@ -350,6 +361,70 @@ describe("tryDispatchAcpReply", () => {
     managerMocks.getSessionStatus.mockReset();
     managerMocks.getSessionStatus.mockResolvedValue({ runtimeStatus: undefined });
     managerMocks.initializeSession.mockReset();
+    cognitiveMocks.fireAfterTurn.mockReset();
+  });
+
+  it("hands a finished turn to the cognitive layer: the user's words, the agent's answer, the tool calls", async () => {
+    setReadyAcpResolution();
+    managerMocks.runTurn.mockImplementation(
+      async ({ onEvent }: { onEvent: (event: unknown) => Promise<void> }) => {
+        await onEvent({
+          type: "tool_call",
+          toolCallId: "tc-1",
+          status: "completed",
+          title: "read_file",
+          text: "read_file (completed)",
+        });
+        await onEvent({
+          type: "text_delta",
+          text: "The plan is empty.",
+          tag: "agent_message_chunk",
+        });
+        await onEvent({ type: "done", stopReason: "end_turn" });
+      },
+    );
+
+    await runDispatch({
+      bodyForAgent: "what is in the plan?",
+      ctxOverrides: { SenderId: "ou_lab" },
+    });
+
+    // The turn is handed over once, whole, after it is over — the same record the embedded
+    // loop's own turn becomes, so the persona, the fragments and the evolution signal read it.
+    expect(cognitiveMocks.fireAfterTurn).toHaveBeenCalledTimes(1);
+    const [record, deps] = cognitiveMocks.fireAfterTurn.mock.calls[0] as [
+      Record<string, unknown>,
+      unknown,
+    ];
+    expect(record).toMatchObject({
+      sessionKey,
+      agentId: "codex",
+      senderId: "ou_lab",
+      trigger: "user",
+      userText: "what is in the plan?",
+      assistantText: "The plan is empty.",
+      toolCalls: [{ toolName: "read_file" }],
+    });
+    expect(typeof record.started).toBe("number");
+    expect(deps).toBeUndefined();
+  });
+
+  it("does not hand a heartbeat's turn to the write-back, and nothing of a turn that failed", async () => {
+    setReadyAcpResolution();
+    mockVisibleTextTurn("HEARTBEAT_OK");
+    await runDispatch({ bodyForAgent: "Read HEARTBEAT.md if it exists.", trigger: "heartbeat" });
+    // The entry keeps the trigger and judges it by the embedded loop's rule (a heartbeat's
+    // words are the system's) — what the dispatcher must not do is call it a person's turn.
+    const [heartbeatRecord] = cognitiveMocks.fireAfterTurn.mock.calls[0] as [
+      Record<string, unknown>,
+    ];
+    expect(cognitiveMocks.fireAfterTurn).toHaveBeenCalledTimes(1);
+    expect(heartbeatRecord).toMatchObject({ trigger: "heartbeat", sessionKey });
+
+    cognitiveMocks.fireAfterTurn.mockClear();
+    managerMocks.runTurn.mockRejectedValueOnce(new Error("agent gone"));
+    await runDispatch({ bodyForAgent: "hello", ctxOverrides: { SenderId: "ou_lab" } });
+    expect(cognitiveMocks.fireAfterTurn).not.toHaveBeenCalled();
   });
 
   it("starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it", async () => {

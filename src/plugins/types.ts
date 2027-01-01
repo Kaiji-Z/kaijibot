@@ -2652,6 +2652,12 @@ export type PluginHookReplyDispatchEvent = {
   shouldSendToolSummaries: boolean;
   sendPolicy: "allow" | "deny";
   isTailDispatch?: boolean;
+  /**
+   * What started the turn, in the runner's words ("user", "heartbeat"…). A dispatch that runs
+   * the turn elsewhere reads it to tell a person's turn from a scheduled one; absent means a
+   * message's.
+   */
+  trigger?: string;
 };
 
 export type PluginHookReplyDispatchContext = {

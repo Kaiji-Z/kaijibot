@@ -57,6 +57,20 @@ const runtime: RuntimeEnv = {
   }),
 };
 
+/** The cognitive layer's after-turn entry: a spy — no model and no store is run in this room. */
+const cognitiveEntry = vi.hoisted(() => ({
+  fireAfterTurn: vi.fn(),
+  fireAfterTurnWriteBack: vi.fn(),
+  fireAfterTurnSignal: vi.fn(),
+}));
+vi.mock("../cognitive/entry/after-turn.js", () => ({
+  fireAfterTurn: (record: unknown, deps: unknown) => cognitiveEntry.fireAfterTurn(record, deps),
+  fireAfterTurnWriteBack: (record: unknown, deps: unknown) =>
+    cognitiveEntry.fireAfterTurnWriteBack(record, deps),
+  fireAfterTurnSignal: (record: unknown, deps: unknown) =>
+    cognitiveEntry.fireAfterTurnSignal(record, deps),
+}));
+
 const configSpy = vi.spyOn(configModule, "loadConfig");
 
 /** The session manager as the agent command sees it: no backend is started in this room. */
@@ -259,6 +273,54 @@ describe("agent command — a bot configured for ACP that names no model", () =>
         { type: "thinking", thinking: "先想一想。" },
         { type: "text", text: "你好，我是 KaijiBot。" },
       ]);
+    });
+  });
+
+  it("hands the finished turn to the cognitive layer: the user's words, the agent's answer, its tool calls", async () => {
+    await withAgentCommandTempHome("kaijibot-agent-acp-", async (home) => {
+      const store = path.join(home, "sessions.json");
+      mockAcpBotWithoutModel(home, store);
+      const sessionKey = "agent:main:openai-user:a6-openai";
+      acpManager.resolveSession.mockReturnValue({ kind: "none", sessionKey });
+      letTheSessionStart(sessionKey);
+      acpManager.runTurn.mockImplementation(
+        async (params: { onEvent: (event: unknown) => void }) => {
+          params.onEvent({
+            type: "tool_call",
+            toolCallId: "tc-1",
+            status: "completed",
+            title: "read_file",
+          });
+          params.onEvent({ type: "text_delta", text: "你好，我是 KaijiBot。", stream: "output" });
+          params.onEvent({ type: "done", stopReason: "end_turn" });
+        },
+      );
+
+      await agentCommand(
+        { agentId: "main", sessionKey, message: "用一句话告诉我你能帮我做什么" },
+        runtime,
+      );
+
+      // The same record the embedded loop's turn becomes, by the entry it goes through.
+      await vi.waitFor(() => {
+        expect(cognitiveEntry.fireAfterTurn).toHaveBeenCalledTimes(1);
+      });
+      const [record, deps] = cognitiveEntry.fireAfterTurn.mock.calls[0] as [
+        Record<string, unknown>,
+        unknown,
+      ];
+      expect(record).toMatchObject({
+        sessionKey,
+        agentId: "main",
+        trigger: "user",
+        userText: "用一句话告诉我你能帮我做什么",
+        assistantText: "你好，我是 KaijiBot。",
+        toolCalls: [{ toolName: "read_file" }],
+      });
+      // A run from here has no sender behind it, as on the embedded path: no persona is written.
+      expect(record).not.toHaveProperty("senderId");
+      expect(typeof record.started).toBe("number");
+      expect(deps).toBeUndefined();
     });
   });
 

@@ -660,6 +660,8 @@ export async function dispatchReplyFromConfig(params: {
           originatingTo,
           shouldSendToolSummaries,
           sendPolicy,
+          // The runner's own words for what started the turn (agent-runner-execution.ts).
+          trigger: params.replyOptions?.isHeartbeat ? "heartbeat" : "user",
         },
         {
           cfg,

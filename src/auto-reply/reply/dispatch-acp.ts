@@ -30,6 +30,7 @@ import { resolveConfiguredTtsMode } from "../../tts/tts-config.js";
 import type { FinalizedMsgContext } from "../templating.js";
 import { createAcpReplyProjector } from "./acp-projector.js";
 import { loadDispatchAcpMediaRuntime, resolveAcpAttachments } from "./dispatch-acp-attachments.js";
+import { fireAfterTurn } from "./dispatch-acp-cognitive.runtime.js";
 import {
   createAcpDispatchDeliveryCoordinator,
   type AcpDispatchDeliveryCoordinator,
@@ -292,6 +293,8 @@ export async function tryDispatchAcpReply(params: {
   originatingTo?: string;
   shouldSendToolSummaries: boolean;
   bypassForCommand: boolean;
+  /** What started the turn, in the runner's words; a message's turn when left out. */
+  trigger?: string;
   onReplyStart?: () => Promise<void> | void;
   recordProcessed: DispatchProcessedRecorder;
   markIdle: (reason: string) => void;
@@ -300,6 +303,7 @@ export async function tryDispatchAcpReply(params: {
   if (!sessionKey || params.bypassForCommand) {
     return null;
   }
+  const trigger = params.trigger ?? "user";
 
   const { getAcpSessionManager } = await loadDispatchAcpManagerRuntime();
   const acpManager = getAcpSessionManager();
@@ -537,6 +541,25 @@ export async function tryDispatchAcpReply(params: {
 
     await projector.flush(true);
     await persistTurn();
+    // What the turn taught goes to the cognitive layer by the entry the embedded loop's own
+    // turn goes through: the persona, the fragments, and a turn with enough tool calls before
+    // the agent. A turn that failed teaches nothing, and nothing here holds the reply.
+    const turn = turnRecorder.record();
+    void fireAfterTurn({
+      sessionKey: canonicalSessionKey,
+      agentId: resolvedAcpAgent,
+      senderId: normalizeOptionalString(params.ctx.SenderId),
+      trigger,
+      userText: promptText,
+      assistantText: turn.outputText,
+      toolCalls: turn.toolCalls.map((call) => ({ toolName: call.name })),
+      config: params.cfg,
+      started: acpDispatchStartedAt,
+    }).catch((error) => {
+      logVerbose(
+        `dispatch-acp: cognitive write-back failed for ${canonicalSessionKey}: ${formatErrorMessage(error)}`,
+      );
+    });
     queuedFinal =
       (await finalizeAcpTurnOutput({
         cfg: params.cfg,

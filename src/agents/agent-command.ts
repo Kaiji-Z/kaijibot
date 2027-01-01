@@ -564,6 +564,26 @@ async function agentCommandInternal(
           `ACP transcript persistence failed for ${sessionKey}: ${formatErrorMessage(error)}`,
         );
       }
+      // What the turn taught goes to the cognitive layer by the entry the embedded loop's own
+      // turn goes through. As on that path, a run from here has no sender behind it, so no
+      // persona is written; the evolution signal of the turn's tool calls still goes.
+      const finishedTurn = turnRecorder.record();
+      void import("../cognitive/entry/after-turn.js")
+        .then((entry) =>
+          entry.fireAfterTurn({
+            sessionKey,
+            agentId: sessionAgentId,
+            trigger: "user",
+            userText: body,
+            assistantText: finishedTurn.outputText,
+            toolCalls: finishedTurn.toolCalls.map((call) => ({ toolName: call.name })),
+            config: cfg,
+            started: startedAt,
+          }),
+        )
+        .catch((error) => {
+          log.debug(`cognitive write-back skipped: ${formatErrorMessage(error)}`);
+        });
 
       const result = buildAcpResult({
         payloadText: finalText,

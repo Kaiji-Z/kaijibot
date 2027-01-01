@@ -1875,26 +1875,31 @@ export async function runEmbeddedPiAgent(
             `embedded run done: runId=${params.runId} sessionId=${params.sessionId} durationMs=${Date.now() - started} aborted=${aborted}`,
           );
 
-          if (!aborted && params.sessionKey && params.config) {
+          const sessionKeyForAfterTurn = params.sessionKey;
+          const configForAfterTurn = params.config;
+          if (!aborted && sessionKeyForAfterTurn && configForAfterTurn) {
+            // A turn with enough tool calls goes before the agent as an evolution signal — by
+            // the entry a turn on a vendor's agent goes through too
+            // (`cognitive/entry/after-turn.ts`), which needs none of the turn's words here and
+            // lets the hard trigger keep its own rule on the trigger.
             if (attempt.toolMetas.length >= 3) {
-              Promise.resolve().then(async () => {
-                try {
-                  const { resolveConfigDir } = await import("../../utils.js");
-                  const { evaluateHardTrigger } =
-                    await import("../../cognitive/evolution/hard-trigger.js");
-                  await evaluateHardTrigger({
-                    toolMetas: attempt.toolMetas,
-                    sessionKey: params.sessionKey!,
+              void import("../../cognitive/entry/after-turn.js")
+                .then((entry) =>
+                  entry.fireAfterTurnSignal({
+                    sessionKey: sessionKeyForAfterTurn,
+                    agentId: params.agentId ?? "main",
+                    senderId: params.senderId ?? undefined,
                     trigger: params.trigger,
-                    senderId: params.senderId,
+                    userText: "",
+                    assistantText: "",
+                    toolCalls: attempt.toolMetas,
+                    config: configForAfterTurn,
                     started,
-                    configDir: resolveConfigDir(),
-                    config: params.config,
-                  });
-                } catch (err) {
+                  }),
+                )
+                .catch((err) => {
                   log.debug(`evolution hard trigger skipped: ${String(err)}`);
-                }
-              });
+                });
             }
             Promise.resolve().then(async () => {
               try {

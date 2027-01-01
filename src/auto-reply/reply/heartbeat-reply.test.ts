@@ -76,6 +76,9 @@ describe("getHeartbeatReplyFromConfig", () => {
     expect(event).toMatchObject({
       ctx: { ...ctx, CommandAuthorized: false },
       sessionKey: HEARTBEAT_SESSION_KEY,
+      // The runner's word for what started the turn: the dispatch tells a person's turn from a
+      // heartbeat's by it (the cognitive write-back reads a person's turn only).
+      trigger: "heartbeat",
       inboundAudio: false,
       shouldRouteToOriginating: false,
       shouldSendToolSummaries: false,

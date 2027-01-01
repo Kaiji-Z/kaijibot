@@ -434,6 +434,48 @@ describe("what a stored turn hands the models that read the transcript", () => {
     );
   });
 
+  it("reads a turn a vendor's agent answered the same way — the corrections and the summary see it", () => {
+    // What `persistAcpTurnTranscript` (src/acp/runtime/turn-transcript.ts) writes for one ACP
+    // turn: the user's words, the work (the thought, the tool call, what it answered), then the
+    // answer — with the backend as the provider. The correction extraction at the end of a
+    // session reads this transcript, so it needs nothing else to see such a turn.
+    const acp = { api: "acp", provider: "antigravity", model: "gemini-4-neon-high" };
+    const jsonl = buildJsonl(
+      userMsg("配置文件在哪"),
+      JSON.stringify({
+        type: "message",
+        timestamp: "2026-01-01T00:00:02Z",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "先找配置文件" },
+            { type: "toolCall", id: "tc-1", name: "read_file", arguments: { path: "x" } },
+          ],
+          ...acp,
+          stopReason: "toolUse",
+        },
+      }),
+      toolResultMsg("api: acp"),
+      JSON.stringify({
+        type: "message",
+        timestamp: "2026-01-01T00:00:03Z",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "配置在 ~/.kaijibot/kaijibot.json" }],
+          ...acp,
+          stopReason: "stop",
+          quota: { remaining: 0.9 },
+        },
+      }),
+    );
+
+    // The work row has no text of its own (thought and tool call), so the reader skips it as it
+    // skips the embedded loop's — what is read is what the user said and what was answered.
+    expect(preprocessSessionTranscript(jsonl)).toBe(
+      "user: 配置文件在哪\nassistant: 配置在 ~/.kaijibot/kaijibot.json",
+    );
+  });
+
   it("takes the corrections picked for the message with the context", () => {
     const corrections = [
       "## Known Corrections",

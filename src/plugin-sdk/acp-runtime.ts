@@ -120,6 +120,7 @@ export async function tryDispatchAcpReplyHook(
     originatingTo: event.originatingTo,
     shouldSendToolSummaries: event.shouldSendToolSummaries,
     bypassForCommand,
+    trigger: event.trigger,
     onReplyStart: ctx.onReplyStart,
     recordProcessed: ctx.recordProcessed,
     markIdle: ctx.markIdle,

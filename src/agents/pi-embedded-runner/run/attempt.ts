@@ -8,6 +8,7 @@ import { ThinkingEscalator } from "../../../agent-engine/thinking-levels/escalat
 import type { LoopSession, AgentMessage } from "../../../agent-engine/types.js";
 import { filterHeartbeatPairs } from "../../../auto-reply/heartbeat-filter.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
+import type { KaijiBotConfig } from "../../../config/config.js";
 import { formatErrorMessage } from "../../../infra/errors.js";
 import { resolveHeartbeatSummaryForAgent } from "../../../infra/heartbeat-summary.js";
 import { getMachineDisplayName } from "../../../infra/machine-name.js";
@@ -27,7 +28,7 @@ import { isSubagentSessionKey } from "../../../routing/session-key.js";
 import { normalizeOptionalLowercaseString } from "../../../shared/string-coerce.js";
 import { normalizeOptionalString } from "../../../shared/string-coerce.js";
 import { buildTtsSystemPromptHint } from "../../../tts/tts.js";
-import { resolveConfigDir, resolveUserPath } from "../../../utils.js";
+import { resolveUserPath } from "../../../utils.js";
 import { normalizeMessageChannel } from "../../../utils/message-channel.js";
 import { isReasoningTagProvider } from "../../../utils/provider-utils.js";
 import { resolveKaijiBotAgentDir } from "../../agent-paths.js";
@@ -2345,135 +2346,44 @@ export async function runEmbeddedAttempt(
             });
         }
 
-        // Cognitive layer: fire-and-forget persona extraction (must not block response).
-        // Only extract from genuine user-initiated turns — heartbeat, cron, memory,
-        // and overflow turns contain system-internal content that pollutes the persona.
-        if (
-          !aborted &&
-          !promptError &&
-          params.sessionKey &&
-          (params.trigger === "user" || params.trigger === "manual")
-        ) {
+        // Cognitive layer: fire-and-forget — must not block the response. The turn goes
+        // through the entry a turn on a vendor's agent goes through too
+        // (`cognitive/entry/after-turn.ts`): persona extraction, the implicit feedback, the
+        // fragments. Only a genuine user-initiated turn is read — heartbeat, cron, memory and
+        // overflow turns contain system-internal content that pollutes the persona; the entry
+        // holds that rule. The evolution signal of the turn's tool calls is fired by run.ts,
+        // where the attempt's tool calls are known.
+        const fireWriteBack = async (
+          sessionKey: string,
+          senderId: string,
+          config: KaijiBotConfig,
+        ): Promise<void> => {
           const { userText, assistantText } = postTurnWords(
             messagesSnapshot.slice(prePromptMessageCount),
           );
-          const senderId = params.senderId;
-          const agentId = params.agentId ?? "main";
-
-          // Fire-and-forget: cognitive layer must not block the response
-          Promise.resolve()
-            .then(async () => {
-              try {
-                const { extractFromMessageLLM, createDefaultDeps } =
-                  await import("../../../cognitive/persona/llm-extractor.js");
-                const { PersonaStore } = await import("../../../cognitive/persona/store.js");
-                const { mergeExtraction, prunePersona } =
-                  await import("../../../cognitive/persona/curator.js");
-                const {
-                  extractImplicitSignals,
-                  processImplicitFeedback,
-                  inferTopicFromContext,
-                  applyInsightReplyAttribution,
-                } = await import("../../../cognitive/feedback/collector.js");
-
-                const configDir = resolveConfigDir();
-                const store = new PersonaStore(configDir);
-                const userId = senderId;
-                if (!userId) {
-                  return;
-                }
-
-                const persona = await store.loadOrCreate(agentId, userId);
-                const deps = createDefaultDeps();
-                if (!params.config) {
-                  return;
-                }
-                // cognitive.feedback.implicitFeedback (default true) gates the
-                // whole implicit pipeline: signal extraction AND insight-reply
-                // attribution.
-                const implicitFeedbackEnabled =
-                  params.config.cognitive?.feedback?.implicitFeedback !== false;
-                const extraction = await extractFromMessageLLM(
-                  userText,
-                  assistantText,
-                  persona,
-                  params.config,
-                  deps,
-                );
-
-                // Apply through update(): the LLM extraction above can take
-                // seconds, and a blind save() of the pre-LLM snapshot would
-                // clobber any concurrent persona write (scheduler saves,
-                // outcome finalize, handshake clear) that landed in between.
-                const feedbackUpdated = await store.update(agentId, userId, (current) => {
-                  const merged = mergeExtraction(current, extraction);
-                  const pruned = prunePersona(merged);
-
-                  if (!implicitFeedbackEnabled) {
-                    return pruned;
-                  }
-                  const topic = inferTopicFromContext(pruned, extraction, userText);
-                  const previousTopics = pruned.recentFocus;
-                  const signals = extractImplicitSignals(
-                    userText,
-                    undefined,
-                    topic,
-                    previousTopics,
-                  );
-                  const withSignals = processImplicitFeedback(pruned, signals);
-                  // Reply-to-insight attribution: if this turn is the user
-                  // answering a recent proactive insight, credit/penalize the
-                  // insight's own domain bandits.
-                  return applyInsightReplyAttribution(withSignals, userText);
-                });
-
-                try {
-                  log.info(`fragment diag: entering collectFragments block`, {
-                    userId,
-                    userTextLen: userText.length,
-                    assistantTextLen: assistantText.length,
-                    configExists: !!params.config,
-                  });
-                  const { collectFragments, createDefaultFragmentCollectorDeps } =
-                    await import("../../../cognitive/insight/fragment-collector.js");
-                  const { FragmentStore } =
-                    await import("../../../cognitive/insight/fragment-store.js");
-
-                  log.info(`fragment diag: imports resolved`, { userId });
-
-                  const fragStore = new FragmentStore(configDir);
-                  const fragDeps = createDefaultFragmentCollectorDeps();
-                  const newFragments = await collectFragments(
-                    userText,
-                    assistantText,
-                    feedbackUpdated,
-                    params.config,
-                    fragDeps,
-                  );
-                  log.info(`fragment diag: collectFragments returned`, {
-                    userId,
-                    count: newFragments.length,
-                  });
-                  for (const frag of newFragments) {
-                    frag.userId = userId;
-                    await fragStore.addFragment(agentId, userId, frag);
-                  }
-                } catch (fragErr) {
-                  const isFragTimeout =
-                    fragErr instanceof DOMException && fragErr.name === "TimeoutError";
-                  if (isFragTimeout) {
-                    log.warn(`fragment collection timed out, skipping`);
-                  } else {
-                    log.error(`fragment collection failed: ${String(fragErr)}`);
-                  }
-                }
-              } catch (err) {
-                log.warn(`cognitive write-path skipped: ${String(err)}`);
-              }
-            })
-            .catch((err) => {
-              log.warn(`cognitive write-path skipped: ${String(err)}`);
-            });
+          const entry = await import("../../../cognitive/entry/after-turn.js");
+          entry.fireAfterTurnWriteBack({
+            sessionKey,
+            agentId: params.agentId ?? "main",
+            senderId,
+            trigger: params.trigger,
+            userText,
+            assistantText,
+            toolCalls: [],
+            config,
+          });
+        };
+        if (
+          !aborted &&
+          !promptError &&
+          (params.trigger === "user" || params.trigger === "manual") &&
+          params.sessionKey &&
+          params.senderId &&
+          params.config
+        ) {
+          fireWriteBack(params.sessionKey, params.senderId, params.config).catch((err) => {
+            log.warn(`cognitive write-path skipped: ${String(err)}`);
+          });
         }
       } finally {
         clearTimeout(abortTimer);
