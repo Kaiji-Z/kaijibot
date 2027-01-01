@@ -1,0 +1,19 @@
+=== approval round trip on the lab gateway (2027-01-01 22:46–22:53), main conversation, default profile (fullAccess off)
+chat: 请在工作区里新建一个文件 hello-a6.txt，内容写 hi，然后运行 ls -la 看一眼，最后用一句话告诉我你做了什么。
+--- 1. agy asks; a client that follows events sees the card (plugin.approval.requested) and attention.changed (needs-you):
+--- 2. a second client lists the pending queue:
+    plugin.approval.list → [{"id":"plugin:6d4a0f74-0333-45a9-bc72-4ebfe0deecc7","request":{"pluginId":null,"title":"Run a command","description":"ls -la","severity":"warning","toolName":"execute","toolCallId":"call_835289842109933417","agentId":"main","sessionKey":"agent:main:main",…},"createdAtMs":1798815208139,"expiresAtMs":1798815328139}]
+--- 3. it allows once, and the gateway confirms + broadcasts:
+    plugin.approval.resolve {"id":"plugin:6d4a0f74-…","decision":"allow-once"} → {"ok":true}; events: attention.changed, plugin.approval.resolved
+--- 4. agy goes on; the reply streams (3 deltas) and lands:
+    我已在工作区新建了内容为 `hi` 的 [hello-a6.txt](file:///private/tmp/kaijibot-lab-a6/.kaijibot/workspace/hello-a6.txt)，并运行 `ls -la` 确认该文件（3 字节）已成功生成。
+--- the file agy wrote in the bot's workspace:
+    -rw-r--r-- 1 kaiji  wheel  3 Jan  1 22:53 …/.kaijibot/workspace/hello-a6.txt   →  hi
+--- transcript rows (provider antigravity / model gemini-4-neon-high on the assistant rows):
+     user | provider None | [Fri 2027-01-01 22:53 GMT+8] 请在工作区里新建一个文件 hello-a6.txt，内容写 hi，然后运行 ls -la 看一眼，最后用一句话告诉我你做了什么。 | blocks 
+     assistant | provider antigravity |  | blocks ['toolCall', 'toolCall']
+     toolResult | provider None |  | blocks ['text']
+     toolResult | provider None |  | blocks ['text']
+     assistant | provider antigravity |  | blocks ['text']
+--- the two runs before, where nobody answered (gateway log: plugin.approval.request 120004ms / 120003ms → unanswered = not allowed):
+    toolResult | [failed] permission check failed for unsandboxed "ls -la": user denied permission to run command … Do not attempt to circumvent this denial

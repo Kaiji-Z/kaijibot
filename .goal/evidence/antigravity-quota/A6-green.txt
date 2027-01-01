@@ -1,0 +1,38 @@
+A6 — end to end on the lab gateway, one bot configured for the Antigravity backend, no model of its own (2027-01-01 21:24–22:55)
+build: pnpm build; gateway restarted on the new dist each time (recipe: /tmp/a7-diag/lab-restart.sh — env -i PATH HOME=$LAB KAIJIBOT_HOME=$LAB SHERPA_ONNX_AUTO_DOWNLOAD=0 KAIJIBOT_SKIP_CHANNELS=1 KAIJIBOT_NO_RESPAWN=1 node kaijibot.mjs gateway, cwd $LAB/run)
+headless driver: the repo's own GatewayClient (src/gateway/test-helpers.e2e.ts), sessions.subscribe + sessions.messages.subscribe before chat.send
+
+S1  gateway RPC chat.send, main conversation (agent:main:main) — the Control UI's and the channels' route
+    turn 1  21:24  用一句话告诉我你能帮我做什么      → deltas streamed; reply "我可以帮你写代码与改项目、全网调研、处理飞书办公协作…"
+    turn 2  21:25  再见，用一句话和我道别            → reply "再见，祝你新年顺遂，随时有需要再来找我！"
+    gateway restarted on a new build (the agy process it held is gone)
+    turn 3  21:30  我上一句跟你说了什么？一句话回答   → reply "你上一句跟我说的是：'再见，用一句话和我道别'" — by the persisted id (session/resume), same agy session
+    every assistant row provider antigravity / model gemini-4-neon-high / api acp; agy session 6a84f2f5-7d4c-42c7-8ad1-942a071b6d65, unchanged across 8 gateway restarts (21:30 … 22:46); slot kaijibot-6d9217fe77c7f11d
+S2  POST /v1/chat/completions (gateway.http.endpoints.chatCompletions.enabled), model kaijibot/main, user a6-openai-2 — SSE, deltas timed
+    turn 1  用一句话介绍一下黄山                 first delta 19135 ms (cold agy + thinking), 3 deltas, [DONE] 19237 ms   (a6-openai-4.sse)
+    turn 2  刚才我让你介绍的是哪座山？一句话     first delta  3971 ms, 2 deltas — recalled turn 1                         (a6-openai-5.sse)
+    turn 3  请用大约两百字介绍一下徽州古村落建筑的特点   first delta 12099 ms, 8 deltas over 0.9 s, [DONE] 12992 ms      (a6-openai-6.sse)
+    session agent:main:openai-user:a6-openai-2 → backend antigravity, agy session 0a21d0e0-6f24-4d16-9c92-31ba38a0949e; rows antigravity / gemini-4-neon-high, usage + quota on the rows
+S3  CLI — kaijibot agent --agent main --session-id … --message … --json (lab HOME)
+    default route: gateway.mode local → the CLI paired with the lab gateway on its own (22:03:50 device pairing auto-approved) and the turn ran there:
+      {"payloads":[{"text":"我是 KaijiBot，一个能跨会话记住你并主动协助的 AI 助手，…"}],"meta":{"durationMs":17390,"stopReason":"end_turn"}} — joined the main conversation by its id
+    --local (in-process): {"text":"我是 KaijiBot，…","meta":{"durationMs":13767,"stopReason":"end_turn"}}, exit 0, the process gone at 15 s (before A6j: alive after 4 min); no agy process left behind
+    rows in the main transcript: provider antigravity / model gemini-4-neon-high (A6i)
+S4  heartbeat — wake mode=now
+    default (wake → not isolated, the runner's own rule): [heartbeat] ok-empty (wake) 22:39:37; the main conversation got the heartbeat prompt and agy's HEARTBEAT_OK (after reading HEARTBEAT.md)
+    isolatedSession true (the timer tick's shape): [heartbeat] ok-empty (wake) 22:45:22; agent:main:main:heartbeat started its own agy session f8de31f1-188b-465a-97a5-48e10401f1e1 (slot kaijibot-07e03b084492e373), answered HEARTBEAT_OK
+S5  approval round trip (default profile, fullAccess off) — A6-approval.txt
+    agy asks to run ls -la → card (Run a command / ls -la / warning) + attention.changed → a second client: plugin.approval.list → plugin.approval.resolve allow-once → {ok:true} + plugin.approval.resolved
+    → agy writes hello-a6.txt (3 bytes "hi"), runs ls -la (exit 0), replies (3 deltas): "我已在工作区新建了内容为 `hi` 的 hello-a6.txt，并运行 `ls -la` 确认该文件（3 字节）已成功生成。"
+    unanswered (two earlier runs, no client approved): plugin.approval.request 120004 ms → toolResult [failed] user denied permission — unanswered is not allowed
+S6  Control UI (headless Chrome, http://127.0.0.1:18796/bot?id=main#token=lab-a6-token)
+    A6-ui-conversation.png   the main conversation: user turn, work block "处理 · 其他 2 步", reply line antigravity/gemini-4-neon-hi…
+    A6-ui-reply-info.png     the reply's ⓘ: Token 输入 13.5k · 输出 916 · 缓存读 142.6k (agy's own counts)
+    A6-ui-heartbeat-row.png  the non-isolated wake heartbeat as displayed (prompt row + HEARTBEAT_OK) — see the SPEC notes: pre-existing display rule, and the right panel does not know an ACP bot yet (C2)
+
+sessions at the end (key | agy session | backend):
+    agent:main:main                    | 6a84f2f5-7d4c-42c7-8ad1-942a071b6d65 | antigravity
+    agent:main:main:heartbeat          | f8de31f1-188b-465a-97a5-48e10401f1e1 | antigravity
+    agent:main:openai-user:a6-openai   | 16003dd8-2874-4df6-a4df-b600b1b27a29 | antigravity
+    agent:main:openai-user:a6-openai-2 | 0a21d0e0-6f24-4d16-9c92-31ba38a0949e | antigravity
+not in A6 (stage 2): same-backend model switch and cross-backend switch → B1 / B2.

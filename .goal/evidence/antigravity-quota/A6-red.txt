@@ -1,0 +1,17 @@
+A6 — what the lab gateway refused or got wrong before each fix (2027-01-01, one run per defect; each has its own red/green pair)
+lab: throwaway HOME /tmp/kaijibot-lab-a6, gateway.mode local, port 18796, token lab-a6-token, plugins.entries.antigravity { command: /Users/kaiji/.local/bin/agy, agyHome: /Users/kaiji }, agents.list[main].runtime.type = acp, no model configured, cognitive off
+
+  A6a  agy not found under env -i, and its data directory tied to the lab HOME ............ A6a-red.txt
+  A6b  the OpenAI / CLI / heartbeat session keys fell to the embedded loop ............... A6b-red.txt
+  A6c  "the process ended before it answered" — nothing said why ........................ A6c-red.txt
+  A6d  spawn ENOENT: the bot's workspace did not exist on a fresh install ................ A6d-red.txt
+  A6e  "needs a sign-in" with the real --gemini-dir: agy's sign-in follows HOME ......... A6e-red.txt (+ A6e-sign-in-probe.txt)
+  A6f  the first tool call died as "the operator denied it": empty card description ..... A6f-red.txt
+  A6g  no chat delta frames for a vendor agent's reply (1 frame, final, for an 8 s turn)  A6g-red.txt
+  A6h  POST /v1/chat/completions → "Error: internal error"; gateway log:
+       WARN streaming chat completion failed: MissingAgentModelConfigError … (context: resolveConfiguredModelRef)   A6h-red.txt
+       (/tmp/kaijibot-lab-a6/a6-openai-1.sse: data: {"…","delta":{"content":"Error: internal error"},"finish_reason":"stop"})
+  A6i  the OpenAI-entry conversation's first assistant row: provider acp, model unknown (gateway rows: antigravity / gemini-4-neon-high)   A6i-red.txt
+  A6j  kaijibot agent --local: the answer printed (end_turn, 13.7 s) and the process was alive 4 minutes later   A6j-red.txt
+  A6k  wake mode=now → [heartbeat] failed: No agent model is configured … (context: resolveConfiguredModelRef)   A6k-red.txt
+       (the heartbeat never reached the ACP dispatch at all — it calls getReplyFromConfig directly)
