@@ -1,0 +1,21 @@
+== A4a red — 2027-01-01 16:29
+$ pnpm test extensions/antigravity/src/probe.test.ts extensions/antigravity/src/runtime.test.ts
+     × doctor says whether Antigravity is signed in, how to sign in when it is not, and what is left of the quota 3ms
+     × carries the quota with a session's status, for the transcript's reply metadata 34ms
+     × points a sign-in needed on the first message at /acp login 30ms
+ FAIL  |extensions| extensions/antigravity/src/probe.test.ts [ extensions/antigravity/src/probe.test.ts ]
+Error: Cannot find module './probe.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/probe.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts > createAntigravityRuntime > doctor says whether Antigravity is signed in, how to sign in when it is not, and what is left of the quota
+AssertionError: expected [ Array(1) ] to include 'quota: Gemini Models: weekly 56% left…'
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts > createAntigravityRuntime > carries the quota with a session's status, for the transcript's reply metadata
+AssertionError: expected undefined to deeply equal { readAt: 1, groups: [ { …(2) } ] }
+exit=1
+$ pnpm test src/acp/runtime/turn-transcript.test.ts src/auto-reply/reply/dispatch-acp.test.ts
+     × writes the quota that was left with the answer, for the reply metadata 14ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |acp| src/acp/runtime/turn-transcript.test.ts > persistAcpTurnTranscript > writes the quota that was left with the answer, for the reply metadata
+AssertionError: expected undefined to deeply equal { readAt: 1, groups: [ { …(2) } ] }
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+exit=1

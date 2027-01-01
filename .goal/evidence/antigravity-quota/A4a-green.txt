@@ -1,0 +1,44 @@
+== A4a green — 2027-01-01 16:31
+$ pnpm test extensions/antigravity
+ ✓ |extensions| extensions/antigravity/src/probe.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 10ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (7 tests) 14ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (13 tests) 544ms
+ Test Files  7 passed (7)
+      Tests  47 passed (47)
+exit=0
+
+$ pnpm test src/acp/runtime/turn-transcript.test.ts src/auto-reply/reply/dispatch-acp.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+ Test Files  1 passed (1)
+      Tests  37 passed (37)
+exit=0
+
+$ pnpm test src/acp
+ Test Files  30 passed (30)
+      Tests  294 passed (294)
+exit=0
+
+$ pnpm check
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm exec oxfmt --check extensions/antigravity src/acp/runtime/turn-transcript.ts src/auto-reply/reply/dispatch-acp.ts
+All matched files use the correct format.
+Finished in 68ms on 19 files using 12 threads.
+exit=0
+
+$ node (default probe against the real agy, read-only: login --status, usage) — 2027-01-01 16:3x
+signIn: signed-in | Signed in as <email> (Google OAuth). | 1195ms
+quota: [
+  'Gemini Models: weekly 56% left (resets 2027-01-04T12:31:31Z), 5-hour 100% left (resets 2027-01-01T13:31:29Z)',
+  'Claude and GPT models: weekly 100% left, 5-hour 100% left'
+]
+cached signIn: signed-in (no second agy run)
+missing agy: unknown | agy could not be run: spawn /nonexistent/agy ENOENT | 813ms   (retries 150+250+400 ms, then unknown; not cached)

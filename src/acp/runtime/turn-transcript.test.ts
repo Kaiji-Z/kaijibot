@@ -278,6 +278,36 @@ describe("persistAcpTurnTranscript", () => {
     expect(messages.map((message) => message.role)).toEqual(["user", "assistant"]);
   });
 
+  it("writes the quota that was left with the answer, for the reply metadata", async () => {
+    const quota = {
+      readAt: 1,
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            {
+              id: "gemini-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remainingFraction: 0.5,
+            },
+          ],
+        },
+      ],
+    };
+    await persistAcpTurnTranscript({
+      body: "hi",
+      turn: { thoughtText: "", outputText: "Hello.", toolCalls: [], quota },
+      provider: "antigravity",
+      model: "gemini-3-pro",
+      sessionKey,
+      agentId: "main",
+      storePath,
+      cwd: tempDir,
+    });
+    expect(readMessages().at(-1)?.quota).toEqual(quota);
+  });
+
   it("writes nothing when there is nothing to write", async () => {
     const result = await persistAcpTurnTranscript({
       body: "",

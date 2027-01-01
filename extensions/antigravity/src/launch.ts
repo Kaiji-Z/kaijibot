@@ -20,7 +20,7 @@ export const ANTIGRAVITY_INSTALL_DIRECTORIES_RELATIVE: readonly string[] = [
   join(".local", "bin"),
 ];
 /** A background updater can replace agy mid-run; Orca turns it off for its launches. */
-const UPDATER_FLAG = "AGY_CLI_DISABLE_AUTO_UPDATE";
+export const AGY_CLI_DISABLE_AUTO_UPDATE_ENV = "AGY_CLI_DISABLE_AUTO_UPDATE";
 
 export type AntigravityLaunch = {
   command: string;
@@ -103,7 +103,10 @@ export function buildAntigravityLaunch(input: {
   const slot = prepareAntigravitySessionSlotSync({ homeDir: home, sessionKey: input.sessionKey });
   // Orca's host route leaves an inherited GEMINI_API_KEY alone: agy uses it only where its own settings pick a key provider.
   const envRemove = Object.keys(input.env).filter(
-    (key) => platform === "win32" && key.toUpperCase() === UPDATER_FLAG && key !== UPDATER_FLAG,
+    (key) =>
+      platform === "win32" &&
+      key.toUpperCase() === AGY_CLI_DISABLE_AUTO_UPDATE_ENV &&
+      key !== AGY_CLI_DISABLE_AUTO_UPDATE_ENV,
   );
   return {
     command,
@@ -115,7 +118,7 @@ export function buildAntigravityLaunch(input: {
       "--app-data-dir",
       slot.appDataArg,
     ],
-    env: { [UPDATER_FLAG]: "true" },
+    env: { [AGY_CLI_DISABLE_AUTO_UPDATE_ENV]: "true" },
     envRemove,
     cwd: input.cwd,
     slot,

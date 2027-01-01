@@ -41,11 +41,15 @@ export type AcpTurnRecord = {
   size?: number;
   stopReason?: string;
   error?: { code?: string; message: string };
+  /** What was left of the account's quota when the turn ended, for the reply metadata. */
+  quota?: unknown;
 };
 
 /** Collects a turn's events into one record; nothing here talks to a backend. */
 export function createAcpTurnRecorder(): {
   onEvent(event: AcpRuntimeEvent): void;
+  /** The quota as it stood when the turn ended; the caller asks the backend after the turn. */
+  setQuota(value: unknown): void;
   record(): AcpTurnRecord;
 } {
   let thoughtText = "";
@@ -56,8 +60,13 @@ export function createAcpTurnRecorder(): {
   let size: number | undefined;
   let stopReason: string | undefined;
   let error: AcpTurnRecord["error"];
+  let quota: unknown;
 
   return {
+    /** The quota as it stood when the turn ended (the caller asks the backend after the turn). */
+    setQuota(value: unknown) {
+      quota = value;
+    },
     onEvent(event) {
       switch (event.type) {
         case "text_delta": {
@@ -110,6 +119,7 @@ export function createAcpTurnRecorder(): {
         ...(size !== undefined ? { size } : {}),
         ...(stopReason ? { stopReason } : {}),
         ...(error ? { error } : {}),
+        ...(quota !== undefined ? { quota } : {}),
       };
     },
   };
@@ -271,6 +281,7 @@ export async function persistAcpTurnTranscript(params: {
       usage,
       stopReason: turn.error ? "error" : toTranscriptStopReason(turn.stopReason),
       ...(turn.error ? { errorMessage: turn.error.message } : {}),
+      ...(turn.quota !== undefined ? { quota: turn.quota } : {}),
     });
   }
 

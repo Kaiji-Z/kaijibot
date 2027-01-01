@@ -430,9 +430,25 @@ describe("tryDispatchAcpReply", () => {
       sessionKey,
       meta: createAcpSessionMeta({ backend: "antigravity" }),
     });
+    const quota = {
+      readAt: 1,
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            {
+              id: "gemini-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remainingFraction: 0.5,
+            },
+          ],
+        },
+      ],
+    };
     managerMocks.getSessionStatus.mockResolvedValue({
       backend: "antigravity",
-      runtimeStatus: { details: { model: "gemini-3-pro" } },
+      runtimeStatus: { details: { model: "gemini-3-pro", quota } },
     });
     managerMocks.runTurn.mockImplementation(
       async ({ onEvent }: { onEvent: (event: unknown) => Promise<void> }) => {
@@ -487,6 +503,7 @@ describe("tryDispatchAcpReply", () => {
       provider: "antigravity",
       model: "gemini-3-pro",
       content: [{ type: "text", text: "Done." }],
+      quota,
     });
   });
 

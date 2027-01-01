@@ -418,6 +418,7 @@ export async function tryDispatchAcpReply(params: {
             sessionKey: canonicalSessionKey,
           })
         : undefined;
+      turnRecorder.setQuota(status?.runtimeStatus?.details?.quota);
       await persistAcpTurnTranscript({
         body: promptText,
         turn: turnRecorder.record(),

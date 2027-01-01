@@ -16,11 +16,14 @@ import type {
   AcpRuntimeStatus,
   AcpRuntimeTurnInput,
 } from "kaijibot/plugin-sdk/acp-runtime";
+import { createSpawnAgyRun } from "./agy-run.ts";
 import { checkAntigravityCompatibility } from "./compatibility.ts";
 import { ANTIGRAVITY_ACP_SERVER_NAME } from "./compatibility.ts";
 import { mapSessionUpdateToRuntimeEvents } from "./events.ts";
 import { AntigravityLaunchError, buildAntigravityLaunch, resolveAgyCommand } from "./launch.ts";
 import type { AntigravityLaunch } from "./launch.ts";
+import { createAntigravityProbe, formatAntigravityQuota } from "./probe.ts";
+import type { AntigravityProbe, AntigravityRun } from "./probe.ts";
 import { removeAntigravitySessionSlot } from "./session-slot.ts";
 import type { AntigravitySessionSlot } from "./session-slot.ts";
 
@@ -57,6 +60,10 @@ export type AntigravityRuntimeDeps = {
     context: AcpPermissionContext,
   ) => AcpPermissionDecision | Promise<AcpPermissionDecision>;
   limits?: AcpPeerLimitsInput;
+  /** How agy is run for a question (sign-in, quota); the default spawns the resolved `agy`. */
+  run?: AntigravityRun;
+  /** Asks agy whether it is signed in and what is left of the quota; the default asks through `run`. */
+  probe?: AntigravityProbe;
   diagnose?: (message: string) => void;
 };
 
@@ -78,6 +85,17 @@ type ImageAttachment = { mediaType: string; data: string };
 export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): AntigravityRuntime {
   const live = new Map<string, Live>();
   const diagnose = deps.diagnose ?? (() => {});
+  const resolveAgy =
+    deps.resolveCommand ??
+    ((env: Record<string, string | undefined>) =>
+      resolveAgyCommand({ env, command: deps.command }));
+  const probe =
+    deps.probe ??
+    createAntigravityProbe({
+      run:
+        deps.run ??
+        ((args) => createSpawnAgyRun({ command: resolveAgy(process.env), env: process.env })(args)),
+    });
   const launchFor =
     deps.launch ??
     (({ sessionKey, cwd }: { sessionKey: string; cwd?: string }) =>
@@ -238,13 +256,19 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
 
     async getStatus({ handle }): Promise<AcpRuntimeStatus> {
       const entry = requireLive(handle);
-      const details = {
+      const details: Record<string, unknown> = {
         backend: ANTIGRAVITY_BACKEND_ID,
         version: entry.hello.agentInfo?.version ?? "",
         model: entry.session.models?.currentModelId ?? "",
         mode: entry.session.modes?.currentModeId ?? "",
         pid: entry.client.pid ?? null,
       };
+      // What is left of the account's quota, as agy said it lately; the transcript's reply
+      // metadata carries it. A failure to read it is not worth failing the status over.
+      const quota = await probe.quota().catch(() => null);
+      if (quota) {
+        details.quota = quota;
+      }
       return {
         backendSessionId: entry.session.sessionId,
         summary: `Antigravity ${details.version || "agy"} on ${details.model || "its default model"}`,
@@ -295,11 +319,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
     async doctor(): Promise<AcpRuntimeDoctorReport> {
       let command: string;
       try {
-        command = (
-          deps.resolveCommand ??
-          ((env: Record<string, string | undefined>) =>
-            resolveAgyCommand({ env, command: deps.command }))
-        )(process.env);
+        command = resolveAgy(process.env);
       } catch (error) {
         if (error instanceof AntigravityLaunchError) {
           return {
@@ -313,10 +333,35 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         }
         throw error;
       }
+      const details = [`command: ${command}`];
+      // agy itself says whether it is signed in; a session that needs one says so on `session/new`.
+      const signIn = await probe.signIn();
+      const quota = signIn.state === "signed-in" ? await probe.quota().catch(() => null) : null;
+      for (const line of quota ? formatAntigravityQuota(quota) : []) {
+        details.push(`quota: ${line}`);
+      }
+      if (signIn.state === "signed-out") {
+        return {
+          ok: false,
+          code: "AGY_SIGN_IN_REQUIRED",
+          message:
+            "Antigravity is not signed in on this machine. Send `/acp login` to sign in from here, or run `agy login` where KaijiBot runs.",
+          installCommand: "agy login",
+          details,
+        };
+      }
+      if (signIn.state === "unknown") {
+        return {
+          ok: false,
+          code: "AGY_SIGN_IN_UNKNOWN",
+          message: `Could not tell whether Antigravity is signed in: ${signIn.detail}`,
+          details,
+        };
+      }
       return {
         ok: true,
-        message: `Antigravity's command was found (${command}). Whether it is signed in shows on the first message.`,
-        details: [`command: ${command}`],
+        message: `Antigravity is signed in on this machine. ${signIn.detail}`,
+        details,
       };
     },
 
@@ -363,7 +408,7 @@ function toRuntimeError(error: unknown, stage: "ensure" | "turn"): AcpRuntimeErr
       case "auth_required":
         return new AcpRuntimeError(
           "ACP_BACKEND_UNAVAILABLE",
-          "Antigravity needs a sign-in before it can answer. On this machine, run `agy login` and try again.",
+          "Antigravity needs a sign-in before it can answer. Send `/acp login` to sign in from here, or run `agy login` on the machine KaijiBot runs on.",
           { cause: error },
         );
       case "protocol_version":

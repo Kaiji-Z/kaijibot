@@ -8,6 +8,7 @@ import { runAcpRuntimeAdapterContract } from "kaijibot/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AntigravityLaunchError } from "./launch.ts";
 import type { AntigravityLaunch } from "./launch.ts";
+import type { AntigravityProbe, AntigravityQuota } from "./probe.ts";
 import { createAntigravityRuntime } from "./runtime.ts";
 import type { AntigravityRuntime } from "./runtime.ts";
 import { prepareAntigravitySessionSlot } from "./session-slot.ts";
@@ -22,6 +23,42 @@ type WireEntry = {
   dir: string;
   frame?: { id?: number | string; method?: string; params?: unknown; result?: unknown };
 };
+
+const sampleQuota: AntigravityQuota = {
+  readAt: 1,
+  groups: [
+    {
+      name: "Gemini Models",
+      buckets: [
+        {
+          id: "gemini-weekly",
+          name: "Weekly Limit Remaining",
+          window: "weekly",
+          remainingFraction: 0.55730367,
+          resetTime: "2027-01-04T12:31:31Z",
+        },
+        {
+          id: "gemini-5h",
+          name: "Five Hour Limit Remaining",
+          window: "5h",
+          remainingFraction: 1,
+          resetTime: "2027-01-01T13:27:07Z",
+        },
+      ],
+    },
+  ],
+};
+
+function fakeProbe() {
+  return {
+    signIn: vi.fn<AntigravityProbe["signIn"]>(async () => ({
+      state: "signed-in",
+      detail: "Signed in as someone@example.com (Google OAuth).",
+    })),
+    quota: vi.fn<AntigravityProbe["quota"]>(async () => sampleQuota),
+    invalidate: vi.fn(),
+  };
+}
 
 describe("createAntigravityRuntime", () => {
   const dirs: string[] = [];
@@ -52,7 +89,14 @@ describe("createAntigravityRuntime", () => {
       };
     };
     const diagnose = vi.fn();
-    const runtime = createAntigravityRuntime({ launch, diagnose, resolveCommand: () => fakeAgent });
+    // Never the real probe: it would ask the machine's own agy whether it is signed in.
+    const probe = fakeProbe();
+    const runtime = createAntigravityRuntime({
+      launch,
+      diagnose,
+      resolveCommand: () => fakeAgent,
+      probe,
+    });
     runtimes.push(runtime);
     const wire = (): WireEntry[] =>
       logs.flatMap((log) =>
@@ -63,7 +107,7 @@ describe("createAntigravityRuntime", () => {
       );
     const sent = (method: string) =>
       wire().filter((entry) => entry.dir === "in" && entry.frame?.method === method);
-    return { runtime, launch, wire, sent, diagnose, dir, logs };
+    return { runtime, launch, wire, sent, diagnose, dir, logs, probe };
   }
 
   const ensure = (overrides: Partial<AcpRuntimeEnsureInput> = {}): AcpRuntimeEnsureInput => ({
@@ -246,6 +290,47 @@ describe("createAntigravityRuntime", () => {
     expect(sent("initialize")).toHaveLength(2);
     await runtime.close({ handle: fresh, reason: "reset", discardPersistentState: true });
     expect(existsSync(slotDir)).toBe(false);
+  });
+
+  it("doctor says whether Antigravity is signed in, how to sign in when it is not, and what is left of the quota", async () => {
+    const asked = harness();
+    const report = await asked.runtime.doctor?.();
+    expect(report).toMatchObject({ ok: true, message: expect.stringContaining("signed in") });
+    expect(report?.details).toContain(
+      "quota: Gemini Models: weekly 56% left (resets 2027-01-04T12:31:31Z), 5-hour 100% left (resets 2027-01-01T13:27:07Z)",
+    );
+    expect(asked.probe.signIn).toHaveBeenCalledTimes(1);
+
+    const signedOut = harness();
+    signedOut.probe.signIn.mockResolvedValue({
+      state: "signed-out",
+      detail: "Error: not signed in; run 'agy login' to sign in",
+    });
+    expect(await signedOut.runtime.doctor?.()).toMatchObject({
+      ok: false,
+      code: "AGY_SIGN_IN_REQUIRED",
+      message: expect.stringContaining("/acp login"),
+    });
+
+    const unknown = harness();
+    unknown.probe.signIn.mockResolvedValue({ state: "unknown", detail: "spawn agy ENOENT" });
+    expect(await unknown.runtime.doctor?.()).toMatchObject({
+      ok: false,
+      code: "AGY_SIGN_IN_UNKNOWN",
+    });
+  });
+
+  it("carries the quota with a session's status, for the transcript's reply metadata", async () => {
+    const { runtime } = harness();
+    const handle = await runtime.ensureSession(ensure());
+    const status = await runtime.getStatus?.({ handle });
+    expect(status?.details?.quota).toEqual(sampleQuota);
+  });
+
+  it("points a sign-in needed on the first message at /acp login", async () => {
+    const { runtime } = harness([...asAntigravity, "--auth-error"]);
+    const error = await runtime.ensureSession(ensure()).catch((caught: unknown) => caught);
+    expect((error as Error).message).toContain("/acp login");
   });
 
   it("answers doctor with whether agy can be found on this machine, and how to get it when not", async () => {
