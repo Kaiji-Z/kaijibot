@@ -1,4 +1,5 @@
-import { getAcpSessionManager } from "../acp/control-plane/manager.js";
+import { startAcpSessionForConfiguredAgent } from "../acp/control-plane/agent-default.js";
+import { getAcpSessionManager, type AcpSessionResolution } from "../acp/control-plane/manager.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../acp/policy.js";
 import { toAcpRuntimeError } from "../acp/runtime/errors.js";
 import { resolveAcpSessionCwd } from "../acp/runtime/session-identifiers.js";
@@ -68,7 +69,7 @@ import { resolveAgentRunContext } from "./command/run-context.js";
 import { updateSessionStoreAfterAgentRun } from "./command/session-store.js";
 import { resolveSession } from "./command/session.js";
 import type { AgentCommandIngressOpts, AgentCommandOpts } from "./command/types.js";
-import { DEFAULT_MODEL, DEFAULT_PROVIDER } from "./defaults.js";
+import { DEFAULT_MODEL, DEFAULT_PROVIDER, MissingAgentModelConfigError } from "./defaults.js";
 import { canExecRequestNode } from "./exec-defaults.js";
 import { AGENT_LANE_SUBAGENT } from "./lanes.js";
 import { LiveSessionModelSwitchError } from "./live-model-switch.js";
@@ -193,6 +194,61 @@ function normalizeExplicitOverrideInput(raw: string, kind: "provider" | "model")
   return trimmed;
 }
 
+/**
+ * The model an invalid `--thinking` value is reported against. A bot that runs on a vendor's
+ * agent (ACP) names no model of its own, and a hint must not stop it before its branch: the model
+ * when one is configured, undefined when none is — the hint then names the generic levels. The
+ * model a run really uses is resolved the hard way where it is used (the embedded branch).
+ */
+function resolveThinkingHintModel(
+  cfg: KaijiBotConfig,
+): { provider: string; model: string } | undefined {
+  try {
+    return resolveConfiguredModelRef({
+      cfg,
+      defaultProvider: DEFAULT_PROVIDER,
+      defaultModel: DEFAULT_MODEL,
+    });
+  } catch (error) {
+    if (error instanceof MissingAgentModelConfigError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * The ACP session the command runs on, or none. A session the conversation already has is taken
+ * as it resolves. A bot configured with `agents.list[].runtime.type = "acp"` answers its own
+ * conversations on ACP — the CLI's explicit session and the OpenAI-compatible HTTP surfaces'
+ * conversations among them — so its first message starts the session here, by the same reading
+ * the gateway dispatch uses; a session that cannot start is the reason the command fails, never
+ * a run on another model in its place.
+ */
+async function resolveAgentCommandAcpSession(params: {
+  cfg: KaijiBotConfig;
+  sessionKey?: string;
+}): Promise<AcpSessionResolution | null> {
+  const { cfg, sessionKey } = params;
+  if (!sessionKey) {
+    return null;
+  }
+  const acpManager = getAcpSessionManager();
+  const current = acpManager.resolveSession({ cfg, sessionKey });
+  if (current.kind !== "none") {
+    return current;
+  }
+  try {
+    return await startAcpSessionForConfiguredAgent({ cfg, sessionKey, manager: acpManager });
+  } catch (error) {
+    throw toAcpRuntimeError({
+      error,
+      fallbackCode: "ACP_SESSION_INIT_FAILED",
+      fallbackMessage: "ACP session could not start.",
+    });
+  }
+}
+
 async function prepareAgentCommandExecution(
   opts: AgentCommandOpts & { senderIsOwner: boolean },
   runtime: RuntimeEnv,
@@ -235,12 +291,11 @@ async function prepareAgentCommandExecution(
     }
   }
   const agentCfg = cfg.agents?.defaults;
-  const configuredModel = resolveConfiguredModelRef({
-    cfg,
-    defaultProvider: DEFAULT_PROVIDER,
-    defaultModel: DEFAULT_MODEL,
-  });
-  const thinkingLevelsHint = formatThinkingLevels(configuredModel.provider, configuredModel.model);
+  const thinkingHintModel = resolveThinkingHintModel(cfg);
+  const thinkingLevelsHint = formatThinkingLevels(
+    thinkingHintModel?.provider,
+    thinkingHintModel?.model,
+  );
 
   const thinkOverride = normalizeThinkLevel(opts.thinking);
   const thinkOnce = normalizeThinkLevel(opts.thinkingOnce);
@@ -315,12 +370,7 @@ async function prepareAgentCommandExecution(
   const workspaceDir = workspace.dir;
   const runId = opts.runId?.trim() || sessionId;
   const acpManager = getAcpSessionManager();
-  const acpResolution = sessionKey
-    ? acpManager.resolveSession({
-        cfg,
-        sessionKey,
-      })
-    : null;
+  const acpResolution = await resolveAgentCommandAcpSession({ cfg, sessionKey });
 
   return {
     body,

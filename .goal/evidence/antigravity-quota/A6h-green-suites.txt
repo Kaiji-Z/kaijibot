@@ -1,0 +1,38 @@
+=== A6h green — suites (after the change)
+=== pnpm test src/commands/agent.acp-configured-bot.test.ts
+ ✓ |commands| src/commands/agent.acp-configured-bot.test.ts (6 tests) 34ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+=== pnpm test src/agents/agent-command.live-model-switch.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+=== pnpm test src/agents
+ FAIL  |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.lifecycle.test.ts > kaijibot-tools: subagents (sessions_spawn lifecycle) > sessions_spawn deletes session when cleanup=delete via agent.wait
+ Test Files  1 failed | 600 passed | 2 skipped (603)
+      Tests  1 failed | 5768 passed | 15 skipped (5784)
+=== pnpm test src/commands
+ Test Files  214 passed (214)
+      Tests  1418 passed (1418)
+=== pnpm test src/tasks
+ Test Files  16 passed (16)
+      Tests  113 passed (113)
+=== pnpm test src/acp
+ Test Files  31 passed (31)
+      Tests  307 passed (307)
+=== pnpm test $(ls src/auto-reply/reply/dispatch-acp*.test.ts)
+ Test Files  3 passed (3)
+      Tests  62 passed (62)
+=== pnpm check
+exit=0
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+=== Note on the one failure in the src/agents lane (not this change's)
+ FAIL  |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.lifecycle.test.ts > … > sessions_spawn deletes session when cleanup=delete via agent.wait
+   AssertionError: expected false to be true   ❯ vi.waitFor.timeout …lifecycle.test.ts:77:27
+ Controlled comparison (same machine, load avg 3.3–4.4 with the lab gateway + Chrome + agy running):
+   committed src/agents/agent-command.ts (HEAD cbf513b8): 1 failed | 4 passed — 3 runs out of 3
+   this change's agent-command.ts:                   1 failed | 4 passed — 3 runs out of 3
+ The same file passed in the first full src/agents run of this session (601 files / 5769 tests, lighter load).
+ A timing-sensitive waitFor (1 s) under load; left untouched (existing test). The full `pnpm test` at C3 runs with the lab gateway stopped.

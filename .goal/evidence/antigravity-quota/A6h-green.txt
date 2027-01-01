@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/commands/agent.acp-configured-bot.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |commands| src/commands/agent.acp-configured-bot.test.ts (6 tests) 34ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  21:46:32
+   Duration  959ms (transform 316ms, setup 6ms, import 878ms, tests 34ms, environment 0ms)
+

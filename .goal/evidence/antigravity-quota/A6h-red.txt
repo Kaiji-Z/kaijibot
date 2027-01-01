@@ -1,0 +1,129 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/commands/agent.acp-configured-bot.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |commands| src/commands/agent.acp-configured-bot.test.ts (6 tests | 6 failed) 17ms
+     × prepares the run and finds the ACP branch, where the embedded loop would refuse the config 8ms
+     × answers the first message on the session it starts, with no embedded run 2ms
+     × takes a session the conversation already has without starting another 1ms
+     × reports the reason when the session cannot start, and answers nothing else in its place 3ms
+     × answers a bad --thinking value with the generic levels, not with a missing-model error 1ms
+     × starts nothing for a bot that is not configured for ACP 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > prepares the run and finds the ACP branch, where the embedded loop would refuse the config
+MissingAgentModelConfigError: No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)
+ ❯ resolveConfiguredModelRef src/agents/model-selection.ts:412:8
+    410|     const aliasMatch = params.aliasIndex?.byAlias.get(aliasKey);
+    411|     if (aliasMatch) {
+    412|       return { ref: aliasMatch.ref, alias: aliasMatch.alias };
+       |        ^
+    413|     }
+    414|   }
+ ❯ Object.prepareAgentCommandExecution src/agents/agent-command.ts:238:27
+ ❯ src/commands/agent.acp-configured-bot.test.ts:131:24
+ ❯ withTempHome test/helpers/temp-home.ts:143:12
+ ❯ src/commands/agent.acp-configured-bot.test.ts:124:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > answers the first message on the session it starts, with no embedded run
+MissingAgentModelConfigError: No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)
+ ❯ resolveConfiguredModelRef src/agents/model-selection.ts:412:8
+    410|     const aliasMatch = params.aliasIndex?.byAlias.get(aliasKey);
+    411|     if (aliasMatch) {
+    412|       return { ref: aliasMatch.ref, alias: aliasMatch.alias };
+       |        ^
+    413|     }
+    414|   }
+ ❯ prepareAgentCommandExecution src/agents/agent-command.ts:238:27
+ ❯ agentCommandInternal src/agents/agent-command.ts:357:20
+ ❯ Module.agentCommand src/agents/agent-command.ts:1012:10
+ ❯ src/commands/agent.acp-configured-bot.test.ts:151:22
+ ❯ withTempHome test/helpers/temp-home.ts:143:12
+ ❯ src/commands/agent.acp-configured-bot.test.ts:144:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > takes a session the conversation already has without starting another
+MissingAgentModelConfigError: No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)
+ ❯ resolveConfiguredModelRef src/agents/model-selection.ts:412:8
+    410|     const aliasMatch = params.aliasIndex?.byAlias.get(aliasKey);
+    411|     if (aliasMatch) {
+    412|       return { ref: aliasMatch.ref, alias: aliasMatch.alias };
+       |        ^
+    413|     }
+    414|   }
+ ❯ Object.prepareAgentCommandExecution src/agents/agent-command.ts:238:27
+ ❯ src/commands/agent.acp-configured-bot.test.ts:172:24
+ ❯ withTempHome test/helpers/temp-home.ts:143:12
+ ❯ src/commands/agent.acp-configured-bot.test.ts:166:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > reports the reason when the session cannot start, and answers nothing else in its place
+AssertionError: expected [Function] to throw error including 'sign-in' but got 'No agent model is configured. Set `ag…'
+
+Expected: "sign-in"
+Received: "No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)"
+
+ ❯ src/commands/agent.acp-configured-bot.test.ts:197:8
+    195|           runtime,
+    196|         ),
+    197|       ).rejects.toThrow("sign-in");
+       |        ^
+    198|
+    199|       expect(acpManager.runTurn).not.toHaveBeenCalled();
+ ❯ withTempHome test/helpers/temp-home.ts:143:18
+ ❯ src/commands/agent.acp-configured-bot.test.ts:183:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > answers a bad --thinking value with the generic levels, not with a missing-model error
+AssertionError: expected [Function] to throw error matching /^Invalid thinking level\. Use one of:…/ but got 'No agent model is configured. Set `ag…'
+
+- Expected:
+/^Invalid thinking level\. Use one of: off, minimal, low, medium, high\.$/
+
++ Received:
+"No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)"
+
+ ❯ src/commands/agent.acp-configured-bot.test.ts:213:8
+    211|       await expect(
+    212|         agentCommand({ agentId: "main", sessionKey, message: "hello", …
+    213|       ).rejects.toThrow(/^Invalid thinking level\. Use one of: off, mi…
+       |        ^
+    214|
+    215|       expect(acpManager.runTurn).not.toHaveBeenCalled();
+ ❯ withTempHome test/helpers/temp-home.ts:143:18
+ ❯ src/commands/agent.acp-configured-bot.test.ts:205:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > starts nothing for a bot that is not configured for ACP
+MissingAgentModelConfigError: No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json or run `kaijibot onboard` to choose a provider/model. (context: resolveConfiguredModelRef)
+ ❯ resolveConfiguredModelRef src/agents/model-selection.ts:412:8
+    410|     const aliasMatch = params.aliasIndex?.byAlias.get(aliasKey);
+    411|     if (aliasMatch) {
+    412|       return { ref: aliasMatch.ref, alias: aliasMatch.alias };
+       |        ^
+    413|     }
+    414|   }
+ ❯ Object.prepareAgentCommandExecution src/agents/agent-command.ts:238:27
+ ❯ src/commands/agent.acp-configured-bot.test.ts:234:24
+ ❯ withTempHome test/helpers/temp-home.ts:143:12
+ ❯ src/commands/agent.acp-configured-bot.test.ts:220:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  21:40:19
+   Duration  861ms (transform 399ms, setup 6ms, import 800ms, tests 17ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

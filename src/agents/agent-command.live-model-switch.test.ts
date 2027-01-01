@@ -267,7 +267,8 @@ vi.mock("./workspace.js", () => ({
 
 vi.mock("../acp/control-plane/manager.js", () => ({
   getAcpSessionManager: () => ({
-    resolveSession: () => null,
+    // The real manager answers every look-up with a resolution; a conversation with no session is "none".
+    resolveSession: ({ sessionKey }: { sessionKey: string }) => ({ kind: "none", sessionKey }),
   }),
 }));
 
