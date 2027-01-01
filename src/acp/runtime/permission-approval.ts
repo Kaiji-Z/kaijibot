@@ -125,11 +125,24 @@ export function describePermissionRequest(toolCall: ToolCallLike): {
     description = raw;
   } else if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     const record = raw as Record<string, unknown>;
-    if (typeof record.command === "string") {
-      description = record.command;
-    } else if (typeof record.path === "string") {
-      const located = toolCall.locations?.find((location) => location.path === record.path);
-      description = located?.line ? `${record.path}:${located.line}` : record.path;
+    // Agents spell the two fields a person judges by as they like — agy 1.6.7 writes `CommandLine`.
+    const pick = (names: string[]): string | undefined => {
+      for (const name of names) {
+        const key = Object.keys(record).find((candidate) => candidate.toLowerCase() === name);
+        const value = key ? record[key] : undefined;
+        if (typeof value === "string" && value.trim()) {
+          return value;
+        }
+      }
+      return undefined;
+    };
+    const command = pick(["command", "commandline", "cmd"]);
+    const path = pick(["path", "file_path", "filepath"]);
+    if (command) {
+      description = command;
+    } else if (path) {
+      const located = toolCall.locations?.find((location) => location.path === path);
+      description = located?.line ? `${path}:${located.line}` : path;
     }
   }
   if (!description) {
@@ -155,6 +168,11 @@ export function describePermissionRequest(toolCall: ToolCallLike): {
       .map((location) => location.path ?? "")
       .filter(Boolean)
       .join("\n");
+  }
+  // The approval chain requires at least one character: a request that says nothing of itself
+  // is described by what it is called, never sent empty.
+  if (!description.trim()) {
+    description = title;
   }
   const kind = classifyPermissionRequest(toolCall);
   const severity: AcpPermissionAsk["severity"] =

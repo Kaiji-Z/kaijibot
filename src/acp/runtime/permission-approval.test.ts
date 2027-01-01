@@ -61,9 +61,11 @@ describe("classifyPermissionRequest / describePermissionRequest", () => {
       description: "rm -rf build",
       severity: "warning",
     });
+    // A plan to confirm is described by its own question: the chain requires at least one
+    // character, and an empty description is what the gateway refuses (2027-01-01).
     expect(describePermissionRequest(continuePlan.toolCall)).toEqual({
       title: "Continue with the plan?",
-      description: "",
+      description: "Continue with the plan?",
       severity: "warning",
     });
     const long = describePermissionRequest({
@@ -79,6 +81,35 @@ describe("classifyPermissionRequest / describePermissionRequest", () => {
       description: "/a/very/long/path.txt:3",
       severity: "warning",
     });
+    // agy 1.6.7's own shape for a command (lab gateway, 2027-01-01): the command is `CommandLine`.
+    // Read as nothing before, the card's description was empty, and the gateway refused the
+    // approval request itself — so agy was told the operator had denied it.
+    expect(
+      describePermissionRequest({
+        toolCallId: "tc-agy-1",
+        title: "List workspace files",
+        kind: "execute",
+        status: "pending",
+        rawInput: {
+          CommandLine: "ls -la",
+          WaitMsBeforeAsync: 5000,
+          toolSummary: "List workspace files",
+        },
+      }),
+    ).toEqual({ title: "Run a command", description: "ls -la", severity: "warning" });
+
+    // The description is never empty: the approval request requires at least one character.
+    for (const rawInput of [{}, { WaitMsBeforeAsync: 5000 }, undefined]) {
+      const described = describePermissionRequest({
+        toolCallId: "tc-agy-2",
+        title: "Do something",
+        kind: "other",
+        status: "pending",
+        rawInput,
+      });
+      expect(described.description.length, JSON.stringify(rawInput)).toBeGreaterThan(0);
+    }
+
     const tooLong = "x".repeat(600);
     expect(
       describePermissionRequest({

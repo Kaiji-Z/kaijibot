@@ -1,0 +1,29 @@
+$ pnpm test src/acp/runtime/permission-approval.test.ts; pnpm test src/acp; pnpm test extensions/antigravity; pnpm test src/plugin-sdk; pnpm check
+# 2027-01-01 — after: the command and path fields are read case-insensitively (command / commandline / cmd; path / file_path / filepath), so agy's CommandLine is the card's description; and a request that says nothing of itself is described by its title — the description is never empty, so the gateway accepts the approval request and the operator sees it. The plan card's expectation moved with it (its description was pinned as "" — the very thing the gateway refused); the plan is still always asked.
+
+## permission-approval.test.ts
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+exit=0
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  307 passed (307)
+exit=0
+
+## extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  65 passed (65)
+exit=0
+
+## src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

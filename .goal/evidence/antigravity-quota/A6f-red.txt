@@ -1,0 +1,9 @@
+$ pnpm test src/acp/runtime/permission-approval.test.ts
+# 2027-01-01 — before: agy 1.6.7 names the command of a tool call CommandLine (lab gateway transcript: rawInput {CommandLine: "ls -la", WaitMsBeforeAsync: 5000, toolSummary}); describePermissionRequest read only command / path, so the approval card's description was empty; the gateway refuses plugin.approval.request with an empty description (INVALID_REQUEST: /description must not have fewer than 1 characters), the asker answered null, and agy was told the operator denied it — every tool call of a managed bot failed
+
+     × says what the request is about in a few words a person can judge 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { title: 'Run a command', …(2) } to deeply equal { title: 'Run a command', …(2) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+exit=1
