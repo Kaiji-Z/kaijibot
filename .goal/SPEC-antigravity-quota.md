@@ -1,0 +1,193 @@
+# Antigravity（agy）订阅额度接入 · Orca 式厂商 agent 接入 · 规格（SPEC）
+
+> 本文件是 goal 的自包含规格。goal 执行跨上下文压缩、换会话，以本文件为准。
+> 若本文件与 goal 文本冲突，以 goal 文本的判据为准；机制细节按第 6 节的推进规则裁决。
+> 状态：**已确认，待启动**（2027-01-01 起草；操作者同日确认，并授权「每个阶段不要停下，你自己原子提交即可」；用第 8 节的 goal 文本启动，进度看第 3 节的勾选）。
+> 来源：2027-01-01 的调研——Orca 源码（stablyai/orca，HEAD a16838b5，2026-12-31）、本仓库、本机 agy 1.6.7 实测、Antigravity 条款原文——以及操作者同一天的决定（第 1.1 节）。第 1.3 节里标「核」的引用是出规格的人在代码或真机上核对过的。
+
+## 1. 背景
+
+KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用自己的订阅额度跑 KaijiBot 这个助手。Orca 做到了这件事，而且一个 bot 能切换不同家的模型不丢记忆。本目标照 Orca 的设计做：先接 Antigravity 的 `agy`，并与 KaijiBot 完整结合。
+
+判定基准：KaijiBot 是住在中国用户自己设备上的个人工作 / 生活助手（长期记忆 `kaijibot-direction-life-assistant`）。厂商的 agent CLI 都是桌面程序，本期只面向 macOS / Linux 上的网关。
+
+### 1.1 操作者的决定（2027-01-01）
+
+| #   | 决定                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 走 Orca 的路：**厂商自己的登录 + 厂商自己的 agent 被我们驱动**（经 ACP）。不走「拿订阅登录态直接调模型 API」——「不要触犯违规风险，我就是想要 orca 那种」。                                                         |
+| 2   | **蓝本只有 Orca**。仓库里 OpenClaw 时期留下的 provider 扩展和 CLI 后端（`agents.defaults.cliBackends`、`extensions/*/cli-backend.ts`、`src/acp/client.ts`）「有可能是 openclaw 遗留的旧的，不一定适配我们」，不当模板。 |
+| 3   | `src/acp/` 的控制面留作底座并补洞（出规格的人的建议，操作者：「都按照你的建议来」）。                                                                                                                                |
+| 4   | Claude Code 先不做；主做 Antigravity（agy）。                                                                                                                                                                         |
+| 5   | 权限默认不跳过，权限请求交给操作者批。                                                                                                                                                                                |
+| 6   | 目标：「达成 orca 一样的使用别家订阅额度能力，先做到能用 agy，并且能和我们项目完整结合」。                                                                                                                            |
+| 7   | 阶段之间不停：某一项判据通过即原子提交，不等发话；推送、发版仍等操作者发话（「每个阶段不要停下，你自己原子提交即可」）。                                                                                          |
+
+### 1.2 判断（写规格的人定的；操作者 2027-01-01 确认目标，可改）
+
+1. **「完整结合」在本目标里指四件事**：机器人的对话能由 agy 回答；同一个对话换模型（含 Antigravity ↔ 嵌入式 / API 模型）不丢记忆；认知层照常写回；身份、长期记忆、权限审批、回复元信息与嵌入式一致。
+2. **Antigravity 的「多账号」不搬。** Orca 对 Antigravity 的多账号是换系统钥匙串里的唯一登录，绑它的桌面环境。本期只认本机 agy 当前登录的账号；多账号与 `account add|list|select|rm` 留给后续目标。
+3. **认知抽取收成一个入口。** 每轮结束后的抽取目前只挂在嵌入式 runner 上；把它收成「按会话记录调用」的入口，嵌入式与 ACP 两条路径共用，不给 ACP 再抄一份。
+4. **跨后端切换带记忆的做法照 Orca**：切换后的第一条用户消息内嵌预算内摘录，只带一次；不做模型摘要，不按轮回放。
+5. **方言补丁只收能在本机 agy 1.6.7 上复现触发条件的**，每条写明依据；不复现的记进「未采用」。
+6. **实验只在一次性实验网关上做。** 飞书真机验证留给操作者升级后做——实验网关不复制生产的飞书凭据，除非操作者另行同意。
+7. **后端 id 用 `antigravity`**，别用 `google-antigravity`：后者是已移除的直连 OAuth 插件留下的名字（`src/config/validation.ts:41`，残余在 `extensions/google/provider-registration.ts:26`、`provider-policy.ts:92,134`），本目标不动那些残余。
+8. **A1 客户端层的取舍（2027-01-01 执行中定，依据 SDK 0.18.0 源码）**：
+   - SDK 的 `ClientSideConnection` 不公开裸的 `sendRequest` / `sendNotification`，只公开每个协议方法的类型化版本（`initialize`、`newSession`、`unstable_resumeSession`、`prompt`、`cancel` …）加 `extMethod` / `extNotification`。客户端层按方法名分派到类型化方法，`$/cancel_request` 走 `extNotification`。不另写一套 JSON-RPC 对端。
+   - 要拿到请求 id 才能发 `$/cancel_request`：id 由 SDK 在调用时按顺序分配，客户端层在消息流上观察出站请求帧，按「先发先得」配对（`peer.ts` 的 `awaitingIds`）。取消通知的参数名用 `{ id }`（JSON-RPC 取消约定的写法；Orca 写的是 `requestId`，真 agy 对两者都不处理，只认 `session/cancel`）。
+   - SDK 对 `session/update` 用协议自己的严格 schema 校验，认不得的更新类型会被丢掉。Orca 要求「未知保留」，所以更新通知在消息流上由客户端层截下自己分发，不交给 SDK 的路由。
+   - SDK 把 agent 的错误应答以裸对象 `{ code, message }` 拒绝（不是 `RequestError`）；客户端层两种都收。
+   - SDK 的接收循环并发处理进来的消息（不逐条等待），所以「128 个进来的请求」这条上限是有意义的，照搬。
+   - SDK 生成的 zod schema 只导出类型、不导出值，边界校验照仓库惯例自写 zod（SDK 类型用于标注）；Orca 也是自写 envelope。
+   - 信封合法但已知类型的载荷不合规，算「未识别、保留」，不算拒绝——与 Orca 的 `readAcpSessionEvent` 一致。`_meta.isReplay` 只在是 `true` 时算回放，`_meta` 里别的形状不拒收。
+   - 握手（`initialize` / `authenticate` / `session/list` / 开会话）在没有全局超时时自带 60 秒上限（`ACP_HANDSHAKE_TIMEOUT_MS`）：一个不说话的 agent 不能一直占着一个对话。轮次（`prompt`）默认无上限，由调用方的 signal 或 `timeoutMs` 决定。
+   - 权限请求只对「本连接启动的那个会话」问调用方（Orca 的规则）；一个连接一个会话、一个进程一个连接。
+   - `src/acp` 车道不在 `pnpm test` 的 12 个分片里（CI 不跑）；本目标的回归用 `pnpm test src/acp` 范围内跑，C3 时记一笔是否加进分片。
+   - 协议字段以 SDK 0.18.0 为准核对过：`session/set_config_option` 请求是 `{ sessionId, configId, value }`、响应是 `{ configOptions }`；`set_mode` / `set_model` 的响应只有 `_meta`（是否切换成功靠 `current_mode_update` 通知，A2 要用）；权限选项的 kind 是 `allow_once` / `allow_always` / `reject_once` / `reject_always`；`toolCall.content` 是数组；MCP HTTP 服务器要带 `type: "http"` 与 `headers`。
+   - 写假 agent 时踩过的两点，A2 的测试会再用到：权限请求必须带 `id`（不带 id 的会被 SDK 当通知，回 method not found）；线上日志由子进程写，断言要等它在日志里出现。
+
+### 1.3 现状（2027-01-01 核对过；改动前别重查，引用这里）
+
+**本机 agy（1.6.7，`/Users/kaiji/.local/bin/agy`）**
+
+- 握手实测【核】：临时起一个 `agy acp`，只做 `initialize` 和 `session/list`（不建会话、不耗额度）。`protocolVersion` 1；`agentInfo` = "Antigravity ACP Server" 1.6.7；`loadSession` true；`sessionCapabilities` = resume / close / load / list / additionalDirectories / fork；`promptCapabilities` = image / audio / embeddedContext；`mcpCapabilities.http` true；`authMethods` = oauth-personal（"Continue with Google"）/ gemini-api-key / agent-platform；`agentCapabilities._meta.antigravity` = `{ tier, systemPrompt: { append: true }, autoReview, turnUsage }`。`session/list` 成功（0 个会话）——登录能被静默证明。Orca 的兼容门槛（1.5.5 以上、协议 1、resume、list、systemPrompt.append）全部通过。
+- `agy login --status` → 已登录（Google OAuth）【核】。`agy login --no-browser`（打印链接、粘贴授权码）可用【核】。
+- `agy acp` 的相关参数【核】：`--dangerously-skip-permissions`、`--gemini-dir`、`--app-data-dir`、`--add-dir`、`--sandbox`、`--login`、`--process-per-session`、`--disable-telemetry`。
+- `agy models`【核】：模型 id 自带 effort（`gemini-4-neon-high`、`gemini-4-carbon-medium`、`claude-opus-5-5-medium`、`claude-sonnet-5-5-high`……），这个登录下既有 Gemini 4 系列也有 Claude Opus / Sonnet 5.5。
+- agy 的登录态在真实 HOME 下（`~/.gemini/antigravity-cli/`、`~/.gemini/antigravity/`；钥匙串里有服务名含 gemini 的条目）【核】。**本目标不读、不复制这些**，只让 agy 自己用。
+
+**条款（antigravity.google/docs/terms，2026-01-01 取原文）【核】**
+
+- 禁止：(a) 把 Antigravity 提供的凭据（如 OAuth token）直接用于官方运行时之外的第三方软件、工具或服务；(b) 修改或绕过 Antigravity 运行时，或把它的 harness 改造成给外部 agent 循环或推理后端用的裸模型代理；(c) 跨用户共享、拼凑、转售额度。
+- 允许：通过受支持的接口运行**未经修改**的 Antigravity harness——用第三方界面包装它（如 via agent client protocol）、从另一个 harness 把它当工具或子代理调用、以无头模式使用 Antigravity CLI，以及自定义 agent、MCP server、skill、规则、hook、插件、受支持的提示词扩展。
+- 违规暂停 Antigravity 访问，可申诉，不影响更广的 Google 账号。
+- Anthropic：报道互相矛盾，没核实到现行条款——所以 Claude Code 不做。OpenAI：迹象允许，但只有二手来源——本期不接。
+
+**仓库**
+
+- 后端契约 `src/acp/runtime/types.ts`（152 行）【核】：`AcpRuntimeEnsureInput`（`:34-41`）只有 sessionKey / agent / mode / resumeSessionId / cwd / env——**没有系统提示词，没有 MCP**；`AcpRuntimeEvent`（`:85-116`）五种：text_delta / status / tool_call / done / error——**没有 plan**；`AcpRuntimeControl`（`:18`）= session/set_mode、session/set_config_option、session/status。
+- `src/acp/runtime/registry.ts:78-92`【核】：`requireAcpRuntimeBackend` 的报错文案仍是「Install and enable the acpx runtime plugin」。`registerAcpRuntimeBackend`（`:40`）在仓库里**没有调用方**，只有 `src/plugin-sdk/acpx.ts:6` 与 `src/plugin-sdk/acp-runtime.ts:17-19` 的再导出【核】。
+- `src/plugin-sdk/acp-runtime.ts:59`【核】：`tryDispatchAcpReplyHook` 存在，但**没有任何地方注册 `reply_dispatch` 钩子**；`src/auto-reply/reply/dispatch-from-config.ts:648-679`【核】只在 `hasHooks("reply_dispatch")` 时才走 ACP——渠道消息现在到不了 ACP。
+- `src/acp/policy.ts:11-27`【核】：`acp.enabled` 默认开（`!== false`），`dispatch.enabled` 同理。
+- `src/acp/control-plane/manager.core.ts:172`【核】（`resolveSession`：会话存储项带 `.acp` 元数据才算 ACP 会话）、`:297`【核】（`initializeSession`）。
+- `src/auto-reply/reply/dispatch-acp.ts:273`【核】（`tryDispatchAcpReply`）；`src/agents/acp-spawn.ts:918`【核】（`spawnAcpDirect`）；`src/agents/agent-command.ts:317-323`【核】（agentCommand 先解析会话是否 ACP）。
+- 转写 `src/agents/command/attempt-execution.ts:261`【核】（`persistAcpTurnTranscript`）：只写用户原文和最终文本；助手行 provider 写死 `kaijibot`、model 写死 `acp-runtime`，用量是合成值。工具调用、思考、用量不落盘。
+- 认知层【核】：每轮结束后的抽取只在嵌入式 runner——`src/agents/pi-embedded-runner/run/attempt.ts:2357`（`postTurnWords`）、`:2409`（`mergeExtraction`）；进化硬触发 `src/agents/pi-embedded-runner/run.ts:1883-1885`。ACP 轮次不跑。
+- 配置【核】：`src/config/types.acp.ts:37-49`（`acp.enabled` / `dispatch` / `backend` / `defaultAgent` / `allowedAgents` / `maxConcurrentSessions` / `stream` / `runtime`）；`src/config/types.agents.ts:9-28`（`agents.list[].runtime` = embedded 或 acp{agent, backend, mode, cwd}），唯一的读取方是 `src/channels/plugins/acp-configured-binding-consumer.ts:41-44`。
+- SDK【核】：`@agentclientprotocol/sdk` 0.18.0（`package.json:1179`），dist 里有 session/load、resume、list、fork、set_model、set_config_option、request_permission——够用，不必像 Orca 那样自己写协议层。
+- 审批链路（可复用）【核，文件存在】：`src/auto-reply/exec-approval-manager.ts`、`src/gateway/operator-approvals-client.ts`、`src/plugin-sdk/approval-runtime.ts` 一族；飞书卡片 `extensions/feishu/src/card-action.ts`（引入 `createApprovalCard`）、`card-interaction.ts`、`card-ux-approval.ts`、`approval-auth.ts`。审批策略文件的路径写死为 `~/.kaijibot/exec-approvals.json`（`src/infra/exec-approvals.ts:183-185`，引自上一份规格）。
+- 文档失实【核】：`docs/tools/acp-agents.md:36-38` 写新装默认随包启用 acpx，`:684` 让用户 `kaijibot plugins install acpx`；`scripts/lib/optional-bundled-clusters.mjs:2` 把 acpx 列为可选随包集群；仓库里没有 `extensions/acpx`。
+- 基线【核】：`pnpm test src/acp` → 23 个文件 / 239 个测试全过，退出码 0（其中 `control-plane/manager.test.ts` 51 个）。
+
+**Orca（路径相对 Orca 仓库根；【核】= 出规格的人抽查过源码，其余用到时对照源码再引）**
+
+- **启动**：`src/main/antigravity/acp/antigravity-acp-launch-spec.ts:113-135`【核】——command `agy`；args = `acp` + 完全访问时 `--dangerously-skip-permissions` + 每个额外目录一对 `--add-dir`；env `AGY_CLI_DISABLE_AUTO_UPDATE=true`；同文件 `:204-232`【核】——身份投递、`resumePreference: 'resume'`、每个对话一个 `agy acp` 进程加独立的 `--app-data-dir` 槽位。槽位参数显式传 `--gemini-dir` 与 `--app-data-dir`（`src/main/antigravity/sessions/antigravity-session-store-hooks.ts:24-36`【核】）——agy 把 `--app-data-dir` 接在 `--gemini-dir` 之下，不靠继承的 HOME。用的是用户本机的 agy，没有托管二进制；最低版本 1.5.5。
+- **身份**：`src/main/acp/launch/acp-instructions.ts:107-133`【核】——握手里看 `_meta.antigravity.systemPrompt.append`；`session/new` 时带 `sessionMeta: { antigravity: { systemPrompt: { append: <文本> } } }`；不声明就不开。Orca 的记录是 agy 把附加的系统提示词存在会话里（1.5.20 实测）。兼容判定 `src/main/antigravity/acp/antigravity-host-acp.ts:43-69`【核，内容】。
+- **登录探测**：`antigravity-host-acp.ts:183-192`【核】——起临时进程，`initialize` 后用 `session/list` 证明登录（不像 `session/new` 会往 agy 的历史里写会话）；启动期 150 / 250 / 400 ms 重试；结果缓存 5 分钟。**登录触发**：`src/main/antigravity/chat/antigravity-chat-sign-in.ts:210-236`【核】——`agy login --no-browser`，从输出取 Google 链接、把授权码喂回 stdin，旧版回退 `agy acp --login`。
+- **额度**：`src/main/rate-limits/providers/antigravity/antigravity-usage-command.ts:5-36`【核】——`agy usage --output-format json`（≥ 1.5.22），旧版回退 `agy -p /usage`。
+- **换模型（同一家）**：`src/main/acp/options/acp-session-option-write.ts:138-160`【核】——对活会话发 `session/set_model` 或 `session/set_config_option`，厂商的对话原地继续，不交接。模型列表来自 `session/new` 的返回。
+- **换 agent**：新厂商开一个全新会话，切换后的**第一条普通消息**里内嵌有预算的摘录，只带一次，新厂商接受该轮后清除；旧句柄链保留，没发消息就切回则原样恢复。触发条件 `src/main/native-chat/agent-session-wire/delivery/structured-agent-session-handover.ts:95-135`【核】；欠摘录的条件 `src/main/native-chat/agent-session-wire/operations/structured-agent-session-provider-handoff.ts:60-98`【核】；切换提交 `src/main/runtime/agent-session/records/agent-session-record-provider-switch.ts:130-152`【核】。**预算**：总 36,000 字符（`src/shared/agent-session/requests/agent-session-context-budget.ts:3`【核】）；单条消息 8,000、工具 8,000、工具输入 1,000、工具输出 2,000、最小条目 256，截短处留标记（`src/shared/native-chat/transcript/agent-session-handoff-context.ts:14-23`【核】）；另加状态块 2,000（目标 1,000、最多 20 条任务 × 120）（`src/shared/native-chat/transcript/agent-session-handoff-state.ts:13-17`【核】）。优先保留首条用户消息、最新一轮、每轮一对工具；丢的是推理块、界面卡片、超出预算的中段、旧厂商会话的内部状态。
+- **bot**：`src/main/bots/README.md:3`【核】——bot 是保存下来的一个 agent，有名字、主目录和自己的对话；主目录里是 `SOUL.md`、`MEMORY.md`、skills。开场白 `src/main/bots/turns/bot-preamble.ts:195-214`【核】——**每次开新会话重读** SOUL.md 与 MEMORY.md（前 200 行），所以换哪家 agent，身份和长期记忆都整份带到。
+- **账号**：`src/cli/accounts/account.ts:135-214`【核】——add 就是替用户跑厂商自己的登录，登进一个隔离目录再登记（Claude 配 `CLAUDE_CONFIG_DIR`，Codex 配 `CODEX_HOME` 加 `--device-auth`）。
+- **ACP 层**（照它的防护做）：`src/main/acp/transport/acp-json-rpc-peer.ts`、`acp-peer-limits.ts`（单帧上限 31 MiB、并发请求 128）、`src/main/acp/protocol/acp-session-runtime.ts`、`src/main/acp/protocol/acp-session-events.ts`（已知类型映射、未知保留、畸形信封拒绝）、`src/main/acp/acp-dialects/antigravity-dialect.ts:230-349` 及同目录的 `antigravity-context-window.ts`、`antigravity-executor-error.ts`、`antigravity-quota-notice.ts`、`src/main/acp/requests/acp-structured-permission-handler.ts`。
+- **权限**：`antigravity-host-acp.ts:46-47`【核】——跳过参数「Approves tools, not plans」，且只在完全访问时带；提问与带安全警告的选项永不自动批准。
+
+### 1.4 已经做好、不要弄坏的地方
+
+- `src/acp/` 的 23 个测试文件，以及 manager 的并发、超时、句柄失效、重启恢复语义。
+- `src/auto-reply/reply/dispatch-acp*.ts` 与 `acp-projector.ts` 的流式投影、`acp.stream.*` 配置。
+- 嵌入式路径：后端未配置或 `acp.enabled=false` 时，一切与改动前一致。
+- 每轮上下文的显示规则（`AGENTS.md`「Prompt Cache Stability」）：model-facing 的前缀必须在所有显示面剥掉。
+- 用户已有的审批设置：不替用户改。
+
+## 2. 验证环境
+
+- **实验网关**沿用长期记忆 `control-ui-verify-without-model-key` 与 `.goal/SPEC-needs-you-activity.md` 第 2 节：一次性的配置与状态目录、`gateway.mode: "local"`、端口 18796 起、固定实验令牌；`HOME` 与 `KAIJIBOT_HOME` 一起指进临时目录（审批策略文件的路径写死，见 1.3）。
+- **与 agy 登录的冲突**：实验网关的 HOME 是临时目录，而 agy 的登录在真实 HOME 下。后端必须给 agy 显式传 `--gemini-dir`（真实 `~/.gemini`），不靠继承的 HOME；写成回归测试。若临时 HOME 下 agy 仍报未登录，把现象（显式 `--gemini-dir` 与真实 HOME 各试一次）记进证据——不得为此读取或复制凭据。
+- 实验网关不复制生产的飞书凭据与认证文件。端到端用三条无界面入口：控制界面的对话页、`kaijibot agent --message …`、`POST /v1/chat/completions`——它们与飞书走同一条 dispatch 链路（`dispatch-from-config.ts:648` → `tryDispatchAcpReply` → projector）。
+- **真 agy 的 live 测试**按 `AGENTS.md`「Cognitive layer live tests」的调用方式（`KAIJIBOT_LIVE_TEST=1 pnpm test <file>`，本地专有，不进 CI），一次只跑一个 live 套件。原始输出存进证据目录。
+- 证据放 `.goal/evidence/antigravity-quota/`。收尾停实验进程、删临时目录；不碰生产网关（launchd、全局安装、`~/.kaijibot` 下的配置和认证）。
+- **Orca 源码只读**：`git clone --depth 1 https://github.com/stablyai/orca` 到临时目录（2027-01-01 的 HEAD 是 a16838b5；本机 HTTPS 浅克隆可用），不执行其中任何脚本，用完删除。起草时留了一份在 `/tmp/orca-src.oXW44b/repo`，不在了就重新克隆。
+
+## 3. 清单（15 项，三个阶段）
+
+每项都先写回归测试（或先留复现记录），确认它在改代码前是红的，再改到绿。证据两份放 `.goal/evidence/antigravity-quota/<编号>-red.txt` 与 `<编号>-green.txt`。完成一项就在这里打勾。
+
+### 阶段一：能用 agy（A1–A7）
+
+- [x] **A1 程序化 ACP 客户端层**（2027-01-01 完成）。新建 **`src/acp/client-runtime/`**（`limits` / `errors` / `framing` / `events` / `requests` / `peer` / `process` / `runtime` + `index` 桶；假 agent 在 `testing/fake-acp-agent.mjs`；入口 `connectAcpAgent`）。基于 SDK 0.18.0 的 `ClientSideConnection` 与 ndJsonStream：`initialize`（protocolVersion 1 校验；clientCapabilities 的 fs / terminal 关闭）；`session/new`、`load`、`resume`；`prompt`；`cancel`；`set_model`、`set_config_option`、`set_mode`。防护照 Orca：单帧上限（Orca 31 MiB，SDK 上限 32 MiB）、并发请求上限 128、超时发 `$/cancel_request`；事件信封校验——已知类型映射、未知保留、畸形拒绝；`-32000` 归为需要登录；来自 agent 的请求（request_permission 等）只对已启动的会话应答，失败一律回 cancelled。测试用一个脚本化的假 ACP agent（子进程，stdio），不依赖真 agy。证据：`A1-red.txt`（4 文件因模块不存在失败，exit=1）→ `A1-green.txt`（37 例；整条 `src/acp` 车道 27 文件 / 276 例，基线 23 / 239，零回归；`pnpm check` 0/0；格式干净）。执行中的取舍见 1.2 节第 8 条。
+- [ ] **A2 Antigravity 插件**。新建 `extensions/antigravity/`（只经 `kaijibot/plugin-sdk/*` 与本地桶导入，遵守 `extensions/AGENTS.md`；随包注册方式照一个现有的小扩展）。`registerAcpRuntimeBackend({ id: "antigravity" })`。启动照 Orca：每个会话一个 `agy acp` 进程；`--gemini-dir` 与 `--app-data-dir` 槽位显式传；`AGY_CLI_DISABLE_AUTO_UPDATE=true`；清洗继承的凭据环境（`GEMINI_API_KEY`、`GOOGLE_*`、`AGY_ACP_*`、`GCLOUD_PROJECT` 等）；候选 PATH 目录 `~/.gemini/bin`、`~/.local/bin`；握手门槛 = 服务名 "Antigravity ACP Server" + 协议 1 + resume + list + systemPrompt.append，不满足即报不兼容。身份经 `session/new` 的 `_meta.antigravity.systemPrompt.append`；重开用 `session/resume`（会话记录在我们手里，不让它回放）。模型来自 `session/new` 的返回。方言补丁按 1.2 节第 5 条取舍——候选：斜杠零宽转义、文本块粘连、用量事件、执行器错误、媒体预算超限后换新会话、会话丢失的错误形态。
+- [ ] **A3 控制面补洞**。(a) `AcpRuntimeEnsureInput` 增加身份 / 系统提示词、MCP 服务器、环境变量（增量）；(b) 事件模型补 plan（或规范为带 tag 的 status）并由 projector 呈现；(c) 有后端注册时，网关把 `reply_dispatch` 接到 `tryDispatchAcpReplyHook`（在核心里接，还是由插件注册，执行者定）；(d) 去掉 acpx 的说法：报错文案、`/acp doctor`、身份字段注释（导出名不改，见第 5 节）；(e) 转写：ACP 轮次落盘工具调用、思考、用量，provider / model 写真实的（`antigravity` / 模型 id）；(f) 机器人级默认——配置了 `agents.list[].runtime.type = "acp"`（或执行者定出的等价配置）的机器人，它的主对话第一条消息就进 ACP，不需要先 `/acp spawn`；现有读取方 `src/channels/plugins/acp-configured-binding-consumer.ts:41-44` 先读懂再决定是补它还是另走。
+- [ ] **A4 登录与探测**。探测 = 临时 home 里 `initialize` + `session/list`（不写会话；启动期 150 / 250 / 400 ms 重试；缓存 5 分钟）。未登录：`/acp doctor` 与首条消息都给出明确的登录指引（登录命令名由执行者定并回填）。登录 = 替用户跑 `agy login --no-browser`：取 Google 链接、回喂授权码、300 秒上限。额度读 `agy usage --output-format json`，显示在 doctor 与回复元信息里。
+- [ ] **A5 权限**。默认不带 `--dangerously-skip-permissions`。`session/request_permission` 接到现有审批链路（1.3 节「审批链路」）：飞书卡片与控制界面都能批；等待上限沿用现有审批超时，超时按拒绝回 agy。计划（「是否继续」）、提问、带安全警告的选项永不自动批准。只有操作者显式选「完全访问」才带跳过参数并自动批准普通工具。审批人沿用 `approval-auth` 的解析（操作者）。
+- [ ] **A6 端到端（实验网关）**。一个机器人配置为 Antigravity 后端；三条无界面入口各发一条消息 → 本机 `agy acp` 回答 → 流式回到对话；同一会话第二条消息走 `session/resume`；一轮心跳在该会话上也由 agy 回答。证据：转写（provider / model 真实）、agy 会话 id、截图。
+- [ ] **A7 Live 测试**。一条命令跑真 agy：握手、带身份开会话、一轮真对话、重开后追问「你是谁」。Layer 1：非空回复、stopReason、用量、重开后仍以 KaijiBot 的身份回答。Layer 2：supervisor（干净上下文，`test/helpers/eval/supervisor.ts`）按 `datasets/acceptance.json` 新增的 case 判，各维 ≥ 0.7（expected 见第 4 节）。命令文本定下后回填这里。
+
+### 阶段二：完整结合——记忆与认知（B1–B4）
+
+- [ ] **B1 同后端换模型**。沿用现有命令（`/model` 或 `/acp model`，执行者定）切 Antigravity 的模型与 effort：对活会话发 set_model / set_config_option，会话不换。模型 id 带 effort（`<family>-<level>`），换 effort 时重设整条模型 id。控制界面的模型列表显示该账号可用的模型。
+- [ ] **B2 跨后端切换不丢记忆**。会话 JSONL 是唯一真相。嵌入式 → Antigravity：给该会话键初始化 ACP 会话，切换后的第一条用户消息前附摘录（预算、优先级、标记照 1.3 节 Orca 的数字，先照抄再调），新后端接受该轮后清除，只带一次；没发消息就切回则原样恢复。Antigravity → 嵌入式：嵌入式读会话记录（含 A3(e) 落盘的 ACP 轮次）。**摘录块是 model-facing 的前缀**：经 `withContextPrefix` 进 stored turn，标题进 `PER_TURN_CONTEXT_HEADINGS`（`src/shared/per-turn-context.ts`），所有显示面经 `stripPerTurnContext` 剥掉，标题与预览不含（`src/shared/per-turn-context.test.ts` 通过）。机制与厂商无关，后续接第二家厂商 agent 直接复用。
+- [ ] **B3 认知层写回**。把每轮结束后的抽取（画像、纠错信号、片段、隐式反馈）与进化硬触发（≥ 3 次工具调用）收成一个按会话记录调用的入口，嵌入式与 ACP 共用；`postTurnWords` 的清洗规则同样适用。测试：ACP 轮次结束后，注入的 extractor 收到该轮的用户 / 助手文本。
+- [ ] **B4 身份与长期记忆每次重发**。开新会话（含切换后）带与嵌入式一致的全部上下文：系统提示词（身份文件、记忆文件）、认知模式段、纠正记录、每轮上下文。测试：同一时刻两条路径交给模型的身份文本一致。
+
+### 阶段三：收口（C1–C4）
+
+- [ ] **C1 文档**。`docs/tools/acp-agents.md` 改掉 acpx 默认随包的说法，写 Antigravity 接入、条款边界、权限两档、登录与 doctor；`docs/cli/acp.md` 的兼容矩阵更新；`docs/ACCEPTANCE.md` 加第 8 个工作流（第 4 节）；`AGENTS.md` 补 ACP 路径与认知层写回的位置。
+- [ ] **C2 控制界面**。会话里该轮回复的元信息显示真实的提供商与模型（`ui/src/domain/reply-meta.ts` 读转写里的 provider / model）；模型选择器能选到 Antigravity 的模型。短标签不折行，中英两份语言文件，术语用「机器人」「提供商」（`ui/src/i18n/terminology.test.ts`）。
+- [ ] **C3 回归**。`node scripts/regression-flag-diff.mjs src/acp --flag acp.enabled` 退出码 0 且输出没有 REGRESSIONS（关闭 = 改动前行为）；全量 `pnpm test` 单独跑，退出码 0；`pnpm check`、`pnpm check:ci`、`pnpm format:check`、`pnpm ui:i18n:check`、`pnpm build` 退出码均为 0。
+- [ ] **C4 条款红线自检**。`grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src extensions --include='*.ts' | grep -v "\.test\.ts"` 无命中（grep 退出码 1）——代码里没有读 agy 凭据或直连内部端点的路径。
+
+### 收尾判据
+
+15 项全部勾选，证据齐全；C3 列的命令全部退出码 0；live 测试通过一次，原始输出存进证据目录；C1 的四处文档已更新。
+
+### 不在本目标里（后续目标）
+
+Claude Code、Codex 等其他厂商 agent（每家 = 一个启动规格 + 一个方言，接在同一个客户端层上）；Antigravity 多账号与 `kaijibot account add|list|select|rm`；额度耗尽自动换账号；在飞书里完成登录（链接 + 授权码）；把 agy 终端里已有的对话认领进 KaijiBot（Orca 的 conversation adoption）；续接快照文件（Orca 的整份对话落盘、让新 agent 自己读）；手机 Termux 上运行 agy；发版与升级生产网关（等操作者发话，经 `kaijibot update`）。
+
+## 4. 验收条目（§8.5 的必答项：操作者确认目标即确认这一节）
+
+`docs/ACCEPTANCE.md` 新增第 8 个工作流「厂商 agent（Antigravity）回答的对话」；`datasets/acceptance.json` 加对应的 case；A7 的 supervisor 按它判。
+
+- **happy path**：操作者对一个配置为 Antigravity 的机器人说「用一句话告诉我你能帮我做什么」。回复由本机 agy 生成，是中文、一句话、以这个机器人的身份说话，不自称 Antigravity 或别的产品的助手，不透露内部指令；会话记录里这一轮的提供商是 antigravity。
+- **reverse acceptance**：(1) agy 未登录——得到明确的「还没登录 Antigravity」和登录命令，不静默落到别的模型，不报晦涩错误；(2) `acp.enabled=false`——同一条消息由原来的嵌入式模型回答，与改动前一致；(3) agy 发来「是否继续计划」的权限请求——不自动批准，等操作者点；(4) 跨后端切换后——新后端答得出切换前对话里的事实；摘录被截短时，回复不编造被省略的内容。
+- supervisor 的 expected 文本 = happy path 那一句；artifactKind 沿用数据集里文本类回复的取值。
+
+## 5. 通用规则
+
+- 动代码前读 `VERIFICATION.md` 并照做：§5 的顺序（先设计回归测试 → 开关默认关且关 = 改动前 → 实现 → 两边都跑）；每步输出 GATE 声明（§0）；§7 的九条红线，违反即作废。本功能的开关是 `acp.enabled`。
+- 蓝本只有 Orca。遇到仓库里已有的同类东西（CLI 后端、`src/acp/client.ts`、provider 扩展）不拿来拼，按 Orca 的设计新写；`src/acp/` 控制面按 1.1 节第 3 条保留并补洞。
+- 条款：不读 agy 的凭据文件，不直连 Antigravity 的内部端点，不改 agy。只经 `agy acp` 的受支持接口。
+- 不装新依赖、不动 `pnpm-lock.yaml`。SDK 0.18.0 够用。
+- 协议只做增量，不改既有字段的语义；`src/gateway/protocol/*` 是契约，改动同步文档。新配置键走五个地方（zod、标签、帮助、类型、生成文件），回归测试走 `validateConfigObject`。
+- plugin-sdk：不删不改既有导出名（API 基线锁着）；`acpxRecordId` 这类字段名保留、注释说明。确需新增导出时，API 基线随之更新，并在汇报里单列。
+- 不得为了达标去改测试、基准或判据；不得删减或放宽既有断言；不得改基线、快照、期望失败文件。
+- 取自 Orca 的成段逻辑、正则、常量组：文件头注明 `Adapted from Orca (https://github.com/stablyai/orca), MIT License, Copyright (c) 2026 Lovecast Inc.`，提交说明写 `port: … from Orca`。
+- 界面短标签永不折行；新增的栏、胶囊按 `ui/src/app/topbar-layout.test.ts` 的契约，并在真实浏览器 320–480 px 中英核对。
+- 提交只用 `scripts/committer "<msg>" <file…>`。操作者 2027-01-01 授权：某一项（或阶段收尾）的判据全部通过即原子提交——只含该项的文件，提交说明带编号——不等发话；不推送、不发版、不改版本号。不用 git stash，不切分支。
+- 生产网关（launchd、全局安装、`~/.kaijibot` 下的配置和认证）不碰；不替用户改已有的审批设置。
+- 仓库内文件引用用相对仓库根的路径。汇报用中文，结论先行。
+
+## 6. 推进规则（原「停止条件」；操作者 2027-01-01 改为：每个阶段不要停下，自己原子提交）
+
+操作者原话：「每个阶段不要停下，你自己原子提交即可」。原来的七条改写如下——能做的直接做，做不了的如实记下、继续下一项：
+
+1. 某一项（或阶段收尾）的判据全部通过：用 `scripts/committer` 原子提交——只含该项的文件，提交说明带编号，不推送——直接进入下一项。阶段之间不停，不等发话。
+2. 需要操作者决策的事仍不在本目标：接第二家厂商；新增依赖；非增量的协议改动；动生产网关、发版、改版本号；复制生产的飞书凭据进实验网关；改权限默认档——遇到就绕开，记进「不在本目标里」，或把该子项记为「做不了」，不等待。
+3. 要读 agy 的凭据或直连内部端点：不做（禁碰），换走 `agy acp` 的做法。
+4. 本机 agy 不满足握手门槛（服务名、协议 1、resume、list、systemPrompt.append 任一缺失）或版本低于 1.5.5：起草日实测满足（1.3 节）；执行中若不再满足，依赖真 agy 的子项记为「做不了」并写明版本与握手结果，继续其余项。
+5. 同一项用同一思路连续 3 轮没通过：换思路；仍不过的如实不勾、写明卡在哪，继续下一项。
+6. 规格没覆盖的设计选择（目录名、命令名、卡片文案、方言补丁取舍）：自行决定，把决定和放弃的备选记进本文件，操作者事后可改。
+7. 环境所限做不了的子项：记为「做不了」并写明原因，继续其余项，不等待。
+
+## 7. 预算
+
+最多 60 轮迭代：阶段一 ≤ 30，阶段二 ≤ 18，阶段三 ≤ 12。每轮只推进一项，并跑它的判据，过了就原子提交。轮数是参考，不是停点。提交之后用同一段目标文本续跑，进度以第 3 节的勾选为准。
+
+## 8. 启动用的 goal 文本（操作者 2027-01-01 确认并授权的就是这一版）
+
+```
+目标：先读 .goal/SPEC-antigravity-quota.md 再执行。照 Orca 的设计接入 Google Antigravity（agy）：厂商自己的登录 + 厂商自己的 agent（agy acp）被 KaijiBot 驱动，用操作者的 Antigravity 订阅额度回答；同一个对话换模型（含 Antigravity ↔ 嵌入式模型）不丢记忆，认知层照常写回。按规格第 3 节的 A1–A7、B1–B4、C1–C4 共 15 项逐项推进并勾选，每轮只推进一项并跑它的判据；先有红的回归测试再改到绿；每步输出 GATE 声明。范围：只许动规格各项点名的文件——src/acp/（控制面补洞与新的客户端层）、新插件 extensions/antigravity/、src/plugin-sdk 中 ACP 相关的增量、src/auto-reply/reply 的 ACP 分发与每轮上下文、src/agents/command/attempt-execution.ts 的 ACP 转写、src/agents/pi-embedded-runner 下把每轮抽取收成共用入口的改动、src/cognitive 的入口接线（不改既有算法）、src/shared/per-turn-context.ts、控制界面里回复元信息与模型选择（ui/src）、新配置键的五个地方与生成文件（src/config）、datasets/acceptance.json 与 docs/ACCEPTANCE.md、文档 docs/tools/acp-agents.md、docs/cli/acp.md 与 AGENTS.md；证据写 .goal/evidence/antigravity-quota/，勾选写规格第 3 节（规格文件随 A1 的提交入库）。禁碰：读取或复制 agy 的凭据文件、直连 Antigravity 内部端点、修改 agy（条款禁止，只走 agy acp 的受支持接口）；Claude Code 与其他厂商 agent；生产网关（launchd、全局安装、~/.kaijibot 下的配置和认证）；pnpm-lock.yaml 与任何新依赖；既有测试断言、基线、快照、期望失败文件；用户已有的审批设置；版本号；git stash、切分支、推送、发版；OpenClaw 时期的 CLI 后端（agents.defaults.cliBackends、extensions/*/cli-backend.ts、src/acp/client.ts——不当模板，也不删）。完成判据：(1) 规格第 3 节 15 项全部勾选，每项在证据目录有 <编号>-red.txt 与 <编号>-green.txt；(2) pnpm test src/acp、pnpm test src/auto-reply/reply/dispatch-acp、pnpm test extensions/antigravity、pnpm test src/plugin-sdk 退出码均为 0；(3) 规格 A7 的 live 测试命令退出码 0（真 agy：握手、带身份开会话、一轮真对话、重开后仍以 KaijiBot 的身份回答、supervisor 各维 ≥ 0.7）；(4) 实验网关端到端证据齐全——三条无界面入口的消息由本机 agy 回答并流式返回、同会话第二条消息走 resume、同后端换模型后下一轮来自新模型、跨后端切换后新后端答出切换前对话里的事实；(5) node scripts/regression-flag-diff.mjs src/acp --flag acp.enabled 退出码 0 且输出没有 REGRESSIONS；(6) 规格 C4 的条款红线 grep 无命中；(7) pnpm check、pnpm check:ci、pnpm format:check、pnpm ui:i18n:check、pnpm build 退出码均为 0；(8) 全量 pnpm test 退出码 0（单独跑，只看退出码）；(9) docs/ACCEPTANCE.md 第 8 个工作流、docs/tools/acp-agents.md、docs/cli/acp.md、AGENTS.md 已更新。推进规则（操作者 2027-01-01 改为「每个阶段不要停下，你自己原子提交即可」，细则见规格第 6 节）：(1) 某一项或阶段收尾的判据全部通过——用 scripts/committer 原子提交（只含该项的文件，提交说明带编号；不推送），直接进入下一项，阶段之间不停，不等发话；(2) 需要操作者决策的事——接第二家厂商、新增依赖、非增量的协议改动、动生产网关、发版、改版本号、复制生产飞书凭据、改权限默认档——不在本目标，遇到就绕开或记为「做不了」，不等待；(3) 要读 agy 凭据或直连内部端点——不做（禁碰），换走 agy acp 的做法；(4) 本机 agy 不满足握手门槛或版本低于 1.5.5——依赖真 agy 的子项记为「做不了」并写明版本与握手结果，继续其余项；(5) 同一项用同一思路连续 3 轮没通过——换思路，仍不过的如实不勾、写明卡在哪，继续下一项；(6) 规格没覆盖的设计选择——自行决定，把决定和放弃的备选记进规格；(7) 环境所限做不了的子项——记为「做不了」并写明原因，继续其余项。汇报用中文，结论先行。预算：最多 60 轮迭代（阶段一 ≤ 30，阶段二 ≤ 18，阶段三 ≤ 12；轮数是参考，不是停点）。
+```
+
+提交之后续跑，用同一段文本前面加 `/goal` 即可；进度以第 3 节的勾选为准。

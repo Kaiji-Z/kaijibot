@@ -1,0 +1,29 @@
+# A1 green — 2027-01-01 15:06:14 +0800
+## pnpm test src/acp/client-runtime
+ ✓ |acp| src/acp/client-runtime/limits.test.ts (4 tests) 3ms
+ ✓ |acp| src/acp/client-runtime/events.test.ts (7 tests) 4ms
+ ✓ |acp| src/acp/client-runtime/requests.test.ts (8 tests) 4ms
+ ✓ |acp| src/acp/client-runtime/runtime.test.ts (18 tests) 1679ms
+     ✓ fails a request that passes its deadline as a timeout and asks the agent to drop it  339ms
+     ✓ fails the connection when one frame passes the line cap  685ms
+ Test Files  4 passed (4)
+      Tests  37 passed (37)
+   Duration  1.80s (transform 125ms, setup 29ms, import 205ms, tests 1.69s, environment 0ms)
+exit=0
+
+## pnpm test src/acp  (whole lane; baseline 23 files / 239 tests)
+ Test Files  27 passed (27)
+      Tests  276 passed (276)
+   Duration  1.78s (transform 240ms, setup 99ms, import 1.20s, tests 2.78s, environment 1ms)
+exit=0
+
+## pnpm exec oxfmt --check src/acp/client-runtime
+All matched files use the correct format.
+Finished in 25ms on 14 files using 12 threads.
+exit=0
+
+## pnpm check (tsgo + oxlint + boundary checks)
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

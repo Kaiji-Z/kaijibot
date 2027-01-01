@@ -1,0 +1,47 @@
+# A1 red — 2027-01-01 14:44:21 +0800 — pnpm test src/acp/client-runtime (before any implementation existed)
+⎯⎯⎯⎯⎯⎯ Failed Suites 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |acp| src/acp/client-runtime/events.test.ts [ src/acp/client-runtime/events.test.ts ]
+Error: Cannot find module './events.ts' imported from /Users/kaiji/dev/kaijibot/src/acp/client-runtime/events.test.ts
+ ❯ src/acp/client-runtime/events.test.ts:3:1
+      1| import { describe, expect, it } from "vitest";
+      2| import type { SessionNotification } from "@agentclientprotocol/sdk";
+      3| import { KNOWN_SESSION_UPDATE_KINDS, readAcpSessionEvent } from "./eve…
+       | ^
+      4|
+      5| const update = (sessionUpdate: string, extra: Record<string, unknown> …
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+ FAIL  |acp| src/acp/client-runtime/limits.test.ts [ src/acp/client-runtime/limits.test.ts ]
+Error: Cannot find module './limits.ts' imported from /Users/kaiji/dev/kaijibot/src/acp/client-runtime/limits.test.ts
+ ❯ src/acp/client-runtime/limits.test.ts:2:1
+      1| import { describe, expect, it } from "vitest";
+      2| import {
+       | ^
+      3|   ACP_MAX_INCOMING_REQUESTS,
+      4|   ACP_MAX_LINE_BYTES,
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+ FAIL  |acp| src/acp/client-runtime/requests.test.ts [ src/acp/client-runtime/requests.test.ts ]
+Error: Cannot find module './requests.ts' imported from /Users/kaiji/dev/kaijibot/src/acp/client-runtime/requests.test.ts
+ ❯ src/acp/client-runtime/requests.test.ts:3:1
+      1| import { describe, expect, it, vi } from "vitest";
+      2| import { RequestError } from "@agentclientprotocol/sdk";
+      3| import { createAcpClientHandler } from "./requests.ts";
+       | ^
+      4|
+      5| const permissionRequest = (sessionId: string) => ({
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts [ src/acp/client-runtime/runtime.test.ts ]
+Error: Cannot find module './errors.ts' imported from /Users/kaiji/dev/kaijibot/src/acp/client-runtime/runtime.test.ts
+ ❯ src/acp/client-runtime/runtime.test.ts:6:1
+      4| import { fileURLToPath } from "node:url";
+      5| import { afterEach, describe, expect, it, vi } from "vitest";
+      6| import { AcpClientError } from "./errors.ts";
+       | ^
+      7| import { connectAcpAgent, type AcpAgentClient, type AcpConnectInput } …
+      8|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+ Test Files  4 failed (4)
+      Tests  no tests
+   Start at  14:44:21
+   Duration  72ms (transform 15ms, setup 25ms, import 0ms, tests 0ms, environment 0ms)
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1
