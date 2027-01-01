@@ -1,4 +1,5 @@
 import { resolveSendableOutboundReplyParts } from "kaijibot/plugin-sdk/reply-payload";
+import { getAcpSessionManager } from "../acp/control-plane/manager.js";
 import { listAgentIds } from "../agents/agent-scope.js";
 import { formatCliCommand } from "../cli/command-format.js";
 import type { CliDeps } from "../cli/deps.js";
@@ -187,13 +188,35 @@ export async function agentCliCommand(opts: AgentCliOpts, runtime: RuntimeEnv, d
     cleanupBundleMcpOnRunEnd: opts.local === true,
   };
   if (opts.local === true) {
-    return await agentCommand(localOpts, runtime, deps);
+    try {
+      return await agentCommand(localOpts, runtime, deps);
+    } finally {
+      await releaseAcpRuntimes(runtime);
+    }
   }
 
   try {
     return await agentViaGatewayCommand(opts, runtime);
   } catch (err) {
     runtime.error?.(`Gateway agent failed; falling back to embedded: ${String(err)}`);
-    return await agentCommand(localOpts, runtime, deps);
+    try {
+      return await agentCommand(localOpts, runtime, deps);
+    } finally {
+      await releaseAcpRuntimes(runtime);
+    }
+  }
+}
+
+/**
+ * A run that answered in this process on a vendor's agent started an agent process and left it
+ * alive for the next message — right inside a gateway, which goes on; the CLI is one run, and its
+ * process should end when the command does. The agents this process holds are released once the
+ * run is over; the sessions stay, and the next message resumes them.
+ */
+async function releaseAcpRuntimes(runtime: RuntimeEnv): Promise<void> {
+  try {
+    await getAcpSessionManager().releaseRuntimeHandles();
+  } catch (error) {
+    runtime.error?.(`agent: releasing the ACP agent processes failed: ${String(error)}`);
   }
 }

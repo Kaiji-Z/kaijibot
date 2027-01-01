@@ -11,6 +11,7 @@ import { formatThinkingLevels } from "../auto-reply/thinking.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import * as configModule from "../config/config.js";
 import { clearSessionStoreCacheForTest } from "../config/sessions.js";
+import { callGateway } from "../gateway/call.js";
 import { resetAgentEventsForTest, resetAgentRunContextForTest } from "../infra/agent-events.js";
 import { resetPluginRuntimeStateForTest } from "../plugins/runtime.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -18,6 +19,7 @@ import {
   createDefaultAgentCommandResult,
   withAgentCommandTempHome,
 } from "./agent-command.test-support.js";
+import { agentCliCommand } from "./agent-via-gateway.js";
 import { agentCommand } from "./agent.js";
 
 vi.mock("../agents/auth-profiles.js", async () => {
@@ -63,6 +65,7 @@ const acpManager = {
   initializeSession: vi.fn(),
   runTurn: vi.fn(),
   getSessionStatus: vi.fn(),
+  releaseRuntimeHandles: vi.fn(async () => 0),
 };
 
 /** The backend's own statement after a turn, as the dispatch reads it too. */
@@ -256,6 +259,71 @@ describe("agent command — a bot configured for ACP that names no model", () =>
         { type: "thinking", thinking: "先想一想。" },
         { type: "text", text: "你好，我是 KaijiBot。" },
       ]);
+    });
+  });
+
+  it("releases the agent process it holds once an in-process CLI run is over, so the command can exit", async () => {
+    await withAgentCommandTempHome("kaijibot-agent-acp-", async (home) => {
+      const store = path.join(home, "sessions.json");
+      mockAcpBotWithoutModel(home, store);
+      const sessionKey = "agent:main:openai-user:a6-cli";
+      acpManager.resolveSession.mockReturnValue({ kind: "none", sessionKey });
+      letTheSessionStart(sessionKey);
+
+      await agentCliCommand(
+        {
+          local: true,
+          agent: "main",
+          sessionId: "a6-cli",
+          message: "用一句话告诉我你能帮我做什么",
+        },
+        runtime,
+      );
+
+      expect(acpManager.runTurn).toHaveBeenCalledTimes(1);
+      // After the answer and the transcript — the run is over, the process has nothing left to hold.
+      expect(acpManager.releaseRuntimeHandles).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("releases them too when the gateway cannot be reached and the command falls back to an in-process run", async () => {
+    await withAgentCommandTempHome("kaijibot-agent-acp-", async (home) => {
+      const store = path.join(home, "sessions.json");
+      mockAcpBotWithoutModel(home, store);
+      const sessionKey = "agent:main:openai-user:a6-cli";
+      acpManager.resolveSession.mockReturnValue({ kind: "none", sessionKey });
+      letTheSessionStart(sessionKey);
+      vi.mocked(callGateway).mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:18789"));
+
+      await agentCliCommand(
+        { agent: "main", sessionId: "a6-cli", message: "hello", runId: "a6-run" },
+        runtime,
+      );
+
+      expect(callGateway).toHaveBeenCalledTimes(1);
+      expect(acpManager.runTurn).toHaveBeenCalledTimes(1);
+      expect(acpManager.releaseRuntimeHandles).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("holds nothing to release when the run went through the gateway", async () => {
+    await withAgentCommandTempHome("kaijibot-agent-acp-", async (home) => {
+      const store = path.join(home, "sessions.json");
+      mockAcpBotWithoutModel(home, store);
+      vi.mocked(callGateway).mockResolvedValue({
+        runId: "run-1",
+        status: "ok",
+        result: { payloads: [{ text: "你好。" }], meta: { durationMs: 1 } },
+      });
+
+      await agentCliCommand(
+        { agent: "main", sessionId: "a6-cli", message: "hello", runId: "a6-run" },
+        runtime,
+      );
+
+      expect(callGateway).toHaveBeenCalledTimes(1);
+      expect(acpManager.runTurn).not.toHaveBeenCalled();
+      expect(acpManager.releaseRuntimeHandles).not.toHaveBeenCalled();
     });
   });
 

@@ -1,0 +1,27 @@
+=== A6j green
+=== pnpm test src/acp/control-plane/manager.test.ts
+ Test Files  1 passed (1)
+      Tests  52 passed (52)
+=== pnpm test src/commands/agent.acp-configured-bot.test.ts
+ ✓ |commands| src/commands/agent.acp-configured-bot.test.ts (10 tests) 75ms
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+
+=== suites
+=== pnpm test src/acp
+ Test Files  31 passed (31)
+      Tests  308 passed (308)
+=== pnpm test src/commands
+ Test Files  214 passed (214)
+      Tests  1422 passed (1422)
+=== pnpm test $(ls src/auto-reply/reply/dispatch-acp*.test.ts)
+ Test Files  3 passed (3)
+      Tests  62 passed (62)
+=== pnpm test extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  65 passed (65)
+=== pnpm check
+exit=0
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)

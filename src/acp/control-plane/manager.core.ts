@@ -1885,6 +1885,39 @@ export class AcpSessionManager {
     }
   }
 
+  /**
+   * Ends every agent process this process holds for its sessions, and keeps the sessions: the
+   * conversations stay where the backends keep them, with the ids the store already has, so the
+   * next message resumes them. For a process that is done — the CLI's in-process run, which would
+   * otherwise wait on the agents it started. A turn still running on a session finishes first
+   * (the session's actor runs one task at a time). Returns how many were released.
+   */
+  async releaseRuntimeHandles(): Promise<number> {
+    const snapshots = this.runtimeCache.snapshot();
+    let released = 0;
+    for (const snapshot of snapshots) {
+      await this.actorQueue.run(snapshot.actorKey, async () => {
+        const cached = this.runtimeCache.peek(snapshot.actorKey);
+        if (!cached) {
+          return;
+        }
+        this.runtimeCache.clear(snapshot.actorKey);
+        released += 1;
+        try {
+          await cached.runtime.close({
+            handle: cached.handle,
+            reason: "process-done",
+          });
+        } catch (error) {
+          logVerbose(
+            `acp-manager: release close failed for ${cached.handle.sessionKey}: ${String(error)}`,
+          );
+        }
+      });
+    }
+    return released;
+  }
+
   private async resolveRuntimeCapabilities(params: {
     runtime: AcpRuntime;
     handle: AcpRuntimeHandle;

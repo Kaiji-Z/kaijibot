@@ -1672,6 +1672,64 @@ describe("AcpSessionManager", () => {
     }
   });
 
+  it("releases every agent process it holds when its process is done, and keeps the sessions", async () => {
+    const runtimeState = createRuntime();
+    hoisted.requireAcpRuntimeBackendMock.mockReturnValue({
+      id: "acpx",
+      runtime: runtimeState.runtime,
+    });
+    hoisted.readAcpSessionEntryMock.mockImplementation((paramsUnknown: unknown) => {
+      const sessionKey = (paramsUnknown as { sessionKey?: string }).sessionKey ?? "";
+      return {
+        sessionKey,
+        storeSessionKey: sessionKey,
+        acp: {
+          ...readySessionMeta(),
+          runtimeSessionName: `runtime:${sessionKey}`,
+        },
+      };
+    });
+    const manager = new AcpSessionManager();
+    await manager.runTurn({
+      cfg: baseCfg,
+      sessionKey: "agent:codex:acp:session-a",
+      text: "first",
+      mode: "prompt",
+      requestId: "r1",
+    });
+    await manager.runTurn({
+      cfg: baseCfg,
+      sessionKey: "agent:codex:acp:session-b",
+      text: "second",
+      mode: "prompt",
+      requestId: "r2",
+    });
+    expect(manager.getObservabilitySnapshot(baseCfg).runtimeCache.activeSessions).toBe(2);
+    hoisted.upsertAcpSessionMetaMock.mockClear();
+    runtimeState.close.mockClear();
+
+    const released = await manager.releaseRuntimeHandles();
+
+    // Two agent processes ended, none left held…
+    expect(released).toBe(2);
+    expect(manager.getObservabilitySnapshot(baseCfg).runtimeCache.activeSessions).toBe(0);
+    expect(runtimeState.close).toHaveBeenCalledTimes(2);
+    for (const [input] of runtimeState.close.mock.calls) {
+      expect(input).toMatchObject({ reason: "process-done" });
+    }
+    // …and the sessions exactly as they were: nothing was written, both still resolve.
+    expect(hoisted.upsertAcpSessionMetaMock).not.toHaveBeenCalled();
+    expect(
+      manager.resolveSession({ cfg: baseCfg, sessionKey: "agent:codex:acp:session-a" }).kind,
+    ).toBe("ready");
+    expect(
+      manager.resolveSession({ cfg: baseCfg, sessionKey: "agent:codex:acp:session-b" }).kind,
+    ).toBe("ready");
+    // Nothing held, nothing released.
+    expect(await manager.releaseRuntimeHandles()).toBe(0);
+    expect(runtimeState.close).toHaveBeenCalledTimes(2);
+  });
+
   it("tracks ACP turn latency and error-code observability", async () => {
     const runtimeState = createRuntime();
     runtimeState.runTurn.mockImplementation(async function* (input: { requestId: string }) {

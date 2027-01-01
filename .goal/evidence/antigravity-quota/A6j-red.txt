@@ -1,0 +1,19 @@
+=== red: manager (releaseRuntimeHandles does not exist)
+     × releases every agent process it holds when its process is done, and keeps the sessions 8ms
+TypeError: manager.releaseRuntimeHandles is not a function
+      Tests  1 failed | 51 passed (52)
+=== red: CLI (no release after an in-process run) — agent.acp-configured-bot.test.ts
+     ✓ prepares the run and finds the ACP branch, where the embedded loop would refuse the config 6ms
+     ✓ answers the first message on the session it starts, with no embedded run 24ms
+     ✓ writes the turn to the transcript as the backend that answered, with the model and the tokens it stated 12ms
+     × releases the agent process it holds once an in-process CLI run is over, so the command can exit 12ms
+     × releases them too when the gateway cannot be reached and the command falls back to an in-process run 13ms
+     ✓ holds nothing to release when the run went through the gateway 1ms
+     ✓ takes a session the conversation already has without starting another 1ms
+     ✓ reports the reason when the session cannot start, and answers nothing else in its place 2ms
+     ✓ answers a bad --thinking value with the generic levels, not with a missing-model error 1ms
+     ✓ starts nothing for a bot that is not configured for ACP 1ms
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+      Tests  2 failed | 8 passed (10)
+=== lab gateway, the fact (2027-01-01 22:06): kaijibot agent --local --agent main --session-id a6-cli-local --message … printed its answer (end_turn, 13.7 s) and the process was still alive 4 minutes later — the agy child it started held the event loop; killed by hand.
