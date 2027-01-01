@@ -15,6 +15,9 @@
 //   --giant-line                 write 32 MiB without a newline, then wait
 //   --exit-on-start=<code>       exit immediately with this code
 //   --replay                     mark the first streamed chunk _meta.isReplay
+//   --agent-name=<name>          the agentInfo.name to answer initialize with (default fake-acp-agent)
+//   --agent-version=<version>    the agentInfo.version to answer with (default 0.0.1)
+//   --no-system-prompt-append    omit the antigravity systemPrompt.append capability
 
 import { appendFileSync } from "node:fs";
 
@@ -32,6 +35,9 @@ const has = (name) => argv.includes(name);
 const logPath = flag("--log");
 const hangMethods = new Set((flag("--hang") ?? "").split(",").filter(Boolean));
 const protocolVersion = Number(flag("--protocol-version") ?? "1");
+const agentName = flag("--agent-name") ?? "fake-acp-agent";
+const agentVersion = flag("--agent-version") ?? "0.0.1";
+const systemPromptAppend = !has("--no-system-prompt-append");
 const exitOnStart = flag("--exit-on-start");
 
 function log(entry) {
@@ -158,13 +164,19 @@ function handleLine(line) {
             sessionCapabilities: { resume: {}, close: {}, list: {}, fork: {} },
             promptCapabilities: { image: true, embeddedContext: true },
             mcpCapabilities: { http: true },
+            // A vendor puts its extensions under the capability's own _meta, as Antigravity does.
+            ...(systemPromptAppend
+              ? { _meta: { antigravity: { tier: "free", systemPrompt: { append: true } } } }
+              : {}),
           },
           authMethods: [
             { id: "oauth-personal", name: "OAuth" },
             { id: "gemini-api-key", name: "API key" },
           ],
-          agentInfo: { name: "fake-acp-agent", version: "0.0.1" },
-          _meta: { antigravity: { tier: "free", systemPrompt: { append: true } } },
+          agentInfo: { name: agentName, version: agentVersion },
+          ...(systemPromptAppend
+            ? { _meta: { antigravity: { systemPrompt: { append: true } } } }
+            : {}),
         });
       }
       return;

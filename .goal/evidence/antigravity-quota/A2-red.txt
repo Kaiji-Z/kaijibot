@@ -1,0 +1,14 @@
+# A2 red — 2027-01-01 15:14:26 +0800 — pnpm test extensions/antigravity (before any implementation existed)
+ FAIL  |extensions| extensions/antigravity/src/compatibility.test.ts [ extensions/antigravity/src/compatibility.test.ts ]
+Error: Cannot find module './compatibility.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/compatibility.test.ts
+ FAIL  |extensions| extensions/antigravity/src/events.test.ts [ extensions/antigravity/src/events.test.ts ]
+Error: Cannot find module './events.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/events.test.ts
+ FAIL  |extensions| extensions/antigravity/src/launch.test.ts [ extensions/antigravity/src/launch.test.ts ]
+Error: Transform failed with 1 error:
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts [ extensions/antigravity/src/runtime.test.ts ]
+Error: Cannot find module './runtime.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/runtime.test.ts
+ FAIL  |extensions| extensions/antigravity/src/session-slot.test.ts [ extensions/antigravity/src/session-slot.test.ts ]
+Error: Cannot find module './session-slot.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/session-slot.test.ts
+ Test Files  5 failed (5)
+      Tests  no tests
+exit=1

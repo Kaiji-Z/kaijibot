@@ -1,0 +1,30 @@
+{
+  "id": "antigravity",
+  "enabledByDefault": true,
+  "name": "Antigravity",
+  "description": "Run a bot on your Google Antigravity subscription through Antigravity's own agent (agy).",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "command": {
+        "type": "string",
+        "minLength": 1
+      },
+      "fullAccess": {
+        "type": "boolean"
+      }
+    }
+  },
+  "uiHints": {
+    "command": {
+      "label": "Antigravity Command",
+      "help": "Where agy is, when it is not on PATH or in Antigravity's install folder. Leave empty to look for it.",
+      "advanced": true
+    },
+    "fullAccess": {
+      "label": "Full Access",
+      "help": "Launch Antigravity's agent with its permission checks skipped and approve its tool requests yourself. Off: every request is put to you."
+    }
+  }
+}

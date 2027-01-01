@@ -1,0 +1,36 @@
+# A2 green — 2027-01-01 15:25:43 +0800
+## pnpm test extensions/antigravity
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 10ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (7 tests) 14ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (10 tests) 489ms
+ Test Files  5 passed (5)
+      Tests  36 passed (36)
+   Duration  1.42s (transform 433ms, setup 30ms, import 955ms, tests 518ms, environment 0ms)
+exit=0
+
+## pnpm test src/plugin-sdk (the acp-runtime export surface changed)
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+
+## pnpm test src/acp
+ Test Files  27 passed (27)
+      Tests  276 passed (276)
+exit=0
+
+## pnpm plugin-sdk:check-exports
+
+plugin-sdk exports synced.
+exit=0
+
+## oxfmt --check
+Finished in 70ms on 28 files using 12 threads.
+exit=0
+
+## pnpm check
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

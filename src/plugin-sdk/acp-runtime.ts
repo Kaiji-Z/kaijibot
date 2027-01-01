@@ -30,6 +30,27 @@ export type {
   AcpRuntimeTurnInput,
   AcpSessionUpdateTag,
 } from "../acp/runtime/types.js";
+// The programmatic client a backend drives a vendor's own ACP agent with.
+export {
+  ACP_HANDSHAKE_TIMEOUT_MS,
+  AcpClientError,
+  connectAcpAgent,
+} from "../acp/client-runtime/index.js";
+export type {
+  AcpAgentClient,
+  AcpAgentSession,
+  AcpClientErrorCode,
+  AcpConnectInput,
+  AcpInitializeResult,
+  AcpOpenSessionInput,
+  AcpPeerLimitsInput,
+  AcpPermissionContext,
+  AcpPermissionDecision,
+  AcpPermissionRequest,
+  AcpPromptOptions,
+  AcpPromptResult,
+  AcpSessionEvent,
+} from "../acp/client-runtime/index.js";
 export { readAcpSessionEntry } from "../acp/runtime/session-meta.js";
 export type { AcpSessionStoreEntry } from "../acp/runtime/session-meta.js";
 
