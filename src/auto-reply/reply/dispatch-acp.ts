@@ -508,6 +508,8 @@ export async function tryDispatchAcpReply(params: {
     }
 
     turnStarted = true;
+    const runIdForEvents = normalizeOptionalString(params.runId) || undefined;
+    let streamedText = "";
     await acpManager.runTurn({
       cfg: params.cfg,
       sessionKey: canonicalSessionKey,
@@ -518,6 +520,17 @@ export async function tryDispatchAcpReply(params: {
       ...(params.abortSignal ? { signal: params.abortSignal } : {}),
       onEvent: async (event) => {
         turnRecorder.onEvent(event);
+        // The gateway turns the agent's words, as they come, into its chat delta frames
+        // (server-chat.ts) — the Control UI streams them. Thought words stay out of the reply.
+        if (event.type === "text_delta" && event.stream !== "thought" && runIdForEvents) {
+          streamedText += event.text;
+          emitAgentEvent({
+            runId: runIdForEvents,
+            sessionKey,
+            stream: "assistant",
+            data: { text: streamedText, delta: event.text },
+          });
+        }
         await projector.onEvent(event);
       },
     });

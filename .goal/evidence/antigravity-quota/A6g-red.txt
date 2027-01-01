@@ -1,0 +1,9 @@
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+# 2027-01-01 — before: the gateway dispatch of an ACP session emitted only lifecycle agent events; the gateway makes its chat delta frames out of `assistant` agent events (server-chat.ts), so a Control UI conversation with a vendor's agent showed nothing until the whole answer had arrived (lab gateway: 1 chat frame, `final`, for an 8-second turn)
+
+     × streams the agent's words as they come to the gateway's chat frames — the reply is not shown only once it is whole 47ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [] to deeply equal [ [ '你', '你' ], [ '你好', '好' ] ]
+ Test Files  1 failed (1)
+      Tests  1 failed | 37 passed (38)
+exit=1

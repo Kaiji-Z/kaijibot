@@ -6,6 +6,7 @@ import { AcpRuntimeError } from "../../acp/runtime/errors.js";
 import type { AcpSessionStoreEntry } from "../../acp/runtime/session-meta.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { resolveDefaultSessionStorePath } from "../../config/sessions/paths.js";
+import { onAgentEvent } from "../../infra/agent-events.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import type { MediaUnderstandingSkipError } from "../../media-understanding/errors.js";
 import { withFetchPreconnect } from "../../test-utils/fetch-mock.js";
@@ -136,6 +137,7 @@ async function runDispatch(params: {
   onReplyStart?: () => void;
   ctxOverrides?: Record<string, unknown>;
   sessionKeyOverride?: string;
+  runIdOverride?: string;
 }) {
   const targetSessionKey = params.sessionKeyOverride ?? sessionKey;
   return tryDispatchAcpReply({
@@ -160,6 +162,7 @@ async function runDispatch(params: {
     shouldSendToolSummaries: true,
     bypassForCommand: false,
     ...(params.onReplyStart ? { onReplyStart: params.onReplyStart } : {}),
+    ...(params.runIdOverride ? { runId: params.runIdOverride } : {}),
     recordProcessed: vi.fn(),
     markIdle: vi.fn(),
   });
@@ -1400,6 +1403,64 @@ describe("tryDispatchAcpReply", () => {
       expect.objectContaining({ text: "First chunk. \nSecond chunk." }),
     );
     expect(result?.queuedFinal).toBe(true);
+  });
+
+  it("streams the agent's words as they come to the gateway's chat frames — the reply is not shown only once it is whole", async () => {
+    // The gateway turns `assistant` agent events into its chat delta frames (server-chat.ts).
+    // The dispatch emitted only the lifecycle, so a Control UI conversation with a vendor's
+    // agent showed nothing until the answer was complete (lab gateway, 2027-01-01).
+    setReadyAcpResolution();
+    const cfg = createAcpTestConfig();
+    managerMocks.runTurn.mockImplementation(
+      async ({ onEvent }: { onEvent: (event: unknown) => Promise<void> }) => {
+        await onEvent({ type: "text_delta", text: "你", tag: "agent_message_chunk" });
+        await onEvent({ type: "text_delta", text: "好", tag: "agent_message_chunk" });
+        await onEvent({ type: "text_delta", text: " (thinking)", stream: "thought" });
+        await onEvent({ type: "done", stopReason: "end_turn" });
+      },
+    );
+    type Seen = {
+      runId: string;
+      stream: string;
+      text?: unknown;
+      delta?: unknown;
+      phase?: unknown;
+    };
+    const seen: Seen[] = [];
+    const unsubscribe = onAgentEvent((event) => {
+      const data = (event.data ?? {}) as Record<string, unknown>;
+      seen.push({
+        runId: event.runId,
+        stream: event.stream,
+        text: data.text,
+        delta: data.delta,
+        phase: data.phase,
+      });
+    });
+    try {
+      const { dispatcher } = createDispatcher();
+      await runDispatch({
+        bodyForAgent: "hello",
+        cfg,
+        dispatcher,
+        runIdOverride: "run-a6-stream",
+      });
+      const own = seen.filter((event) => event.runId === "run-a6-stream");
+      expect(
+        own
+          .filter((event) => event.stream === "assistant")
+          .map((event) => [event.text, event.delta]),
+      ).toEqual([
+        ["你", "你"],
+        ["你好", "好"],
+      ]);
+      // The run's start is the chat entry's own to announce; the dispatch ends the run.
+      expect(
+        own.flatMap((event) => (typeof event.phase === "string" ? [event.phase] : [])),
+      ).toEqual(["end"]);
+    } finally {
+      unsubscribe();
+    }
   });
 
   it("honors the configured default account for ACP projector chunking when AccountId is omitted", async () => {

@@ -1,0 +1,14 @@
+$ pnpm test <dispatch-acp*.test.ts>; pnpm check
+# 2027-01-01 — after: as the agent's answer words arrive, the dispatch emits `assistant` agent events (text so far + the new words) on the run's id and the session's key; the gateway turns them into chat delta frames for its chat-deltas connections (Control UI). Thought words are not shown as the reply. The run's start stays the chat entry's own; the dispatch ends the run.
+
+## dispatch-acp files
+ Test Files  3 passed (3)
+      Tests  62 passed (62)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
