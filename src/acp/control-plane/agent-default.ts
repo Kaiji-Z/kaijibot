@@ -1,9 +1,11 @@
 import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import type { KaijiBotConfig } from "../../config/config.js";
+import { logVerbose } from "../../globals.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
 import { normalizeText } from "../normalize-text.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../policy.js";
 import type { AcpSessionResolution } from "./manager.types.js";
+import { buildAcpSessionIdentityPrompt } from "./session-identity.js";
 
 /**
  * A bot configured with `agents.list[].runtime.type = "acp"` answers its own conversations on
@@ -92,15 +94,32 @@ export async function startAcpSessionForConfiguredAgent(params: {
   if (policyError) {
     throw policyError;
   }
+  const workspaceDir = runtimeDefault.cwd ?? resolveAgentWorkspaceDir(cfg, agentId);
   await params.manager.initializeSession({
     cfg,
     sessionKey,
     agent: agentId,
     mode: "persistent",
-    cwd: runtimeDefault.cwd ?? resolveAgentWorkspaceDir(cfg, agentId),
+    cwd: workspaceDir,
     backendId: runtimeDefault.backend ?? cfg.acp?.backend,
+    // Who the assistant is goes with the session as it starts (session-identity.ts). A text
+    // that cannot be read must not keep the conversation from starting.
+    systemPromptAppend: await resolveSessionIdentityAppend({ cfg, agentId, workspaceDir }),
   });
   return params.manager.resolveSession({ cfg, sessionKey });
+}
+
+async function resolveSessionIdentityAppend(params: {
+  cfg: KaijiBotConfig;
+  agentId: string;
+  workspaceDir: string;
+}): Promise<string | undefined> {
+  try {
+    return await buildAcpSessionIdentityPrompt(params);
+  } catch (error) {
+    logVerbose(`acp session identity could not be read for ${params.agentId}: ${String(error)}`);
+    return undefined;
+  }
 }
 
 type AcpSessionManagerLike = Pick<

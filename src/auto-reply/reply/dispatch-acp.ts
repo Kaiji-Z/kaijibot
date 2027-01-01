@@ -27,14 +27,17 @@ import {
 } from "../../shared/string-coerce.js";
 import { resolveStatusTtsSnapshot } from "../../tts/status-config.js";
 import { resolveConfiguredTtsMode } from "../../tts/tts-config.js";
+import { resolveEnvelopeFormatOptions } from "../envelope.js";
 import type { FinalizedMsgContext } from "../templating.js";
 import { createAcpReplyProjector } from "./acp-projector.js";
+import { buildMessageCognitiveContext } from "./cognitive-turn-context.js";
 import { loadDispatchAcpMediaRuntime, resolveAcpAttachments } from "./dispatch-acp-attachments.js";
 import { fireAfterTurn } from "./dispatch-acp-cognitive.runtime.js";
 import {
   createAcpDispatchDeliveryCoordinator,
   type AcpDispatchDeliveryCoordinator,
 } from "./dispatch-acp-delivery.js";
+import { buildInboundUserContextPrefix } from "./inbound-meta.js";
 import type { ReplyDispatcher, ReplyDispatchKind } from "./reply-dispatcher.js";
 
 let dispatchAcpManagerRuntimePromise: Promise<
@@ -90,6 +93,49 @@ function resolveAcpPromptText(ctx: FinalizedMsgContext): string {
     "RawBody",
     "Body",
   ]).trim();
+}
+
+/**
+ * The prompt of a turn on a vendor's agent: what the embedded loop's turn carries in front of
+ * the user's words (`withContextPrefix` in get-reply-run.ts) — the inbound envelope (who is
+ * speaking, in which chat), the per-turn cognitive context (the corrections relevant to this
+ * message, the mode) and the session-level cognitive section (the user's profile, the
+ * handshake after a long gap) — then the user's words. A vendor's agent has none of the
+ * embedded loop's tools, so the section that names them is not built. A part that cannot be
+ * built is left out; the user's words always go.
+ */
+async function resolveAcpTurnPromptText(params: {
+  ctx: FinalizedMsgContext;
+  cfg: KaijiBotConfig;
+  agentId: string;
+  body: string;
+}): Promise<string> {
+  const { ctx, cfg, agentId, body } = params;
+  const parts: string[] = [];
+  try {
+    parts.push(
+      buildInboundUserContextPrefix(
+        { ...ctx, ThreadStarterBody: undefined },
+        resolveEnvelopeFormatOptions(cfg),
+      ),
+    );
+  } catch (error) {
+    logVerbose(`dispatch-acp: inbound context for the turn failed: ${formatErrorMessage(error)}`);
+  }
+  try {
+    const cognitive = await buildMessageCognitiveContext({
+      cfg,
+      sessionCtx: ctx,
+      agentId,
+      message: body,
+      evolutionEnabled: false,
+    });
+    parts.push(cognitive.turnContext, cognitive.cognitivePrompt);
+  } catch (error) {
+    logVerbose(`dispatch-acp: cognitive context for the turn failed: ${formatErrorMessage(error)}`);
+  }
+  parts.push(body);
+  return parts.filter(Boolean).join("\n\n");
 }
 
 function hasInboundMediaForAcp(ctx: FinalizedMsgContext): boolean {
@@ -493,11 +539,11 @@ export async function tryDispatchAcpReply(params: {
       }
     }
 
-    promptText = resolveAcpPromptText(params.ctx);
+    const bodyText = resolveAcpPromptText(params.ctx);
     const attachments = hasInboundMediaForAcp(params.ctx)
       ? await resolveAcpAttachments({ ctx: params.ctx, cfg: params.cfg })
       : [];
-    if (!promptText && attachments.length === 0) {
+    if (!bodyText && attachments.length === 0) {
       const counts = params.dispatcher.getQueuedCounts();
       delivery.applyRoutedCounts(counts);
       params.recordProcessed("completed", { reason: "acp_empty_prompt" });
@@ -510,6 +556,13 @@ export async function tryDispatchAcpReply(params: {
     } catch (error) {
       logVerbose(`dispatch-acp: start reply lifecycle failed: ${formatErrorMessage(error)}`);
     }
+
+    promptText = await resolveAcpTurnPromptText({
+      ctx: params.ctx,
+      cfg: params.cfg,
+      agentId: resolveAgentIdFromSessionKey(canonicalSessionKey),
+      body: bodyText,
+    });
 
     turnStarted = true;
     const runIdForEvents = normalizeOptionalString(params.runId) || undefined;

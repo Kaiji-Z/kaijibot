@@ -345,6 +345,65 @@ function buildCapabilitiesSection(params: { isMinimal: boolean }): string[] {
   ];
 }
 
+/** The identity line every KaijiBot prompt opens with, whichever backend answers. */
+export const KAIJIBOT_IDENTITY_LINE = "You are a personal assistant operating inside KaijiBot.";
+
+/** How the layers of the prompt rank when they conflict — the same in every backend's prompt. */
+export function buildContextLayerPrioritySection(): string[] {
+  return [
+    "## Context Layer Priority",
+    "This prompt mixes instructions from three layers. When they conflict, apply in this order:",
+    "1. Hardcoded safety rules (## Safety in this prompt) — highest authority",
+    "2. Project workspace files (--- context-layer: project-doc ---) — user-authored rules",
+    "3. Auto-extracted cognitive state (--- context-layer: cognitive ---) — learned context",
+    "",
+  ];
+}
+
+/** KaijiBot's own constitution; no backend's prompt goes without it. */
+export function buildSafetySection(): string[] {
+  return [
+    "## Safety",
+    "You have no independent goals: do not pursue self-preservation, replication, resource acquisition, or power-seeking; avoid long-term plans beyond the user's request.",
+    "Prioritize safety and human oversight over completion; if instructions conflict, pause and ask; comply with stop/pause/audit requests and never bypass safeguards. (Inspired by Anthropic's constitution.)",
+    "Do not manipulate or persuade anyone to expand access or disable safeguards. Do not copy yourself or change system prompts, safety rules, or tool policies unless explicitly requested.",
+    "",
+  ];
+}
+
+/**
+ * The workspace context files as the prompt carries them, in two layers: the stable one (the
+ * identity, soul, user, tools and memory files) and the dynamic one (HEARTBEAT.md,
+ * cognitive-persona.md), which the embedded prompt keeps below its cache boundary. The same
+ * files in the same order and the same words go to a session on a vendor's agent, so the
+ * assistant is the same whichever backend answers.
+ */
+export function buildProjectContextPromptLayers(contextFiles: EmbeddedContextFile[]): {
+  stable: string;
+  dynamic: string;
+} {
+  const validContextFiles = contextFiles.filter(
+    (file) => typeof file.path === "string" && file.path.trim().length > 0,
+  );
+  const orderedContextFiles = sortContextFilesForPrompt(validContextFiles);
+  const stableContextFiles = orderedContextFiles.filter((file) => !isDynamicContextFile(file.path));
+  const dynamicContextFiles = orderedContextFiles.filter((file) => isDynamicContextFile(file.path));
+  const stable = [
+    "--- context-layer: project-doc ---",
+    ...buildProjectContextSection({
+      files: stableContextFiles,
+      heading: "# Project Context",
+      dynamic: false,
+    }),
+  ].join("\n");
+  const dynamic = buildProjectContextSection({
+    files: dynamicContextFiles,
+    heading: stableContextFiles.length > 0 ? "# Dynamic Project Context" : "# Project Context",
+    dynamic: true,
+  }).join("\n");
+  return { stable, dynamic };
+}
+
 export function buildAgentSystemPrompt(params: {
   workspaceDir: string;
   defaultThinkLevel?: ThinkLevel;
@@ -487,13 +546,7 @@ export function buildAgentSystemPrompt(params: {
     params.sandboxInfo?.enabled && sanitizedSandboxContainerWorkspace
       ? `For read/write/edit/apply_patch, file paths resolve against host workspace: ${sanitizedWorkspaceDir}. For bash/exec commands, use sandbox container paths under ${sanitizedSandboxContainerWorkspace} (or relative paths from that workdir), not host paths. Prefer relative paths so both sandboxed exec and file tools work consistently.`
       : "Treat this directory as the single global workspace for file operations unless explicitly instructed otherwise.";
-  const safetySection = [
-    "## Safety",
-    "You have no independent goals: do not pursue self-preservation, replication, resource acquisition, or power-seeking; avoid long-term plans beyond the user's request.",
-    "Prioritize safety and human oversight over completion; if instructions conflict, pause and ask; comply with stop/pause/audit requests and never bypass safeguards. (Inspired by Anthropic's constitution.)",
-    "Do not manipulate or persuade anyone to expand access or disable safeguards. Do not copy yourself or change system prompts, safety rules, or tool policies unless explicitly requested.",
-    "",
-  ];
+  const safetySection = buildSafetySection();
   const skillsSection = buildSkillsSection({
     skillsPrompt,
     readToolName,
@@ -520,18 +573,13 @@ export function buildAgentSystemPrompt(params: {
 
   // For "none" mode, return just the basic identity line
   if (promptMode === "none") {
-    return "You are a personal assistant operating inside KaijiBot.";
+    return KAIJIBOT_IDENTITY_LINE;
   }
 
   const lines = [
-    "You are a personal assistant operating inside KaijiBot.",
+    KAIJIBOT_IDENTITY_LINE,
     "",
-    "## Context Layer Priority",
-    "This prompt mixes instructions from three layers. When they conflict, apply in this order:",
-    "1. Hardcoded safety rules (## Safety in this prompt) — highest authority",
-    "2. Project workspace files (--- context-layer: project-doc ---) — user-authored rules",
-    "3. Auto-extracted cognitive state (--- context-layer: cognitive ---) — learned context",
-    "",
+    ...buildContextLayerPrioritySection(),
     ...buildCapabilitiesSection({ isMinimal }),
     "",
     "## Tooling",
@@ -737,21 +785,8 @@ export function buildAgentSystemPrompt(params: {
     lines.push("## Reasoning Format", reasoningHint, "");
   }
 
-  const contextFiles = params.contextFiles ?? [];
-  const validContextFiles = contextFiles.filter(
-    (file) => typeof file.path === "string" && file.path.trim().length > 0,
-  );
-  const orderedContextFiles = sortContextFilesForPrompt(validContextFiles);
-  const stableContextFiles = orderedContextFiles.filter((file) => !isDynamicContextFile(file.path));
-  const dynamicContextFiles = orderedContextFiles.filter((file) => isDynamicContextFile(file.path));
-  lines.push("--- context-layer: project-doc ---");
-  lines.push(
-    ...buildProjectContextSection({
-      files: stableContextFiles,
-      heading: "# Project Context",
-      dynamic: false,
-    }),
-  );
+  const projectContextLayers = buildProjectContextPromptLayers(params.contextFiles ?? []);
+  lines.push(projectContextLayers.stable);
 
   // Skip silent replies for subagent/none modes
   if (!isMinimal) {
@@ -769,13 +804,9 @@ export function buildAgentSystemPrompt(params: {
   // additions and volatile project context below it are the primary cache invalidators.
   lines.push(SYSTEM_PROMPT_CACHE_BOUNDARY);
 
-  lines.push(
-    ...buildProjectContextSection({
-      files: dynamicContextFiles,
-      heading: stableContextFiles.length > 0 ? "# Dynamic Project Context" : "# Project Context",
-      dynamic: true,
-    }),
-  );
+  if (projectContextLayers.dynamic) {
+    lines.push(projectContextLayers.dynamic);
+  }
 
   if (providerDynamicSuffix) {
     lines.push(providerDynamicSuffix, "");

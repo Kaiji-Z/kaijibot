@@ -38,6 +38,7 @@ import {
 import { SILENT_REPLY_TOKEN } from "../tokens.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { applySessionHints } from "./body.js";
+import { buildMessageCognitiveContext } from "./cognitive-turn-context.js";
 import type { buildCommandContext } from "./commands.js";
 import type { InlineDirectives } from "./directive-handling.js";
 import { shouldUseReplyFastTestRuntime } from "./get-reply-fast-path.js";
@@ -292,98 +293,34 @@ export async function runPreparedReply(
   const rawBodyTrimmed = (ctx.CommandBody ?? ctx.RawBody ?? ctx.Body ?? "").trim();
 
   // Cognitive layer: classify mode, load persona, inject context into system prompt.
-  let cognitivePersona: import("../../cognitive/types.js").PersonaTree | undefined;
-  let corrections: import("../../cognitive/correction/types.js").CorrectionRecord[] | undefined;
-  // Per-turn cognitive context (mode section + message-relevant corrections) is
-  // injected into the user-message prefix, NOT the system prompt — the system
-  // prompt suffix must stay byte-stable across turns or the conversation-history
-  // cache segment is invalidated every turn (AGENTS.md Prompt Cache Stability).
   let cognitiveTurnContext = "";
+  let cognitiveUserId: string | undefined;
+  let cognitivePersona: import("../../cognitive/types.js").PersonaTree | undefined;
   try {
-    const { buildCognitiveModePrompt, shouldBuildHandshake } =
-      await import("../../cognitive/context-writer.js");
-    const { looksLikeImperativeInjection } = await import("../../cognitive/insight/llm-engine.js");
-    const { PersonaStore } = await import("../../cognitive/persona/store.js");
-    const { resolveConfigDir } = await import("../../utils.js");
-    const cognitiveCfg = cfg.cognitive;
-    // Same key as every persona and correction write path: resolveCognitiveUserId lowercases
-    // the id, and the stores match it exactly. Reading with the raw SenderId split WeChat ids
-    // that contain uppercase letters across two persona files and injected neither.
-    const { resolveCognitiveUserId } = await import("../../cognitive/identity.js");
-    const userId = resolveCognitiveUserId(undefined, sessionCtx.SenderId) ?? undefined;
-    if (userId) {
-      const store = new PersonaStore(resolveConfigDir());
-      cognitivePersona = await store.load(agentId, userId);
-    }
-    try {
-      if (cognitiveCfg?.correction?.enabled !== false) {
-        const { CorrectionStore } = await import("../../cognitive/correction/store.js");
-        if (userId) {
-          const corrStore = new CorrectionStore(resolveConfigDir());
-          corrections = await corrStore.listActive(agentId, userId);
-        }
-      }
-    } catch {}
-    const {
-      prompt: cognitivePrompt,
-      turnContext,
-      classification: cognitiveClassification,
-    } = buildCognitiveModePrompt({
+    // The same context a turn on a vendor's agent is handed (dispatch-acp.ts).
+    const cognitive = await buildMessageCognitiveContext({
+      cfg,
+      sessionCtx,
+      agentId,
       message: rawBodyTrimmed,
-      cognitiveEnabled: cognitiveCfg?.enabled,
-      evolutionEnabled: cognitiveCfg?.evolution?.enabled !== false,
-      persona: cognitivePersona,
-      corrections,
-      pendingInsightDelivery: cognitivePersona?.feedbackProfile.pendingInsightDelivery ?? null,
-      handshakeConfig: cognitiveCfg?.handshake,
     });
-    if (cognitivePrompt) {
+    cognitivePersona = cognitive.persona;
+    cognitiveUserId = cognitive.userId;
+    if (cognitive.cognitivePrompt) {
       if (stableSystemPrompt) {
-        perTurn.cognitive = cognitivePrompt;
+        perTurn.cognitive = cognitive.cognitivePrompt;
       } else {
-        extraSystemPromptParts.push(cognitivePrompt);
+        extraSystemPromptParts.push(cognitive.cognitivePrompt);
       }
     }
-    cognitiveTurnContext = turnContext;
+    cognitiveTurnContext = cognitive.turnContext;
+  } catch {
+    // Cognitive layer failure must not block the agent turn.
+  }
 
-    // Clear the pending insight only when the handshake section actually
-    // carried its cue into this turn's prompt. Clearing unconditionally would
-    // silently consume the undelivered insight for users who return within
-    // minGapHours of their last interaction; when the cue was dropped by the
-    // imperative-injection filter, the pending stays for the 24h TTL instead
-    // (security drop must not re-arm delivery, but also must not wipe state
-    // the filter flagged only tentatively).
-    const pendingInsight = cognitivePersona?.feedbackProfile.pendingInsightDelivery;
-    if (
-      cognitivePersona &&
-      pendingInsight &&
-      userId &&
-      shouldBuildHandshake(cognitivePersona, cognitiveCfg?.handshake) &&
-      !looksLikeImperativeInjection(pendingInsight.candidate.content)
-    ) {
-      const store = new PersonaStore(resolveConfigDir());
-      await store.update(agentId, userId, (persona) => {
-        persona.feedbackProfile.pendingInsightDelivery = null;
-        return persona;
-      });
-    }
-
-    if (cognitiveCfg?.enabled !== false) {
-      const { buildContextManifest } = await import("../../cognitive/context-manifest.js");
-      const manifest = buildContextManifest({
-        classification: cognitiveClassification,
-        persona: cognitivePersona,
-        selectedCorrections: corrections ?? [],
-        totalCorrectionsAvailable: corrections?.length ?? 0,
-        evolutionEnabled: cognitiveCfg?.evolution?.enabled !== false,
-      });
-      logVerbose(
-        `context manifest: mode=${manifest.mode} persona=${manifest.personaActive} corrections=${manifest.correctionsInjected}/${manifest.correctionsAvailable} evolution=${manifest.evolutionSectionActive}`,
-      );
-    }
-
+  try {
     // Soul preset onboarding: first conversation, no persona yet, no soul preset configured.
-    const isSoulOnboardingNeeded = !cognitivePersona && isFirstTurnInSession && userId;
+    const isSoulOnboardingNeeded = !cognitivePersona && isFirstTurnInSession && cognitiveUserId;
     if (isSoulOnboardingNeeded) {
       const { readConfigFileSnapshot } = await import("../../config/config.js");
       const snapshot = await readConfigFileSnapshot();

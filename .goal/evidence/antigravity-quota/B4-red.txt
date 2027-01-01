@@ -1,0 +1,33 @@
+# B4 red — 2027-01-01T15:51:55Z — HEAD 61d936d1
+
+## pnpm test src/acp/control-plane/session-identity.test.ts
+ FAIL  |acp| src/acp/control-plane/session-identity.test.ts [ src/acp/control-plane/session-identity.test.ts ]
+Error: Cannot find module './session-identity.js' imported from /Users/kaiji/dev/kaijibot/src/acp/control-plane/session-identity.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1
+
+## pnpm test src/acp/control-plane/agent-default.test.ts
+     × starts the ACP session of an ACP bot's conversation on the spot, as a spawn would 4ms
+     × tells the session who it is: the workspace's files go with the session as it starts 1ms
+     × falls back to the bot's workspace and to the configured backend 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startAcpSessionForConfiguredAgent > starts the ACP session of an ACP bot's conversation on the spot, as a spawn would
+AssertionError: expected "vi.fn()" to be called with arguments: [ { …(7) } ]
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startAcpSessionForConfiguredAgent > tells the session who it is: the workspace's files go with the session as it starts
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startAcpSessionForConfiguredAgent > falls back to the bot's workspace and to the configured backend
+AssertionError: expected "vi.fn()" to be called with arguments: [ { …(7) } ]
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+exit=1
+
+## pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+     × hands the vendor's agent the turn's cognitive context in front of the user's words — the corrections and the mode the embedded loop gets 81ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > hands the vendor's agent the turn's cognitive context in front of the user's words — the corrections and the mode the embedded loop gets
+AssertionError: expected '配置文件在哪' to match /^[\s\S]*## Known Corrections[\s\S]*\n…/
+ Test Files  1 failed (1)
+      Tests  1 failed | 40 passed (41)
+exit=1
+

@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import type { KaijiBotConfig } from "../../config/config.js";
@@ -39,7 +41,7 @@ function fakeManager(sessionKey: string) {
   // As the real manager: nothing until a session is initialized, ready from then on.
   let started = false;
   const manager = {
-    initializeSession: vi.fn(async () => {
+    initializeSession: vi.fn(async (_input: { systemPromptAppend?: string }) => {
       started = true;
       return {
         runtime: {},
@@ -120,8 +122,32 @@ describe("startAcpSessionForConfiguredAgent", () => {
       mode: "persistent",
       cwd: "/ws/bot",
       backendId: "antigravity",
+      systemPromptAppend: expect.stringContaining(
+        "You are a personal assistant operating inside KaijiBot.",
+      ),
     });
     expect(resolution).toEqual(ready("agent:main:main"));
+  });
+
+  it("tells the session who it is: the workspace's files go with the session as it starts", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "kaijibot-acp-identity-start-"));
+    try {
+      fs.writeFileSync(path.join(home, "SOUL.md"), "你是 Kaiji。", "utf-8");
+      const cfg = acpBot({ backend: "antigravity", cwd: home });
+      const manager = fakeManager("agent:main:main");
+      await startAcpSessionForConfiguredAgent({
+        cfg,
+        sessionKey: "agent:main:main",
+        manager: manager as unknown as AcpSessionManager,
+      });
+
+      const input = manager.initializeSession.mock.calls[0]?.[0];
+      // Read from the workspace at the moment the session starts, not from a session's snapshot.
+      expect(input?.systemPromptAppend).toMatch(/\n## [^\n]*SOUL\.md\n/);
+      expect(input?.systemPromptAppend).toContain("你是 Kaiji。");
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("falls back to the bot's workspace and to the configured backend", async () => {
@@ -142,6 +168,7 @@ describe("startAcpSessionForConfiguredAgent", () => {
       mode: "persistent",
       cwd: resolveAgentWorkspaceDir(cfg, "main"),
       backendId: "antigravity",
+      systemPromptAppend: expect.stringContaining("## Safety"),
     });
   });
 

@@ -1,0 +1,84 @@
+# B4 green — 2027-01-01T15:57:21Z — working tree on 61d936d1 + B4
+
+## pnpm test src/acp/control-plane/session-identity.test.ts
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+exit=0
+
+## pnpm test src/acp/control-plane/agent-default.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+exit=0
+
+## pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+ Test Files  1 passed (1)
+      Tests  41 passed (41)
+exit=0
+
+## pnpm test src/agents/system-prompt.test.ts
+ Test Files  1 passed (1)
+      Tests  60 passed (60)
+exit=0
+
+## pnpm test src/agents/system-prompt-stability.test.ts
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+exit=0
+
+## pnpm test src/shared/per-turn-context.test.ts
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+exit=0
+
+## pnpm test src/auto-reply/reply/heartbeat-reply.test.ts
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+exit=0
+
+## pnpm test src/commands/agent.acp-configured-bot.test.ts
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+exit=0
+
+## pnpm check
+exit=0 (tsgo + oxlint 0 warnings 0 errors + boundary checks)
+
+
+## lanes (working tree on 61d936d1 + B4)
+## pnpm test src/acp
+ Test Files  32 passed (32)
+      Tests  313 passed (313)
+exit=0
+## pnpm test src/auto-reply
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/get-reply-run.cognitive-user-id.test.ts > per-turn cognitive lookup > keys the persona and correction lookup by the resolved user id
+ Test Files  1 failed | 175 passed (176)
+      Tests  1 failed | 1724 passed (1725)
+exit=1
+## pnpm test src/shared
+ Test Files  41 passed (41)
+      Tests  370 passed (370)
+exit=0
+## pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+## pnpm test extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  65 passed (65)
+exit=0
+## pnpm test src/commands
+ Test Files  214 passed (214)
+      Tests  1423 passed (1423)
+exit=0
+## pnpm test src/gateway
+ Test Files  244 passed (244)
+      Tests  2614 passed | 2 skipped (2616)
+exit=0
+## pnpm test src/agents
+ Test Files  601 passed | 2 skipped (603)
+      Tests  5769 passed | 15 skipped (5784)
+exit=0
+
+Note: the one failure above (get-reply-run.cognitive-user-id.test.ts) is a source pin that held the lookup line inside get-reply-run.ts; the line moved into the shared builder and the pin now holds the builder and both callers — rerun: 1 passed.

@@ -4,11 +4,13 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AcpRuntimeError } from "../../acp/runtime/errors.js";
 import type { AcpSessionStoreEntry } from "../../acp/runtime/session-meta.js";
+import { cleanAfterTurnWords } from "../../cognitive/entry/after-turn.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { resolveDefaultSessionStorePath } from "../../config/sessions/paths.js";
 import { onAgentEvent } from "../../infra/agent-events.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import type { MediaUnderstandingSkipError } from "../../media-understanding/errors.js";
+import { stripPerTurnContext } from "../../shared/per-turn-context.js";
 import { withFetchPreconnect } from "../../test-utils/fetch-mock.js";
 import { resolveAcpAttachments } from "./dispatch-acp-attachments.js";
 import type { ReplyDispatcher } from "./reply-dispatcher.js";
@@ -401,12 +403,48 @@ describe("tryDispatchAcpReply", () => {
       agentId: "codex",
       senderId: "ou_lab",
       trigger: "user",
-      userText: "what is in the plan?",
       assistantText: "The plan is empty.",
       toolCalls: [{ toolName: "read_file" }],
     });
+    // The user's words as the model got them — the turn's context in front (B4), which the
+    // entry takes off before any reader asks what the user said.
+    expect(record.userText).toMatch(/\n\nwhat is in the plan\?$/);
+    expect(cleanAfterTurnWords(String(record.userText), String(record.assistantText))).toEqual({
+      userText: "what is in the plan?",
+      assistantText: "The plan is empty.",
+    });
     expect(typeof record.started).toBe("number");
     expect(deps).toBeUndefined();
+  });
+
+  it("hands the vendor's agent the turn's cognitive context in front of the user's words — the corrections and the mode the embedded loop gets", async () => {
+    setReadyAcpResolution();
+    // A correction this user gave before, kept for who is speaking (the session's agent, the sender).
+    const { CorrectionStore } = await import("../../cognitive/correction/store.js");
+    const { resolveConfigDir } = await import("../../utils.js");
+    await new CorrectionStore(resolveConfigDir()).addOrReinforce("codex-acp", "ou_lab", {
+      id: "c-1",
+      domain: "KaijiBot",
+      trigger: "用户问配置文件在哪",
+      mistake: "答成了 ~/.openclaw/openclaw.json",
+      correction: "配置在 ~/.kaijibot/kaijibot.json",
+      provenance: "user",
+      reinforcedCount: 1,
+      createdAt: 1,
+      lastReinforced: Date.now(),
+    });
+    mockVisibleTextTurn("配置在 ~/.kaijibot/kaijibot.json");
+
+    await runDispatch({ bodyForAgent: "配置文件在哪", ctxOverrides: { SenderId: "ou_lab" } });
+
+    const turn = managerMocks.runTurn.mock.calls[0]?.[0] as { text: string };
+    // The same order the embedded loop's turn has: the cognitive context, then the user's words.
+    expect(turn.text).toMatch(
+      /^[\s\S]*## Known Corrections[\s\S]*\n\n## Current Mode: [^\n]+\n[\s\S]*\n\n配置文件在哪$/,
+    );
+    expect(turn.text).toContain("配置在 ~/.kaijibot/kaijibot.json");
+    // A vendor's agent has none of the embedded loop's tools, so the section that names them stays out.
+    expect(turn.text).not.toContain("## Skill Evolution");
   });
 
   it("does not hand a heartbeat's turn to the write-back, and nothing of a turn that failed", async () => {
@@ -564,7 +602,11 @@ describe("tryDispatchAcpReply", () => {
       "toolResult",
       "assistant",
     ]);
-    expect(messages[0]?.content).toBe("run acp");
+    // The stored turn is the one the model got — the cognitive context in front of the user's
+    // words, as the embedded loop stores its turns; what a person reads is the words (the
+    // display strips the context).
+    expect(messages[0]?.content).toMatch(/\n\nrun acp$/);
+    expect(stripPerTurnContext(String(messages[0]?.content))).toBe("run acp");
     expect(messages[1]).toMatchObject({
       stopReason: "toolUse",
       provider: "antigravity",
