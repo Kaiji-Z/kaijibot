@@ -113,6 +113,40 @@ describe("mapSessionUpdateToRuntimeEvents", () => {
     ).toEqual([]);
   });
 
+  it("carries what the agent passed the tool and what the tool answered, for the transcript", () => {
+    const [call] = mapSessionUpdateToRuntimeEvents(
+      known({
+        sessionUpdate: "tool_call",
+        toolCallId: "tc-1",
+        title: "Read notes.md",
+        status: "completed",
+        rawInput: { path: "notes.md" },
+        content: [{ type: "content", content: { type: "text", text: "line one\nline two" } }],
+      }),
+    );
+    expect(call).toMatchObject({
+      toolCallId: "tc-1",
+      input: { path: "notes.md" },
+      output: "line one\nline two",
+    });
+    // A single content block not wrapped in an array reads the same; raw output as text stands in
+    // when there is no content block.
+    expect(
+      mapSessionUpdateToRuntimeEvents(
+        known({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "tc-1",
+          content: { type: "content", content: { type: "text", text: "notes.md" } },
+        }),
+      )[0],
+    ).toMatchObject({ output: "notes.md" });
+    expect(
+      mapSessionUpdateToRuntimeEvents(
+        known({ sessionUpdate: "tool_call_update", toolCallId: "tc-1", rawOutput: "exit 0" }),
+      )[0],
+    ).toMatchObject({ output: "exit 0" });
+  });
+
   it("drops an update it does not recognize, and a known one for another session says nothing special", () => {
     const unrecognized: AcpSessionEvent = {
       kind: "unrecognized",

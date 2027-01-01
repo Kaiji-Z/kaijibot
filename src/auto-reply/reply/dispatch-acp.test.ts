@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AcpRuntimeError } from "../../acp/runtime/errors.js";
 import type { AcpSessionStoreEntry } from "../../acp/runtime/session-meta.js";
 import type { KaijiBotConfig } from "../../config/config.js";
+import { resolveDefaultSessionStorePath } from "../../config/sessions/paths.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import type { MediaUnderstandingSkipError } from "../../media-understanding/errors.js";
 import { withFetchPreconnect } from "../../test-utils/fetch-mock.js";
@@ -16,6 +17,7 @@ import { createAcpSessionMeta, createAcpTestConfig } from "./test-fixtures/acp-r
 const managerMocks = vi.hoisted(() => ({
   resolveSession: vi.fn(),
   runTurn: vi.fn(),
+  getSessionStatus: vi.fn(),
   getObservabilitySnapshot: vi.fn(() => ({
     turns: { queueDepth: 0 },
     runtimeCache: { activeSessions: 0 },
@@ -341,6 +343,82 @@ describe("tryDispatchAcpReply", () => {
     bindingServiceMocks.unbind.mockReset();
     bindingServiceMocks.unbind.mockResolvedValue([]);
     globalThis.fetch = originalFetch;
+    managerMocks.getSessionStatus.mockReset();
+    managerMocks.getSessionStatus.mockResolvedValue({ runtimeStatus: undefined });
+  });
+
+  it("records the turn in the session transcript under the backend and model that did it", async () => {
+    // The transcript follows the agent the ACP meta names (codex), as any session of its does.
+    const storePath = resolveDefaultSessionStorePath("codex");
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
+    await fs.writeFile(
+      storePath,
+      JSON.stringify({ [sessionKey]: { sessionId: "sess-acp-1", chatType: "direct" } }),
+      "utf-8",
+    );
+    managerMocks.resolveSession.mockReturnValue({
+      kind: "ready",
+      sessionKey,
+      meta: createAcpSessionMeta({ backend: "antigravity" }),
+    });
+    managerMocks.getSessionStatus.mockResolvedValue({
+      backend: "antigravity",
+      runtimeStatus: { details: { model: "gemini-3-pro" } },
+    });
+    managerMocks.runTurn.mockImplementation(
+      async ({ onEvent }: { onEvent: (event: unknown) => Promise<void> }) => {
+        await onEvent({ type: "text_delta", text: "Let me check.", stream: "thought" });
+        await onEvent({
+          type: "tool_call",
+          tag: "tool_call_update",
+          toolCallId: "tc-1",
+          status: "completed",
+          title: "Run command",
+          text: "Run command (completed)",
+          output: "ok",
+        });
+        await onEvent({ type: "text_delta", text: "Done.", tag: "agent_message_chunk" });
+        await onEvent({ type: "done", stopReason: "end_turn" });
+      },
+    );
+
+    await runDispatch({ bodyForAgent: "run acp" });
+
+    const store = JSON.parse(await fs.readFile(storePath, "utf-8")) as Record<
+      string,
+      { sessionFile?: string }
+    >;
+    const sessionFile = store[sessionKey]?.sessionFile;
+    expect(sessionFile).toBeTruthy();
+    const messages = (await fs.readFile(sessionFile ?? "", "utf-8"))
+      .trim()
+      .split("\n")
+      .map((line) => (JSON.parse(line) as { message?: Record<string, unknown> }).message)
+      .filter((message): message is Record<string, unknown> => message != null);
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "toolResult",
+      "assistant",
+    ]);
+    expect(messages[0]?.content).toBe("run acp");
+    expect(messages[1]).toMatchObject({
+      stopReason: "toolUse",
+      provider: "antigravity",
+      model: "gemini-3-pro",
+    });
+    expect(messages[2]).toMatchObject({
+      role: "toolResult",
+      toolCallId: "tc-1",
+      toolName: "Run command",
+      isError: false,
+    });
+    expect(messages[3]).toMatchObject({
+      stopReason: "stop",
+      provider: "antigravity",
+      model: "gemini-3-pro",
+      content: [{ type: "text", text: "Done." }],
+    });
   });
 
   it("routes ACP block output to originating channel", async () => {

@@ -1,0 +1,15 @@
+== A3e red — 2027-01-01 16:01
+$ pnpm test src/acp/runtime/turn-transcript.test.ts
+ FAIL  |acp| src/acp/runtime/turn-transcript.test.ts [ src/acp/runtime/turn-transcript.test.ts ]
+Error: Cannot find module './turn-transcript.js' imported from /Users/kaiji/dev/kaijibot/src/acp/runtime/turn-transcript.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+     × records the turn in the session transcript under the backend and model that did it 124ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > records the turn in the session transcript under the backend and model that did it
+AssertionError: expected undefined to be truthy
+ Test Files  1 failed (1)
+      Tests  1 failed | 33 passed (34)
+exit=1

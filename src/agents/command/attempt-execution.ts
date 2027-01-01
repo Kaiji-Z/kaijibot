@@ -1,6 +1,9 @@
 import fs from "node:fs/promises";
 import readline from "node:readline";
-import { SessionManager } from "../../agent-engine/session-store.js";
+import {
+  persistAcpTurnTranscript as persistAcpTurnRecord,
+  type AcpTurnRecord,
+} from "../../acp/runtime/turn-transcript.js";
 import { normalizeReplyPayload } from "../../auto-reply/reply/normalize-reply.js";
 import type { ThinkLevel, VerboseLevel } from "../../auto-reply/thinking.js";
 import {
@@ -12,10 +15,9 @@ import {
 } from "../../auto-reply/tokens.js";
 import { loadConfig } from "../../config/config.js";
 import { mergeSessionEntry, type SessionEntry, updateSessionStore } from "../../config/sessions.js";
-import { resolveSessionTranscriptFile } from "../../config/sessions/transcript.js";
 import { emitAgentEvent } from "../../infra/agent-events.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
-import { emitSessionTranscriptUpdate } from "../../sessions/transcript-events.js";
+import { normalizeOptionalLowercaseString } from "../../shared/string-coerce.js";
 import { sanitizeForLog } from "../../terminal/ansi.js";
 import { resolveMessageChannel } from "../../utils/message-channel.js";
 import { resolveBootstrapWarningSignaturesSeen } from "../bootstrap-budget.js";
@@ -25,7 +27,6 @@ import { FailoverError } from "../failover-error.js";
 import { formatAgentInternalEventsForPrompt } from "../internal-events.js";
 import { hasInternalRuntimeContext } from "../internal-runtime-context.js";
 import { isCliProvider } from "../model-selection.js";
-import { prepareSessionManagerForRun } from "../pi-embedded-runner/session-manager-init.js";
 import { runEmbeddedPiAgent } from "../pi-embedded.js";
 import { buildWorkspaceSkillSnapshot } from "../skills.js";
 import { resolveAgentRunContext } from "./run-context.js";
@@ -243,21 +244,6 @@ export function createAcpVisibleTextAccumulator() {
   };
 }
 
-const ACP_TRANSCRIPT_USAGE = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  cost: {
-    input: 0,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    total: 0,
-  },
-} as const;
-
 export async function persistAcpTurnTranscript(params: {
   body: string;
   finalText: string;
@@ -269,58 +255,36 @@ export async function persistAcpTurnTranscript(params: {
   sessionAgentId: string;
   threadId?: string | number;
   sessionCwd: string;
+  /** The backend that answered and the model it says it used; the session's backend stands in. */
+  provider?: string;
+  model?: string;
+  /** The turn's work (thought, tool calls, usage), when the caller kept it. */
+  turn?: AcpTurnRecord;
 }): Promise<SessionEntry | undefined> {
-  const promptText = params.body;
-  const replyText = params.finalText;
-  if (!promptText && !replyText) {
-    return params.sessionEntry;
-  }
-
-  const { sessionFile, sessionEntry } = await resolveSessionTranscriptFile({
+  // The provider is written as the backend that answered, read off the session's ACP record when
+  // the caller did not name it; the model is the agent's own statement or "unknown", never a
+  // placeholder that names neither.
+  const sessionWithAcp = params.sessionEntry?.acp
+    ? params.sessionEntry
+    : params.sessionStore?.[params.sessionKey];
+  const provider =
+    normalizeOptionalLowercaseString(params.provider) ??
+    normalizeOptionalLowercaseString(sessionWithAcp?.acp?.backend) ??
+    "acp";
+  return persistAcpTurnRecord({
+    body: params.body,
+    turn: params.turn ?? { thoughtText: "", outputText: params.finalText, toolCalls: [] },
+    provider,
+    model: params.model ?? "",
     sessionId: params.sessionId,
-    sessionKey: params.sessionKey,
     sessionEntry: params.sessionEntry,
     sessionStore: params.sessionStore,
     storePath: params.storePath,
+    sessionKey: params.sessionKey,
     agentId: params.sessionAgentId,
     threadId: params.threadId,
-  });
-  const hadSessionFile = await fs
-    .access(sessionFile)
-    .then(() => true)
-    .catch(() => false);
-  const sessionManager = SessionManager.open(sessionFile);
-  await prepareSessionManagerForRun({
-    sessionManager,
-    sessionFile,
-    hadSessionFile,
-    sessionId: params.sessionId,
     cwd: params.sessionCwd,
   });
-
-  if (promptText) {
-    sessionManager.appendMessage({
-      role: "user",
-      content: promptText,
-      timestamp: Date.now(),
-    });
-  }
-
-  if (replyText) {
-    sessionManager.appendMessage({
-      role: "assistant",
-      content: [{ type: "text", text: replyText }],
-      api: "openai-responses",
-      provider: "kaijibot",
-      model: "acp-runtime",
-      usage: ACP_TRANSCRIPT_USAGE,
-      stopReason: "stop",
-      timestamp: Date.now(),
-    });
-  }
-
-  emitSessionTranscriptUpdate(sessionFile);
-  return sessionEntry;
 }
 
 export function runAgentAttempt(params: {

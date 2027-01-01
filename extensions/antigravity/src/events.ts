@@ -14,11 +14,37 @@ const textOf = (content: unknown): string => {
   return block?.type === "text" && typeof block.text === "string" ? block.text : "";
 };
 
+type ToolUpdate = Update & Record<string, unknown>;
+
+/** What a tool answered, as the agent reported it: its content blocks, else its raw output as text. */
+const toolOutputOf = (update: ToolUpdate): string | undefined => {
+  const blocks = Array.isArray(update.content)
+    ? update.content
+    : update.content
+      ? [update.content]
+      : [];
+  const text = blocks
+    .map((block) => {
+      const typed = block as { type?: unknown; content?: { type?: unknown; text?: unknown } };
+      return typed?.type === "content" &&
+        typed.content?.type === "text" &&
+        typeof typed.content.text === "string"
+        ? typed.content.text
+        : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+  if (text) {
+    return text;
+  }
+  return typeof update.rawOutput === "string" && update.rawOutput ? update.rawOutput : undefined;
+};
+
 export function mapSessionUpdateToRuntimeEvents(event: AcpSessionEvent): AcpRuntimeEvent[] {
   if (event.kind !== "known" || event.isReplay) {
     return [];
   }
-  const update = event.update as Update & Record<string, unknown>;
+  const update = event.update as ToolUpdate;
   switch (update.sessionUpdate) {
     case "agent_message_chunk": {
       const text = textOf(update.content);
@@ -32,27 +58,22 @@ export function mapSessionUpdateToRuntimeEvents(event: AcpSessionEvent): AcpRunt
         ? [{ type: "text_delta", text, stream: "thought", tag: "agent_thought_chunk" }]
         : [];
     }
-    case "tool_call": {
+    case "tool_call":
+    case "tool_call_update": {
       const title = typeof update.title === "string" ? update.title : "";
+      const output = toolOutputOf(update);
+      // What the agent passed the tool and what the tool answered ride along for the transcript.
       return [
         {
           type: "tool_call",
           text: title,
-          title,
+          // An update names its title only when it restates it.
+          ...(title ? { title } : {}),
           toolCallId: typeof update.toolCallId === "string" ? update.toolCallId : undefined,
           status: typeof update.status === "string" ? update.status : undefined,
-          tag: "tool_call",
-        },
-      ];
-    }
-    case "tool_call_update": {
-      return [
-        {
-          type: "tool_call",
-          text: typeof update.title === "string" ? update.title : "",
-          toolCallId: typeof update.toolCallId === "string" ? update.toolCallId : undefined,
-          status: typeof update.status === "string" ? update.status : undefined,
-          tag: "tool_call_update",
+          ...(update.rawInput !== undefined ? { input: update.rawInput } : {}),
+          ...(output !== undefined ? { output } : {}),
+          tag: update.sessionUpdate,
         },
       ];
     }

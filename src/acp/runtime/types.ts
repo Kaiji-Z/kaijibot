@@ -124,6 +124,10 @@ export type AcpRuntimeEvent =
       toolCallId?: string;
       status?: string;
       title?: string;
+      /** What the agent passed the tool, when it reported that. */
+      input?: unknown;
+      /** What the tool answered, as text, when the agent reported that. */
+      output?: string;
     }
   | {
       type: "done";

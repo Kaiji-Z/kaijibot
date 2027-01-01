@@ -6,7 +6,12 @@ import {
   isSessionIdentityPending,
   resolveSessionIdentityFromMeta,
 } from "../../acp/runtime/session-identity.js";
+import {
+  createAcpTurnRecorder,
+  persistAcpTurnTranscript,
+} from "../../acp/runtime/turn-transcript.js";
 import type { KaijiBotConfig } from "../../config/config.js";
+import { resolveStorePath } from "../../config/sessions/paths.js";
 import type { TtsAutoMode } from "../../config/types.tts.js";
 import { logVerbose } from "../../globals.js";
 import { emitAgentEvent } from "../../infra/agent-events.js";
@@ -365,6 +370,45 @@ export async function tryDispatchAcpReply(params: {
     accountId: effectiveDispatchAccountId,
   });
 
+  // The session transcript is the one record of the conversation, whichever backend answers:
+  // every event of the turn is kept here and written once the turn is over.
+  const turnRecorder = createAcpTurnRecorder();
+  let turnStarted = false;
+  let promptText = "";
+  const persistTurn = async (): Promise<void> => {
+    try {
+      // Which model answered is the backend's own statement (its status), asked after the turn.
+      const status = turnStarted
+        ? await acpManager.getSessionStatus?.({
+            cfg: params.cfg,
+            sessionKey: canonicalSessionKey,
+          })
+        : undefined;
+      await persistAcpTurnTranscript({
+        body: promptText,
+        turn: turnRecorder.record(),
+        provider:
+          normalizeOptionalLowercaseString(status?.backend) ??
+          (acpResolution.kind === "ready"
+            ? normalizeOptionalLowercaseString(acpResolution.meta.backend)
+            : undefined) ??
+          "acp",
+        model:
+          typeof status?.runtimeStatus?.details?.model === "string"
+            ? status.runtimeStatus.details.model
+            : "",
+        sessionKey: canonicalSessionKey,
+        storePath: resolveStorePath(params.cfg.session?.store, { agentId: resolvedAcpAgent }),
+        agentId: resolvedAcpAgent,
+        cwd: process.cwd(),
+      });
+    } catch (error) {
+      logVerbose(
+        `dispatch-acp: transcript persistence failed for ${canonicalSessionKey}: ${formatErrorMessage(error)}`,
+      );
+    }
+  };
+
   const acpDispatchStartedAt = Date.now();
   try {
     const dispatchPolicyError = resolveAcpDispatchPolicyError(params.cfg);
@@ -410,7 +454,7 @@ export async function tryDispatchAcpReply(params: {
       }
     }
 
-    const promptText = resolveAcpPromptText(params.ctx);
+    promptText = resolveAcpPromptText(params.ctx);
     const attachments = hasInboundMediaForAcp(params.ctx)
       ? await resolveAcpAttachments({ ctx: params.ctx, cfg: params.cfg })
       : [];
@@ -428,6 +472,7 @@ export async function tryDispatchAcpReply(params: {
       logVerbose(`dispatch-acp: start reply lifecycle failed: ${formatErrorMessage(error)}`);
     }
 
+    turnStarted = true;
     await acpManager.runTurn({
       cfg: params.cfg,
       sessionKey: canonicalSessionKey,
@@ -436,10 +481,14 @@ export async function tryDispatchAcpReply(params: {
       mode: "prompt",
       requestId: resolveAcpRequestId(params.ctx),
       ...(params.abortSignal ? { signal: params.abortSignal } : {}),
-      onEvent: async (event) => await projector.onEvent(event),
+      onEvent: async (event) => {
+        turnRecorder.onEvent(event);
+        await projector.onEvent(event);
+      },
     });
 
     await projector.flush(true);
+    await persistTurn();
     queuedFinal =
       (await finalizeAcpTurnOutput({
         cfg: params.cfg,
@@ -480,6 +529,11 @@ export async function tryDispatchAcpReply(params: {
       fallbackCode: "ACP_TURN_FAILED",
       fallbackMessage: "ACP turn failed before completion.",
     });
+    if (turnStarted) {
+      // A turn that failed keeps what the agent did say, and why it stopped.
+      turnRecorder.onEvent({ type: "error", code: acpError.code, message: acpError.message });
+      await persistTurn();
+    }
     await maybeUnbindStaleBoundConversations({
       targetSessionKey: canonicalSessionKey,
       error: acpError,
