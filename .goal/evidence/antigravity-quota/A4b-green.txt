@@ -1,0 +1,48 @@
+== A4b green — 2027-01-01 16:37
+$ pnpm test extensions/antigravity
+ ✓ |extensions| extensions/antigravity/src/probe.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 10ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (7 tests) 14ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/antigravity/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (16 tests) 634ms
+ Test Files  7 passed (7)
+      Tests  50 passed (50)
+exit=0
+
+$ pnpm test src/auto-reply/reply/commands-acp.sign-in.test.ts src/auto-reply/reply/commands-acp
+ Test Files  5 passed (5)
+      Tests  37 passed (37)
+exit=0
+
+$ pnpm test src/auto-reply/reply/commands-acp.test.ts
+ Test Files  1 passed (1)
+      Tests  40 passed (40)
+exit=0
+
+$ pnpm test src/acp
+ Test Files  30 passed (30)
+      Tests  294 passed (294)
+exit=0
+
+$ pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+
+$ pnpm check
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm plugin-sdk:check-exports && pnpm plugin-sdk:api:check
+plugin-sdk exports synced.
+exit=0
+OK docs/.generated/plugin-sdk-api-baseline.sha256
+exit=0
+
+$ pnpm exec oxfmt --check (changed)
+Finished in 69ms on 34 files using 12 threads.
+exit=0

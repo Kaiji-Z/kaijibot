@@ -8,9 +8,10 @@ import { runAcpRuntimeAdapterContract } from "kaijibot/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AntigravityLaunchError } from "./launch.ts";
 import type { AntigravityLaunch } from "./launch.ts";
+import type { AntigravityLoginProcess } from "./login.ts";
 import type { AntigravityProbe, AntigravityQuota } from "./probe.ts";
 import { createAntigravityRuntime } from "./runtime.ts";
-import type { AntigravityRuntime } from "./runtime.ts";
+import type { AntigravityRuntime, AntigravityRuntimeDeps } from "./runtime.ts";
 import { prepareAntigravitySessionSlot } from "./session-slot.ts";
 
 // The scripted agent the client runtime is tested with; a path, not an import, so the extension stays behind its boundary.
@@ -72,7 +73,7 @@ describe("createAntigravityRuntime", () => {
     }
   });
 
-  function harness(flags: string[] = asAntigravity) {
+  function harness(flags: string[] = asAntigravity, extra: Partial<AntigravityRuntimeDeps> = {}) {
     const dir = mkdtempSync(join(tmpdir(), "kaijibot-antigravity-runtime-"));
     dirs.push(dir);
     const logs: string[] = [];
@@ -96,6 +97,7 @@ describe("createAntigravityRuntime", () => {
       diagnose,
       resolveCommand: () => fakeAgent,
       probe,
+      ...extra,
     });
     runtimes.push(runtime);
     const wire = (): WireEntry[] =>
@@ -333,6 +335,60 @@ describe("createAntigravityRuntime", () => {
     expect((error as Error).message).toContain("/acp login");
   });
 
+  it("signs in from the chat: starts agy's no-browser login, gives out the link, takes the code, and forgets what it knew", async () => {
+    const logins = fakeLoginRunner({ exitBeforeLink: false });
+    const { runtime, probe } = harness([], {
+      spawnLogin: logins.spawnLogin,
+      loginWaitMs: 60_000,
+    });
+    const link = "https://accounts.google.com/o/oauth2/auth?state=xyz";
+
+    const first = await runtime.signIn?.({});
+    expect(first).toMatchObject({ kind: "url", url: link });
+    expect(first?.message).toContain("/acp login");
+    // Asked again before the code arrives, it is the same link and the same run.
+    expect(await runtime.signIn?.({})).toEqual(first);
+    expect(logins.spawned).toHaveLength(1);
+
+    const done = await runtime.signIn?.({ code: "  4/0GOOD " });
+    expect(done).toMatchObject({ kind: "done", message: expect.stringContaining("Signed in") });
+    expect(logins.spawned[0]?.written).toEqual(["4/0GOOD\n"]);
+    expect(probe.invalidate).toHaveBeenCalled();
+    expect(await runtime.signIn?.({ code: "4/0GOOD" })).toMatchObject({
+      kind: "failed",
+      message: expect.stringMatching(/no sign-in is waiting/i),
+    });
+  });
+
+  it("says what agy said when the code is wrong, and when agy ends without giving a link", async () => {
+    const logins = fakeLoginRunner({ exitBeforeLink: false });
+    const { runtime } = harness([], { spawnLogin: logins.spawnLogin, loginWaitMs: 60_000 });
+    await runtime.signIn?.({});
+    expect(await runtime.signIn?.({ code: "4/0WRONG" })).toMatchObject({
+      kind: "failed",
+      message: expect.stringContaining("invalid authorization code"),
+    });
+
+    const ended = fakeLoginRunner({ exitBeforeLink: true });
+    const other = harness([], { spawnLogin: ended.spawnLogin, loginWaitMs: 60_000 });
+    expect(await other.runtime.signIn?.({})).toMatchObject({
+      kind: "failed",
+      message: expect.stringContaining("login cancelled"),
+    });
+  });
+
+  it("gives up on a sign-in that waited too long for its code", async () => {
+    const logins = fakeLoginRunner({ exitBeforeLink: false });
+    const { runtime } = harness([], { spawnLogin: logins.spawnLogin, loginWaitMs: 20 });
+    await runtime.signIn?.({});
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(logins.spawned[0]?.killed).toBe(true);
+    expect(await runtime.signIn?.({ code: "4/0GOOD" })).toMatchObject({
+      kind: "failed",
+      message: expect.stringMatching(/no sign-in is waiting/i),
+    });
+  });
+
   it("answers doctor with whether agy can be found on this machine, and how to get it when not", async () => {
     const { runtime } = harness();
     const report = await runtime.doctor?.();
@@ -353,3 +409,62 @@ describe("createAntigravityRuntime", () => {
     });
   });
 });
+
+type FakeLogin = AntigravityLoginProcess & { written: string[]; killed: boolean };
+
+/** agy login --no-browser as it behaved on 2027-01-01: the link, then a wait for the code on stdin. */
+function fakeLoginRunner(options: { exitBeforeLink: boolean }) {
+  const spawned: FakeLogin[] = [];
+  const spawnLogin = vi.fn(async (): Promise<AntigravityLoginProcess> => {
+    let stdout = "";
+    const listeners: Array<(chunk: string) => void> = [];
+    let exit: (value: { code: number | null; stdout: string; stderr: string }) => void = () => {};
+    const process: FakeLogin = {
+      written: [],
+      killed: false,
+      write(text) {
+        process.written.push(text);
+        const code = text.trim();
+        if (code === "4/0GOOD") {
+          stdout += "Signed in as someone@example.com (Google OAuth).\n";
+        } else {
+          stdout += "Error: invalid authorization code\n";
+        }
+        for (const listener of listeners) {
+          listener(stdout.slice(stdout.lastIndexOf("\n", stdout.length - 2) + 1));
+        }
+        exit({ code: code === "4/0GOOD" ? 0 : 1, stdout, stderr: "" });
+      },
+      closeStdin() {},
+      kill() {
+        process.killed = true;
+        exit({ code: null, stdout, stderr: "" });
+      },
+      onOutput(listener) {
+        listeners.push(listener);
+        listener(stdout);
+      },
+      exited: new Promise((resolve) => {
+        exit = resolve;
+        setTimeout(() => {
+          if (process.written.length > 0 || process.killed) {
+            return;
+          }
+          const chunk = options.exitBeforeLink
+            ? "Error: login cancelled: no authorization code was entered\n"
+            : "Open this URL in a browser to sign in with Google:\n\n  https://accounts.google.com/o/oauth2/auth?state=xyz\n\nPaste the authorization code (or full callback URL) and press enter:\n";
+          stdout += chunk;
+          for (const listener of listeners) {
+            listener(chunk);
+          }
+          if (options.exitBeforeLink) {
+            exit({ code: 1, stdout, stderr: "" });
+          }
+        }, 5);
+      }),
+    };
+    spawned.push(process);
+    return process;
+  });
+  return { spawnLogin, spawned };
+}

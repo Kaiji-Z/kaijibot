@@ -27,6 +27,7 @@ export type {
   AcpRuntimeMcpServer,
   AcpRuntimePlanEntry,
   AcpRuntimeHandle,
+  AcpRuntimeSignInStep,
   AcpRuntimeStatus,
   AcpRuntimeTurnAttachment,
   AcpRuntimeTurnInput,

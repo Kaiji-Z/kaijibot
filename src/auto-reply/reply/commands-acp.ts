@@ -28,6 +28,7 @@ import {
   resolveAcpHelpText,
   stopWithText,
 } from "./commands-acp/shared.js";
+import { handleAcpLoginAction } from "./commands-acp/sign-in.js";
 import type {
   CommandHandler,
   CommandHandlerResult,
@@ -54,6 +55,7 @@ const ACP_ACTION_HANDLERS: Record<Exclude<AcpAction, "help">, AcpActionHandler> 
   "reset-options": handleAcpResetOptionsAction,
   doctor: handleAcpDoctorAction,
   install: async (params, tokens) => handleAcpInstallAction(params, tokens),
+  login: async (params, tokens) => handleAcpLoginAction(params, tokens),
   sessions: async (params, tokens) => handleAcpSessionsAction(params, tokens),
 };
 
@@ -70,6 +72,7 @@ const ACP_MUTATING_ACTIONS = new Set<AcpAction>([
   "timeout",
   "model",
   "reset-options",
+  "login",
 ]);
 
 export const handleAcpCommand: CommandHandler = async (params, allowTextCommands) => {

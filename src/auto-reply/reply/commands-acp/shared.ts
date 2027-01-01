@@ -34,6 +34,7 @@ export const ACP_STATUS_USAGE = "Usage: /acp status [session-key|session-id|sess
 export const ACP_INSTALL_USAGE = "Usage: /acp install";
 export const ACP_DOCTOR_USAGE = "Usage: /acp doctor";
 export const ACP_SESSIONS_USAGE = "Usage: /acp sessions";
+export const ACP_LOGIN_USAGE = "Usage: /acp login [authorization code]";
 export const ACP_STEER_OUTPUT_LIMIT = 800;
 export { SESSION_ID_RE } from "../../../sessions/session-id.js";
 
@@ -53,6 +54,7 @@ export type AcpAction =
   | "reset-options"
   | "doctor"
   | "install"
+  | "login"
   | "help";
 
 export type AcpSpawnThreadMode = "auto" | "here" | "off";
@@ -111,6 +113,7 @@ export function resolveAcpAction(tokens: string[]): AcpAction {
     action === "reset-options" ||
     action === "doctor" ||
     action === "install" ||
+    action === "login" ||
     action === "help"
   ) {
     tokens.shift();
@@ -452,6 +455,7 @@ export function resolveAcpHelpText(): string {
     "/acp reset-options [session-key|session-id|session-label]",
     "/acp doctor",
     "/acp install",
+    "/acp login [authorization code]",
     "/acp sessions",
     "",
     "Notes:",

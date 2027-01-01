@@ -13,6 +13,7 @@ import type {
   AcpRuntimeEvent,
   AcpRuntimeHandle,
   AcpRuntimeMcpServer,
+  AcpRuntimeSignInStep,
   AcpRuntimeStatus,
   AcpRuntimeTurnInput,
 } from "kaijibot/plugin-sdk/acp-runtime";
@@ -22,6 +23,8 @@ import { ANTIGRAVITY_ACP_SERVER_NAME } from "./compatibility.ts";
 import { mapSessionUpdateToRuntimeEvents } from "./events.ts";
 import { AntigravityLaunchError, buildAntigravityLaunch, resolveAgyCommand } from "./launch.ts";
 import type { AntigravityLaunch } from "./launch.ts";
+import { findSignInLink, spawnAgyLogin } from "./login.ts";
+import type { AntigravityLoginProcess, AntigravitySpawnLogin } from "./login.ts";
 import { createAntigravityProbe, formatAntigravityQuota } from "./probe.ts";
 import type { AntigravityProbe, AntigravityRun } from "./probe.ts";
 import { removeAntigravitySessionSlot } from "./session-slot.ts";
@@ -64,6 +67,10 @@ export type AntigravityRuntimeDeps = {
   run?: AntigravityRun;
   /** Asks agy whether it is signed in and what is left of the quota; the default asks through `run`. */
   probe?: AntigravityProbe;
+  /** Starts `agy login --no-browser` for `/acp login`; the default spawns the resolved `agy`. */
+  spawnLogin?: AntigravitySpawnLogin;
+  /** How long a sign-in waits for its code before it is given up (default five minutes). */
+  loginWaitMs?: number;
   diagnose?: (message: string) => void;
 };
 
@@ -117,6 +124,43 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
       }
     }
   }
+
+  /** Five minutes for the user to open the link and send the code back. */
+  const AGY_LOGIN_WAIT_MS = 300_000;
+  /** agy prints its link in a moment; this is the ceiling. */
+  const AGY_LOGIN_LINK_TIMEOUT_MS = 15_000;
+  /** After the code, agy finishes in a moment; this is the ceiling. */
+  const AGY_LOGIN_FINISH_TIMEOUT_MS = 60_000;
+  type PendingLogin = {
+    process: AntigravityLoginProcess;
+    url: string;
+    timer: ReturnType<typeof setTimeout> | null;
+  };
+  let pendingLogin: PendingLogin | null = null;
+
+  const sleep = (ms: number): Promise<null> =>
+    new Promise((resolve) => setTimeout(() => resolve(null), ms));
+
+  /** The last few lines agy printed: its own words about how the sign-in went. */
+  const lastWordsOf = (text: string): string =>
+    text.trim().split("\n").filter(Boolean).slice(-3).join("\n").trim();
+
+  const endPendingLogin = (): void => {
+    if (pendingLogin?.timer) {
+      clearTimeout(pendingLogin.timer);
+    }
+    pendingLogin = null;
+  };
+
+  const urlStep = (url: string, waitMs: number): AcpRuntimeSignInStep => ({
+    kind: "url",
+    url,
+    message:
+      "Open this link to sign in to Antigravity with Google, then send the authorization code back as " +
+      "`/acp login <code>` (it waits " +
+      Math.round(waitMs / 60_000) +
+      " minutes for the code):",
+  });
 
   function requireLive(handle: AcpRuntimeHandle | undefined): Live {
     const entry = handle ? live.get(handle.sessionKey) : undefined;
@@ -365,7 +409,106 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
       };
     },
 
+    async signIn(input): Promise<AcpRuntimeSignInStep> {
+      const waitMs = deps.loginWaitMs ?? AGY_LOGIN_WAIT_MS;
+      const code = input?.code?.trim();
+      if (code) {
+        const current = pendingLogin;
+        if (!current) {
+          return {
+            kind: "failed",
+            message: "No sign-in is waiting for a code. Send `/acp login` to start one.",
+          };
+        }
+        endPendingLogin();
+        current.process.write(`${code}\n`);
+        const result = await Promise.race([
+          current.process.exited,
+          sleep(AGY_LOGIN_FINISH_TIMEOUT_MS),
+        ]);
+        if (!result) {
+          current.process.kill();
+          return {
+            kind: "failed",
+            message:
+              "Antigravity did not finish the sign-in in time. Send `/acp login` to start again.",
+          };
+        }
+        if (result.code === 0) {
+          probe.invalidate();
+          return { kind: "done", message: lastWordsOf(result.stdout) || "Signed in." };
+        }
+        return {
+          kind: "failed",
+          message:
+            lastWordsOf(`${result.stderr}\n${result.stdout}`) ||
+            `agy login ended with code ${result.code}.`,
+        };
+      }
+
+      if (pendingLogin) {
+        return urlStep(pendingLogin.url, waitMs);
+      }
+      let command: string;
+      try {
+        command = resolveAgy(process.env);
+      } catch (error) {
+        throw toRuntimeError(error, "ensure");
+      }
+      const spawnLogin: AntigravitySpawnLogin =
+        deps.spawnLogin ??
+        (({ command: agy }) => spawnAgyLogin({ command: agy, env: process.env }));
+      const loginProcess = await spawnLogin({ command });
+      let output = "";
+      let sawLink: ((url: string) => void) | null = null;
+      const linkSeen = new Promise<string | null>((resolve) => {
+        sawLink = resolve;
+      });
+      loginProcess.onOutput((chunk) => {
+        output += chunk;
+        const url = findSignInLink(output);
+        if (url && sawLink) {
+          const resolve = sawLink;
+          sawLink = null;
+          resolve(url);
+        }
+      });
+      const link = await Promise.race([
+        linkSeen,
+        loginProcess.exited.then(() => null),
+        sleep(AGY_LOGIN_LINK_TIMEOUT_MS),
+      ]);
+      if (!link) {
+        loginProcess.kill();
+        const ended = await Promise.race([loginProcess.exited, sleep(1_000)]);
+        const words = ended ? lastWordsOf(`${ended.stderr}\n${ended.stdout}`) : "";
+        return ended?.code === 0
+          ? { kind: "done", message: words || "Signed in." }
+          : {
+              kind: "failed",
+              message:
+                words || "Antigravity gave no sign-in link. Run `agy login` where KaijiBot runs.",
+            };
+      }
+      pendingLogin = {
+        process: loginProcess,
+        url: link,
+        timer: setTimeout(() => {
+          if (pendingLogin?.process === loginProcess) {
+            endPendingLogin();
+            loginProcess.kill();
+          }
+        }, waitMs),
+      };
+      return urlStep(link, waitMs);
+    },
+
     async shutdown() {
+      if (pendingLogin) {
+        const { process } = pendingLogin;
+        endPendingLogin();
+        process.kill();
+      }
       const entries = [...live.values()];
       live.clear();
       await Promise.all(entries.map((entry) => closeEntry(entry, false)));

@@ -1,0 +1,15 @@
+== A4b red — 2027-01-01 16:34
+$ pnpm test extensions/antigravity/src/runtime.test.ts
+     × signs in from the chat: starts agy's no-browser login, gives out the link, takes the code, and forgets what it knew 3ms
+     × says what agy said when the code is wrong, and when agy ends without giving a link 1ms
+     × gives up on a sign-in that waited too long for its code 63ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 13 passed (16)
+exit=1
+$ pnpm test src/auto-reply/reply/commands-acp.sign-in.test.ts
+ FAIL  |auto-reply| src/auto-reply/reply/commands-acp.sign-in.test.ts [ src/auto-reply/reply/commands-acp.sign-in.test.ts ]
+Error: Cannot find module '../commands-acp.js' imported from /Users/kaiji/dev/kaijibot/src/auto-reply/reply/commands-acp.sign-in.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1

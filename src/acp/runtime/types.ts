@@ -86,6 +86,12 @@ export type AcpRuntimeStatus = {
   details?: Record<string, unknown>;
 };
 
+/** One step of a backend's own sign-in, run from the chat. */
+export type AcpRuntimeSignInStep =
+  | { kind: "url"; url: string; message: string }
+  | { kind: "done"; message: string }
+  | { kind: "failed"; message: string };
+
 export type AcpRuntimeDoctorReport = {
   ok: boolean;
   code?: string;
@@ -156,6 +162,12 @@ export interface AcpRuntime {
   setConfigOption?(input: { handle: AcpRuntimeHandle; key: string; value: string }): Promise<void>;
 
   doctor?(): Promise<AcpRuntimeDoctorReport>;
+
+  /**
+   * The backend's own sign-in, when it has one: with no code it starts one and
+   * gives out the link to open; with the code the user got, it finishes.
+   */
+  signIn?(input: { code?: string }): Promise<AcpRuntimeSignInStep>;
 
   /**
    * Prepare the next ensureSession for this session key to start fresh instead
