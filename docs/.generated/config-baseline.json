@@ -32703,7 +32703,7 @@
         "access"
       ],
       "label": "Full Access",
-      "help": "Launch Antigravity's agent with its permission checks skipped and approve its tool requests yourself. Off: every request is put to you.",
+      "help": "Launch Antigravity's agent with its permission checks skipped and let its ordinary tool requests through; plans, questions and options that carry a warning are still put to you. Off: every request goes to you through the approvals (card, needs-you list, /approve).",
       "hasChildren": false
     },
     {

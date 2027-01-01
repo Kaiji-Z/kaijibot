@@ -1,0 +1,13 @@
+== A5 red — 2027-01-01 16:43
+$ pnpm test src/acp/runtime/permission-approval.test.ts
+ FAIL  |acp| src/acp/runtime/permission-approval.test.ts [ src/acp/runtime/permission-approval.test.ts ]
+Error: Cannot find module './permission-approval.js' imported from /Users/kaiji/dev/kaijibot/src/acp/runtime/permission-approval.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1
+$ pnpm test extensions/antigravity/src/approval-asker.test.ts
+ FAIL  |extensions| extensions/antigravity/src/approval-asker.test.ts [ extensions/antigravity/src/approval-asker.test.ts ]
+Error: Cannot find module './approval-asker.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/approval-asker.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1

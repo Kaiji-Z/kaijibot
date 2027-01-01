@@ -57,10 +57,14 @@ export type AntigravityRuntimeDeps = {
   }) => Promise<AntigravityLaunch> | AntigravityLaunch;
   /** Where `agy` is, for doctor; the default looks on PATH and in agy's install directories. */
   resolveCommand?: (env: Record<string, string | undefined>) => string;
-  /** Answers a permission request on the started session; without one every request is answered cancelled. */
+  /**
+   * Answers a permission request on the started session, told which conversation and agent it
+   * is for; without one every request is answered cancelled.
+   */
   onPermission?: (
     request: AcpPermissionRequest,
     context: AcpPermissionContext,
+    scope: { sessionKey: string; agentId: string },
   ) => AcpPermissionDecision | Promise<AcpPermissionDecision>;
   limits?: AcpPeerLimitsInput;
   /** How agy is run for a question (sign-in, quota); the default spawns the resolved `agy`. */
@@ -85,6 +89,7 @@ type Live = {
   handle: AcpRuntimeHandle;
   hello: AcpInitializeResult;
   slot: AntigravitySessionSlot | undefined;
+  agent: string;
 };
 
 type ImageAttachment = { mediaType: string; data: string };
@@ -194,7 +199,22 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         envRemove: launch.envRemove,
         cwd,
         limits: { requestTimeoutMs: null, ...deps.limits },
-        onPermission: deps.onPermission,
+        onPermission: deps.onPermission
+          ? (request, context) => {
+              const answer = deps.onPermission;
+              if (!answer) {
+                return { outcome: { outcome: "cancelled" as const } };
+              }
+              // agy names the session by its own id; the conversation behind it is ours to find.
+              const owner = [...live.values()].find(
+                (candidate) => candidate.session.sessionId === request.sessionId,
+              );
+              return answer(request, context, {
+                sessionKey: owner?.handle.sessionKey ?? "",
+                agentId: owner?.agent ?? "",
+              });
+            }
+          : undefined,
         diagnose,
       });
       try {
@@ -233,6 +253,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
           session: opened,
           hello,
           slot: launch.slot,
+          agent: input.agent,
           handle: {
             sessionKey,
             backend: ANTIGRAVITY_BACKEND_ID,

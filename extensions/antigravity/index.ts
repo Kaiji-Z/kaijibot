@@ -1,10 +1,12 @@
 import {
+  createApprovalPermissionHandler,
   registerAcpRuntimeBackend,
   tryDispatchAcpReplyHook,
   unregisterAcpRuntimeBackend,
 } from "kaijibot/plugin-sdk/acp-runtime";
 import { definePluginEntry } from "kaijibot/plugin-sdk/plugin-entry";
 import type { KaijiBotPluginApi } from "kaijibot/plugin-sdk/plugin-entry";
+import { createGatewayPermissionAsker, loadGatewayCaller } from "./src/approval-asker.ts";
 import { resolveAntigravityPluginConfig } from "./src/config.ts";
 import { ANTIGRAVITY_BACKEND_ID, createAntigravityRuntime } from "./src/runtime.ts";
 import type { AntigravityRuntime } from "./src/runtime.ts";
@@ -19,10 +21,21 @@ export default definePluginEntry({
       return;
     }
     const pluginConfig = resolveAntigravityPluginConfig(api.pluginConfig);
+    const diagnose = (message: string) => api.logger.info?.(`antigravity: ${message}`);
     const runtime: AntigravityRuntime = createAntigravityRuntime({
       command: pluginConfig.command,
       fullAccess: pluginConfig.fullAccess,
-      diagnose: (message) => api.logger.info?.(`antigravity: ${message}`),
+      // A permission request goes to the operator through the gateway's approval chain; the
+      // gateway caller is loaded when one is first asked, so starting up stays light.
+      onPermission: createApprovalPermissionHandler({
+        fullAccess: pluginConfig.fullAccess,
+        ask: createGatewayPermissionAsker({
+          call: (method, opts, params, extra) =>
+            loadGatewayCaller().then((call) => call(method, opts, params, extra)),
+        }),
+        diagnose,
+      }),
+      diagnose,
     });
     registerAcpRuntimeBackend({
       id: ANTIGRAVITY_BACKEND_ID,

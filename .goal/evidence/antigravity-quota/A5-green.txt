@@ -1,0 +1,52 @@
+== A5 green — 2027-01-01 16:46
+$ pnpm test extensions/antigravity
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 10ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (7 tests) 15ms
+ ✓ |extensions| extensions/antigravity/src/probe.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/approval-asker.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/antigravity/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (17 tests) 690ms
+ Test Files  8 passed (8)
+      Tests  53 passed (53)
+exit=0
+
+$ pnpm test src/acp
+ Test Files  31 passed (31)
+      Tests  300 passed (300)
+exit=0
+
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts src/auto-reply/reply/commands-acp.sign-in.test.ts
+ Test Files  2 passed (2)
+      Tests  41 passed (41)
+exit=0
+
+$ pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+
+$ pnpm check
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm plugin-sdk:check-exports && pnpm plugin-sdk:api:check
+plugin-sdk exports synced.
+exit=0
+OK docs/.generated/plugin-sdk-api-baseline.sha256
+exit=0
+
+$ pnpm exec oxfmt --check (changed)
+Finished in 66ms on 24 files using 12 threads.
+exit=0
+
+$ pnpm config:docs:check (fullAccess help text updated in kaijibot.plugin.json)
+OK docs/.generated/config-baseline.sha256
+exit=0
+$ pnpm test extensions/antigravity (after the hint change)
+ Test Files  8 passed (8)
+      Tests  53 passed (53)
+exit=0

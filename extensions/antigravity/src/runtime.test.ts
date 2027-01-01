@@ -250,6 +250,22 @@ describe("createAntigravityRuntime", () => {
     expect(events2.at(-1)).toEqual({ type: "done", stopReason: "cancelled" });
   });
 
+  it("tells the caller which conversation and agent a permission request is for", async () => {
+    let scope: { sessionKey: string; agentId: string } | undefined;
+    const asked = harness([...asAntigravity, "--ask-permission"]);
+    const runtime = createAntigravityRuntime({
+      launch: asked.launch,
+      onPermission: async (_request, _context, told) => {
+        scope = told;
+        return { outcome: { outcome: "cancelled" } };
+      },
+    });
+    runtimes.push(runtime);
+    const handle = await runtime.ensureSession(ensure());
+    await collect(runtime.runTurn({ handle, text: "go", mode: "prompt", requestId: "r9" }));
+    expect(scope).toEqual({ sessionKey: "agent:main:acp:s1", agentId: "main" });
+  });
+
   it("cancels a turn, reports status and controls, and closes the process, removing the slot only when asked", async () => {
     const { runtime, sent, dir } = harness([...asAntigravity, "--hang=session/prompt"]);
     const handle = await runtime.ensureSession(ensure());

@@ -54,6 +54,14 @@ export type {
   AcpPromptResult,
   AcpSessionEvent,
 } from "../acp/client-runtime/index.js";
+export {
+  createApprovalPermissionHandler,
+  pickPermissionOption,
+  type AcpPermissionAsk,
+  type AcpPermissionAsker,
+  type AcpPermissionHandler,
+  type AcpPermissionScope,
+} from "../acp/runtime/permission-approval.js";
 export { readAcpSessionEntry } from "../acp/runtime/session-meta.js";
 export type { AcpSessionStoreEntry } from "../acp/runtime/session-meta.js";
 
