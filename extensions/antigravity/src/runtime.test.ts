@@ -156,6 +156,26 @@ describe("createAntigravityRuntime", () => {
     expect(logs).toHaveLength(1);
   });
 
+  it("launches through the default launch with the home the operator named: the slot lands under it, not under the inherited home", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kaijibot-antigravity-real-home-"));
+    dirs.push(dir);
+    const geminiDir = join(dir, ".gemini");
+    const runtime = createAntigravityRuntime({
+      // The scripted agent is not a compatible Antigravity server, so the gate stops the session —
+      // after the launch has had its say on where agy's home is.
+      command: process.execPath,
+      geminiDir,
+      probe: fakeProbe(),
+      diagnose: () => {},
+    });
+    runtimes.push(runtime);
+    // (`node acp …` is no ACP agent: the connection ends, and the session is refused.)
+    await expect(runtime.ensureSession(ensure({ cwd: tmpdir() }))).rejects.toBeInstanceOf(
+      AcpRuntimeError,
+    );
+    expect(existsSync(join(geminiDir, "sessions"))).toBe(true);
+  });
+
   it("keeps one process per session and resumes an earlier session by id, without sending the identity again", async () => {
     const { runtime, sent, logs } = harness();
     const first = await runtime.ensureSession(ensure({ resumeSessionId: "s-old" }));
@@ -446,7 +466,7 @@ describe("createAntigravityRuntime", () => {
 
     const missing = createAntigravityRuntime({
       resolveCommand: () => {
-        throw new AntigravityLaunchError("agy was not found");
+        throw new AntigravityLaunchError("AGY_NOT_FOUND", "agy was not found");
       },
     });
     runtimes.push(missing);

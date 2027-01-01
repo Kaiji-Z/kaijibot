@@ -21,7 +21,12 @@ import { createSpawnAgyRun } from "./agy-run.ts";
 import { checkAntigravityCompatibility } from "./compatibility.ts";
 import { ANTIGRAVITY_ACP_SERVER_NAME } from "./compatibility.ts";
 import { mapSessionUpdateToRuntimeEvents } from "./events.ts";
-import { AntigravityLaunchError, buildAntigravityLaunch, resolveAgyCommand } from "./launch.ts";
+import {
+  AntigravityLaunchError,
+  antigravityProbeEnv,
+  buildAntigravityLaunch,
+  resolveAgyCommand,
+} from "./launch.ts";
 import type { AntigravityLaunch } from "./launch.ts";
 import { findSignInLink, spawnAgyLogin } from "./login.ts";
 import type { AntigravityLoginProcess, AntigravitySpawnLogin } from "./login.ts";
@@ -49,6 +54,11 @@ export type AntigravityMcpServer = AcpRuntimeMcpServer;
 export type AntigravityRuntimeDeps = {
   /** Where `agy` is, when the operator named it; used by the default launch and by doctor. */
   command?: string;
+  /**
+   * Where agy keeps its sign-in and settings, when that is not `~/.gemini` under the inherited
+   * home; the default launch and agy's own sign-in and quota questions are pointed at it.
+   */
+  geminiDir?: string;
   /** Launch agy with its permission checks skipped. Off unless the operator chose full access (A5 decides what then answers requests). */
   fullAccess?: boolean;
   /** What to spawn for a session; the default resolves `agy` and gives the session its slot. */
@@ -102,12 +112,14 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
     deps.resolveCommand ??
     ((env: Record<string, string | undefined>) =>
       resolveAgyCommand({ env, command: deps.command }));
+  // agy's own questions and its sign-in run where agy keeps its sign-in, when that was named.
+  const agyEnv = () => antigravityProbeEnv(process.env, deps.geminiDir);
   const probe =
     deps.probe ??
     createAntigravityProbe({
       run:
         deps.run ??
-        ((args) => createSpawnAgyRun({ command: resolveAgy(process.env), env: process.env })(args)),
+        ((args) => createSpawnAgyRun({ command: resolveAgy(process.env), env: agyEnv() })(args)),
     });
   const launchFor =
     deps.launch ??
@@ -117,6 +129,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         sessionKey,
         cwd,
         command: deps.command,
+        geminiDir: deps.geminiDir,
         fullAccess: deps.fullAccess,
       }));
 
@@ -485,8 +498,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         throw toRuntimeError(error, "ensure");
       }
       const spawnLogin: AntigravitySpawnLogin =
-        deps.spawnLogin ??
-        (({ command: agy }) => spawnAgyLogin({ command: agy, env: process.env }));
+        deps.spawnLogin ?? (({ command: agy }) => spawnAgyLogin({ command: agy, env: agyEnv() }));
       const loginProcess = await spawnLogin({ command });
       let output = "";
       let sawLink: ((url: string) => void) | null = null;

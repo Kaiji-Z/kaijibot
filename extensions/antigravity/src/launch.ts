@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { prepareAntigravitySessionSlotSync } from "./session-slot.ts";
 import type { AntigravitySessionSlot } from "./session-slot.ts";
 
@@ -36,12 +36,14 @@ export type AntigravityLaunch = {
 /** What `buildAntigravityLaunch` returns: a launch that always names its slot. */
 export type AntigravityLaunchWithSlot = AntigravityLaunch & { slot: AntigravitySessionSlot };
 
+export type AntigravityLaunchErrorCode = "AGY_NOT_FOUND" | "AGY_HOME_INVALID";
+
 export class AntigravityLaunchError extends Error {
-  readonly code: "AGY_NOT_FOUND";
-  constructor(message: string) {
+  readonly code: AntigravityLaunchErrorCode;
+  constructor(code: AntigravityLaunchErrorCode, message: string) {
     super(message);
     this.name = "AntigravityLaunchError";
-    this.code = "AGY_NOT_FOUND";
+    this.code = code;
   }
 }
 
@@ -76,10 +78,33 @@ export function resolveAgyCommand(input: {
     }
   }
   throw new AntigravityLaunchError(
+    "AGY_NOT_FOUND",
     `The Antigravity command "${AGY_COMMAND}" was not found on PATH or in ${ANTIGRAVITY_INSTALL_DIRECTORIES_RELATIVE.map(
       (relative) => `~/${relative}`,
     ).join(", ")}.`,
   );
+}
+
+/**
+ * The environment agy's own questions run in (`agy login --status`, `agy usage`): they take no
+ * flag for agy's home, so when the operator named agy's `~/.gemini` under another home, that
+ * home is given to them. Nothing else is touched.
+ */
+export function antigravityProbeEnv(
+  env: LaunchEnv,
+  geminiDir: string | undefined,
+): Record<string, string | undefined> {
+  const named = geminiDir?.trim();
+  if (!named || !isAbsolute(named) || basename(named) !== ".gemini") {
+    return env;
+  }
+  const home = dirname(named);
+  return {
+    ...env,
+    HOME: home,
+    // Windows names its home USERPROFILE; it is moved only when the environment had one.
+    ...(env.USERPROFILE !== undefined ? { USERPROFILE: home } : {}),
+  };
 }
 
 export function buildAntigravityLaunch(input: {
@@ -88,19 +113,36 @@ export function buildAntigravityLaunch(input: {
   cwd?: string;
   /** An explicit command, used as given. */
   command?: string;
+  /**
+   * Where agy keeps its sign-in and settings, when that is not `~/.gemini` under the inherited
+   * home: absolute, and the only home agy is then given.
+   */
+  geminiDir?: string;
   /** Only when the operator chose full access: the flag skips agy's own permission checks. */
   fullAccess?: boolean;
   platform?: NodeJS.Platform;
 }): AntigravityLaunchWithSlot {
   const platform = input.platform ?? process.platform;
   const command = resolveAgyCommand({ env: input.env, command: input.command, platform });
-  const home = input.env.HOME ?? input.env.USERPROFILE ?? "";
-  if (!home) {
+  const named = input.geminiDir?.trim();
+  if (named && !isAbsolute(named)) {
     throw new AntigravityLaunchError(
-      "The user's home directory is not set, so agy's home cannot be named.",
+      "AGY_HOME_INVALID",
+      `The antigravity plugin's geminiDir setting must be an absolute path; got "${named}".`,
     );
   }
-  const slot = prepareAntigravitySessionSlotSync({ homeDir: home, sessionKey: input.sessionKey });
+  const home = input.env.HOME ?? input.env.USERPROFILE ?? "";
+  if (!named && !home) {
+    throw new AntigravityLaunchError(
+      "AGY_NOT_FOUND",
+      "The user's home directory is not set, so agy's home cannot be named. Set the antigravity plugin's geminiDir setting to where agy keeps its sign-in.",
+    );
+  }
+  const slot = prepareAntigravitySessionSlotSync({
+    homeDir: home,
+    sessionKey: input.sessionKey,
+    ...(named ? { geminiDir: named } : {}),
+  });
   // Orca's host route leaves an inherited GEMINI_API_KEY alone: agy uses it only where its own settings pick a key provider.
   const envRemove = Object.keys(input.env).filter(
     (key) =>

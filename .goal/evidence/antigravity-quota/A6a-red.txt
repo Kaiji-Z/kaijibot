@@ -1,0 +1,15 @@
+$ pnpm test extensions/antigravity
+# 2027-01-01 — before: the launch derives agy's home from the inherited HOME, so a gateway running under a throwaway home (the lab) hands agy a home with no sign-in; no setting names another one; agy's own login --status / usage take no home flag and would look in the wrong home too
+
+     × points agy at the home the operator named instead of the one it inherited — a lab or service home holds no sign-in 5ms
+     × gives agy's own questions — sign-in and quota, which take no home flag — the home the operator named 0ms
+     × reads the command, agy's home and full access, and defaults to managed 3ms
+     × launches through the default launch with the home the operator named: the slot lands under it, not under the inherited home 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { command: '/opt/agy', …(1) } to deeply equal { command: '/opt/agy', …(2) }
+AssertionError: expected [ 'acp', '--gemini-dir', …(3) ] to deeply equal [ 'acp', '--gemini-dir', …(3) ]
+TypeError: antigravityProbeEnv is not a function
+AssertionError: expected false to be true // Object.is equality
+ Test Files  3 failed | 7 passed (10)
+      Tests  4 failed | 59 passed (63)
+exit=1

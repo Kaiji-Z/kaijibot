@@ -1,0 +1,19 @@
+$ pnpm test extensions/antigravity; pnpm test src/plugins; pnpm check
+# 2027-01-01 — after: the antigravity plugin has a geminiDir setting (absolute; agy's own home by another name). The default launch passes it as --gemini-dir and puts the session slot under it; agy's own sign-in and quota questions (login --status / usage — no home flag) and /acp login run with HOME pointed at that folder's home; a relative value is refused as AGY_HOME_INVALID; unset, everything is as before (~/.gemini under the inherited home).
+
+## extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  63 passed (63)
+exit=0
+
+## src/plugins (manifest rules)
+ Test Files  112 passed (112)
+      Tests  1010 passed | 5 skipped (1015)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

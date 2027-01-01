@@ -46,8 +46,10 @@ export function prepareAntigravitySessionSlot(input: {
 export function prepareAntigravitySessionSlotSync(input: {
   homeDir: string;
   sessionKey: string;
+  /** agy's home by another name: where it keeps its sign-in when that is not under `homeDir`. */
+  geminiDir?: string;
 }): AntigravitySessionSlot {
-  const geminiDir = join(input.homeDir, ".gemini");
+  const geminiDir = input.geminiDir || join(input.homeDir, ".gemini");
   const name = antigravitySlotName(input.sessionKey);
   const folder = `${SLOT_PREFIX}${name}`;
   const dir = join(geminiDir, "sessions", folder);

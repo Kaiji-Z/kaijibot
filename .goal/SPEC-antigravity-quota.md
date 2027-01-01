@@ -116,6 +116,10 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
 - **第二次真机跑**（`A7-live-run-2.txt`，方言修完之后）：Layer 1 在真 agy 1.6.7 上全绿——握手过门槛、带身份开会话（`gemini-4-neon-high`，额度读到）、一轮真对话（`end_turn`，用量 in 18944 / out 373 / thought 332）、关掉后按 id `session/resume`（同一个会话 id）问「你是谁」仍答「我是 KaijiBot，你的主动式 AI 私人助手」——**agy 把身份留在会话里**，Orca 的这条假设成立。Layer 2 的裁判没跑成：z.ai 回 429 code 1308（coding plan 的 5 小时额度用完，20:21:55 重置）——是裁判的额度，不是被测对象的问题；等重置后重跑再勾 A7。命令：`set -a; source .env; set +a; KAIJIBOT_LIVE_TEST=1 ZAI_API_KEY=$ZAI_CODINGPLAN_KEY pnpm test extensions/antigravity/antigravity.live.test.ts`（仓库根的 `.env` 里键名是 `ZAI_CODINGPLAN_KEY`，裁判要的是 `ZAI_API_KEY`；单独跑，不与别的 live 套件并行）。验收文档里这一节编到 §11（文档已有 §1–§10；按 AGENTS.md 的 7 个工作流数法它是第 8 个），数据集 case 的 artifactKind 定为 `conversation reply (Antigravity's agent over ACP)`（数据集里原先没有文本类回复的取值）。转写里「提供商是 antigravity」这一句由 `turn-transcript.test.ts` / `dispatch-acp.test.ts` 与 A6 验，live 测试直接跑运行时、不写转写。
 - 没验到的：A7 的 Layer 2（裁判各维 ≥ 0.7）——等 z.ai 额度重置。
 
+17. **A6 的取舍（2027-01-01 执行中定）**：
+
+- **A6a 前置——agy 的家**：实验网关的 HOME 是临时目录，而启动器原先从 HOME 推 `~/.gemini`，agy 会拿到一个没有登录的家；`agy login --status` / `agy usage` 又没有 `--gemini-dir` 旗标（核过 `--help`）。按第 2 节「显式传、不靠继承的 HOME、写成回归测试」：antigravity 插件加设置 `geminiDir`（绝对路径；agy 的家换个名字）。给了它：启动照旧显式传 `--gemini-dir`，会话槽建在它下面；探测与 `/acp login` 把子进程的 HOME 指向它所在的那个家（目录名必须是 `.gemini` 才认得出家来，别的名字不猜）；相对路径报 `AGY_HOME_INVALID`；没给则一切照旧。放弃的备选：用 `os.userInfo().homedir`（读密码库、绕开 HOME）悄悄找真家——那会让测试隔离形同虚设，而且操作者该明说 agy 的家在哪。
+
 ### 1.3 现状（2027-01-01 核对过；改动前别重查，引用这里）
 
 **本机 agy（1.6.7，`/Users/kaiji/.local/bin/agy`）**
