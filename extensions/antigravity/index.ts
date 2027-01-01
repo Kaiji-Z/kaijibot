@@ -11,6 +11,22 @@ import { resolveAntigravityPluginConfig } from "./src/config.ts";
 import { ANTIGRAVITY_BACKEND_ID, createAntigravityRuntime } from "./src/runtime.ts";
 import type { AntigravityRuntime } from "./src/runtime.ts";
 
+/**
+ * The runtime the gateway's configuration registered. The plugin registry is loaded again
+ * without a configuration when a provider is resolved for a model id
+ * (`resolvePluginProviders` → `loadKaijiBotPlugins` with no config), and every plugin's
+ * `register` runs in that load with nothing behind it: registering the backend from there
+ * replaced the configured one — with a model provider configured, `/acp model` left a backend
+ * that did not know where agy was (lab, 2027-01-02). A load that carries no configuration
+ * keeps what the configuration registered; a load that carries it (the gateway's own, a
+ * reload) registers, as it always did.
+ */
+let configuredRuntime: AntigravityRuntime | undefined;
+
+function carriesConfiguration(api: KaijiBotPluginApi): boolean {
+  return Object.keys(api.config ?? {}).length > 0;
+}
+
 export default definePluginEntry({
   id: "antigravity",
   name: "Antigravity",
@@ -18,6 +34,9 @@ export default definePluginEntry({
     "Run a bot on your Google Antigravity subscription through Antigravity's own agent (agy).",
   register(api: KaijiBotPluginApi) {
     if (api.registrationMode !== "full") {
+      return;
+    }
+    if (!carriesConfiguration(api) && configuredRuntime) {
       return;
     }
     const pluginConfig = resolveAntigravityPluginConfig(api.pluginConfig);
@@ -39,6 +58,9 @@ export default definePluginEntry({
       }),
       diagnose,
     });
+    if (carriesConfiguration(api)) {
+      configuredRuntime = runtime;
+    }
     registerAcpRuntimeBackend({
       id: ANTIGRAVITY_BACKEND_ID,
       runtime,
@@ -56,6 +78,9 @@ export default definePluginEntry({
       },
       stop: async () => {
         await runtime.shutdown();
+        if (configuredRuntime === runtime) {
+          configuredRuntime = undefined;
+        }
         unregisterAcpRuntimeBackend(ANTIGRAVITY_BACKEND_ID);
       },
     });

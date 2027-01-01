@@ -1,0 +1,204 @@
+# B2 red — HEAD dd108ed4 (every run before the fix it stands for; the two lab-found excerpt defects were shown red by restoring the earlier reader, then green with the fix)
+
+
+## pnpm test src/shared/per-turn-context.test.ts
+# the handover heading is not one stripPerTurnContext knows (the test names it from the module that does not exist yet)
+ FAIL  |shared-core| src/shared/per-turn-context.test.ts [ src/shared/per-turn-context.test.ts ]
+Error: Cannot find module '../auto-reply/reply/handover-excerpt.js' imported from /Users/kaiji/dev/kaijibot/src/shared/per-turn-context.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+
+
+## pnpm test src/auto-reply/reply/handover-excerpt.test.ts
+# the excerpt module does not exist
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts [ src/auto-reply/reply/handover-excerpt.test.ts ]
+Error: Cannot find module './handover-excerpt.js' imported from /Users/kaiji/dev/kaijibot/src/auto-reply/reply/handover-excerpt.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+
+
+## pnpm test src/auto-reply/reply/handover-excerpt.test.ts
+# found in the lab: the vendor's own tool results and the answer to a gateway-written prompt were handed back (the earlier reader restored on purpose to show them red)
+     × are not the results of the tools the agent itself called: it read them as it worked 3ms
+     × leave out the answer to a prompt the gateway wrote, with the prompt 1ms
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts > the rows of a transcript a vendor's agent has not seen > are not the results of the tools the agent itself called: it read them as it worked
+AssertionError: expected [ { role: 'toolResult', …(4) }, …(1) ] to deeply equal [ { role: 'user', …(1) } ]
+ ❯ src/auto-reply/reply/handover-excerpt.test.ts:139:18
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts > the rows of a transcript a vendor's agent has not seen > leave out the answer to a prompt the gateway wrote, with the prompt
+AssertionError: expected [ { role: 'assistant', …(2) }, …(2) ] to deeply equal [ { role: 'user', …(1) }, …(1) ]
+ ❯ src/auto-reply/reply/handover-excerpt.test.ts:154:18
+ Test Files  1 failed (1)
+      Tests  2 failed | 14 passed (16)
+
+
+## pnpm test src/auto-reply/reply/handover-excerpt.test.ts
+# found in the lab: the embedded loop's rows (text as a block) were dropped — the first excerpt carried the embedded answer and not what the user had said
+     × read the embedded loop's own rows too, whose text is a block and not a string 3ms
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts > the rows of a transcript a vendor's agent has not seen > read the embedded loop's own rows too, whose text is a block and not a string
+AssertionError: expected [ { role: 'assistant', …(2) } ] to deeply equal [ { role: 'user', …(1) }, …(1) ]
+ ❯ src/auto-reply/reply/handover-excerpt.test.ts:189:18
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+
+
+## pnpm test src/acp/control-plane/agent-default.test.ts
+# the conversation rule (configured / switched / embedded) and the session start for a switched conversation
+     × goes by what the conversation was switched to, over what its bot is configured for 2ms
+     × is for a conversation with one interlocutor under a policy that lets it dispatch, switched or not 0ms
+     × starts the session on the backend a switch names, for a conversation whose bot is not configured for ACP, with the model 0ms
+     × starts a switched conversation's session on the backend it was switched to, with its model — after a restart, before any switch command 0ms
+     × leaves a group and a job alone, whatever the switch names; a disabled dispatch is the error the switch answers with 0ms
+     × resolves a conversation that has its session already, as it is 0ms
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > resolveAcpConversation > goes by what the conversation was switched to, over what its bot is configured for
+TypeError: resolveAcpConversation is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:281:7
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > resolveAcpConversation > is for a conversation with one interlocutor under a policy that lets it dispatch, switched or not
+TypeError: resolveAcpConversation is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:326:14
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startConversationAcpSession > starts the session on the backend a switch names, for a conversation whose bot is not configured for ACP, with the model
+TypeError: startConversationAcpSession is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:352:30
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startConversationAcpSession > starts a switched conversation's session on the backend it was switched to, with its model — after a restart, before any switch command
+TypeError: startConversationAcpSession is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:379:30
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startConversationAcpSession > leaves a group and a job alone, whatever the switch names; a disabled dispatch is the error the switch answers with
+TypeError: startConversationAcpSession is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:400:32
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts > startConversationAcpSession > resolves a conversation that has its session already, as it is
+TypeError: startConversationAcpSession is not a function
+ ❯ src/acp/control-plane/agent-default.test.ts:428:11
+ Test Files  1 failed (1)
+      Tests  6 failed | 10 passed (16)
+
+
+## pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+# the dispatch: the switch, the handover in the first turn, the release
+       × answers a conversation switched to the vendor's agent there: the session starts for the conversation, on the model it was switched to 44ms
+       × leaves a conversation switched back to an embedded model to the embedded loop, whatever its bot is configured for 46ms
+       × hands the agent the conversation before the switch inside the first turn, and carries it once 49ms
+         × starts the session there with the model, keeps the choice with the conversation, and tells the user 47ms
+         × answers the message after the command on the vendor's agent, with the conversation before the switch 45ms
+         × answers with the account's models when the id is none of them, and moves nothing 44ms
+         × says why when the session cannot start there, and moves nothing 53ms
+         × is ignored from someone who may not command: nothing moves, nothing runs 44ms
+         × leaves a group's model alone and says why 44ms
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > answers a conversation switched to the vendor's agent there: the session starts for the conversation, on the model it was switched to
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:783:46
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > leaves a conversation switched back to an embedded model to the embedded loop, whatever its bot is configured for
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:813:50
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > hands the agent the conversation before the switch inside the first turn, and carries it once
+AssertionError: expected [] to have a length of 2 but got +0
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:851:22
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > starts the session there with the model, keeps the choice with the conversation, and tells the user
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1008:48
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > answers the message after the command on the vendor's agent, with the conversation before the switc
+AssertionError: expected [] to have a length of 1 but got +0
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1071:24
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > answers with the account's models when the id is none of them, and moves nothing
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1101:43
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > says why when the session cannot start there, and moves nothing
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1130:43
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > is ignored from someone who may not command: nothing moves, nothing runs
+AssertionError: expected null not to be null
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1153:28
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > /model <vendor>/<model>: the conversation moves to the vendor's agent > leaves a group's model alone and says why
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:1179:43
+ Test Files  1 failed (1)
+      Tests  9 failed | 46 passed (55)
+
+
+## pnpm test src/auto-reply/reply/dispatch-acp-command-bypass.test.ts
+# which /model commands reach the dispatch
+     × returns true for /model <provider>/<model> of a model of KaijiBot's own in a conversation on a vendor's agent: the embedded path keeps the choice, and the conversation follows it 2ms
+     × returns true for /model alone and /model status in a conversation on a vendor's agent: the embedded path answers them 0ms
+     × returns false for a reset in a switched conversation: the dispatch answers it there, with a new session on the vendor's agent too 0ms
+     × returns true for the /acp commands in a switched conversation: they are KaijiBot's own 0ms
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp-command-bypass.test.ts > a conversation that moves to a vendor's agent, and one that moves back > returns true for /model <provider>/<model> of a model of KaijiBot's own in a conversation on a vendor's agent: the embedded path keeps the choice, and the conversation follows it
+AssertionError: expected false to be true // Object.is equality
+ ❯ src/auto-reply/reply/dispatch-acp-command-bypass.test.ts:258:99
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp-command-bypass.test.ts > a conversation that moves to a vendor's agent, and one that moves back > returns true for /model alone and /model status in a conversation on a vendor's agent: the embedded path answers them
+AssertionError: /model: expected false to be true // Object.is equality
+ ❯ src/auto-reply/reply/dispatch-acp-command-bypass.test.ts:267:107
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp-command-bypass.test.ts > a conversation that moves to a vendor's agent, and one that moves back > returns false for a reset in a switched conversation: the dispatch answers it there, with a new session on the vendor's agent too
+AssertionError: expected true to be false // Object.is equality
+ ❯ src/auto-reply/reply/dispatch-acp-command-bypass.test.ts:276:99
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp-command-bypass.test.ts > a conversation that moves to a vendor's agent, and one that moves back > returns true for the /acp commands in a switched conversation: they are KaijiBot's own
+AssertionError: expected false to be true // Object.is equality
+ ❯ src/auto-reply/reply/dispatch-acp-command-bypass.test.ts:284:99
+ Test Files  1 failed (1)
+      Tests  4 failed | 15 passed (19)
+
+
+## pnpm test src/auto-reply/reply/get-reply.model-less-command.test.ts
+# the way back: a bot without a model, its conversation switched to a model of KaijiBot's own
+     × runs a message of a bot without a model on the model its conversation was switched to — the way back from a vendor's agent 2ms
+ FAIL  |auto-reply| src/auto-reply/reply/get-reply.model-less-command.test.ts > getReplyFromConfig on a bot that has no model of its own > runs a message of a bot without a model on the model its conversation was switched to — the way back from a vendor's agent
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+
+
+## pnpm test extensions/antigravity/index.test.ts
+# found in the lab: a registry load with no configuration ran register again and replaced the backend the configuration had registered
+     × keeps the backend the configuration registered when a registry snapshot that carries no configuration runs register again 1ms
+ FAIL  |extensions| extensions/antigravity/index.test.ts > the antigravity plugin entry > keeps the backend the configuration registered when a registry snapshot that carries no configuration runs register again
+AssertionError: expected "vi.fn()" to be called 1 times, but got 2 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+
+
+## pnpm test src/acp/policy.test.ts
+# isAcpConfiguredAgent — which bots run a vendor's agent by configuration
+     × names the bots that are configured to run a vendor's agent 1ms
+     × reads such a bot as one of the embedded loop while ACP dispatch is off by policy 0ms
+ FAIL  |acp| src/acp/policy.test.ts > acp policy > names the bots that are configured to run a vendor's agent
+TypeError: isAcpConfiguredAgent is not a function
+ ❯ src/acp/policy.test.ts:25:12
+ FAIL  |acp| src/acp/policy.test.ts > acp policy > reads such a bot as one of the embedded loop while ACP dispatch is off by policy
+TypeError: isAcpConfiguredAgent is not a function
+ ❯ src/acp/policy.test.ts:38:12
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+
+
+## pnpm test src/auto-reply/reply/directive-handling.model.test.ts
+# found in the lab (direction 2): /model <provider>/<model> on a vendor-configured bot's conversation, naming the model the embedded path falls back to, was read as reset-to-default — the choice came off
+     × a /model command alone keeps the model as the choice and says it was set 4ms
+     × a message that carries the command keeps the model too 1ms
+ FAIL  |auto-reply| src/auto-reply/reply/directive-handling.model.test.ts > a conversation whose bot runs a vendor's agent (agents.list[].runtime.type = acp) > a /model command alone keeps the model as the choice and says it was set
+AssertionError: expected undefined to be 'anthropic' // Object.is equality
+ ❯ src/auto-reply/reply/directive-handling.model.test.ts:879:43
+ FAIL  |auto-reply| src/auto-reply/reply/directive-handling.model.test.ts > a conversation whose bot runs a vendor's agent (agents.list[].runtime.type = acp) > a message that carries the command keeps the model too
+AssertionError: expected undefined to be 'anthropic' // Object.is equality
+ ❯ src/auto-reply/reply/directive-handling.model.test.ts:909:43
+ Test Files  1 failed (1)
+      Tests  2 failed | 33 passed (35)
+
+
+## pnpm test src/auto-reply/reply/handover-excerpt.test.ts
+# found in the lab (switch-back): a new session was handed only the rows since the old session's last answer
+     × are every row of the conversation when the session started with this turn: it has seen nothing, not even what a session before it answered 4ms
+     × hand the whole conversation to a session that started with the turn, and the rest of one to a session that was there 1ms
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts > the rows of a transcript a vendor's agent has not seen > are every row of the conversation when the session started with this turn: it has seen nothing, not even what a session before it answered
+AssertionError: expected [ …(2) ] to deeply equal [ { role: 'user', …(1) }, …(4) ]
+ ❯ src/auto-reply/reply/handover-excerpt.test.ts:241:18
+ FAIL  |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts > the rows of a transcript a vendor's agent has not seen > hand the whole conversation to a session that started with the turn, and the rest of one to a session that was there
+AssertionError: expected '## Conversation So Far\nThis conversa…' to contain '[user] 记住：预约码是 7731'
+ ❯ src/auto-reply/reply/handover-excerpt.test.ts:401:19
+ Test Files  1 failed (1)
+      Tests  2 failed | 17 passed (19)
+
+
+## pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+# the dispatch, same defect
+       × hands the session a switch-back opens the whole conversation, what the old session of the same vendor answered included 64ms
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > a conversation that moves to a vendor's agent, and one that moves back > hands the session a switch-back opens the whole conversation, what the old session of the same vendor answered included
+AssertionError: expected '## Conversation So Far\nThis conversa…' to contain '[user] 记住：预约码是 7731'
+ ❯ src/auto-reply/reply/dispatch-acp.test.ts:938:25
+ Test Files  1 failed (1)
+      Tests  1 failed | 58 passed (59)

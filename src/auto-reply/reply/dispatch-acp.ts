@@ -1,6 +1,6 @@
 import {
-  isAcpConfiguredAgentConversation,
-  startAcpSessionForConfiguredAgent,
+  resolveAcpConversation,
+  startConversationAcpSession,
 } from "../../acp/control-plane/agent-default.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../../acp/policy.js";
 import { formatAcpRuntimeErrorText } from "../../acp/runtime/error-text.js";
@@ -42,6 +42,8 @@ import {
   type AcpDispatchDeliveryCoordinator,
 } from "./dispatch-acp-delivery.js";
 import { type AcpResetOutcome, resetAcpConfiguredConversation } from "./dispatch-acp-reset.js";
+import { type AcpSwitchOutcome, switchAcpConversation } from "./dispatch-acp-switch.js";
+import { resolveHandoverExcerpt } from "./handover-excerpt.js";
 import { buildInboundUserContextPrefix } from "./inbound-meta.js";
 import type { ReplyDispatcher, ReplyDispatchKind } from "./reply-dispatcher.js";
 
@@ -108,12 +110,17 @@ function resolveAcpPromptText(ctx: FinalizedMsgContext): string {
  * handshake after a long gap) — then the user's words. A vendor's agent has none of the
  * embedded loop's tools, so the section that names them is not built. A part that cannot be
  * built is left out; the user's words always go.
+ *
+ * One part is the vendor's agent's alone: the conversation before it, when the conversation
+ * moved there and this is its first turn (`handover-excerpt.ts`) — after the envelope, before
+ * the cognitive sections, as the recalled memory stands before them on the embedded path.
  */
 async function resolveAcpTurnPromptText(params: {
   ctx: FinalizedMsgContext;
   cfg: KaijiBotConfig;
   agentId: string;
   body: string;
+  handover?: string;
 }): Promise<string> {
   const { ctx, cfg, agentId, body } = params;
   const parts: string[] = [];
@@ -126,6 +133,9 @@ async function resolveAcpTurnPromptText(params: {
     );
   } catch (error) {
     logVerbose(`dispatch-acp: inbound context for the turn failed: ${formatErrorMessage(error)}`);
+  }
+  if (params.handover) {
+    parts.push(params.handover);
   }
   try {
     const cognitive = await buildMessageCognitiveContext({
@@ -248,6 +258,8 @@ async function finalizeAcpTurnOutput(params: {
   sessionTtsAuto?: TtsAutoMode;
   ttsChannel?: string;
   shouldEmitResolvedIdentityNotice: boolean;
+  /** A line for the user after the turn's reply, when the turn was also a command (a model switch). */
+  trailingNotice?: string;
 }): Promise<boolean> {
   await params.delivery.settleVisibleText();
   let queuedFinal =
@@ -301,6 +313,15 @@ async function finalizeAcpTurnOutput(params: {
       { text: accumulatedBlockText },
       { skipTts: true },
     );
+    queuedFinal = queuedFinal || delivered;
+  }
+
+  if (params.trailingNotice) {
+    // After the reply the turn gave, as the resolved-identity notice stands after it: the
+    // answer is what the user asked for; the notice says where the conversation goes on.
+    const delivered = await params.delivery.deliver("final", {
+      text: prefixSystemMessage(params.trailingNotice),
+    });
     queuedFinal = queuedFinal || delivered;
   }
 
@@ -358,16 +379,27 @@ export async function tryDispatchAcpReply(params: {
 
   const { getAcpSessionManager } = await loadDispatchAcpManagerRuntime();
   const acpManager = getAcpSessionManager();
-  // A reset in the conversation of a bot that runs on a vendor's agent is answered here, with a
-  // new session on both sides (dispatch-acp-reset.ts); the turn goes on as any turn would.
+  const agentId = resolveAgentIdFromSessionKey(sessionKey);
+  // What the session store keeps for the conversation: where it was switched to, where its
+  // transcript is.
+  const { readAcpSessionEntry } = await loadDispatchAcpSessionRuntime();
+  const sessionEntry = readAcpSessionEntry({ cfg: params.cfg, sessionKey })?.entry;
+  // A conversation that runs on a vendor's agent: its bot is configured for it, or it was
+  // switched to it (`/model <vendor>/<model>`). Every turn of it is the vendor's, except its
+  // KaijiBot commands.
+  const acpConversation = resolveAcpConversation({ cfg: params.cfg, sessionKey, sessionEntry });
+  const commandText = resolveAcpCommandCandidateText(params.ctx);
+
+  // A reset in such a conversation is answered here, with a new session on both sides
+  // (dispatch-acp-reset.ts); the turn goes on as any turn would.
   let reset: AcpResetOutcome = { kind: "none" };
-  if (isAcpConfiguredAgentConversation({ cfg: params.cfg, sessionKey })) {
+  if (acpConversation) {
     reset = await resetAcpConfiguredConversation({
       ctx: params.ctx,
       cfg: params.cfg,
       sessionKey,
-      agentId: resolveAgentIdFromSessionKey(sessionKey),
-      text: resolveAcpCommandCandidateText(params.ctx),
+      agentId,
+      text: commandText,
       manager: acpManager,
     });
     if (reset.kind === "ignored") {
@@ -377,21 +409,77 @@ export async function tryDispatchAcpReply(params: {
       return { queuedFinal: false, counts };
     }
   }
+
+  // `/model <vendor>/<model>` moves any conversation to a vendor's agent (dispatch-acp-switch.ts).
+  let switchOutcome: AcpSwitchOutcome = { kind: "none" };
+  if (reset.kind === "none") {
+    switchOutcome = await switchAcpConversation({
+      ctx: params.ctx,
+      cfg: params.cfg,
+      sessionKey,
+      text: commandText,
+      manager: acpManager,
+      ...(sessionEntry ? { sessionEntry } : {}),
+    });
+    if (switchOutcome.kind === "ignored") {
+      const counts = params.dispatcher.getQueuedCounts();
+      params.recordProcessed("completed", { reason: "acp_switch_ignored" });
+      params.markIdle("message_completed");
+      return { queuedFinal: false, counts };
+    }
+    if (switchOutcome.kind === "released") {
+      // The conversation is the embedded loop's from here; its path answers the command.
+      return null;
+    }
+    if (switchOutcome.kind === "reply") {
+      const switchDelivery = createAcpDispatchDeliveryCoordinator({
+        cfg: params.cfg,
+        ctx: params.ctx,
+        dispatcher: params.dispatcher,
+        inboundAudio: params.inboundAudio,
+        sessionTtsAuto: params.sessionTtsAuto,
+        ttsChannel: params.ttsChannel,
+        suppressUserDelivery: params.suppressUserDelivery,
+        shouldRouteToOriginating: params.shouldRouteToOriginating,
+        originatingChannel: params.originatingChannel,
+        originatingTo: params.originatingTo,
+        onReplyStart: params.onReplyStart,
+      });
+      const delivered = await switchDelivery.deliver("final", {
+        text: switchOutcome.text,
+        ...(switchOutcome.isError ? { isError: true } : {}),
+      });
+      const counts = params.dispatcher.getQueuedCounts();
+      switchDelivery.applyRoutedCounts(counts);
+      params.recordProcessed("completed", {
+        reason: switchOutcome.isError ? "acp_error:acp_model_switch" : "acp_model_switch",
+      });
+      params.markIdle("message_completed");
+      return { queuedFinal: delivered, counts };
+    }
+  }
+
+  // Whether the vendor's session started with this turn — here, or by the switch that moved the
+  // conversation here. Such a session has seen nothing of the conversation, and the excerpt hands
+  // it all (handover-excerpt.ts); a session that was there has seen its own turns.
+  let sessionStartedHere = switchOutcome.kind === "switched" && switchOutcome.sessionStarted;
   let acpResolution = acpManager.resolveSession({
     cfg: params.cfg,
     sessionKey,
   });
   let startError: AcpRuntimeError | null = null;
   if (acpResolution.kind === "none") {
-    // A bot configured for ACP answers its own conversations on it: the first message starts the
-    // session here, with no spawn before it. Any other conversation stays none, and falls through.
+    // The first message of a conversation that runs on a vendor's agent starts the session here,
+    // with no spawn before it. Any other conversation stays none, and falls through.
     try {
-      acpResolution = await startAcpSessionForConfiguredAgent({
+      acpResolution = await startConversationAcpSession({
         cfg: params.cfg,
         sessionKey,
         manager: acpManager,
+        ...(sessionEntry ? { sessionEntry } : {}),
         ...(reset.kind === "reset" ? { runtimeOptions: reset.runtimeOptions } : {}),
       });
+      sessionStartedHere = acpResolution.kind === "ready";
     } catch (error) {
       startError = toAcpRuntimeError({
         error,
@@ -564,7 +652,13 @@ export async function tryDispatchAcpReply(params: {
       }
     }
 
-    const bodyText = reset.kind === "reset" ? reset.body : resolveAcpPromptText(params.ctx);
+    // A reset and a switch answer the message they carry, not the command.
+    const bodyText =
+      reset.kind === "reset"
+        ? reset.body
+        : switchOutcome.kind === "switched"
+          ? switchOutcome.body
+          : resolveAcpPromptText(params.ctx);
     const attachments = hasInboundMediaForAcp(params.ctx)
       ? await resolveAcpAttachments({ ctx: params.ctx, cfg: params.cfg })
       : [];
@@ -582,11 +676,27 @@ export async function tryDispatchAcpReply(params: {
       logVerbose(`dispatch-acp: start reply lifecycle failed: ${formatErrorMessage(error)}`);
     }
 
+    // The conversation before this one, when the conversation moved to the vendor's agent and
+    // the agent has not seen it — the first turn there carries it, once (the accepted turn is in
+    // the transcript under the vendor from then on). A session that started with this turn has
+    // seen nothing: the whole conversation travels. A reset opens a new conversation: nothing of
+    // the old one travels into it.
+    const handover =
+      reset.kind === "reset" || acpResolution.kind !== "ready"
+        ? ""
+        : await resolveHandoverExcerpt({
+            agentId: resolveAgentIdFromSessionKey(canonicalSessionKey),
+            sessionKey: canonicalSessionKey,
+            backend: normalizeOptionalLowercaseString(acpResolution.meta.backend) ?? "",
+            ...(sessionEntry ? { sessionEntry } : {}),
+            ...(sessionStartedHere ? { sessionStartedWithThisTurn: true } : {}),
+          });
     promptText = await resolveAcpTurnPromptText({
       ctx: params.ctx,
       cfg: params.cfg,
       agentId: resolveAgentIdFromSessionKey(canonicalSessionKey),
       body: bodyText,
+      ...(handover ? { handover } : {}),
     });
 
     turnStarted = true;
@@ -647,6 +757,7 @@ export async function tryDispatchAcpReply(params: {
         sessionTtsAuto: params.sessionTtsAuto,
         ttsChannel: params.ttsChannel,
         shouldEmitResolvedIdentityNotice,
+        ...(switchOutcome.kind === "switched" ? { trailingNotice: switchOutcome.ack } : {}),
       })) || queuedFinal;
 
     const counts = params.dispatcher.getQueuedCounts();

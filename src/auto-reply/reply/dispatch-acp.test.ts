@@ -1,21 +1,37 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AcpRuntimeError } from "../../acp/runtime/errors.js";
+import {
+  registerAcpRuntimeBackend,
+  unregisterAcpRuntimeBackend,
+} from "../../acp/runtime/registry.js";
 import type { AcpSessionStoreEntry } from "../../acp/runtime/session-meta.js";
+import type { AcpRuntime } from "../../acp/runtime/types.js";
 import { cleanAfterTurnWords } from "../../cognitive/entry/after-turn.js";
 import type { KaijiBotConfig } from "../../config/config.js";
-import { resolveDefaultSessionStorePath } from "../../config/sessions/paths.js";
+import {
+  resolveDefaultSessionStorePath,
+  resolveSessionTranscriptPath,
+} from "../../config/sessions/paths.js";
 import { onAgentEvent } from "../../infra/agent-events.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import type { MediaUnderstandingSkipError } from "../../media-understanding/errors.js";
 import { stripPerTurnContext } from "../../shared/per-turn-context.js";
 import { withFetchPreconnect } from "../../test-utils/fetch-mock.js";
 import { resolveAcpAttachments } from "./dispatch-acp-attachments.js";
+import { HANDOVER_ACK_SENTENCE, HANDOVER_HEADING } from "./handover-excerpt.js";
 import type { ReplyDispatcher } from "./reply-dispatcher.js";
 import { buildTestCtx } from "./test-ctx.js";
 import { createAcpSessionMeta, createAcpTestConfig } from "./test-fixtures/acp-runtime.js";
+
+// A vendor's agent a conversation can be switched to (B2); the registry is a global the reset
+// of modules leaves alone.
+registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+afterAll(() => {
+  unregisterAcpRuntimeBackend("antigravity");
+});
 
 const managerMocks = vi.hoisted(() => ({
   resolveSession: vi.fn(),
@@ -23,6 +39,8 @@ const managerMocks = vi.hoisted(() => ({
   getSessionStatus: vi.fn(),
   initializeSession: vi.fn(),
   closeSession: vi.fn(),
+  listSessionModels: vi.fn(),
+  setSessionConfigOption: vi.fn(),
   getObservabilitySnapshot: vi.fn(() => ({
     turns: { queueDepth: 0 },
     runtimeCache: { activeSessions: 0 },
@@ -378,6 +396,8 @@ describe("tryDispatchAcpReply", () => {
     managerMocks.initializeSession.mockReset();
     managerMocks.closeSession.mockReset();
     managerMocks.closeSession.mockResolvedValue({ runtimeClosed: true, metaCleared: true });
+    managerMocks.listSessionModels.mockReset();
+    managerMocks.setSessionConfigOption.mockReset();
     cognitiveMocks.fireAfterTurn.mockReset();
     resetMocks.initSessionState.mockReset();
     resetMocks.emitResetCommandHooks.mockReset();
@@ -701,6 +721,797 @@ describe("tryDispatchAcpReply", () => {
       expect(resetMocks.initSessionState).not.toHaveBeenCalled();
       expect(managerMocks.closeSession).not.toHaveBeenCalled();
       expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a conversation that moves to a vendor's agent, and one that moves back", () => {
+    const mainKey = "agent:main:main";
+    // A bot with a model of its own, not configured for ACP: its conversations run the embedded loop.
+    const cfg = createAcpTestConfig() as KaijiBotConfig;
+    const switchedEntry = {
+      sessionId: "session-9",
+      providerOverride: "antigravity",
+      modelOverride: "gemini-4-carbon-low",
+      modelOverrideSource: "user" as const,
+    };
+    const antigravityMeta = createAcpSessionMeta({
+      backend: "antigravity",
+      agent: "main",
+      runtimeOptions: { model: "gemini-4-carbon-low" },
+    });
+
+    function conversationEntry(entry: Record<string, unknown>) {
+      return {
+        cfg,
+        storePath: "/tmp/sessions.json",
+        sessionKey: mainKey,
+        storeSessionKey: mainKey,
+        entry: entry as AcpSessionStoreEntry["entry"],
+      } as AcpSessionStoreEntry;
+    }
+
+    /** The conversation has no session there yet; starting one makes the next resolution ready. */
+    function mockSessionStartingOnAntigravity() {
+      managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
+      managerMocks.initializeSession.mockImplementation(async () => {
+        managerMocks.resolveSession.mockReturnValue({
+          kind: "ready",
+          sessionKey: mainKey,
+          meta: antigravityMeta,
+        });
+        return {
+          runtime: {},
+          handle: {
+            sessionKey: mainKey,
+            backend: "antigravity",
+            runtimeSessionName: "antigravity:s9",
+          },
+          meta: antigravityMeta,
+        };
+      });
+    }
+
+    function transcript(...rows: Array<Record<string, unknown>>): string {
+      return [
+        JSON.stringify({ type: "session", id: "session-9" }),
+        ...rows.map((row) => JSON.stringify(row)),
+      ].join("\n");
+    }
+
+    const userRow = (content: string) => ({ type: "message", message: { role: "user", content } });
+    const assistantRow = (text: string, provider: string) => ({
+      type: "message",
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text }],
+        provider,
+        model: "some-model",
+        stopReason: "stop",
+      },
+    });
+
+    it("answers a conversation switched to the vendor's agent there: the session starts for the conversation, on the model it was switched to", async () => {
+      mockSessionStartingOnAntigravity();
+      sessionMetaMocks.readAcpSessionEntry.mockReturnValue(conversationEntry(switchedEntry));
+
+      const result = await runDispatch({ bodyForAgent: "hello", cfg, sessionKeyOverride: mainKey });
+
+      expect(managerMocks.initializeSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionKey: mainKey,
+          agent: "main",
+          backendId: "antigravity",
+          runtimeOptions: { model: "gemini-4-carbon-low" },
+        }),
+      );
+      expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
+      expect(result).not.toBeNull();
+    });
+
+    it("leaves a conversation switched back to an embedded model to the embedded loop, whatever its bot is configured for", async () => {
+      managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
+      sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+        conversationEntry({
+          sessionId: "session-9",
+          providerOverride: "zai",
+          modelOverride: "glm-5.4",
+          modelOverrideSource: "user",
+        }),
+      );
+      const acpBot = createAcpTestConfig({
+        agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+      } as KaijiBotConfig);
+
+      for (const config of [cfg, acpBot]) {
+        const result = await runDispatch({
+          bodyForAgent: "hello",
+          cfg: config,
+          sessionKeyOverride: mainKey,
+        });
+        expect(result).toBeNull();
+      }
+      expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+      expect(managerMocks.runTurn).not.toHaveBeenCalled();
+    });
+
+    it("hands the agent the conversation before the switch inside the first turn, and carries it once", async () => {
+      mockSessionStartingOnAntigravity();
+      const sessionFile = resolveSessionTranscriptPath("session-9", "main");
+      await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+      try {
+        await fs.writeFile(
+          sessionFile,
+          transcript(
+            userRow("[Fri 2027-01-01 21:24 GMT+8] 记住：暗号是 blue-42"),
+            assistantRow("记住了，暗号是 blue-42。", "zai"),
+          ),
+          "utf-8",
+        );
+        sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+          conversationEntry({ ...switchedEntry, sessionFile }),
+        );
+        const sent: string[] = [];
+        managerMocks.runTurn.mockImplementation(
+          async ({
+            text,
+            onEvent,
+          }: {
+            text: string;
+            onEvent?: (event: unknown) => Promise<void>;
+          }) => {
+            sent.push(text);
+            await onEvent?.({
+              type: "text_delta",
+              text: "暗号是 blue-42。",
+              tag: "agent_message_chunk",
+            });
+            await onEvent?.({ type: "done" });
+          },
+        );
+
+        await runDispatch({ bodyForAgent: "暗号是什么？", cfg, sessionKeyOverride: mainKey });
+        // The accepted turn is in the transcript under the vendor, as the dispatch writes it.
+        await fs.appendFile(
+          sessionFile,
+          `\n${[userRow("暗号是什么？"), assistantRow("暗号是 blue-42。", "antigravity")].map((row) => JSON.stringify(row)).join("\n")}`,
+          "utf-8",
+        );
+        await runDispatch({ bodyForAgent: "还有呢？", cfg, sessionKeyOverride: mainKey });
+
+        expect(sent).toHaveLength(2);
+        // The first turn on the vendor's agent carries what was said before it, in front of the words.
+        expect(sent[0]).toContain(HANDOVER_HEADING);
+        expect(sent[0]).toContain("[user] 记住：暗号是 blue-42");
+        expect(sent[0]).toContain("[assistant] 记住了，暗号是 blue-42。");
+        expect(sent[0]?.endsWith("暗号是什么？")).toBe(true);
+        // The stored turn shows the user's words only.
+        expect(stripPerTurnContext(sent[0] ?? "")).toBe("暗号是什么？");
+        // The vendor answered the one before: nothing of the past travels again.
+        expect(sent[1]).not.toContain(HANDOVER_HEADING);
+        expect(sent[1]).not.toContain("blue-42");
+        expect(sent[1]?.endsWith("还有呢？")).toBe(true);
+      } finally {
+        await fs.rm(sessionFile, { force: true });
+      }
+    });
+
+    it("hands the session a switch-back opens the whole conversation, what the old session of the same vendor answered included", async () => {
+      // The lab, 2027-01-02: a conversation went vendor → KaijiBot's own model → vendor. The
+      // switch-back opened a new session, and its first turn's excerpt held only the rows since
+      // the old session's last answer — the fact the user had told the old one was not in it.
+      const sessionFile = resolveSessionTranscriptPath("session-9", "main");
+      await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+      try {
+        await fs.writeFile(
+          sessionFile,
+          transcript(
+            userRow("[Fri 2027-01-01 21:24 GMT+8] 记住：预约码是 7731"),
+            assistantRow("记下了：预约码 7731。", "antigravity"),
+            userRow("预约码是什么？"),
+            assistantRow("预约码是 7731。", "zai"),
+          ),
+          "utf-8",
+        );
+        sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+          conversationEntry({ ...switchedEntry, sessionFile }),
+        );
+        mockSessionStartingOnAntigravity();
+        const sent: string[] = [];
+        managerMocks.runTurn.mockImplementation(
+          async ({
+            text,
+            onEvent,
+          }: {
+            text: string;
+            onEvent?: (event: unknown) => Promise<void>;
+          }) => {
+            sent.push(text);
+            await onEvent?.({ type: "done" });
+          },
+        );
+
+        await runDispatch({ bodyForAgent: "预约码是什么？", cfg, sessionKeyOverride: mainKey });
+
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toContain(HANDOVER_HEADING);
+        // What the old session of the vendor had seen travels too: the new one has seen nothing.
+        expect(sent[0]).toContain("[user] 记住：预约码是 7731");
+        expect(sent[0]).toContain("[assistant] 记下了：预约码 7731。");
+        expect(sent[0]).toContain("[user] 预约码是什么？");
+        expect(sent[0]).toContain("[assistant] 预约码是 7731。");
+        expect(sent[0]?.endsWith("预约码是什么？")).toBe(true);
+      } finally {
+        await fs.rm(sessionFile, { force: true });
+      }
+    });
+
+    it("hands it the whole conversation in the turn after the bare switch too: the session is there, and its stored reply says it opened", async () => {
+      const sessionFile = resolveSessionTranscriptPath("session-9", "main");
+      await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+      try {
+        await fs.writeFile(
+          sessionFile,
+          transcript(
+            userRow("[Fri 2027-01-01 21:24 GMT+8] 记住：预约码是 7731"),
+            assistantRow("记下了：预约码 7731。", "antigravity"),
+            assistantRow("Model set to zai/glm-5.4.", "kaijibot"),
+            userRow("预约码是什么？"),
+            assistantRow("预约码是 7731。", "zai"),
+            assistantRow(
+              `Model set to antigravity/gemini-4-carbon-low (Gemini Carbon (Low)). ${HANDOVER_ACK_SENTENCE}`,
+              "kaijibot",
+            ),
+          ),
+          "utf-8",
+        );
+        sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+          conversationEntry({ ...switchedEntry, sessionFile }),
+        );
+        // The switch opened the session in the turn before: it resolves as it is.
+        managerMocks.resolveSession.mockReturnValue({
+          kind: "ready",
+          sessionKey: mainKey,
+          meta: antigravityMeta,
+        });
+        const sent: string[] = [];
+        managerMocks.runTurn.mockImplementation(
+          async ({
+            text,
+            onEvent,
+          }: {
+            text: string;
+            onEvent?: (event: unknown) => Promise<void>;
+          }) => {
+            sent.push(text);
+            await onEvent?.({ type: "done" });
+          },
+        );
+
+        await runDispatch({ bodyForAgent: "预约码是什么？", cfg, sessionKeyOverride: mainKey });
+
+        expect(sent).toHaveLength(1);
+        expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+        expect(sent[0]).toContain(HANDOVER_HEADING);
+        expect(sent[0]).toContain("[user] 记住：预约码是 7731");
+        expect(sent[0]).toContain("[assistant] 记下了：预约码 7731。");
+        expect(sent[0]).toContain("[assistant] 预约码是 7731。");
+        expect(sent[0]?.endsWith("预约码是什么？")).toBe(true);
+      } finally {
+        await fs.rm(sessionFile, { force: true });
+      }
+    });
+
+    it("carries nothing of the old conversation into the session a reset opens", async () => {
+      const sessionFile = resolveSessionTranscriptPath("session-9", "main");
+      await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+      try {
+        await fs.writeFile(
+          sessionFile,
+          transcript(userRow("记住：暗号是 blue-42"), assistantRow("记住了。", "antigravity")),
+          "utf-8",
+        );
+        sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+          conversationEntry({ ...switchedEntry, sessionFile }),
+        );
+        // The reset closes the vendor's session; the turn starts a new one, and the transcript
+        // starts a new one too (initSessionState archives the old).
+        let closed = false;
+        managerMocks.resolveSession.mockImplementation(
+          (): { kind: "ready" | "none"; sessionKey: string; meta?: typeof antigravityMeta } =>
+            closed
+              ? { kind: "none", sessionKey: mainKey }
+              : { kind: "ready", sessionKey: mainKey, meta: antigravityMeta },
+        );
+        managerMocks.closeSession.mockImplementation(async () => {
+          closed = true;
+          return { runtimeClosed: true, metaCleared: true };
+        });
+        managerMocks.initializeSession.mockImplementation(async () => {
+          closed = false;
+          return {
+            runtime: {},
+            handle: { sessionKey: mainKey, backend: "antigravity" },
+            meta: antigravityMeta,
+          };
+        });
+        resetMocks.initSessionState.mockResolvedValue({
+          sessionCtx: {},
+          sessionEntry: { sessionId: "session-10" },
+          previousSessionEntry: switchedEntry,
+          sessionStore: {},
+          sessionKey: mainKey,
+          sessionId: "session-10",
+          isNewSession: true,
+          resetTriggered: true,
+          systemSent: false,
+          abortedLastRun: false,
+          storePath: "/tmp/sessions.json",
+          sessionScope: "per-sender",
+          groupResolution: undefined,
+          isGroup: false,
+          triggerBodyNormalized: "/new",
+          bodyStripped: "从头开始",
+        });
+        resetMocks.emitResetCommandHooks.mockResolvedValue(undefined);
+
+        await runDispatch({
+          bodyForAgent: "[Fri 2027-01-01 21:24 GMT+8] /new 从头开始",
+          cfg,
+          sessionKeyOverride: mainKey,
+          ctxOverrides: {
+            CommandBody: "/new 从头开始",
+            BodyForCommands: "/new 从头开始",
+            CommandAuthorized: true,
+          },
+        });
+
+        const sent = String(managerMocks.runTurn.mock.calls[0]?.[0]?.text);
+        expect(sent.endsWith("从头开始")).toBe(true);
+        expect(sent).not.toContain(HANDOVER_HEADING);
+        expect(sent).not.toContain("blue-42");
+      } finally {
+        await fs.rm(sessionFile, { force: true });
+      }
+    });
+
+    describe("/model <vendor>/<model>: the conversation moves to the vendor's agent", () => {
+      const dirs: string[] = [];
+      afterEach(async () => {
+        for (const dir of dirs.splice(0)) {
+          await fs.rm(dir, { recursive: true, force: true });
+        }
+      });
+
+      /** The conversation's entry, and the store file the real writer keeps it in. */
+      async function conversationStore(): Promise<{
+        entry: Record<string, unknown>;
+        store: Record<string, unknown>;
+        storePath: string;
+      }> {
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kaijibot-acp-switch-"));
+        dirs.push(dir);
+        const entry: Record<string, unknown> = { sessionId: "session-9" };
+        const store: Record<string, unknown> = { [mainKey]: entry };
+        const storePath = path.join(dir, "sessions.json");
+        await fs.writeFile(storePath, JSON.stringify(store), "utf-8");
+        return { entry, store, storePath };
+      }
+
+      async function readStoredEntry(storePath: string): Promise<Record<string, unknown>> {
+        const store = JSON.parse(await fs.readFile(storePath, "utf-8")) as Record<
+          string,
+          Record<string, unknown>
+        >;
+        return store[mainKey] ?? {};
+      }
+
+      function mockSwitchState(
+        storePath: string,
+        entry: Record<string, unknown>,
+        store: Record<string, unknown>,
+      ) {
+        resetMocks.initSessionState.mockResolvedValue({
+          sessionCtx: {},
+          sessionEntry: entry,
+          previousSessionEntry: undefined,
+          sessionStore: store,
+          sessionKey: mainKey,
+          sessionId: "session-9",
+          isNewSession: false,
+          resetTriggered: false,
+          systemSent: false,
+          abortedLastRun: false,
+          storePath,
+          sessionScope: "per-sender",
+          groupResolution: undefined,
+          isGroup: false,
+          triggerBodyNormalized: "/model antigravity/gemini-4-carbon-low",
+          bodyStripped: "/model antigravity/gemini-4-carbon-low",
+        });
+        mockSessionStartingOnAntigravity();
+        managerMocks.listSessionModels.mockResolvedValue({
+          current: "gemini-4-neon-high",
+          models: [
+            { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
+            { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+          ],
+        });
+        managerMocks.setSessionConfigOption.mockResolvedValue({
+          configOptions: [{ id: "model", currentValue: "gemini-4-carbon-low" }],
+        });
+      }
+
+      it("starts the session there with the model, keeps the choice with the conversation, and tells the user", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        const { dispatcher } = createDispatcher();
+
+        const result = await runDispatch({
+          bodyForAgent: "[Fri 2027-01-01 21:24 GMT+8] /model antigravity/gemini-4-carbon-low",
+          cfg,
+          sessionKeyOverride: mainKey,
+          dispatcher,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-4-carbon-low",
+            BodyForCommands: "/model antigravity/gemini-4-carbon-low",
+            CommandAuthorized: true,
+          },
+        });
+
+        // The vendor's side: a session for the conversation, on the model.
+        expect(managerMocks.initializeSession).toHaveBeenCalledWith(
+          expect.objectContaining({
+            sessionKey: mainKey,
+            backendId: "antigravity",
+            runtimeOptions: { model: "gemini-4-carbon-low" },
+          }),
+        );
+        expect(managerMocks.listSessionModels).toHaveBeenCalledWith({ cfg, sessionKey: mainKey });
+        expect(managerMocks.setSessionConfigOption).toHaveBeenCalledWith({
+          cfg,
+          sessionKey: mainKey,
+          key: "model",
+          value: "gemini-4-carbon-low",
+        });
+        // KaijiBot's side: the choice is the conversation's, in the session store, as the
+        // embedded /model keeps it.
+        expect(store[mainKey]).toBe(entry);
+        expect(await readStoredEntry(storePath)).toMatchObject({
+          sessionId: "session-9",
+          providerOverride: "antigravity",
+          modelOverride: "gemini-4-carbon-low",
+          modelOverrideSource: "user",
+        });
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({
+            text: expect.stringContaining("Model set to antigravity/gemini-4-carbon-low"),
+          }),
+        );
+        // A session opened here: the user is told that what was said before goes with the next
+        // message — and that sentence, stored, is what the next turn reads the session by.
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({ text: expect.stringContaining(HANDOVER_ACK_SENTENCE) }),
+        );
+        expect(managerMocks.runTurn).not.toHaveBeenCalled();
+        expect(result).not.toBeNull();
+      });
+
+      it("keeps the session the conversation already has on the same vendor, and leaves that sentence out: the session has the conversation", async () => {
+        // A bot configured for the vendor, its conversation with its session; another model of
+        // the same vendor is named.
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        managerMocks.resolveSession.mockReturnValue({
+          kind: "ready",
+          sessionKey: mainKey,
+          meta: antigravityMeta,
+        });
+        const { dispatcher } = createDispatcher();
+
+        await runDispatch({
+          bodyForAgent: "/model antigravity/gemini-4-neon-high",
+          cfg,
+          sessionKeyOverride: mainKey,
+          dispatcher,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-4-neon-high",
+            BodyForCommands: "/model antigravity/gemini-4-neon-high",
+            CommandAuthorized: true,
+          },
+        });
+
+        expect(managerMocks.closeSession).not.toHaveBeenCalled();
+        expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+        expect(managerMocks.setSessionConfigOption).toHaveBeenCalledWith({
+          cfg,
+          sessionKey: mainKey,
+          key: "model",
+          value: "gemini-4-neon-high",
+        });
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({
+            text: expect.stringContaining("Model set to antigravity/gemini-4-neon-high"),
+          }),
+        );
+        const ack = vi.mocked(dispatcher.sendFinalReply).mock.calls.at(-1)?.[0]?.text ?? "";
+        expect(ack).not.toContain(HANDOVER_ACK_SENTENCE);
+      });
+
+      it("answers the message after the command on the vendor's agent, with the conversation before the switch", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        const sessionFile = resolveSessionTranscriptPath("session-9", "main");
+        await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+        try {
+          await fs.writeFile(
+            sessionFile,
+            transcript(userRow("记住：暗号是 blue-42"), assistantRow("记住了。", "zai")),
+            "utf-8",
+          );
+          sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
+            conversationEntry({ sessionId: "session-9", sessionFile }),
+          );
+          const sent: string[] = [];
+          managerMocks.runTurn.mockImplementation(
+            async ({
+              text,
+              onEvent,
+            }: {
+              text: string;
+              onEvent?: (event: unknown) => Promise<void>;
+            }) => {
+              sent.push(text);
+              await onEvent?.({ type: "done" });
+            },
+          );
+
+          await runDispatch({
+            bodyForAgent:
+              "[Fri 2027-01-01 21:24 GMT+8] /model antigravity/gemini-4-carbon-low 暗号是什么？",
+            cfg,
+            sessionKeyOverride: mainKey,
+            ctxOverrides: {
+              CommandBody: "/model antigravity/gemini-4-carbon-low 暗号是什么？",
+              BodyForCommands: "/model antigravity/gemini-4-carbon-low 暗号是什么？",
+              CommandAuthorized: true,
+            },
+          });
+
+          expect(sent).toHaveLength(1);
+          expect(sent[0]).toContain(HANDOVER_HEADING);
+          expect(sent[0]).toContain("blue-42");
+          expect(sent[0]?.endsWith("暗号是什么？")).toBe(true);
+          expect(sent[0]).not.toContain("/model");
+          expect(stripPerTurnContext(sent[0] ?? "")).toBe("暗号是什么？");
+        } finally {
+          await fs.rm(sessionFile, { force: true });
+        }
+      });
+
+      it("answers with the account's models when the id is none of them, and moves nothing", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        const { dispatcher } = createDispatcher();
+
+        await runDispatch({
+          bodyForAgent: "/model antigravity/gemini-9-unknown",
+          cfg,
+          sessionKeyOverride: mainKey,
+          dispatcher,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-9-unknown",
+            BodyForCommands: "/model antigravity/gemini-9-unknown",
+            CommandAuthorized: true,
+          },
+        });
+
+        expect(managerMocks.setSessionConfigOption).not.toHaveBeenCalled();
+        expect(resetMocks.initSessionState).not.toHaveBeenCalled();
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({
+            text: expect.stringContaining("gemini-4-carbon-low"),
+          }),
+        );
+        expect(managerMocks.runTurn).not.toHaveBeenCalled();
+        expect(await readStoredEntry(storePath)).toEqual({ sessionId: "session-9" });
+      });
+
+      it("says why when the session cannot start there, and moves nothing", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        managerMocks.initializeSession.mockRejectedValue(
+          new AcpRuntimeError("ACP_BACKEND_UNAVAILABLE", "Antigravity needs a sign-in."),
+        );
+        const { dispatcher } = createDispatcher();
+
+        await runDispatch({
+          bodyForAgent: "/model antigravity/gemini-4-carbon-low",
+          cfg,
+          sessionKeyOverride: mainKey,
+          dispatcher,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-4-carbon-low",
+            BodyForCommands: "/model antigravity/gemini-4-carbon-low",
+            CommandAuthorized: true,
+          },
+        });
+
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({ isError: true, text: expect.stringContaining("sign-in") }),
+        );
+        expect(await readStoredEntry(storePath)).toEqual({ sessionId: "session-9" });
+        expect(managerMocks.runTurn).not.toHaveBeenCalled();
+      });
+
+      it("is ignored from someone who may not command: nothing moves, nothing runs", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+
+        const result = await runDispatch({
+          bodyForAgent: "/model antigravity/gemini-4-carbon-low",
+          cfg,
+          sessionKeyOverride: mainKey,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-4-carbon-low",
+            BodyForCommands: "/model antigravity/gemini-4-carbon-low",
+            CommandAuthorized: false,
+            ForceSenderIsOwnerFalse: true,
+          },
+        });
+
+        expect(result).not.toBeNull();
+        expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+        expect(resetMocks.initSessionState).not.toHaveBeenCalled();
+        expect(managerMocks.runTurn).not.toHaveBeenCalled();
+        expect(await readStoredEntry(storePath)).toEqual({ sessionId: "session-9" });
+      });
+
+      describe("/model <provider>/<model> of a model of KaijiBot's own: the conversation leaves the vendor's agent", () => {
+        function mockSwitchedState(
+          storePath: string,
+          entry: Record<string, unknown>,
+          store: Record<string, unknown>,
+        ) {
+          Object.assign(entry, {
+            providerOverride: "antigravity",
+            modelOverride: "gemini-4-carbon-low",
+            modelOverrideSource: "user",
+          });
+          resetMocks.initSessionState.mockResolvedValue({
+            sessionCtx: {},
+            sessionEntry: entry,
+            previousSessionEntry: undefined,
+            sessionStore: store,
+            sessionKey: mainKey,
+            sessionId: "session-9",
+            isNewSession: false,
+            resetTriggered: false,
+            systemSent: false,
+            abortedLastRun: false,
+            storePath,
+            sessionScope: "per-sender",
+            groupResolution: undefined,
+            isGroup: false,
+            triggerBodyNormalized: "/model zai/glm-5.4",
+            bodyStripped: "/model zai/glm-5.4",
+          });
+          sessionMetaMocks.readAcpSessionEntry.mockReturnValue(conversationEntry(entry));
+          managerMocks.resolveSession.mockReturnValue({
+            kind: "ready",
+            sessionKey: mainKey,
+            meta: antigravityMeta,
+          });
+          managerMocks.closeSession.mockImplementation(async () => {
+            managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
+            return { runtimeClosed: true, metaCleared: true };
+          });
+        }
+
+        it("closes the vendor's session, takes the vendor out of the conversation's choice, and leaves the command to the embedded path", async () => {
+          const { entry, store, storePath } = await conversationStore();
+          mockSwitchedState(storePath, entry, store);
+
+          const result = await runDispatch({
+            bodyForAgent: "[Fri 2027-01-01 21:24 GMT+8] /model zai/glm-5.4",
+            cfg,
+            sessionKeyOverride: mainKey,
+            ctxOverrides: {
+              CommandBody: "/model zai/glm-5.4",
+              BodyForCommands: "/model zai/glm-5.4",
+              CommandAuthorized: true,
+            },
+          });
+
+          // The vendor's side is let go — nothing of it claims the turns that follow (the lab,
+          // 2027-01-02: the session stayed and the next turn went to the vendor still).
+          expect(managerMocks.closeSession).toHaveBeenCalledWith(
+            expect.objectContaining({
+              sessionKey: mainKey,
+              clearMeta: true,
+              discardPersistentState: true,
+            }),
+          );
+          // KaijiBot's side: the vendor is out of the conversation's choice; the embedded path
+          // keeps the new one from here.
+          expect(await readStoredEntry(storePath)).toEqual({
+            sessionId: "session-9",
+            updatedAt: expect.any(Number),
+          });
+          // The dispatch answers nothing: the embedded path runs the command.
+          expect(result).toBeNull();
+          expect(managerMocks.runTurn).not.toHaveBeenCalled();
+          expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+        });
+
+        it("lets a configured ACP bot's conversation go the same way: the conversation's choice stands over its bot's", async () => {
+          const { entry, store, storePath } = await conversationStore();
+          mockSwitchedState(storePath, entry, store);
+          const acpBot = createAcpTestConfig({
+            agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+          } as KaijiBotConfig);
+
+          const result = await runDispatch({
+            bodyForAgent: "/model zai/glm-5.4",
+            cfg: acpBot,
+            sessionKeyOverride: mainKey,
+            ctxOverrides: {
+              CommandBody: "/model zai/glm-5.4",
+              BodyForCommands: "/model zai/glm-5.4",
+              CommandAuthorized: true,
+            },
+          });
+
+          expect(managerMocks.closeSession).toHaveBeenCalledTimes(1);
+          expect(result).toBeNull();
+          expect(managerMocks.runTurn).not.toHaveBeenCalled();
+        });
+
+        it("ignores it from someone who may not command: nothing is let go", async () => {
+          const { entry, store, storePath } = await conversationStore();
+          mockSwitchedState(storePath, entry, store);
+
+          const result = await runDispatch({
+            bodyForAgent: "/model zai/glm-5.4",
+            cfg,
+            sessionKeyOverride: mainKey,
+            ctxOverrides: {
+              CommandBody: "/model zai/glm-5.4",
+              BodyForCommands: "/model zai/glm-5.4",
+              CommandAuthorized: false,
+              ForceSenderIsOwnerFalse: true,
+            },
+          });
+
+          expect(result).not.toBeNull();
+          expect(managerMocks.closeSession).not.toHaveBeenCalled();
+          expect(resetMocks.initSessionState).not.toHaveBeenCalled();
+        });
+      });
+
+      it("leaves a group's model alone and says why", async () => {
+        const { entry, store, storePath } = await conversationStore();
+        mockSwitchState(storePath, entry, store);
+        const { dispatcher } = createDispatcher();
+        const groupKey = "agent:main:discord:group:123";
+
+        await runDispatch({
+          bodyForAgent: "/model antigravity/gemini-4-carbon-low",
+          cfg,
+          sessionKeyOverride: groupKey,
+          dispatcher,
+          ctxOverrides: {
+            CommandBody: "/model antigravity/gemini-4-carbon-low",
+            BodyForCommands: "/model antigravity/gemini-4-carbon-low",
+            CommandAuthorized: true,
+          },
+        });
+
+        expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+        expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+          expect.objectContaining({ text: expect.stringContaining("group") }),
+        );
+        expect(managerMocks.runTurn).not.toHaveBeenCalled();
+      });
     });
   });
 

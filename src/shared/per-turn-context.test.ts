@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applySessionHints } from "../auto-reply/reply/body.js";
+import { buildHandoverExcerpt, readHandoverRows } from "../auto-reply/reply/handover-excerpt.js";
 import { buildCognitiveModePrompt } from "../cognitive/context-writer.js";
 import { formatCorrectionsPrompt } from "../cognitive/correction/injector.js";
 import type { CorrectionRecord } from "../cognitive/correction/types.js";
@@ -222,6 +223,46 @@ describe("the heading list against the sections that ride in front of the user's
     const reset = "New session. Time: 2026-12-24 20:22 GMT+8.";
     expect(PER_TURN_CONTEXT_HEADINGS).toContain(firstLine(recalled));
     expect(stripPerTurnContext(`${recalled}\n\n${reset}`)).toBe(reset);
+  });
+
+  it("takes the conversation a turn hands to a vendor's agent when the conversation moves there", () => {
+    const handover = buildHandoverExcerpt(
+      readHandoverRows({
+        backend: "antigravity",
+        transcript: [
+          JSON.stringify({
+            type: "message",
+            message: { role: "user", content: "记住：暗号是 blue-42" },
+          }),
+          JSON.stringify({
+            type: "message",
+            message: {
+              role: "assistant",
+              content: [{ type: "text", text: "记住了。\n\n第二段。" }],
+              provider: "zai",
+              stopReason: "stop",
+            },
+          }),
+        ].join("\n"),
+      }),
+    );
+    expect(handover).not.toBe("");
+    expect(PER_TURN_CONTEXT_HEADINGS).toContain(firstLine(handover));
+    // The turn's own order (dispatch-acp.ts): the excerpt, then the cognitive sections, then the words.
+    expect(
+      stripPerTurnContext(`${buildModePromptSection("hybrid")}\n\n${handover}\n\n${STAMPED}`),
+    ).toBe(STAMPED);
+    // What the context writer hands a turn: the corrections picked for it, then the mode.
+    const { turnContext } = buildCognitiveModePrompt({
+      message: "暗号是什么",
+      cognitiveEnabled: true,
+      corrections: CORRECTIONS,
+      locale: "zh",
+    });
+    expect(stripPerTurnContext([handover, turnContext, STAMPED].join("\n\n"))).toBe(STAMPED);
+    // Alone too: a turn that carries it carries nothing else that marks the context (the
+    // cognitive layer off), so the block itself says where it ends — it has no blank line.
+    expect(stripPerTurnContext(`${handover}\n\n${STAMPED}`)).toBe(STAMPED);
   });
 
   it("takes the first-turn onboarding", () => {

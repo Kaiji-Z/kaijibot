@@ -18,6 +18,11 @@
  * user's own — their notes, a document they pasted — stands without the mode behind it and
  * stays. `per-turn-context.test.ts` builds the real sections and holds the list to them.
  *
+ * Two blocks travel without the mode behind them and say where they end by themselves: the
+ * recalled memory a bare reset carries, closed by its rule, and the conversation a turn hands
+ * to a vendor's agent when the conversation moves there (`handover-excerpt.ts`), one block
+ * with no blank line in it — closed by the first one.
+ *
  * One more line is the model's: the note the reply path writes in front of the user's next
  * words after they stopped a run (`ABORTED_RUN_NOTE`). It stands ahead of everything else in
  * the turn and is taken off by its own `stripAbortedRunNote` — `stripPerTurnContext` leaves
@@ -25,6 +30,7 @@
  */
 
 const RECALLED_HEADING = "## Recalled Context";
+const HANDOVER_HEADING = "## Conversation So Far";
 
 const MODE_HEADINGS = [
   "## Current Mode: Task Execution",
@@ -35,6 +41,7 @@ const MODE_HEADINGS = [
 
 const OTHER_HEADINGS = [
   RECALLED_HEADING,
+  HANDOVER_HEADING,
   "## Known Corrections",
   "## User Cognitive Profile",
   "## Interaction Guidance",
@@ -121,11 +128,17 @@ export function stripPerTurnContext(text: string): string {
 
   let end: number;
   if (modeIndex === -1) {
-    // Only the recalled memory travels without the mode (a bare reset sends its own prompt).
-    if (lines[start]?.trim() !== RECALLED_HEADING) {
+    // Two blocks travel without the mode: the recalled memory (a bare reset sends its own
+    // prompt), closed by its rule; the conversation handed to a vendor's agent, closed by the
+    // first blank line — it has none of its own.
+    const heading = lines[start]?.trim();
+    if (heading === RECALLED_HEADING) {
+      end = skipBlank(lines, recalledEnd(lines, start + 1));
+    } else if (heading === HANDOVER_HEADING) {
+      end = skipBlank(lines, sectionEnd(lines, start));
+    } else {
       return text;
     }
-    end = skipBlank(lines, recalledEnd(lines, start + 1));
   } else {
     // Everything up to the mode is the model's: the recalled memory, the corrections picked
     // for this message.

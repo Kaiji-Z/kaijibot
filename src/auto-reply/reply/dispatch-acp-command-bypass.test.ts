@@ -1,4 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import {
+  registerAcpRuntimeBackend,
+  unregisterAcpRuntimeBackend,
+} from "../../acp/runtime/registry.js";
+import type { AcpRuntime } from "../../acp/runtime/types.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { shouldHandleTextCommands } from "../commands-registry.js";
 import { shouldBypassAcpDispatchForCommand } from "./dispatch-acp-command-bypass.js";
@@ -12,6 +17,25 @@ vi.mock("../commands-registry.js", async (importOriginal) => {
     ...actual,
     shouldHandleTextCommands: vi.fn(actual.shouldHandleTextCommands),
   };
+});
+
+// What the session store keeps for a conversation — what it was switched to; here a spy that
+// knows of no switch unless a test says so.
+const sessionMetaMocks = vi.hoisted(() => ({
+  readAcpSessionEntry: vi.fn((_params: unknown): unknown => null),
+}));
+vi.mock("../../acp/runtime/session-meta.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../acp/runtime/session-meta.js")>();
+  return {
+    ...actual,
+    readAcpSessionEntry: (params: unknown) => sessionMetaMocks.readAcpSessionEntry(params),
+  };
+});
+
+// A vendor's agent the conversation can move to.
+registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+afterAll(() => {
+  unregisterAcpRuntimeBackend("antigravity");
 });
 
 describe("shouldBypassAcpDispatchForCommand", () => {
@@ -197,5 +221,120 @@ describe("shouldBypassAcpDispatchForCommand", () => {
         shouldBypassAcpDispatchForCommand(ctx, acpBot, { sessionKey: "agent:other:main" }),
       ).toBe(false);
     });
+  });
+});
+
+describe("a conversation that moves to a vendor's agent, and one that moves back", () => {
+  const mainKey = "agent:main:main";
+
+  function conversationCtx(body: string) {
+    return buildTestCtx({
+      Provider: "discord",
+      Surface: "discord",
+      SessionKey: mainKey,
+      CommandBody: body,
+      BodyForCommands: body,
+      BodyForAgent: body,
+    });
+  }
+
+  /** The conversation was switched: the store says to what. */
+  function switchedTo(provider: string, model: string) {
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue({
+      entry: { providerOverride: provider, modelOverride: model, modelOverrideSource: "user" },
+    });
+  }
+
+  it("returns false for /model <vendor>/<model> in any conversation: the dispatch moves the conversation there itself", () => {
+    for (const sessionKey of [mainKey, "agent:main:discord:group:dev", undefined]) {
+      const ctx = conversationCtx("/model antigravity/gemini-4-carbon-low");
+      expect(
+        shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey }),
+        String(sessionKey),
+      ).toBe(false);
+    }
+  });
+
+  it("returns false for /model <provider>/<model> of a model of KaijiBot's own in a conversation on a vendor's agent: the dispatch lets the conversation go first, the embedded path keeps the choice", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    const ctx = conversationCtx("/model zai/glm-5.4");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(false);
+  });
+
+  it("returns true for /model default in a switched conversation of a bot that is not configured for the vendor: no keyword the embedded path knows, it answers that itself", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    const ctx = conversationCtx("/model default");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(true);
+  });
+
+  it("returns true for /model default in the conversation of a bot configured for the vendor: nothing moves", () => {
+    const acpBot = {
+      acp: { enabled: true },
+      agents: {
+        list: [{ id: "main", runtime: { type: "acp", acp: { backend: "antigravity" } } }],
+      },
+    } as KaijiBotConfig;
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue(null);
+    const ctx = conversationCtx("/model default");
+    expect(shouldBypassAcpDispatchForCommand(ctx, acpBot, { sessionKey: mainKey })).toBe(true);
+  });
+
+  it("returns false for a model named by an alias in a conversation on a vendor's agent: the dispatch lets the conversation go first", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    const ctx = conversationCtx("/model gpt");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(false);
+  });
+
+  it("returns false for /model <provider>/<model> of a model of KaijiBot's own in the conversation of a bot configured for the vendor: the dispatch lets the conversation go first", () => {
+    const acpBot = {
+      acp: { enabled: true },
+      agents: {
+        list: [{ id: "main", runtime: { type: "acp", acp: { backend: "antigravity" } } }],
+      },
+    } as KaijiBotConfig;
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue(null);
+    const ctx = conversationCtx("/model zai/glm-5.4");
+    expect(shouldBypassAcpDispatchForCommand(ctx, acpBot, { sessionKey: mainKey })).toBe(false);
+  });
+
+  it("returns true for /model alone and /model status in a conversation on a vendor's agent: the embedded path answers them", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    for (const body of ["/model", "/model status", "/model list"]) {
+      const ctx = conversationCtx(body);
+      expect(
+        shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+        body,
+      ).toBe(true);
+    }
+  });
+
+  it("returns false for a reset in a switched conversation: the dispatch answers it there, with a new session on the vendor's agent too", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    const ctx = conversationCtx("/new");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(false);
+  });
+
+  it("returns true for the /acp commands in a switched conversation: they are KaijiBot's own", () => {
+    switchedTo("antigravity", "gemini-4-carbon-low");
+    const ctx = conversationCtx("/acp model");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(true);
+  });
+
+  it("reads no switch where the store keeps none", () => {
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue(null);
+    const ctx = conversationCtx("/new");
+    expect(
+      shouldBypassAcpDispatchForCommand(ctx, {} as KaijiBotConfig, { sessionKey: mainKey }),
+    ).toBe(true);
   });
 });

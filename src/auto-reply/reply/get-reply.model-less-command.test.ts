@@ -34,6 +34,17 @@ vi.mock("./get-reply-inline-actions.js", () => ({
 vi.mock("./session.js", () => ({
   initSessionState: (...args: unknown[]) => mocks.initSessionState(...args),
 }));
+// What the session store keeps for a conversation; nothing unless a test says otherwise.
+const sessionMetaMocks = vi.hoisted(() => ({
+  readAcpSessionEntry: vi.fn((_params: unknown): unknown => null),
+}));
+vi.mock("../../acp/runtime/session-meta.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../acp/runtime/session-meta.js")>();
+  return {
+    ...actual,
+    readAcpSessionEntry: (params: unknown) => sessionMetaMocks.readAcpSessionEntry(params),
+  };
+});
 
 let getReplyFromConfig: typeof import("./get-reply.js").getReplyFromConfig;
 /** The common mocks' runner stub, which must never be asked to run a model here. */
@@ -123,6 +134,8 @@ describe("getReplyFromConfig on a bot that has no model of its own", () => {
     mocks.handleInlineActions.mockReset();
     mocks.emitResetCommandHooks.mockReset();
     mocks.initSessionState.mockReset();
+    sessionMetaMocks.readAcpSessionEntry.mockReset();
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue(null);
     vi.mocked(runPreparedReply).mockClear();
 
     // No model configured, as the real resolver reports it.
@@ -175,6 +188,53 @@ describe("getReplyFromConfig on a bot that has no model of its own", () => {
 
     expect(mocks.initSessionState).not.toHaveBeenCalled();
     expect(mocks.resolveReplyDirectives).not.toHaveBeenCalled();
+  });
+
+  it("runs a message of a bot without a model on the model its conversation was switched to — the way back from a vendor's agent", async () => {
+    // The conversation was on the vendor's agent; `/model zai/glm-5.4` (the embedded path's own
+    // directive) kept the choice with the conversation. The next message is the embedded loop's,
+    // on that model — the bot's missing default is not what runs.
+    const entry = {
+      sessionId: "session-1",
+      providerOverride: "zai",
+      modelOverride: "glm-5.4",
+      modelOverrideSource: "user" as const,
+    };
+    sessionMetaMocks.readAcpSessionEntry.mockReturnValue({ entry });
+    mocks.initSessionState.mockResolvedValue({
+      sessionCtx: buildCommandContext("what is in the plan?"),
+      sessionEntry: entry,
+      previousSessionEntry: undefined,
+      sessionStore: { "agent:main:telegram:direct:123": entry },
+      sessionKey: "agent:main:telegram:direct:123",
+      sessionId: "session-1",
+      isNewSession: false,
+      resetTriggered: false,
+      systemSent: false,
+      abortedLastRun: false,
+      storePath: "/tmp/sessions.json",
+      sessionScope: "per-sender",
+      groupResolution: undefined,
+      isGroup: false,
+      triggerBodyNormalized: "what is in the plan?",
+      bodyStripped: "what is in the plan?",
+    });
+    const continueResult = createContinueDirectivesResult("what is in the plan?");
+    mocks.resolveReplyDirectives.mockResolvedValue({
+      ...continueResult,
+      result: { ...continueResult.result, provider: "zai", model: "glm-5.4" },
+    });
+    mocks.handleInlineActions.mockResolvedValue({
+      kind: "continue",
+      directives: {},
+      abortedLastRun: false,
+    });
+
+    await getReplyFromConfig(buildCommandContext("what is in the plan?"), undefined, {});
+
+    expect(runPreparedReply).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "zai", model: "glm-5.4" }),
+    );
   });
 
   it("fails a command turn that would reach the model the same way — the command layer is all it gains", async () => {

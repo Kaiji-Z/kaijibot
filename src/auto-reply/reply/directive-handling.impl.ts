@@ -1,3 +1,4 @@
+import { isAcpConfiguredAgent } from "../../acp/policy.js";
 import { resolveAgentDir, resolveSessionAgentId } from "../../agents/agent-scope.js";
 import { renderExecTargetLabel } from "../../agents/bash-tools.exec-runtime.js";
 import { resolveExecDefaults } from "../../agents/exec-defaults.js";
@@ -106,6 +107,7 @@ export async function handleDirectiveOnly(
     allowedModelKeys,
     allowedModelCatalog,
     provider,
+    botRunsVendorAgent: isAcpConfiguredAgent(params.cfg, activeAgentId),
   });
   if (modelResolution.errorText) {
     return { text: modelResolution.errorText };

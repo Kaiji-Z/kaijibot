@@ -1,0 +1,172 @@
+# B2 green — HEAD dd108ed4 + working tree (B2) — 2027-01-02
+
+## Unit — one target per invocation (exit code only)
+- pnpm test src/auto-reply/reply/handover-excerpt.test.ts — Test Files  1 passed (1) | Tests  20 passed (20) (new file, 20)
+- pnpm test src/auto-reply/reply/dispatch-acp.test.ts — Test Files  1 passed (1) | Tests  61 passed (61) (45 at B1 → 61)
+- pnpm test src/auto-reply/reply/dispatch-acp-command-bypass.test.ts — Test Files  1 passed (1) | Tests  23 passed (23) (13 at B1 → 23)
+- pnpm test src/auto-reply/reply/directive-handling.model.test.ts — Test Files  1 passed (1) | Tests  35 passed (35) (31 → 35)
+- pnpm test src/acp/policy.test.ts — Test Files  1 passed (1) | Tests  6 passed (6) (4 → 6)
+
+## Lanes — one target per invocation, after the last change
+- pnpm test src/acp — exit 0 — Test Files  32 passed (32) | Tests  326 passed (326) (318 at B1 → 326: agent-default 10 → 16, policy 4 → 6)
+- pnpm test src/plugin-sdk — exit 0 — Test Files  49 passed (49) | Tests  278 passed (278)
+- pnpm test extensions/antigravity — exit 0 — Test Files  10 passed (10) | Tests  73 passed (73) (72 at B1 → 73: index 3 → 4)
+- pnpm test src/shared — exit 0 — Test Files  41 passed (41) | Tests  371 passed (371) (370 at B1 → 371: per-turn-context +1)
+- pnpm test src/auto-reply — exit 0 — Test Files  179 passed (179) | Tests  1792 passed (1792) (1725 at B1 → 1792: handover 20, dispatch +16, bypass +10, directive-handling.model +4, get-reply.model-less-command +1, and the rest of the lane since B1)
+- Note: `pnpm test src/auto-reply/reply/dispatch-acp` as a literal path matches no test file (the runner answers "No test files found" with exit 0); the real runs are the two files above and the lane.
+- pnpm check — exit 0, 0 warnings / 0 errors (/tmp/b2-check.log)
+- pnpm build — exit 0
+
+## Lab gateway (throwaway: HOME / KAIJIBOT_HOME = /tmp/kaijibot-lab-a6, port 18796; bot main = ACP antigravity, no model; bot emb = scripted/lab-model through a scripted OpenAI-compatible stand-in on 18797 that answers from the messages it receives; `plugins.entries.antigravity.config.fullAccess: true` set for the lab only, so agy's tool calls do not wait on an approval the driver never answers — the approval round trip itself is A6 S5)
+
+### Direction 1 — embedded → Antigravity (bot emb, conversation agent:emb:explicit:b2-d1; transcript emb/sessions/dc69a556-0216-493e-bdf2-9ee8e8a41c8a.jsonl)
+- S1 "记住：暗号是 blue-42" → scripted/lab-model: "记住了。（lab-scripted）"
+- S2 `/model antigravity/gemini-4-carbon-low` → "Model set to antigravity/gemini-4-carbon-low (Gemini Carbon (Low)). The conversation goes on there, on the vendor's own agent; what was said before goes with the next message."
+- S3 "暗号是什么？" → a fresh agy session 0142441a-db6f-4b86-871a-3989a3f03bdf (gemini-4-carbon-low) answers "暗号是 `blue-42`。" — the fact exists only in KaijiBot's transcript. The stored user row carries `## Conversation So Far` with `[user] 记住：暗号是 blue-42` / `[assistant] 记住了。（lab-scripted）`; stripPerTurnContext(storedUserWords(row)) gives back the words only.
+- S4 "再确认一次，暗号是什么？" → "blue-42"; no excerpt in that turn (carried once).
+Rows (the excerpt and the envelope cut to their start):
+  session    /                                  stop=None :: None
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+[Sa
+  assistant  scripted/lab-model                 stop=stop :: 记住了。（lab-scripted）
+  assistant  kaijibot/gateway-injected          stop=stop :: Model set to antigravity/gemini-4-carbon-low (Gemini Carbon (Low)). The conversation goes on there, on the vendor's own agent; what was said before go
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+## 
+  assistant  antigravity/gemini-4-carbon-low    stop=stop :: 暗号是 `blue-42`。
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+[Sa
+  assistant  antigravity/gemini-4-carbon-low    stop=stop :: blue-42
+
+### Direction 2 — Antigravity → embedded → Antigravity (bot main, conversation agent:main:explicit:b2-d4; transcript main/sessions/b771a3d0-2b05-4cd7-a0c1-e6cd9beb6a0e.jsonl)
+- T1 "记住：取件码是 5520" → agy gemini-4-neon-high reads its memory (the `ls` permission went unanswered by the driver and was denied), no text.
+- T1b (lab plugin fullAccess on, gateway restarted: the same agy session resumed by id) "取件码是多少？只回复数字。" → agy writes MEMORY.md and the day's memory file, answers "5520".
+- T2 `/model scripted/lab-model` → "Model set to scripted/lab-model." (before the fix, on agent:main:explicit:b2-d2 — transcript main/sessions/bf4b2b4a-8d9a-4caf-a8ca-28891751f7dc.jsonl — the same command answered "Model reset to default (scripted/lab-model).", the choice came off, and the next turn "预约码是什么？" was answered by antigravity/gemini-4-neon-high again: the configured bot's conversation had gone back to its configuration).
+- T3 "取件码是多少？请用一句完整的话回答，并注明你是谁。" → scripted/lab-model: "取件码是 5520。（lab-scripted：从本次请求收到的会话记录里读到的）". The stand-in's log: request messages=5 roles=[system,user,user,assistant,user] assistants=["5520Model set to scripted/lab-model."] — agy's answer, read from the JSONL by the embedded loop.
+- T4 `/model antigravity/gemini-4-carbon-low` → "Model set to antigravity/gemini-4-carbon-low (Gemini Carbon (Low)). The conversation goes on there, on the vendor's own agent; what was said before goes with the next message." Store entry: providerOverride antigravity / modelOverride gemini-4-carbon-low / source user; a NEW agy session 0fb374a3-d862-41bf-8a1b-46dcb5dad826 (the old one closed with discardPersistentState + clearMeta).
+- T5 "不要调用任何工具，直接回答：我切到 KaijiBot 自家模型后问取件码，它回答的原话是什么？逐字复述，再说取件码是多少。" → agy gemini-4-carbon-low: "它回答的原话是：`取件码是 5520。（lab-scripted：从本次请求收到的会话记录里读到的）` 取件码是 5520。" — the embedded model's wording exists only in the transcript.
+- The excerpt in T5's stored row (4,338 characters, /tmp/b2-d4-excerpt.txt) starts `[user] 记住：取件码是 5520` — the row before the old session's answers — then the old session's tool calls and results within the tool budget, its answer "5520", the question, and the embedded model's reply.
+- Before the fresh-session fix (agent:main:explicit:b2-d3, transcript main/sessions/73aab4f1-347e-4989-9570-3bb2d3ff5384.jsonl): T5's counterpart carried only `[user] 预约码是什么？` / `[assistant] 预约码是 7731。（lab-scripted…）` — the fact told before the old session's last answer was not in it.
+Rows (tools and the excerpt cut):
+  session    /                                  stop=None :: None
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+[Sat 2027-01-02 02:52 G
+  assistant  antigravity/gemini-4-neon-high     stop=toolUse :: thinking | ls -la /tmp/kaijibot-lab-a6/.kaijibot/workspace/memory /tmp/kaijibot-lab-a6/.kaijibot/workspace/memory/topics 2>/dev/null || true | File ../../../../../tmp/kai
+  toolResult /                                  stop=None :: [failed] permission check failed for unsandboxed "ls -la /tmp/kaijibot-lab-a6/.kaijibot/workspace/memory /tmp/kaijibot-lab-a6/.kaijibot/workspace/memory/topics 2>/dev/nul
+  toolResult /                                  stop=None :: Showing lines 1-21 of 21
+
+---
+type: session-summary
+date: 2027-01-02
+topics: []
+participants: [user]
+---
+
+- **Session Key**: agent:main:main
+
+- **Session ID**: 74986724-9
+  toolResult /                                  stop=None :: Showing lines 1-13 of 13
+---
+subject: session
+created: 2027-01-02
+updated: 2027-01-02
+entries: 2
+---
+## 2027-01-01 session (2027-01-01)
+
+user: 用一句话告诉我你能帮我做什么
+
+## 2027-01-
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+[Sat 2027-01-02 02:55 G
+  assistant  antigravity/gemini-4-neon-high     stop=toolUse :: thinking | File ../../../../../tmp/kaijibot-lab-a6/.kaijibot/workspace/MEMORY.md | File ../../../../../tmp/kaijibot-lab-a6/.kaijibot/workspace/memory/2027-01-02.md
+  toolResult /                                  stop=None :: File ../../../../../tmp/kaijibot-lab-a6/.kaijibot/workspace/MEMORY.md: completed
+  toolResult /                                  stop=None :: File ../../../../../tmp/kaijibot-lab-a6/.kaijibot/workspace/memory/2027-01-02.md: completed
+  assistant  antigravity/gemini-4-neon-high     stop=stop :: 5520
+  assistant  kaijibot/gateway-injected          stop=stop :: Model set to scripted/lab-model.
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+[Sat 2027-01-02 02:56 G
+  assistant  scripted/lab-model                 stop=stop :: 取件码是 5520。（lab-scripted：从本次请求收到的会话记录里读到的）
+  assistant  kaijibot/gateway-injected          stop=stop :: Model set to antigravity/gemini-4-carbon-low (Gemini Carbon (Low)). The conversation goes on there, on the vendor's own agent; what was said before goes with the next mes
+  user       /                                  stop=None :: Sender (untrusted metadata):
+```json
+{
+  "label": "Operator (operator)",
+  "id": "operator",
+  "name": "Operator",
+  "username": "Operator"
+}
+```
+
+## Conversation So Far
+
+  assistant  antigravity/gemini-4-carbon-low    stop=stop :: 它回答的原话是：
+
+`取件码是 5520。（lab-scripted：从本次请求收到的会话记录里读到的）`
+
+取件码是 5520。
+
+## Found on the lab, each red → green
+1. The vendor's own tool results, and the answer to a gateway-written prompt, were handed back to the agent that had produced them → readHandoverRows marks them seen (b2-h-red2).
+2. The embedded loop stores a user's words as a text block; the reader took strings only → readTextBlocks (b2-h-red3).
+3. A switched-back conversation kept its ACP meta and the dispatch still sent its turns to agy → the release (isAcpModelRelease / releaseAcpConversation; closeSession + the vendor taken out of the choice), the embedded path answers the command from there.
+4. A registry load with no configuration (resolvePluginProviders → loadKaijiBotPlugins for a model id) ran the plugin's register again and replaced the configured backend — with a model provider configured, agy was "not found" → the plugin keeps the runtime the configuration registered (b2-idx-red).
+5. Direction 2: on a vendor-configured bot's conversation, `/model <provider>/<model>` naming the model the embedded path falls back to (the first configured provider's first model) was read as reset-to-default → the choice came off, the conversation went back to the vendor (b2-red-g). Fix: isAcpConfiguredAgent (src/acp/policy.ts) and `botRunsVendorAgent` in resolveModelSelectionFromDirective — such a bot has no model of KaijiBot's own as its default.
+6. `/model default` was treated as a release in a switched conversation; the embedded path knows no such keyword (it answers "not allowed"), so the command moved the conversation and then failed → not a release; the embedded path answers it, nothing moves (bypass tests).
+7. Switch-back: the new session was handed only the rows since the old session's last answer → a session that has answered nothing is handed the whole conversation: in the turn it starts (sessionStartedWithThisTurn, from the dispatch), and in the turn after the bare switch by the stored reply (HANDOVER_ACK_SENTENCE — now written only when the switch opened a session; a kept session's reply goes without it) (b2-h-red4, b2-h-red5).
+
+## Standing model's stand-in
+The scripted model answers from the messages it receives: a fact told as `记住：X是Y`, a question `X是什么`; its replies end with `（lab-scripted…）` so that the transcript shows which backend said what.

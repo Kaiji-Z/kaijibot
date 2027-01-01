@@ -5,14 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import type { KaijiBotConfig } from "../../config/config.js";
 import { loadSessionStore } from "../../config/sessions/store.js";
+import type { SessionEntry } from "../../config/sessions/types.js";
 import { AcpRuntimeError } from "../runtime/errors.js";
 import { __testing as registryTesting, registerAcpRuntimeBackend } from "../runtime/registry.js";
 import type { AcpRuntime } from "../runtime/types.js";
 import {
   isAcpConfiguredAgentConversation,
   isDirectConversationSessionKey,
+  resolveAcpConversation,
   resolveAgentAcpRuntimeDefault,
   startAcpSessionForConfiguredAgent,
+  startConversationAcpSession,
 } from "./agent-default.js";
 import { __testing as managerTesting } from "./manager.js";
 import { AcpSessionManager } from "./manager.js";
@@ -254,6 +257,201 @@ describe("startAcpSessionForConfiguredAgent", () => {
     expect(error).toBeInstanceOf(AcpRuntimeError);
     expect(error).toMatchObject({ code: "ACP_SESSION_INIT_FAILED" });
     expect(manager.initializeSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveAcpConversation", () => {
+  const mainKey = "agent:main:main";
+  const switched = (provider?: string, model?: string) =>
+    ({ providerOverride: provider, modelOverride: model }) as SessionEntry;
+  const modelBot = {
+    acp: { enabled: true, dispatch: { enabled: true } },
+    agents: { defaults: { model: { primary: "zai/glm-5.4" } } },
+  } as unknown as KaijiBotConfig;
+
+  afterEach(() => {
+    registryTesting.resetAcpRuntimeBackendsForTests();
+  });
+
+  it("goes by what the conversation was switched to, over what its bot is configured for", () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+
+    // A bot with a model of its own; its conversation switched to a vendor's agent.
+    expect(
+      resolveAcpConversation({
+        cfg: modelBot,
+        sessionKey: mainKey,
+        sessionEntry: switched("antigravity", "gemini-4-carbon-low"),
+      }),
+    ).toEqual({ kind: "switched", backend: "antigravity" });
+    // The same bot's conversation switched to a model of KaijiBot's own: the embedded loop.
+    expect(
+      resolveAcpConversation({
+        cfg: modelBot,
+        sessionKey: mainKey,
+        sessionEntry: switched("zai", "glm-5.4"),
+      }),
+    ).toBeNull();
+    // An ACP bot's conversation switched back to an embedded model: the embedded loop — the
+    // conversation's own choice over its bot's.
+    expect(
+      resolveAcpConversation({
+        cfg: acpBot(),
+        sessionKey: mainKey,
+        sessionEntry: switched("zai", "glm-5.4"),
+      }),
+    ).toBeNull();
+    // Nothing switched: the bot's configuration.
+    expect(
+      resolveAcpConversation({ cfg: acpBot(), sessionKey: mainKey, sessionEntry: switched() }),
+    ).toEqual({ kind: "configured", backend: "antigravity" });
+    expect(resolveAcpConversation({ cfg: modelBot, sessionKey: mainKey })).toBeNull();
+  });
+
+  it("is for a conversation with one interlocutor under a policy that lets it dispatch, switched or not", () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+    const entry = switched("antigravity", "gemini-4-carbon-low");
+
+    for (const [cfg, sessionKey] of [
+      [modelBot, "agent:main:feishu:group:oc_1"],
+      [modelBot, "agent:main:cron:isolation-1"],
+      [
+        {
+          acp: { enabled: true, dispatch: { enabled: false } },
+          agents: { defaults: {} },
+        } as unknown as KaijiBotConfig,
+        mainKey,
+      ],
+    ] as const) {
+      expect(
+        resolveAcpConversation({ cfg, sessionKey, sessionEntry: entry }),
+        sessionKey,
+      ).toBeNull();
+    }
+    for (const sessionKey of [
+      mainKey,
+      "agent:main:ui:kai",
+      "agent:main:explicit:b4",
+      "agent:main:main:heartbeat",
+    ]) {
+      expect(
+        resolveAcpConversation({ cfg: modelBot, sessionKey, sessionEntry: entry }),
+        sessionKey,
+      ).toEqual({
+        kind: "switched",
+        backend: "antigravity",
+      });
+    }
+  });
+});
+
+describe("startConversationAcpSession", () => {
+  const mainKey = "agent:main:main";
+  const modelBot = {
+    acp: { enabled: true, dispatch: { enabled: true } },
+    agents: { defaults: { model: { primary: "zai/glm-5.4" } } },
+  } as unknown as KaijiBotConfig;
+
+  afterEach(() => {
+    registryTesting.resetAcpRuntimeBackendsForTests();
+  });
+
+  it("starts the session on the backend a switch names, for a conversation whose bot is not configured for ACP, with the model", async () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+    const manager = fakeManager(mainKey);
+
+    const resolution = await startConversationAcpSession({
+      cfg: modelBot,
+      sessionKey: mainKey,
+      manager: manager as unknown as AcpSessionManager,
+      backendId: "antigravity",
+      runtimeOptions: { model: "gemini-4-carbon-low" },
+    });
+
+    expect(manager.initializeSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionKey: mainKey,
+        agent: "main",
+        mode: "persistent",
+        backendId: "antigravity",
+        runtimeOptions: { model: "gemini-4-carbon-low" },
+        systemPromptAppend: expect.stringContaining(
+          "You are a personal assistant operating inside KaijiBot.",
+        ),
+      }),
+    );
+    expect(resolution).toEqual(ready(mainKey));
+  });
+
+  it("starts a switched conversation's session on the backend it was switched to, with its model — after a restart, before any switch command", async () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+    const manager = fakeManager(mainKey);
+
+    const resolution = await startConversationAcpSession({
+      cfg: modelBot,
+      sessionKey: mainKey,
+      sessionEntry: {
+        sessionId: "session-9",
+        providerOverride: "antigravity",
+        modelOverride: "gemini-4-carbon-low",
+      } as SessionEntry,
+      manager: manager as unknown as AcpSessionManager,
+    });
+
+    expect(manager.initializeSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backendId: "antigravity",
+        runtimeOptions: { model: "gemini-4-carbon-low" },
+      }),
+    );
+    expect(resolution).toEqual(ready(mainKey));
+  });
+
+  it("leaves a group and a job alone, whatever the switch names; a disabled dispatch is the error the switch answers with", async () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+    for (const sessionKey of ["agent:main:feishu:group:oc_1", "agent:main:cron:isolation-1"]) {
+      const manager = fakeManager(sessionKey);
+      const resolution = await startConversationAcpSession({
+        cfg: modelBot,
+        sessionKey,
+        manager: manager as unknown as AcpSessionManager,
+        backendId: "antigravity",
+      });
+      expect(resolution, sessionKey).toEqual({ kind: "none", sessionKey });
+      expect(manager.initializeSession, sessionKey).not.toHaveBeenCalled();
+    }
+
+    const disabled = {
+      acp: { enabled: true, dispatch: { enabled: false } },
+      agents: { defaults: {} },
+    } as unknown as KaijiBotConfig;
+    const manager = fakeManager(mainKey);
+    const error = await startConversationAcpSession({
+      cfg: disabled,
+      sessionKey: mainKey,
+      manager: manager as unknown as AcpSessionManager,
+      backendId: "antigravity",
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AcpRuntimeError);
+    expect(manager.initializeSession).not.toHaveBeenCalled();
+  });
+
+  it("resolves a conversation that has its session already, as it is", async () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: {} as AcpRuntime });
+    const manager = fakeManager(mainKey);
+    await startConversationAcpSession({
+      cfg: modelBot,
+      sessionKey: mainKey,
+      manager: manager as unknown as AcpSessionManager,
+      backendId: "antigravity",
+    });
+    await startConversationAcpSession({
+      cfg: modelBot,
+      sessionKey: mainKey,
+      manager: manager as unknown as AcpSessionManager,
+      backendId: "antigravity",
+    });
+    expect(manager.initializeSession).toHaveBeenCalledTimes(1);
   });
 });
 

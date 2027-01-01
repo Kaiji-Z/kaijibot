@@ -1,3 +1,4 @@
+import { isAcpConfiguredAgent } from "../../acp/policy.js";
 import {
   resolveAgentDir,
   resolveDefaultAgentId,
@@ -169,6 +170,7 @@ export async function persistInlineDirectives(params: {
         allowedModelKeys,
         allowedModelCatalog: [],
         provider,
+        botRunsVendorAgent: isAcpConfiguredAgent(cfg, activeAgentId),
       });
       if (modelResolution.modelSelection) {
         const { updated: modelUpdated } = applyModelOverrideToSessionEntry({

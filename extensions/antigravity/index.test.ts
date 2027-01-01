@@ -24,12 +24,18 @@ import antigravityPlugin from "./index.ts";
 type Hook = { events: string | string[]; handler: (event: unknown, ctx: unknown) => unknown };
 type Service = { id: string; start?: (ctx: unknown) => unknown; stop?: (ctx: unknown) => unknown };
 
-function fakeApi(registrationMode: string, pluginConfig: unknown = {}) {
+/** The gateway's own load carries the configuration behind it; a registry snapshot does not. */
+function fakeApi(
+  registrationMode: string,
+  pluginConfig: unknown = {},
+  options: { configless?: boolean } = {},
+) {
   const hooks: Hook[] = [];
   const services: Service[] = [];
   const api = {
     registrationMode,
     pluginConfig,
+    config: options.configless ? {} : { plugins: {} },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     on: (hookName: string, handler: (event: unknown, ctx: unknown) => unknown) => {
       hooks.push({ events: hookName, handler });
@@ -79,6 +85,29 @@ describe("the antigravity plugin entry", () => {
     const result = await hook?.handler(event, ctx);
     expect(hoisted.tryDispatchAcpReplyHook).toHaveBeenCalledWith(event, ctx);
     expect(result).toMatchObject({ handled: true });
+  });
+
+  it("keeps the backend the configuration registered when a registry snapshot that carries no configuration runs register again", () => {
+    hoisted.registerAcpRuntimeBackend.mockClear();
+    // The gateway's own load: the configuration behind it, the plugin's settings in it.
+    const configured = fakeApi("full", { command: "/opt/agy", agyHome: "/home/agy" });
+    antigravityPlugin.register(configured.api);
+    expect(hoisted.registerAcpRuntimeBackend).toHaveBeenCalledTimes(1);
+
+    // A provider resolution loads the registry again without a configuration (resolvePluginProviders,
+    // when a model id is normalized): every plugin's register runs with nothing behind it. Found in
+    // the lab on 2027-01-02: with a model provider configured, `/acp model` replaced the backend
+    // with one that did not know where agy was, and the next turn said agy was not found.
+    const snapshot = fakeApi("full", {}, { configless: true });
+    antigravityPlugin.register(snapshot.api);
+    expect(hoisted.registerAcpRuntimeBackend).toHaveBeenCalledTimes(1);
+    expect(snapshot.services).toEqual([]);
+
+    // A load that carries the configuration is the gateway's: it registers, as a reload does.
+    const reloaded = fakeApi("full", { command: "/opt/other-agy" });
+    antigravityPlugin.register(reloaded.api);
+    expect(hoisted.registerAcpRuntimeBackend).toHaveBeenCalledTimes(2);
+    expect(reloaded.services.map((service) => service.id)).toEqual(["antigravity-acp"]);
   });
 
   it("passes the plugin's settings to the runtime and ends every session when the service stops", async () => {

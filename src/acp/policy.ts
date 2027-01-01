@@ -46,6 +46,26 @@ export function resolveAcpDispatchPolicyError(cfg: KaijiBotConfig): AcpRuntimeEr
   return new AcpRuntimeError("ACP_DISPATCH_DISABLED", message);
 }
 
+/**
+ * Whether a bot itself is configured to run a vendor's agent (`agents.list[].runtime.type =
+ * "acp"`) and ACP answers its conversations here — so its conversations' default is the vendor's
+ * agent and no model of KaijiBot's own is. A bot whose ACP is switched off by policy answers on
+ * the embedded loop, where its default model is its default; `resolveAcpConversation`
+ * (control-plane/agent-default.ts) reads the same two settings for a conversation.
+ */
+export function isAcpConfiguredAgent(cfg: KaijiBotConfig, agentId: string): boolean {
+  if (resolveAcpDispatchPolicyMessage(cfg)) {
+    return false;
+  }
+  // The comparison `resolveAgentAcpRuntimeDefault` makes for the same setting.
+  const normalized = agentId.trim().toLowerCase();
+  return (
+    cfg.agents?.list?.some(
+      (agent) => agent.runtime?.type === "acp" && agent.id?.trim().toLowerCase() === normalized,
+    ) ?? false
+  );
+}
+
 export function isAcpAgentAllowedByPolicy(cfg: KaijiBotConfig, agentId: string): boolean {
   const allowed = (cfg.acp?.allowedAgents ?? [])
     .map((entry) => normalizeAgentId(entry))

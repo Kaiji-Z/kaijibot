@@ -599,8 +599,15 @@ export async function getReplyFromConfig(
     });
   }
 
-  // A command turn that came this far is about to run the model (get-reply-model.ts).
-  if (missingModelError) {
+  // A turn that came this far is about to run the model (get-reply-model.ts). The bot's missing
+  // default is not what runs when the conversation names a model of its own — switched back
+  // from a vendor's agent with `/model <provider>/<model>`, kept with the conversation. Read
+  // again here: the command layer may have taken the choice off (an allowlist it is not in).
+  if (
+    missingModelError &&
+    !normalizeOptionalString(sessionEntry.modelOverride) &&
+    !normalizeOptionalString(sessionEntry.providerOverride)
+  ) {
     throw missingModelError;
   }
   return runPreparedReply({
