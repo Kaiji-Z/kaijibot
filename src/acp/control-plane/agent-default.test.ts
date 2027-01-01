@@ -79,6 +79,14 @@ describe("isDirectConversationSessionKey", () => {
       "agent:main:direct:ou_1",
       "agent:main:feishu:direct:ou_1",
       "agent:main:ui:kai",
+      // The OpenAI-compatible HTTP surfaces' own conversations (a named user, or one call),
+      // the CLI's explicit session, and a heartbeat turn of any of these.
+      "agent:main:openai-user:alice",
+      "agent:main:openai:2f0c9d0e-4a1b-4c3d-9e8f-7a6b5c4d3e2f",
+      "agent:main:openresponses-user:alice",
+      "agent:main:explicit:a6-cli",
+      "agent:main:main:heartbeat",
+      "agent:main:ui:kai:heartbeat",
     ]) {
       expect(isDirectConversationSessionKey(key), key).toBe(true);
     }
@@ -88,6 +96,8 @@ describe("isDirectConversationSessionKey", () => {
       "agent:main:cron:isolation-1",
       "agent:main:acp:s1",
       "agent:main:subagent:abc",
+      "agent:main:heartbeat",
+      "agent:main:cron:isolation-1:heartbeat",
     ]) {
       expect(isDirectConversationSessionKey(key), key).toBe(false);
     }

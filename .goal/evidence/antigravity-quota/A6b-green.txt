@@ -1,0 +1,24 @@
+$ pnpm test src/acp/control-plane/agent-default.test.ts; pnpm test src/acp; pnpm test <dispatch-acp*.test.ts>; pnpm check
+# 2027-01-01 — after: an ACP bot's one-interlocutor conversations also cover the OpenAI-compatible HTTP surfaces (openai / openresponses, -user or one call), the CLI's explicit session, and a heartbeat turn's isolation of any of them; groups, jobs and spawned sessions stay on the embedded loop
+
+## agent-default.test.ts
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+exit=0
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  305 passed (305)
+exit=0
+
+## dispatch-acp files
+ Test Files  3 passed (3)
+      Tests  61 passed (61)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

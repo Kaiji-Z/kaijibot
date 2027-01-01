@@ -37,13 +37,25 @@ export function resolveAgentAcpRuntimeDefault(
 }
 
 /**
- * A conversation with one interlocutor: the main conversation, a direct conversation, or the
- * Control UI's. A group, a scheduled job and a spawned session are not started this way.
+ * A conversation with one interlocutor: the main conversation, a direct conversation, the
+ * Control UI's, the OpenAI-compatible HTTP surfaces' own (a named user, or one call), the
+ * CLI's explicit session — and a heartbeat turn of any of these, which runs on its own
+ * isolation of the conversation. A group, a scheduled job and a spawned session are not
+ * started this way.
  */
 export function isDirectConversationSessionKey(sessionKey: string): boolean {
   const match = /^agent:[^:]+:(.+)$/i.exec(sessionKey.trim());
-  const tail = match?.[1] ?? "";
-  return tail === "main" || tail.startsWith("ui:") || tail.includes("direct:");
+  let tail = match?.[1] ?? "";
+  if (tail.endsWith(":heartbeat")) {
+    tail = tail.slice(0, -":heartbeat".length);
+  }
+  return (
+    tail === "main" ||
+    tail.startsWith("ui:") ||
+    tail.includes("direct:") ||
+    /^(?:openai|openresponses)(?:-user)?:/i.test(tail) ||
+    tail.startsWith("explicit:")
+  );
 }
 
 /**

@@ -1,0 +1,9 @@
+$ pnpm test src/acp/control-plane/agent-default.test.ts
+# 2027-01-01 — before: the OpenAI-compatible HTTP surfaces' conversations, the CLI's explicit session and a heartbeat turn of a direct conversation are not started on ACP for an ACP bot, so those entries would fall to the embedded loop (A6's three headless entries and the heartbeat turn)
+
+     × knows a conversation with one interlocutor from a group, a job or a spawned session 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: agent:main:openai-user:alice: expected false to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+exit=1
