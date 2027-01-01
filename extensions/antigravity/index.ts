@@ -1,5 +1,6 @@
 import {
   registerAcpRuntimeBackend,
+  tryDispatchAcpReplyHook,
   unregisterAcpRuntimeBackend,
 } from "kaijibot/plugin-sdk/acp-runtime";
 import { definePluginEntry } from "kaijibot/plugin-sdk/plugin-entry";
@@ -28,6 +29,11 @@ export default definePluginEntry({
       runtime,
       healthy: () => true,
     });
+    // With a backend in place, a reply for an ACP session is answered by it: the dispatcher asks
+    // this hook before it runs its own agent loop, and a session that is not an ACP one falls
+    // through. It is the typed hook the dispatcher reads (`api.on`, as feishu's hooks are
+    // registered); `api.registerHook` names a config hook and is never asked.
+    api.on("reply_dispatch", tryDispatchAcpReplyHook);
     api.registerService({
       id: "antigravity-acp",
       start: () => {

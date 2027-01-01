@@ -1,0 +1,12 @@
+== A3c red — 2027-01-01 15:46 — extensions/antigravity/index.test.ts against HEAD's index.ts (no hook; stop → shutdown already worked)
+$ pnpm test extensions/antigravity/index.test.ts
+     × registers the ACP runtime backend and the reply_dispatch hook only in full mode 3ms
+     × hands a reply dispatch to the ACP dispatch and returns what it returns 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/index.test.ts > the antigravity plugin entry > registers the ACP runtime backend and the reply_dispatch hook only in full mode
+AssertionError: expected [] to deeply equal [ 'reply_dispatch' ]
+ FAIL  |extensions| extensions/antigravity/index.test.ts > the antigravity plugin entry > hands a reply dispatch to the ACP dispatch and returns what it returns
+AssertionError: expected undefined to be defined
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+exit=1

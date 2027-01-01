@@ -1,0 +1,34 @@
+== A3c green — 2027-01-01 15:46
+
+$ pnpm test extensions/antigravity
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 10ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (7 tests) 15ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/antigravity/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (10 tests) 471ms
+ Test Files  6 passed (6)
+      Tests  39 passed (39)
+exit=0
+
+$ pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm exec oxfmt --check extensions/antigravity
+All matched files use the correct format.
+Finished in 67ms on 14 files using 12 threads.
+exit=0
+
+$ pnpm test src/auto-reply/reply/dispatch-from-config.acp-abort.test.ts src/auto-reply/reply/dispatch-from-config.reply-dispatch.test.ts src/plugins/wired-hooks-reply-dispatch.test.ts  (the dispatcher side that reads the hook; unchanged here)
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-from-config.reply-dispatch.test.ts (2 tests) 219ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-from-config.acp-abort.test.ts (1 test) 323ms
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+ ✓ |plugins| src/plugins/wired-hooks-reply-dispatch.test.ts (2 tests) 2ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+exit=0
