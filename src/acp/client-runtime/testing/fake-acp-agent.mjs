@@ -23,7 +23,11 @@
 //   --agy-session=<model>:<level>
 //                               answer session/new and session/resume the way agy 1.6.7 did on
 //                               2027-01-01: no models.currentModelId, the model and the thought
-//                               level as config options, the list holding model-level variants
+//                               level as config options, the list holding model-level variants;
+//                               a config option write is answered as agy answered it on
+//                               2027-01-02, with the whole option list, values updated
+//   --config-options-by-update  (with --agy-session) answer a config option write with an empty
+//                               result and announce it as a config_option_update instead
 //   --turn-usage                answer session/prompt with the usage agy 1.6.7 reported on
 //                               2027-01-01 (inputTokens … thoughtTokens, totalTokens)
 
@@ -99,8 +103,11 @@ const LEVELS = [
   ["high", "High"],
   ["xhigh", "Extra"],
 ];
+// What the agy-shaped session runs now; a config option write changes it, as it does on agy.
+const [agyModel, agyLevel] = (agySession || "gemini-4-neon:high").split(":");
+const agyCurrent = { model: agyModel, level: agyLevel };
 const agySessionShape = () => {
-  const [model, level] = (agySession || "gemini-4-neon:high").split(":");
+  const { model } = agyCurrent;
   const title = (value) => value.charAt(0).toUpperCase() + value.slice(1);
   const modelTitle = model
     .split("-")
@@ -113,26 +120,27 @@ const agySessionShape = () => {
         name: `${modelTitle} (${label})`,
       })),
     },
-    configOptions: [
-      {
-        id: "model",
-        name: "Model",
-        category: "model",
-        type: "select",
-        currentValue: model,
-        options: [{ value: model, name: model }],
-      },
-      {
-        id: "thought_level",
-        name: "Thinking Level",
-        category: "thought_level",
-        type: "select",
-        currentValue: level,
-        options: LEVELS.map(([value, name]) => ({ value, name })),
-      },
-    ],
+    configOptions: agyConfigOptions(),
   };
 };
+const agyConfigOptions = () => [
+  {
+    id: "model",
+    name: "Model",
+    category: "model",
+    type: "select",
+    currentValue: agyCurrent.model,
+    options: [{ value: agyCurrent.model, name: agyCurrent.model }],
+  },
+  {
+    id: "thought_level",
+    name: "Thinking Level",
+    category: "thought_level",
+    type: "select",
+    currentValue: agyCurrent.level,
+    options: LEVELS.map(([value, name]) => ({ value, name })),
+  },
+];
 
 const sessionShape = (sessionId) => ({
   sessionId,
@@ -299,6 +307,31 @@ function handleLine(line) {
     }
     case "session/set_config_option": {
       if (isRequest) {
+        if (agySession) {
+          // agy 1.6.7 (2027-01-02): the write's result is the whole option list, values updated,
+          // and the same list goes out as a config_option_update notification.
+          if (params?.configId === "model") {
+            agyCurrent.model = params?.value;
+          }
+          if (params?.configId === "thought_level") {
+            agyCurrent.level = params?.value;
+          }
+          const sessionId = params?.sessionId ?? "s-new";
+          if (has("--config-options-by-update")) {
+            notify("session/update", {
+              sessionId,
+              update: { sessionUpdate: "config_option_update", configOptions: agyConfigOptions() },
+            });
+            reply(id, {});
+          } else {
+            reply(id, { configOptions: agyConfigOptions() });
+            notify("session/update", {
+              sessionId,
+              update: { sessionUpdate: "config_option_update", configOptions: agyConfigOptions() },
+            });
+          }
+          return;
+        }
         reply(id, {
           configOptions: [
             {

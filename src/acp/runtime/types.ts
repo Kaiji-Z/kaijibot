@@ -75,6 +75,16 @@ export type AcpRuntimeCapabilities = {
   configOptionKeys?: string[];
 };
 
+/**
+ * The models the account may run a session on, as the agent states them, and which one it
+ * runs now. An ACP agent states them when it opens a session (`models.availableModels`).
+ */
+export type AcpRuntimeModelList = {
+  /** The model the session runs; empty when the agent did not say. */
+  current: string;
+  models: Array<{ id: string; name?: string }>;
+};
+
 export type AcpRuntimeStatus = {
   summary?: string;
   /** Backend-local record identifier, if exposed by adapter/runtime. */
@@ -176,6 +186,12 @@ export interface AcpRuntime {
   setMode?(input: { handle: AcpRuntimeHandle; mode: string }): Promise<void>;
 
   setConfigOption?(input: { handle: AcpRuntimeHandle; key: string; value: string }): Promise<void>;
+
+  /**
+   * The models the account may run this session on, and which one it runs now. A backend
+   * that cannot say leaves it out; the control plane then reports the list as unsupported.
+   */
+  listModels?(input: { handle: AcpRuntimeHandle }): Promise<AcpRuntimeModelList>;
 
   doctor?(): Promise<AcpRuntimeDoctorReport>;
 

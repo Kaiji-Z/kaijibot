@@ -12,10 +12,12 @@
 
 type ConfigOption = Record<string, unknown>;
 
-type SessionOfModels = {
+/** A session as the model readers take it: its model list and its config options. */
+export type AntigravitySessionOfModels = {
   models?: { currentModelId?: string | null; availableModels?: Array<{ id: string }> } | null;
   configOptions?: ConfigOption[] | null;
 };
+type SessionOfModels = AntigravitySessionOfModels;
 
 /** The model selector's value and the thought level's, as the session's options state them. */
 export type AntigravityModelRef = {
@@ -69,4 +71,55 @@ export function readAntigravityCurrentModel(session: SessionOfModels): Antigravi
   const ref = readAntigravityModelOptions(session);
   const listed = (session.models?.availableModels ?? []).map((model) => model.id);
   return { ...ref, id: antigravityConcreteModelId(ref, listed) };
+}
+
+/**
+ * What a model id stands for on the wire. agy's model selector takes a family
+ * (`gemini-4-carbon`) and the thought level is an option of its own, while the account's list
+ * names the two as one id (`gemini-4-carbon-low`). So a listed id is two writes — the family,
+ * then the level, the whole pair again when only the level changed — and a family alone is one.
+ * An id that is neither is handed to the agent as given; its answer says whether it knows it.
+ *
+ * Adapted from Orca (https://github.com/stablyai/orca), MIT License,
+ * Copyright (c) 2026 Lovecast Inc. — src/main/acp/options/acp-option-write-resolution.ts
+ */
+export function resolveAntigravityModelWrites(
+  session: SessionOfModels,
+  modelId: string,
+): Array<[key: string, value: string]> {
+  const options = session.configOptions ?? [];
+  const model = selectWhere(
+    options,
+    (option) => option.category === "model" || option.id === "model",
+  );
+  const level = selectWhere(options, (option) => option.category === "thought_level");
+  const valuesOf = (option: ConfigOption | undefined): string[] =>
+    Array.isArray(option?.options)
+      ? (option.options as ConfigOption[]).map((entry) => text(entry.value)).filter(Boolean)
+      : [];
+  const modelKey = text(model?.id) || "model";
+  const levelKey = text(level?.id) || "thought_level";
+  const id = text(modelId);
+  if (!id) {
+    return [];
+  }
+  const families = valuesOf(model);
+  const levels = valuesOf(level);
+  if (families.includes(id)) {
+    return [[modelKey, id]];
+  }
+  // The longest family first, so that a family whose own name ends in a level's word is the one found.
+  const family = families
+    .toSorted((a, b) => b.length - a.length)
+    .find(
+      (candidate) =>
+        id.startsWith(`${candidate}-`) && levels.includes(id.slice(candidate.length + 1)),
+    );
+  if (family) {
+    return [
+      [modelKey, family],
+      [levelKey, id.slice(family.length + 1)],
+    ];
+  }
+  return [[modelKey, id]];
 }

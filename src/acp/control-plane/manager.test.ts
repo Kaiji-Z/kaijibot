@@ -1263,6 +1263,55 @@ describe("AcpSessionManager", () => {
     expect(runtimeState.ensureSession).toHaveBeenCalledTimes(1);
   });
 
+  it("starts a session with the runtime options it is given: the model a reset keeps is the new session's from its first turn", async () => {
+    const runtimeState = createRuntime();
+    hoisted.requireAcpRuntimeBackendMock.mockReturnValue({
+      id: "acpx",
+      runtime: runtimeState.runtime,
+    });
+    const sessionKey = "agent:codex:acp:session-opts";
+    // As the store: what a write leaves is what the next read returns.
+    type Stored = { sessionKey: string; storeSessionKey: string; acp: SessionAcpMeta };
+    let stored: Stored | null = null;
+    // TypeScript only sees the assignment above, not the one the write mock makes.
+    const readStored = () => stored as Stored | null;
+    hoisted.upsertAcpSessionMetaMock.mockImplementation(
+      async (params: {
+        sessionKey: string;
+        mutate: (current: SessionAcpMeta | undefined, entry?: unknown) => SessionAcpMeta | null;
+      }) => {
+        const next = params.mutate(stored?.acp, stored ?? { sessionKey: params.sessionKey });
+        stored = next
+          ? { sessionKey: params.sessionKey, storeSessionKey: params.sessionKey, acp: next }
+          : null;
+        return stored;
+      },
+    );
+    hoisted.readAcpSessionEntryMock.mockImplementation(() => readStored());
+    const manager = new AcpSessionManager();
+
+    await manager.initializeSession({
+      cfg: baseCfg as unknown as KaijiBotConfig,
+      sessionKey,
+      agent: "codex",
+      mode: "persistent",
+      runtimeOptions: { model: "gemini-4-carbon-low" },
+    });
+
+    expect(readStored()?.acp.runtimeOptions).toEqual({ model: "gemini-4-carbon-low" });
+    // The model is applied to the live session before its first turn, by the manager's own replay.
+    await manager.runTurn({
+      cfg: baseCfg,
+      sessionKey,
+      text: "hello",
+      mode: "prompt",
+      requestId: "r1",
+    });
+    expect(runtimeState.setConfigOption).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "model", value: "gemini-4-carbon-low" }),
+    );
+  });
+
   it("drops cached runtime handles when close tolerates backend-unavailable errors", async () => {
     const runtimeState = createRuntime();
     runtimeState.close.mockRejectedValueOnce(
@@ -2771,6 +2820,77 @@ describe("AcpSessionManager", () => {
     ).rejects.toMatchObject({
       code: "ACP_BACKEND_UNSUPPORTED_CONTROL",
     });
+  });
+
+  it("lists the models the account may run a session on as the backend states them, and says so when it states none", async () => {
+    const runtimeState = createRuntime();
+    const stated = {
+      current: "gemini-4-neon-high",
+      models: [
+        { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
+        { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+      ],
+    };
+    hoisted.requireAcpRuntimeBackendMock.mockReturnValue({
+      id: "antigravity",
+      runtime: { ...runtimeState.runtime, listModels: vi.fn(async () => stated) },
+    });
+    hoisted.readAcpSessionEntryMock.mockReturnValue({
+      sessionKey: "agent:codex:acp:session-1",
+      storeSessionKey: "agent:codex:acp:session-1",
+      acp: readySessionMeta(),
+    });
+
+    const manager = new AcpSessionManager();
+    await expect(
+      manager.listSessionModels({ cfg: baseCfg, sessionKey: "agent:codex:acp:session-1" }),
+    ).resolves.toEqual(stated);
+
+    // A backend that lists no models: said as unsupported, not as an empty list.
+    const otherRuntimeState = createRuntime();
+    hoisted.requireAcpRuntimeBackendMock.mockReturnValue({
+      id: "acpx",
+      runtime: otherRuntimeState.runtime,
+    });
+    const otherManager = new AcpSessionManager();
+    await expect(
+      otherManager.listSessionModels({ cfg: baseCfg, sessionKey: "agent:codex:acp:session-1" }),
+    ).rejects.toMatchObject({ code: "ACP_BACKEND_UNSUPPORTED_CONTROL" });
+  });
+
+  it("lists with the session back on the model it was switched to — a session resumed after a restart states the model it opened with", async () => {
+    // Lab, 2027-01-02: after the gateway restarted, /acp model named gemini-4-neon-high as
+    // current although the conversation had been switched to carbon-low; the agent put the
+    // resumed session back only before a turn.
+    const runtimeState = createRuntime();
+    const sessionKey = "agent:codex:acp:session-1";
+    let live = "gemini-4-neon-high";
+    const listModels = vi.fn(async () => ({
+      current: live,
+      models: [{ id: "gemini-4-neon-high" }, { id: "gemini-4-carbon-low" }],
+    }));
+    const setConfigOption = vi.fn(async ({ key, value }: { key: string; value: string }) => {
+      if (key === "model") {
+        live = value;
+      }
+    });
+    hoisted.requireAcpRuntimeBackendMock.mockReturnValue({
+      id: "antigravity",
+      runtime: { ...runtimeState.runtime, listModels, setConfigOption },
+    });
+    hoisted.readAcpSessionEntryMock.mockReturnValue({
+      sessionKey,
+      storeSessionKey: sessionKey,
+      acp: readySessionMeta({ runtimeOptions: { model: "gemini-4-carbon-low" } }),
+    });
+
+    const manager = new AcpSessionManager();
+    await expect(manager.listSessionModels({ cfg: baseCfg, sessionKey })).resolves.toMatchObject({
+      current: "gemini-4-carbon-low",
+    });
+    expect(setConfigOption).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "model", value: "gemini-4-carbon-low" }),
+    );
   });
 
   it("rejects invalid runtime option values before backend controls run", async () => {

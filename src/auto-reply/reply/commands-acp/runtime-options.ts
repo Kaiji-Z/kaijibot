@@ -7,7 +7,9 @@ import {
   validateRuntimeModelInput,
   validateRuntimePermissionProfileInput,
 } from "../../../acp/control-plane/runtime-options.js";
+import { AcpRuntimeError, toAcpRuntimeError } from "../../../acp/runtime/errors.js";
 import { resolveAcpSessionIdentifierLinesFromIdentity } from "../../../acp/runtime/session-identifiers.js";
+import type { AcpRuntimeModelList } from "../../../acp/runtime/types.js";
 import { normalizeLowercaseStringOrEmpty } from "../../../shared/string-coerce.js";
 import { findLatestTaskForRelatedSessionKeyForOwner } from "../../../tasks/task-owner-access.js";
 import { sanitizeTaskStatusText } from "../../../tasks/task-status.js";
@@ -358,10 +360,72 @@ export async function handleAcpTimeoutAction(
   });
 }
 
+/** The session's models as `/acp model` lists them: the one it runs marked, the switch command spelled out. */
+export function formatAcpModelsText(sessionKey: string, list: AcpRuntimeModelList): string {
+  const lines = [`ACP models for ${sessionKey} (the account's, as the agent states them):`];
+  for (const model of list.models) {
+    const current = model.id === list.current;
+    lines.push(
+      `- ${model.id}${model.name && model.name !== model.id ? ` — ${model.name}` : ""}${current ? " (current)" : ""}`,
+    );
+  }
+  if (list.current && !list.models.some((model) => model.id === list.current)) {
+    lines.push(`- ${list.current} (current)`);
+  }
+  const example = list.models.find((model) => model.id !== list.current) ?? list.models[0];
+  lines.push(
+    example
+      ? `Switch with: /acp model ${example.id} — the conversation goes on in the same session.`
+      : "Switch with: /acp model <model-id> — the conversation goes on in the same session.",
+  );
+  return lines.join("\n");
+}
+
 export async function handleAcpModelAction(
   params: HandleCommandsParams,
   restTokens: string[],
 ): Promise<CommandHandlerResult> {
+  // `/acp model` with no id lists the models the account may run the conversation's session on.
+  if (restTokens.length === 0) {
+    const target = await resolveOptionalSingleTargetOrStop({
+      commandParams: params,
+      restTokens,
+      usage: ACP_MODEL_USAGE,
+    });
+    if (typeof target !== "string") {
+      return target;
+    }
+    return await withAcpCommandErrorBoundary({
+      run: async () => {
+        try {
+          return await getAcpSessionManager().listSessionModels({
+            cfg: params.cfg,
+            sessionKey: target,
+          });
+        } catch (error) {
+          const listed = toAcpRuntimeError({
+            error,
+            fallbackCode: "ACP_TURN_FAILED",
+            fallbackMessage: "Could not read the session's models.",
+          });
+          if (listed.code === "ACP_BACKEND_UNSUPPORTED_CONTROL") {
+            // The agent states no models of its own; a switch is still written as given.
+            return null;
+          }
+          throw listed;
+        }
+      },
+      fallbackCode: "ACP_TURN_FAILED",
+      fallbackMessage: "Could not read the session's models.",
+      onSuccess: (list) =>
+        stopWithText(
+          list
+            ? formatAcpModelsText(target, list)
+            : `This session's agent does not list its models; a switch is written as given. ${ACP_MODEL_USAGE}`,
+        ),
+    });
+  }
+
   return await withSingleTargetValue({
     commandParams: params,
     restTokens,
@@ -370,7 +434,19 @@ export async function handleAcpModelAction(
       await withAcpCommandErrorBoundary({
         run: async () => {
           const model = validateRuntimeModelInput(value);
-          const options = await getAcpSessionManager().setSessionConfigOption({
+          const manager = getAcpSessionManager();
+          // An agent that states the account's models is asked first: an id it does not offer
+          // is refused here, with the list, instead of being written and rejected by the agent.
+          const stated = await manager
+            .listSessionModels({ cfg: params.cfg, sessionKey: targetSessionKey })
+            .catch(() => null);
+          if (stated && stated.models.length > 0 && !stated.models.some((m) => m.id === model)) {
+            throw new AcpRuntimeError(
+              "ACP_INVALID_RUNTIME_OPTION",
+              `Model "${model}" is not among the ones this account offers for ${targetSessionKey}: ${stated.models.map((m) => m.id).join(", ")}.`,
+            );
+          }
+          const options = await manager.setSessionConfigOption({
             cfg: params.cfg,
             sessionKey: targetSessionKey,
             key: "model",
@@ -385,7 +461,7 @@ export async function handleAcpModelAction(
         fallbackMessage: "Could not update ACP model.",
         onSuccess: ({ model, options }) =>
           stopWithText(
-            `✅ Updated ACP model for ${targetSessionKey}: ${model}. Effective options: ${formatRuntimeOptionsText(options)}`,
+            `✅ Updated ACP model for ${targetSessionKey}: ${model}. The conversation goes on in the same session. Effective options: ${formatRuntimeOptionsText(options)}`,
           ),
       }),
   });

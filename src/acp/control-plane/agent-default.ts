@@ -1,5 +1,6 @@
 import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import type { KaijiBotConfig } from "../../config/config.js";
+import type { AcpSessionRuntimeOptions } from "../../config/sessions/types.js";
 import { logVerbose } from "../../globals.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
 import { normalizeText } from "../normalize-text.js";
@@ -61,6 +62,27 @@ export function isDirectConversationSessionKey(sessionKey: string): boolean {
 }
 
 /**
+ * The conversation the dispatch answers on ACP for the bot itself: a conversation with one
+ * interlocutor, of a bot configured for ACP, under a policy that lets it dispatch. Every turn of
+ * such a conversation is the vendor agent's — and KaijiBot's own commands in it are not prompts.
+ */
+export function isAcpConfiguredAgentConversation(params: {
+  cfg: KaijiBotConfig;
+  sessionKey: string;
+}): boolean {
+  if (resolveAcpDispatchPolicyError(params.cfg)) {
+    return false;
+  }
+  if (!isDirectConversationSessionKey(params.sessionKey)) {
+    return false;
+  }
+  return (
+    resolveAgentAcpRuntimeDefault(params.cfg, resolveAgentIdFromSessionKey(params.sessionKey)) !==
+    null
+  );
+}
+
+/**
  * Starts the ACP session of a conversation when its bot is configured for ACP, and returns what
  * the manager resolves afterwards (ready once it started). A conversation that already has its
  * session, or that is not an ACP bot's own, resolves as it would have — `none` for the latter,
@@ -71,13 +93,12 @@ export async function startAcpSessionForConfiguredAgent(params: {
   cfg: KaijiBotConfig;
   sessionKey: string;
   manager: AcpSessionManagerLike;
+  /** For a session that replaces one a reset closed: the model the conversation was switched to. */
+  runtimeOptions?: Partial<AcpSessionRuntimeOptions>;
 }): Promise<AcpSessionResolution> {
   const { cfg, sessionKey } = params;
   const none: AcpSessionResolution = { kind: "none", sessionKey };
-  if (resolveAcpDispatchPolicyError(cfg)) {
-    return none;
-  }
-  if (!isDirectConversationSessionKey(sessionKey)) {
+  if (!isAcpConfiguredAgentConversation({ cfg, sessionKey })) {
     return none;
   }
   const agentId = resolveAgentIdFromSessionKey(sessionKey);
@@ -105,6 +126,9 @@ export async function startAcpSessionForConfiguredAgent(params: {
     // Who the assistant is goes with the session as it starts (session-identity.ts). A text
     // that cannot be read must not keep the conversation from starting.
     systemPromptAppend: await resolveSessionIdentityAppend({ cfg, agentId, workspaceDir }),
+    ...(params.runtimeOptions && Object.keys(params.runtimeOptions).length > 0
+      ? { runtimeOptions: params.runtimeOptions }
+      : {}),
   });
   return params.manager.resolveSession({ cfg, sessionKey });
 }

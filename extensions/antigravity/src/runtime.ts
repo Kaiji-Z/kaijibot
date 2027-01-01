@@ -30,7 +30,11 @@ import {
 import type { AntigravityLaunch } from "./launch.ts";
 import { findSignInLink, spawnAgyLogin } from "./login.ts";
 import type { AntigravityLoginProcess, AntigravitySpawnLogin } from "./login.ts";
-import { readAntigravityCurrentModel } from "./models.ts";
+import {
+  type AntigravitySessionOfModels,
+  readAntigravityCurrentModel,
+  resolveAntigravityModelWrites,
+} from "./models.ts";
 import { createAntigravityProbe, formatAntigravityQuota } from "./probe.ts";
 import type { AntigravityProbe, AntigravityRun } from "./probe.ts";
 import { removeAntigravitySessionSlot } from "./session-slot.ts";
@@ -96,9 +100,19 @@ export type AntigravityRuntime = AcpRuntime & {
   shutdown(): Promise<void>;
 };
 
+type ConfigOption = Record<string, unknown>;
+
 type Live = {
   client: AcpAgentClient;
   session: AcpAgentSession;
+  /**
+   * The session's config options as the agent last stated them: at `session/new`, then with every
+   * write it answered and every `config_option_update` it announced. The session object's own
+   * list is the snapshot the session opened with (agy 1.6.7, 2027-01-02).
+   */
+  configOptions: ConfigOption[];
+  /** Stops hearing the agent's session notifications; called when the entry goes. */
+  stopListening: () => void;
   handle: AcpRuntimeHandle;
   hello: AcpInitializeResult;
   slot: AntigravitySessionSlot | undefined;
@@ -137,6 +151,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
       }));
 
   async function closeEntry(entry: Live, discard: boolean): Promise<void> {
+    entry.stopListening();
     await entry.client.close().catch(() => {});
     if (discard && entry.slot) {
       try {
@@ -183,6 +198,47 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
       Math.round(waitMs / 60_000) +
       " minutes for the code):",
   });
+
+  /**
+   * What the agent stated about its options, made the session's: an option it names is the one
+   * already known with its value (and its choices, its name) replaced — the rest of what was
+   * known about it stands, an agent may state an option in part; an option not known is added.
+   */
+  function stateConfigOptions(entry: Live, stated: unknown): void {
+    if (!Array.isArray(stated)) {
+      return;
+    }
+    const next = [...entry.configOptions];
+    for (const option of stated) {
+      if (!option || typeof option !== "object") {
+        continue;
+      }
+      const statedOption = option as ConfigOption;
+      const index = next.findIndex((known) => known.id === statedOption.id);
+      const merged: ConfigOption =
+        index === -1
+          ? { ...statedOption }
+          : {
+              ...next[index],
+              ...(statedOption.name !== undefined ? { name: statedOption.name } : {}),
+              ...(statedOption.currentValue !== undefined
+                ? { currentValue: statedOption.currentValue }
+                : {}),
+              ...(Array.isArray(statedOption.options) ? { options: statedOption.options } : {}),
+            };
+      if (index === -1) {
+        next.push(merged);
+      } else {
+        next[index] = merged;
+      }
+    }
+    entry.configOptions = next;
+  }
+
+  /** The session as the model readers take it: its model list, and its options as last stated. */
+  function modelSession(entry: Live): AntigravitySessionOfModels {
+    return { models: entry.session.models, configOptions: entry.configOptions };
+  }
 
   function requireLive(handle: AcpRuntimeHandle | undefined): Live {
     const entry = handle ? live.get(handle.sessionKey) : undefined;
@@ -268,6 +324,8 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         const entry: Live = {
           client,
           session: opened,
+          configOptions: [...(opened.configOptions ?? [])],
+          stopListening: () => {},
           hello,
           slot: launch.slot,
           agent: input.agent,
@@ -279,6 +337,16 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
             backendSessionId: opened.sessionId,
           },
         };
+        // An option the agent changes on its own it announces; from then on that is the value.
+        entry.stopListening = client.onSessionEvent((event) => {
+          if (
+            event.kind === "known" &&
+            event.sessionId === opened.sessionId &&
+            event.update.sessionUpdate === "config_option_update"
+          ) {
+            stateConfigOptions(entry, event.update.configOptions);
+          }
+        });
         live.set(sessionKey, entry);
         return entry.handle;
       } catch (error) {
@@ -342,8 +410,9 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
 
     async getStatus({ handle }): Promise<AcpRuntimeStatus> {
       const entry = requireLive(handle);
-      // agy states the model in the session's options, not as models.currentModelId.
-      const current = readAntigravityCurrentModel(entry.session);
+      // agy states the model in the session's options, not as models.currentModelId — as it
+      // last stated them, a switch included.
+      const current = readAntigravityCurrentModel(modelSession(entry));
       const details: Record<string, unknown> = {
         backend: ANTIGRAVITY_BACKEND_ID,
         version: entry.hello.agentInfo?.version ?? "",
@@ -373,10 +442,37 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
     },
 
     async setConfigOption({ handle, key, value }) {
-      const { session } = requireLive(handle);
-      await session.setConfigOption(key, value).catch((error: unknown) => {
-        throw toRuntimeError(error, "turn");
-      });
+      const entry = requireLive(handle);
+      const { session } = entry;
+      // The model selector takes a family and the thought level is an option of its own: a
+      // model id that names a level (`gemini-4-carbon-low`, as the account's list does) is
+      // the pair. The switch is made on the live session; no session is opened for it.
+      const writes =
+        key === "model"
+          ? resolveAntigravityModelWrites(modelSession(entry), value)
+          : [[key, value]];
+      for (const [optionKey, optionValue] of writes) {
+        const answer = await session
+          .setConfigOption(optionKey, optionValue)
+          .catch((error: unknown) => {
+            throw toRuntimeError(error, "turn");
+          });
+        // What the agent answered about its options is the session's from now on: the status
+        // and the list name the model it was switched to.
+        stateConfigOptions(entry, answer.configOptions);
+      }
+    },
+
+    async listModels({ handle }) {
+      const entry = requireLive(handle);
+      const listed = (entry.session.models?.availableModels ?? []).map((model) => ({
+        id: model.id,
+        ...(model.name ? { name: model.name } : {}),
+      }));
+      return {
+        current: readAntigravityCurrentModel(modelSession(entry)).id,
+        models: listed,
+      };
     },
 
     async cancel({ handle }) {

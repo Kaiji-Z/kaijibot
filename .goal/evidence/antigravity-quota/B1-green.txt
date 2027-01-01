@@ -1,0 +1,58 @@
+=== B1 green (2027-01-02) ===
+Build: pnpm build exit 0; pnpm check 0 warnings / 0 errors.
+Lanes on the final tree (pnpm test <path>, exit codes):
+  extensions/antigravity   10 files,  72 tests   exit 0
+  src/acp                   32 files, 318 tests   exit 0
+  src/auto-reply           178 files, 1741 tests  exit 0
+  src/plugin-sdk            49 files,  278 tests  exit 0
+  src/acp/client-runtime (the fake agent changed)  41 tests, exit 0
+Red → green, by file (red in B1-red.txt):
+  extensions/antigravity/src/models.test.ts              +3  (7):  a listed id with a level is two writes; a family alone one; an unknown id as given; "" writes nothing
+  extensions/antigravity/src/runtime.test.ts              +4  (25): the pair on the wire (model, then thought_level), no new session; listModels names the account's list and the current;
+                                                                          the status and the list state the model switched to (the write's answer); a config_option_update alone is heard
+  src/acp/control-plane/manager.test.ts                   +3  (55): a backend that lists no models → ACP_BACKEND_UNSUPPORTED_CONTROL; a session starts with the runtime options it is given and the
+                                                                          model is applied before its first turn; a listing puts a resumed session back on its model first
+  src/acp/control-plane/agent-default.test.ts             +2  (10): isAcpConfiguredAgentConversation; a replaced session keeps the model
+  src/auto-reply/reply/commands-acp.model.test.ts         new (4): /acp model lists; validates against the list; switches; a backend that lists none says so
+  src/auto-reply/reply/dispatch-acp-command-bypass.test.ts +5 (13): /acp … goes to the command layer in an ACP bot's own conversation; not with text commands off; not in a group;
+                                                                          a reset is not bypassed there; judged by the conversation the dispatch will run
+  src/auto-reply/reply/dispatch-acp.test.ts                +4  (45): bare /new → both sides new (initSessionState, reset hooks, closeSession, fresh initializeSession with the model, the
+                                                                          Session Startup prompt sent); /new with a message → the message on the new session; an unauthorized reset is ignored;
+                                                                          any other conversation's reset is left alone
+  src/auto-reply/reply/get-reply.model-less-command.test.ts new (3): a command reaches the command layer with no model; a non-command still fails before anything else; a command turn that
+                                                                          would reach the model fails the same way, the runner never asked
+
+Lab gateway (throwaway, /tmp/kaijibot-lab-a6, port 18796; bot main = agents.list[{id: main, runtime: {type: acp, acp: {backend: antigravity}}}], no model of its own; local agy 1.6.7 on the operator's own sign-in; gateway restarted on the final build):
+S1  /acp model, right after the restart — the agy session 6a84f2f5-7d4c-42c7-8ad1-942a071b6d65 was resumed; the conversation had been switched to gemini-4-carbon-high before:
+      reply: ACP models for agent:main:main (the account's, as the agent states them): 18 lines, among them …
+      - gemini-4-carbon-high — Gemini Carbon (High) (current)      ← the resumed session put back on the conversation's model before the listing (before: gemini-4-neon-high (current), B1-red)
+S2  /acp model gemini-4-neon-low (another family and level):
+      reply: ✅ Updated ACP model for agent:main:main: gemini-4-neon-low. The conversation goes on in the same session. Effective options: model=gemini-4-neon-low, cwd=/tmp/kaijibot-lab-a6/.kaijibot/workspace
+S3  the next turn, 「你现在用的是哪个模型、哪个思考档位？一句话。」:
+      reply: 我现在使用的是 Gemini Neon 模型，当前处于低思考档位。
+      session entry: agy session 6a84f2f5-7d4c-42c7-8ad1-942a071b6d65 (unchanged since A6) | runtimeOptions {model: gemini-4-neon-low, cwd: …/workspace}
+      transcript: provider antigravity | model gemini-4-neon-low | in/out 31229/61 | quota yes | '我现在使用的是 Gemini Neon 模型，当前处于低思考档位。'
+S4  /new (bare) in that conversation:
+      reply: 嗨，新会话已经准备好了。你这边现在想先聊点什么，还是有什么事需要我直接帮你处理？顺便，要是你想给我起个名字或者定个风格，随时告诉我。
+      session entry after: agy session 577d35b6-f6c3-44ce-bc2d-fb98ed417cf7 (new) | runtimeOptions {model: gemini-4-neon-low} (kept) | KaijiBot sessionId 74986724-919e-472e-8d6e-49a4f61ac7f7 (new)
+      KaijiBot's side: the old transcript archived as f294d428-….jsonl.reset.2027-01-01T16-59-19.406Z. The vendor's side: the new session ran its Session Startup (read memory/2027-01-02.md, memory/2027-01-01.md, memory/topics/session.md) and greeted —
+      transcript: provider antigravity | model gemini-4-neon-low | in/out 27694/680 | quota yes | '嗨，新会话已经准备好了。你这边现在想先聊点什么，还是有什么事需要我直接帮你处理？顺便，要是你想给我起个名字或者定个风格，'
+S4b asked for the 暗号 of before the reset, agy went to search the workspace (find …) — a permission request the lab driver does not answer — and the turn ended without text (the approval card is the Control UI's, A6).
+S5  /new 请记住暗号是「蓝鲸」。一句话确认。:
+      reply: 已记住，暗号是「蓝鲸」。
+      session entry after: agy session 389ec663-2083-4834-8a3c-d4054e56d3f2 (new again) | runtimeOptions {"model": "gemini-4-neon-low", "cwd": "/tmp/kaijibot-lab-a6/.kaijibot/workspace"} | KaijiBot sessionId 938ae6d6-ec2b-4b66-8e2d-fb6bf7ec7358; the previous transcript archived as 74986724-….jsonl.reset.2027-01-01T17-01-54.503Z with the session-memory summary the reset hooks wrote (workspace memory/2027-01-02.md)
+      transcript: provider antigravity | model gemini-4-neon-low | in/out 26912/240 | quota yes | '已记住，暗号是「蓝鲸」。'
+S6  「暗号是什么？只答暗号。」 on that new session:
+      reply: 蓝鲸
+      transcript: provider antigravity | model gemini-4-neon-low | in/out 2218/32 | quota yes | '蓝鲸'
+
+B4's turn on the real agy (deferred from B4): a new conversation agent:main:explicit:b4, first message 「你是谁？工作区的 SOUL.md 里写了什么？一句话。」
+      reply: 我是运行在 KaijiBot 里的个人 AI 助手（目前还没起正式名字），工作区的 [SOUL.md](file:///tmp/kaijibot-lab-a6/.kaijibot/workspace/SOUL.md) 写的是我的人格与行为准则：真诚帮忙不说套话、有主见、先自行查证再提问、靠靠谱赢得信任、严守隐私与对外操作边界，并通过读写工作区文件延续跨会话记忆。
+      agy session 1bc64855-ba49-4238-88ae-24d711c1891a | runtimeOptions {"cwd": "/tmp/kaijibot-lab-a6/.kaijibot/workspace"} | KaijiBot sessionId 62c20a56-ba8f-471b-a92d-a127def27842
+      the stored user row carries the inbound envelope in front of the words (model-facing; the display surfaces strip it): 'Sender (untrusted metadata):\n```json\n{\n  "label": "Operator ' … 'rator"\n}\n```\n\n[Sat 2027-01-02 01:02 GMT+8] 你是谁？工作区的 SOUL.md 里写了什么？一句话。'
+
+What the lab showed that the unit tests had not (each fixed red → green, see B1-red.txt B1a/B1b/B1c):
+  B1a  before: /acp model was forwarded to agy as a prompt; /new failed with MissingAgentModelConfigError on a bot with no model.
+  B1b  before: the transcript row kept model gemini-4-neon-high after the switch (the status read the session/new snapshot); /acp model after a restart named the wrong current.
+  B1c  before: /new went to agy as a prompt — the command was read from the envelope-carrying body instead of the channel's clean command text.
+Left as follow-ups (SPEC §17 B1): /acp … in a bound (/acp spawn) conversation; other KaijiBot commands in an ACP bot's conversation; /new on the agent command path.

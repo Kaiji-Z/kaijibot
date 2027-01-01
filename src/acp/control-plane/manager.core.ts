@@ -34,6 +34,7 @@ import type {
   AcpRuntimeEnsureInput,
   AcpRuntimeMcpServer,
   AcpRuntimeHandle,
+  AcpRuntimeModelList,
   AcpRuntimeSessionMode,
   AcpRuntimeStatus,
 } from "../runtime/types.js";
@@ -314,7 +315,10 @@ export class AcpSessionManager {
     return await this.withSessionActor(sessionKey, async () => {
       const backend = this.deps.requireRuntimeBackend(input.backendId || input.cfg.acp?.backend);
       const runtime = backend.runtime;
-      const initialRuntimeOptions = validateRuntimeOptionPatch({ cwd: input.cwd });
+      const initialRuntimeOptions = validateRuntimeOptionPatch({
+        cwd: input.cwd,
+        ...input.runtimeOptions,
+      });
       const requestedCwd = initialRuntimeOptions.cwd;
       // The agent is started in that folder; a bot whose workspace does not exist yet (a fresh
       // install) gets it, as the embedded loop's start does. One that cannot be made is left to
@@ -630,6 +634,55 @@ export class AcpSessionManager {
         options: nextOptions,
       });
       return nextOptions;
+    });
+  }
+
+  /**
+   * The models the account may run the session on, as the backend states them, and which one
+   * it runs now. A backend that states none is an unsupported control, not an empty list — a
+   * caller must not read "no models" where the answer is "not known".
+   */
+  async listSessionModels(params: {
+    cfg: KaijiBotConfig;
+    sessionKey: string;
+  }): Promise<AcpRuntimeModelList> {
+    const sessionKey = canonicalizeAcpSessionKey(params);
+    if (!sessionKey) {
+      throw new AcpRuntimeError("ACP_SESSION_INIT_FAILED", "ACP session key is required.");
+    }
+
+    await this.evictIdleRuntimeHandles({ cfg: params.cfg });
+    return await this.withSessionActor(sessionKey, async () => {
+      const resolution = this.resolveSession({
+        cfg: params.cfg,
+        sessionKey,
+      });
+      const resolvedMeta = requireReadySessionMeta(resolution);
+      const { runtime, handle, meta } = await this.ensureRuntimeHandle({
+        cfg: params.cfg,
+        sessionKey,
+        meta: resolvedMeta,
+      });
+      // A session resumed after a restart opens on the agent's default model until the options
+      // the conversation holds are put back — a turn does that first; so does a listing, or it
+      // would name the wrong model as current.
+      await this.applyRuntimeControls({
+        sessionKey,
+        runtime,
+        handle,
+        meta,
+      });
+      if (!runtime.listModels) {
+        throw createUnsupportedControlError({
+          backend: handle.backend || meta.backend,
+          control: "session/models",
+        });
+      }
+      return await withAcpRuntimeErrorBoundary({
+        run: async () => await runtime.listModels!({ handle }),
+        fallbackCode: "ACP_TURN_FAILED",
+        fallbackMessage: "Could not read the session's models.",
+      });
     });
   }
 

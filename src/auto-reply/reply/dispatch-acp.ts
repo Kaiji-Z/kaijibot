@@ -1,4 +1,7 @@
-import { startAcpSessionForConfiguredAgent } from "../../acp/control-plane/agent-default.js";
+import {
+  isAcpConfiguredAgentConversation,
+  startAcpSessionForConfiguredAgent,
+} from "../../acp/control-plane/agent-default.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../../acp/policy.js";
 import { formatAcpRuntimeErrorText } from "../../acp/runtime/error-text.js";
 import { AcpRuntimeError, toAcpRuntimeError } from "../../acp/runtime/errors.js";
@@ -33,10 +36,12 @@ import { createAcpReplyProjector } from "./acp-projector.js";
 import { buildMessageCognitiveContext } from "./cognitive-turn-context.js";
 import { loadDispatchAcpMediaRuntime, resolveAcpAttachments } from "./dispatch-acp-attachments.js";
 import { fireAfterTurn } from "./dispatch-acp-cognitive.runtime.js";
+import { resolveAcpCommandCandidateText } from "./dispatch-acp-command-bypass.js";
 import {
   createAcpDispatchDeliveryCoordinator,
   type AcpDispatchDeliveryCoordinator,
 } from "./dispatch-acp-delivery.js";
+import { type AcpResetOutcome, resetAcpConfiguredConversation } from "./dispatch-acp-reset.js";
 import { buildInboundUserContextPrefix } from "./inbound-meta.js";
 import type { ReplyDispatcher, ReplyDispatchKind } from "./reply-dispatcher.js";
 
@@ -353,6 +358,25 @@ export async function tryDispatchAcpReply(params: {
 
   const { getAcpSessionManager } = await loadDispatchAcpManagerRuntime();
   const acpManager = getAcpSessionManager();
+  // A reset in the conversation of a bot that runs on a vendor's agent is answered here, with a
+  // new session on both sides (dispatch-acp-reset.ts); the turn goes on as any turn would.
+  let reset: AcpResetOutcome = { kind: "none" };
+  if (isAcpConfiguredAgentConversation({ cfg: params.cfg, sessionKey })) {
+    reset = await resetAcpConfiguredConversation({
+      ctx: params.ctx,
+      cfg: params.cfg,
+      sessionKey,
+      agentId: resolveAgentIdFromSessionKey(sessionKey),
+      text: resolveAcpCommandCandidateText(params.ctx),
+      manager: acpManager,
+    });
+    if (reset.kind === "ignored") {
+      const counts = params.dispatcher.getQueuedCounts();
+      params.recordProcessed("completed", { reason: "acp_reset_ignored" });
+      params.markIdle("message_completed");
+      return { queuedFinal: false, counts };
+    }
+  }
   let acpResolution = acpManager.resolveSession({
     cfg: params.cfg,
     sessionKey,
@@ -366,6 +390,7 @@ export async function tryDispatchAcpReply(params: {
         cfg: params.cfg,
         sessionKey,
         manager: acpManager,
+        ...(reset.kind === "reset" ? { runtimeOptions: reset.runtimeOptions } : {}),
       });
     } catch (error) {
       startError = toAcpRuntimeError({
@@ -539,7 +564,7 @@ export async function tryDispatchAcpReply(params: {
       }
     }
 
-    const bodyText = resolveAcpPromptText(params.ctx);
+    const bodyText = reset.kind === "reset" ? reset.body : resolveAcpPromptText(params.ctx);
     const attachments = hasInboundMediaForAcp(params.ctx)
       ? await resolveAcpAttachments({ ctx: params.ctx, cfg: params.cfg })
       : [];

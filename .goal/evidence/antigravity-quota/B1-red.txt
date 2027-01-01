@@ -1,0 +1,107 @@
+# B1 red — 2027-01-01T16:07:02Z — HEAD aeac8a23
+
+## pnpm test extensions/antigravity/src/models.test.ts
+     × writes the family alone when the id is one of the selector's values 1ms
+     × writes the family and the thought level when the id names a pair, as the account's list does 0ms
+     × hands an id it cannot place to the agent as given 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/src/models.test.ts > resolveAntigravityModelWrites — what a model id stands for on the wire > writes the family alone when the id is one of the selector's values
+TypeError: resolveAntigravityModelWrites is not a function
+ FAIL  |extensions| extensions/antigravity/src/models.test.ts > resolveAntigravityModelWrites — what a model id stands for on the wire > writes the family and the thought level when the id names a pair, as the account's list does
+TypeError: resolveAntigravityModelWrites is not a function
+ FAIL  |extensions| extensions/antigravity/src/models.test.ts > resolveAntigravityModelWrites — what a model id stands for on the wire > hands an id it cannot place to the agent as given
+TypeError: resolveAntigravityModelWrites is not a function
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+exit=1
+
+## pnpm test extensions/antigravity/src/runtime.test.ts
+     × lists the account's models as agy names them, and which one the session runs 36ms
+     × switches the model on the live session — a model id with a level is the family and the thought level, two options, no new session 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts > createAntigravityRuntime > lists the account's models as agy names them, and which one the session runs
+AssertionError: expected undefined to be 'gemini-4-neon-high' // Object.is equality
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts > createAntigravityRuntime > switches the model on the live session — a model id with a level is the family and the thought level, two options, no new session
+AssertionError: expected [ { sessionId: 's-new', …(2) } ] to deeply equal [ ObjectContaining{…}, …(1) ]
+ Test Files  1 failed (1)
+      Tests  2 failed | 21 passed (23)
+exit=1
+
+## pnpm test src/acp/control-plane/manager.test.ts
+     × lists the models the account may run a session on as the backend states them, and says so when it states none 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |acp| src/acp/control-plane/manager.test.ts > AcpSessionManager > lists the models the account may run a session on as the backend states them, and says so when it states none
+TypeError: manager.listSessionModels is not a function
+ Test Files  1 failed (1)
+      Tests  1 failed | 52 passed (53)
+exit=1
+
+## pnpm test src/auto-reply/reply/commands-acp.model.test.ts
+     × lists the account's models with the one the session runs, and how to switch 61ms
+     × refuses an id the account does not offer, and writes nothing 1ms
+     × still writes the id as given when the backend states no models 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/commands-acp.model.test.ts > /acp model > lists the account's models with the one the session runs, and how to switch
+AssertionError: expected '⚠️ Usage: /acp model <model-id> [sess…' to contain 'gemini-4-neon-high'
+ FAIL  |auto-reply| src/auto-reply/reply/commands-acp.model.test.ts > /acp model > refuses an id the account does not offer, and writes nothing
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  |auto-reply| src/auto-reply/reply/commands-acp.model.test.ts > /acp model > still writes the id as given when the backend states no models
+AssertionError: expected '⚠️ Usage: /acp model <model-id> [sess…' to contain 'does not list'
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+exit=1
+
+=== B1a red (2027-01-02): commands of a bot that has no model of its own ===
+What the lab gateway showed before this (build of aeac8a23 + B1, bot main configured for Antigravity, no model of its own):
+  /acp model      → forwarded to agy as a prompt (the dispatch bypass did not cover /acp …)
+  !acp model      → forwarded to agy as a prompt too (needs CommandAuthorized + the bash command)
+  /new            → MissingAgentModelConfigError: No agent model is configured … (get-reply.ts resolves the model before its command layer)
+Three gaps, three red test files (plus two for the pieces they reuse):
+--- pnpm test src/auto-reply/reply/dispatch-acp-command-bypass.test.ts   (3 red / 13)
+  × returns true for ACP slash commands: they are KaijiBot's own commands and go to its command layer
+      AssertionError: expected false to be true
+  × returns false for a reset: the dispatch answers it there, with a new session on the vendor's agent too
+      AssertionError: /new: expected true to be false
+  × goes by the conversation the dispatch will run, not by the context's own key
+      AssertionError: expected false to be true
+--- pnpm test src/auto-reply/reply/dispatch-acp.test.ts   (3 red / 45)
+  × answers a bare /new with a new session on both sides: KaijiBot's, reset the usual way, and the vendor agent's
+      AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times      (initSessionState)
+  × answers /new with a message with the message, on the new session
+      AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+  × ignores a reset from a sender who is not authorized, as the embedded path does — nothing is reset, nothing runs
+      AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times   (runTurn ran "/new" as a prompt)
+--- pnpm test src/auto-reply/reply/get-reply.model-less-command.test.ts   (1 red / 3)
+  × lets KaijiBot's own command through to the command layer, which answers without a model
+      MissingAgentModelConfigError: No agent model is configured. Set `agents.defaults.model.primary` in kaijibot.json … (context: resolveConfiguredModelRef)
+  ✓ still fails a message that is not a command with the missing model, before anything else   (pins today's behavior; must stay)
+  ✓ fails a command turn that would reach the model the same way — the command layer is all it gains   (pins today's behavior; must stay)
+--- pnpm test src/acp/control-plane/agent-default.test.ts   (2 red / 10)
+  × isAcpConfiguredAgentConversation > is a conversation with one interlocutor, of a bot configured for ACP, under a policy that lets it dispatch
+      TypeError: isAcpConfiguredAgentConversation is not a function
+  × startAcpSessionForConfiguredAgent > starts the session with the runtime options a reset keeps: the model the conversation was switched to
+      AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+--- pnpm test src/acp/control-plane/manager.test.ts   (1 red / 54)
+  × AcpSessionManager > starts a session with the runtime options it is given: the model a reset keeps is the new session's from its first turn
+      AssertionError: expected undefined to deeply equal { model: 'gemini-4-carbon-low' }
+
+=== B1b red (2027-01-02): the live model value after a switch ===
+Lab (build with B1a): /acp model gemini-4-carbon-low → "✅ Updated ACP model … gemini-4-carbon-low"; the next turn answered "…运行在低思考档位的 Gemini Carbon 模型上" on the same agy session 6a84f2f5-…; the transcript row still said model gemini-4-neon-high — the status reads the configOptions of session/new.
+Probe on the real agy 1.6.7 (/tmp/a7-diag/probe-set-option.mts): session/set_config_option answers the full configOptions with currentValue updated; agy also sends a config_option_update notification; a resumed session states the live values; the first handle's snapshot stays stale.
+--- pnpm test extensions/antigravity/src/runtime.test.ts
+     × states the model the session was switched to — the status and the list read what the agent answered the write, not the snapshot the session opened with 35ms
+     × hears an option the agent changes on its own: the config_option_update it announces is the session's value from then on 234ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'gemini-4-neon-high' to be 'gemini-4-neon-low' // Object.is equality
+AssertionError: expected 'gemini-4-neon-high' to be 'gemini-4-neon-low' // Object.is equality
+      Tests  2 failed | 23 passed (25)
+--- pnpm test src/acp/control-plane/manager.test.ts   (resumed session's current model)
+     × lists with the session back on the model it was switched to — a session resumed after a restart states the model it opened with 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { current: 'gemini-4-neon-high', …(1) } to match object { current: 'gemini-4-carbon-low' }
+      Tests  1 failed | 54 passed (55)
+
+=== B1c red (2027-01-02): the reset was read from the wrong text ===
+Lab (build with B1a): /new in the main conversation went to agy as a prompt — "`/new` 没有被外层客户端/网关拦截，而是作为普通消息传给了我" — same agy session id after it. The dispatch read the command in BodyForAgent, which on the gateway carries the turn's envelope ([Fri 2027-01-01 21:24 GMT+8] /new); the bypass reads the channel's clean command text (CommandBody / BodyForCommands). The reset test now carries that envelope:
+--- pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+  × answers a bare /new with a new session on both sides…   (before the fix, with BodyForAgent = "[Fri …] /new"): initSessionState called 0 times

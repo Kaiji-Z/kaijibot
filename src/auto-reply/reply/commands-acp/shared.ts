@@ -27,7 +27,7 @@ export const ACP_PERMISSIONS_USAGE =
 export const ACP_TIMEOUT_USAGE =
   "Usage: /acp timeout <seconds> [session-key|session-id|session-label]";
 export const ACP_MODEL_USAGE =
-  "Usage: /acp model <model-id> [session-key|session-id|session-label]";
+  "Usage: /acp model [model-id] [session-key|session-id|session-label] — with no model-id, lists the models the account offers for the session";
 export const ACP_RESET_OPTIONS_USAGE =
   "Usage: /acp reset-options [session-key|session-id|session-label]";
 export const ACP_STATUS_USAGE = "Usage: /acp status [session-key|session-id|session-label]";
@@ -451,7 +451,7 @@ export function resolveAcpHelpText(): string {
     "/acp cwd <path> [session-key|session-id|session-label]",
     "/acp permissions <profile> [session-key|session-id|session-label]",
     "/acp timeout <seconds> [session-key|session-id|session-label]",
-    "/acp model <model-id> [session-key|session-id|session-label]",
+    "/acp model [model-id] [session-key|session-id|session-label] (no id: list the session's models)",
     "/acp reset-options [session-key|session-id|session-label]",
     "/acp doctor",
     "/acp install",

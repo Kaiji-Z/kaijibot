@@ -379,6 +379,77 @@ describe("createAntigravityRuntime", () => {
     expect(existsSync(slotDir)).toBe(false);
   });
 
+  it("lists the account's models as agy names them, and which one the session runs", async () => {
+    const { runtime } = harness([...asAntigravity, "--agy-session=gemini-4-neon:high"]);
+    const handle = await runtime.ensureSession({ ...ensure(), cwd: tmpdir() });
+
+    const list = await runtime.listModels?.({ handle });
+
+    expect(list?.current).toBe("gemini-4-neon-high");
+    expect(list?.models.map((model) => model.id)).toEqual([
+      "gemini-4-neon-low",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-high",
+      "gemini-4-neon-xhigh",
+    ]);
+    expect(list?.models[0]?.name).toBe("Gemini 4 Neon (Low)");
+  });
+
+  it("switches the model on the live session — a model id with a level is the family and the thought level, two options, no new session", async () => {
+    const { runtime, sent } = harness([...asAntigravity, "--agy-session=gemini-4-neon:high"]);
+    const handle = await runtime.ensureSession({ ...ensure(), cwd: tmpdir() });
+
+    await runtime.setConfigOption?.({ handle, key: "model", value: "gemini-4-neon-low" });
+
+    expect(sent("session/set_config_option").map((entry) => entry.frame?.params)).toEqual([
+      expect.objectContaining({
+        sessionId: "s-new",
+        configId: "model",
+        value: "gemini-4-neon",
+      }),
+      expect.objectContaining({
+        sessionId: "s-new",
+        configId: "thought_level",
+        value: "low",
+      }),
+    ]);
+    expect(sent("session/new")).toHaveLength(1);
+    expect(sent("session/resume")).toHaveLength(0);
+  });
+
+  it("states the model the session was switched to — the status and the list read what the agent answered the write, not the snapshot the session opened with", async () => {
+    // agy 1.6.7 answers session/set_config_option with the whole option list, values updated
+    // (probed 2027-01-02); the session's own configOptions stay as they were at session/new.
+    const { runtime } = harness([...asAntigravity, "--agy-session=gemini-4-neon:high"]);
+    const handle = await runtime.ensureSession({ ...ensure(), cwd: tmpdir() });
+
+    await runtime.setConfigOption?.({ handle, key: "model", value: "gemini-4-neon-low" });
+
+    const status = await runtime.getStatus?.({ handle });
+    expect(status?.details?.model).toBe("gemini-4-neon-low");
+    expect(status?.details?.thoughtLevel).toBe("low");
+    expect(status?.summary).toContain("gemini-4-neon-low");
+    expect((await runtime.listModels?.({ handle }))?.current).toBe("gemini-4-neon-low");
+  });
+
+  it("hears an option the agent changes on its own: the config_option_update it announces is the session's value from then on", async () => {
+    // An agent may state a write's result by the notification alone (agy sends both).
+    const { runtime } = harness([
+      ...asAntigravity,
+      "--agy-session=gemini-4-neon:high",
+      "--config-options-by-update",
+    ]);
+    const handle = await runtime.ensureSession({ ...ensure(), cwd: tmpdir() });
+
+    await runtime.setConfigOption?.({ handle, key: "model", value: "gemini-4-neon-low" });
+    // The notification travels; the status is asked after it arrived.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const status = await runtime.getStatus?.({ handle });
+    expect(status?.details?.model).toBe("gemini-4-neon-low");
+    expect(status?.details?.thoughtLevel).toBe("low");
+  });
+
   it("doctor says whether Antigravity is signed in, how to sign in when it is not, and what is left of the quota", async () => {
     const asked = harness();
     const report = await asked.runtime.doctor?.();

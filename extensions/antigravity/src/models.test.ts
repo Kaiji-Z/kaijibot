@@ -3,6 +3,7 @@ import {
   antigravityConcreteModelId,
   readAntigravityCurrentModel,
   readAntigravityModelOptions,
+  resolveAntigravityModelWrites,
 } from "./models.ts";
 
 // agy 1.6.7's session/new, as the wire probe of 2027-01-01 read it (A7-wire-probe.txt), trimmed.
@@ -96,5 +97,51 @@ describe("readAntigravityCurrentModel", () => {
       ),
     ).toBe("gemini-4-neon");
     expect(antigravityConcreteModelId({ model: "", thoughtLevel: "high" }, [])).toBe("");
+  });
+});
+
+describe("resolveAntigravityModelWrites — what a model id stands for on the wire", () => {
+  // The real selector also offers a family whose own name ends in a word the levels use.
+  const WITH_NEON_ORCHESTRATOR = {
+    ...AGY_SESSION,
+    configOptions: AGY_SESSION.configOptions.map((option) =>
+      option.id === "model"
+        ? {
+            ...option,
+            options: [
+              ...option.options,
+              { value: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
+            ],
+          }
+        : option,
+    ),
+  };
+
+  it("writes the family alone when the id is one of the selector's values", () => {
+    expect(resolveAntigravityModelWrites(AGY_SESSION, "gemini-pro-orchestrator")).toEqual([
+      ["model", "gemini-pro-orchestrator"],
+    ]);
+  });
+
+  it("writes the family and the thought level when the id names a pair, as the account's list does", () => {
+    expect(resolveAntigravityModelWrites(AGY_SESSION, "gemini-4-carbon-low")).toEqual([
+      ["model", "gemini-4-carbon"],
+      ["thought_level", "low"],
+    ]);
+    // Changing only the level writes the whole pair again.
+    expect(resolveAntigravityModelWrites(AGY_SESSION, "gemini-4-neon-low")).toEqual([
+      ["model", "gemini-4-neon"],
+      ["thought_level", "low"],
+    ]);
+    expect(
+      resolveAntigravityModelWrites(WITH_NEON_ORCHESTRATOR, "gemini-pro-orchestrator-neon-xhigh"),
+    ).toEqual([
+      ["model", "gemini-pro-orchestrator-neon"],
+      ["thought_level", "xhigh"],
+    ]);
+  });
+
+  it("hands an id it cannot place to the agent as given", () => {
+    expect(resolveAntigravityModelWrites(AGY_SESSION, "gpt-5")).toEqual([["model", "gpt-5"]]);
   });
 });

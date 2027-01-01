@@ -22,6 +22,7 @@ const managerMocks = vi.hoisted(() => ({
   runTurn: vi.fn(),
   getSessionStatus: vi.fn(),
   initializeSession: vi.fn(),
+  closeSession: vi.fn(),
   getObservabilitySnapshot: vi.fn(() => ({
     turns: { queueDepth: 0 },
     runtimeCache: { activeSessions: 0 },
@@ -93,6 +94,12 @@ let tryDispatchAcpReply: typeof import("./dispatch-acp.js").tryDispatchAcpReply;
 /** What the finished turn teaches the cognitive layer goes through one entry; here it is a spy. */
 const cognitiveMocks = vi.hoisted(() => ({
   fireAfterTurn: vi.fn(),
+}));
+
+/** The two pieces of KaijiBot's own reset, which a reset on a vendor's agent reuses; here they are spies. */
+const resetMocks = vi.hoisted(() => ({
+  initSessionState: vi.fn(),
+  emitResetCommandHooks: vi.fn(),
 }));
 
 function createDispatcher(): {
@@ -326,6 +333,12 @@ describe("tryDispatchAcpReply", () => {
       fireAfterTurn: async (record: unknown, deps: unknown) =>
         cognitiveMocks.fireAfterTurn(record, deps),
     }));
+    vi.doMock("./session.js", () => ({
+      initSessionState: (params: unknown) => resetMocks.initSessionState(params),
+    }));
+    vi.doMock("./commands-reset-hooks.js", () => ({
+      emitResetCommandHooks: (params: unknown) => resetMocks.emitResetCommandHooks(params),
+    }));
     ({ tryDispatchAcpReply } = await import("./dispatch-acp.js"));
     managerMocks.resolveSession.mockReset();
     managerMocks.runTurn.mockReset();
@@ -363,7 +376,12 @@ describe("tryDispatchAcpReply", () => {
     managerMocks.getSessionStatus.mockReset();
     managerMocks.getSessionStatus.mockResolvedValue({ runtimeStatus: undefined });
     managerMocks.initializeSession.mockReset();
+    managerMocks.closeSession.mockReset();
+    managerMocks.closeSession.mockResolvedValue({ runtimeClosed: true, metaCleared: true });
     cognitiveMocks.fireAfterTurn.mockReset();
+    resetMocks.initSessionState.mockReset();
+    resetMocks.emitResetCommandHooks.mockReset();
+    resetMocks.emitResetCommandHooks.mockResolvedValue(undefined);
   });
 
   it("hands a finished turn to the cognitive layer: the user's words, the agent's answer, the tool calls", async () => {
@@ -530,6 +548,160 @@ describe("tryDispatchAcpReply", () => {
       }),
     );
     expect(result).not.toBeNull();
+  });
+
+  describe("a reset in the conversation of a bot configured to run on a vendor's agent", () => {
+    const mainKey = "agent:main:main";
+    const cfg = createAcpTestConfig({
+      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+    } as KaijiBotConfig);
+    const readyMeta = createAcpSessionMeta({
+      backend: "antigravity",
+      agent: "main",
+      runtimeOptions: { model: "gemini-4-carbon-low" },
+    });
+
+    /** The conversation has its session; closing it makes the next resolution none, as with the real manager. */
+    function mockSessionThatStartsFreshAfterClose() {
+      let closed = false;
+      managerMocks.resolveSession.mockImplementation(
+        (): { kind: "ready" | "none"; sessionKey: string; meta?: typeof readyMeta } =>
+          closed
+            ? { kind: "none", sessionKey: mainKey }
+            : { kind: "ready", sessionKey: mainKey, meta: readyMeta },
+      );
+      managerMocks.closeSession.mockImplementation(async () => {
+        closed = true;
+        return { runtimeClosed: true, metaCleared: true };
+      });
+      managerMocks.initializeSession.mockImplementation(async () => {
+        closed = false;
+        return {
+          runtime: {},
+          handle: {
+            sessionKey: mainKey,
+            backend: "antigravity",
+            runtimeSessionName: "antigravity:s2",
+          },
+          meta: readyMeta,
+        };
+      });
+    }
+
+    function mockResetState(bodyStripped: string) {
+      resetMocks.initSessionState.mockResolvedValue({
+        sessionCtx: {},
+        sessionEntry: { sessionId: "session-2" },
+        previousSessionEntry: { sessionId: "session-1" },
+        sessionStore: {},
+        sessionKey: mainKey,
+        sessionId: "session-2",
+        isNewSession: true,
+        resetTriggered: true,
+        systemSent: false,
+        abortedLastRun: false,
+        storePath: "/tmp/sessions.json",
+        sessionScope: "per-sender",
+        groupResolution: undefined,
+        isGroup: false,
+        triggerBodyNormalized: "/new",
+        bodyStripped,
+      });
+    }
+
+    it("answers a bare /new with a new session on both sides: KaijiBot's, reset the usual way, and the vendor agent's", async () => {
+      mockSessionThatStartsFreshAfterClose();
+      mockResetState("");
+
+      // The operator, whom the dispatcher marks as allowed to command. The turn's body carries
+      // the envelope a turn is sent with; the command is read in the channel's clean text.
+      const result = await runDispatch({
+        bodyForAgent: "[Fri 2027-01-01 21:24 GMT+8] /new",
+        cfg,
+        sessionKeyOverride: mainKey,
+        ctxOverrides: { CommandBody: "/new", BodyForCommands: "/new", CommandAuthorized: true },
+      });
+
+      expect(result).not.toBeNull();
+      // KaijiBot's side: the same reset the embedded path runs, with its hooks.
+      expect(resetMocks.initSessionState).toHaveBeenCalledTimes(1);
+      expect(resetMocks.emitResetCommandHooks).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "new", sessionKey: mainKey }),
+      );
+      // The vendor's side: the session is closed and the turn starts a new one — with the model the
+      // conversation was switched to, as a reset keeps the model choice on the embedded path.
+      expect(managerMocks.closeSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionKey: mainKey,
+          discardPersistentState: true,
+          clearMeta: true,
+        }),
+      );
+      expect(managerMocks.initializeSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionKey: mainKey,
+          runtimeOptions: { model: "gemini-4-carbon-low" },
+        }),
+      );
+      // What the vendor's agent is asked: the Session Startup prompt the embedded loop runs.
+      expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
+      expect(managerMocks.runTurn.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          text: expect.stringContaining("A new session was started via /new or /reset."),
+        }),
+      );
+    });
+
+    it("answers /new with a message with the message, on the new session", async () => {
+      mockSessionThatStartsFreshAfterClose();
+      mockResetState("what is in the plan?");
+
+      await runDispatch({
+        bodyForAgent: "[Fri 2027-01-01 21:24 GMT+8] /new what is in the plan?",
+        cfg,
+        sessionKeyOverride: mainKey,
+        ctxOverrides: {
+          CommandBody: "/new what is in the plan?",
+          BodyForCommands: "/new what is in the plan?",
+          CommandAuthorized: true,
+        },
+      });
+
+      expect(managerMocks.closeSession).toHaveBeenCalledTimes(1);
+      expect(managerMocks.initializeSession).toHaveBeenCalledTimes(1);
+      const sent = String(managerMocks.runTurn.mock.calls[0]?.[0]?.text);
+      expect(sent.endsWith("what is in the plan?")).toBe(true);
+      expect(sent).not.toContain("/new");
+    });
+
+    it("ignores a reset from a sender who is not authorized, as the embedded path does — nothing is reset, nothing runs", async () => {
+      mockSessionThatStartsFreshAfterClose();
+      const result = await runDispatch({
+        bodyForAgent: "/new",
+        cfg,
+        sessionKeyOverride: mainKey,
+        ctxOverrides: {
+          CommandBody: "/new",
+          BodyForCommands: "/new",
+          CommandAuthorized: false,
+          ForceSenderIsOwnerFalse: true,
+        },
+      });
+
+      expect(result).not.toBeNull();
+      expect(resetMocks.initSessionState).not.toHaveBeenCalled();
+      expect(managerMocks.closeSession).not.toHaveBeenCalled();
+      expect(managerMocks.runTurn).not.toHaveBeenCalled();
+    });
+
+    it("leaves a reset in any other conversation alone — a session bound to a conversation is upstream's", async () => {
+      setReadyAcpResolution();
+      await runDispatch({ bodyForAgent: "/new" });
+
+      expect(resetMocks.initSessionState).not.toHaveBeenCalled();
+      expect(managerMocks.closeSession).not.toHaveBeenCalled();
+      expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("records the turn in the session transcript under the backend and model that did it", async () => {

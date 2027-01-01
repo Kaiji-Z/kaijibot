@@ -9,6 +9,7 @@ import { AcpRuntimeError } from "../runtime/errors.js";
 import { __testing as registryTesting, registerAcpRuntimeBackend } from "../runtime/registry.js";
 import type { AcpRuntime } from "../runtime/types.js";
 import {
+  isAcpConfiguredAgentConversation,
   isDirectConversationSessionKey,
   resolveAgentAcpRuntimeDefault,
   startAcpSessionForConfiguredAgent,
@@ -106,6 +107,35 @@ describe("isDirectConversationSessionKey", () => {
   });
 });
 
+describe("isAcpConfiguredAgentConversation", () => {
+  it("is a conversation with one interlocutor, of a bot configured for ACP, under a policy that lets it dispatch", () => {
+    for (const sessionKey of [
+      "agent:main:main",
+      "agent:main:openai-user:b4",
+      "agent:main:explicit:cli-1",
+    ]) {
+      expect(isAcpConfiguredAgentConversation({ cfg: acpBot(), sessionKey }), sessionKey).toBe(
+        true,
+      );
+    }
+    for (const [cfg, sessionKey] of [
+      [acpBot(), "agent:main:feishu:group:oc_1"],
+      [acpBot(), "agent:main:cron:isolation-1"],
+      [{ agents: { list: [{ id: "main" }] } } as unknown as KaijiBotConfig, "agent:main:main"],
+      [acpBot(), "agent:other:main"],
+      [
+        {
+          acp: { enabled: true, dispatch: { enabled: false } },
+          agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+        } as unknown as KaijiBotConfig,
+        "agent:main:main",
+      ],
+    ] as const) {
+      expect(isAcpConfiguredAgentConversation({ cfg, sessionKey }), sessionKey).toBe(false);
+    }
+  });
+});
+
 describe("startAcpSessionForConfiguredAgent", () => {
   it("starts the ACP session of an ACP bot's conversation on the spot, as a spawn would", async () => {
     const manager = fakeManager("agent:main:main");
@@ -127,6 +157,19 @@ describe("startAcpSessionForConfiguredAgent", () => {
       ),
     });
     expect(resolution).toEqual(ready("agent:main:main"));
+  });
+
+  it("starts the session with the runtime options a reset keeps: the model the conversation was switched to", async () => {
+    const manager = fakeManager("agent:main:main");
+    await startAcpSessionForConfiguredAgent({
+      cfg: acpBot(),
+      sessionKey: "agent:main:main",
+      manager: manager as unknown as AcpSessionManager,
+      runtimeOptions: { model: "gemini-4-carbon-low" },
+    });
+    expect(manager.initializeSession).toHaveBeenCalledWith(
+      expect.objectContaining({ runtimeOptions: { model: "gemini-4-carbon-low" } }),
+    );
   });
 
   it("tells the session who it is: the workspace's files go with the session as it starts", async () => {

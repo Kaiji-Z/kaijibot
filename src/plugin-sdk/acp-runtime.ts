@@ -25,6 +25,7 @@ export type {
   AcpRuntimeEnsureInput,
   AcpRuntimeEvent,
   AcpRuntimeMcpServer,
+  AcpRuntimeModelList,
   AcpRuntimePlanEntry,
   AcpRuntimeHandle,
   AcpRuntimeSignInStep,
@@ -98,7 +99,10 @@ export async function tryDispatchAcpReplyHook(
     return;
   }
   const runtime = await loadDispatchAcpRuntime();
-  const bypassForCommand = await runtime.shouldBypassAcpDispatchForCommand(event.ctx, ctx.cfg);
+  // Judged on the conversation the dispatch would run, which the event names.
+  const bypassForCommand = await runtime.shouldBypassAcpDispatchForCommand(event.ctx, ctx.cfg, {
+    sessionKey: event.sessionKey,
+  });
 
   if (event.sendPolicy === "deny" && !bypassForCommand) {
     return;

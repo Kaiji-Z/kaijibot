@@ -17,7 +17,6 @@ import type { MsgContext } from "../templating.js";
 import { normalizeVerboseLevel } from "../thinking.js";
 import { SILENT_REPLY_TOKEN } from "../tokens.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
-import { resolveDefaultModel } from "./directive-handling.defaults.js";
 import { clearInlineDirectives } from "./get-reply-directives-utils.js";
 import { resolveReplyDirectives } from "./get-reply-directives.js";
 import {
@@ -30,6 +29,7 @@ import {
   shouldUseReplyFastTestRuntime,
 } from "./get-reply-fast-path.js";
 import { handleInlineActions } from "./get-reply-inline-actions.js";
+import { resolveReplyModel } from "./get-reply-model.js";
 import { runPreparedReply } from "./get-reply-run.js";
 import { finalizeInboundContext } from "./inbound-context.js";
 import { emitPreAgentMessageHooks } from "./message-preprocess-hooks.js";
@@ -177,7 +177,8 @@ export async function getReplyFromConfig(
     mergedSkillFilter !== undefined ? { ...opts, skillFilter: mergedSkillFilter } : opts;
   const agentCfg = cfg.agents?.defaults;
   const sessionCfg = cfg.session;
-  const { defaultProvider, defaultModel, aliasIndex } = resolveDefaultModel({
+  const { defaultProvider, defaultModel, aliasIndex, missingModelError } = resolveReplyModel({
+    ctx,
     cfg,
     agentId,
   });
@@ -349,6 +350,10 @@ export async function getReplyFromConfig(
       triggerBodyNormalized,
       commandAuthorized,
     });
+    // A command turn that came this far is about to run the model (get-reply-model.ts).
+    if (missingModelError) {
+      throw missingModelError;
+    }
     return runPreparedReply({
       ctx,
       sessionCtx,
@@ -594,6 +599,10 @@ export async function getReplyFromConfig(
     });
   }
 
+  // A command turn that came this far is about to run the model (get-reply-model.ts).
+  if (missingModelError) {
+    throw missingModelError;
+  }
   return runPreparedReply({
     ctx,
     sessionCtx,

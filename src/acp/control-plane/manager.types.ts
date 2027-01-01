@@ -51,6 +51,12 @@ export type AcpInitializeSessionInput = {
   systemPromptAppend?: string;
   mcpServers?: AcpRuntimeMcpServer[];
   env?: Record<string, string>;
+  /**
+   * Runtime options the session starts with — the model a conversation was switched to, kept
+   * when its session is replaced by a reset. They are the session's from its first turn: the
+   * manager applies them to the live session before that turn, as it does for any it holds.
+   */
+  runtimeOptions?: Partial<AcpSessionRuntimeOptions>;
 };
 
 export type AcpTurnAttachment = {
