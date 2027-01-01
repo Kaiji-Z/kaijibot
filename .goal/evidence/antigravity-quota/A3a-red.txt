@@ -1,0 +1,26 @@
+# A3a red — 2027-01-01 15:29:14 +0800 — pnpm test src/acp/control-plane/manager.launch-input.test.ts (before the input fields existed)
+     × carries the bot's identity, the MCP servers and the extra environment to the backend when a session starts 4ms
+     ✓ passes nothing of the kind when the caller gave none, so a backend's own defaults stand 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |acp| src/acp/control-plane/manager.launch-input.test.ts > AcpSessionManager launch input (A3a) > carries the bot's identity, the MCP servers and the extra environment to the backend when a session starts
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+-   ObjectContaining {
+-     "env": {
+-       "KAIJIBOT_ACP_SLOT": "1",
+-     },
+-     "mcpServers": [
+-         "headers": [
+-           {
+-             "name": "x",
+-             "value": "1",
+-           },
+-         ],
+-         "name": "kaiji",
+-         "url": "https://example.test/mcp",
+-       },
+-     ],
++     "agent": "main",
++     "cwd": undefined,
++     "mode": "persistent",
++     "resumeSessionId": undefined,
+exit=1

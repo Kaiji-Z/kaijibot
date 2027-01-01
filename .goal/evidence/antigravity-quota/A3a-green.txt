@@ -1,0 +1,21 @@
+# A3a green — 2027-01-01 15:34:27 +0800
+## pnpm test src/acp
+ Test Files  28 passed (28)
+      Tests  278 passed (278)
+exit=0
+## pnpm test extensions/antigravity
+ Test Files  5 passed (5)
+      Tests  36 passed (36)
+exit=0
+## pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+## pnpm check
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+## oxfmt --check
+Finished in 67ms on 90 files using 12 threads.
+exit=0

@@ -24,6 +24,7 @@ export type {
   AcpRuntimeDoctorReport,
   AcpRuntimeEnsureInput,
   AcpRuntimeEvent,
+  AcpRuntimeMcpServer,
   AcpRuntimeHandle,
   AcpRuntimeStatus,
   AcpRuntimeTurnAttachment,

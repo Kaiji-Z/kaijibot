@@ -31,6 +31,14 @@ export type AcpRuntimeHandle = {
   agentSessionId?: string;
 };
 
+/** An HTTP MCP server the bot's tools ride on, as ACP carries it. */
+export type AcpRuntimeMcpServer = {
+  type?: "http";
+  name: string;
+  url: string;
+  headers?: Array<{ name: string; value: string }>;
+};
+
 export type AcpRuntimeEnsureInput = {
   sessionKey: string;
   agent: string;
@@ -38,6 +46,10 @@ export type AcpRuntimeEnsureInput = {
   resumeSessionId?: string;
   cwd?: string;
   env?: Record<string, string>;
+  /** Appended to the vendor agent's system prompt: the bot's identity and standing instructions. */
+  systemPromptAppend?: string;
+  /** MCP servers the vendor agent should connect to for the session. */
+  mcpServers?: AcpRuntimeMcpServer[];
 };
 
 export type AcpRuntimeTurnAttachment = {

@@ -30,6 +30,8 @@ import {
 import type {
   AcpRuntime,
   AcpRuntimeCapabilities,
+  AcpRuntimeEnsureInput,
+  AcpRuntimeMcpServer,
   AcpRuntimeHandle,
   AcpRuntimeSessionMode,
   AcpRuntimeStatus,
@@ -325,6 +327,7 @@ export class AcpSessionManager {
             mode: input.mode,
             resumeSessionId: input.resumeSessionId,
             cwd: requestedCwd,
+            ...launchInput(input),
           }),
         fallbackCode: "ACP_SESSION_INIT_FAILED",
         fallbackMessage: "Could not initialize ACP session runtime.",
@@ -2218,4 +2221,17 @@ export class AcpSessionManager {
       logVerbose(`acp-manager: failed updating background task for ${runId}: ${String(error)}`);
     }
   }
+}
+
+/** What a session start carries beyond the session itself; left out entirely when the caller gave none. */
+function launchInput(input: {
+  systemPromptAppend?: string;
+  mcpServers?: AcpRuntimeMcpServer[];
+  env?: Record<string, string>;
+}): Pick<AcpRuntimeEnsureInput, "systemPromptAppend" | "mcpServers" | "env"> {
+  return {
+    ...(input.systemPromptAppend ? { systemPromptAppend: input.systemPromptAppend } : {}),
+    ...(input.mcpServers?.length ? { mcpServers: input.mcpServers } : {}),
+    ...(input.env ? { env: input.env } : {}),
+  };
 }

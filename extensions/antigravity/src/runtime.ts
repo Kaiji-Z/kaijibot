@@ -10,9 +10,9 @@ import type {
   AcpRuntime,
   AcpRuntimeCapabilities,
   AcpRuntimeDoctorReport,
-  AcpRuntimeEnsureInput,
   AcpRuntimeEvent,
   AcpRuntimeHandle,
+  AcpRuntimeMcpServer,
   AcpRuntimeStatus,
   AcpRuntimeTurnInput,
 } from "kaijibot/plugin-sdk/acp-runtime";
@@ -37,19 +37,7 @@ import type { AntigravitySessionSlot } from "./session-slot.ts";
 export const ANTIGRAVITY_BACKEND_ID = "antigravity";
 
 /** An HTTP MCP server as ACP carries it; the bot's tools reach agy this way. */
-export type AntigravityMcpServer = {
-  type: "http";
-  name: string;
-  url: string;
-  headers: Array<{ name: string; value: string }>;
-};
-
-/** What the control plane may add to a session start (formalized on the core type by A3). */
-export type AntigravityEnsureInput = AcpRuntimeEnsureInput & {
-  /** Appended to agy's system prompt: the bot's identity and standing instructions. */
-  systemPromptAppend?: string;
-  mcpServers?: AntigravityMcpServer[];
-};
+export type AntigravityMcpServer = AcpRuntimeMcpServer;
 
 export type AntigravityRuntimeDeps = {
   /** Where `agy` is, when the operator named it; used by the default launch and by doctor. */
@@ -140,7 +128,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
       const client = connectAcpAgent({
         command: launch.command,
         args: launch.args,
-        env: launch.env,
+        env: { ...launch.env, ...input.env },
         envRemove: launch.envRemove,
         cwd,
         limits: { requestTimeoutMs: null, ...deps.limits },
@@ -157,7 +145,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
               "Update Google Antigravity, or point the antigravity plugin's command setting at the right agy.",
           );
         }
-        const extra = input as Partial<AntigravityEnsureInput>;
+        const extra = input;
         const opened = await client.openSession(
           input.resumeSessionId
             ? // agy keeps the identity with the session, so a reopened one is resumed as it is.
@@ -165,7 +153,12 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
             : {
                 kind: "new",
                 cwd,
-                mcpServers: extra.mcpServers as never,
+                mcpServers: extra.mcpServers?.map((server) => ({
+                  type: "http" as const,
+                  name: server.name,
+                  url: server.url,
+                  headers: server.headers ?? [],
+                })),
                 ...(extra.systemPromptAppend
                   ? {
                       meta: { antigravity: { systemPrompt: { append: extra.systemPromptAppend } } },

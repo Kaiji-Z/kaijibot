@@ -17,6 +17,7 @@ import type {
   AcpRuntimeCapabilities,
   AcpRuntimeEvent,
   AcpRuntimeHandle,
+  AcpRuntimeMcpServer,
   AcpRuntimePromptMode,
   AcpRuntimeSessionMode,
   AcpRuntimeStatus,
@@ -46,6 +47,10 @@ export type AcpInitializeSessionInput = {
   resumeSessionId?: string;
   cwd?: string;
   backendId?: string;
+  /** What the backend needs to start a session the bot's way: identity, MCP servers, extra environment. */
+  systemPromptAppend?: string;
+  mcpServers?: AcpRuntimeMcpServer[];
+  env?: Record<string, string>;
 };
 
 export type AcpTurnAttachment = {
