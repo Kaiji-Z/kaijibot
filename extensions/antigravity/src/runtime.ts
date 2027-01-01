@@ -25,6 +25,7 @@ import { AntigravityLaunchError, buildAntigravityLaunch, resolveAgyCommand } fro
 import type { AntigravityLaunch } from "./launch.ts";
 import { findSignInLink, spawnAgyLogin } from "./login.ts";
 import type { AntigravityLoginProcess, AntigravitySpawnLogin } from "./login.ts";
+import { readAntigravityCurrentModel } from "./models.ts";
 import { createAntigravityProbe, formatAntigravityQuota } from "./probe.ts";
 import type { AntigravityProbe, AntigravityRun } from "./probe.ts";
 import { removeAntigravitySessionSlot } from "./session-slot.ts";
@@ -321,10 +322,13 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
 
     async getStatus({ handle }): Promise<AcpRuntimeStatus> {
       const entry = requireLive(handle);
+      // agy states the model in the session's options, not as models.currentModelId.
+      const current = readAntigravityCurrentModel(entry.session);
       const details: Record<string, unknown> = {
         backend: ANTIGRAVITY_BACKEND_ID,
         version: entry.hello.agentInfo?.version ?? "",
-        model: entry.session.models?.currentModelId ?? "",
+        model: current.id,
+        ...(current.thoughtLevel ? { thoughtLevel: current.thoughtLevel } : {}),
         mode: entry.session.modes?.currentModeId ?? "",
         pid: entry.client.pid ?? null,
       };

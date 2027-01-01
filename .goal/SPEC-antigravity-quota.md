@@ -111,7 +111,8 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
 
 - **第一次真机跑的发现**（只读探针 `A7-wire-probe.txt`：initialize → session/new → 一轮）：握手照预期（`Antigravity ACP Server` 1.6.7、协议 1、`_meta.antigravity` 带 `systemPrompt.append` 与 `turnUsage`）；带身份开会话后一句「用一句话告诉我你能帮我做什么」答「我是 KaijiBot，你的个人 AI 助手，…」；每轮有 `usage_update`（used / size）和 `_meta.antigravity.turnUsage` 的分项，`session/prompt` 的结果里也有 `usage`；`session/status` 在 agy 上是 Method not found（我们的状态是本地读的，不受影响）。**阻塞点**：`session/new` 的 `models.availableModels[]` 每项是 `modelId`，客户端层的 schema 写的是 `id`（假 agent 照同一份 schema 写，所以 A1 没测出来）；`models.currentModelId` 不给，当前模型在 `configOptions` 里（`category: "model"` 的 `currentValue`，如 `gemini-4-neon`），思考等级另有一项（`category: "thought_level"`，如 `high`），模型列表把两者合成一个 id（`gemini-4-neon-high`）。
 - **A7a**：客户端层的 session schema 按 `modelId` 读模型列表（协议与 SDK 0.18.0 的字段名），`id` 的旧写法也读；会话句柄一律以 `id` 命名（消费方不变）。假 agent 改成真形状（默认 `modelId`；`--models-named-by-id` 给旧写法；`--agy-session=<模型>:<等级>` 答出 agy 1.6.7 的整份形状）。放弃的备选：只在 Antigravity 后端里补读——错在客户端层，第二家厂商也会撞上。
-- 没验到的：A7a 只在假 agent 上红绿；真 agy 上的结果看 A7 的 live 跑绿。
+- **A7b**：Antigravity 后端照 Orca 的读法（`extensions/antigravity/src/models.ts`，注明出处）：模型 = `category: "model"`（或 `id: "model"`）选项的 `currentValue`，思考等级 = `category: "thought_level"` 选项的 `currentValue`；两者在列表里成对（`gemini-4-neon-high`）就用这个具体 id，不成对（如 `gemini-pro-orchestrator`）就用模型本身；没有选项时退回协议的 `models.currentModelId`。状态（`details.model` / `details.thoughtLevel`）与转写据此写真实的模型。读的是开会话那一刻的 `session/new`——`set_config_option` 之后的活值留给 B1。放弃的备选：只显示选项值 `gemini-4-neon`——丢了思考等级，而额度与能力的差别正在那里。
+- 没验到的：A7a、A7b 只在假 agent 上红绿；真 agy 上的结果看 A7 的 live 跑绿。
 
 ### 1.3 现状（2027-01-01 核对过；改动前别重查，引用这里）
 

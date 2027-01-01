@@ -1,0 +1,18 @@
+$ pnpm test extensions/antigravity; pnpm test src/auto-reply/reply/dispatch-acp; pnpm check
+# 2027-01-01 — the Antigravity backend reads the model off the session's options (model + thought_level), as Orca does; the status names gemini-4-neon-high, and so does the transcript that reads the status
+
+ Test Files  9 passed (9)
+      Tests  58 passed (58)
+exit=0
+
+## dispatch-acp (the dispatch-acp*.test.ts files, by name)
+   Test Files  3 passed (3)
+        Tests  61 passed (61)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

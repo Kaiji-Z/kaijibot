@@ -266,6 +266,18 @@ describe("createAntigravityRuntime", () => {
     expect(scope).toEqual({ sessionKey: "agent:main:acp:s1", agentId: "main" });
   });
 
+  it("names the model a session runs the way agy states it on the real wire: the model option joined with the thought level", async () => {
+    // agy 1.6.7 answers no models.currentModelId (2027-01-01): the model is read off the options.
+    const { runtime } = harness([...asAntigravity, "--agy-session=gemini-4-neon:high"]);
+    const handle = await runtime.ensureSession(ensure());
+    const status = await runtime.getStatus?.({ handle });
+    expect(status?.summary).toBe("Antigravity 1.6.7 on gemini-4-neon-high");
+    expect(status?.details).toMatchObject({ model: "gemini-4-neon-high", thoughtLevel: "high" });
+    expect(await runtime.getCapabilities?.({ handle })).toMatchObject({
+      configOptionKeys: ["model", "thought_level"],
+    });
+  });
+
   it("cancels a turn, reports status and controls, and closes the process, removing the slot only when asked", async () => {
     const { runtime, sent, dir } = harness([...asAntigravity, "--hang=session/prompt"]);
     const handle = await runtime.ensureSession(ensure());

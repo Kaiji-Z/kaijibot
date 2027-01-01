@@ -1,0 +1,12 @@
+$ pnpm test extensions/antigravity
+# 2027-01-01 — before the fix: models.ts does not exist, and a session answered the way agy 1.6.7 answers one (no models.currentModelId) reports 'its default model' — the status and so the transcript would name no model
+
+     × names the model a session runs the way agy states it on the real wire: the model option joined with the thought level 34ms
+ FAIL  |extensions| extensions/antigravity/src/models.test.ts [ extensions/antigravity/src/models.test.ts ]
+Error: Cannot find module './models.ts' imported from /Users/kaiji/dev/kaijibot/extensions/antigravity/src/models.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/src/runtime.test.ts > createAntigravityRuntime > names the model a session runs the way agy states it on the real wire: the model option joined with the thought level
+AssertionError: expected 'Antigravity 1.6.7 on its default model' to be 'Antigravity 1.6.7 on gemini-4-neon-hi…' // Object.is equality
+ Test Files  2 failed | 7 passed (9)
+      Tests  1 failed | 53 passed (54)
+exit=1
