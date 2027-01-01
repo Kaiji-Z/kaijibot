@@ -1,0 +1,36 @@
+=== A6k green
+=== pnpm test src/auto-reply/reply/heartbeat-reply.test.ts
+ ✓ |auto-reply| src/auto-reply/reply/heartbeat-reply.test.ts (4 tests) 5ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== pnpm test src/infra/heartbeat-runner.acp-reply.test.ts
+ ✓ |infra| src/infra/heartbeat-runner.acp-reply.test.ts (2 tests) 44ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+=== suites
+=== pnpm test src/infra
+ Test Files  318 passed (318)
+      Tests  3614 passed | 7 skipped (3621)
+=== pnpm test src/auto-reply
+ Test Files  176 passed (176)
+      Tests  1722 passed (1722)
+=== pnpm test src/auto-reply/reply/heartbeat-reply.test.ts + src/infra/heartbeat-runner.acp-reply.test.ts
+      Tests  4 passed (4)
+      Tests  2 passed (2)
+=== pnpm check
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+=== lab gateway (rebuilt), wake mode=now
+default (wake → not isolated, the runner's own rule: non-isolated for wake reasons):
+  [heartbeat] ok-empty (wake)                         22:39:37 (18 s after start)
+  main conversation transcript: user "Read HEARTBEAT.md if it exists (workspace context). Follow it strictly. …"
+                            assistant (tool calls ×N)  provider antigravity / model gemini-4-neon-high
+                            assistant "HEARTBEAT_OK"   provider antigravity / model gemini-4-neon-high
+agents.defaults.heartbeat.isolatedSession = true (the timer tick's shape — its own conversation):
+  [heartbeat] ok-empty (wake)                         22:45:22 (22 s after start)
+  agent:main:main:heartbeat | agy session f8de31f1-188b-465a-97a5-48e10401f1e1 | backend antigravity
+    assistant | provider antigravity | model gemini-4-neon-high | api acp | stop toolUse | in/out/total 24629 723 43589 | blocks thinking + 5 tool calls
+    assistant | provider antigravity | model gemini-4-neon-high | api acp | stop stop | quota read | text "HEARTBEAT_OK"
+  slot under agy's home: sessions/kaijibot-07e03b084492e373

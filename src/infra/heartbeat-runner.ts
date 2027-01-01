@@ -1100,9 +1100,13 @@ export async function runHeartbeatOnce(opts: {
       timeoutOverrideSeconds,
       bootstrapContextMode,
     };
-    const getReplyFromConfig =
-      opts.deps?.getReplyFromConfig ?? (await loadHeartbeatRunnerRuntime()).getReplyFromConfig;
-    const replyResult = await getReplyFromConfig(ctx, replyOpts, cfg);
+    // The heartbeat's own resolver: a bot that runs on a vendor's agent answers on ACP, by the
+    // dispatch a message takes; any other answers the embedded way. A test's injected resolver
+    // keeps answering the embedded way.
+    const resolveReply =
+      opts.deps?.getReplyFromConfig ??
+      (await loadHeartbeatRunnerRuntime()).getHeartbeatReplyFromConfig;
+    const replyResult = await resolveReply(ctx, replyOpts, cfg);
     const replyPayload = resolveHeartbeatReplyPayload(replyResult);
     const includeReasoning = heartbeat?.includeReasoning === true;
     const reasoningPayloads = includeReasoning

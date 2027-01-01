@@ -1,1 +1,1 @@
-export { getReplyFromConfig } from "../auto-reply/reply.js";
+export { getHeartbeatReplyFromConfig, getReplyFromConfig } from "../auto-reply/reply.js";

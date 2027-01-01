@@ -1,0 +1,9 @@
+=== the fact (lab gateway, 2027-01-01 22:21 and 22:26): wake mode=now → [heartbeat] failed: No agent model is configured … (context: resolveConfiguredModelRef); stack via a lab-only print in the built bundle: resolveDefaultModel (directive-handling.defaults.ts) ← getReplyFromConfig ← runHeartbeatOnce. The heartbeat calls getReplyFromConfig directly; the reply_dispatch hook (ACP) is fired only by the message dispatcher, so a heartbeat never reaches ACP at all.
+=== red: src/auto-reply/reply/heartbeat-reply.test.ts
+Error: Cannot find module '/src/auto-reply/reply/heartbeat-reply.js' imported from /Users/kaiji/dev/kaijibot/src/auto-reply/reply/heartbeat-reply.test.ts
+      Tests  no tests
+=== red: src/infra/heartbeat-runner.acp-reply.test.ts
+     × asks the heartbeat's resolver for the turn, on the heartbeat's isolation of the conversation 39ms
+     ✓ still lets a test answer the embedded way when it injects the embedded resolver 16ms
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+      Tests  1 failed | 1 passed (2)
