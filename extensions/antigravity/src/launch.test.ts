@@ -104,12 +104,11 @@ describe("Antigravity launch (Orca's host agy route)", () => {
     expect(launch.env).not.toHaveProperty("GEMINI_API_KEY");
   });
 
-  it("points agy at the home the operator named instead of the one it inherited — a lab or service home holds no sign-in", () => {
-    // KaijiBot runs with HOME inside a throwaway directory; agy's sign-in lives under the real home.
+  it("puts agy's state where the operator named it — a data directory of agy's own, apart from the inherited home", () => {
+    // The data directory is where agy keeps settings and conversations. It is not the sign-in:
+    // that follows agy's HOME (the next test).
     const { env, home, root, pathDir } = fixture({ pathHasAgy: true });
-    const realHome = join(root, "real-home");
-    const geminiDir = join(realHome, ".gemini");
-    mkdirSync(geminiDir, { recursive: true });
+    const geminiDir = join(root, "agy-state", ".gemini");
     const launch = buildAntigravityLaunch({ env, sessionKey: "agent:main:main", geminiDir });
     expect(launch.args).toEqual([
       "acp",
@@ -122,13 +121,7 @@ describe("Antigravity launch (Orca's host agy route)", () => {
     expect(launch.slot.dir).toBe(join(geminiDir, "sessions", `kaijibot-${launch.slot.name}`));
     expect(existsSync(join(home, ".gemini"))).toBe(false);
 
-    // The named home is all agy needs: the inherited one may be missing altogether.
-    const built = buildAntigravityLaunch({
-      env: { PATH: pathDir },
-      sessionKey: "agent:main:main",
-      geminiDir,
-    });
-    expect(built.slot.geminiDir).toBe(geminiDir);
+    // A relative one is refused.
     expect(() =>
       buildAntigravityLaunch({
         env: { PATH: pathDir },
@@ -136,28 +129,60 @@ describe("Antigravity launch (Orca's host agy route)", () => {
         geminiDir: "relative/.gemini",
       }),
     ).toThrow(AntigravityLaunchError);
-    try {
-      buildAntigravityLaunch({
-        env: { PATH: pathDir },
-        sessionKey: "agent:main:main",
-        geminiDir: "relative/.gemini",
-      });
-    } catch (error) {
-      expect(error).toMatchObject({ code: "AGY_HOME_INVALID" });
-    }
   });
 
-  it("gives agy's own questions — sign-in and quota, which take no home flag — the home the operator named", () => {
-    const lab = { HOME: "/lab/home", PATH: "/bin", KEEP: "yes" };
-    // The gemini dir is agy's `~/.gemini` by another name: the home that holds it is where agy looks.
-    expect(antigravityProbeEnv(lab, "/real/home/.gemini")).toEqual({
+  it("gives agy's own questions — sign-in and quota, which take no home flag — agy's home, when it was named", () => {
+    const lab = { HOME: "/lab/home", USERPROFILE: "/lab/home", PATH: "/bin", KEEP: "yes" };
+    // agy's sign-in follows its HOME; the named home is given to the questions and to the sign-in.
+    expect(antigravityProbeEnv(lab, { agyHome: "/real/home" })).toEqual({
       HOME: "/real/home",
+      USERPROFILE: "/real/home",
       PATH: "/bin",
       KEEP: "yes",
     });
-    // With nothing named, agy is asked where it runs; a folder of another name is no home to guess from.
-    expect(antigravityProbeEnv(lab, undefined)).toBe(lab);
-    expect(antigravityProbeEnv(lab, "/real/home/agy-state")).toBe(lab);
+    // Nothing named: agy is asked where it runs. A data directory of another name is no home to
+    // guess from (measured 2027-01-01: it does not carry the sign-in anyway).
+    expect(antigravityProbeEnv(lab, {})).toBe(lab);
+    expect(antigravityProbeEnv(lab, { geminiDir: "/real/home/agy-state" })).toBe(lab);
+  });
+
+  it("gives agy itself the home the operator named — its sign-in follows HOME, not --gemini-dir", () => {
+    // Measured on agy 1.6.7 (2027-01-01): with the real ~/.gemini named by --gemini-dir but HOME
+    // inside a lab directory, session/new answered -32000; with HOME real and --gemini-dir empty,
+    // it was signed in. A gateway running under another home names agy's own home here.
+    const { env, home, root, pathDir } = fixture({ pathHasAgy: true });
+    const agyHome = join(root, "real-home");
+    const launch = buildAntigravityLaunch({ env, sessionKey: "agent:main:main", agyHome });
+    expect(launch.env).toEqual({
+      AGY_CLI_DISABLE_AUTO_UPDATE: "true",
+      HOME: agyHome,
+      USERPROFILE: agyHome,
+    });
+    // The session slot is agy's own state and follows agy's home.
+    expect(launch.slot.geminiDir).toBe(join(agyHome, ".gemini"));
+    expect(launch.args).toEqual([
+      "acp",
+      "--gemini-dir",
+      join(agyHome, ".gemini"),
+      "--app-data-dir",
+      `sessions/kaijibot-${launch.slot.name}`,
+    ]);
+    expect(home).not.toBe(agyHome);
+
+    // Both named: the data directory is where it was put, the home is agy's own.
+    const dataDir = join(root, "data", ".gemini");
+    const both = buildAntigravityLaunch({ env, sessionKey: "s", agyHome, geminiDir: dataDir });
+    expect(both.env?.HOME).toBe(agyHome);
+    expect(both.slot.geminiDir).toBe(dataDir);
+
+    // A relative home is refused.
+    expect(() =>
+      buildAntigravityLaunch({ env, sessionKey: "s", agyHome: "relative/home" }),
+    ).toThrow(/absolute/);
+    // With no inherited home, agy's named one is enough.
+    expect(
+      buildAntigravityLaunch({ env: { PATH: pathDir }, sessionKey: "s", agyHome }).slot.geminiDir,
+    ).toBe(join(agyHome, ".gemini"));
   });
 
   it("adds the skip-permissions flag only when full access was chosen", () => {

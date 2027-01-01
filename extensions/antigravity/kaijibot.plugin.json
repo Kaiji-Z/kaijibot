@@ -15,6 +15,10 @@
         "type": "string",
         "minLength": 1
       },
+      "agyHome": {
+        "type": "string",
+        "minLength": 1
+      },
       "fullAccess": {
         "type": "boolean"
       }
@@ -29,6 +33,11 @@
     "geminiDir": {
       "label": "Antigravity Home",
       "help": "Where Antigravity keeps your sign-in and settings (its .gemini folder), when that is not the one under the home KaijiBot runs in — a service account or a separate home. Absolute path. Leave empty to use ~/.gemini.",
+      "advanced": true
+    },
+    "agyHome": {
+      "label": "Antigravity Sign-in Home",
+      "help": "The home Antigravity is signed in under, when KaijiBot runs under another home — a service account, a separate install, a container. Antigravity keeps its sign-in with its home, not with its data folder. Absolute path. Only Antigravity's own processes are given it; leave empty to use KaijiBot's home.",
       "advanced": true
     },
     "fullAccess": {

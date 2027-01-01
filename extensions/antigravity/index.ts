@@ -25,6 +25,7 @@ export default definePluginEntry({
     const runtime: AntigravityRuntime = createAntigravityRuntime({
       command: pluginConfig.command,
       geminiDir: pluginConfig.geminiDir,
+      agyHome: pluginConfig.agyHome,
       fullAccess: pluginConfig.fullAccess,
       // A permission request goes to the operator through the gateway's approval chain; the
       // gateway caller is loaded when one is first asked, so starting up stays light.

@@ -1,0 +1,19 @@
+$ pnpm test extensions/antigravity; pnpm test src/plugins; pnpm check
+# 2027-01-01 — after: the antigravity plugin has an agyHome setting (absolute): the home agy's own processes run in. The default launch gives the agy process HOME/USERPROFILE = that home (and puts its session slot under it unless geminiDir names a data directory); the probe and /acp login run agy there too. geminiDir keeps its meaning — the data directory — and its test now says that (it never was the sign-in). A relative agyHome is refused as AGY_HOME_INVALID; unset, everything is as before.
+
+## extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  65 passed (65)
+exit=0
+
+## src/plugins (manifest rules)
+ Test Files  112 passed (112)
+      Tests  1010 passed | 5 skipped (1015)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

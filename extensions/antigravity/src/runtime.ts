@@ -54,11 +54,13 @@ export type AntigravityMcpServer = AcpRuntimeMcpServer;
 export type AntigravityRuntimeDeps = {
   /** Where `agy` is, when the operator named it; used by the default launch and by doctor. */
   command?: string;
-  /**
-   * Where agy keeps its sign-in and settings, when that is not `~/.gemini` under the inherited
-   * home; the default launch and agy's own sign-in and quota questions are pointed at it.
-   */
+  /** Where agy keeps its settings and conversations, when that is not `~/.gemini` under agy's home. */
   geminiDir?: string;
+  /**
+   * The home agy itself runs in — its sign-in follows HOME, not the data directory — when
+   * KaijiBot runs under another; the default launch and agy's own questions are pointed at it.
+   */
+  agyHome?: string;
   /** Launch agy with its permission checks skipped. Off unless the operator chose full access (A5 decides what then answers requests). */
   fullAccess?: boolean;
   /** What to spawn for a session; the default resolves `agy` and gives the session its slot. */
@@ -112,8 +114,8 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
     deps.resolveCommand ??
     ((env: Record<string, string | undefined>) =>
       resolveAgyCommand({ env, command: deps.command }));
-  // agy's own questions and its sign-in run where agy keeps its sign-in, when that was named.
-  const agyEnv = () => antigravityProbeEnv(process.env, deps.geminiDir);
+  // agy's own questions and its sign-in run in agy's own home, when that was named.
+  const agyEnv = () => antigravityProbeEnv(process.env, { agyHome: deps.agyHome });
   const probe =
     deps.probe ??
     createAntigravityProbe({
@@ -130,6 +132,7 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         cwd,
         command: deps.command,
         geminiDir: deps.geminiDir,
+        agyHome: deps.agyHome,
         fullAccess: deps.fullAccess,
       }));
 

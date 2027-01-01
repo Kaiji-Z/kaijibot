@@ -1,0 +1,27 @@
+# 2027-01-01 — which variable decides agy 1.6.7's sign-in (read-only probes: initialize → session/new; slots removed after each)
+# command: node /tmp/a7-diag/diag.mjs <agy> <gemini-dir> sessions/<slot> <tmp cwd> <question>   under the environment named in each line
+
+1. real HOME, --gemini-dir = real ~/.gemini            → session/new answered (signed in); a real turn ran (what the live test does)
+2. lab HOME (env -i), --gemini-dir = real ~/.gemini   → session/new answered -32000 "Authentication required" (what the lab gateway did: its first session read "needs a sign-in")
+3. real HOME, --gemini-dir = an EMPTY folder under the lab home → session/new answered (signed in)
+4. real HOME, --gemini-dir = real, cwd = lab dir, PATH minimal → session/new answered (signed in)
+
+Conclusion: the sign-in follows agy's HOME, not --gemini-dir. The spec's §2 assumption ("the backend must pass --gemini-dir explicitly; that is enough") does not hold on agy 1.6.7.
+Consequence (A6e): a gateway running under another home names agy's own home (plugin setting agyHome); only agy's processes get it. No credential is read or copied anywhere.
+
+## raw outputs (emails masked)
+
+### real
++2.7s session/new (rest) {"sessionId":"64f2d52f-8aa2-4add-855d-0bdb6614801f","_meta":{"antigravity":{"tier":{"name":"Google AI Pro","id":"g1-pro-tier","upgradeUri":"https://antigravity.google/g1-upgrade"}}}}
++6.8s update {"sessionUpdate":"agent_message_chunk","messageId":"step-1","content":"{\"type\":\"text\",\"text\":\"我是 KaijiBot，你的个人 AI 助手，能帮你搞定代码开发、全网调研\"}"}
++6.9s update {"sessionUpdate":"agent_message_chunk","messageId":"step-1","content":"{\"type\":\"text\",\"text\":\"、内容创作与视频生产，以及飞书文档、日程和日常事务的自动化处理。\"}"}
++7.0s session/prompt result {"stopReason":"end_turn","usage":{"inputTokens":18854,"outputTokens":204,"cachedReadTokens":0,"cachedWriteTokens":0,"thoughtTokens":162,"totalTokens":19058},"wallMs":4277}
+
+### lab
++0.1s ERROR {"code":-32000,"message":"Authentication required"}
+
+### real-prompt
++2.7s session/new (rest) {"sessionId":"7a8a488e-5930-412d-bcaf-03b26bd1b7b8","_meta":{"antigravity":{"tier":{"name":"Google AI Pro","id":"g1-pro-tier","upgradeUri":"https://antigravity.google/g1-upgrade"}}}}
++7.4s update {"sessionUpdate":"agent_message_chunk","messageId":"step-1","content":"{\"type\":\"text\",\"text\":\"我是 KaijiBot，你的个人 AI 助手，可以帮你处理飞书办公协作、全网调研\"}"}
++7.6s update {"sessionUpdate":"agent_message_chunk","messageId":"step-1","content":"{\"type\":\"text\",\"text\":\"与内容写作、代码开发与自动化执行，以及音视频与图像创作等各类日常和工作事务。\"}"}
++7.7s session/prompt result {"stopReason":"end_turn","usage":{"inputTokens":18861,"outputTokens":125,"cachedReadTokens":0,"cachedWriteTokens":0,"thoughtTokens":79,"totalTokens":18986},"wallMs":5059}

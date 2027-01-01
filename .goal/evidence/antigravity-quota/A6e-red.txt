@@ -1,0 +1,13 @@
+$ pnpm test extensions/antigravity
+# 2027-01-01 — before: agy's sign-in follows its HOME, not --gemini-dir (measured on agy 1.6.7: real ~/.gemini by flag + lab HOME → -32000; real HOME + empty flag dir → signed in). A gateway under another home could name a data directory but not agy's own home, so every session was "not signed in"
+
+     × gives agy's own questions — sign-in and quota, which take no home flag — agy's home, when it was named 2ms
+     × gives agy itself the home the operator named — its sign-in follows HOME, not --gemini-dir 3ms
+     × reads the command, agy's home and full access, and defaults to managed 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { fullAccess: false } to deeply equal { agyHome: '/real/home', …(1) }
+TypeError: geminiDir?.trim is not a function
+AssertionError: expected { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' } to deeply equal { …(3) }
+ Test Files  2 failed | 8 passed (10)
+      Tests  3 failed | 62 passed (65)
+exit=1

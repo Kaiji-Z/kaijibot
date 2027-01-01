@@ -10,9 +10,9 @@ describe("resolveAntigravityPluginConfig", () => {
         fullAccess: true,
       }),
     ).toEqual({ command: "/opt/agy", geminiDir: "/real/home/.gemini", fullAccess: true });
-    expect(resolveAntigravityPluginConfig({ fullAccess: "yes", geminiDir: 7 })).toEqual({
-      fullAccess: false,
-    });
+    expect(
+      resolveAntigravityPluginConfig({ agyHome: " /real/home ", fullAccess: "yes", geminiDir: 7 }),
+    ).toEqual({ agyHome: "/real/home", fullAccess: false });
     expect(resolveAntigravityPluginConfig(null)).toEqual({ fullAccess: false });
   });
 });
