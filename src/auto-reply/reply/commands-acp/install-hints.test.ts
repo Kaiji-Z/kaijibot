@@ -50,6 +50,12 @@ describe("ACP install hints", () => {
     expect(resolveAcpInstallCommandHint(cfg)).toBe("kaijibot plugins install acpx");
   });
 
+  it("names no plugin when no backend is configured", () => {
+    const hint = resolveAcpInstallCommandHint(withAcpConfig({ enabled: true }));
+    expect(hint).not.toMatch(/acpx/i);
+    expect(hint).toMatch(/\/acp doctor/);
+  });
+
   it("returns generic plugin hint for non-acpx backend", () => {
     const cfg = withAcpConfig({ backend: "custom-backend" });
     expect(resolveAcpInstallCommandHint(cfg)).toContain('ACP backend "custom-backend"');

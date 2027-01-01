@@ -61,6 +61,25 @@ describe("acp runtime registry", () => {
     expect(() => requireAcpRuntimeBackend()).toThrowError(AcpRuntimeError);
     expect(() => requireAcpRuntimeBackend()).toThrowError(/ACP runtime backend is not configured/i);
   });
+  it("says which plugin to enable, and no particular one, when the backend is missing", () => {
+    const messageOf = (run: () => unknown): string => {
+      try {
+        run();
+        return "";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    const withoutAny = messageOf(() => requireAcpRuntimeBackend());
+    expect(withoutAny).toMatch(/not configured/i);
+    expect(withoutAny).toMatch(/enable the plugin that provides/i);
+    expect(withoutAny).not.toMatch(/acpx/i);
+
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: createRuntimeStub() });
+    const notRegistered = messageOf(() => requireAcpRuntimeBackend("acpx"));
+    expect(notRegistered).toMatch(/"acpx" is not registered/);
+    expect(notRegistered).toMatch(/enable the plugin that provides it/i);
+  });
 
   it("resolves the first healthy backend when requireAcpRuntimeBackend has no explicit id", () => {
     const unhealthyRuntime = createRuntimeStub();

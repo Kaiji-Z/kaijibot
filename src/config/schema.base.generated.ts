@@ -1217,7 +1217,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
             type: "string",
             title: "ACP Backend",
             description:
-              "Default ACP runtime backend id (for example: acpx). Must match a registered ACP runtime plugin backend.",
+              "Default ACP runtime backend id (for example: antigravity). Must match a backend a plugin registered; leave empty to use the one registered.",
           },
           defaultAgent: {
             type: "string",
@@ -25594,7 +25594,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "acp.backend": {
       label: "ACP Backend",
-      help: "Default ACP runtime backend id (for example: acpx). Must match a registered ACP runtime plugin backend.",
+      help: "Default ACP runtime backend id (for example: antigravity). Must match a backend a plugin registered; leave empty to use the one registered.",
       tags: ["advanced"],
     },
     "acp.defaultAgent": {

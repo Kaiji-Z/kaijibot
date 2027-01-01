@@ -38,7 +38,7 @@ export type AcpConfig = {
   /** Global ACP runtime gate. */
   enabled?: boolean;
   dispatch?: AcpDispatchConfig;
-  /** Backend id registered by ACP runtime plugin (for example: acpx). */
+  /** Backend id registered by an ACP runtime plugin (for example: antigravity). Empty = the one registered. */
   backend?: string;
   defaultAgent?: string;
   allowedAgents?: string[];

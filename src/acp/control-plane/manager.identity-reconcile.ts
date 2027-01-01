@@ -133,8 +133,8 @@ export async function reconcileManagerRuntimeSessionIdentifiers(params: {
     logVerbose(
       `acp-manager: session identity updated for ${params.sessionKey} ` +
         `(agentSessionId ${currentAgentSessionId} -> ${nextAgentSessionId}, ` +
-        `acpxSessionId ${currentAcpxSessionId} -> ${nextAcpxSessionId}, ` +
-        `acpxRecordId ${currentAcpxRecordId} -> ${nextAcpxRecordId})`,
+        `backend session id ${currentAcpxSessionId} -> ${nextAcpxSessionId}, ` +
+        `record id ${currentAcpxRecordId} -> ${nextAcpxRecordId})`,
     );
   }
   await params.writeSessionMeta({

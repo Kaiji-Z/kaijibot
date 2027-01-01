@@ -1,0 +1,33 @@
+== A3d red — 2027-01-01 15:51
+$ pnpm test src/acp/runtime/registry.test.ts
+     × says which plugin to enable, and no particular one, when the backend is missing 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'ACP runtime backend is not configured…' to match /enable the plugin that provides/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+exit=1
+$ pnpm test src/auto-reply/reply/commands-acp/diagnostics.test.ts
+     × doctor: with no backend configured, shows the registered one as the one in use 78ms
+     × install: tells what the backend in use needs, and how to enable it by name 9ms
+     × with nothing registered, says so and still names no plugin 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'ACP doctor:\n-----\nconfiguredBackend…' to contain 'configuredBackend: (none)'
+AssertionError: expected 'ACP install:\n-----\nconfiguredBacken…' to contain 'activeBackend: antigravity'
+AssertionError: expected 'ACP doctor:\n-----\nconfiguredBackend…' to contain 'activeBackend: (none)'
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+exit=1
+$ pnpm test src/auto-reply/reply/commands-acp/install-hints.test.ts
+     × names no plugin when no backend is configured 23ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'kaijibot plugins install acpx' not to match /acpx/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+exit=1
+$ pnpm test src/config/schema.help.quality.test.ts
+     × names no plugin that is not bundled as the example ACP backend 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Default ACP runtime backend id (for e…' not to match /acpx/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+exit=1

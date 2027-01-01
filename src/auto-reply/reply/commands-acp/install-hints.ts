@@ -14,7 +14,12 @@ export function resolveAcpInstallCommandHint(cfg: KaijiBotConfig): string {
     return configured;
   }
   const workspaceDir = process.cwd();
-  const backendId = normalizeOptionalLowercaseString(cfg.acp?.backend) ?? "acpx";
+  const backendId = normalizeOptionalLowercaseString(cfg.acp?.backend) ?? "";
+  if (!backendId) {
+    // Nothing chosen: the backend in use is whichever plugin registered one, and what it needs is
+    // its own answer, which /acp doctor prints.
+    return "Enable the plugin that provides an ACP runtime backend, then run /acp doctor.";
+  }
   if (backendId === "acpx") {
     const workspaceLocalPath = resolveBundledPluginWorkspaceSourcePath({
       rootDir: workspaceDir,

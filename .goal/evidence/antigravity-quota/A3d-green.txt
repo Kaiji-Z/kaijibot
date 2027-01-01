@@ -1,0 +1,45 @@
+== A3d green — 2027-01-01 15:53
+$ pnpm test src/acp/runtime/registry.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+exit=0
+$ pnpm test src/auto-reply/reply/commands-acp/diagnostics.test.ts
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+exit=0
+$ pnpm test src/auto-reply/reply/commands-acp/install-hints.test.ts
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+exit=0
+$ pnpm test src/config/schema.help.quality.test.ts
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+exit=0
+
+$ pnpm test src/acp
+ Test Files  28 passed (28)
+      Tests  279 passed (279)
+exit=0
+
+$ pnpm test src/auto-reply/reply/commands-acp
+ Test Files  4 passed (4)
+      Tests  33 passed (33)
+exit=0
+
+$ pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm config:schema:check && pnpm config:docs:check
+(Use `node --trace-deprecation ...` to show where the warning was created)
+exit=0
+OK docs/.generated/config-baseline.sha256
+exit=0
+
+$ pnpm exec oxfmt --check (changed files)
+All matched files use the correct format.
+Finished in 30ms on 19 files using 12 threads.
+exit=0

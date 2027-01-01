@@ -79,9 +79,12 @@ export function requireAcpRuntimeBackend(id?: string): AcpRuntimeBackend {
   const normalized = normalizeOptionalLowercaseString(id) || "";
   const backend = getAcpRuntimeBackend(normalized || undefined);
   if (!backend) {
+    // A backend the operator named gets named back; a stale setting then reads as what it is.
     throw new AcpRuntimeError(
       "ACP_BACKEND_MISSING",
-      "ACP runtime backend is not configured. Install and enable the acpx runtime plugin.",
+      normalized
+        ? `ACP runtime backend "${normalized}" is not registered. Enable the plugin that provides it.`
+        : "ACP runtime backend is not configured. Enable the plugin that provides one, then run /acp doctor.",
     );
   }
   if (!isBackendHealthy(backend)) {
@@ -93,7 +96,7 @@ export function requireAcpRuntimeBackend(id?: string): AcpRuntimeBackend {
   if (normalized && backend.id !== normalized) {
     throw new AcpRuntimeError(
       "ACP_BACKEND_MISSING",
-      `ACP runtime backend "${normalized}" is not registered.`,
+      `ACP runtime backend "${normalized}" is not registered. Enable the plugin that provides it.`,
     );
   }
   return backend;

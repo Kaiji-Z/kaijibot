@@ -3,13 +3,11 @@ import { formatAcpRuntimeErrorText } from "../../../acp/runtime/error-text.js";
 import { toAcpRuntimeError } from "../../../acp/runtime/errors.js";
 import { getAcpRuntimeBackend, requireAcpRuntimeBackend } from "../../../acp/runtime/registry.js";
 import { resolveSessionStorePathForAcp } from "../../../acp/runtime/session-meta.js";
+import type { KaijiBotConfig } from "../../../config/config.js";
 import { loadSessionStore } from "../../../config/sessions.js";
 import type { SessionEntry } from "../../../config/sessions/types.js";
 import { getSessionBindingService } from "../../../infra/outbound/session-binding-service.js";
-import {
-  normalizeLowercaseStringOrEmpty,
-  normalizeOptionalString,
-} from "../../../shared/string-coerce.js";
+import { normalizeOptionalString } from "../../../shared/string-coerce.js";
 import type { CommandHandlerResult, HandleCommandsParams } from "../commands-types.js";
 import { resolveAcpCommandBindingContext } from "./context.js";
 import {
@@ -22,6 +20,26 @@ import {
 } from "./shared.js";
 import { resolveBoundAcpThreadSessionKey } from "./targets.js";
 
+/**
+ * The backend the session manager would use for this config: the configured one, else the one the
+ * registry picks on its own. Shown beside the configured value so a default is visible, not assumed.
+ */
+function resolveConfiguredAndActiveBackendIds(cfg: KaijiBotConfig): {
+  configuredBackendId: string;
+  activeBackendId: string;
+} {
+  const configuredBackendId = normalizeOptionalString(cfg.acp?.backend) ?? "";
+  const activeBackendId = configuredBackendId || getAcpRuntimeBackend()?.id || "";
+  return { configuredBackendId, activeBackendId };
+}
+
+function pushBackendLines(lines: string[], cfg: KaijiBotConfig): string {
+  const { configuredBackendId, activeBackendId } = resolveConfiguredAndActiveBackendIds(cfg);
+  lines.push(`configuredBackend: ${configuredBackendId || "(none)"}`);
+  lines.push(`activeBackend: ${activeBackendId || "(none)"}`);
+  return activeBackendId;
+}
+
 export async function handleAcpDoctorAction(
   params: HandleCommandsParams,
   restTokens: string[],
@@ -30,11 +48,13 @@ export async function handleAcpDoctorAction(
     return stopWithText(`⚠️ ${ACP_DOCTOR_USAGE}`);
   }
 
-  const backendId = normalizeOptionalString(params.cfg.acp?.backend) ?? "acpx";
+  const { configuredBackendId, activeBackendId } = resolveConfiguredAndActiveBackendIds(params.cfg);
+  const backendId = configuredBackendId || activeBackendId;
   const installHint = resolveAcpInstallCommandHint(params.cfg);
-  const registeredBackend = getAcpRuntimeBackend(backendId);
+  const registeredBackend = getAcpRuntimeBackend(backendId || undefined);
   const managerSnapshot = getAcpSessionManager().getObservabilitySnapshot(params.cfg);
-  const lines = ["ACP doctor:", "-----", `configuredBackend: ${backendId}`];
+  const lines = ["ACP doctor:", "-----"];
+  pushBackendLines(lines, params.cfg);
   lines.push(`activeRuntimeSessions: ${managerSnapshot.runtimeCache.activeSessions}`);
   lines.push(`runtimeIdleTtlMs: ${managerSnapshot.runtimeCache.idleTtlMs}`);
   lines.push(`evictedIdleRuntimes: ${managerSnapshot.runtimeCache.evictedTotal}`);
@@ -103,31 +123,37 @@ export async function handleAcpDoctorAction(
     lines.push("healthy: no");
     lines.push(formatAcpRuntimeErrorText(acpError));
     lines.push(`next: ${installHint}`);
-    lines.push(`next: kaijibot config set plugins.entries.${backendId}.enabled true`);
-    if (normalizeLowercaseStringOrEmpty(backendId) === "acpx") {
-      lines.push("next: verify acpx is installed (`acpx --help`).");
+    if (backendId) {
+      lines.push(`next: kaijibot config set plugins.entries.${backendId}.enabled true`);
     }
     return stopWithText(lines.join("\n"));
   }
 }
 
-export function handleAcpInstallAction(
+export async function handleAcpInstallAction(
   params: HandleCommandsParams,
   restTokens: string[],
-): CommandHandlerResult {
+): Promise<CommandHandlerResult> {
   if (restTokens.length > 0) {
     return stopWithText(`⚠️ ${ACP_INSTALL_USAGE}`);
   }
-  const backendId = normalizeOptionalString(params.cfg.acp?.backend) ?? "acpx";
   const installHint = resolveAcpInstallCommandHint(params.cfg);
-  const lines = [
-    "ACP install:",
-    "-----",
-    `configuredBackend: ${backendId}`,
-    `run: ${installHint}`,
-    `then: kaijibot config set plugins.entries.${backendId}.enabled true`,
-    "then: /acp doctor",
-  ];
+  const lines = ["ACP install:", "-----"];
+  const activeBackendId = pushBackendLines(lines, params.cfg);
+  lines.push(`run: ${installHint}`);
+  // What the backend in use needs on this machine is the backend's own answer.
+  const report = activeBackendId
+    ? await getAcpRuntimeBackend(activeBackendId)
+        ?.runtime.doctor?.()
+        .catch(() => undefined)
+    : undefined;
+  if (report?.installCommand) {
+    lines.push(`runtimeInstall: ${report.installCommand}`);
+  }
+  if (activeBackendId) {
+    lines.push(`then: kaijibot config set plugins.entries.${activeBackendId}.enabled true`);
+  }
+  lines.push("then: /acp doctor");
   return stopWithText(lines.join("\n"));
 }
 

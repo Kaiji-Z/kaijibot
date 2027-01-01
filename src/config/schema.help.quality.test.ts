@@ -802,4 +802,9 @@ describe("config help copy quality", () => {
     const flush = FIELD_HELP["agents.defaults.compaction.memoryFlush.enabled"];
     expect(/pre-compaction|memory flush|token/i.test(flush)).toBe(true);
   });
+
+  it("names no plugin that is not bundled as the example ACP backend", () => {
+    expect(FIELD_HELP["acp.backend"]).not.toMatch(/acpx/i);
+    expect(FIELD_HELP["acp.backend"]).toMatch(/antigravity/i);
+  });
 });
