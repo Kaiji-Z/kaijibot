@@ -7,7 +7,7 @@ import { loadSessionStore, normalizeStoreSessionKey } from "../../config/session
 import { resolveSessionTranscriptFile } from "../../config/sessions/transcript.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
 import { emitSessionTranscriptUpdate } from "../../sessions/transcript-events.js";
-import type { AcpRuntimeEvent } from "./types.js";
+import type { AcpRuntimeEvent, AcpTurnUsage } from "./types.js";
 
 /**
  * What one ACP turn becomes in the session transcript.
@@ -41,6 +41,8 @@ export type AcpTurnRecord = {
   size?: number;
   stopReason?: string;
   error?: { code?: string; message: string };
+  /** What the agent said the turn used, token by token, when it said so with its answer. */
+  usage?: AcpTurnUsage;
   /** What was left of the account's quota when the turn ended, for the reply metadata. */
   quota?: unknown;
 };
@@ -59,6 +61,7 @@ export function createAcpTurnRecorder(): {
   let used: number | undefined;
   let size: number | undefined;
   let stopReason: string | undefined;
+  let usage: AcpTurnUsage | undefined;
   let error: AcpTurnRecord["error"];
   let quota: unknown;
 
@@ -102,6 +105,7 @@ export function createAcpTurnRecorder(): {
         }
         case "done": {
           stopReason = event.stopReason;
+          usage = event.usage;
           return;
         }
         case "error": {
@@ -118,6 +122,7 @@ export function createAcpTurnRecorder(): {
         ...(used !== undefined ? { used } : {}),
         ...(size !== undefined ? { size } : {}),
         ...(stopReason ? { stopReason } : {}),
+        ...(usage ? { usage } : {}),
         ...(error ? { error } : {}),
         ...(quota !== undefined ? { quota } : {}),
       };
@@ -211,9 +216,11 @@ export async function persistAcpTurnTranscript(params: {
     model,
     timestamp: Date.now(),
   };
-  // ACP reports the context the agent has used, not a prompt/completion split: that one
-  // number is the turn's input, and a subscription quota has no per-token cost.
-  const usage = {
+  // What the agent said the turn used. With its own counts (agy states them with its answer)
+  // they are written as they are; with only the context size it reported, that one number is
+  // the turn's input. A subscription quota has no per-token cost.
+  const stated = turn.usage;
+  const turnUsage = {
     input: 0,
     output: 0,
     cacheRead: 0,
@@ -221,6 +228,11 @@ export async function persistAcpTurnTranscript(params: {
     totalTokens: 0,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     ...(turn.used !== undefined ? { input: turn.used, totalTokens: turn.used } : {}),
+    ...(stated?.inputTokens !== undefined ? { input: stated.inputTokens } : {}),
+    ...(stated?.outputTokens !== undefined ? { output: stated.outputTokens } : {}),
+    ...(stated?.cacheReadTokens !== undefined ? { cacheRead: stated.cacheReadTokens } : {}),
+    ...(stated?.cacheWriteTokens !== undefined ? { cacheWrite: stated.cacheWriteTokens } : {}),
+    ...(stated?.totalTokens !== undefined ? { totalTokens: stated.totalTokens } : {}),
   };
 
   if (body) {
@@ -250,7 +262,7 @@ export async function persistAcpTurnTranscript(params: {
         }),
       ],
       ...base,
-      usage,
+      usage: turnUsage,
       stopReason: "toolUse",
     });
     for (const call of turn.toolCalls) {
@@ -278,7 +290,7 @@ export async function persistAcpTurnTranscript(params: {
         ...(turn.outputText ? [{ type: "text" as const, text: turn.outputText }] : []),
       ],
       ...base,
-      usage,
+      usage: turnUsage,
       stopReason: turn.error ? "error" : toTranscriptStopReason(turn.stopReason),
       ...(turn.error ? { errorMessage: turn.error.message } : {}),
       ...(turn.quota !== undefined ? { quota: turn.quota } : {}),

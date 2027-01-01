@@ -32,12 +32,14 @@ export type {
   AcpRuntimeTurnAttachment,
   AcpRuntimeTurnInput,
   AcpSessionUpdateTag,
+  AcpTurnUsage,
 } from "../acp/runtime/types.js";
 // The programmatic client a backend drives a vendor's own ACP agent with.
 export {
   ACP_HANDSHAKE_TIMEOUT_MS,
   AcpClientError,
   connectAcpAgent,
+  readAcpTurnUsage,
 } from "../acp/client-runtime/index.js";
 export type {
   AcpAgentClient,

@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AcpClientError } from "./errors.ts";
 import type { AcpPermissionRequest } from "./requests.ts";
-import { connectAcpAgent, type AcpAgentClient, type AcpConnectInput } from "./runtime.ts";
+import {
+  connectAcpAgent,
+  type AcpAgentClient,
+  type AcpConnectInput,
+  type AcpPromptResult,
+} from "./runtime.ts";
 
 const fakeAgentPath = fileURLToPath(new URL("./testing/fake-acp-agent.mjs", import.meta.url));
 
@@ -232,6 +237,28 @@ describe("AcpAgentClient over a scripted agent process", () => {
       sessionId: "s-new",
       prompt: [{ type: "text", text: "hi" }],
     });
+  });
+
+  it("carries the turn's usage from the agent's answer as the protocol's numbers", async () => {
+    // What agy 1.6.7 answered with on 2027-01-01; the field is the prompt response's own `usage`.
+    const { client } = await start(["--turn-usage"]);
+    const session = await client.openSession({ kind: "new", cwd: tmpdir() });
+    const { result } = await collect<unknown, AcpPromptResult>(session.prompt("hi"));
+    expect(result.usage).toEqual({
+      inputTokens: 18639,
+      outputTokens: 251,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      thoughtTokens: 199,
+      totalTokens: 18890,
+    });
+    await client.close();
+
+    // An answer without usage leaves it out; one that is not a usage object is not invented from.
+    const bare = await start([]);
+    const bareSession = await bare.client.openSession({ kind: "new", cwd: tmpdir() });
+    const bareAnswer = await collect<unknown, AcpPromptResult>(bareSession.prompt("hi"));
+    expect(bareAnswer.result.usage).toBeUndefined();
   });
 
   it("marks the updates the agent replays from its saved session", async () => {

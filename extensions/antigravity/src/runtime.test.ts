@@ -278,6 +278,27 @@ describe("createAntigravityRuntime", () => {
     });
   });
 
+  it("ends a turn with the usage the agent reported for it", async () => {
+    // agy 1.6.7 states a turn's tokens in session/prompt's answer (2027-01-01).
+    const { runtime } = harness([...asAntigravity, "--turn-usage"]);
+    const handle = await runtime.ensureSession(ensure());
+    const events = await collect(
+      runtime.runTurn({ handle, text: "go", mode: "prompt", requestId: "r-usage" }),
+    );
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      stopReason: "end_turn",
+      usage: {
+        inputTokens: 18639,
+        outputTokens: 251,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        thoughtTokens: 199,
+        totalTokens: 18890,
+      },
+    });
+  });
+
   it("cancels a turn, reports status and controls, and closes the process, removing the slot only when asked", async () => {
     const { runtime, sent, dir } = harness([...asAntigravity, "--hang=session/prompt"]);
     const handle = await runtime.ensureSession(ensure());

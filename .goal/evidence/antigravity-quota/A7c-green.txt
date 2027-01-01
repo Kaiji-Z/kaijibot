@@ -1,0 +1,29 @@
+$ pnpm test src/acp; pnpm test src/plugin-sdk; pnpm test <dispatch-acp*.test.ts + attempt-execution.acp-transcript.test.ts>; pnpm check; pnpm plugin-sdk:check-exports; pnpm plugin-sdk:api:check
+# 2027-01-01 — after: the usage an agent states in its answer to session/prompt is read into AcpPromptResult.usage (readAcpTurnUsage, the protocol's numbers), rides the done event, and the transcript writes input / output / cache apart; with only a usage_update's context size it is written as before
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  305 passed (305)
+exit=0
+
+## src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+
+## dispatch-acp files + attempt-execution.acp-transcript
+ Test Files  3 passed (3)
+      Tests  61 passed (61)
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+## plugin-sdk
+plugin-sdk exports synced. / OK docs/.generated/plugin-sdk-api-baseline.sha256

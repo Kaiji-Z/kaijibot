@@ -23,6 +23,8 @@
 //                               answer session/new and session/resume the way agy 1.6.7 did on
 //                               2027-01-01: no models.currentModelId, the model and the thought
 //                               level as config options, the list holding model-level variants
+//   --turn-usage                answer session/prompt with the usage agy 1.6.7 reported on
+//                               2027-01-01 (inputTokens … thoughtTokens, totalTokens)
 
 import { appendFileSync } from "node:fs";
 
@@ -82,6 +84,7 @@ if (has("--giant-line")) {
 
 const modelsNamedById = has("--models-named-by-id");
 const agySession = flag("--agy-session");
+const turnUsage = has("--turn-usage");
 
 // agy 1.6.7's answer to session/new (2027-01-01): the model selector (category "model") and
 // the thought level (category "thought_level") say what the session runs; the model list names
@@ -412,7 +415,21 @@ async function runPrompt(id, params) {
     update: { sessionUpdate: "vendor/custom_update", payload: { kept: true } },
   });
   notify("session/update", { sessionId: 7, update: "not an object" });
-  reply(id, { stopReason: "end_turn" });
+  reply(id, {
+    stopReason: "end_turn",
+    ...(turnUsage
+      ? {
+          usage: {
+            inputTokens: 18639,
+            outputTokens: 251,
+            cachedReadTokens: 0,
+            cachedWriteTokens: 0,
+            thoughtTokens: 199,
+            totalTokens: 18890,
+          },
+        }
+      : {}),
+  });
 }
 
 let answerResolver = null;

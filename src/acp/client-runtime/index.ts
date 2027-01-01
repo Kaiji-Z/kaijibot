@@ -26,7 +26,8 @@ export type {
   AcpPermissionDecision,
   AcpPermissionRequest,
 } from "./requests.ts";
-export { ACP_HANDSHAKE_TIMEOUT_MS, connectAcpAgent } from "./runtime.ts";
+export { ACP_HANDSHAKE_TIMEOUT_MS, connectAcpAgent, readAcpTurnUsage } from "./runtime.ts";
+export type { AcpTurnUsage } from "../runtime/types.ts";
 export type {
   AcpAgentClient,
   AcpAgentSession,

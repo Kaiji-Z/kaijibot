@@ -64,6 +64,31 @@ describe("createAcpTurnRecorder", () => {
     });
   });
 
+  it("keeps the usage the agent stated for the turn when it ended", () => {
+    const recorder = createAcpTurnRecorder();
+    recorder.onEvent({ type: "text_delta", text: "Hello." });
+    recorder.onEvent({
+      type: "done",
+      stopReason: "end_turn",
+      usage: {
+        inputTokens: 18639,
+        outputTokens: 251,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        thoughtTokens: 199,
+        totalTokens: 18890,
+      },
+    });
+    expect(recorder.record().usage).toEqual({
+      inputTokens: 18639,
+      outputTokens: 251,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      thoughtTokens: 199,
+      totalTokens: 18890,
+    });
+  });
+
   it("gives a tool call without an id of its own an id, and keeps the agent's words when the turn fails", () => {
     const recorder = createAcpTurnRecorder();
     recorder.onEvent({ type: "tool_call", text: "Run command", title: "Run command" });
@@ -276,6 +301,42 @@ describe("persistAcpTurnTranscript", () => {
     expect(result?.sessionId).toBeTruthy();
     const messages = readMessages();
     expect(messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+  });
+
+  it("writes the tokens the agent stated for the turn, input and output apart", async () => {
+    await persistAcpTurnTranscript({
+      body: "hi",
+      turn: {
+        thoughtText: "",
+        outputText: "Hello.",
+        toolCalls: [],
+        used: 18890,
+        size: 1048576,
+        stopReason: "end_turn",
+        usage: {
+          inputTokens: 18639,
+          outputTokens: 251,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          thoughtTokens: 199,
+          totalTokens: 18890,
+        },
+      },
+      provider: "antigravity",
+      model: "gemini-4-neon-high",
+      sessionKey,
+      agentId: "main",
+      storePath,
+      cwd: tempDir,
+    });
+    expect(readMessages().at(-1)?.usage).toEqual({
+      input: 18639,
+      output: 251,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 18890,
+      cost: ZERO_COST,
+    });
   });
 
   it("writes the quota that was left with the answer, for the reply metadata", async () => {

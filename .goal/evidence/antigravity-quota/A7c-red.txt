@@ -1,0 +1,26 @@
+$ pnpm test src/acp/runtime/turn-transcript.test.ts; pnpm test src/acp/client-runtime/runtime.test.ts; pnpm test extensions/antigravity
+# 2027-01-01 — before: a turn's usage as the agent states it (session/prompt's answer) reaches neither the done event nor the transcript; the transcript writes the context size as if it were input
+
+## core
+     × keeps the usage the agent stated for the turn when it ended 2ms
+     × writes the tokens the agent stated for the turn, input and output apart 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to deeply equal { inputTokens: 18639, …(5) }
+AssertionError: expected { input: 18890, output: +0, …(4) } to deeply equal { input: 18639, output: 251, …(4) }
+ Test Files  1 failed (1)
+
+## client
+     × carries the turn's usage from the agent's answer as the protocol's numbers 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { inputTokens: 18639, …(5) } to deeply equal { inputTokens: 18639, …(5) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+client exit=1
+
+## ext
+     × ends a turn with the usage the agent reported for it 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { Object (type, stopReason) } to deeply equal { type: 'done', …(2) }
+ Test Files  1 failed | 8 passed (9)
+      Tests  1 failed | 58 passed (59)
+ext exit=1

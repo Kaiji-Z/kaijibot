@@ -286,7 +286,11 @@ export function createAntigravityRuntime(deps: AntigravityRuntimeDeps = {}): Ant
         while (true) {
           const next = await iterator.next();
           if (next.done) {
-            yield { type: "done", stopReason: next.value.stopReason };
+            yield {
+              type: "done",
+              stopReason: next.value.stopReason,
+              ...(next.value.usage ? { usage: next.value.usage } : {}),
+            };
             return;
           }
           for (const event of mapSessionUpdateToRuntimeEvents(next.value)) {

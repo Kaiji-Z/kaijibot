@@ -100,6 +100,20 @@ export type AcpRuntimeDoctorReport = {
   details?: string[];
 };
 
+/**
+ * What a turn used, as the agent states it in its answer to the prompt (the protocol's
+ * `usage` object). Every count is the agent's own; a subscription quota has no cost.
+ */
+export type AcpTurnUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  /** Tokens spent thinking, when the agent counts them apart (agy does). */
+  thoughtTokens?: number;
+  totalTokens?: number;
+};
+
 /** One step of the plan an agent lays out, and where it stands. */
 export type AcpRuntimePlanEntry = {
   content: string;
@@ -138,6 +152,8 @@ export type AcpRuntimeEvent =
   | {
       type: "done";
       stopReason?: string;
+      /** What the turn used, when the agent stated it with its answer. */
+      usage?: AcpTurnUsage;
     }
   | {
       type: "error";

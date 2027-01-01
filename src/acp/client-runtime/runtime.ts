@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import type { ContentBlock, McpServer, StopReason } from "@agentclientprotocol/sdk";
 import { z } from "zod";
+import type { AcpTurnUsage } from "../runtime/types.ts";
 import { AcpClientError, isAuthRequiredCode } from "./errors.ts";
 import { readAcpSessionEvent } from "./events.ts";
 import type { AcpSessionEvent } from "./events.ts";
@@ -60,7 +61,34 @@ export type AcpOpenSessionInput =
 
 export type AcpSessionListEntry = { sessionId: string; cwd?: string; title?: string | null };
 
-export type AcpPromptResult = { stopReason: StopReason; usage?: unknown };
+export type AcpPromptResult = { stopReason: StopReason; usage?: AcpTurnUsage };
+
+/**
+ * The usage an agent states in its answer to a prompt, as the protocol's own numbers: the
+ * counts it gave as finite numbers of zero or more, and nothing for the rest. agy 1.6.7
+ * answers `inputTokens`, `outputTokens`, `cachedReadTokens`, `cachedWriteTokens`,
+ * `thoughtTokens` and `totalTokens` (2027-01-01); anything else is left as it found it.
+ */
+export function readAcpTurnUsage(usage: unknown): AcpTurnUsage | undefined {
+  if (typeof usage !== "object" || usage === null || Array.isArray(usage)) {
+    return undefined;
+  }
+  const raw = usage as Record<string, unknown>;
+  const count = (key: string): number | undefined => {
+    const value = raw[key];
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+  };
+  const read: AcpTurnUsage = {
+    inputTokens: count("inputTokens"),
+    outputTokens: count("outputTokens"),
+    cacheReadTokens: count("cachedReadTokens"),
+    cacheWriteTokens: count("cachedWriteTokens"),
+    thoughtTokens: count("thoughtTokens"),
+    totalTokens: count("totalTokens"),
+  };
+  // An object that states no count at all is no usage.
+  return Object.values(read).every((value) => value === undefined) ? undefined : read;
+}
 
 export type AcpPromptOptions = {
   signal?: AbortSignal;
@@ -164,7 +192,9 @@ const sessionListSchema = loose({
 
 const promptSchema = loose({
   stopReason: z.enum(["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"]),
-  usage: z.unknown().nullish(),
+}).transform((answer): AcpPromptResult => {
+  const usage = readAcpTurnUsage(answer.usage);
+  return { stopReason: answer.stopReason, ...(usage ? { usage } : {}) };
 });
 
 const configOptionsSchema = loose({ configOptions: z.array(z.unknown()).optional() });
