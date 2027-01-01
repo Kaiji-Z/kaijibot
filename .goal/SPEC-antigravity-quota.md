@@ -220,7 +220,7 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
 
 ### 阶段三：收口（C1–C4）
 
-- [ ] **C1 文档**。`docs/tools/acp-agents.md` 改掉 acpx 默认随包的说法，写 Antigravity 接入、条款边界、权限两档、登录与 doctor；`docs/cli/acp.md` 的兼容矩阵更新；`docs/ACCEPTANCE.md` 加第 8 个工作流（第 4 节）；`AGENTS.md` 补 ACP 路径与认知层写回的位置。
+- [x] **C1 文档**。`docs/tools/acp-agents.md` 改掉 acpx 默认随包的说法，写 Antigravity 接入、条款边界、权限两档、登录与 doctor；`docs/cli/acp.md` 的兼容矩阵更新；`docs/ACCEPTANCE.md` 加第 8 个工作流（第 4 节）；`AGENTS.md` 补 ACP 路径与认知层写回的位置。 ✅ 2027-01-02：四处都已改——acp-agents.md 以 Antigravity 为随包后端重写（接入、登录跟着家目录、doctor、权限两档、条款边界与 grep），acpx 的内容收在「上游参考、不随包」的横幅之下，「默认随包」的说法一处不剩；acp.md 的兼容矩阵加「厂商 agent 的会话」一行；ACCEPTANCE.md §12（跨后端切换不丢记忆）+ §11 指过去；AGENTS.md 补 `src/acp/`、`entry/after-turn.ts`、厂商 agent 的消息路径、配置键与条款。证据 `C1-green.txt`。§12 没有判定用例（要两家后端同时真跑一次，有了再加）。
 - [ ] **C2 控制界面**。会话里该轮回复的元信息显示真实的提供商与模型（`ui/src/domain/reply-meta.ts` 读转写里的 provider / model）；模型选择器能选到 Antigravity 的模型。短标签不折行，中英两份语言文件，术语用「机器人」「提供商」（`ui/src/i18n/terminology.test.ts`）。
 - [ ] **C3 回归**。`node scripts/regression-flag-diff.mjs src/acp --flag acp.enabled` 退出码 0 且输出没有 REGRESSIONS（关闭 = 改动前行为）；全量 `pnpm test` 单独跑，退出码 0；`pnpm check`、`pnpm check:ci`、`pnpm format:check`、`pnpm ui:i18n:check`、`pnpm build` 退出码均为 0。
 - [ ] **C4 条款红线自检**。`grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src extensions --include='*.ts' | grep -v "\.test\.ts"` 无命中（grep 退出码 1）——代码里没有读 agy 凭据或直连内部端点的路径。

@@ -1,123 +1,145 @@
 ---
-summary: "Use ACP runtime sessions for Codex, Claude Code, Cursor, Gemini CLI, KaijiBot ACP, and other harness agents"
+summary: "Run a bot on a vendor's own agent — Google Antigravity (agy) — over ACP; sessions, controls and permissions"
 read_when:
-  - Running coding harnesses through ACP
-  - Setting up conversation-bound ACP sessions on messaging channels
-  - Binding a message channel conversation to a persistent ACP session
+  - Setting a bot on your Antigravity subscription through agy acp
+  - Signing in, checking readiness (/acp doctor) and permissions
+  - Operating /acp commands from chat and moving a conversation between backends
   - Troubleshooting ACP backend and plugin wiring
-  - Operating /acp commands from chat
 title: "ACP Agents"
 ---
 
 # ACP agents
 
-[Agent Client Protocol (ACP)](https://agentclientprotocol.com/) sessions let KaijiBot run external coding harnesses (for example Pi, Claude Code, Codex, Cursor, Copilot, KaijiBot ACP, OpenCode, Gemini CLI, and other supported ACPX harnesses) through an ACP backend plugin.
+[Agent Client Protocol (ACP)](https://agentclientprotocol.com/) sessions let KaijiBot run an external agent through an ACP backend plugin. KaijiBot ships one backend: **Google Antigravity** — the vendor's own agent (`agy`), driven over `agy acp` on the user's own Google sign-in and Antigravity subscription quota, with no API key. This is the Orca route: the vendor's own login and the vendor's own agent, used as the vendor ships them.
 
-If you ask KaijiBot in plain language to "run this in Codex" or "start Claude Code in a thread", KaijiBot should route that request to the ACP runtime (not the native sub-agent runtime). Each ACP session spawn is tracked as a [background task](/automation/tasks).
+KaijiBot never reads or copies agy's credential files, never calls an Antigravity internal endpoint, and never modifies agy. Everything goes through `agy acp`'s supported interface (see [Terms boundary](#terms-boundary)).
 
-If you want Codex or Claude Code to connect as an external MCP client directly
-to existing KaijiBot channel conversations, use [`kaijibot mcp serve`](/cli/mcp)
-instead of ACP.
+If you want an external MCP client to connect to existing KaijiBot conversations directly, use [`kaijibot mcp serve`](/cli/mcp) instead of ACP.
 
 ## Which page do I want?
 
-There are three nearby surfaces that are easy to confuse:
-
-| You want to...                                                                     | Use this                              | Notes                                                                                                       |
-| ---------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Run Codex, Claude Code, Gemini CLI, or another external harness _through_ KaijiBot | This page: ACP agents                 | Chat-bound sessions, `/acp spawn`, `sessions_spawn({ runtime: "acp" })`, background tasks, runtime controls |
-| Expose an KaijiBot Gateway session _as_ an ACP server for an editor or client      | [`kaijibot acp`](/cli/acp)            | Bridge mode. IDE/client talks ACP to KaijiBot over stdio/WebSocket                                          |
-| Reuse a local AI CLI as a text-only fallback model                                 | [CLI Backends](/gateway/cli-backends) | Not ACP. No KaijiBot tools, no ACP controls, no harness runtime                                             |
+| You want to...                                                                | Use this                   | Notes                                                                                      |
+| ----------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| Run a bot on Google Antigravity's own agent, on your Antigravity subscription | This page: ACP agents      | The bot's own conversations on agy, `/acp doctor`, `/acp login`, `/acp model`, permissions |
+| Bind a conversation to a session, spawn sessions, steer or cancel them        | This page: ACP agents      | `/acp spawn`, `sessions_spawn({ runtime: "acp" })`, controls                               |
+| Expose a KaijiBot Gateway session _as_ an ACP server for an editor or client  | [`kaijibot acp`](/cli/acp) | Bridge mode. IDE/client talks ACP to KaijiBot over stdio/WebSocket                         |
+| A bot on a model reached with an API key                                      | [Providers](/providers)    | The embedded loop. No vendor agent, no ACP controls                                        |
 
 ## Does this work out of the box?
 
-Usually, yes.
+Not quite — three steps, in this order:
 
-- Fresh installs now ship the bundled `acpx` runtime plugin enabled by default.
-- The bundled `acpx` plugin prefers its plugin-local pinned `acpx` binary.
-- On startup, KaijiBot probes that binary and self-repairs it if needed.
-- Start with `/acp doctor` if you want a fast readiness check.
+1. **Install Antigravity** on the machine KaijiBot runs on, so its CLI `agy` is there (`agy --version`; verified with 1.6.7, the handshake wants ≥ 1.5.5).
+2. **Sign in** — once, as yourself: `agy login` in a terminal, or `/acp login` from the chat (it sends you the sign-in link and takes the code back). The sign-in belongs to agy's home directory, see [Where agy looks for its sign-in](#where-agy-looks-for-its-sign-in).
+3. **Set a bot on it** — `agents.list[].runtime.type = "acp"` (below), then `/acp doctor`.
 
-What can still happen on first use:
+The `antigravity` plugin is bundled and enabled by default; there is nothing to install into KaijiBot.
 
-- A target harness adapter may be fetched on demand with `npx` the first time you use that harness.
-- Vendor auth still has to exist on the host for that harness.
-- If the host has no npm/network access, first-run adapter fetches can fail until caches are pre-warmed or the adapter is installed another way.
+## Antigravity (Google)
 
-Examples:
+### Set a bot on the vendor's agent
 
-- `/acp spawn codex`: KaijiBot should be ready to bootstrap `acpx`, but the Codex ACP adapter may still need a first-run fetch.
-- `/acp spawn claude`: same story for the Claude ACP adapter, plus Claude-side auth on that host.
+```json5
+{
+  acp: { enabled: true },
+  agents: {
+    list: [
+      {
+        id: "main",
+        runtime: {
+          type: "acp",
+          acp: { backend: "antigravity" },
+        },
+      },
+    ],
+  },
+}
+```
 
-## Fast operator flow
+- `acp.backend` may be set once globally instead of per bot; `acp.enabled: false` turns the whole route off (the bot answers on its own model, as before).
+- A bot on a vendor's agent needs no model of its own. Its conversations with one interlocutor — the main conversation, a DM, the Control UI's, the OpenAI-compatible API's, the CLI's — are answered by agy from the first message on; no `/acp spawn` before it.
+- Groups, scheduled jobs and spawned sessions are **not** the bot's own conversation: they are not answered by the vendor's agent. Give the bot a model of its own if it has those.
+- The session runs in the bot's workspace (`agents.list[].runtime.acp.cwd`, else the workspace).
 
-Use this when you want a practical `/acp` runbook:
+### What such a conversation gets
 
-1. Spawn a session:
-   - `/acp spawn codex --bind here`
-   - `/acp spawn codex --mode persistent --thread auto`
-2. Work in the bound conversation or thread (or target that session key explicitly).
-3. Check runtime state:
-   - `/acp status`
-4. Tune runtime options as needed:
-   - `/acp model <provider/model>`
-   - `/acp permissions <profile>`
-   - `/acp timeout <seconds>`
-5. Nudge an active session without replacing context:
-   - `/acp steer tighten logging and continue`
-6. Stop work:
-   - `/acp cancel` (stop current turn), or
-   - `/acp close` (close session + remove bindings)
+- **Identity and memory, every session.** Each new agy session starts with who the assistant is — the identity line, the ranking of the prompt's layers, the constitution, and the project-context layers built from the workspace's files (SOUL.md, MEMORY.md and the rest) exactly as the embedded loop builds them. The files are read at every `session/new`, so an edited SOUL.md or MEMORY.md reaches the next session.
+- **Each turn's context.** Every turn carries the per-turn cognitive context the embedded loop's turn carries: the corrections that matter for this message, the mode, the user's profile and standing guidance.
+- **The transcript is the one record.** A turn is written to the session JSONL as the embedded loop writes its own — user, work (thought, tool calls and results), answer — with provider `antigravity`, the model agy says it used, and the turn's usage. Switching back to a model of KaijiBot's own, the embedded loop reads it.
+- **`/new` resets both sides.** KaijiBot's session is reset the usual way (the transcript archived, the session memory summarized), the vendor's session is closed, and the conversation goes on in a new agy session with the identity — the model choice kept.
+- **Heartbeats** run on the same conversation and are answered by agy too (an isolated heartbeat gets an agy session of its own).
+- **The cognitive layer writes back** after every turn — profile, implicit feedback, fragments — from the same entry the embedded loop uses; only a person's turn is read.
+- **KaijiBot's own commands are not prompts.** `/acp …` and `/model …` in such a conversation go to KaijiBot's command layer, never to agy as text.
 
-## Quick start for humans
+### Models
 
-Examples of natural requests:
+- `/acp model` lists the account's models and which one the session runs; `/acp model <id>` switches the live session to another one (the session stays, the context stays). The account's ids name a family with a level (`gemini-4-carbon-low`).
+- `/model antigravity/<id>` moves **any** conversation with one interlocutor to the vendor's agent — from a bot that runs the embedded loop too. What was said before travels inside the first turn there, once (a budgeted excerpt of the transcript, no model summary), and the user is told so; from then on the conversation is the vendor's.
+- `/model <provider>/<model>` of a model of KaijiBot's own takes the conversation back: the vendor's session is closed, the embedded loop answers from the transcript (the fact from before is there). `/model default` is not a command — name the model.
+- A bot configured for the vendor has no model of KaijiBot's own as its default: `/model zai/glm` on its conversation is a choice that stays, until `/model antigravity/<id>` or `/new`.
 
-- "Bind this Discord channel to Codex."
-- "Start a persistent Codex session in a thread here and keep it focused."
-- "Run this as a one-shot Claude Code ACP session and summarize the result."
-- "Bind this iMessage chat to Codex and keep follow-ups in the same workspace."
-- "Use Gemini CLI for this task in a thread, then keep follow-ups in that same thread."
+### Where agy looks for its sign-in
 
-What KaijiBot should do:
+agy keeps its sign-in with its **home directory** (`~/.gemini` under `HOME`), not with its data folder. When KaijiBot runs under the same home you sign in from, nothing to set. When it runs under another home — a service account, a container, a separate install — set the plugin's `agyHome` to the home agy is signed in under:
 
-1. Pick `runtime: "acp"`.
-2. Resolve the requested harness target (`agentId`, for example `codex`).
-3. If current-conversation binding is requested and the active channel supports it, bind the ACP session to that conversation.
-4. Otherwise, if thread binding is requested and the current channel supports it, bind the ACP session to the thread.
-5. Route follow-up bound messages to that same ACP session until unfocused/closed/expired.
+```json5
+{
+  plugins: {
+    entries: {
+      antigravity: {
+        enabled: true,
+        config: {
+          // Only agy's own processes are given this home; KaijiBot itself stays in its own.
+          agyHome: "/Users/you",
+          // Where agy keeps its settings and sessions, when that is not ~/.gemini.
+          // geminiDir: "/Users/you/.gemini",
+          // Where agy is, when it is neither on PATH nor in Antigravity's install folder.
+          // command: "/usr/local/bin/agy",
+        },
+      },
+    },
+  },
+}
+```
 
-## ACP versus sub-agents
+KaijiBot does not read, copy or move any credential: it only starts agy under the home where agy finds its own sign-in. Signing in under a different home (`agy login` as that user, or `/acp login` from the chat) is the user's own step.
 
-Use ACP when you want an external harness runtime. Use sub-agents when you want KaijiBot-native delegated runs.
+### Doctor
 
-| Area          | ACP session                           | Sub-agent run                      |
-| ------------- | ------------------------------------- | ---------------------------------- |
-| Runtime       | ACP backend plugin (for example acpx) | KaijiBot native sub-agent runtime  |
-| Session key   | `agent:<agentId>:acp:<uuid>`          | `agent:<agentId>:subagent:<uuid>`  |
-| Main commands | `/acp ...`                            | `/subagents ...`                   |
-| Spawn tool    | `sessions_spawn` with `runtime:"acp"` | `sessions_spawn` (default runtime) |
+`/acp doctor` in the chat reports, for the session's backend: whether the backend is registered, where agy is and which version answered, whether agy is signed in (`agy login --status` — agy's own read-only command), the account's quota (`agy usage`), and the next step for anything missing. Run it after a deploy, after changing the plugin config, and whenever a turn ends with "not signed in".
 
-See also [Sub-agents](/tools/subagents).
+### Permissions — two modes
 
-## How ACP runs Claude Code
+ACP sessions run non-interactively: agy's tool requests (a shell command, a file write) arrive as permission requests over ACP, and somebody has to answer.
 
-For Claude Code through ACP, the stack is:
+| Mode                                 | What happens                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ask (default)**                    | Every request goes to the operator through KaijiBot's approvals — the card in the Control UI, the needs-you list, `/approve` from the chat. An ordinary tool request that is allowed goes on; one that is declined is declined (agy is told so and does not retry it another way). A request nobody answers expires. |
+| **Full access** (`fullAccess: true`) | agy is launched with its permission checks skipped and its ordinary tool requests are let through. Plans, questions and options that carry a warning are still put to the operator.                                                                                                                                  |
 
-1. KaijiBot ACP session control plane
-2. bundled `acpx` runtime plugin
-3. Claude ACP adapter
-4. Claude-side runtime/session machinery
+```bash
+kaijibot config set plugins.entries.antigravity.config.fullAccess true
+```
 
-Important distinction:
+Restart the gateway after changing it. These permissions are agy's own and are separate from KaijiBot's exec approvals (which govern the embedded loop's tools). Full access is for a machine and a workspace you trust; with it on, a turn can run commands without asking.
 
-- ACP Claude is a harness session with ACP controls, session resume, background-task tracking, and optional conversation/thread binding.
-- CLI backends are separate text-only local fallback runtimes. See [CLI Backends](/gateway/cli-backends).
+### Terms boundary
 
-For operators, the practical rule is:
+Antigravity's terms forbid using the credentials Antigravity provides in third-party software outside the official runtime, modifying or circumventing the runtime (or turning its harness into a bare model proxy for an external agent loop), and sharing, pooling or reselling quota across users. KaijiBot's route stays inside them by construction:
 
-- want `/acp spawn`, bindable sessions, runtime controls, or persistent harness work: use ACP
-- want simple local text fallback through the raw CLI: use CLI backends
+- It drives the vendor's own agent through `agy acp`, the interface agy ships for clients — the same way a person uses agy.
+- It does not read or copy agy's credential files, does not call Antigravity's internal endpoints, does not modify agy, and does not reuse a subscription's login state to call a model API.
+- Each KaijiBot runs on the sign-in of the person who signed in on that machine.
+
+The code is checked for this — the following must find nothing (grep exits 1):
+
+```bash
+grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src extensions --include='*.ts' | grep -v "\.test\.ts"
+```
+
+### Channels
+
+The binding sections below name upstream channels (Discord, Telegram, iMessage) because the control plane comes from there. KaijiBot ships Feishu and WeChat; which binding surface a channel offers is the channel's own. A conversation with one interlocutor needs no binding at all: it is the bot's conversation, and a bot set on the vendor's agent answers it from the first message.
 
 ## Bound sessions
 
@@ -223,8 +245,8 @@ For non-ephemeral workflows, configure persistent ACP bindings in top-level `bin
 Use `agents.list[].runtime` to define ACP defaults once per agent:
 
 - `agents.list[].runtime.type="acp"`
-- `agents.list[].runtime.acp.agent` (harness id, for example `codex` or `claude`)
-- `agents.list[].runtime.acp.backend`
+- `agents.list[].runtime.acp.backend` (the bundled one is `antigravity`)
+- `agents.list[].runtime.acp.agent` (which of a plugin's agents to run; a single-agent backend such as Antigravity needs none)
 - `agents.list[].runtime.acp.mode`
 - `agents.list[].runtime.acp.cwd`
 
@@ -530,6 +552,7 @@ Available command family:
 - `/acp reset-options`
 - `/acp sessions`
 - `/acp doctor`
+- `/acp login`
 - `/acp install`
 
 `/acp status` shows the effective runtime options and, when available, both runtime-level and backend-level session identifiers.
@@ -550,11 +573,12 @@ Some controls depend on backend capabilities. If a backend does not support a co
 | `/acp cwd`           | Set runtime working directory override.                   | `/acp cwd /Users/user/Projects/repo`                          |
 | `/acp permissions`   | Set approval policy profile.                              | `/acp permissions strict`                                     |
 | `/acp timeout`       | Set runtime timeout (seconds).                            | `/acp timeout 120`                                            |
-| `/acp model`         | Set runtime model override.                               | `/acp model anthropic/claude-opus-4-6`                        |
+| `/acp model`         | List the account's models, or switch the live session's.  | `/acp model` · `/acp model gemini-4-carbon-low`               |
 | `/acp reset-options` | Remove session runtime option overrides.                  | `/acp reset-options`                                          |
 | `/acp sessions`      | List recent ACP sessions from store.                      | `/acp sessions`                                               |
 | `/acp doctor`        | Backend health, capabilities, actionable fixes.           | `/acp doctor`                                                 |
-| `/acp install`       | Print deterministic install and enable steps.             | `/acp install`                                                |
+| `/acp install`       | Print the backend's install and enable steps.             | `/acp install`                                                |
+| `/acp login`         | Sign in to the vendor from the chat (link, then code).    | `/acp login` · `/acp login <code>`                            |
 
 `/acp sessions` reads the store for the current bound or requester session. Commands that accept `session-key`, `session-id`, or `session-label` tokens resolve targets through gateway session discovery, including custom per-agent `session.store` roots.
 
@@ -571,6 +595,46 @@ Equivalent operations:
 - `/acp set <key> <value>` is the generic path.
   - Special case: `key=cwd` uses the cwd override path.
 - `/acp reset-options` clears all runtime overrides for target session.
+
+## Backends
+
+| Backend       | Bundled with KaijiBot | What it runs                                                                 |
+| ------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `antigravity` | yes                   | Google Antigravity's own agent (`agy acp`) on the user's sign-in — this page |
+| `acpx`        | no                    | Upstream OpenClaw's multi-harness plugin — reference only, see below         |
+
+A backend plugin registers a runtime (start, resume, prompt, permissions, models) under its id and declares its capabilities; the control plane — sessions, the session store, commands, the transcript, the handover between backends — is the same for every backend. A second vendor's agent is a new plugin, not a change to the core.
+
+### Required config
+
+```json5
+{
+  acp: {
+    enabled: true,
+    // Optional. Default is true; set false to pause ACP dispatch while keeping /acp controls.
+    dispatch: { enabled: true },
+    // Optional. The backend a bot's runtime.acp.backend falls back to.
+    backend: "antigravity",
+    // Optional. ACP agent ids a session may be started with; empty: any.
+    allowedAgents: [],
+    maxConcurrentSessions: 8,
+    stream: { coalesceIdleMs: 300, maxChunkChars: 1200 },
+    runtime: { ttlMinutes: 120 },
+  },
+}
+```
+
+See [Configuration Reference](/gateway/configuration-reference).
+
+## Permission configuration
+
+The two modes of the bundled backend are above: [Permissions — two modes](#permissions--two-modes). A backend without a permission handler fails a permission-requiring turn with a clear error rather than approving it.
+
+> **Upstream reference — not bundled with KaijiBot.** The sections that follow describe the `acpx`
+> backend plugin of upstream OpenClaw (one process that fronts Codex, Claude Code, Gemini CLI and
+> other harnesses). KaijiBot does not ship it and has not verified it; the generic control plane
+> above applies to any backend that registers through the plugin SDK's `registerAcpRuntimeBackend`.
+> Kept for reference.
 
 ## acpx harness support (current)
 
@@ -595,46 +659,6 @@ When KaijiBot uses the acpx backend, prefer these values for `agentId` unless yo
 If your local Cursor install still exposes ACP as `agent acp`, override the `cursor` agent command in your acpx config instead of changing the built-in default.
 
 Direct acpx CLI usage can also target arbitrary adapters via `--agent <command>`, but that raw escape hatch is an acpx CLI feature (not the normal KaijiBot `agentId` path).
-
-## Required config
-
-Core ACP baseline:
-
-```json5
-{
-  acp: {
-    enabled: true,
-    // Optional. Default is true; set false to pause ACP dispatch while keeping /acp controls.
-    dispatch: { enabled: true },
-    backend: "acpx",
-    defaultAgent: "codex",
-    allowedAgents: [
-      "claude",
-      "codex",
-      "copilot",
-      "cursor",
-      "droid",
-      "gemini",
-      "iflow",
-      "kilocode",
-      "kimi",
-      "kiro",
-      "kaijibot",
-      "opencode",
-      "pi",
-      "qwen",
-    ],
-    maxConcurrentSessions: 8,
-    stream: {
-      coalesceIdleMs: 300,
-      maxChunkChars: 1200,
-    },
-    runtime: {
-      ttlMinutes: 120,
-    },
-  },
-}
-```
 
 Thread binding config is channel-adapter specific. Example for Discord:
 
@@ -668,8 +692,8 @@ See [Configuration Reference](/gateway/configuration-reference).
 
 ## Plugin setup for acpx backend
 
-Fresh installs ship the bundled `acpx` runtime plugin enabled by default, so ACP
-usually works without a manual plugin install step.
+Upstream OpenClaw ships the `acpx` plugin enabled by default; KaijiBot does not
+ship it, so nothing below applies until you install that plugin yourself.
 
 Start with:
 
@@ -699,7 +723,7 @@ Then verify backend health:
 
 ### acpx command and version configuration
 
-By default, the bundled acpx backend plugin (`acpx`) uses the plugin-local pinned binary:
+By default, upstream's `acpx` backend plugin uses its plugin-local pinned binary:
 
 1. Command defaults to the plugin-local `node_modules/.bin/acpx` inside the ACPX plugin package.
 2. Expected version defaults to the extension pin.
@@ -776,8 +800,7 @@ additional opt-in convenience, not a replacement for generic MCP server config.
 
 ### Runtime timeout configuration
 
-The bundled `acpx` plugin defaults embedded runtime turns to a 120-second
-timeout. This gives slower harnesses such as Gemini CLI enough time to complete
+Upstream's `acpx` plugin defaults embedded runtime turns to a 120-second timeout. This gives slower harnesses such as Gemini CLI enough time to complete
 ACP startup and initialization. Override it if your host needs a different
 runtime limit:
 
@@ -787,7 +810,7 @@ kaijibot config set plugins.entries.acpx.config.timeoutSeconds 180
 
 Restart the gateway after changing this value.
 
-## Permission configuration
+## acpx permission keys (reference)
 
 ACP sessions run non-interactively — there is no TTY to approve or deny file-write and shell-exec permission prompts. The acpx plugin provides two config keys that control how permissions are handled:
 
@@ -829,21 +852,25 @@ Restart the gateway after changing these values.
 
 ## Troubleshooting
 
-| Symptom                                                                     | Likely cause                                                                    | Fix                                                                                                                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACP runtime backend is not configured`                                     | Backend plugin missing or disabled.                                             | Install and enable backend plugin, then run `/acp doctor`.                                                                                                        |
-| `ACP is disabled by policy (acp.enabled=false)`                             | ACP globally disabled.                                                          | Set `acp.enabled=true`.                                                                                                                                           |
-| `ACP dispatch is disabled by policy (acp.dispatch.enabled=false)`           | Dispatch from normal thread messages disabled.                                  | Set `acp.dispatch.enabled=true`.                                                                                                                                  |
-| `ACP agent "<id>" is not allowed by policy`                                 | Agent not in allowlist.                                                         | Use allowed `agentId` or update `acp.allowedAgents`.                                                                                                              |
-| `Unable to resolve session target: ...`                                     | Bad key/id/label token.                                                         | Run `/acp sessions`, copy exact key/label, retry.                                                                                                                 |
-| `--bind here requires running /acp spawn inside an active ... conversation` | `--bind here` used without an active bindable conversation.                     | Move to the target chat/channel and retry, or use unbound spawn.                                                                                                  |
-| `Conversation bindings are unavailable for <channel>.`                      | Adapter lacks current-conversation ACP binding capability.                      | Use `/acp spawn ... --thread ...` where supported, configure top-level `bindings[]`, or move to a supported channel.                                              |
-| `--thread here requires running /acp spawn inside an active ... thread`     | `--thread here` used outside a thread context.                                  | Move to target thread or use `--thread auto`/`off`.                                                                                                               |
-| `Only <user-id> can rebind this channel/conversation/thread.`               | Another user owns the active binding target.                                    | Rebind as owner or use a different conversation or thread.                                                                                                        |
-| `Thread bindings are unavailable for <channel>.`                            | Adapter lacks thread binding capability.                                        | Use `--thread off` or move to supported adapter/channel.                                                                                                          |
-| `Sandboxed sessions cannot spawn ACP sessions ...`                          | ACP runtime is host-side; requester session is sandboxed.                       | Use `runtime="subagent"` from sandboxed sessions, or run ACP spawn from a non-sandboxed session.                                                                  |
-| `sessions_spawn sandbox="require" is unsupported for runtime="acp" ...`     | `sandbox="require"` requested for ACP runtime.                                  | Use `runtime="subagent"` for required sandboxing, or use ACP with `sandbox="inherit"` from a non-sandboxed session.                                               |
-| Missing ACP metadata for bound session                                      | Stale/deleted ACP session metadata.                                             | Recreate with `/acp spawn`, then rebind/focus thread.                                                                                                             |
-| `AcpRuntimeError: Permission prompt unavailable in non-interactive mode`    | `permissionMode` blocks writes/exec in non-interactive ACP session.             | Set `plugins.entries.acpx.config.permissionMode` to `approve-all` and restart gateway. See [Permission configuration](#permission-configuration).                 |
-| ACP session fails early with little output                                  | Permission prompts are blocked by `permissionMode`/`nonInteractivePermissions`. | Check gateway logs for `AcpRuntimeError`. For full permissions, set `permissionMode=approve-all`; for graceful degradation, set `nonInteractivePermissions=deny`. |
-| ACP session stalls indefinitely after completing work                       | Harness process finished but ACP session did not report completion.             | Monitor with `ps aux \| grep acpx`; kill stale processes manually.                                                                                                |
+| Symptom                                                                      | Likely cause                                                                    | Fix                                                                                                                                                               |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACP runtime backend is not configured`                                      | Backend plugin missing or disabled.                                             | Enable the `antigravity` plugin and name the backend (`acp.backend`), then run `/acp doctor`.                                                                     |
+| `Antigravity is not signed in on this machine…`                              | agy has no sign-in under the home it runs in.                                   | `/acp login` from the chat, or `agy login` as the user agy runs as. Under another home, set `plugins.entries.antigravity.config.agyHome`.                         |
+| `agy` is not found, or `Antigravity ACP Server` did not answer               | agy is not installed, not on PATH, or too old (the handshake wants ≥ 1.5.5).    | Install Antigravity on the machine KaijiBot runs on; name the binary with `plugins.entries.antigravity.config.command`; run `/acp doctor`.                        |
+| A turn ended without an answer; the transcript shows a tool call and no text | agy waited for a permission nobody answered (ask mode).                         | Answer the card or `/approve`, or turn on `fullAccess` for a trusted machine. See [Permissions](#permissions--two-modes).                                         |
+| After `/model <provider>/<model>` the conversation still goes to agy         | A build before the switch-back released the vendor's session (2027.1.2).        | Upgrade; `/acp status` says which backend the conversation is on.                                                                                                 |
+| `ACP is disabled by policy (acp.enabled=false)`                              | ACP globally disabled.                                                          | Set `acp.enabled=true`.                                                                                                                                           |
+| `ACP dispatch is disabled by policy (acp.dispatch.enabled=false)`            | Dispatch from normal thread messages disabled.                                  | Set `acp.dispatch.enabled=true`.                                                                                                                                  |
+| `ACP agent "<id>" is not allowed by policy`                                  | Agent not in allowlist.                                                         | Use allowed `agentId` or update `acp.allowedAgents`.                                                                                                              |
+| `Unable to resolve session target: ...`                                      | Bad key/id/label token.                                                         | Run `/acp sessions`, copy exact key/label, retry.                                                                                                                 |
+| `--bind here requires running /acp spawn inside an active ... conversation`  | `--bind here` used without an active bindable conversation.                     | Move to the target chat/channel and retry, or use unbound spawn.                                                                                                  |
+| `Conversation bindings are unavailable for <channel>.`                       | Adapter lacks current-conversation ACP binding capability.                      | Use `/acp spawn ... --thread ...` where supported, configure top-level `bindings[]`, or move to a supported channel.                                              |
+| `--thread here requires running /acp spawn inside an active ... thread`      | `--thread here` used outside a thread context.                                  | Move to target thread or use `--thread auto`/`off`.                                                                                                               |
+| `Only <user-id> can rebind this channel/conversation/thread.`                | Another user owns the active binding target.                                    | Rebind as owner or use a different conversation or thread.                                                                                                        |
+| `Thread bindings are unavailable for <channel>.`                             | Adapter lacks thread binding capability.                                        | Use `--thread off` or move to supported adapter/channel.                                                                                                          |
+| `Sandboxed sessions cannot spawn ACP sessions ...`                           | ACP runtime is host-side; requester session is sandboxed.                       | Use `runtime="subagent"` from sandboxed sessions, or run ACP spawn from a non-sandboxed session.                                                                  |
+| `sessions_spawn sandbox="require" is unsupported for runtime="acp" ...`      | `sandbox="require"` requested for ACP runtime.                                  | Use `runtime="subagent"` for required sandboxing, or use ACP with `sandbox="inherit"` from a non-sandboxed session.                                               |
+| Missing ACP metadata for bound session                                       | Stale/deleted ACP session metadata.                                             | Recreate with `/acp spawn`, then rebind/focus thread.                                                                                                             |
+| `AcpRuntimeError: Permission prompt unavailable in non-interactive mode`     | `permissionMode` blocks writes/exec in non-interactive ACP session.             | Set `plugins.entries.acpx.config.permissionMode` to `approve-all` and restart gateway. See [Permission configuration](#permission-configuration).                 |
+| ACP session fails early with little output                                   | Permission prompts are blocked by `permissionMode`/`nonInteractivePermissions`. | Check gateway logs for `AcpRuntimeError`. For full permissions, set `permissionMode=approve-all`; for graceful degradation, set `nonInteractivePermissions=deny`. |
+| ACP session stalls indefinitely after completing work                        | Harness process finished but ACP session did not report completion.             | Monitor with `ps aux \| grep acpx`; kill stale processes manually.                                                                                                |

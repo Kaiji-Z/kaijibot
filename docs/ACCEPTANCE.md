@@ -2,7 +2,10 @@
 
 # ACCEPTANCE — Core Workflow Acceptance Criteria
 
-> Frozen happy-path + reverse acceptance for the 5 core KaijiBot workflows.
+> Frozen happy-path + reverse acceptance for the core KaijiBot workflows: the five of 2026.7, two more
+> since 2026.7.19, and one per feature after that — the in-house loop, auto thinking levels, the
+> Control UI users, a conversation on a vendor's agent (Antigravity over ACP, 2027-01-01) and the
+> cross-backend switch that keeps the memory (2027-01-02).
 > Established by the VERIFICATION.md diagnosis (§8.5). These criteria are the
 > "what counts as correct" that the supervisor (`test/helpers/eval/supervisor.ts`)
 > scores against. Do not infer from existing tests — those are frozen here.
@@ -428,8 +431,44 @@ the pre-multi-user turn.
 - agy is not signed in: the operator gets a clear "Antigravity is not signed in yet" with the sign-in command (`/acp login`) — never a silent fallback to another model, never an opaque error.
 - `acp.enabled=false`: the same message is answered by the bot's embedded model exactly as before the feature.
 - agy asks whether to continue a plan (a `session/request_permission` whose options carry a warning, or that is a question rather than a tool call): it is never auto-approved; it waits for the operator's decision.
-- After a switch between backends (Antigravity ↔ embedded): the new backend cannot recall a fact from before the switch, or — when the conversation excerpt handed over was cut — the reply invents the part that was left out.
+- After a switch between backends (Antigravity ↔ embedded): see §12.
 - A credential file of agy's is read or copied, an Antigravity internal endpoint is called, or agy is modified: the route is `agy acp`'s supported interface only.
+
+---
+
+## 12. Cross-Backend Switch Without Losing Memory (跨后端切换不丢记忆)
+
+> Scope: one conversation moving between a vendor's own agent (Antigravity over ACP) and a model
+> of KaijiBot's own (the embedded loop), and back, the way Orca moves a bot between vendors. The
+> session transcript (JSONL) is the one record; nothing is summarized by a model and nothing is
+> replayed per turn (operator decision, SPEC §1.2 #4). The excerpt's budget and priorities are
+> Orca's. Verified by `src/auto-reply/reply/handover-excerpt.test.ts`,
+> `dispatch-acp-switch`'s cases in `dispatch-acp.test.ts`,
+> `dispatch-acp-command-bypass.test.ts`, `src/acp/control-plane/agent-default.test.ts` and the
+> vendor-configured case of `directive-handling.model.test.ts`; on the lab gateway in
+> `.goal/evidence/antigravity-quota/B2-green.txt` (both directions, real agy 1.6.7).
+
+### Happy path
+
+| Stage                   | Condition                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Move to the vendor      | `/model antigravity/<id>` in any conversation with one interlocutor: the session the conversation had on another vendor is closed, a session starts on the vendor and the model named (an id that is not one of the account's moves nothing), the choice is kept with the conversation                                                                                               |
+| Handover                | The first turn on the vendor carries `## Conversation So Far` — the transcript's rows the agent has not seen, within 36,000 characters (8,000 a message, 8,000 of tool evidence; the first message and the latest exchange kept, the middle left out with a marker) — in front of the user's words; once, since the accepted turn is in the transcript under the vendor from then on |
+| New session, whole talk | A session that has answered nothing (opened by the switch, or started with this turn) is handed the whole conversation — what an earlier session of the same vendor answered included                                                                                                                                                                                                |
+| Display                 | Every surface that shows the stored turn takes the excerpt off (`stripPerTurnContext`): the user sees their own words only                                                                                                                                                                                                                                                           |
+| Way back                | `/model <provider>/<model>` of a model of KaijiBot's own: the vendor's session is closed, the vendor is taken out of the conversation's choice, and the embedded loop answers the command and the turns after it, reading the same transcript                                                                                                                                        |
+| Vendor-configured bot   | On a bot set on the vendor by configuration, `/model <provider>/<model>` is a choice that stays — also when it names the model the embedded path falls back to — until `/model antigravity/<id>` or `/new`                                                                                                                                                                           |
+
+**Passes iff**: the operator tells the assistant 「记住：取件码是 5520」 in a conversation answered by Antigravity's agent; switches with `/model <provider>/<model>` to a model of KaijiBot's own and asks 「取件码是多少？」 — the embedded model's answer names 5520; switches back with `/model antigravity/gemini-4-carbon-low` and asks what the embedded model said verbatim — the new agy session quotes it (「取件码是 5520…」) and the code. In the transcript the second turn on the vendor carries the excerpt once and the turn after it carries none.
+
+### Reverse acceptance (MUST NEVER)
+
+- The excerpt is shown to the user as part of their own message on any surface (gateway history, Control UI, session titles, previews).
+- A turn the vendor's agent has already seen is handed to it again (its own tool results, or the answer it gave), or the answer to a prompt the gateway wrote (a bare reset's, a heartbeat's) travels as if the user had said it.
+- A switched-back conversation keeps its vendor session and its next turn still goes to agy; or, on a vendor-configured bot, naming a model of KaijiBot's own is read as "reset to default" and the conversation returns to the vendor.
+- A group's conversation is moved by `/model <vendor>/<id>` (it is told why it stays), or a switch is honored from a sender who may not command.
+- `/model default` moves anything: it is not a command, and the embedded path answers that it is not one.
+- The excerpt is produced by a model's summary, or a fact the excerpt left out is answered with invented content by the vendor's agent (the marker says what was left out; the agent says so).
 
 ---
 

@@ -1,0 +1,26 @@
+# C1 green — 2027-01-01T19:09Z — HEAD deac5299 + working tree (C1)
+
+## The four documents
+
+- docs/tools/acp-agents.md — rewritten around the backend KaijiBot ships: 'Does this work out of the box?' (install agy, sign in, set a bot, /acp doctor); 'Antigravity (Google)': setting a bot on the vendor's agent, what such a conversation gets (identity + memory every session, each turn's context, the one transcript, /new both sides, heartbeats, the cognitive write-back, commands are never prompts), models (/acp model, /model antigravity/<id>, the way back, /model default is not a command), where agy looks for its sign-in (agyHome / geminiDir / command), doctor, permissions — two modes (ask by default, fullAccess), terms boundary with the grep, channels note; 'Backends' table (antigravity bundled, acpx not); the generic control plane kept; everything acpx-specific under one 'Upstream reference — not bundled with KaijiBot' banner; troubleshooting gains four Antigravity rows; /acp login added to the command list and cookbook.
+  lines: 877
+  stale claim: none left ("Fresh installs ship the bundled acpx…" replaced; the two other "bundled acpx" wordings under the reference now say upstream's plugin)
+- docs/cli/acp.md — the page no longer says KaijiBot runs Codex or Claude Code through acpx; the compatibility matrix gains the row 'A prompt into a vendor-backed session' (through the Gateway's dispatch; the bridge itself not run against agy in this round — said so); the client's approval note and the mcpServers note point at the two permission modes and the acpx reference; 'Use from acpx' carries the upstream banner.
+- docs/ACCEPTANCE.md — §12 'Cross-Backend Switch Without Losing Memory' (happy path table, passes-iff, reverse acceptance); §11's switch line points there; the head names the workflows added since the five.
+  402:## 11. Vendor Agent Conversation (厂商 agent 回答的对话 — Antigravity over ACP)
+  439:## 12. Cross-Backend Switch Without Losing Memory (跨后端切换不丢记忆)
+- AGENTS.md — Project Structure: src/acp/ and the 'Vendor agents (ACP backends)' extension category; src/cognitive/entry/after-turn.ts as the one write-back entry; End-to-End Message Flow: the vendor agent path (hook → conversation rule → commands never prompts → identity → turn prompt with the handover excerpt → agy → transcript → after-turn) and the model commands; per-turn context rule names the handover heading; Config: the ACP keys and the antigravity plugin keys, sign-in follows HOME; Safety: the terms boundary with the grep.
+  28:  - `entry/after-turn.ts` — **the one entry for what a finished turn teaches the cognit
+  31:- **`src/acp/`** — the ACP control plane and client layer through which a bot runs on a
+  38:  - **Vendor agents (ACP backends)**: **antigravity** — the only backend with source in
+  131:  → after the turn: src/cognitive/entry/after-turn.ts (the same write-back the embedde
+  472:- **Per-turn context is model-facing, never display-facing.** `withContextPrefix` (`sr
+  482:- Vendor agents (ACP): `acp.enabled` (default true), `acp.dispatch.enabled`, `acp.back
+  522:- **Vendor agents stay inside the vendor's terms**: drive the vendor's own agent throu
+
+## oxfmt
+All matched files use the correct format.
+Finished in 156ms on 4 files using 12 threads.
+
+## Not done here
+- datasets/acceptance.json has no case for §12: a judged artifact needs a live run on both backends (agy and a model with a key); the case is added when such a run exists.
