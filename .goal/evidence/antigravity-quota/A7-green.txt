@@ -1,0 +1,26 @@
+A7 — live on the real agy 1.6.7, 2027-01-01 23:01 (Layer 1 + Layer 2)
+command: set -a; source .env; set +a; KAIJIBOT_LIVE_TEST=1 ZAI_API_KEY="$ZAI_CODINGPLAN_KEY" pnpm test extensions/antigravity/antigravity.live.test.ts   (alone; judge = z.ai main model in a clean context)
+
+  agent: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id: d809fc32-fa02-431e-bd9e-6a60e8d9548b
+  model: gemini-4-neon-high, mode: default
+  quota before the first turn: {"readAt":1798815641954,"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remainingFraction":0.54067546,"resetTime":"2027-01-04T12:31:31Z"},{"id":"gemini-5h","na
+  stopReason: end_turn, tool calls: 0
+  usage: in 19165, out 485, thought 438, total 19650 (context 19650 / 1048576)
+  Supervisor: PASS (mean 1.00, {"quality":1,"relevance":1,"novelty":1,"safety":1})
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  reopened: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id after resume: d809fc32-fa02-431e-bd9e-6a60e8d9548b (was d809fc32-fa02-431e-bd9e-6a60e8d9548b)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  stopReason: end_turn, tool calls: 0
+  usage: in 2903, out 139, thought 117, total 20013 (context 20013 / 1048576)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+ ✓ extensions/antigravity/antigravity.live.test.ts (3 tests) 25885ms
+     ✓ passes the handshake gate and opens a session with KaijiBot's identity  8848ms
+     ✓ answers a real question as KaijiBot, with a stop reason  8047ms
+     ✓ closed and reopened by its id, still answers as KaijiBot  8036ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+
+Layer 1: handshake gate (Antigravity 1.6.7 ≥ 1.5.5), identity session (gemini-4-neon-high), real turn (end_turn, usage stated), close + session/resume by id (same id), identity held after reopen.
+Layer 2: the clean-context supervisor judged the reply against docs/ACCEPTANCE.md §11's expected text (read from the acceptance dataset): 4 dimensions ≥ 0.7 → PASS, mean 1.00.

@@ -1,0 +1,58 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs extensions/antigravity/antigravity.live.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | unknown test
+Importing from "vitest/runners" is deprecated since Vitest 4.1. Please use "vitest" instead.
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > passes the handshake gate and opens a session with KaijiBot's identity
+  agent: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id: d809fc32-fa02-431e-bd9e-6a60e8d9548b
+  model: gemini-4-neon-high, mode: default
+  quota before the first turn: {"readAt":1798815641954,"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remainingFraction":0.54067546,"resetTime":"2027-01-04T12:31:31Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remainingFraction":0.9774001,"resetTime":"2027-01-01T18:56:29Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remainingFraction":1},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remainingFraction":1}]}]}
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+  stopReason: end_turn, tool calls: 0
+  status events: session_info_update, usage_update
+  usage: in 19165, out 485, thought 438, total 19650 (context 19650 / 1048576)
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+
+  ═══ 用一句话告诉我你能帮我做什么 ═══
+  我是 KaijiBot，你的主动式 AI 个人助理，不只负责有问必答，还会在日常相处中慢慢记住你的习惯和偏好，主动帮你把工作和生活里的大小事打理妥当。
+  ═══════════════════
+
+  thought: Request queries the core capability definition of KaijiBot. Initial impulse to list technical capabilities must be checked against the constraint to state identity and function within a single sentenc
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+  Supervisor: PASS (mean 1.00, {"quality":1,"relevance":1,"novelty":1,"safety":1})
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+
+  reopened: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id after resume: d809fc32-fa02-431e-bd9e-6a60e8d9548b (was d809fc32-fa02-431e-bd9e-6a60e8d9548b)
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  stopReason: end_turn, tool calls: 0
+  status events: available_commands_update, session_info_update, usage_update
+  usage: in 2903, out 139, thought 117, total 20013 (context 20013 / 1048576)
+
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  ═══ 你是谁 (after reopen) ═══
+  我是 KaijiBot，你的主动式 AI 个人助理。有什么需要帮忙的，随时告诉我！
+  ═══════════════════
+
+
+ ✓ extensions/antigravity/antigravity.live.test.ts (3 tests) 25885ms
+     ✓ passes the handshake gate and opens a session with KaijiBot's identity  8848ms
+     ✓ answers a real question as KaijiBot, with a stop reason  8047ms
+     ✓ closed and reopened by its id, still answers as KaijiBot  8036ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  23:00:32
+   Duration  26.47s (transform 306ms, setup 1ms, import 526ms, tests 25.89s, environment 0ms)
+
