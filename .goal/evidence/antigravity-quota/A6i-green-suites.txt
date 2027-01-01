@@ -1,0 +1,21 @@
+=== A6i green — suites
+=== pnpm test src/commands/agent.acp-configured-bot.test.ts
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== pnpm test src/agents/agent-command.live-model-switch.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+=== pnpm test src/commands
+ Test Files  214 passed (214)
+      Tests  1419 passed (1419)
+=== pnpm test src/acp
+ Test Files  31 passed (31)
+      Tests  307 passed (307)
+=== pnpm test $(ls src/auto-reply/reply/dispatch-acp*.test.ts)
+ Test Files  3 passed (3)
+      Tests  62 passed (62)
+=== pnpm check
+exit=0
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)

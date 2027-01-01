@@ -1,0 +1,64 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/commands/agent.acp-configured-bot.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |commands| src/commands/agent.acp-configured-bot.test.ts (7 tests | 1 failed) 57ms
+     ✓ prepares the run and finds the ACP branch, where the embedded loop would refuse the config 8ms
+     ✓ answers the first message on the session it starts, with no embedded run 26ms
+     × writes the turn to the transcript as the backend that answered, with the model and the tokens it stated 18ms
+     ✓ takes a session the conversation already has without starting another 1ms
+     ✓ reports the reason when the session cannot start, and answers nothing else in its place 2ms
+     ✓ answers a bad --thinking value with the generic levels, not with a missing-model error 1ms
+     ✓ starts nothing for a bot that is not configured for ACP 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |commands| src/commands/agent.acp-configured-bot.test.ts > agent command — a bot configured for ACP that names no model > writes the turn to the transcript as the backend that answered, with the model and the tokens it stated
+AssertionError: expected { role: 'assistant', …(7) } to match object { api: 'acp', …(5) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "api": "acp",
+-   "model": "gemini-4-neon-high",
+-   "provider": "antigravity",
+-   "quota": {
+-     "remaining": 0.9,
+-   },
++   "model": "unknown",
++   "provider": "acp",
+    "stopReason": "stop",
+    "usage": {
+-     "input": 120,
+-     "output": 30,
+-     "totalTokens": 150,
++     "input": 0,
++     "output": 0,
++     "totalTokens": 0,
+    },
+  }
+
+ ❯ src/commands/agent.acp-configured-bot.test.ts:246:23
+    244|       // The first turn of a conversation: the session entry was read …
+    245|       // so the backend is the resolution's, not a placeholder.
+    246|       expect(rows[0]).toMatchObject({
+       |                       ^
+    247|         api: "acp",
+    248|         provider: "antigravity",
+ ❯ withTempHome test/helpers/temp-home.ts:143:12
+ ❯ src/commands/agent.acp-configured-bot.test.ts:218:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  21:57:53
+   Duration  780ms (transform 297ms, setup 6ms, import 683ms, tests 57ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

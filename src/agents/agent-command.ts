@@ -3,6 +3,7 @@ import { getAcpSessionManager, type AcpSessionResolution } from "../acp/control-
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../acp/policy.js";
 import { toAcpRuntimeError } from "../acp/runtime/errors.js";
 import { resolveAcpSessionCwd } from "../acp/runtime/session-identifiers.js";
+import { createAcpTurnRecorder } from "../acp/runtime/turn-transcript.js";
 import { resolveAutoThinkLevelForTurn } from "../agent-engine/thinking-levels/auto.js";
 import {
   formatThinkingLevels,
@@ -38,7 +39,10 @@ import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
 import { applyVerboseOverride } from "../sessions/level-overrides.js";
 import { applyModelOverrideToSessionEntry } from "../sessions/model-overrides.js";
 import { resolveSendPolicy } from "../sessions/send-policy.js";
-import { normalizeOptionalString } from "../shared/string-coerce.js";
+import {
+  normalizeOptionalLowercaseString,
+  normalizeOptionalString,
+} from "../shared/string-coerce.js";
 import { sanitizeForLog } from "../terminal/ansi.js";
 import { resolveMessageChannel } from "../utils/message-channel.js";
 import {
@@ -457,6 +461,9 @@ async function agentCommandInternal(
       emitAcpLifecycleStart({ runId, startedAt });
 
       const visibleTextAccumulator = createAcpVisibleTextAccumulator();
+      // Every event of the turn is kept here and written once the turn is over, as the gateway
+      // dispatch keeps it: the thought, the tool calls, the tokens the agent stated.
+      const turnRecorder = createAcpTurnRecorder();
       let stopReason: string | undefined;
       try {
         const dispatchPolicyError = resolveAcpDispatchPolicyError(cfg);
@@ -479,6 +486,7 @@ async function agentCommandInternal(
           requestId: runId,
           signal: opts.abortSignal,
           onEvent: (event) => {
+            turnRecorder.onEvent(event);
             if (event.type === "done") {
               stopReason = event.stopReason;
               return;
@@ -520,10 +528,28 @@ async function agentCommandInternal(
 
       const finalTextRaw = visibleTextAccumulator.finalizeRaw();
       const finalText = visibleTextAccumulator.finalize();
+      // Which backend and model answered is the backend's own statement, asked after the turn —
+      // the session entry was read before the session existed on a conversation's first turn, so
+      // it cannot say. A status that cannot be read leaves the resolution's backend as the provider.
+      let status: Awaited<ReturnType<typeof acpManager.getSessionStatus>> | undefined;
+      try {
+        status = await acpManager.getSessionStatus({ cfg, sessionKey });
+      } catch {
+        // The transcript is written with what the turn itself stated.
+      }
+      turnRecorder.setQuota(status?.runtimeStatus?.details?.quota);
       try {
         sessionEntry = await persistAcpTurnTranscript({
           body,
           finalText: finalTextRaw,
+          turn: turnRecorder.record(),
+          provider:
+            normalizeOptionalLowercaseString(status?.backend) ??
+            normalizeOptionalLowercaseString(acpResolution.meta.backend),
+          model:
+            typeof status?.runtimeStatus?.details?.model === "string"
+              ? status.runtimeStatus.details.model
+              : "",
           sessionId,
           sessionKey,
           sessionEntry,

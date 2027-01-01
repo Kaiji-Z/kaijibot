@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "./agent-command.test-mocks.js";
@@ -61,7 +62,52 @@ const acpManager = {
   resolveSession: vi.fn(),
   initializeSession: vi.fn(),
   runTurn: vi.fn(),
+  getSessionStatus: vi.fn(),
 };
+
+/** The backend's own statement after a turn, as the dispatch reads it too. */
+const statusAfterTurn = {
+  sessionKey: "agent:main:openai-user:a6-openai",
+  backend: "antigravity",
+  agent: "main",
+  state: "idle",
+  mode: "persistent",
+  runtimeOptions: {},
+  capabilities: {},
+  lastActivityAt: 0,
+  runtimeStatus: {
+    summary: "Antigravity ACP Server 1.6.7 · gemini-4-neon-high",
+    details: {
+      model: "gemini-4-neon-high",
+      quota: { remaining: 0.9 },
+    },
+  },
+};
+
+/** The assistant rows of the transcript files under a home, as the store wrote them. */
+function readAssistantRows(home: string): Array<Record<string, unknown>> {
+  const rows: Array<Record<string, unknown>> = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.name.endsWith(".jsonl")) {
+        for (const line of fs.readFileSync(full, "utf-8").split("\n")) {
+          if (!line.trim()) {
+            continue;
+          }
+          const row = JSON.parse(line) as { type?: string; message?: Record<string, unknown> };
+          if (row.type === "message" && row.message?.role === "assistant") {
+            rows.push(row.message);
+          }
+        }
+      }
+    }
+  };
+  walk(home);
+  return rows;
+}
 
 const acpMeta = () => ({
   backend: "antigravity",
@@ -165,6 +211,51 @@ describe("agent command — a bot configured for ACP that names no model", () =>
       );
       expect(runEmbeddedPiAgent).not.toHaveBeenCalled();
       expect(JSON.stringify(result)).toContain("你好，我是 KaijiBot。");
+    });
+  });
+
+  it("writes the turn to the transcript as the backend that answered, with the model and the tokens it stated", async () => {
+    await withAgentCommandTempHome("kaijibot-agent-acp-", async (home) => {
+      const store = path.join(home, "sessions.json");
+      mockAcpBotWithoutModel(home, store);
+      const sessionKey = "agent:main:openai-user:a6-openai";
+      acpManager.resolveSession.mockReturnValue({ kind: "none", sessionKey });
+      letTheSessionStart(sessionKey);
+      acpManager.getSessionStatus.mockResolvedValue(statusAfterTurn);
+      acpManager.runTurn.mockImplementation(
+        async (params: { onEvent: (event: unknown) => void }) => {
+          params.onEvent({ type: "text_delta", text: "先想一想。", stream: "thought" });
+          params.onEvent({ type: "text_delta", text: "你好，我是 KaijiBot。", stream: "output" });
+          params.onEvent({
+            type: "done",
+            stopReason: "end_turn",
+            usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150 },
+          });
+        },
+      );
+
+      await agentCommand(
+        { agentId: "main", sessionKey, message: "用一句话告诉我你能帮我做什么" },
+        runtime,
+      );
+
+      const rows = readAssistantRows(home);
+      expect(rows).toHaveLength(1);
+      // The first turn of a conversation: the session entry was read before the session existed,
+      // so the backend is the resolution's, not a placeholder.
+      expect(rows[0]).toMatchObject({
+        api: "acp",
+        provider: "antigravity",
+        model: "gemini-4-neon-high",
+        stopReason: "stop",
+        quota: { remaining: 0.9 },
+        usage: { input: 120, output: 30, totalTokens: 150 },
+      });
+      // The thought is kept in the transcript as thinking; the answer row says what the user saw.
+      expect(rows[0]?.content).toEqual([
+        { type: "thinking", thinking: "先想一想。" },
+        { type: "text", text: "你好，我是 KaijiBot。" },
+      ]);
     });
   });
 
