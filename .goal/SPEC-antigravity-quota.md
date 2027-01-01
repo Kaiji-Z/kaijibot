@@ -13,15 +13,15 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
 
 ### 1.1 操作者的决定（2027-01-01）
 
-| #   | 决定                                                                                                                                                                                                                 |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | 走 Orca 的路：**厂商自己的登录 + 厂商自己的 agent 被我们驱动**（经 ACP）。不走「拿订阅登录态直接调模型 API」——「不要触犯违规风险，我就是想要 orca 那种」。                                                         |
+| #   | 决定                                                                                                                                                                                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 走 Orca 的路：**厂商自己的登录 + 厂商自己的 agent 被我们驱动**（经 ACP）。不走「拿订阅登录态直接调模型 API」——「不要触犯违规风险，我就是想要 orca 那种」。                                                              |
 | 2   | **蓝本只有 Orca**。仓库里 OpenClaw 时期留下的 provider 扩展和 CLI 后端（`agents.defaults.cliBackends`、`extensions/*/cli-backend.ts`、`src/acp/client.ts`）「有可能是 openclaw 遗留的旧的，不一定适配我们」，不当模板。 |
-| 3   | `src/acp/` 的控制面留作底座并补洞（出规格的人的建议，操作者：「都按照你的建议来」）。                                                                                                                                |
-| 4   | Claude Code 先不做；主做 Antigravity（agy）。                                                                                                                                                                         |
-| 5   | 权限默认不跳过，权限请求交给操作者批。                                                                                                                                                                                |
-| 6   | 目标：「达成 orca 一样的使用别家订阅额度能力，先做到能用 agy，并且能和我们项目完整结合」。                                                                                                                            |
-| 7   | 阶段之间不停：某一项判据通过即原子提交，不等发话；推送、发版仍等操作者发话（「每个阶段不要停下，你自己原子提交即可」）。                                                                                          |
+| 3   | `src/acp/` 的控制面留作底座并补洞（出规格的人的建议，操作者：「都按照你的建议来」）。                                                                                                                                   |
+| 4   | Claude Code 先不做；主做 Antigravity（agy）。                                                                                                                                                                           |
+| 5   | 权限默认不跳过，权限请求交给操作者批。                                                                                                                                                                                  |
+| 6   | 目标：「达成 orca 一样的使用别家订阅额度能力，先做到能用 agy，并且能和我们项目完整结合」。                                                                                                                              |
+| 7   | 阶段之间不停：某一项判据通过即原子提交，不等发话；推送、发版仍等操作者发话（「每个阶段不要停下，你自己原子提交即可」）。                                                                                                |
 
 ### 1.2 判断（写规格的人定的；操作者 2027-01-01 确认目标，可改）
 
@@ -56,45 +56,62 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
    - **对 A4 的发现**：测试车道把 HOME 隔离到临时目录时，一次误走默认启动器的测试真的拉起了本机 agy（空 `--gemini-dir`）：`session/list` 成功、`session/new` 回 -32000。也就是说「已登录」不能靠 `session/list` 证明，A4 要在真实 home 上用 `session/new`（或等价动作）验证，不能照搬 Orca 的「列会话即就绪」。
    - 测试教训：凡造运行时实例必须注入 `launch` 与 `resolveCommand`，否则默认启动器会去找真的 agy。
 10. **A3c 的取舍（2027-01-01 执行中定）**：
-   - **`reply_dispatch` 由插件注册，不动核心**：插件在 full 模式下注册后端的同时 `api.on("reply_dispatch", tryDispatchAcpReplyHook)`。没有后端时没有钩子，分发器照旧走自己的 agent 循环——开关就是「有没有后端」。
-   - **必须用 `api.on`，不能用 `api.registerHook`**：后者是旧的配置钩子登记（要钩子名，进 `registry.hooks`，而分发器的 `hookRunner` 只读 `registry.typedHooks`），用它注册在运行时是一句警告加静默无效，对着假 API 写的单元测试却看不出来。`api.on` 才是带类型的插件钩子入口（feishu 的钩子也这么登记）。`index.test.ts` 钉住 `registerHook` 不被调用。
-   - 插件服务停止时 `runtime.shutdown()` 结束所有会话进程并注销后端；这三件事（只在 full 登记、钩子原样转交、停止即收尾）各有一条测试。
+
+- **`reply_dispatch` 由插件注册，不动核心**：插件在 full 模式下注册后端的同时 `api.on("reply_dispatch", tryDispatchAcpReplyHook)`。没有后端时没有钩子，分发器照旧走自己的 agent 循环——开关就是「有没有后端」。
+- **必须用 `api.on`，不能用 `api.registerHook`**：后者是旧的配置钩子登记（要钩子名，进 `registry.hooks`，而分发器的 `hookRunner` 只读 `registry.typedHooks`），用它注册在运行时是一句警告加静默无效，对着假 API 写的单元测试却看不出来。`api.on` 才是带类型的插件钩子入口（feishu 的钩子也这么登记）。`index.test.ts` 钉住 `registerHook` 不被调用。
+- 插件服务停止时 `runtime.shutdown()` 结束所有会话进程并注销后端；这三件事（只在 full 登记、钩子原样转交、停止即收尾）各有一条测试。
+
 11. **A3d 的取舍（2027-01-01 执行中定）**：
-   - **默认不指任何插件**：`acp.backend` 本来就没有默认值（管理器传 `undefined`，注册表挑唯一健康的那个），只有 `/acp doctor` 与 `/acp install` 把缺省硬写成 `acpx`，安装提示的缺省也是「`kaijibot plugins install acpx`」——而本仓库根本不带 acpx 扩展（`extensions/` 里没有，只剩 `src/plugin-sdk/acpx.ts`）。现在没配就显示 `configuredBackend: (none)` 加一行 `activeBackend: <注册表会用的那个>`，提示只说「启用提供 ACP 后端的插件」，具体要装什么由后端自己的 `doctor()` 回答（`runtimeDoctorInstall` / `runtimeInstall`）。操作者显式写了 `acpx` 时原有的 acpx 安装提示照旧（那是他自己的选择）。
-   - **点名的后端没登记时点名回敬**：`requireAcpRuntimeBackend("acpx")` 原来落到泛泛的「not configured」，现在说 `ACP runtime backend "acpx" is not registered. Enable the plugin that provides it.`——一条过期的配置读起来就是过期的配置。
-   - 核心里那行写死的「verify acpx is installed」删了（核心不写扩展 id）。配置帮助与类型注释的例子换成 antigravity；`acpxRecordId` / `acpxSessionId` 字段名不改（第 5 节），只改注释与日志措辞。身份对账日志改成「backend session id / record id」。
-   - **顺带发现**：A2 加插件时没有重新生成配置基线，`config:docs:check` 自 A2 起就会因漂移失败；这次 `config:schema:gen` + `config:docs:gen` 补上（基线多出 `plugins.entries.antigravity.*` 一组）。
-   - 没动的 acpx 字样：`plugin-skills.ts` 的插件 id 判断、`manager.core.ts` 识别 acpx 退出文案的正则、`subagent-announce.ts` 里当作 exec 例子的 `acpx ...`——都是对「操作者真的在用 acpx」仍然成立的话。
+
+- **默认不指任何插件**：`acp.backend` 本来就没有默认值（管理器传 `undefined`，注册表挑唯一健康的那个），只有 `/acp doctor` 与 `/acp install` 把缺省硬写成 `acpx`，安装提示的缺省也是「`kaijibot plugins install acpx`」——而本仓库根本不带 acpx 扩展（`extensions/` 里没有，只剩 `src/plugin-sdk/acpx.ts`）。现在没配就显示 `configuredBackend: (none)` 加一行 `activeBackend: <注册表会用的那个>`，提示只说「启用提供 ACP 后端的插件」，具体要装什么由后端自己的 `doctor()` 回答（`runtimeDoctorInstall` / `runtimeInstall`）。操作者显式写了 `acpx` 时原有的 acpx 安装提示照旧（那是他自己的选择）。
+- **点名的后端没登记时点名回敬**：`requireAcpRuntimeBackend("acpx")` 原来落到泛泛的「not configured」，现在说 `ACP runtime backend "acpx" is not registered. Enable the plugin that provides it.`——一条过期的配置读起来就是过期的配置。
+- 核心里那行写死的「verify acpx is installed」删了（核心不写扩展 id）。配置帮助与类型注释的例子换成 antigravity；`acpxRecordId` / `acpxSessionId` 字段名不改（第 5 节），只改注释与日志措辞。身份对账日志改成「backend session id / record id」。
+- **顺带发现**：A2 加插件时没有重新生成配置基线，`config:docs:check` 自 A2 起就会因漂移失败；这次 `config:schema:gen` + `config:docs:gen` 补上（基线多出 `plugins.entries.antigravity.*` 一组）。
+- 没动的 acpx 字样：`plugin-skills.ts` 的插件 id 判断、`manager.core.ts` 识别 acpx 退出文案的正则、`subagent-announce.ts` 里当作 exec 例子的 `acpx ...`——都是对「操作者真的在用 acpx」仍然成立的话。
+
 12. **A3e 的取舍（2027-01-01 执行中定）**：
-   - **一个写入口**：`src/acp/runtime/turn-transcript.ts`——`createAcpTurnRecorder()` 把一轮的事件收成一份记录（思考、回答、每个工具调用最后一次状态与其输入输出、最后的用量、停止原因或错误），`persistAcpTurnTranscript()` 把它写进会话 JSONL：用户行 → 一条带思考与 toolCall 块的助手行（stopReason `toolUse`）→ 每个调用一条 toolResult 行 → 回答的助手行。与嵌入式循环写的是同一个文件（按会话键在会话库里登记的那个），所以之后切回嵌入式，它读得到这段历史（B2 依赖这一点）。
-   - **provider / model 写真实的**：provider 就是后端 id（`antigravity`）；model 是后端自己的话——轮次结束后问它一次 `getSessionStatus`，答不出就写 `unknown`，不再写 `kaijibot` / `acp-runtime` 这种占位。用量：ACP 报的是已用上下文，写进 `input` / `totalTokens`，费用全 0（订阅额度没有按 token 的价钱）。
-   - **网关分发路径原先什么都不落盘**（1.3 节只记了 attempt-execution 那处；`dispatch-acp.ts` 的轮次没有转写），现在在 projector 旁边记同一串事件，成功与失败都写；失败的轮次留下 agent 说过的话和停止原因（助手行 stopReason `error`）。落盘失败只记日志，不影响回复。
-   - **agent-command 路径（CLI `kaijibot agent`）的局限**：`attempt-execution.ts` 的 `persistAcpTurnTranscript` 改为委托同一个写入口，provider 从会话的 ACP 记录读、model 由调用方给；但它的调用方 `src/agents/agent-command.ts` 不在点名的范围里，而且只把文本事件往下传——所以这条路径今天只落用户原文与回答（provider 真实、model `unknown`），工具调用与思考要等那个文件把记录传下来。放弃的备选：让管理器代记每会话「上一轮记录」再由 attempt-execution 去取——隐式耦合，不取。记为后续项。
-   - 工具调用的输入输出：`rawInput` → 事件 `input`，内容块的文本（或 `rawOutput` 字符串）→ 事件 `output`；更新事件只在它重述标题时带 `title`，既有断言不动。会话文件按会话 id 命名在 agent 的 sessions 目录下，测试里每个用例各用一个会话 id。
+
+- **一个写入口**：`src/acp/runtime/turn-transcript.ts`——`createAcpTurnRecorder()` 把一轮的事件收成一份记录（思考、回答、每个工具调用最后一次状态与其输入输出、最后的用量、停止原因或错误），`persistAcpTurnTranscript()` 把它写进会话 JSONL：用户行 → 一条带思考与 toolCall 块的助手行（stopReason `toolUse`）→ 每个调用一条 toolResult 行 → 回答的助手行。与嵌入式循环写的是同一个文件（按会话键在会话库里登记的那个），所以之后切回嵌入式，它读得到这段历史（B2 依赖这一点）。
+- **provider / model 写真实的**：provider 就是后端 id（`antigravity`）；model 是后端自己的话——轮次结束后问它一次 `getSessionStatus`，答不出就写 `unknown`，不再写 `kaijibot` / `acp-runtime` 这种占位。用量：ACP 报的是已用上下文，写进 `input` / `totalTokens`，费用全 0（订阅额度没有按 token 的价钱）。
+- **网关分发路径原先什么都不落盘**（1.3 节只记了 attempt-execution 那处；`dispatch-acp.ts` 的轮次没有转写），现在在 projector 旁边记同一串事件，成功与失败都写；失败的轮次留下 agent 说过的话和停止原因（助手行 stopReason `error`）。落盘失败只记日志，不影响回复。
+- **agent-command 路径（CLI `kaijibot agent`）的局限**：`attempt-execution.ts` 的 `persistAcpTurnTranscript` 改为委托同一个写入口，provider 从会话的 ACP 记录读、model 由调用方给；但它的调用方 `src/agents/agent-command.ts` 不在点名的范围里，而且只把文本事件往下传——所以这条路径今天只落用户原文与回答（provider 真实、model `unknown`），工具调用与思考要等那个文件把记录传下来。放弃的备选：让管理器代记每会话「上一轮记录」再由 attempt-execution 去取——隐式耦合，不取。记为后续项。
+- 工具调用的输入输出：`rawInput` → 事件 `input`，内容块的文本（或 `rawOutput` 字符串）→ 事件 `output`；更新事件只在它重述标题时带 `title`，既有断言不动。会话文件按会话 id 命名在 agent 的 sessions 目录下，测试里每个用例各用一个会话 id。
+
 13. **A3f 的取舍（2027-01-01 执行中定）**：
-   - **配置就是现有的键**：`agents.list[].runtime.type = "acp"`，可带 `runtime.acp.backend` / `runtime.acp.cwd`（绑定规则那边的读取方 `acp-configured-binding-consumer.ts:41-44` 读的就是这两项）；不新增配置键。读它的新函数放在 `src/acp/control-plane/agent-default.ts`（`resolveAgentAcpRuntimeDefault`）——那个读取方在 `src/channels/plugins` 下、不在点名范围，而且它服务的是绑定规则，不是机器人自己的对话。
-   - **在分发处起会话，用对话自己的键**：`tryDispatchAcpReply` 发现会话解析为 none、而它属于一个 ACP 机器人时，显式调 `initializeSession`（persistent，cwd = 机器人的工作目录，backend = 机器人配的或全局的），就起在 `agent:<bot>:main` 这样的原键上——不 `/acp spawn`、不另开 `:acp:` 键、不建绑定。这样转写（A3e）落在同一份会话文件，之后切回嵌入式（B2）也在同一个键上。已有会话的对话不会二次起会话；`/new` 清掉 ACP 记录后下一条消息再起一个新会话。
-   - **哪些对话**：一人对一人的——主对话、direct、控制界面。群、cron 隔离键、spawn 出来的会话不自动进 ACP：一个群一个 agy 进程、多人在同一会话里说话，是另一个设计，这里不替操作者定。
-   - **起不来时**：第一条消息以错误原文作答（未登录、后端缺失……），不悄悄退回嵌入式——机器人被配成了 ACP，静默换一条路只会让人以为在用订阅额度。A4 在这上面加登录指引。`acp.dispatch.enabled=false` 时当普通机器人走嵌入式；agent 策略不允许时报错。
-   - 身份与 MCP：显式 `initializeSession` 就是 A3a 要的那个接缝，今天起会话时不带身份文本与 MCP 服务器——它们是 B4 的交付。
-   - 放弃的备选：让 `resolveSession` 对 ACP 机器人直接回一个合成的 ready——所有调用方都会遇到一个「ready 但背后没有会话」的状态；扩展绑定读取方——不在范围且用途不对。
+
+- **配置就是现有的键**：`agents.list[].runtime.type = "acp"`，可带 `runtime.acp.backend` / `runtime.acp.cwd`（绑定规则那边的读取方 `acp-configured-binding-consumer.ts:41-44` 读的就是这两项）；不新增配置键。读它的新函数放在 `src/acp/control-plane/agent-default.ts`（`resolveAgentAcpRuntimeDefault`）——那个读取方在 `src/channels/plugins` 下、不在点名范围，而且它服务的是绑定规则，不是机器人自己的对话。
+- **在分发处起会话，用对话自己的键**：`tryDispatchAcpReply` 发现会话解析为 none、而它属于一个 ACP 机器人时，显式调 `initializeSession`（persistent，cwd = 机器人的工作目录，backend = 机器人配的或全局的），就起在 `agent:<bot>:main` 这样的原键上——不 `/acp spawn`、不另开 `:acp:` 键、不建绑定。这样转写（A3e）落在同一份会话文件，之后切回嵌入式（B2）也在同一个键上。已有会话的对话不会二次起会话；`/new` 清掉 ACP 记录后下一条消息再起一个新会话。
+- **哪些对话**：一人对一人的——主对话、direct、控制界面。群、cron 隔离键、spawn 出来的会话不自动进 ACP：一个群一个 agy 进程、多人在同一会话里说话，是另一个设计，这里不替操作者定。
+- **起不来时**：第一条消息以错误原文作答（未登录、后端缺失……），不悄悄退回嵌入式——机器人被配成了 ACP，静默换一条路只会让人以为在用订阅额度。A4 在这上面加登录指引。`acp.dispatch.enabled=false` 时当普通机器人走嵌入式；agent 策略不允许时报错。
+- 身份与 MCP：显式 `initializeSession` 就是 A3a 要的那个接缝，今天起会话时不带身份文本与 MCP 服务器——它们是 B4 的交付。
+- 放弃的备选：让 `resolveSession` 对 ACP 机器人直接回一个合成的 ready——所有调用方都会遇到一个「ready 但背后没有会话」的状态；扩展绑定读取方——不在范围且用途不对。
+
 14. **A4 的取舍（2027-01-01 执行中定）**：
-   - **探测不用 `session/list`，也不用临时槽里的 `session/new`，用 agy 自己的 `agy login --status`**（退出码 0 已登录 / 1 未登录，约 1 秒）。这是 1.2 §9 要的「等价动作」，而且是厂商自己的只读命令——我们不读、不复制任何凭据文件（禁碰照旧）。在真机上验过：已登录 1.2 秒答出；空 HOME 下退出 1「not signed in」；`agy` 不存在时按 150 / 250 / 400 ms 重试后答「不知道」。「不知道」不缓存，已登录 / 未登录缓存 5 分钟，并发的问题共用一次运行。
-   - **额度读 `agy usage --output-format json`**：`command.data.groups[].buckets[]`（组名、桶名、窗口、剩余比例、重置时间），缓存 5 分钟。挂在会话状态上（`details.quota`），随转写写在回答那一行（`quota`），回复元信息（C2）从那里读；`usage` 的费用仍为 0——订阅额度没有按 token 的价钱。
-   - **doctor 只在已登录时说 ok**：未登录回 `AGY_SIGN_IN_REQUIRED` 并指向 `/acp login`；问不出来回 `AGY_SIGN_IN_UNKNOWN`；额度一行一组放进 `details`。首条消息遇 -32000 的文案也指向 `/acp login`（A4b 把这个命令做出来；做出来之前它只是一句指引）。
-   - **观察到的 `agy login --no-browser` 输出形状**（跑 5 秒后杀掉、不喂码、登录态未变）：「Open this URL in a browser to sign in with Google:」/ 空行 / URL 一行 / 「Paste the authorization code (or full callback URL) and press enter:」，stdin 关闭则「login cancelled: no authorization code was entered」退出 1——它接受授权码或整条回调 URL。A4b 照这个做。
-   - 测试教训再加一条：凡造运行时实例必须注入 `probe`（同 `launch` / `resolveCommand`），否则默认探测会去问本机真的 agy。
-   - **登录命令定名 `/acp login [授权码]`**（A4 的回填）：不带码 → 起一次 `agy login --no-browser`，把链接发到对话里；带码 → 把码写进它的 stdin（agy 接受授权码或整条回调 URL），等它说完（上限 60 秒），原样转述它最后几行；成功后让探测缓存作废。一次登录等码 5 分钟（`loginWaitMs`），到点杀掉；链接必须在 15 秒内出现；码到之前再发 `/acp login` 回同一条链接，不另起进程。登录由后端自己做（`AcpRuntime.signIn?`，SDK 类型 `AcpRuntimeSignInStep`：url / done / failed），命令只负责在对话与后端之间传这两句话；没有 `signIn` 的后端如实说「没有自己的登录」。它是操作者动作（进 `ACP_MUTATING_ACTIONS`，内部渠道要 operator.admin）。凭据由 agy 自己写进它自己的 home——我们不读不写（禁碰照旧）。
-   - **没验到的一段**：真的 Google 授权码往返没有跑——那意味着替操作者重新登录一次，而他已经登录着；流程是照 2027-01-01 观察到的输出形状用假的 agy 验的。记为本轮「做不了」，留给操作者第一次真用时确认（未登录的机器上发 `/acp login`）。
-   - **SDK 基线补生成**：`signIn` 与 `AcpRuntimeSignInStep` 改了插件 SDK 面，`pnpm plugin-sdk:api:gen` 重新生成哈希——顺带补上 A1–A3a 加 exports 时欠下的那一次（之前 `check:ci` 的 `plugin-sdk:api:check` 会因漂移失败）。
-   - 测试注入再加两条：`spawnLogin`、`loginWaitMs`（同 `probe` / `launch`）。
+
+- **探测不用 `session/list`，也不用临时槽里的 `session/new`，用 agy 自己的 `agy login --status`**（退出码 0 已登录 / 1 未登录，约 1 秒）。这是 1.2 §9 要的「等价动作」，而且是厂商自己的只读命令——我们不读、不复制任何凭据文件（禁碰照旧）。在真机上验过：已登录 1.2 秒答出；空 HOME 下退出 1「not signed in」；`agy` 不存在时按 150 / 250 / 400 ms 重试后答「不知道」。「不知道」不缓存，已登录 / 未登录缓存 5 分钟，并发的问题共用一次运行。
+- **额度读 `agy usage --output-format json`**：`command.data.groups[].buckets[]`（组名、桶名、窗口、剩余比例、重置时间），缓存 5 分钟。挂在会话状态上（`details.quota`），随转写写在回答那一行（`quota`），回复元信息（C2）从那里读；`usage` 的费用仍为 0——订阅额度没有按 token 的价钱。
+- **doctor 只在已登录时说 ok**：未登录回 `AGY_SIGN_IN_REQUIRED` 并指向 `/acp login`；问不出来回 `AGY_SIGN_IN_UNKNOWN`；额度一行一组放进 `details`。首条消息遇 -32000 的文案也指向 `/acp login`（A4b 把这个命令做出来；做出来之前它只是一句指引）。
+- **观察到的 `agy login --no-browser` 输出形状**（跑 5 秒后杀掉、不喂码、登录态未变）：「Open this URL in a browser to sign in with Google:」/ 空行 / URL 一行 / 「Paste the authorization code (or full callback URL) and press enter:」，stdin 关闭则「login cancelled: no authorization code was entered」退出 1——它接受授权码或整条回调 URL。A4b 照这个做。
+- 测试教训再加一条：凡造运行时实例必须注入 `probe`（同 `launch` / `resolveCommand`），否则默认探测会去问本机真的 agy。
+- **登录命令定名 `/acp login [授权码]`**（A4 的回填）：不带码 → 起一次 `agy login --no-browser`，把链接发到对话里；带码 → 把码写进它的 stdin（agy 接受授权码或整条回调 URL），等它说完（上限 60 秒），原样转述它最后几行；成功后让探测缓存作废。一次登录等码 5 分钟（`loginWaitMs`），到点杀掉；链接必须在 15 秒内出现；码到之前再发 `/acp login` 回同一条链接，不另起进程。登录由后端自己做（`AcpRuntime.signIn?`，SDK 类型 `AcpRuntimeSignInStep`：url / done / failed），命令只负责在对话与后端之间传这两句话；没有 `signIn` 的后端如实说「没有自己的登录」。它是操作者动作（进 `ACP_MUTATING_ACTIONS`，内部渠道要 operator.admin）。凭据由 agy 自己写进它自己的 home——我们不读不写（禁碰照旧）。
+- **没验到的一段**：真的 Google 授权码往返没有跑——那意味着替操作者重新登录一次，而他已经登录着；流程是照 2027-01-01 观察到的输出形状用假的 agy 验的。记为本轮「做不了」，留给操作者第一次真用时确认（未登录的机器上发 `/acp login`）。
+- **SDK 基线补生成**：`signIn` 与 `AcpRuntimeSignInStep` 改了插件 SDK 面，`pnpm plugin-sdk:api:gen` 重新生成哈希——顺带补上 A1–A3a 加 exports 时欠下的那一次（之前 `check:ci` 的 `plugin-sdk:api:check` 会因漂移失败）。
+- 测试注入再加两条：`spawnLogin`、`loginWaitMs`（同 `probe` / `launch`）。
+
 15. **A5 的取舍（2027-01-01 执行中定）**：
-   - **默认不带跳过参数**（A2 已如此）；agy 每个 `session/request_permission` 都交给核心里的 `createApprovalPermissionHandler`（`src/acp/runtime/permission-approval.ts`，与厂商无关，第二家直接复用），它把请求交给**现有的插件审批链**：`plugin.approval.request`——嵌入式循环的 exec 工具问操作者走的也是这条路（`bash-tools.exec-approval-request.ts` → `callGatewayTool`）。卡片、控制界面的 needs-you、`/approve`、审批人的解析都是链路自己的，一行没改。决定回成 agy 自己的选项（allow_once / allow_always / reject_once / reject_always）；超时（120 秒，插件审批的缺省；网关调用多等 15 秒）、没有审批人、链路出错、agy 进程先结束——都回拒绝一次；没有可回的选项就 cancelled。
-   - **完全访问**（操作者显式选）：agy 带跳过参数启动，它仍问到的普通工具调用放行一次；要确认的计划、要回答的提问（kind 为 other 且标题像计划/提问，或 rawInput 带 plan / questions 键）、名字带警告的选项（danger / unsafe / irreversible / force / 永久 / 强制……）永远交给操作者，带警告的按 critical 报。
-   - 卡片文案：普通工具按种类命名（Run a command / Change a file / …），其余用 agy 自己的话；描述是命令、`路径:行`、内容块或位置，裁到链路的长度上限（80 / 256）。
-   - 没传的：turn-source（渠道 / 账号 / 线程）——链路按会话键找路（session 模式）；若卡片必须落到某个线程，分发处再补。
-   - 放弃的备选：在 server.impl.ts 里给插件审批管理器开一个进程内的缝——那个文件不在点名范围；自动放行只读工具——agy 只按它自己的策略问，它问到的只读值得问。
-   - 没验到的：真在跑的网关上走一遍审批往返（卡片或 needs-you → `/approve`）——A6 在实验网关上做。
+
+- **默认不带跳过参数**（A2 已如此）；agy 每个 `session/request_permission` 都交给核心里的 `createApprovalPermissionHandler`（`src/acp/runtime/permission-approval.ts`，与厂商无关，第二家直接复用），它把请求交给**现有的插件审批链**：`plugin.approval.request`——嵌入式循环的 exec 工具问操作者走的也是这条路（`bash-tools.exec-approval-request.ts` → `callGatewayTool`）。卡片、控制界面的 needs-you、`/approve`、审批人的解析都是链路自己的，一行没改。决定回成 agy 自己的选项（allow_once / allow_always / reject_once / reject_always）；超时（120 秒，插件审批的缺省；网关调用多等 15 秒）、没有审批人、链路出错、agy 进程先结束——都回拒绝一次；没有可回的选项就 cancelled。
+- **完全访问**（操作者显式选）：agy 带跳过参数启动，它仍问到的普通工具调用放行一次；要确认的计划、要回答的提问（kind 为 other 且标题像计划/提问，或 rawInput 带 plan / questions 键）、名字带警告的选项（danger / unsafe / irreversible / force / 永久 / 强制……）永远交给操作者，带警告的按 critical 报。
+- 卡片文案：普通工具按种类命名（Run a command / Change a file / …），其余用 agy 自己的话；描述是命令、`路径:行`、内容块或位置，裁到链路的长度上限（80 / 256）。
+- 没传的：turn-source（渠道 / 账号 / 线程）——链路按会话键找路（session 模式）；若卡片必须落到某个线程，分发处再补。
+- 放弃的备选：在 server.impl.ts 里给插件审批管理器开一个进程内的缝——那个文件不在点名范围；自动放行只读工具——agy 只按它自己的策略问，它问到的只读值得问。
+- 没验到的：真在跑的网关上走一遍审批往返（卡片或 needs-you → `/approve`）——A6 在实验网关上做。
+
+16. **A7 在真 agy 上复现的方言与取舍（2027-01-01 执行中定）**：
+
+- **第一次真机跑的发现**（只读探针 `A7-wire-probe.txt`：initialize → session/new → 一轮）：握手照预期（`Antigravity ACP Server` 1.6.7、协议 1、`_meta.antigravity` 带 `systemPrompt.append` 与 `turnUsage`）；带身份开会话后一句「用一句话告诉我你能帮我做什么」答「我是 KaijiBot，你的个人 AI 助手，…」；每轮有 `usage_update`（used / size）和 `_meta.antigravity.turnUsage` 的分项，`session/prompt` 的结果里也有 `usage`；`session/status` 在 agy 上是 Method not found（我们的状态是本地读的，不受影响）。**阻塞点**：`session/new` 的 `models.availableModels[]` 每项是 `modelId`，客户端层的 schema 写的是 `id`（假 agent 照同一份 schema 写，所以 A1 没测出来）；`models.currentModelId` 不给，当前模型在 `configOptions` 里（`category: "model"` 的 `currentValue`，如 `gemini-4-neon`），思考等级另有一项（`category: "thought_level"`，如 `high`），模型列表把两者合成一个 id（`gemini-4-neon-high`）。
+- **A7a**：客户端层的 session schema 按 `modelId` 读模型列表（协议与 SDK 0.18.0 的字段名），`id` 的旧写法也读；会话句柄一律以 `id` 命名（消费方不变）。假 agent 改成真形状（默认 `modelId`；`--models-named-by-id` 给旧写法；`--agy-session=<模型>:<等级>` 答出 agy 1.6.7 的整份形状）。放弃的备选：只在 Antigravity 后端里补读——错在客户端层，第二家厂商也会撞上。
+- 没验到的：A7a 只在假 agent 上红绿；真 agy 上的结果看 A7 的 live 跑绿。
 
 ### 1.3 现状（2027-01-01 核对过；改动前别重查，引用这里）
 

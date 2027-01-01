@@ -18,6 +18,11 @@
 //   --agent-name=<name>          the agentInfo.name to answer initialize with (default fake-acp-agent)
 //   --agent-version=<version>    the agentInfo.version to answer with (default 0.0.1)
 //   --no-system-prompt-append    omit the antigravity systemPrompt.append capability
+//   --models-named-by-id         name the models in the list by `id` (the default is the protocol's `modelId`)
+//   --agy-session=<model>:<level>
+//                               answer session/new and session/resume the way agy 1.6.7 did on
+//                               2027-01-01: no models.currentModelId, the model and the thought
+//                               level as config options, the list holding model-level variants
 
 import { appendFileSync } from "node:fs";
 
@@ -75,6 +80,53 @@ if (has("--giant-line")) {
   }
 }
 
+const modelsNamedById = has("--models-named-by-id");
+const agySession = flag("--agy-session");
+
+// agy 1.6.7's answer to session/new (2027-01-01): the model selector (category "model") and
+// the thought level (category "thought_level") say what the session runs; the model list names
+// each model and level as one id, `gemini-4-neon-high`.
+const LEVELS = [
+  ["low", "Low"],
+  ["medium", "Medium"],
+  ["high", "High"],
+  ["xhigh", "Extra"],
+];
+const agySessionShape = () => {
+  const [model, level] = (agySession || "gemini-4-neon:high").split(":");
+  const title = (value) => value.charAt(0).toUpperCase() + value.slice(1);
+  const modelTitle = model
+    .split("-")
+    .map((part) => title(part))
+    .join(" ");
+  return {
+    models: {
+      availableModels: LEVELS.map(([value, label]) => ({
+        modelId: `${model}-${value}`,
+        name: `${modelTitle} (${label})`,
+      })),
+    },
+    configOptions: [
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: model,
+        options: [{ value: model, name: model }],
+      },
+      {
+        id: "thought_level",
+        name: "Thinking Level",
+        category: "thought_level",
+        type: "select",
+        currentValue: level,
+        options: LEVELS.map(([value, name]) => ({ value, name })),
+      },
+    ],
+  };
+};
+
 const sessionShape = (sessionId) => ({
   sessionId,
   modes: {
@@ -84,27 +136,31 @@ const sessionShape = (sessionId) => ({
       { id: "ask", name: "Ask" },
     ],
   },
-  models: {
-    currentModelId: "m-fast",
-    availableModels: [
-      { id: "m-fast", name: "Fast" },
-      { id: "m-pro", name: "Pro" },
-    ],
-  },
-  configOptions: [
-    {
-      id: "effort",
-      name: "Effort",
-      category: "reasoning",
-      type: "select",
-      currentValue: "medium",
-      options: [
-        { value: "low", name: "Low" },
-        { value: "medium", name: "Medium" },
-        { value: "high", name: "High" },
-      ],
-    },
-  ],
+  ...(agySession
+    ? agySessionShape()
+    : {
+        models: {
+          currentModelId: "m-fast",
+          availableModels: [
+            { [modelsNamedById ? "id" : "modelId"]: "m-fast", name: "Fast" },
+            { [modelsNamedById ? "id" : "modelId"]: "m-pro", name: "Pro" },
+          ],
+        },
+        configOptions: [
+          {
+            id: "effort",
+            name: "Effort",
+            category: "reasoning",
+            type: "select",
+            currentValue: "medium",
+            options: [
+              { value: "low", name: "Low" },
+              { value: "medium", name: "Medium" },
+              { value: "high", name: "High" },
+            ],
+          },
+        ],
+      }),
 });
 
 const pendingPrompts = new Map();

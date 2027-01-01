@@ -137,6 +137,40 @@ describe("AcpAgentClient over a scripted agent process", () => {
     expect(params._meta).toEqual({ antigravity: { systemPrompt: { append: "You are Kaiji." } } });
   });
 
+  it("reads the model list as the protocol names it, by modelId, and the older id spelling too", async () => {
+    // agy 1.6.7 names each model by `modelId` (2027-01-01); the session names it by `id` either way.
+    const byProtocol = await start([]);
+    const session = await byProtocol.client.openSession({ kind: "new", cwd: tmpdir() });
+    expect(session.models?.availableModels?.map((model) => [model.id, model.name])).toEqual([
+      ["m-fast", "Fast"],
+      ["m-pro", "Pro"],
+    ]);
+    await byProtocol.client.close();
+
+    const older = await start(["--models-named-by-id"]);
+    const olderSession = await older.client.openSession({ kind: "new", cwd: tmpdir() });
+    expect(olderSession.models?.availableModels?.map((model) => model.id)).toEqual([
+      "m-fast",
+      "m-pro",
+    ]);
+  });
+
+  it("reads a session the way agy 1.6.7 answers one: no currentModelId, the model and the thought level as options", async () => {
+    const { client } = await start(["--agy-session=gemini-4-neon:high"]);
+    const session = await client.openSession({ kind: "new", cwd: tmpdir() });
+    expect(session.models?.currentModelId).toBeUndefined();
+    expect(session.models?.availableModels?.map((model) => model.id)).toEqual([
+      "gemini-4-neon-low",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-high",
+      "gemini-4-neon-xhigh",
+    ]);
+    expect(session.configOptions?.map((option) => [option.category, option.currentValue])).toEqual([
+      ["model", "gemini-4-neon"],
+      ["thought_level", "high"],
+    ]);
+  });
+
   it("loads and resumes an earlier session by id", async () => {
     const { client, sent } = await start([]);
     await client.initialize();

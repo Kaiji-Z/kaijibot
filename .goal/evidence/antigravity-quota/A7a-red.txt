@@ -1,0 +1,42 @@
+$ pnpm test src/acp/client-runtime/runtime.test.ts   # after the fake agent was taught the real agy 1.6.7 session/new shape (models named by modelId)
+# 2027-01-01 — the client's session schema refuses the real shape: invalid_response, path models.availableModels.0.id (the same error the live run hit on the real agy)
+
+      Tests  12 failed | 8 passed (20)
+     × answers a permission request for another session with cancelled and never wakes the caller 30ms
+     × asks the caller about a permission request on the started session and returns its decision 27ms
+     × cancels a running turn and the agent ends it as cancelled 28ms
+     × carries mode, model and config option changes to the wire and returns the agent's answer 28ms
+     × fails a request that passes its deadline as a timeout and asks the agent to drop it 29ms
+     × keeps the agent's own error code, and reads -32000 as auth required 28ms
+     × loads and resumes an earlier session by id 28ms
+     × marks the updates the agent replays from its saved session 28ms
+     × opens a new session and carries the MCP servers and the identity metadata on the wire 31ms
+     × reads a session the way agy 1.6.7 answers one: no currentModelId, the model and the thought level as options 28ms
+     × reads the model list as the protocol names it, by modelId, and the older id spelling too 28ms
+     × streams a turn: known updates in order, an unknown one kept, a malformed one rejected, then the answer 29ms
+     ✓ classifies the agent's -32000 as auth required, on authenticate and on session/new 30ms
+     ✓ close ends the agent process and later requests fail as connection_closed 27ms
+     ✓ fails a request as connection_closed when the agent exits before answering 28ms
+     ✓ fails the connection when one frame passes the line cap  702ms
+     ✓ handshakes at protocol version 1 and advertises no file or terminal capability 32ms
+     ✓ lists the sessions the agent knows 28ms
+     ✓ refuses an agent that answers with another protocol version 29ms
+     ✓ refuses the request past the pending cap without putting it on the wire 41ms
+    "message": "Invalid input: expected string, received undefined"
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > answers a permission request for another session with cancelled and never wakes the caller
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > asks the caller about a permission request on the started session and returns its decision
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > cancels a running turn and the agent ends it as cancelled
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > carries mode, model and config option changes to the wire and returns the agent's answer
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > fails a request that passes its deadline as a timeout and asks the agent to drop it
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > keeps the agent's own error code, and reads -32000 as auth required
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > loads and resumes an earlier session by id
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > marks the updates the agent replays from its saved session
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > opens a new session and carries the MCP servers and the identity metadata on the wire
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > reads a session the way agy 1.6.7 answers one: no currentModelId, the model and the thought level as options
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > reads the model list as the protocol names it, by modelId, and the older id spelling too
+ FAIL  |acp| src/acp/client-runtime/runtime.test.ts > AcpAgentClient over a scripted agent process > streams a turn: known updates in order, an unknown one kept, a malformed one rejected, then the answer
+ Test Files  1 failed (1)
+Caused by: ZodError: [
+Serialized Error: { _zod: { def: [ { expected: 'string', code: 'invalid_type', path: [ 'models', 'availableModels', +0, 'id' ], message: 'Invalid input: expected string, received undefined' }, { expected: 'string', code:
+exit=1
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯

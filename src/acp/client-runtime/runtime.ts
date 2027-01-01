@@ -132,6 +132,15 @@ const initializeSchema = loose({
 
 const namedSchema = loose({ id: z.string(), name: z.string() });
 
+// A model in the list is named by `modelId` in the protocol (SDK 0.18.0's ModelInfo, and what
+// agy 1.6.7 answers); an agent that still says `id` is read too. The session names it by `id`
+// either way.
+const modelSchema = loose({
+  modelId: z.string().optional(),
+  id: z.string().optional(),
+  name: z.string().optional(),
+}).transform((model) => ({ ...model, id: model.modelId ?? model.id ?? "" }));
+
 const sessionSchema = loose({
   sessionId: z.string(),
   modes: loose({
@@ -140,7 +149,7 @@ const sessionSchema = loose({
   }).nullish(),
   models: loose({
     currentModelId: z.string().nullish(),
-    availableModels: z.array(namedSchema).optional(),
+    availableModels: z.array(modelSchema).optional(),
   }).nullish(),
   configOptions: z.array(z.record(z.string(), z.unknown())).nullish(),
 });

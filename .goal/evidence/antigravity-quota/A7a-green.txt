@@ -1,0 +1,26 @@
+$ pnpm test src/acp/client-runtime/runtime.test.ts → green; pnpm test src/acp; pnpm test extensions/antigravity; pnpm check; pnpm plugin-sdk:check-exports; pnpm plugin-sdk:api:check
+# 2027-01-01 — after the client's session schema reads the model list by modelId (the older id spelling too)
+
+## client-runtime
+ Test Files  4 passed (4)
+      Tests  39 passed (39)
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  302 passed (302)
+exit=0
+
+## extensions/antigravity
+ Test Files  8 passed (8)
+      Tests  53 passed (53)
+exit=0
+
+## pnpm check
+> node scripts/check-loop-layer-usage.mjs
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+## plugin-sdk
+plugin-sdk exports synced. / OK docs/.generated/plugin-sdk-api-baseline.sha256
