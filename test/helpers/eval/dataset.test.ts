@@ -74,6 +74,7 @@ describe("the acceptance dataset", () => {
       "proactive-insight/knowledge",
       "proactive-insight/pattern",
       "skill-evolution/draft",
+      "vendor-agent/conversation",
     ]);
     for (const record of dataset.cases) {
       expect(record.expected.length).toBeGreaterThan(100);
@@ -85,6 +86,13 @@ describe("the acceptance dataset", () => {
     );
     expect(acceptanceCase(dataset, "skill-evolution/draft").artifactKind).toBe(
       "self-evolved skill draft",
+    );
+    // Frozen verbatim from the Antigravity live test, 2027-01-01 (docs/ACCEPTANCE.md §11).
+    expect(acceptanceCase(dataset, "vendor-agent/conversation").expected).toContain(
+      "speaks as this bot, KaijiBot",
+    );
+    expect(acceptanceCase(dataset, "vendor-agent/conversation").artifactKind).toBe(
+      "conversation reply (Antigravity's agent over ACP)",
     );
   });
 

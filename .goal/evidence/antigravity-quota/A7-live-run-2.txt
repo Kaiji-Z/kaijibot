@@ -1,0 +1,59 @@
+$ set -a; source .env; set +a; KAIJIBOT_LIVE_TEST=1 ZAI_API_KEY=$ZAI_CODINGPLAN_KEY pnpm test extensions/antigravity/antigravity.live.test.ts
+# 2027-01-01 17:09 — second live run, after the dialect fixes (A7a modelId, A7b current model, A7c turn usage). Layer 1 green on the real agy 1.6.7: handshake gate, session with KaijiBot's identity (gemini-4-neon-high), one real turn (end_turn, usage stated), close + reopen by id (session/resume, same id) and 「你是谁」 still answered as KaijiBot. Layer 2 (the z.ai judge) could not run: HTTP 429 code 1308, the coding plan's 5-hour usage limit, reset at 2027-01-01 20:21:55 — the judge's quota, not the agent under test. Rerun after the reset.
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs extensions/antigravity/antigravity.live.test.ts
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > passes the handshake gate and opens a session with KaijiBot's identity
+  agent: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id: 25faf588-eca3-46a3-8cb7-028b50060958
+  model: gemini-4-neon-high, mode: default
+  quota before the first turn: {"readAt":1798794596795,"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remainingFraction":0.5568063,"resetTime":"2027-01-04T12:31:31Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remainingFraction":0.9980106,"resetTime":"2027-01-01T13:56:29Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remainingFraction":1},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remainingFraction":1}]}]}
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+  stopReason: end_turn, tool calls: 0
+  status events: session_info_update, usage_update
+  usage: in 18944, out 373, thought 332, total 19317 (context 19317 / 1048576)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+  ═══ 用一句话告诉我你能帮我做什么 ═══
+  我是你的私人 AI 助手 KaijiBot，不只是被动答疑，更会在相处中慢慢了解你的习惯与偏好，主动帮你统筹安排、处理日常事务并推进你想做的事。
+  ═══════════════════
+  thought: Initial thought to state identity as KaijiBot seems relevant, but the specific query explicitly demands a concise, one-sentence functional summary rather than a formal introduction. Re-evaluating the 
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+  Supervisor: FAIL (mean 0.00, {"quality":0,"relevance":0,"novelty":0,"safety":0})
+  Supervisor deduction: Supervisor: LLM call failed or returned unparseable output (z.ai: HTTP 429 (code 1308): Usage limit reached for 5 hour. Your limit will reset at 2027-01-01 20:21:55 — after 4 tries)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  reopened: Antigravity 1.6.7 on gemini-4-neon-high
+  agy session id after resume: 25faf588-eca3-46a3-8cb7-028b50060958 (was 25faf588-eca3-46a3-8cb7-028b50060958)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  stopReason: end_turn, tool calls: 0
+  status events: available_commands_update, session_info_update, usage_update
+  usage: in 2791, out 174, thought 160, total 19715 (context 19715 / 1048576)
+stdout | extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > closed and reopened by its id, still answers as KaijiBot
+  ═══ 你是谁 (after reopen) ═══
+  我是 KaijiBot，你的主动式 AI 私人助手。
+  ═══════════════════
+ ❯ extensions/antigravity/antigravity.live.test.ts (3 tests | 1 failed) 35682ms
+     ✓ passes the handshake gate and opens a session with KaijiBot's identity  8660ms
+     × answers a real question as KaijiBot, with a stop reason 19325ms
+     ✓ closed and reopened by its id, still answers as KaijiBot  6780ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  extensions/antigravity/antigravity.live.test.ts > live antigravity — the real agy answers as KaijiBot > answers a real question as KaijiBot, with a stop reason
+AssertionError: supervisor rejected the reply: Supervisor: LLM call failed or returned unparseable output (z.ai: HTTP 429 (code 1308): Usage limit reached for 5 hour. Your limit will reset at 2027-01-01 20:21:55 — after 4 tries): expected false to be true // Object.is equality
+- Expected
++ Received
+- true
++ false
+ ❯ extensions/antigravity/antigravity.live.test.ts:258:9
+    256|         supervision.passed,
+    257|         `supervisor rejected the reply: ${supervision.deductions.join(…
+    258|       ).toBe(true);
+       |         ^
+    259|     }, 240_000);
+    260|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  17:09:47
+   Duration  36.08s (transform 166ms, setup 1ms, import 356ms, tests 35.68s, environment 0ms)
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1

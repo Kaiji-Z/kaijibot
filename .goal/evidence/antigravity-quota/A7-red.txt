@@ -1,0 +1,28 @@
+$ set -a; source .env; set +a; KAIJIBOT_LIVE_TEST=1 ZAI_API_KEY=$ZAI_CODINGPLAN_KEY pnpm test extensions/antigravity/antigravity.live.test.ts
+# 2027-01-01 — before the acceptance case exists: the suite fails to load (the expected text comes from the dataset, never a copy in the test)
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs extensions/antigravity/antigravity.live.test.ts
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+stderr | unknown test
+Importing from "vitest/runners" is deprecated since Vitest 4.1. Please use "vitest" instead.
+ ❯ extensions/antigravity/antigravity.live.test.ts (0 test)
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  extensions/antigravity/antigravity.live.test.ts [ extensions/antigravity/antigravity.live.test.ts ]
+Error: eval dataset (docs/ACCEPTANCE.md) has no case "vendor-agent/conversation"; has: proactive-insight/knowledge, proactive-insight/pattern, skill-evolution/draft
+ ❯ acceptanceCase test/helpers/eval/dataset.ts:93:11
+     91|   const record = dataset.cases.find((candidate) => candidate.id === id…
+     92|   if (!record) {
+     93|     throw new Error(
+       |           ^
+     94|       `eval dataset (${dataset.source}) has no case "${id}"; has: ${da…
+     95|     );
+ ❯ acceptanceRecord test/helpers/eval/acceptance.ts:16:10
+ ❯ extensions/antigravity/antigravity.live.test.ts:35:27
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:54:34
+   Duration  824ms (transform 573ms, setup 2ms, import 0ms, tests 0ms, environment 0ms)
+ ELIFECYCLE  Test failed. See above for more details.
+exit=1
