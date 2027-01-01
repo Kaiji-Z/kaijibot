@@ -70,12 +70,36 @@ export function mapSessionUpdateToRuntimeEvents(event: AcpSessionEvent): AcpRunt
       ];
     }
     case "plan": {
-      const entries: unknown[] = Array.isArray(update.entries) ? (update.entries as unknown[]) : [];
-      const lines = entries.map((entry) => {
-        const item = entry as { content?: unknown; status?: unknown };
-        return `[${typeof item.status === "string" ? item.status : "?"}] ${typeof item.content === "string" ? item.content : ""}`;
-      });
-      return [{ type: "status", text: `plan: ${lines.join("; ")}`, tag: "plan" }];
+      const entries = (Array.isArray(update.entries) ? update.entries : []) as Array<{
+        content?: unknown;
+        status?: unknown;
+        priority?: unknown;
+      }>;
+      const plan = entries.flatMap((entry) =>
+        typeof entry.content === "string" && typeof entry.status === "string"
+          ? [
+              {
+                content: entry.content,
+                status: entry.status,
+                ...(typeof entry.priority === "string" ? { priority: entry.priority } : {}),
+              },
+            ]
+          : [],
+      );
+      // ✓ done, ▸ under way, ○ still ahead, ✕ anything else.
+      const mark = (status: string): string =>
+        status === "completed"
+          ? "✓"
+          : status === "in_progress"
+            ? "▸"
+            : status === "pending"
+              ? "○"
+              : "✕";
+      const text =
+        plan.length > 0
+          ? `Plan:\n${plan.map((entry) => `${mark(entry.status)} ${entry.content}`).join("\n")}`
+          : "Plan: (empty)";
+      return [{ type: "status", text, tag: "plan", plan }];
     }
     case "current_mode_update": {
       return [

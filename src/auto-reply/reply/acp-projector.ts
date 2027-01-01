@@ -165,6 +165,8 @@ export type AcpReplyProjector = {
   flush: (force?: boolean) => Promise<void>;
 };
 
+const PLAN_FINISHED_STATUSES = new Set(["completed", "failed", "cancelled", "skipped"]);
+
 export function createAcpReplyProjector(params: {
   cfg: KaijiBotConfig;
   shouldSendToolSummaries: boolean;
@@ -202,6 +204,8 @@ export function createAcpReplyProjector(params: {
   let lastUsageTuple: string | undefined;
   let lastVisibleOutputTail: string | undefined;
   let pendingHiddenBoundary = false;
+  /** The last plan shown in this turn; undefined until one was. */
+  let planShownThisTurn: string | undefined;
   let liveBufferText = "";
   let liveIdleTimer: NodeJS.Timeout | undefined;
   const pendingToolDeliveries: BufferedToolDelivery[] = [];
@@ -270,6 +274,7 @@ export function createAcpReplyProjector(params: {
     lastUsageTuple = undefined;
     lastVisibleOutputTail = undefined;
     pendingHiddenBoundary = false;
+    planShownThisTurn = undefined;
     liveBufferText = "";
     pendingToolDeliveries.length = 0;
     toolLifecycleById.clear();
@@ -455,6 +460,18 @@ export function createAcpReplyProjector(params: {
 
     if (event.type === "status") {
       if (!isAcpTagVisible(settings, event.tag)) {
+        return;
+      }
+      if (event.tag === "plan" && event.plan) {
+        // A plan changes step by step; the person reading is shown what the agent set out to do
+        // and how it ended, not every step in between.
+        const finished = event.plan.every((entry) => PLAN_FINISHED_STATUSES.has(entry.status));
+        const firstOfTurn = planShownThisTurn === undefined;
+        if (!firstOfTurn && !(finished && event.text !== planShownThisTurn)) {
+          return;
+        }
+        planShownThisTurn = event.text;
+        await emitSystemStatus(event.text, { tag: event.tag }, { dedupe: false });
         return;
       }
       if (event.tag === "usage_update" && settings.repeatSuppression) {

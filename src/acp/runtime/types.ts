@@ -94,6 +94,13 @@ export type AcpRuntimeDoctorReport = {
   details?: string[];
 };
 
+/** One step of the plan an agent lays out, and where it stands. */
+export type AcpRuntimePlanEntry = {
+  content: string;
+  status: string;
+  priority?: string;
+};
+
 export type AcpRuntimeEvent =
   | {
       type: "text_delta";
@@ -107,6 +114,8 @@ export type AcpRuntimeEvent =
       tag?: AcpSessionUpdateTag;
       used?: number;
       size?: number;
+      /** The plan as the agent sent it, on a status tagged `plan`. */
+      plan?: AcpRuntimePlanEntry[];
     }
   | {
       type: "tool_call";

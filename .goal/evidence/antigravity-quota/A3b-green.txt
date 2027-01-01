@@ -1,0 +1,27 @@
+# A3b green — 2027-01-01 15:38:49 +0800
+## pnpm test src/auto-reply/reply/acp-projector src/auto-reply/reply/acp-stream-settings
+exit=0
+## pnpm test src/auto-reply/reply
+ Test Files  140 passed (140)
+      Tests  1202 passed (1202)
+exit=0
+## pnpm test src/acp
+ Test Files  28 passed (28)
+      Tests  278 passed (278)
+exit=0
+## pnpm test extensions/antigravity
+ Test Files  5 passed (5)
+      Tests  36 passed (36)
+exit=0
+## pnpm test src/plugin-sdk
+ Test Files  49 passed (49)
+      Tests  278 passed (278)
+exit=0
+## pnpm check
+Found 0 warnings and 0 errors.
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+## oxfmt --check
+Finished in 89ms on 456 files using 12 threads.
+exit=0

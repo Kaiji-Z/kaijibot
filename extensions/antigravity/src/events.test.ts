@@ -84,20 +84,26 @@ describe("mapSessionUpdateToRuntimeEvents", () => {
     ).toEqual([{ type: "status", text: "session info", tag: "session_info_update" }]);
   });
 
-  it("lays a plan out as a status line, entry by entry with its state", () => {
+  it("lays a plan out as a checklist and carries its entries for the projector", () => {
     const [plan] = mapSessionUpdateToRuntimeEvents(
       known({
         sessionUpdate: "plan",
         entries: [
           { content: "List files", priority: "medium", status: "completed" },
           { content: "Write summary", priority: "high", status: "in_progress" },
+          { content: "Draft reply", priority: "low", status: "pending" },
         ],
       }),
     );
     expect(plan).toEqual({
       type: "status",
-      text: "plan: [completed] List files; [in_progress] Write summary",
+      text: "Plan:\n✓ List files\n▸ Write summary\n○ Draft reply",
       tag: "plan",
+      plan: [
+        { content: "List files", status: "completed", priority: "medium" },
+        { content: "Write summary", status: "in_progress", priority: "high" },
+        { content: "Draft reply", status: "pending", priority: "low" },
+      ],
     });
   });
 

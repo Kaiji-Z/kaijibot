@@ -20,7 +20,8 @@ export const ACP_TAG_VISIBILITY_DEFAULTS: Record<AcpSessionUpdateTag, boolean> =
   current_mode_update: false,
   config_option_update: false,
   session_info_update: false,
-  plan: false,
+  // What the agent says it will do: shown by default, as Orca shows a plan.
+  plan: true,
   agent_thought_chunk: false,
 };
 

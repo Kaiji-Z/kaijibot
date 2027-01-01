@@ -1,0 +1,34 @@
+# A3b red — 2027-01-01 15:37:03 +0800 — before the plan entries / projector plan rule / default visibility existed
+## src/auto-reply/reply/acp-projector.plan.test.ts
+     × shows a plan by default: the first snapshot of a turn, then the finished one, and not every step between 3ms
+     × shows each snapshot of a turn again once a new turn begins 0ms
+     × treats a plan without its entries as an ordinary status line 0ms
+     ✓ shows nothing of plans when the user turned the plan tag off 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/acp-projector.plan.test.ts > createAcpReplyProjector — plans > shows a plan by default: the first snapshot of a turn, then the finished one, and not every step between
+AssertionError: expected [] to have a length of 2 but got +0
+- Expected
++ Received
+- 2
++ 0
+     59|     expect(plans[1]?.text).toContain("✓ Write summary");
+ FAIL  |auto-reply| src/auto-reply/reply/acp-projector.plan.test.ts > createAcpReplyProjector — plans > shows each snapshot of a turn again once a new turn begins
+AssertionError: expected [] to have a length of 2 but got +0
+- Expected
++ Received
+- 2
++ 0
+ FAIL  |auto-reply| src/auto-reply/reply/acp-projector.plan.test.ts > createAcpReplyProjector — plans > treats a plan without its entries as an ordinary status line
+AssertionError: expected [] to have a length of 1 but got +0
+- Expected
++ Received
+- 1
++ 0
+exit=1
+## extensions/antigravity/src/events.test.ts
+     × lays a plan out as a checklist and carries its entries for the projector 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |extensions| extensions/antigravity/src/events.test.ts > mapSessionUpdateToRuntimeEvents > lays a plan out as a checklist and carries its entries for the projector
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+exit=1
