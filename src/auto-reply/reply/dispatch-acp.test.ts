@@ -18,6 +18,7 @@ const managerMocks = vi.hoisted(() => ({
   resolveSession: vi.fn(),
   runTurn: vi.fn(),
   getSessionStatus: vi.fn(),
+  initializeSession: vi.fn(),
   getObservabilitySnapshot: vi.fn(() => ({
     turns: { queueDepth: 0 },
     runtimeCache: { activeSessions: 0 },
@@ -345,6 +346,74 @@ describe("tryDispatchAcpReply", () => {
     globalThis.fetch = originalFetch;
     managerMocks.getSessionStatus.mockReset();
     managerMocks.getSessionStatus.mockResolvedValue({ runtimeStatus: undefined });
+    managerMocks.initializeSession.mockReset();
+  });
+
+  it("starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it", async () => {
+    const mainKey = "agent:main:main";
+    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
+    managerMocks.initializeSession.mockImplementation(async () => {
+      managerMocks.resolveSession.mockReturnValue({
+        kind: "ready",
+        sessionKey: mainKey,
+        meta: createAcpSessionMeta(),
+      });
+      return {
+        runtime: {},
+        handle: { sessionKey: mainKey, backend: "acpx", runtimeSessionName: "runtime:1" },
+        meta: createAcpSessionMeta(),
+      };
+    });
+    const cfg = createAcpTestConfig({
+      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+    } as KaijiBotConfig);
+
+    const result = await runDispatch({ bodyForAgent: "hello", cfg, sessionKeyOverride: mainKey });
+
+    expect(managerMocks.initializeSession).toHaveBeenCalledTimes(1);
+    expect(managerMocks.initializeSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionKey: mainKey, agent: "main", mode: "persistent" }),
+    );
+    expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
+    expect(result).not.toBeNull();
+  });
+
+  it("leaves a bot that is not configured for ACP to the embedded loop", async () => {
+    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: "agent:main:main" });
+    const result = await runDispatch({
+      bodyForAgent: "hello",
+      sessionKeyOverride: "agent:main:main",
+    });
+    expect(managerMocks.initializeSession).not.toHaveBeenCalled();
+    expect(managerMocks.runTurn).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it("answers the first message with the reason when the ACP session cannot start", async () => {
+    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: "agent:main:main" });
+    managerMocks.initializeSession.mockRejectedValue(
+      new AcpRuntimeError("ACP_BACKEND_UNAVAILABLE", "Antigravity needs a sign-in."),
+    );
+    const cfg = createAcpTestConfig({
+      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+    } as KaijiBotConfig);
+    const { dispatcher } = createDispatcher();
+
+    const result = await runDispatch({
+      bodyForAgent: "hello",
+      cfg,
+      dispatcher,
+      sessionKeyOverride: "agent:main:main",
+    });
+
+    expect(managerMocks.runTurn).not.toHaveBeenCalled();
+    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isError: true,
+        text: expect.stringContaining("sign-in"),
+      }),
+    );
+    expect(result).not.toBeNull();
   });
 
   it("records the turn in the session transcript under the backend and model that did it", async () => {

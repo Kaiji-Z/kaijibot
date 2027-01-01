@@ -1,6 +1,7 @@
+import { startAcpSessionForConfiguredAgent } from "../../acp/control-plane/agent-default.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../../acp/policy.js";
 import { formatAcpRuntimeErrorText } from "../../acp/runtime/error-text.js";
-import { toAcpRuntimeError } from "../../acp/runtime/errors.js";
+import { AcpRuntimeError, toAcpRuntimeError } from "../../acp/runtime/errors.js";
 import { resolveAcpThreadSessionDetailLines } from "../../acp/runtime/session-identifiers.js";
 import {
   isSessionIdentityPending,
@@ -302,14 +303,32 @@ export async function tryDispatchAcpReply(params: {
 
   const { getAcpSessionManager } = await loadDispatchAcpManagerRuntime();
   const acpManager = getAcpSessionManager();
-  const acpResolution = acpManager.resolveSession({
+  let acpResolution = acpManager.resolveSession({
     cfg: params.cfg,
     sessionKey,
   });
+  let startError: AcpRuntimeError | null = null;
   if (acpResolution.kind === "none") {
+    // A bot configured for ACP answers its own conversations on it: the first message starts the
+    // session here, with no spawn before it. Any other conversation stays none, and falls through.
+    try {
+      acpResolution = await startAcpSessionForConfiguredAgent({
+        cfg: params.cfg,
+        sessionKey,
+        manager: acpManager,
+      });
+    } catch (error) {
+      startError = toAcpRuntimeError({
+        error,
+        fallbackCode: "ACP_SESSION_INIT_FAILED",
+        fallbackMessage: "ACP session could not start.",
+      });
+    }
+  }
+  if (acpResolution.kind === "none" && !startError) {
     return null;
   }
-  const canonicalSessionKey = acpResolution.sessionKey;
+  const canonicalSessionKey = acpResolution.sessionKey || sessionKey;
 
   let queuedFinal = false;
   const delivery = createAcpDispatchDeliveryCoordinator({
@@ -325,6 +344,21 @@ export async function tryDispatchAcpReply(params: {
     originatingTo: params.originatingTo,
     onReplyStart: params.onReplyStart,
   });
+
+  if (startError) {
+    // The first message of an ACP bot's conversation that could not start says why it could not.
+    const delivered = await delivery.deliver("final", {
+      text: formatAcpRuntimeErrorText(startError),
+      isError: true,
+    });
+    const counts = params.dispatcher.getQueuedCounts();
+    delivery.applyRoutedCounts(counts);
+    params.recordProcessed("completed", {
+      reason: `acp_error:${normalizeLowercaseStringOrEmpty(startError.code)}`,
+    });
+    params.markIdle("message_completed");
+    return { queuedFinal: delivered, counts };
+  }
 
   const identityPendingBeforeTurn = isSessionIdentityPending(
     resolveSessionIdentityFromMeta(acpResolution.kind === "ready" ? acpResolution.meta : undefined),

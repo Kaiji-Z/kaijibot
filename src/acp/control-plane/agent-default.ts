@@ -1,0 +1,97 @@
+import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
+import type { KaijiBotConfig } from "../../config/config.js";
+import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
+import { normalizeText } from "../normalize-text.js";
+import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../policy.js";
+import type { AcpSessionResolution } from "./manager.types.js";
+
+/**
+ * A bot configured with `agents.list[].runtime.type = "acp"` answers its own conversations on
+ * ACP: the first message of a conversation starts the session, with no `/acp spawn` before it.
+ * The binding rules read the same setting (`acp-configured-binding-consumer.ts`) for a channel
+ * binding; this is the reading for a conversation that belongs to the bot itself.
+ */
+
+export type AgentAcpRuntimeDefault = {
+  backend?: string;
+  cwd?: string;
+};
+
+/** The ACP runtime an agent is configured with; null when the agent runs the embedded loop. */
+export function resolveAgentAcpRuntimeDefault(
+  cfg: KaijiBotConfig,
+  agentId: string,
+): AgentAcpRuntimeDefault | null {
+  const agent = cfg.agents?.list?.find(
+    (entry) => entry.id?.trim().toLowerCase() === agentId.trim().toLowerCase(),
+  );
+  if (!agent || agent.runtime?.type !== "acp") {
+    return null;
+  }
+  const backend = normalizeText(agent.runtime.acp?.backend);
+  const cwd = normalizeText(agent.runtime.acp?.cwd);
+  return {
+    ...(backend ? { backend } : {}),
+    ...(cwd ? { cwd } : {}),
+  };
+}
+
+/**
+ * A conversation with one interlocutor: the main conversation, a direct conversation, or the
+ * Control UI's. A group, a scheduled job and a spawned session are not started this way.
+ */
+export function isDirectConversationSessionKey(sessionKey: string): boolean {
+  const match = /^agent:[^:]+:(.+)$/i.exec(sessionKey.trim());
+  const tail = match?.[1] ?? "";
+  return tail === "main" || tail.startsWith("ui:") || tail.includes("direct:");
+}
+
+/**
+ * Starts the ACP session of a conversation when its bot is configured for ACP, and returns what
+ * the manager resolves afterwards (ready once it started). A conversation that already has its
+ * session, or that is not an ACP bot's own, resolves as it would have — `none` for the latter,
+ * which the caller then answers the way it would have without ACP. A session that cannot start
+ * throws the manager's error, which says why (no backend, a sign-in needed…).
+ */
+export async function startAcpSessionForConfiguredAgent(params: {
+  cfg: KaijiBotConfig;
+  sessionKey: string;
+  manager: AcpSessionManagerLike;
+}): Promise<AcpSessionResolution> {
+  const { cfg, sessionKey } = params;
+  const none: AcpSessionResolution = { kind: "none", sessionKey };
+  if (resolveAcpDispatchPolicyError(cfg)) {
+    return none;
+  }
+  if (!isDirectConversationSessionKey(sessionKey)) {
+    return none;
+  }
+  const agentId = resolveAgentIdFromSessionKey(sessionKey);
+  const runtimeDefault = resolveAgentAcpRuntimeDefault(cfg, agentId);
+  if (!runtimeDefault) {
+    return none;
+  }
+  // A conversation that already has its session is left as it resolves.
+  const current = params.manager.resolveSession({ cfg, sessionKey });
+  if (current.kind !== "none") {
+    return current;
+  }
+  const policyError = resolveAcpAgentPolicyError(cfg, agentId);
+  if (policyError) {
+    throw policyError;
+  }
+  await params.manager.initializeSession({
+    cfg,
+    sessionKey,
+    agent: agentId,
+    mode: "persistent",
+    cwd: runtimeDefault.cwd ?? resolveAgentWorkspaceDir(cfg, agentId),
+    backendId: runtimeDefault.backend ?? cfg.acp?.backend,
+  });
+  return params.manager.resolveSession({ cfg, sessionKey });
+}
+
+type AcpSessionManagerLike = Pick<
+  import("./manager.js").AcpSessionManager,
+  "initializeSession" | "resolveSession"
+>;

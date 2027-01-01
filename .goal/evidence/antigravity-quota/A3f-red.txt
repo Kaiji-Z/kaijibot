@@ -1,0 +1,19 @@
+== A3f red — 2027-01-01 16:21
+$ pnpm test src/acp/control-plane/agent-default.test.ts
+ FAIL  |acp| src/acp/control-plane/agent-default.test.ts [ src/acp/control-plane/agent-default.test.ts ]
+Error: Cannot find module './agent-default.js' imported from /Users/kaiji/dev/kaijibot/src/acp/control-plane/agent-default.test.ts
+      4| import { AcpRuntimeError } from "../runtime/errors.js";
+ Test Files  1 failed (1)
+      Tests  no tests
+exit=1
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+     × starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it 277ms
+     × answers the first message with the reason when the ACP session cannot start 46ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ FAIL  |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts > tryDispatchAcpReply > answers the first message with the reason when the ACP session cannot start
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…}, Anything ]
+ Test Files  1 failed (1)
+      Tests  2 failed | 35 passed (37)
+exit=1

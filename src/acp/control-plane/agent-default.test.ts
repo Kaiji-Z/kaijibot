@@ -1,0 +1,234 @@
+import fs from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
+import type { KaijiBotConfig } from "../../config/config.js";
+import { loadSessionStore } from "../../config/sessions/store.js";
+import { AcpRuntimeError } from "../runtime/errors.js";
+import { __testing as registryTesting, registerAcpRuntimeBackend } from "../runtime/registry.js";
+import type { AcpRuntime } from "../runtime/types.js";
+import {
+  isDirectConversationSessionKey,
+  resolveAgentAcpRuntimeDefault,
+  startAcpSessionForConfiguredAgent,
+} from "./agent-default.js";
+import { __testing as managerTesting } from "./manager.js";
+import { AcpSessionManager } from "./manager.js";
+import type { AcpSessionResolution } from "./manager.js";
+
+const acpBot = (acp: Record<string, string> = { backend: "antigravity", cwd: "/ws/bot" }) =>
+  ({
+    acp: { enabled: true, dispatch: { enabled: true } },
+    agents: { list: [{ id: "main", runtime: { type: "acp", acp } }] },
+  }) as unknown as KaijiBotConfig;
+
+const meta = {
+  backend: "antigravity",
+  agent: "main",
+  runtimeSessionName: "antigravity:s1",
+  mode: "persistent" as const,
+  state: "idle" as const,
+  lastActivityAt: 1,
+};
+const ready = (sessionKey: string): AcpSessionResolution => ({
+  kind: "ready",
+  sessionKey,
+  meta,
+});
+
+function fakeManager(sessionKey: string) {
+  // As the real manager: nothing until a session is initialized, ready from then on.
+  let started = false;
+  const manager = {
+    initializeSession: vi.fn(async () => {
+      started = true;
+      return {
+        runtime: {},
+        handle: { sessionKey, backend: "antigravity", runtimeSessionName: "antigravity:s1" },
+        meta,
+      };
+    }),
+    resolveSession: vi.fn(
+      (): AcpSessionResolution => (started ? ready(sessionKey) : { kind: "none", sessionKey }),
+    ),
+  };
+  return manager;
+}
+
+describe("resolveAgentAcpRuntimeDefault", () => {
+  it("reads the ACP runtime an agent is configured with, and nothing for the others", () => {
+    expect(resolveAgentAcpRuntimeDefault(acpBot(), "main")).toEqual({
+      backend: "antigravity",
+      cwd: "/ws/bot",
+    });
+    const embedded = {
+      agents: { list: [{ id: "main", runtime: { type: "embedded" } }] },
+    } as unknown as KaijiBotConfig;
+    expect(resolveAgentAcpRuntimeDefault(embedded, "main")).toBeNull();
+    expect(resolveAgentAcpRuntimeDefault(acpBot(), "other")).toBeNull();
+    expect(resolveAgentAcpRuntimeDefault(acpBot(), "Main")).toEqual({
+      backend: "antigravity",
+      cwd: "/ws/bot",
+    });
+  });
+});
+
+describe("isDirectConversationSessionKey", () => {
+  it("knows a conversation with one interlocutor from a group, a job or a spawned session", () => {
+    for (const key of [
+      "agent:main:main",
+      "agent:main:direct:ou_1",
+      "agent:main:feishu:direct:ou_1",
+      "agent:main:ui:kai",
+    ]) {
+      expect(isDirectConversationSessionKey(key), key).toBe(true);
+    }
+    for (const key of [
+      "agent:main:feishu:group:oc_1",
+      "agent:main:feishu:group:oc_1:topic:12",
+      "agent:main:cron:isolation-1",
+      "agent:main:acp:s1",
+      "agent:main:subagent:abc",
+    ]) {
+      expect(isDirectConversationSessionKey(key), key).toBe(false);
+    }
+  });
+});
+
+describe("startAcpSessionForConfiguredAgent", () => {
+  it("starts the ACP session of an ACP bot's conversation on the spot, as a spawn would", async () => {
+    const manager = fakeManager("agent:main:main");
+    const resolution = await startAcpSessionForConfiguredAgent({
+      cfg: acpBot(),
+      sessionKey: "agent:main:main",
+      manager: manager as unknown as AcpSessionManager,
+    });
+    expect(manager.initializeSession).toHaveBeenCalledTimes(1);
+    expect(manager.initializeSession).toHaveBeenCalledWith({
+      cfg: acpBot(),
+      sessionKey: "agent:main:main",
+      agent: "main",
+      mode: "persistent",
+      cwd: "/ws/bot",
+      backendId: "antigravity",
+    });
+    expect(resolution).toEqual(ready("agent:main:main"));
+  });
+
+  it("falls back to the bot's workspace and to the configured backend", async () => {
+    const cfg = {
+      acp: { enabled: true, backend: "antigravity" },
+      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+    } as unknown as KaijiBotConfig;
+    const manager = fakeManager("agent:main:direct:ou_1");
+    await startAcpSessionForConfiguredAgent({
+      cfg,
+      sessionKey: "agent:main:direct:ou_1",
+      manager: manager as unknown as AcpSessionManager,
+    });
+    expect(manager.initializeSession).toHaveBeenCalledWith({
+      cfg,
+      sessionKey: "agent:main:direct:ou_1",
+      agent: "main",
+      mode: "persistent",
+      cwd: resolveAgentWorkspaceDir(cfg, "main"),
+      backendId: "antigravity",
+    });
+  });
+
+  it("leaves a group, a job, another bot and a disabled dispatch to the embedded loop", async () => {
+    for (const [cfg, sessionKey] of [
+      [acpBot(), "agent:main:feishu:group:oc_1"],
+      [acpBot(), "agent:main:cron:isolation-1"],
+      [{ agents: { list: [{ id: "main" }] } } as unknown as KaijiBotConfig, "agent:main:main"],
+      [acpBot(), "agent:other:main"],
+      [
+        {
+          acp: { enabled: true, dispatch: { enabled: false } },
+          agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+        } as unknown as KaijiBotConfig,
+        "agent:main:main",
+      ],
+    ] as const) {
+      const manager = fakeManager(sessionKey);
+      const resolution = await startAcpSessionForConfiguredAgent({
+        cfg,
+        sessionKey,
+        manager: manager as unknown as AcpSessionManager,
+      });
+      expect(resolution, sessionKey).toEqual({ kind: "none", sessionKey });
+      expect(manager.initializeSession, sessionKey).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses to start what the agent policy forbids", async () => {
+    const cfg = {
+      acp: { enabled: true, allowedAgents: ["other"] },
+      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+    } as unknown as KaijiBotConfig;
+    const manager = fakeManager("agent:main:main");
+    const error = await startAcpSessionForConfiguredAgent({
+      cfg,
+      sessionKey: "agent:main:main",
+      manager: manager as unknown as AcpSessionManager,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AcpRuntimeError);
+    expect(error).toMatchObject({ code: "ACP_SESSION_INIT_FAILED" });
+    expect(manager.initializeSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("startAcpSessionForConfiguredAgent over the real manager", () => {
+  const dirs: string[] = [];
+  afterEach(async () => {
+    await managerTesting.resetAcpSessionManagerForTests();
+    registryTesting.resetAcpRuntimeBackendsForTests();
+    for (const dir of dirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("gives a main conversation of an ACP bot its own ACP session, once", async () => {
+    const dir = fs.mkdtempSync("/tmp/kaijibot-acp-agent-default-");
+    dirs.push(dir);
+    const ensureSession = vi.fn(async (input: { sessionKey: string }) => ({
+      sessionKey: input.sessionKey,
+      backend: "antigravity",
+      runtimeSessionName: `antigravity:${input.sessionKey}`,
+    }));
+    const runtime: AcpRuntime = {
+      ensureSession,
+      runTurn: async function* () {},
+      cancel: async () => {},
+      close: async () => {},
+    };
+    registerAcpRuntimeBackend({ id: "antigravity", runtime });
+    const cfg = {
+      session: { store: `${dir}/sessions.json` },
+      acp: { enabled: true, dispatch: { enabled: true } },
+      agents: { list: [{ id: "main", runtime: { type: "acp", acp: { backend: "antigravity" } } }] },
+    } as unknown as KaijiBotConfig;
+    const manager = new AcpSessionManager();
+
+    expect(manager.resolveSession({ cfg, sessionKey: "agent:main:main" })).toEqual({
+      kind: "none",
+      sessionKey: "agent:main:main",
+    });
+    const started = await startAcpSessionForConfiguredAgent({
+      cfg,
+      sessionKey: "agent:main:main",
+      manager,
+    });
+    expect(started.kind).toBe("ready");
+    expect(ensureSession).toHaveBeenCalledTimes(1);
+    expect(loadSessionStore(`${dir}/sessions.json`)["agent:main:main"]?.acp).toMatchObject({
+      backend: "antigravity",
+      agent: "main",
+      mode: "persistent",
+    });
+
+    // From here on the conversation resolves on its own; nothing starts a second session.
+    expect(manager.resolveSession({ cfg, sessionKey: "agent:main:main" }).kind).toBe("ready");
+    await startAcpSessionForConfiguredAgent({ cfg, sessionKey: "agent:main:main", manager });
+    expect(ensureSession).toHaveBeenCalledTimes(1);
+  });
+});

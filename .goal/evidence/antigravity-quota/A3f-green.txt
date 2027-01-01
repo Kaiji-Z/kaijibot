@@ -1,0 +1,41 @@
+== A3f green — 2027-01-01 16:25
+$ pnpm test src/acp/control-plane/agent-default.test.ts
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+exit=0
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts
+ Test Files  1 passed (1)
+      Tests  37 passed (37)
+exit=0
+
+$ pnpm test src/acp
+ Test Files  30 passed (30)
+      Tests  293 passed (293)
+exit=0
+
+$ pnpm test src/auto-reply/reply/dispatch-acp.test.ts src/auto-reply/reply/dispatch-acp-delivery.test.ts src/auto-reply/reply/dispatch-acp-command-bypass.test.ts src/auto-reply/reply/dispatch-from-config.acp-abort.test.ts src/auto-reply/reply/dispatch-from-config.reply-dispatch.test.ts
+ Test Files  5 passed (5)
+      Tests  64 passed (64)
+exit=0
+
+$ pnpm test src/auto-reply/reply/commands-acp.test.ts src/agents/acp-spawn.test.ts src/channels/plugins
+      Tests  34 passed | 1 skipped (35)
+ Test Files  54 passed | 1 skipped (55)
+      Tests  363 passed | 6 skipped (369)
+exit=0
+
+$ pnpm test extensions/antigravity
+ Test Files  6 passed (6)
+      Tests  40 passed (40)
+exit=0
+
+$ pnpm check
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0
+
+$ pnpm exec oxfmt --check (changed files)
+All matched files use the correct format.
+Finished in 28ms on 4 files using 12 threads.
+exit=0
