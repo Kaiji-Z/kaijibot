@@ -176,6 +176,22 @@ describe("createAntigravityRuntime", () => {
     expect(existsSync(join(geminiDir, "sessions"))).toBe(true);
   });
 
+  it("logs agy's last words when it ends before answering, and keeps the error the operator can act on", async () => {
+    const { runtime, diagnose } = harness([
+      ...asAntigravity,
+      "--stderr-on-start=segmentation fault",
+      "--exit-on-start=139",
+    ]);
+    // The chat keeps the one-line reason with its next step; the words agy wrote are for the log.
+    await expect(runtime.ensureSession(ensure({ cwd: tmpdir() }))).rejects.toMatchObject({
+      code: "ACP_SESSION_INIT_FAILED",
+      message: "Antigravity's agent process ended before it answered.",
+    });
+    expect(diagnose).toHaveBeenCalledWith(
+      expect.stringMatching(/code 139[\s\S]*segmentation fault/),
+    );
+  });
+
   it("keeps one process per session and resumes an earlier session by id, without sending the identity again", async () => {
     const { runtime, sent, logs } = harness();
     const first = await runtime.ensureSession(ensure({ resumeSessionId: "s-old" }));

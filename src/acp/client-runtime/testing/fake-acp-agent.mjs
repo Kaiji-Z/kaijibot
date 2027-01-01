@@ -14,6 +14,7 @@
 //   --prompt-error=<code>        answer session/prompt with this JSON-RPC error code
 //   --giant-line                 write 32 MiB without a newline, then wait
 //   --exit-on-start=<code>       exit immediately with this code
+//   --stderr-on-start=<text>    write this to stderr first (what an agent says before it refuses)
 //   --replay                     mark the first streamed chunk _meta.isReplay
 //   --agent-name=<name>          the agentInfo.name to answer initialize with (default fake-acp-agent)
 //   --agent-version=<version>    the agentInfo.version to answer with (default 0.0.1)
@@ -70,6 +71,9 @@ function notify(method, params) {
   send({ jsonrpc: "2.0", method, params });
 }
 
+if (flag("--stderr-on-start")) {
+  process.stderr.write(`${flag("--stderr-on-start")}\n`);
+}
 if (exitOnStart !== undefined) {
   process.exit(Number(exitOnStart));
 }

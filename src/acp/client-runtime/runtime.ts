@@ -283,6 +283,17 @@ export function connectAcpAgent(input: AcpConnectInput): AcpAgentClient {
   peer.signal.addEventListener("abort", () => abort.abort(new Error("ACP connection ended")), {
     once: true,
   });
+  // An agent that ends before it answered says why on stderr, if it says anything: the last of
+  // it goes to the diagnostic line, and rides on the failure the waiting requests get.
+  let lastWords = "";
+  void agent.exited.then(({ code, signal }) => {
+    lastWords = agent.stderrTail().trim().slice(-400);
+    if (lastWords) {
+      diagnose(
+        `ACP agent ended (code ${code ?? "null"}, signal ${signal ?? "null"}): ${lastWords}`,
+      );
+    }
+  });
 
   peer.onNotification("session/update", (params) => {
     const event = readAcpSessionEvent(params);

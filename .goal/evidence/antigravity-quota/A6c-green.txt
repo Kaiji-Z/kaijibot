@@ -1,0 +1,24 @@
+$ pnpm test src/acp/client-runtime/runtime.test.ts; pnpm test extensions/antigravity; pnpm test src/acp; pnpm check
+# 2027-01-01 — after: when the agent process ends, the last of what it wrote to stderr (why it refused) goes to the diagnostic line as "ACP agent ended (code …, signal …): …"; the error the chat gets stays the one-line reason with its next step. The words are for the log.
+
+## client-runtime
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+exit=0
+
+## extensions/antigravity
+ Test Files  10 passed (10)
+      Tests  64 passed (64)
+exit=0
+
+## src/acp (whole lane)
+ Test Files  31 passed (31)
+      Tests  306 passed (306)
+exit=0
+
+## pnpm check
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+exit=0

@@ -1,0 +1,16 @@
+$ pnpm test src/acp/client-runtime/runtime.test.ts; pnpm test extensions/antigravity
+# 2027-01-01 — before: an agent that exits before answering leaves only "the process ended"; the words it wrote to stderr (why it refused) reach neither the diagnostic line nor the error. Found on the lab gateway: agy ended at launch and nothing said why.
+
+## client
+     × hands the agent's last words on stderr to the diagnostic line when it exits before answering 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called with arguments: [ StringMatching{…} ]
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 passed (22)
+
+## ext
+     × says why agy ended before answering, in its own words, and logs its last words 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [Function] to throw error matching /ended before it answered.*segmentatio…/ but got 'Antigravity\'s agent process ended be…'
+ Test Files  1 failed | 9 passed (10)
+      Tests  1 failed | 63 passed (64)

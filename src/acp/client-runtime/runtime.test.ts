@@ -382,6 +382,22 @@ describe("AcpAgentClient over a scripted agent process", () => {
     await expect(client.exited).resolves.toMatchObject({ code: 3 });
   });
 
+  it("hands the agent's last words on stderr to the diagnostic line when it exits before answering", async () => {
+    // An agent that refuses to start says why on stderr (a lab gateway's agy did, 2027-01-01);
+    // without the line the operator reads only "the process ended".
+    const diagnose = vi.fn();
+    const { client } = await start(
+      ["--stderr-on-start=agy: cannot find the language server", "--exit-on-start=2"],
+      { diagnose },
+    );
+    await client.initialize().catch(() => {});
+    await client.exited;
+    expect(diagnose).toHaveBeenCalledWith(
+      expect.stringMatching(/agy: cannot find the language server/),
+    );
+    await client.close().catch(() => {});
+  });
+
   it("keeps the agent's own error code, and reads -32000 as auth required", async () => {
     const failing = await start(["--prompt-error=-32603"]);
     await failing.client.initialize();
