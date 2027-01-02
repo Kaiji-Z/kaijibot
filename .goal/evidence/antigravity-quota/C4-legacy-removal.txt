@@ -73,5 +73,5 @@
 
 ## 没做的
 - 第 ④ 处（src/agents/cli-credentials.ts:13）等操作者定范围；建议是只删「拿别家 CLI 的凭据来调 API」的同步与写回（auth-profiles/external-cli-sync.ts、oauth.ts 的写回），纪元与 doctor 留着。不在本轮代做。
-- 实验室目录（/tmp/kaijibot-lab-a6、/tmp/b2-lab、/tmp/a7-diag）与 10 个 ~/.gemini/sessions/kaijibot-* 槽位在本证据提交之后清理，见下一条记录。
+- 实验室已清（2027-01-02 11:05，先看清再删）：删前 /tmp/kaijibot-lab-a6 179M / 65 项、/tmp/b2-lab 84K、/tmp/a7-diag 208K，都是 2027-01-01/02 的实验目录；10 个 ~/.gemini/sessions/kaijibot-* 槽位 dated 2027-01-01 21:56 → 2027-01-02 04:02，sessions 目录里没有别的条目；lsof 没有进程占着。连同本目标在 /tmp 的 26 个 a1–c4 前缀草稿与几份运行日志一起删了（内容都在证据目录里）。/tmp 下别的 kaijibot* 条目来路不明，没动；生产网关（18789）只做了一次只读探测，/api/status 200。
 
