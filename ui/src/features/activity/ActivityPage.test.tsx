@@ -1070,9 +1070,10 @@ describe("ActivityPage — the history before the connection", () => {
     await waitFor(() => {
       expect(screen.getByTestId("activity-history")).toBeTruthy();
     });
-    // The banner names the gap: since the last moment the page has (the reply it read) until
-    // the hello that brought it back.
-    const covered = asked + 1000;
+    // The banner names the gap: since the last moment the page has — the reply it read, at the
+    // moment it ended (a backfilled assistant row sits at timestamp + durationMs) — until the
+    // hello that brought it back.
+    const covered = asked + 1000 + 1000;
     const backAt = connectedAt + 20_000;
     answers.push("refuse");
     act(() => {
@@ -1094,6 +1095,47 @@ describe("ActivityPage — the history before the connection", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("activity-gap")).toBeNull();
     });
+  });
+
+  // The gap starts where the buffer's coverage ends, and a backfilled assistant row sits at its
+  // END (timestamp + durationMs, backfill.ts), not at its start. The test above reads that moment
+  // off the real clock, and in the second of each minute where a reply's start and end fall in
+  // different minutes it expected 14:45 against the page's 14:46 (2027-01-02). The clock is fixed
+  // on that boundary here, so it is met on every run.
+  it("the gap starts at the reply's end, across the minute boundary between its start and its end", async () => {
+    // 14:00:08 → connected 13:59:58 → asked 13:57:58 → the reply starts at 13:57:59 and ends at 13:58:00.
+    vi.useFakeTimers({ now: new Date(2027, 0, 2, 14, 0, 8, 0).getTime(), toFake: ["Date"] });
+    const { stores, socket, answers, connectedAt } = gapRig();
+    const asked = connectedAt - 120_000;
+    answers.push([
+      { role: "user", content: "读一下", timestamp: asked },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "更早的回复" }],
+        stopReason: "stop",
+        timestamp: asked + 1000,
+        durationMs: 1000,
+      },
+    ]);
+    await handshake(socket);
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-history")).toBeTruthy();
+    });
+    const started = asked + 1000;
+    const ended = asked + 1000 + 1000;
+    // The fixture really straddles a minute: otherwise this test proves nothing.
+    expect(new Date(started).getMinutes()).not.toBe(new Date(ended).getMinutes());
+    const backAt = connectedAt + 20_000;
+    answers.push("refuse");
+    act(() => {
+      stores.activity.markConnected(backAt);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("activity-gap")).toBeTruthy();
+    });
+    expect(screen.getByTestId("activity-gap").textContent).toContain(
+      `Records from ${twoDigit(new Date(ended).getHours())}:${twoDigit(new Date(ended).getMinutes())} to ${twoDigit(new Date(backAt).getHours())}:${twoDigit(new Date(backAt).getMinutes())} were not read`,
+    );
   });
 
   it("back in view after a while the gap since the buffer's last moment is read; a moment away reads nothing", async () => {

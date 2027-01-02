@@ -1,0 +1,51 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/ActivityPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:52801) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/activity/ActivityPage.test.tsx (26 tests) 447ms
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  15:18:23
+   Duration  895ms (transform 74ms, setup 5ms, import 208ms, tests 447ms, environment 199ms)
+
+run 1 exit 0
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/ActivityPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:52846) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/activity/ActivityPage.test.tsx (26 tests) 444ms
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  15:18:24
+   Duration  870ms (transform 48ms, setup 6ms, import 184ms, tests 444ms, environment 199ms)
+
+run 2 exit 0
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/ActivityPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:52891) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/activity/ActivityPage.test.tsx (26 tests) 438ms
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  15:18:25
+   Duration  862ms (transform 50ms, setup 6ms, import 183ms, tests 438ms, environment 200ms)
+
+run 3 exit 0

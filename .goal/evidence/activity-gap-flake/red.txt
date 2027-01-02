@@ -1,0 +1,57 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/activity/ActivityPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:52699) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ |ui| ui/src/features/activity/ActivityPage.test.tsx (26 tests | 1 failed) 447ms
+     ✓ shows one row per edge with verb, object, duration and outcome 33ms
+     ✓ filters narrow by bot and by kind 13ms
+     ✓ lays one bar per run on the bot lane; failed is danger; a click opens the bot page 10ms
+     ✓ a subagent run draws nested inside its parent's bar 6ms
+     ✓ 暂停滚动 freezes the timeline clock; resuming lets it tick again 8ms
+     ✓ the plain address is the diary (D1); the board is reached by its own address 7ms
+     ✓ the board's address is the board: one card per conversation in the column of where it stands 9ms
+     ✓ an open question moves its conversation to 「等你」 3ms
+     ✓ a conversation with nothing to show has no card; one used today that the page never saw has 3ms
+     ✓ the header says when the buffer holds what happened before the connection 3ms
+     ✓ one card per run, newest first: the stamp, the reply's first line, what it touched 3ms
+     ✓ what a card touched names three things and counts the rest; a question touches nothing 3ms
+     ✓ a run waiting on a question wears 在等你 and points at 需要你 3ms
+     ✓ is read once the connection is up and the sessions are in, once per page; a later visit reads nothing more 23ms
+     ✓ a read that every conversation refused is asked again, later, until one comes back 67ms
+     ✓ a read refused every time is asked a few times, then no more 76ms
+     ✓ after a reconnect the gap is read once: a turn that ended while away is a card once, an open live run is closed under its own id with its words 12ms
+     ✓ a hello that comes while the first read is out is not lost: once that read lands, the gap is read 11ms
+     ✓ a refused gap read is the banner 「hh:mm–hh:mm 的记录没读到 · 重试」, and the retry reads the same gap again 13ms
+     × the gap starts at the reply's end, across the minute boundary between its start and its end 12ms
+     ✓ back in view after a while the gap since the buffer's last moment is read; a moment away reads nothing 7ms
+     ✓ the pause survives leaving the page; scrolling the wall up pauses the clock too, and the bottom resumes it 14ms
+     ✓ names itself where the topbar does not — 动态 with today's date; 「从 hh:mm 连接起」 is the footer's small print 37ms
+     ✓ the now line: one row of pills counting the cards; a tap lists that kind alone, and a running run is a card only there 7ms
+     ✓ away for more than half an hour: one line says what was done since, with its coverage; a short absence or a first visit says nothing 6ms
+     ✓ a quiet day says so once the records were read; the gateway away says so in the footer and claims nothing 58ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/features/activity/ActivityPage.test.tsx > ActivityPage — the history before the connection > the gap starts at the reply's end, across the minute boundary between its start and its end
+AssertionError: expected 'Records from 13:58 to 14:00 were not …' to contain 'Records from 13:57 to 14:00 were not …'
+
+Expected: "Records from 13:57 to 14:00 were not read"
+Received: "Records from 13:58 to 14:00 were not read.Retry"
+
+ ❯ ui/src/features/activity/ActivityPage.test.tsx:1135:60
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 25 passed (26)
+   Start at  15:18:09
+   Duration  908ms (transform 77ms, setup 5ms, import 218ms, tests 447ms, environment 201ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
