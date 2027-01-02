@@ -7,10 +7,11 @@ import type { MsgContext } from "../templating.js";
 import { loadGetReplyModuleForTest } from "./get-reply.test-loader.js";
 
 /**
- * A bot that runs on a vendor's agent (`agents.list[].runtime.type = "acp"`) has no model of its
- * own. Its conversations are answered there, by the dispatch — but KaijiBot's own commands in
- * such a conversation (`/acp model`) go to KaijiBot's command layer, which needs no model. The
- * reply pipeline must not stop them at the model it resolves before anything else.
+ * A bot may name no model of its own. A conversation of such a bot that was switched to a
+ * vendor's agent (`/model <vendor>/<model>`) is answered there, by the dispatch — which never
+ * comes here. KaijiBot's own commands in it (`/acp model`) go to KaijiBot's command layer, which
+ * needs no model. The reply pipeline must not stop them at the model it resolves before anything
+ * else.
  */
 
 const mocks = vi.hoisted(() => ({

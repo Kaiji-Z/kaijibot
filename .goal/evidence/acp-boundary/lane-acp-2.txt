@@ -1,0 +1,49 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/acp
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |acp| src/acp/runtime/session-meta.test.ts (1 test) 238ms
+ ✓ |acp| src/acp/control-plane/manager.test.ts (55 tests) 364ms
+ ✓ |acp| src/acp/control-plane/backend-models.test.ts (12 tests) 186ms
+ ✓ |acp| src/acp/server.startup.test.ts (4 tests) 203ms
+ ✓ |acp| src/acp/translator.stop-reason.test.ts (16 tests) 60ms
+ ✓ |acp| src/acp/control-plane/agent-default.test.ts (12 tests) 76ms
+ ✓ |acp| src/acp/runtime/turn-transcript.test.ts (11 tests) 109ms
+ ✓ |acp| src/acp/persistent-bindings.test.ts (30 tests) 53ms
+ ✓ |acp| src/acp/client.test.ts (51 tests) 15ms
+ ✓ |acp| src/acp/persistent-bindings.lifecycle.test.ts (4 tests) 13ms
+ ✓ |acp| src/acp/control-plane/session-identity.test.ts (4 tests) 15ms
+ ✓ |acp| src/acp/terms-red-line.test.ts (1 test) 5ms
+ ✓ |acp| src/acp/translator.session-rate-limit.test.ts (21 tests) 12ms
+ ✓ |acp| src/acp/translator.cancel-scoping.test.ts (8 tests) 6ms
+ ✓ |acp| src/acp/client-runtime/requests.test.ts (8 tests) 5ms
+ ✓ |acp| src/acp/translator.prompt-prefix.test.ts (5 tests) 5ms
+ ✓ |acp| src/acp/runtime/permission-approval.test.ts (6 tests) 4ms
+ ✓ |acp| src/acp/control-plane/manager.launch-input.test.ts (3 tests) 4ms
+ ✓ |acp| src/acp/client-runtime/events.test.ts (7 tests) 4ms
+ ✓ |acp| src/acp/translator.replay.test.ts (3 tests) 3ms
+ ✓ |acp| src/acp/runtime/registry.test.ts (9 tests) 3ms
+ ✓ |acp| src/acp/control-plane/runtime-cache.test.ts (2 tests) 3ms
+ ✓ |acp| src/acp/client-runtime/limits.test.ts (4 tests) 2ms
+ ✓ |acp| src/acp/runtime/session-identifiers.test.ts (5 tests) 2ms
+ ✓ |acp| src/acp/session.test.ts (5 tests) 3ms
+ ✓ |acp| src/acp/session-mapper.test.ts (2 tests) 2ms
+ ✓ |acp| src/acp/translator.set-session-mode.test.ts (3 tests) 4ms
+ ✓ |acp| src/acp/approval-classifier.test.ts (9 tests) 3ms
+ ✓ |acp| src/acp/runtime/errors.test.ts (3 tests) 2ms
+ ✓ |acp| src/acp/policy.test.ts (4 tests) 2ms
+ ✓ |acp| src/acp/event-mapper.test.ts (1 test) 2ms
+ ✓ |acp| src/acp/runtime/error-text.test.ts (2 tests) 1ms
+ ✓ |acp| src/acp/secret-file.test.ts (2 tests) 1ms
+ ✓ |acp| src/acp/client-runtime/runtime.test.ts (22 tests) 2106ms
+     ✓ fails a request that passes its deadline as a timeout and asks the agent to drop it  343ms
+     ✓ fails the connection when one frame passes the line cap  881ms
+
+ Test Files  34 passed (34)
+      Tests  335 passed (335)
+   Start at  18:17:10
+   Duration  2.20s (transform 294ms, setup 122ms, import 2.10s, tests 3.51s, environment 1ms)
+

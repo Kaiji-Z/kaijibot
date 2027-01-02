@@ -304,13 +304,16 @@ implemented in `src/gateway/server-methods/*.ts`.
   active default agent workspace.
 - `acp.session.models` (`{ sessionKey }`, 2027-01-02) says whether the conversation
   comes to a vendor's own agent — `conversation: "switched"` (moved there with
-  `/model <vendor>/<model>`) or `"configured"` (its bot is set on the vendor), `null`
-  when it does not — and lists the vendor account's models as the session's agent
-  states them (`backend`, `current`, `models: [{ id, name? }]`). Before the
-  conversation's first message on a configured bot there is no session to read yet:
-  the vendor is named with `models: []` and a `reason` code. Nothing is started for a
-  conversation that does not run on a vendor's agent; the way there is the `/model`
-  command.
+  `/model <vendor>/<model>`), `null` when it does not — and lists the vendor account's
+  models as the session's agent states them (`backend`, `current`, `models: [{ id,
+name? }]`). A bot's configuration puts no conversation there since 2027-01-02
+  (`.goal/SPEC-acp-boundary.md`); `"configured"`, answered by the gateways of
+  v2027.1.2 alone, stays in the result schema as a literal so a client of that
+  release keeps parsing, and is no longer sent. While a switched conversation has no
+  live session — after a gateway restart, until its next message or a `/model` starts
+  one — the vendor is named with `models: []` and a `reason` code. Nothing is started
+  for a conversation that does not run on a vendor's agent; the way there is the
+  `/model` command.
 - `acp.session.model` (`{ sessionKey, model }`) switches that conversation's live
   session to one of the listed models — what `/acp model` does — and keeps the choice
   with the conversation as `/model <vendor>/<model>` leaves it (a session that has to

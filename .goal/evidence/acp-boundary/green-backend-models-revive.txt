@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/acp/control-plane/backend-models.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |acp| src/acp/control-plane/backend-models.test.ts (12 tests) 223ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:28:13
+   Duration  537ms (transform 125ms, setup 6ms, import 268ms, tests 223ms, environment 0ms)
+

@@ -19,7 +19,7 @@
 ## 3. 做了什么
 
 - **核心**：`resolveAcpConversation` 只剩 `switched`（`src/acp/control-plane/agent-default.ts`）；删掉 `resolveAgentAcpRuntimeDefault`、`isAcpConfiguredAgentConversation`、`startAcpSessionForConfiguredAgent`（同文件）、`isAcpConfiguredAgent`（`src/acp/policy.ts`）、`/model` 指令里的 `botRunsVendorAgent` 分支（`directive-handling.*`）；`kaijibot agent` 命令只接会话已有的会话，不再起（`src/agents/agent-command.ts`）。协议里 `conversation` 的 `"configured"` 字面量保留（给 v2027.1.2 的客户端），网关不再答它。`agents.list[].runtime` 这个键**保留**：它是 OpenClaw 时期 `bindings` 里 `type: "acp"` 绑定的默认值（`acp-configured-binding-consumer.ts`），与机器人自己的会话无关——所以没有加「加载时警告」（选项里那句写早了），只改了配置帮助文案（`src/config/schema.help.ts`，基线已重生成）。
-- **进化心跳**：提示词改为「值得 → 调工具再说；不值得 / 没有这些工具 → 只回 `HEARTBEAT_OK`」（中英），首句不变（显示规则靠它认）；`src/infra/heartbeat-runner.ts` 不再把进化信号的 `HEARTBEAT_OK` 还原成消息发出去。
+- **进化心跳**：提示词改为「值得 → 调工具再说；不值得 / 没有这些工具 → 只回 `HEARTBEAT_OK`」（中英），首句不变（显示规则靠它认）。判断点因此挪到了调用工具之前（审查时补记，操作者知情）：旧提示词第一步无条件调 `evaluate_skill_evolution`，而这个工具一被调用就生成并保存技能（生产记录 46 次调用里 39 次带保存路径），「不值得」只是事后的一句话；现在一眼不值得的模式不再生成、保存技能。这与 AGENTS.md 一直写的流程（不值得 → 忽略信号）一致；`src/infra/heartbeat-runner.ts` 不再把进化信号的 `HEARTBEAT_OK` 还原成消息发出去。
 - **界面**：机器人页去掉「默认运行在」（`ui/src/features/system/bots/BotsModelTab.tsx`，两条 i18n 键删除）；对话页的厂商分支只剩「切过去的会话」（`ui/src/rpc/acp.ts`、`picker-options.ts`、`BotPage.tsx`、`use-vendor-conversation.ts`）；模型保存不再碰 `runtime`，配置里残留的原样留着。
 - **文档**：`AGENTS.md`（ACP 一节、消息流、配置、进化一节）、`docs/tools/acp-agents.md`、`docs/web/control-ui.md`、`docs/ACCEPTANCE.md`（§2 加 Silence 行与反向一条，§11/§12 的「配置在厂商上」改为 Legacy config）。
 
@@ -59,3 +59,19 @@
 生产：没有写。网关日志显示操作者当天 17:11:01 自己在控制界面把 λ汪汪λ 改了回去（`config.patch write actor=kaijibot-control-ui`，随后热重载 `agents.list`），只读核对配置里已没有任何 `runtime`。那段对话的 agy 会话可能还开着，到网关重启或在那段对话里发 `/model zai/glm-5.3-flash` 为止。
 
 未做：真浏览器。机器人页去掉一个字段、对话页厂商分支收窄，只有单测覆盖。
+
+## 审查记录（2027-01-02，操作者：「提交，然后你审查一遍本会话做的内容有没有不合理的地方」）
+
+五个原子提交之后重读全部改动（`ff790ff0` 核心、`d39af1f4` 进化静默、`b271aa8c` 界面、`51da72c6` 文档、`a481c54b` 规格与证据）。找到并修掉的：
+
+| 发现                                                                                                                                                                                                                                               | 性质                                                                                                                          | 处理                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 已切到厂商的对话在网关重启后没有活的会话；此时在对话页点开厂商那格，走探针把会话拉起来——但不带这段对话切过去的模型，而探针结束时会话被保留。对话从此跑在厂商的默认模型上，界面显示的还是切过去的那个                                               | 上一个目标留下的缺陷（探针路径起会话没带模型），不是这次引入的；红色确认（`red-backend-models-revive.txt`：1 失败 / 11 通过） | `startConversationAcpSession` 统一从会话记录取模型，不管谁起会话；目标后端不是对话切过去的那个时不带（另一条用例钉住）。acp 车道 34 文件 / 335 通过（`lane-acp-2.txt`）                                                                                    |
+| `docs/gateway/protocol.md` 还把 `conversation: "configured"` 写成现行行为；§11 的范围行「a bot configured to run on…」；系统页方法表把 `acp.backends` 挂在机器人节下、注释说是为「默认运行在」；四处注释说「已切换的对话在第一条消息之前没有会话」 | 这次改漏的残留与不准确的注释                                                                                                  | 逐处改正：协议文档写明只有 `switched`、`configured` 只为 v2027.1.2 客户端保留字面量；范围行改为「切过去的对话」；`acp.backends` 从机器人节移出（它属于对话页的选择器）；注释改为「网关重启后、下一条消息或 `/model` 之前没有活会话」（切换本身就会起会话） |
+| `agent-default.ts` 里 `\|\| cfg.acp?.backend` 这一段走不到                                                                                                                                                                                         | 死代码                                                                                                                        | 随上一条一起去掉                                                                                                                                                                                                                                           |
+| 判断点挪到调用工具之前（见 §3）                                                                                                                                                                                                                    | 是有意为之，但提交前没向操作者点明                                                                                            | SPEC 写明，汇报时说明                                                                                                                                                                                                                                      |
+
+没有改、留着的（已向操作者说明）：
+
+- `kaijibot agent` 命令与 OpenAI 兼容接口上的已切换对话，重启后不会把厂商会话拉起来（改动前后都如此：旧的 `startAcpSessionForConfiguredAgent` 只服务「配置在厂商上」的机器人）——那条路径落到嵌入式循环，而记录里的 `providerOverride` 指向的是后端名。
+- 厂商自己的模型（Gemini）对新提示词的服从没有实测：真模型两轮都是 GLM，且代操作者登录不被允许。

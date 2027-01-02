@@ -108,8 +108,9 @@ export function pickerAgents(params: {
   return [
     kaijibot,
     ...ids.map((id): PickerAgent => {
-      // The page's answer stands while the conversation runs on the vendor with a session; a
-      // switched conversation before its first message has none, and the reading is asked for.
+      // The page's answer stands while the conversation runs on the vendor with a live session;
+      // after a gateway restart it has none until a message or a `/model` starts it again, and
+      // the reading is asked for.
       const live =
         params.vendor &&
         params.vendor.backend === id &&

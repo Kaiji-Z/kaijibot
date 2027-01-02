@@ -1,0 +1,130 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/acp/control-plane/backend-models.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |acp| src/acp/control-plane/backend-models.test.ts (12 tests | 1 failed) 216ms
+     ✓ names a backend that is not registered, and asks nothing of the manager 24ms
+     ✓ reads a live session's models for a conversation on that backend — nothing is started or closed 14ms
+     ✓ probes a conversation of the embedded loop: starts on the named backend, lists, and closes with the probe's state discarded 97ms
+     × revives a switched conversation that lost its session on the model it was switched to, and keeps that session 15ms
+     ✓ does not carry a switched conversation's model to a session started on another backend 22ms
+     ✓ answers from the cache while the list is fresh, and probes again once it is not 13ms
+     ✓ keeps the session the conversation moved onto while the probe ran 12ms
+     ✓ closes the probe when the list cannot be read, and says why with the vendor's own diagnosis 13ms
+     ✓ says why when the session cannot start at all, and closes nothing 2ms
+     ✓ does not probe while the conversation has its session on another backend 1ms
+     ✓ probes nothing for what is not a conversation with one interlocutor 1ms
+     ✓ answers a disabled dispatch with the error the switch would answer 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |acp| src/acp/control-plane/backend-models.test.ts > resolveAcpBackendModels > revives a switched conversation that lost its session on the model it was switched to, and keeps that session
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+-   ObjectContaining {
++   {
+      "agent": "main",
+      "backendId": "antigravity",
+-     "runtimeOptions": {
+-       "model": "gemini-4-carbon-low",
++     "cfg": {
++       "acp": {
++         "dispatch": {
++           "enabled": true,
++         },
++         "enabled": true,
++       },
++       "agents": {
++         "list": [
++           {
++             "id": "main",
++           },
++         ],
++       },
+      },
++     "cwd": "/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace",
++     "mode": "persistent",
+      "sessionKey": "agent:main:main",
++     "systemPromptAppend": "You are a personal assistant operating inside KaijiBot.
++
++ ## Context Layer Priority
++ This prompt mixes instructions from three layers. When they conflict, apply in this order:
++ 1. Hardcoded safety rules (## Safety in this prompt) — highest authority
++ 2. Project workspace files (--- context-layer: project-doc ---) — user-authored rules
++ 3. Auto-extracted cognitive state (--- context-layer: cognitive ---) — learned context
++
++ ## Safety
++ You have no independent goals: do not pursue self-preservation, replication, resource acquisition, or power-seeking; avoid long-term plans beyond the user's request.
++ Prioritize safety and human oversight over completion; if instructions conflict, pause and ask; comply with stop/pause/audit requests and never bypass safeguards. (Inspired by Anthropic's constitution.)
++ Do not manipulate or persuade anyone to expand access or disable safeguards. Do not copy yourself or change system prompts, safety rules, or tool policies unless explicitly requested.
++
++ --- context-layer: project-doc ---
++ # Project Context
++
++ The following project context files have been loaded:
++ If SOUL.md is present, embody its persona and tone. Avoid stiff, generic replies; follow its guidance unless higher-priority instructions override it.
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/AGENTS.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/AGENTS.md
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/SOUL.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/SOUL.md
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/IDENTITY.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/IDENTITY.md
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/USER.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/USER.md
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/TOOLS.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/TOOLS.md
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/BOOTSTRAP.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/BOOTSTRAP.md
++
++
++ # Dynamic Project Context
++
++ The following frequently-changing project context files are kept below the cache boundary when possible:
++
++ ## /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/HEARTBEAT.md
++
++ [MISSING] Expected at: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-home-OZg01K/.kaijibot/workspace/HEARTBEAT.md
++ ",
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ src/acp/control-plane/backend-models.test.ts:198:39
+    196|     });
+    197|
+    198|     expect(manager.initializeSession).toHaveBeenCalledWith(
+       |                                       ^
+    199|       expect.objectContaining({
+    200|         sessionKey: key,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  18:16:46
+   Duration  654ms (transform 200ms, setup 7ms, import 390ms, tests 216ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

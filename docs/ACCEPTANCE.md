@@ -403,7 +403,7 @@ the pre-multi-user turn.
 
 ## 11. Vendor Agent Conversation (厂商 agent 回答的对话 — Antigravity over ACP)
 
-> Scope: a bot configured to run on a vendor's own agent — Google Antigravity's `agy acp`,
+> Scope: a conversation switched to a vendor's own agent — Google Antigravity's `agy acp`,
 > on the user's own Antigravity sign-in and subscription quota — driven by KaijiBot over ACP.
 > The sign-in is the vendor's own (`agy login`, or `/acp login` from the chat); no credential
 > file is read or copied, no internal endpoint is called, agy itself is not modified. The

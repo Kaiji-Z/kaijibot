@@ -1,0 +1,7 @@
+tsgo exit=0
+lint exit=0
+format exit=0
+ui exit=0
+files exit=0
+check:ci exit=0
+DONE

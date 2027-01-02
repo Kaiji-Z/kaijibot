@@ -1,0 +1,24 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/auto-reply/reply/get-reply.model-less-command.test.ts src/gateway/server-methods/acp.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/server-methods/acp.test.ts (14 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  18:29:39
+   Duration  285ms (transform 41ms, setup 7ms, import 239ms, tests 5ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.model-less-command.test.ts (4 tests) 298ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  18:29:40
+   Duration  367ms (transform 132ms, setup 7ms, import 28ms, tests 298ms, environment 0ms)
+

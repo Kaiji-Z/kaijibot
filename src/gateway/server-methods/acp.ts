@@ -62,8 +62,9 @@ export const acpSessionHandlers: GatewayRequestHandlers = {
       ...(backend ? { backend } : {}),
     };
     const manager = getAcpSessionManager();
-    // Before a switched conversation's first message there is no session to read the account's
-    // models off; said in so many words, not as the failure it would read as.
+    // A switched conversation's session is not there after a gateway restart, until its next
+    // message or a `/model` starts it again; said in so many words, not as the failure it would
+    // read as.
     if (manager.resolveSession({ cfg, sessionKey }).kind !== "ready") {
       respond(
         true,
