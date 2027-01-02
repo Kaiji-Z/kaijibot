@@ -172,7 +172,7 @@ export async function resolveAcpBackendModels(params: {
 }): Promise<AcpBackendModelsAnswer> {
   const { cfg, sessionKey, manager } = params;
   const now = params.now ?? Date.now;
-  const backendId = normalizeText(params.backend).toLowerCase();
+  const backendId = normalizeText(params.backend)?.toLowerCase() ?? "";
   const refuse = (
     reason: string,
     message: string,

@@ -1,0 +1,20 @@
+9:     ✓ names the vendor and lists the account's models for a conversation switched to it, with the one it runs 2ms
+10:     ✓ answers nothing to pick for a conversation that does not run on a vendor's agent 0ms
+11:     ✓ names the vendor with no models when its session is not there yet — a configured bot's conversation before the first message 0ms
+12:     ✓ refuses params it cannot read 1ms
+13:     ✓ switches the live session to a model the account offers and keeps the choice with the conversation 1ms
+14:     ✓ refuses a model the account does not offer and names the ones it does; nothing is written 0ms
+15:     ✓ takes the id as given from an agent that lists no models 0ms
+16:     ✓ refuses a conversation that does not run on a vendor's agent 0ms
+17:     ✓ says why when the switch fails 0ms
+18:     × names the registered backends, each with whether it is healthy 3ms (retry x1)
+19:     × reads a vendor's models for a conversation that does not run on it, and moves nothing 0ms (retry x1)
+20:     × answers the reason and the vendor's own diagnosis when the models could not be read 0ms (retry x1)
+21:     × refuses params it cannot read 0ms (retry x1)
+22: ✓ |gateway| src/gateway/method-scopes.test.ts (56 tests) 4ms
+24:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+26: FAIL  |gateway| src/gateway/server-methods/acp.test.ts > acp.backends > names the registered backends, each with whether it is healthy
+27: FAIL  |gateway| src/gateway/server-methods/acp.test.ts > acp.backends > names the registered backends, each with whether it is healthy
+40: FAIL  |gateway| src/gateway/server-methods/acp.test.ts > acp.backend.models > reads a vendor's models for a conversation that does not run on it, and moves nothing
+41: FAIL  |gateway| src/gateway/server-methods/acp.test.ts > acp.backend.models > reads a vendor's models for a conversation that does not run on it, and moves nothing
+54: FAIL  |gateway| src/gateway/server-methods/acp.test.ts > acp.backend.models > answers the reason and the vendor's own diagnosis when the models could not be read

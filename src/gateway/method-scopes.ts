@@ -93,6 +93,8 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "models.list",
     // The Control UI model picker on a conversation that runs on a vendor's agent (C2): list.
     "acp.session.models",
+    // The picker's agent row: the registered backends (.goal/SPEC-model-picker-vendor.md).
+    "acp.backends",
     "tools.catalog",
     "tools.effective",
     "agents.list",
@@ -189,6 +191,9 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "sessions.patch",
     // ...and switch the live session's model (what /acp model does).
     "acp.session.model",
+    // ...and read a vendor's models for a conversation not on it yet: a probe session may start
+    // for the reading (closed again), which is the vendor's process, not a mere read.
+    "acp.backend.models",
     "sessions.reset",
     "sessions.delete",
     "sessions.compact",

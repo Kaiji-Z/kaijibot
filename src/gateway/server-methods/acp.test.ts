@@ -12,6 +12,16 @@ const mocks = vi.hoisted(() => ({
   setSessionConfigOption: vi.fn(),
   updateSessionStore: vi.fn(),
   emitSessionsChanged: vi.fn(),
+  listAcpRuntimeBackends: vi.fn(),
+  resolveAcpBackendModels: vi.fn(),
+}));
+
+vi.mock("../../acp/runtime/registry.js", () => ({
+  listAcpRuntimeBackends: mocks.listAcpRuntimeBackends,
+}));
+
+vi.mock("../../acp/control-plane/backend-models.js", () => ({
+  resolveAcpBackendModels: mocks.resolveAcpBackendModels,
 }));
 
 vi.mock("../../acp/control-plane/agent-default.js", () => ({
@@ -60,7 +70,9 @@ const STORE = {
   [key]: { sessionId: "s-1", model: "gemini-4-carbon-low", updatedAt: 10 },
 };
 
-async function call(method: "acp.session.models" | "acp.session.model", params: unknown) {
+type AcpMethod = "acp.session.models" | "acp.session.model" | "acp.backends" | "acp.backend.models";
+
+async function call(method: AcpMethod, params: unknown) {
   // A holder, not a `let`: the respond callback's assignment is invisible to control flow.
   const held: { value: RespondCall | null } = { value: null };
   await acpSessionHandlers[method]({
@@ -92,6 +104,8 @@ beforeEach(() => {
   mocks.updateSessionStore.mockImplementation(async (_path, mutator) =>
     mutator(structuredClone(STORE)),
   );
+  mocks.listAcpRuntimeBackends.mockReset();
+  mocks.resolveAcpBackendModels.mockReset();
 });
 
 describe("acp.session.models", () => {
@@ -240,5 +254,100 @@ describe("acp.session.model", () => {
     expect(ok).toBe(false);
     expect(error?.code).toBe(ErrorCodes.INVALID_REQUEST);
     expect(error?.details).toEqual({ reason: "ACP_BACKEND_UNSUPPORTED_CONTROL" });
+  });
+});
+
+// 「先读后搬」(.goal/SPEC-model-picker-vendor.md §3.2): the picker's agent row, and a vendor's
+// models for a conversation that does not run on it yet — read, never moved.
+describe("acp.backends", () => {
+  it("names the registered backends, each with whether it is healthy", async () => {
+    mocks.listAcpRuntimeBackends.mockReturnValue([
+      { id: "antigravity", healthy: true },
+      { id: "acpx", healthy: false },
+    ]);
+
+    const [ok, payload] = await call("acp.backends", {});
+
+    expect(ok).toBe(true);
+    expect(payload).toEqual({
+      backends: [
+        { id: "antigravity", healthy: true },
+        { id: "acpx", healthy: false },
+      ],
+    });
+  });
+});
+
+describe("acp.backend.models", () => {
+  it("reads a vendor's models for a conversation that does not run on it, and moves nothing", async () => {
+    mocks.resolveAcpConversation.mockReturnValue(null);
+    mocks.resolveAcpBackendModels.mockResolvedValue({
+      ok: true,
+      backend: "antigravity",
+      current: null,
+      models: MODELS,
+      source: "probe",
+    });
+
+    const [ok, payload] = await call("acp.backend.models", {
+      sessionKey: key,
+      backend: "antigravity",
+    });
+
+    expect(ok).toBe(true);
+    expect(payload).toEqual({
+      ok: true,
+      backend: "antigravity",
+      current: null,
+      models: MODELS,
+      source: "probe",
+    });
+    expect(mocks.resolveAcpBackendModels).toHaveBeenCalledWith({
+      cfg: expect.anything(),
+      sessionKey: key,
+      backend: "antigravity",
+      manager: expect.anything(),
+    });
+    // A reading is not a change: nothing is switched, no event is sent.
+    expect(mocks.setSessionConfigOption).not.toHaveBeenCalled();
+    expect(mocks.updateSessionStore).not.toHaveBeenCalled();
+    expect(mocks.emitSessionsChanged).not.toHaveBeenCalled();
+  });
+
+  it("answers the reason and the vendor's own diagnosis when the models could not be read", async () => {
+    mocks.resolveAcpConversation.mockReturnValue(null);
+    mocks.resolveAcpBackendModels.mockResolvedValue({
+      ok: false,
+      backend: "antigravity",
+      models: [],
+      reason: "ACP_SESSION_INIT_FAILED",
+      message: "This conversation has no running Antigravity session.",
+      doctor: {
+        ok: false,
+        code: "AGY_SIGN_IN_REQUIRED",
+        message: "Antigravity is not signed in on this machine.",
+      },
+    });
+
+    const [ok, payload] = await call("acp.backend.models", {
+      sessionKey: key,
+      backend: "antigravity",
+    });
+
+    // A success frame: the picker shows the reason and the way on, not a failed request.
+    expect(ok).toBe(true);
+    expect(payload).toMatchObject({
+      ok: false,
+      backend: "antigravity",
+      reason: "ACP_SESSION_INIT_FAILED",
+      doctor: { code: "AGY_SIGN_IN_REQUIRED" },
+    });
+  });
+
+  it("refuses params it cannot read", async () => {
+    const [ok, , error] = await call("acp.backend.models", { sessionKey: key });
+    expect(ok).toBe(false);
+    expect(error?.code).toBe(ErrorCodes.INVALID_REQUEST);
+    expect(mocks.resolveAcpBackendModels).not.toHaveBeenCalled();
   });
 });

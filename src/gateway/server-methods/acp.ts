@@ -1,13 +1,16 @@
 import { resolveAcpConversation } from "../../acp/control-plane/agent-default.js";
+import { resolveAcpBackendModels } from "../../acp/control-plane/backend-models.js";
 import { getAcpSessionManager } from "../../acp/control-plane/manager.js";
 import { formatAcpRuntimeErrorText } from "../../acp/runtime/error-text.js";
 import { AcpRuntimeError, toAcpRuntimeError } from "../../acp/runtime/errors.js";
+import { listAcpRuntimeBackends } from "../../acp/runtime/registry.js";
 import { loadConfig } from "../../config/config.js";
 import { updateSessionStore } from "../../config/sessions/store.js";
 import { applyModelOverrideToSessionEntry } from "../../sessions/model-overrides.js";
 import {
   ErrorCodes,
   errorShape,
+  validateAcpBackendModelsParams,
   validateAcpSessionModelParams,
   validateAcpSessionModelsParams,
 } from "../protocol/index.js";
@@ -23,10 +26,21 @@ import { assertValidParams } from "./validation.js";
 // `acp.session.model` switches the live session to one of them and keeps the choice with the
 // conversation, as `/model <vendor>/<model>` leaves it. A conversation that does not run on a
 // vendor's agent is told so — nothing is started for it; the way there is the `/model` command.
+//
+// The picker's agent row (.goal/SPEC-model-picker-vendor.md): `acp.backends` names the registered
+// backends — one agent each; `acp.backend.models` reads a vendor's models for a conversation that
+// does not run on it yet (a probe session lists them and is closed again — read, never moved;
+// control-plane/backend-models.ts). Its `ok: false` answers are successes here: the picker shows
+// the reason and the way on, where a failed request would read as a broken picker.
 
 function readSessionKey(params: unknown): string | null {
   const raw = (params as { sessionKey?: unknown } | null)?.sessionKey;
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+function readBackendId(params: unknown): string {
+  const raw = (params as { backend?: unknown } | null)?.backend;
+  return typeof raw === "string" ? raw.trim() : "";
 }
 
 export const acpSessionHandlers: GatewayRequestHandlers = {
@@ -183,5 +197,27 @@ export const acpSessionHandlers: GatewayRequestHandlers = {
     if (entryWritten) {
       emitSessionsChanged(context, { sessionKey, reason: "patch" });
     }
+  },
+
+  "acp.backends": async ({ respond }) => {
+    respond(true, { backends: listAcpRuntimeBackends() }, undefined);
+  },
+
+  "acp.backend.models": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateAcpBackendModelsParams, "acp.backend.models", respond)) {
+      return;
+    }
+    const sessionKey = readSessionKey(params) ?? "";
+    const backend = readBackendId(params);
+    const cfg = loadConfig();
+    const answer = await resolveAcpBackendModels({
+      cfg,
+      sessionKey,
+      backend,
+      manager: getAcpSessionManager(),
+    });
+    // No `sessions.changed`: a reading moves nothing. A probe's meta comes and goes before this
+    // answers, and the conversation's row is not what changed.
+    respond(true, answer, undefined);
   },
 };

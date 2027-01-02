@@ -1,0 +1,8 @@
+ ✓ |gateway| src/gateway/channel-status-patches.test.ts (1 test) 1ms
+ ✓ |gateway| src/gateway/protocol/push.test.ts (1 test) 1ms
+
+ Test Files  245 passed (245)
+      Tests  2627 passed | 2 skipped (2629)
+   Start at  14:03:42
+   Duration  53.70s (transform 3.50s, setup 805ms, import 58.33s, tests 146.83s, environment 10ms)
+

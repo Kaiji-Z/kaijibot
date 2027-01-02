@@ -52,6 +52,8 @@ import {
   AcpSessionModelsParamsSchema,
   type AcpSessionModelParams,
   AcpSessionModelParamsSchema,
+  type AcpBackendModelsParams,
+  AcpBackendModelsParamsSchema,
   type UiUsersListParams,
   UiUsersListParamsSchema,
   type UiUsersCreateParams,
@@ -437,6 +439,9 @@ export const validateAcpSessionModelsParams = compileTypeBoxValidator<AcpSession
 );
 export const validateAcpSessionModelParams = compileTypeBoxValidator<AcpSessionModelParams>(
   AcpSessionModelParamsSchema,
+);
+export const validateAcpBackendModelsParams = compileTypeBoxValidator<AcpBackendModelsParams>(
+  AcpBackendModelsParamsSchema,
 );
 export const validateUiUsersListParams =
   compileTypeBoxValidator<UiUsersListParams>(UiUsersListParamsSchema);

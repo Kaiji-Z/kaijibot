@@ -54,3 +54,78 @@ export const AcpSessionModelResultSchema = Type.Object(
 );
 
 export type AcpSessionModelResult = { ok: true; backend?: string; model: string };
+
+// The picker's agent row (.goal/SPEC-model-picker-vendor.md): one agent per registered backend,
+// and a backend's models for a conversation that does not run on it yet — read without moving
+// the conversation (a probe session lists them and is closed again). `ok: false` is an answer
+// the picker shows — the reason, and the vendor's own diagnosis when its session could not
+// start — not a failed request.
+
+export const AcpBackendInfoSchema = Type.Object(
+  { id: NonEmptyString, healthy: Type.Boolean() },
+  { additionalProperties: false },
+);
+
+export type AcpBackendInfo = { id: string; healthy: boolean };
+
+export const AcpBackendsResultSchema = Type.Object(
+  { backends: Type.Array(AcpBackendInfoSchema) },
+  { additionalProperties: false },
+);
+
+export type AcpBackendsResult = { backends: AcpBackendInfo[] };
+
+export const AcpBackendModelsParamsSchema = Type.Object(
+  { sessionKey: NonEmptyString, backend: NonEmptyString },
+  { additionalProperties: false },
+);
+
+export type AcpBackendModelsParams = { sessionKey: string; backend: string };
+
+export const AcpBackendDoctorSchema = Type.Object(
+  {
+    ok: Type.Boolean(),
+    code: Type.Optional(Type.String()),
+    message: Type.String(),
+    installCommand: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+
+export type AcpBackendDoctor = {
+  ok: boolean;
+  code?: string;
+  message: string;
+  installCommand?: string;
+};
+
+export const AcpBackendModelsResultSchema = Type.Object(
+  {
+    ok: Type.Boolean(),
+    backend: Type.String(),
+    /** The account's models; empty when `ok` is false. */
+    models: Type.Array(AcpSessionModelSchema),
+    /** The model the conversation's own session runs on the vendor; null when it runs on none. */
+    current: Type.Optional(Type.Union([NonEmptyString, Type.Null()])),
+    /** Where the list was read: the conversation's live session, a fresh reading, or the cache. */
+    source: Type.Optional(
+      Type.Union([Type.Literal("session"), Type.Literal("cache"), Type.Literal("probe")]),
+    ),
+    /** Why no models are listed when none are. */
+    reason: Type.Optional(Type.String()),
+    message: Type.Optional(Type.String()),
+    doctor: Type.Optional(AcpBackendDoctorSchema),
+  },
+  { additionalProperties: false },
+);
+
+export type AcpBackendModelsResult = {
+  ok: boolean;
+  backend: string;
+  models: AcpSessionModel[];
+  current?: string | null;
+  source?: "session" | "cache" | "probe";
+  reason?: string;
+  message?: string;
+  doctor?: AcpBackendDoctor;
+};

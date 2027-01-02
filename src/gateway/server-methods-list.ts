@@ -135,6 +135,8 @@ const BASE_METHODS = [
   "attention.ack",
   "acp.session.models",
   "acp.session.model",
+  "acp.backends",
+  "acp.backend.models",
   "ui.users.list",
   "ui.users.create",
   "ui.users.rename",

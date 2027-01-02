@@ -317,6 +317,25 @@ implemented in `src/gateway/server-methods/*.ts`.
   start again starts on it), then sends `sessions.changed` as `sessions.patch` does.
   An id the account does not offer is refused with the list; a conversation that is
   not on a vendor's agent is refused.
+- `acp.backends` (`{ }`, 2027-01-02) names the registered vendor backends —
+  `backends: [{ id, healthy }]`, in registration order; one agent each to the Control
+  UI's model picker (`.goal/SPEC-model-picker-vendor.md`). Ids only: a backend carries
+  no display name.
+- `acp.backend.models` (`{ sessionKey, backend }`, 2027-01-02) reads a vendor's models
+  for a conversation that does not run on it yet — 「先读后搬」. The conversation's own
+  live session on that backend is read (`source: "session"`, with `current`); a
+  reading younger than ten minutes is answered from the cache (`"cache"`); otherwise a
+  probe session starts on the named backend, lists, and is closed again with its state
+  discarded before this answers (`"probe"`, `current: null`) — unless the conversation
+  came to run on the backend meanwhile (a `/model` pick during the probe reuses the
+  session). Nothing here moves the conversation: that is the `/model <vendor>/<model>`
+  command, which the picker sends. `{ ok: false, models: [], reason, message }` — with
+  the vendor's own `doctor: { ok, code?, message, installCommand? }` when its session
+  could not start (`AGY_SIGN_IN_REQUIRED`…) — is a success frame the picker shows, not
+  a failed request. Reasons: `ACP_BACKEND_MISSING`, `ACP_DISPATCH_DISABLED`,
+  `ACP_SESSION_OTHER_BACKEND` (the conversation's session is on another backend),
+  `ACP_NOT_A_CONVERSATION`, and the start's own error code. The method may start a
+  vendor process for the reading, so it is an operator-admin method.
 - `sessions.usage` returns per-session usage summaries.
 - `sessions.usage.timeseries` returns timeseries usage for one session.
 - `sessions.usage.logs` returns usage log entries for one session.

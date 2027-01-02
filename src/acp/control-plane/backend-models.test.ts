@@ -175,7 +175,7 @@ describe("resolveAcpBackendModels", () => {
     });
     // The conversation did not move: its entry still names no vendor.
     const after = readAcpSessionEntry({ sessionKey: key, cfg: modelBot });
-    expect(after.entry?.providerOverride).toBeUndefined();
+    expect(after?.entry?.providerOverride).toBeUndefined();
   });
 
   it("answers from the cache while the list is fresh, and probes again once it is not", async () => {
