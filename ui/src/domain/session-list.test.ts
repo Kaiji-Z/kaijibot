@@ -19,6 +19,9 @@ const row = (key: string, over: Partial<SessionRow> = {}): SessionRow => ({
   ...over,
 });
 
+// The clock the list is read at; the fixtures' times are milliseconds after the epoch.
+const NOW = 1;
+
 describe("listableSessions", () => {
   it("lists the bot's own conversation first, then its sessions freshest first", () => {
     const list = listableSessions({
@@ -39,6 +42,7 @@ describe("listableSessions", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(list.map((entry) => entry.key)).toEqual([
       "agent:writer:main",
@@ -57,6 +61,7 @@ describe("listableSessions", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(list).toEqual([
       {
@@ -88,6 +93,7 @@ describe("listableSessions", () => {
       roomSessionKeys: roomSessionKeysOf(rooms),
       mainTitle: "Main",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(list.map((entry) => entry.key)).toEqual([
       "agent:writer:main",
@@ -104,9 +110,35 @@ describe("listableSessions", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(list.find((entry) => entry.key === "agent:writer:dashboard:busy")?.running).toBe(true);
     expect(list.find((entry) => entry.main)?.running).toBe(false);
+  });
+
+  // 2027-01-02: a cron job's row said `running` for three days across two gateway restarts; no
+  // run lasts two hours by the gateway's own rules, so a `running` row older than that is a
+  // leftover (domain/bot-status.ts) and the list does not say 在处理 for it.
+  it("a running row older than any run can last does not say so", () => {
+    const STALE = 2 * 60 * 60_000;
+    const startedAt = 10 * STALE;
+    const listAt = (now: number) =>
+      listableSessions({
+        rows: {
+          "agent:writer:dashboard:busy": row("agent:writer:dashboard:busy", {
+            status: "running",
+            startedAt,
+          }),
+        },
+        botId: "writer",
+        roomSessionKeys: new Set(),
+        mainTitle: "Main",
+        untitledTitle: "Untitled",
+        now,
+      });
+
+    expect(listAt(startedAt + STALE).find((entry) => !entry.main)?.running).toBe(true);
+    expect(listAt(startedAt + STALE + 1).find((entry) => !entry.main)?.running).toBe(false);
   });
 
   it("the bot's own conversation keeps its fixed title, whatever was said last", () => {
@@ -121,6 +153,7 @@ describe("listableSessions", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(list[0]?.title).toBe("Main conversation");
   });
@@ -189,6 +222,7 @@ describe("pinned, search and day groups", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
 
   it("a pinned session goes on top, before the bot's own; the rest keep their order", () => {
@@ -239,6 +273,7 @@ describe("pinned, search and day groups", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(searchSessions(entries, " ci ").map((entry) => entry.key)).toEqual([
       "agent:w:dashboard:ci",
@@ -265,6 +300,7 @@ describe("pinned, search and day groups", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
     });
     expect(groupSessions(entries, now).map((group) => group.bucket)).toEqual(["today"]);
   });
@@ -294,6 +330,7 @@ describe("a named user's own conversation", () => {
       roomSessionKeys: new Set(),
       mainTitle: "Main conversation",
       untitledTitle: "Untitled",
+      now: NOW,
       user: { id: "kaiji", name: "Kaiji" },
     });
     expect(list.map((entry) => entry.key)).toEqual([

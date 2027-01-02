@@ -58,7 +58,35 @@ function stepLineOf(run: RunView): BotStatus["stepText"] {
  * decision … surface_error reason=timeout`). A row is not believed when the newest run the page
  * saw on it has ended, and nothing newer is in flight.
  */
-function staleRunning(row: SessionRow, runs: readonly RunView[]): boolean {
+/**
+ * How long a `running` row is believed without a run in flight: twice what a cron turn may
+ * take (the gateway cuts one off at an hour — `AGENT_TURN_SAFETY_TIMEOUT_MS` in
+ * `src/cron/service/timeout-policy.ts`). Past it no run of this gateway can still be live, so
+ * the row is a leftover. Recorded 2027-01-02 (production, three days): a cron job's row said
+ * `running` from one morning's run through two gateway restarts — the job's end never reached
+ * the gateway's writer and the page never saw a run on that session to contradict it — and the
+ * bot card read 「在干活 · 已 3 天」. The gateway now closes leftovers at boot and the cron job
+ * settles its own row; this is the last line for a row neither reaches.
+ */
+export const STALE_RUNNING_ROW_MS = 2 * 60 * 60_000;
+
+/**
+ * Whether a session row's `running` is to be believed at `now`, by the row alone: it says so,
+ * and its run started within the bound. Judged by the start, not the update — a job that runs
+ * daily touches its row every day while the start it left behind grows old.
+ */
+export function runningRowBelieved(row: SessionRow | undefined, now: number): boolean {
+  if (row?.status !== "running") {
+    return false;
+  }
+  const since = row.startedAt ?? row.updatedAt;
+  return typeof since !== "number" || now - since <= STALE_RUNNING_ROW_MS;
+}
+
+function staleRunning(row: SessionRow, runs: readonly RunView[], now: number): boolean {
+  if (!runningRowBelieved(row, now)) {
+    return true;
+  }
   const mine = runs.filter((run) => run.sessionKey === row.key);
   if (mine.some((run) => run.state === "running")) {
     return false;
@@ -70,15 +98,19 @@ function staleRunning(row: SessionRow, runs: readonly RunView[]): boolean {
 }
 
 /** Whether a session is in fact busy: a run in flight, or a row that says so and is believed.
- * `runs` are the runs of that session. */
-export function sessionBusy(row: SessionRow | undefined, runs: readonly RunView[]): boolean {
+ * `runs` are the runs of that session; `now` the clock the row's age is read against. */
+export function sessionBusy(
+  row: SessionRow | undefined,
+  runs: readonly RunView[],
+  now: number,
+): boolean {
   if (runs.some((run) => run.state === "running")) {
     return true;
   }
   if (!row || row.status !== "running") {
     return false;
   }
-  return !staleRunning(row, runs);
+  return !staleRunning(row, runs, now);
 }
 
 /**
@@ -130,7 +162,9 @@ export function deriveBotStatus(activity: BotActivity, now: number): BotStatus {
     .filter((run) => run.state === "running")
     .toSorted((a, b) => runUpdatedAt(a) - runUpdatedAt(b))
     .at(-1);
-  const runningRow = rows.find((entry) => entry.status === "running" && !staleRunning(entry, runs));
+  const runningRow = rows.find(
+    (entry) => entry.status === "running" && !staleRunning(entry, runs, now),
+  );
   if (runningRun || runningRow) {
     const run = runningRun;
     const since = run?.startedAt ?? runningRow?.startedAt ?? runningRow?.updatedAt ?? now;

@@ -104,7 +104,8 @@ export function boardCardsOf(args: {
       ...runs.filter((run) => run.state !== "running").map((run) => run.endMs ?? 0),
     );
     const endedSince = newestEnd >= (row.startedAt ?? 0);
-    const running = sessionBusy(row, mine) && !(runs.length > 0 && !openInBuffer && endedSince);
+    const running =
+      sessionBusy(row, mine, args.now) && !(runs.length > 0 && !openInBuffer && endedSince);
     // What the page did not see (a channel's conversation, a turn before the backfill) still
     // counts while the row says it was touched in the wall's day.
     const touched =

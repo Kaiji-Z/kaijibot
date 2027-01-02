@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { GatewayFrame } from "../gateway/frames.ts";
 import { EMPTY_BOTS_STATE, type BotsState } from "../state/botsStore.ts";
 import {
+  STALE_RUNNING_ROW_MS,
   deriveBotStatus,
   formatDuration,
   formatWaited,
+  runningRowBelieved,
   sessionBusy,
   sortBots,
 } from "./bot-status.ts";
@@ -228,11 +230,11 @@ describe("a session row the gateway left running after a stop", () => {
       NOW,
     );
     expect(status.state).toBe("idle");
-    expect(sessionBusy(stoppedRow, [stopped])).toBe(false);
+    expect(sessionBusy(stoppedRow, [stopped], NOW)).toBe(false);
   });
 
   it("is believed while nothing the page saw says otherwise — a run joined mid-flight", () => {
-    expect(sessionBusy(stoppedRow, [])).toBe(true);
+    expect(sessionBusy(stoppedRow, [], NOW)).toBe(true);
     expect(
       deriveBotStatus({ bot: bot(), rows: [stoppedRow], runs: [], attention: [] }, NOW).state,
     ).toBe("working");
@@ -240,7 +242,7 @@ describe("a session row the gateway left running after a stop", () => {
 
   it("a newer run in flight makes it busy again; a stopped run settles its own session's row only", () => {
     const again = newRun("r-again", "agent:main:main", 9000);
-    expect(sessionBusy(stoppedRow, [stopped, again])).toBe(true);
+    expect(sessionBusy(stoppedRow, [stopped, again], NOW)).toBe(true);
     const status = deriveBotStatus(
       { bot: bot(), rows: [stoppedRow], runs: [stopped, again], attention: [] },
       NOW,
@@ -248,7 +250,74 @@ describe("a session row the gateway left running after a stop", () => {
     expect(status.state).toBe("working");
     expect(status.runId).toBe("r-again");
     const subagentRow = row({ key: "agent:main:subagent:x", status: "running", startedAt: 1000 });
-    expect(sessionBusy(subagentRow, [stopped])).toBe(true);
+    expect(sessionBusy(subagentRow, [stopped], NOW)).toBe(true);
+  });
+});
+
+// Recorded 2027-01-02 (production, three days): a cron job's row said `running` from one
+// morning's run through two gateway restarts. The job's end never reached the gateway's writer
+// and the page never saw a run on that session to contradict it, so the bot card read
+// 「在干活 · 已 3 天」. No run lasts that long by the gateway's own rules (a cron turn is cut off
+// at an hour), so past a bound a `running` row is a leftover and is not believed. The gateway
+// now closes leftovers at boot and the cron job settles its own row; this is the last line for
+// a row neither reaches.
+describe("a running row older than any run can last", () => {
+  const HOUR = 60 * 60_000;
+  const leftoverRow = row({
+    key: "agent:main:cron:9a34",
+    status: "running",
+    startedAt: NOW - 3 * 24 * HOUR,
+    // Each day's run touched the row: the update time is fresh, the start is not.
+    updatedAt: NOW - 10 * 60_000,
+  });
+
+  it("is not believed: the bot is idle, not working for three days", () => {
+    const status = deriveBotStatus(
+      { bot: bot(), rows: [leftoverRow], runs: [], attention: [] },
+      NOW,
+    );
+    expect(status.state).toBe("idle");
+    expect(sessionBusy(leftoverRow, [], NOW)).toBe(false);
+    expect(runningRowBelieved(leftoverRow, NOW)).toBe(false);
+  });
+
+  it("the bound is two hours — twice what a cron turn may take; inside it the row is believed", () => {
+    expect(STALE_RUNNING_ROW_MS).toBe(2 * HOUR);
+    expect(runningRowBelieved(row({ status: "running", startedAt: NOW - 2 * HOUR + 1 }), NOW)).toBe(
+      true,
+    );
+    expect(runningRowBelieved(row({ status: "running", startedAt: NOW - 2 * HOUR - 1 }), NOW)).toBe(
+      false,
+    );
+  });
+
+  it("a run the page holds open is believed whatever the row's start says", () => {
+    const live = newRun("r-live", "agent:main:cron:9a34", NOW - 5 * 60_000);
+    expect(sessionBusy(leftoverRow, [live], NOW)).toBe(true);
+    expect(
+      deriveBotStatus({ bot: bot(), rows: [leftoverRow], runs: [live], attention: [] }, NOW).state,
+    ).toBe("working");
+  });
+
+  it("a row without a start is judged by its update time; one with neither is given the benefit", () => {
+    expect(runningRowBelieved(row({ status: "running", updatedAt: NOW - 60_000 }), NOW)).toBe(true);
+    expect(runningRowBelieved(row({ status: "running", updatedAt: NOW - 3 * HOUR }), NOW)).toBe(
+      false,
+    );
+    expect(runningRowBelieved(row({ status: "running", updatedAt: undefined }), NOW)).toBe(true);
+  });
+
+  it("a row that is not running is never running, whatever its times", () => {
+    expect(runningRowBelieved(row({ status: "done", startedAt: NOW - 1000 }), NOW)).toBe(false);
+    expect(runningRowBelieved(undefined, NOW)).toBe(false);
+  });
+
+  it("the idle card's last activity is the row's update, not its stale start", () => {
+    const status = deriveBotStatus(
+      { bot: bot(), rows: [leftoverRow], runs: [], attention: [] },
+      NOW,
+    );
+    expect(status.lastAt).toBe(NOW - 10 * 60_000);
   });
 });
 

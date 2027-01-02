@@ -69,6 +69,7 @@ afterEach(() => {
   getGatewayConnection().stop();
   sockets.restore();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("BotPage history pull", () => {
@@ -440,6 +441,9 @@ describe("BotPage conversation state", () => {
     // state — every conversation of it. With the bot's own conversation busy, a side
     // conversation's composer went into steer mode: each message left as sessions.steer into an
     // idle session.
+    // The rows' times are this test's own; the page reads a `running` row against the clock
+    // (a row older than any run can last is not believed), so the clock is the rows' too.
+    vi.useFakeTimers({ now: 9_500, toFake: ["Date"] });
     await handshake();
     act(() => {
       appRouter.navigate("bot", { id: "main", session: "agent:main:dashboard:s1" });
@@ -534,6 +538,7 @@ describe("BotPage 重新生成", () => {
   });
 
   it("while the conversation runs, no reply offers it", async () => {
+    vi.useFakeTimers({ now: 3_500, toFake: ["Date"] });
     await openIdle();
     await screen.findByTestId("regenerate-button");
     act(() => {
@@ -726,6 +731,7 @@ describe("BotPage 编辑重发", () => {
   });
 
   it("while the conversation runs, no message offers it", async () => {
+    vi.useFakeTimers({ now: 5_500, toFake: ["Date"] });
     await openIdle();
     await screen.findByTestId("edit-button");
     act(() => {

@@ -1,3 +1,4 @@
+import { runningRowBelieved } from "./bot-status.ts";
 import { plainMarks } from "./lead-line.ts";
 import { ENVELOPE_MARK_RE, stripPreview } from "./timeline.ts";
 import type { SessionRow } from "./types.ts";
@@ -15,7 +16,7 @@ export type SessionListEntry = {
   /** The bot's own conversation (`agent:<id>:main`). */
   main: boolean;
   updatedAt: number;
-  /** The gateway's row says a run is in flight. */
+  /** The gateway's row says a run is in flight, and the row is young enough for that to be so. */
   running: boolean;
   /** The user keeps this conversation on top (chat-parity C4); absent when they do not. */
   pinned?: boolean;
@@ -104,6 +105,8 @@ export function listableSessions(args: {
   untitledTitle: string;
   /** The current Control UI user (U3): its own conversation is the list's main one. */
   user?: UiUser | null;
+  /** The clock the rows' `running` is believed against (domain/bot-status.ts). */
+  now: number;
 }): SessionListEntry[] {
   const main = sessionMainKey(args.botId, args.user);
   const prefix = dashboardPrefix(args.botId);
@@ -123,7 +126,7 @@ export function listableSessions(args: {
       title: sessionTitleOf(row, args.untitledTitle),
       main: false,
       updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : 0,
-      running: row.status === "running",
+      running: runningRowBelieved(row, args.now),
       ...(row.pinned ? { pinned: true } : {}),
       ...(words ? { lastMessage: words } : {}),
     });
@@ -137,7 +140,7 @@ export function listableSessions(args: {
     title: mainRow?.label?.trim() || args.mainTitle,
     main: true,
     updatedAt: typeof mainRow?.updatedAt === "number" ? mainRow.updatedAt : 0,
-    running: mainRow?.status === "running",
+    running: runningRowBelieved(mainRow, args.now),
     // The own conversation is always first: it has no pin of its own.
     ...(mainWords ? { lastMessage: mainWords } : {}),
   });

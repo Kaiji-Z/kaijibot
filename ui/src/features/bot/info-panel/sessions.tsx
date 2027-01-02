@@ -2,7 +2,7 @@ import { Pencil, Pin, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { getGatewayConnection } from "../../../app/gateway-connection.ts";
 import { appRouter } from "../../../app/router.ts";
-import { formatRelative } from "../../../domain/bot-status.ts";
+import { formatRelative, sessionBusy } from "../../../domain/bot-status.ts";
 import {
   groupSessions,
   listableSessions,
@@ -53,6 +53,7 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
   const { t } = useI18n();
   const stores = useStores();
   const rows = stores.bots((state) => state.rows);
+  const runs = stores.bots((state) => state.runs);
   const rooms = stores.coordination((state) => state.rooms);
   const connected = useConnectionStore((state) => state.status) === "connected";
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
   const mainTitle = t("info.mainSession");
   const untitledTitle = t("info.untitledSession");
   const currentUser = useCurrentUiUser();
+  const now = Date.now();
   const sessions = useMemo(
     () =>
       listableSessions({
@@ -78,12 +80,14 @@ export function SessionsTab({ botId, sessionKey }: { botId: string; sessionKey: 
         mainTitle,
         untitledTitle,
         user: currentUser,
+        now,
       }),
-    [rows, botId, rooms, mainTitle, untitledTitle, currentUser],
+    [rows, botId, rooms, mainTitle, untitledTitle, currentUser, now],
   );
   const openRow = rows[sessionKey];
-  const running = openRow?.status === "running";
-  const now = Date.now();
+  // A run in flight, or a row that says so and is not older than any run can last.
+  const openRuns = Object.values(runs).filter((run) => run.sessionKey === sessionKey);
+  const running = sessionBusy(openRow, openRuns, now);
   const groups = useMemo(
     () => groupSessions(searchSessions(sessions, query), now),
     [sessions, query, now],

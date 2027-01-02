@@ -209,7 +209,11 @@ export function BotPage() {
         // — unless the row is one the gateway left behind after a stop (domain/bot-status.ts).
         sessionRunning:
           chatState.sessionKey !== null &&
-          sessionBusy(bots.rows[chatState.sessionKey], runsFor(chatState.sessionKey, bots.runs)),
+          sessionBusy(
+            bots.rows[chatState.sessionKey],
+            runsFor(chatState.sessionKey, bots.runs),
+            Date.now(),
+          ),
         // The reply-metadata line (ⓘ) and the context window it shows the reply against
         // (the session row's contextTokens — the same figure /status reads).
         replyMeta: displayPrefs.replyMeta,
