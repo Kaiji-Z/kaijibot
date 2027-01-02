@@ -82,3 +82,105 @@ export async function setAcpSessionModel(
 ): Promise<void> {
   await request("acp.session.model", { sessionKey, model });
 }
+
+// The picker's agent row (.goal/SPEC-model-picker-vendor.md): one agent per registered vendor
+// backend, and 「先读后搬」 — a backend's models for a conversation that does not run on it yet,
+// read without moving it (a probe session lists them and is closed again).
+
+export type AcpBackendInfo = { id: string; healthy: boolean };
+
+/** What the vendor says of itself when its session could not start: a sign-in, an install. */
+export type AcpBackendDoctor = {
+  ok: boolean;
+  code?: string;
+  message: string;
+  installCommand?: string;
+};
+
+export type AcpBackendModels =
+  | {
+      ok: true;
+      backend: string;
+      /** The model the conversation's own session runs on the vendor; null when it runs on none. */
+      current: string | null;
+      models: AcpSessionModel[];
+      source: "session" | "cache" | "probe";
+    }
+  | {
+      ok: false;
+      backend: string;
+      reason: string;
+      message: string;
+      doctor?: AcpBackendDoctor;
+    };
+
+/**
+ * The registered backends; null when the gateway will not say (a gateway without the method,
+ * a refused scope) — the picker goes on with KaijiBot's own providers.
+ */
+export async function fetchAcpBackends(request: GatewayRequest): Promise<AcpBackendInfo[] | null> {
+  let raw: unknown;
+  try {
+    raw = await request("acp.backends", {});
+  } catch {
+    return null;
+  }
+  const res = asRecord(raw);
+  if (!res || !Array.isArray(res.backends)) {
+    return null;
+  }
+  return res.backends.flatMap((entry) => {
+    const backend = asRecord(entry);
+    const id = asString(backend?.id);
+    return id ? [{ id, healthy: backend?.healthy === true }] : [];
+  });
+}
+
+/**
+ * A vendor's models for this conversation, read without moving it. A refusal from the gateway
+ * (`ok: false`, with the reason and the vendor's diagnosis) is an answer, not a throw; a failed
+ * request throws and the caller says it.
+ */
+export async function fetchAcpBackendModels(
+  request: GatewayRequest,
+  sessionKey: string,
+  backend: string,
+): Promise<AcpBackendModels> {
+  const raw = asRecord(await request("acp.backend.models", { sessionKey, backend }));
+  if (!raw) {
+    throw new Error("the gateway answered nothing");
+  }
+  if (raw.ok !== true) {
+    return {
+      ok: false,
+      backend: asString(raw.backend) ?? backend,
+      reason: asString(raw.reason) ?? "UNKNOWN",
+      message: asString(raw.message) ?? "",
+      ...(asRecord(raw.doctor) ? { doctor: readDoctor(asRecord(raw.doctor)!) } : {}),
+    };
+  }
+  return {
+    ok: true,
+    backend: asString(raw.backend) ?? backend,
+    current: asString(raw.current),
+    models: Array.isArray(raw.models)
+      ? raw.models.flatMap((entry) => {
+          const model = asRecord(entry);
+          const id = asString(model?.id);
+          return id
+            ? [{ id, ...(asString(model?.name) ? { name: asString(model?.name)! } : {}) }]
+            : [];
+        })
+      : [],
+    source: raw.source === "session" || raw.source === "cache" ? raw.source : "probe",
+  };
+}
+
+function readDoctor(raw: Record<string, unknown>): AcpBackendDoctor {
+  return {
+    ok: raw.ok === true,
+    ...(asString(raw.code) ? { code: asString(raw.code)! } : {}),
+    message: asString(raw.message) ?? "",
+    ...(asString(raw.installCommand) ? { installCommand: asString(raw.installCommand)! } : {}),
+  };
+}

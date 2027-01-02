@@ -1317,10 +1317,16 @@ export const zh_CN: TranslationMap = {
     modelPickerLabel: "选择模型",
     modelUseDefault: "恢复默认（{model}）",
     modelPickerEmpty: "没有可选的模型。",
-    modelPickerVendorEmpty:
-      "对话在 {backend} 的智能体上开始后，这里列出该账号的模型——先发一条消息。",
     modelLoadFailed: "模型列表加载失败：{error}",
     modelPickerProviders: "提供商",
+    modelPickerAgents: "智能体",
+    modelBackendLoading: "正在读取 {backend} 的模型…",
+    modelBackendUnavailable: "{backend} 的模型读不出来：{message}",
+    modelBackendSignIn: "去登录",
+    modelBackendInstall: "安装",
+    modelBackendRetry: "再试一次",
+    modelBackendMoveHint:
+      "挑一个，这段对话就搬到 {backend} 的智能体上；之前说过的话会随下一条消息带过去。",
     modelPickerFavorites: "已收藏 {n} 个",
     modelPickerNoFavorites: "还没有收藏模型，列出已配置密钥的提供商的全部模型。",
     modelPickerGoStar: "去「系统 › 模型」收藏",

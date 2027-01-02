@@ -21,6 +21,7 @@ import { ModelPicker, useModelCatalog } from "./ModelPicker.tsx";
 import type { PickerVendor } from "./picker-options.ts";
 import { SlashCommandIcon } from "./SlashCommandIcon.tsx";
 import type { ComposerMode, SendOutcome, SubmitInfo, SubmitPhase } from "./types.ts";
+import { useAcpBackends, useBackendModels } from "./use-backend-models.ts";
 import { useAttachmentPicker } from "./useAttachmentPicker.ts";
 import { useVoiceInput } from "./useVoiceInput.ts";
 
@@ -246,15 +247,48 @@ export function Composer({
   };
 
   // The model picker: the gateway's allowed models (`models.list`), grouped by provider and
-  // fetched once per composer the first time the chip opens (ModelPicker.tsx). One of them
-  // patches the session — the same call `/model` makes — and 「恢复默认」 clears the session's
-  // own model with an explicit null.
-  const modelCatalog = useModelCatalog(modelOpen, currentModel, defaultModel, vendor ?? null);
+  // fetched once per composer the first time the chip opens (ModelPicker.tsx). The vendor side
+  // of its agent row (.goal/SPEC-model-picker-vendor.md): the registered backends, and the
+  // readings of a vendor's models for this conversation — asked for when the vendor's agent is
+  // opened, never moving the conversation.
+  const modelCatalog = useModelCatalog(modelOpen, currentModel, defaultModel);
+  const backends = useAcpBackends(modelOpen);
+  const { states: backendModels, ask: askBackendModels } = useBackendModels(sessionKey);
   const openModelPicker = () => {
     setModelOpen(!modelOpen);
     setPanel(false);
   };
+  /**
+   * A pick that crosses between KaijiBot's models and a vendor's agent goes the way the command
+   * goes — `/model …` sent in the conversation — and not through `sessions.patch`: the switch
+   * writes its acknowledgement into the transcript, the line the next turn's handover excerpt
+   * is read against, and a release closes the vendor's session, which a patch leaves running.
+   * The reply is the conversation's to see, as it is from the keyboard.
+   */
+  const sendPickerCommand = async (command: string) => {
+    const pickedFor = sessionKey;
+    setModelOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await sendChat(connection.request, {
+        sessionKey: pickedFor,
+        message: command,
+        idempotencyKey: newSendId(),
+      });
+    } catch (cause) {
+      setError(String(cause).slice(0, 200));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // One of KaijiBot's models patches the session — the same call `/model` makes — unless the
+  // conversation runs on a vendor's agent: there the command takes it back first.
   const pickModel = async (ref: string) => {
+    if (vendor) {
+      await sendPickerCommand(`/model ${ref}`);
+      return;
+    }
     // The request names the conversation the pick was made in; the row follows it through
     // `sessions.changed`.
     const pickedFor = sessionKey;
@@ -269,10 +303,20 @@ export function Composer({
       setBusy(false);
     }
   };
-  // One of a vendor's models: the live session on the vendor's own agent is switched there and
-  // the choice is kept with the conversation — what `/acp model` does — and the chip follows
-  // the row through `sessions.changed`, as after any pick.
-  const pickVendorModel = async (modelId: string) => {
+  // One of a vendor's models. A conversation already on the vendor, with its session live,
+  // switches that session and keeps the choice — what `/acp model` does. Any other conversation
+  // moves there by the command (the probe that read the list was closed; there is no session to
+  // switch) — `switchAcpConversation` starts one, sets the model and keeps the choice.
+  const pickVendorModel = async (backend: string, modelId: string) => {
+    const live =
+      vendor !== null &&
+      vendor !== undefined &&
+      vendor.backend === backend &&
+      vendor.reason !== "ACP_SESSION_NOT_FOUND";
+    if (!live) {
+      await sendPickerCommand(`/model ${backend}/${modelId}`);
+      return;
+    }
     const pickedFor = sessionKey;
     setModelOpen(false);
     setBusy(true);
@@ -285,7 +329,13 @@ export function Composer({
       setBusy(false);
     }
   };
+  // 「恢复默认」 on a conversation moved to a vendor goes back by the command too: `/model
+  // default` is no release (dispatch-acp-command-bypass.ts), the bot's default model is.
   const pickDefaultModel = async () => {
+    if (vendor && defaultModel) {
+      await sendPickerCommand(`/model ${defaultModel}`);
+      return;
+    }
     const pickedFor = sessionKey;
     setModelOpen(false);
     setBusy(true);
@@ -519,7 +569,10 @@ export function Composer({
               defaultModel={defaultModel}
               onPick={(ref) => void pickModel(ref)}
               onPickDefault={() => void pickDefaultModel()}
-              onPickVendor={(modelId) => void pickVendorModel(modelId)}
+              onPickVendor={(backend, modelId) => void pickVendorModel(backend, modelId)}
+              agents={{ backends, vendor: vendor ?? null, backendModels }}
+              onAskBackend={askBackendModels}
+              onSendCommand={(command) => void sendPickerCommand(command)}
             />
           ) : null}
 

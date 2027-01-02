@@ -1,4 +1,4 @@
-import type { AcpSessionModel } from "../../../rpc/acp.ts";
+import type { AcpBackendDoctor, AcpSessionModel, AcpSessionVendor } from "../../../rpc/acp.ts";
 import type { ModelCatalogEntry } from "../../../rpc/system-data.ts";
 
 // What the chat's model picker lists (operator 2026-12-25). `models.list` without the full
@@ -23,26 +23,112 @@ export type PickerGroup = {
  * A conversation that comes to a vendor's own agent — switched to it, or its bot configured
  * for it — and the account's models as the session's agent states them (C2).
  */
-export type PickerVendor = {
-  conversation: "switched" | "configured";
-  /** The backend's id (`antigravity`); it stands as the provider. */
-  backend: string;
-  current: string | null;
-  models: AcpSessionModel[];
-  reason?: string;
-};
+export type PickerVendor = AcpSessionVendor;
 
 /** The vendor's group: one of its own, named by the backend — the picker lists it first. */
 export function vendorGroup(vendor: PickerVendor): PickerGroup {
+  return backendGroup(vendor.backend, vendor.models, vendor.current);
+}
+
+function backendGroup(
+  backend: string,
+  models: AcpSessionModel[],
+  current: string | null,
+): PickerGroup {
   return {
-    provider: vendor.backend,
-    models: vendor.models.map((model) => ({
+    provider: backend,
+    models: models.map((model) => ({
       id: model.id,
       ...(model.name ? { name: model.name } : {}),
-      provider: vendor.backend,
+      provider: backend,
     })),
-    vendor: { current: vendor.current },
+    vendor: { current },
   };
+}
+
+/** The agent KaijiBot's own models are: its providers are the catalog's. */
+export const KAIJIBOT_AGENT_ID = "kaijibot";
+
+/** A backend carries no display name; its id is said with its first letter up. */
+export function agentLabel(agentId: string): string {
+  return agentId === KAIJIBOT_AGENT_ID
+    ? "KaijiBot"
+    : agentId.charAt(0).toUpperCase() + agentId.slice(1);
+}
+
+/**
+ * What a vendor's models are for a conversation that does not run on it yet
+ * (use-backend-models.ts). `live` is the conversation's own session on the vendor, handed down
+ * by the page; the rest is the reading `acp.backend.models` gave.
+ */
+export type PickerAgentVendor =
+  | { state: "live"; current: string | null; models: AcpSessionModel[] }
+  | { state: "idle" }
+  | { state: "loading" }
+  | { state: "ready"; models: AcpSessionModel[] }
+  | {
+      state: "unavailable";
+      reason: string;
+      message: string;
+      doctor?: AcpBackendDoctor;
+    };
+
+/** One agent of the picker's first row; KaijiBot's providers are many, a vendor's is itself. */
+export type PickerAgent = {
+  id: string;
+  label: string;
+  providers: PickerGroup[];
+  /** Set for a vendor's agent: where this conversation stands with it. */
+  vendor?: PickerAgentVendor;
+};
+
+/**
+ * The picker's first row (operator 2027-01-02: 智能体 → 提供商 → 模型). KaijiBot comes first
+ * with its own providers; each registered backend is an agent after it, the conversation's
+ * vendor always among them — even before the gateway said which backends it has. With no
+ * backend there is no row to draw: the one agent is the picker it always was.
+ */
+export function pickerAgents(params: {
+  own: PickerGroup[];
+  vendor: PickerVendor | null;
+  backends: readonly string[] | null;
+  backendModels: Readonly<Record<string, PickerAgentVendor>>;
+}): PickerAgent[] {
+  const kaijibot: PickerAgent = {
+    id: KAIJIBOT_AGENT_ID,
+    label: agentLabel(KAIJIBOT_AGENT_ID),
+    providers: params.own,
+  };
+  const ids = [
+    ...new Set([...(params.backends ?? []), ...(params.vendor ? [params.vendor.backend] : [])]),
+  ];
+  if (ids.length === 0) {
+    return [kaijibot];
+  }
+  return [
+    kaijibot,
+    ...ids.map((id): PickerAgent => {
+      // The page's answer stands while the conversation runs on the vendor with a session; a
+      // configured bot before its first message has none, and the reading is asked for.
+      const live =
+        params.vendor &&
+        params.vendor.backend === id &&
+        params.vendor.reason !== "ACP_SESSION_NOT_FOUND"
+          ? params.vendor
+          : null;
+      const vendor: PickerAgentVendor = live
+        ? { state: "live", current: live.current, models: live.models }
+        : (params.backendModels[id] ?? { state: "idle" });
+      const models =
+        vendor.state === "live" ? vendor.models : vendor.state === "ready" ? vendor.models : [];
+      return {
+        id,
+        label: agentLabel(id),
+        providers: [backendGroup(id, models, vendor.state === "live" ? vendor.current : null)],
+        vendor,
+      };
+    }),
+  ];
 }
 
 /**

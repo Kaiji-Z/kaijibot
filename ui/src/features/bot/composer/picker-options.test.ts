@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ModelCatalogEntry } from "../../../rpc/system-data.ts";
-import { pickerGroups, pickerRule, vendorGroup, WHOLE_CATALOG_FLOOR } from "./picker-options.ts";
+import {
+  agentLabel,
+  KAIJIBOT_AGENT_ID,
+  pickerAgents,
+  pickerGroups,
+  pickerRule,
+  vendorGroup,
+  WHOLE_CATALOG_FLOOR,
+} from "./picker-options.ts";
 
 // What the chat's model picker lists (operator 2026-12-25). `models.list` without the full
 // catalog is what the gateway allows: the favorites (`agents.defaults.models`) when there are
@@ -148,5 +156,128 @@ describe("vendorGroup — a conversation on a vendor's own agent (C2)", () => {
     expect(group.provider).toBe("antigravity");
     expect(group.models).toEqual([]);
     expect(group.vendor).toEqual({ current: null });
+  });
+});
+
+// The agent row (operator 2027-01-02: 智能体 → 提供商 → 模型; .goal/SPEC-model-picker-vendor.md §3.1).
+describe("pickerAgents — the picker's first row", () => {
+  const own = pickerGroups(catalog, { kind: "favorites", count: 1 }, scopeNone);
+  const models = [
+    { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+    { id: "gemini-4-neon-high" },
+  ];
+
+  it("says an agent by its id, its first letter up; KaijiBot is itself", () => {
+    expect(KAIJIBOT_AGENT_ID).toBe("kaijibot");
+    expect(agentLabel(KAIJIBOT_AGENT_ID)).toBe("KaijiBot");
+    expect(agentLabel("antigravity")).toBe("Antigravity");
+    expect(agentLabel("acpx")).toBe("Acpx");
+  });
+
+  it("with no vendor there is one agent — KaijiBot, its providers the catalog's — and no row", () => {
+    expect(pickerAgents({ own, vendor: null, backends: null, backendModels: {} })).toEqual([
+      { id: "kaijibot", label: "KaijiBot", providers: own },
+    ]);
+    expect(pickerAgents({ own, vendor: null, backends: [], backendModels: {} })).toEqual([
+      { id: "kaijibot", label: "KaijiBot", providers: own },
+    ]);
+  });
+
+  it("a registered backend is an agent after KaijiBot: one provider, itself, its models idle until asked", () => {
+    const agents = pickerAgents({
+      own,
+      vendor: null,
+      backends: ["antigravity"],
+      backendModels: {},
+    });
+    expect(agents.map((agent) => agent.id)).toEqual(["kaijibot", "antigravity"]);
+    expect(agents[1]).toEqual({
+      id: "antigravity",
+      label: "Antigravity",
+      providers: [{ provider: "antigravity", models: [], vendor: { current: null } }],
+      vendor: { state: "idle" },
+    });
+  });
+
+  it("a reading is the agent's models, and a vendor that could not be read is said with the reason", () => {
+    const read = pickerAgents({
+      own,
+      vendor: null,
+      backends: ["antigravity"],
+      backendModels: { antigravity: { state: "ready", models } },
+    });
+    expect(read[1]?.providers).toEqual([
+      {
+        provider: "antigravity",
+        models: [
+          { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)", provider: "antigravity" },
+          { id: "gemini-4-neon-high", provider: "antigravity" },
+        ],
+        vendor: { current: null },
+      },
+    ]);
+    const unavailable = pickerAgents({
+      own,
+      vendor: null,
+      backends: ["antigravity"],
+      backendModels: {
+        antigravity: {
+          state: "unavailable",
+          reason: "ACP_SESSION_INIT_FAILED",
+          message: "not signed in",
+          doctor: { ok: false, code: "AGY_SIGN_IN_REQUIRED", message: "not signed in" },
+        },
+      },
+    });
+    expect(unavailable[1]?.vendor).toMatchObject({
+      state: "unavailable",
+      reason: "ACP_SESSION_INIT_FAILED",
+    });
+    expect(unavailable[1]?.providers[0]?.models).toEqual([]);
+  });
+
+  it("a conversation on the vendor is that agent with its live models, even before the gateway named its backends", () => {
+    // The page's answer stands over the registry's: the vendor the conversation runs on is
+    // always an agent to open on.
+    const agents = pickerAgents({
+      own,
+      vendor: {
+        conversation: "switched",
+        backend: "antigravity",
+        current: "gemini-4-carbon-low",
+        models,
+      },
+      backends: null,
+      backendModels: {},
+    });
+    expect(agents.map((agent) => agent.id)).toEqual(["kaijibot", "antigravity"]);
+    expect(agents[1]?.vendor).toEqual({ state: "live", current: "gemini-4-carbon-low", models });
+    expect(agents[1]?.providers[0]?.vendor).toEqual({ current: "gemini-4-carbon-low" });
+  });
+
+  it("a configured bot before its first message has no live session: the reading is asked for, not the page's empty answer", () => {
+    const agents = pickerAgents({
+      own,
+      vendor: {
+        conversation: "configured",
+        backend: "antigravity",
+        current: null,
+        models: [],
+        reason: "ACP_SESSION_NOT_FOUND",
+      },
+      backends: ["antigravity"],
+      backendModels: { antigravity: { state: "loading" } },
+    });
+    expect(agents[1]?.vendor).toEqual({ state: "loading" });
+  });
+
+  it("a vendor is named once, however it was heard of", () => {
+    const agents = pickerAgents({
+      own,
+      vendor: { conversation: "switched", backend: "antigravity", current: null, models },
+      backends: ["antigravity", "acpx"],
+      backendModels: {},
+    });
+    expect(agents.map((agent) => agent.id)).toEqual(["kaijibot", "antigravity", "acpx"]);
   });
 });

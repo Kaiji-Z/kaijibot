@@ -1381,10 +1381,18 @@ export const en: TranslationMap = {
     modelPickerLabel: "Choose a model",
     modelUseDefault: "Back to the default ({model})",
     modelPickerEmpty: "No model to choose from.",
-    modelPickerVendorEmpty:
-      "The account's models are listed once the conversation has started on {backend}'s agent — send a message first.",
     modelLoadFailed: "Could not load the models: {error}",
     modelPickerProviders: "Provider",
+    // The agent row over the providers (智能体 → 提供商 → 模型, 2027-01-02), and a vendor's
+    // models read for a conversation not on it yet — 「先读后搬」.
+    modelPickerAgents: "Agent",
+    modelBackendLoading: "Reading {backend}'s models…",
+    modelBackendUnavailable: "{backend}'s models could not be read: {message}",
+    modelBackendSignIn: "Sign in",
+    modelBackendInstall: "Install",
+    modelBackendRetry: "Try again",
+    modelBackendMoveHint:
+      "Pick one to move this conversation to {backend}'s agent; what was said before goes with the next message.",
     modelPickerFavorites: "{n} favorites",
     modelPickerNoFavorites:
       "No favorites yet, so every model of the providers that hold a key is listed.",

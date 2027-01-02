@@ -1,0 +1,21 @@
+17:     × a bot set on a vendor's own agent shows that vendor on the chip, not a model of KaijiBot's the bot does not have 1076ms
+44:     × on a vendor's own agent the picker lists that account's models first; a pick switches the live session there 66ms
+45:     × a bot configured for a vendor, before its first message, lists the vendor with nothing to pick and says why 58ms
+46:     × with no favorite saved the picker lists the keyed providers' models, and says where to star 63ms
+47:     × with favorites saved the picker lists what the gateway allowed, and cuts nothing itself 62ms
+50:     × with a single provider there is no chip row, and the way to the favorites opens 系统 › 模型 1064ms
+68:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+70: FAIL  |ui| ui/src/features/bot/BotPage.test.tsx > BotPage composer chips > a bot set on a vendor's own agent shows that vendor on the chip, not a model of KaijiBot's the bot does not have
+71:TestingLibraryElementError: Unable to find an element by: [data-testid="model-provider-antigravity"]
+980: FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > on a vendor's own agent the picker lists that account's models first; a pick switches the live session there
+981:TestingLibraryElementError: Unable to find an element by: [data-testid="model-provider-antigravity"]
+1270: FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > a bot configured for a vendor, before its first message, lists the vendor with nothing to pick and says why
+1271:TestingLibraryElementError: Unable to find an element by: [data-testid="model-provider-antigravity"]
+1529: FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > with no favorite saved the picker lists the keyed providers' models, and says where to star
+1530:AssertionError: expected 'zai2deepseek1GLM 5.3 Flash ✓zai/glm-5…' to contain '还没有收藏模型'
+1545: FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > with favorites saved the picker lists what the gateway allowed, and cuts nothing itself
+1546:AssertionError: expected 'zai1openai1vendor-91GLM 5.3 Flash ✓za…' to contain '已收藏 3 个'
+1561: FAIL  |ui| ui/src/features/bot/composer/Composer.test.tsx > Composer > with a single provider there is no chip row, and the way to the favorites opens 系统 › 模型
+1562:TestingLibraryElementError: Unable to find an element by: [data-testid="model-picker-go-star"]
+2030: Test Files  2 failed | 1 passed (3)
+2031:      Tests  6 failed | 60 passed (66)

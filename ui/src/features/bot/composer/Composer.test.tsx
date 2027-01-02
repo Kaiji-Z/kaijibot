@@ -80,14 +80,28 @@ function countFrames(method: string): number {
 }
 
 /** Answers what the model picker asks for when it opens: the catalog, the providers that hold
- *  a key, and the config (for the favorites). `noConfig` refuses the config the way a gateway
- *  refuses a client without the scope for it. */
+ *  a key, the config (for the favorites) and the registered vendor backends (the agent row).
+ *  `noConfig` refuses the config the way a gateway refuses a client without the scope for it;
+ *  `noBackends` is a gateway without `acp.backends`. */
 async function answerCatalog(
   models: unknown[],
-  options: { configured?: string[]; favorites?: string[]; noConfig?: boolean } = {},
+  options: {
+    configured?: string[];
+    favorites?: string[];
+    noConfig?: boolean;
+    backends?: string[];
+    noBackends?: boolean;
+  } = {},
 ) {
   await respond("models.list", { models });
   await respond("auth.listProviderStatus", { providers: options.configured ?? ["zai"] });
+  if (options.noBackends) {
+    await respondFailed("acp.backends", "unknown method");
+  } else {
+    await respond("acp.backends", {
+      backends: (options.backends ?? []).map((id) => ({ id, healthy: true })),
+    });
+  }
   if (options.noConfig) {
     await respondFailed("config.get", "forbidden");
     return;
@@ -102,6 +116,12 @@ async function answerCatalog(
 }
 
 const inputValue = () => (screen.getByTestId("composer-input") as HTMLTextAreaElement).value;
+
+/** The vendor account's models, as its agent states them. */
+const VENDOR_MODELS = [
+  { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
+  { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
+];
 
 beforeEach(async () => {
   installFakeStorage("localStorage");
@@ -466,20 +486,18 @@ describe("Composer", () => {
     expect(countFrames("models.list")).toBe(1);
   });
 
-  it("on a vendor's own agent the picker lists that account's models first; a pick switches the live session there", async () => {
-    // C2: the conversation was moved to the vendor (`/model antigravity/<id>`), so the chip
-    // names its model. The vendor is a group of its own, first; its models are what the
-    // session's agent states, not the catalog of KaijiBot's own providers.
+  it("on a vendor's own agent the picker opens on that agent, its models listed; a pick switches the live session there", async () => {
+    // The conversation was moved to the vendor (`/model antigravity/<id>`), so the chip names
+    // its model. Three levels since 2027-01-02 (智能体 → 提供商 → 模型): the vendor is an agent
+    // of the top row, KaijiBot's own providers an agent away. Its models are what the session's
+    // agent states, not the catalog of KaijiBot's own providers.
     const view = await boot(false, {
       model: "antigravity/gemini-4-carbon-low",
       vendor: {
         conversation: "switched",
         backend: "antigravity",
         current: "gemini-4-carbon-low",
-        models: [
-          { id: "gemini-4-carbon-low", name: "Gemini Carbon (Low)" },
-          { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
-        ],
+        models: VENDOR_MODELS,
       },
     });
     fireEvent.click(screen.getByTestId("composer-model-chip"));
@@ -490,16 +508,21 @@ describe("Composer", () => {
     await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
       configured: ["zai"],
     });
-    // The picker opens on the vendor's group, the model the session runs marked.
-    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+    // It opens on the vendor's agent — the one in use — and the model the session runs is marked.
+    expect(screen.getByTestId("model-agent-antigravity").getAttribute("aria-selected")).toBe(
       "true",
     );
+    expect(screen.getByTestId("model-agent-kaijibot")).toBeDefined();
+    // A vendor is one provider, itself: no provider row under its agent.
+    expect(screen.queryByTestId("model-provider-antigravity")).toBeNull();
     const current = screen.getByTestId("model-option-antigravity/gemini-4-carbon-low");
     expect(current.textContent).toContain("Gemini Carbon (Low)");
     expect(current.getAttribute("aria-selected")).toBe("true");
-    // KaijiBot's own providers stay a chip away — the way back is a pick among them.
-    expect(screen.getByTestId("model-provider-zai")).toBeDefined();
+    // KaijiBot's own providers stay an agent away — the way back is a pick among them.
     expect(screen.queryByTestId("model-option-zai/glm-5.3-flash")).toBeNull();
+    // The conversation runs there with its session: the models are the page's answer, and no
+    // reading is asked for — a probe is for a conversation not on the vendor.
+    expect(countFrames("acp.backend.models")).toBe(0);
 
     fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-neon-high"));
     await waitFor(() => expect(lastFrame("acp.session.model")).toBeDefined());
@@ -510,6 +533,7 @@ describe("Composer", () => {
       model: "gemini-4-neon-high",
     });
     expect(countFrames("sessions.patch")).toBe(0);
+    expect(countFrames("chat.send")).toBe(0);
     await respondOk("acp.session.model");
     expect(screen.queryByTestId("model-picker")).toBeNull();
 
@@ -530,7 +554,7 @@ describe("Composer", () => {
     view.unmount();
   });
 
-  it("a bot configured for a vendor, before its first message, lists the vendor with nothing to pick and says why", async () => {
+  it("a bot configured for a vendor, before its first message, reads the vendor's models with no session to switch, and a pick sends the command", async () => {
     const view = await boot(false, {
       model: undefined,
       defaultModel: undefined,
@@ -546,12 +570,194 @@ describe("Composer", () => {
     await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
       configured: ["zai"],
     });
-    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+    expect(screen.getByTestId("model-agent-antigravity").getAttribute("aria-selected")).toBe(
       "true",
     );
+    // No session yet: the models are read for this conversation — a probe — not off a session.
+    await waitFor(() => expect(lastFrame("acp.backend.models")).toBeDefined());
+    expect(lastFrame("acp.backend.models")!.params).toEqual({
+      sessionKey: "agent:main:main",
+      backend: "antigravity",
+    });
+    expect(screen.getByTestId("model-backend-loading").textContent).toContain("正在读取");
+    await respond("acp.backend.models", {
+      ok: true,
+      backend: "antigravity",
+      current: null,
+      models: VENDOR_MODELS,
+      source: "probe",
+    });
+    expect(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low")).toBeDefined();
+    expect(screen.queryByTestId("model-option-default")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low"));
+    await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());
+    // There is no live session for `acp.session.model` to switch: the command starts one, sets
+    // the model and keeps the choice with the conversation.
+    expect(lastFrame("chat.send")!.params).toMatchObject({
+      sessionKey: "agent:main:main",
+      message: "/model antigravity/gemini-4-carbon-low",
+    });
+    expect(countFrames("acp.session.model")).toBe(0);
+    expect(countFrames("sessions.patch")).toBe(0);
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+    view.unmount();
+  });
+
+  it("with a vendor registered the picker names it as an agent; opening it reads the account's models without moving the conversation, and a pick sends the /model command", async () => {
+    // 「先读后搬」(.goal/SPEC-model-picker-vendor.md): a conversation of the embedded loop can go
+    // to the vendor from here. Nothing is asked of the vendor until its agent is opened — the
+    // reading may start a vendor process; the conversation moves only on a pick.
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      configured: ["zai"],
+      backends: ["antigravity"],
+    });
+    expect(screen.getByTestId("model-agent-kaijibot").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("model-agent-antigravity").textContent).toBe("Antigravity");
+    expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined();
+    expect(countFrames("acp.backend.models")).toBe(0);
+
+    fireEvent.click(screen.getByTestId("model-agent-antigravity"));
+    await waitFor(() => expect(lastFrame("acp.backend.models")).toBeDefined());
+    expect(lastFrame("acp.backend.models")!.params).toEqual({
+      sessionKey: "agent:main:main",
+      backend: "antigravity",
+    });
+    expect(screen.getByTestId("model-backend-loading").textContent).toContain("正在读取");
+    await respond("acp.backend.models", {
+      ok: true,
+      backend: "antigravity",
+      current: null,
+      models: VENDOR_MODELS,
+      source: "probe",
+    });
+    expect(
+      screen.getByTestId("model-option-antigravity/gemini-4-carbon-low").textContent,
+    ).toContain("Gemini Carbon (Low)");
+    expect(screen.getByTestId("model-backend-move-hint").textContent).toContain("搬到");
+    // Reading moved nothing: no switch, no command, no patch.
+    expect(countFrames("acp.session.model")).toBe(0);
+    expect(countFrames("chat.send")).toBe(0);
+    expect(countFrames("sessions.patch")).toBe(0);
+
+    fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low"));
+    await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());
+    // The move is the command sent in the conversation: the one tested path, whose reply line
+    // the next turn's handover excerpt is read against.
+    const params = lastFrame("chat.send")!.params as {
+      sessionKey: string;
+      message: string;
+      idempotencyKey: string;
+    };
+    expect(params.sessionKey).toBe("agent:main:main");
+    expect(params.message).toBe("/model antigravity/gemini-4-carbon-low");
+    expect(typeof params.idempotencyKey).toBe("string");
+    expect(countFrames("sessions.patch")).toBe(0);
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+    view.unmount();
+  });
+
+  it("a vendor that cannot be read says why, with the way on: sign in, install, try again", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      configured: ["zai"],
+      backends: ["antigravity"],
+    });
+    fireEvent.click(screen.getByTestId("model-agent-antigravity"));
+    await waitFor(() => expect(lastFrame("acp.backend.models")).toBeDefined());
+    await respond("acp.backend.models", {
+      ok: false,
+      backend: "antigravity",
+      models: [],
+      reason: "ACP_SESSION_INIT_FAILED",
+      message: "Antigravity is not signed in on this machine.",
+      doctor: {
+        ok: false,
+        code: "AGY_SIGN_IN_REQUIRED",
+        message: "Antigravity is not signed in on this machine.",
+      },
+    });
+    const note = screen.getByTestId("model-backend-unavailable");
+    expect(note.textContent).toContain("Antigravity 的模型读不出来");
+    expect(note.textContent).toContain("not signed in");
     expect(screen.queryByTestId(/^model-option-antigravity\//)).toBeNull();
-    expect(screen.getByTestId("model-picker").textContent).toContain("antigravity");
-    expect(screen.getByTestId("model-picker").textContent).toContain("先发一条消息");
+    // The way on is a command in the conversation, as `/acp login` typed would be.
+    fireEvent.click(screen.getByTestId("model-backend-sign-in"));
+    await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());
+    expect(lastFrame("chat.send")!.params).toMatchObject({ message: "/acp login" });
+    await respondOk("chat.send");
+
+    // A reading is not kept as a failure: opened again, it can be read again.
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    fireEvent.click(screen.getByTestId("model-agent-antigravity"));
+    fireEvent.click(screen.getByTestId("model-backend-retry"));
+    await waitFor(() => expect(countFrames("acp.backend.models")).toBe(2));
+    await respond("acp.backend.models", {
+      ok: false,
+      backend: "antigravity",
+      models: [],
+      reason: "ACP_BACKEND_UNAVAILABLE",
+      message: "agy is not installed.",
+      doctor: { ok: false, message: "Install agy first.", installCommand: "/acp install" },
+    });
+    expect(screen.queryByTestId("model-backend-sign-in")).toBeNull();
+    fireEvent.click(screen.getByTestId("model-backend-install"));
+    await waitFor(() => expect(countFrames("chat.send")).toBe(2));
+    expect(lastFrame("chat.send")!.params).toMatchObject({ message: "/acp install" });
+    view.unmount();
+  });
+
+  it("on a vendor's agent a pick of KaijiBot's model, and 恢复默认, go back by the command — which releases the vendor's session; a patch would leave it", async () => {
+    const view = await boot(false, {
+      model: "antigravity/gemini-4-carbon-low",
+      defaultModel: "zai/glm-5.4",
+      vendor: {
+        conversation: "switched",
+        backend: "antigravity",
+        current: "gemini-4-carbon-low",
+        models: VENDOR_MODELS,
+      },
+    });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await answerCatalog(
+      [
+        { provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" },
+        { provider: "zai", id: "glm-5.4", name: "GLM 5.4" },
+      ],
+      { configured: ["zai"] },
+    );
+    fireEvent.click(screen.getByTestId("model-agent-kaijibot"));
+    fireEvent.click(screen.getByTestId("model-option-zai/glm-5.3-flash"));
+    await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());
+    expect(lastFrame("chat.send")!.params).toMatchObject({ message: "/model zai/glm-5.3-flash" });
+    expect(countFrames("sessions.patch")).toBe(0);
+    await respondOk("chat.send");
+    expect(screen.queryByTestId("model-picker")).toBeNull();
+
+    // 恢复默认: the bot's default model, by the command — `/model default` is no release.
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(screen.getByTestId("model-agent-kaijibot")).toBeDefined());
+    fireEvent.click(screen.getByTestId("model-agent-kaijibot"));
+    fireEvent.click(screen.getByTestId("model-option-default"));
+    await waitFor(() => expect(countFrames("chat.send")).toBe(2));
+    expect(lastFrame("chat.send")!.params).toMatchObject({ message: "/model zai/glm-5.4" });
+    view.unmount();
+  });
+
+  it("a gateway without the backends method lists no agent row: the picker it always was", async () => {
+    const view = await boot(false, { defaultModel: "zai/glm-5.3-flash" });
+    fireEvent.click(screen.getByTestId("composer-model-chip"));
+    await waitFor(() => expect(lastFrame("models.list")).toBeDefined());
+    await answerCatalog([{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }], {
+      noBackends: true,
+    });
+    expect(screen.queryByTestId("model-agent-tabs")).toBeNull();
+    expect(screen.getByTestId("model-option-zai/glm-5.3-flash")).toBeDefined();
     view.unmount();
   });
 

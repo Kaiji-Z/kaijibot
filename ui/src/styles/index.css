@@ -3928,6 +3928,25 @@ kbd {
   opacity: 0.75;
 }
 
+/* The agent row over the providers (2027-01-02, 智能体 → 提供商 → 模型): the same contract as the
+   provider row — it scrolls sideways and never wraps, and every chip keeps its size and its
+   words. A label left in a shrinkable flex item breaks one character per line on a narrow
+   phone. */
+.composer__agents {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 2px 2px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+/* A vendor that cannot be read: the reason in a line, and the way on as chips under it. */
+.composer__picker-note .filter-chip {
+  margin: 6px 6px 0 0;
+  vertical-align: top;
+}
+
 /* What the list is, in a line: the favorites it shows, or — with none saved — every model of
    the keyed providers, and the way to the page where they are starred. */
 .composer__picker-note {

@@ -272,6 +272,21 @@ describe("BotPage composer chips", () => {
           models: [],
           reason: "ACP_SESSION_NOT_FOUND",
         });
+      } else if (frame.method === "acp.backend.models") {
+        // No session yet: the picker reads the vendor's models for this conversation — a probe —
+        // and the vendor cannot be read here.
+        answer({
+          ok: false,
+          backend: "antigravity",
+          models: [],
+          reason: "ACP_SESSION_INIT_FAILED",
+          message: "Antigravity is not signed in on this machine.",
+          doctor: {
+            ok: false,
+            code: "AGY_SIGN_IN_REQUIRED",
+            message: "Antigravity is not signed in on this machine.",
+          },
+        });
       } else if (frame.method === "models.list") {
         answer({
           models: [{ provider: "zai", id: "glm-5.3-flash", name: "GLM 5.3 Flash" }],
@@ -288,14 +303,21 @@ describe("BotPage composer chips", () => {
     });
     expect(screen.getByTestId("composer-model-chip").textContent).not.toContain("zai/glm");
     fireEvent.click(screen.getByTestId("composer-model-chip"));
+    // The vendor is an agent of the picker's top row (2027-01-02), the one in use.
     await waitFor(() => {
-      expect(screen.getByTestId("model-provider-antigravity")).toBeDefined();
+      expect(screen.getByTestId("model-agent-antigravity")).toBeDefined();
     });
-    expect(screen.getByTestId("model-provider-antigravity").getAttribute("aria-selected")).toBe(
+    expect(screen.getByTestId("model-agent-antigravity").getAttribute("aria-selected")).toBe(
       "true",
     );
     expect(screen.queryByTestId("model-option-default")).toBeNull();
-    expect(screen.getByTestId("model-picker-vendor-empty").textContent).toContain("antigravity");
+    // 「先读后搬」: with no session yet the models are read for this conversation; a vendor that
+    // cannot be read says why, with the way on.
+    await waitFor(() => {
+      expect(screen.getByTestId("model-backend-unavailable")).toBeDefined();
+    });
+    expect(screen.getByTestId("model-backend-unavailable").textContent).toContain("Antigravity");
+    expect(screen.getByTestId("model-backend-sign-in")).toBeDefined();
   });
 
   it("a thinking pick reaches the chip through the gateway's flat sessions.changed frame", async () => {

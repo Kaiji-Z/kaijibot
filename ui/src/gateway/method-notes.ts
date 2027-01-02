@@ -22,6 +22,16 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
     zh: "把该对话的会话切到其中一个模型——同一会话继续，不换会话。",
     exampleParams: '{"sessionKey":"agent:main:main","model":"gemini-4-carbon-low"}',
   },
+  "acp.backends": {
+    en: "Names the registered vendor backends — one agent each in the chat page's model picker.",
+    zh: "列出已注册的厂商后端——对话页的模型选择器里各是一个智能体。",
+    exampleParams: "{}",
+  },
+  "acp.backend.models": {
+    en: "Reads a vendor's models for a conversation not on it yet, without moving it (a probe session lists them and is closed again).",
+    zh: "为一段还没搬过去的对话读厂商的模型，不搬对话（探针会话读完就关）。",
+    exampleParams: '{"sessionKey":"agent:main:main","backend":"antigravity"}',
+  },
   agent: {
     en: "Internal run channel: the chat page follows runs through chat events instead of calling this.",
     zh: "内部运行通道：机器人页经 chat 事件跟随运行，不直接调用。",
