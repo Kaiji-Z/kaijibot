@@ -1,0 +1,29 @@
+# C4 green — 2027-01-02 — HEAD f76e2027 + working tree（C4：SPEC 的判据改写 + src/acp/terms-red-line.test.ts）
+
+## 操作者的决定（2027-01-02，AskUserQuestion 的回答）
+「改写判据，授权可以清除。」——判据收窄到本目标的代码；那 7 处 OpenClaw 时期的遗留命中，操作者授权清除，作为本目标之后的单独工作（SPEC 的 C4 条目与 1.2 §17 已记）。
+
+## 改写后的判据（SPEC 第 3 节 C4）
+$ grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src/acp extensions/antigravity --include='*.ts'
+exit=1  hits=0
+（含测试文件——比原判据的「排除 .test.ts」更严；原判据的 7 处命中与逐个的提交日期见 C4-red.txt。）
+
+## 钉：src/acp/terms-red-line.test.ts
+同一个模式扫 src/acp 与 extensions/antigravity 下的全部 .ts（跳过 node_modules、dist 与测试文件自己），断言没有命中，并断言扫到的文件数 > 50（不是扫了个空目录）。
+- 有牙（临时放一个带内部端点地址的文件进去）：
+  $ echo 'export const probe = "https://cloudcode-pa.googleapis.com/x";' > src/acp/__redline_probe.ts
+  $ pnpm test src/acp/terms-red-line.test.ts
+       × the ACP code and the antigravity backend name no credential file and no internal endpoint 6ms
+  AssertionError: expected [ Array(1) ] to deeply equal []
+  +   "/Users/kaiji/dev/kaijibot/src/acp/__redline_probe.ts",
+       Tests  1 failed (1)      exit=1
+  （探针文件随即删除；git status 里没有它。）
+- 干净的树：
+  $ pnpm test src/acp/terms-red-line.test.ts
+   ✓ |acp| src/acp/terms-red-line.test.ts (1 test) 5ms
+       Tests  1 passed (1)      exit=0
+一条从写下就绿着的钉，如实记；它的红由上面那次「有牙」的检查证明。
+
+## 没有做的
+- 不改任何既有断言。
+- 不删那 7 个文件（extensions/google/oauth.shared.ts、src/infra/provider-usage.fetch.gemini.ts、src/agents/cli-credentials.ts、src/agents/pi-embedded-runner/model.test-harness.ts、src/agents/pi-embedded-runner/model.provider-runtime.test-support.ts）——操作者已授权，作为本目标之后的单独工作：动的是 OpenClaw 时期的提供商插件与 CLI 后端，要有自己的红绿与提交。
