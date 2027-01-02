@@ -3,6 +3,7 @@ import { storedUserWords } from "../../hooks/bundled/session-memory/transcript.j
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { resolveConfigDir } from "../../utils.js";
 import type { HardTriggerParams } from "../evolution/hard-trigger.js";
+import { reachesEvolutionSignalThreshold } from "../evolution/min-tool-calls.js";
 import {
   applyInsightReplyAttribution,
   extractImplicitSignals,
@@ -209,11 +210,10 @@ export async function writeBackAfterTurn(
   }
 }
 
-/** A turn with three or more tool calls is put before the agent; the trigger's rule is the hard trigger's. */
+/**
+ * A turn that reached the tool-call threshold is put before the agent; `fireAfterTurnSignal` gates it.
+ */
 export async function signalAfterTurn(record: AfterTurnRecord, deps: AfterTurnDeps): Promise<void> {
-  if (record.toolCalls.length < 3) {
-    return;
-  }
   await deps.evaluateHardTrigger({
     toolMetas: record.toolCalls,
     sessionKey: record.sessionKey,
@@ -250,11 +250,15 @@ export function fireAfterTurnWriteBack(record: AfterTurnRecord, deps?: AfterTurn
 }
 
 /**
- * Fires the evolution signal of a turn with three or more tool calls. Fire-and-forget too; the
- * hard trigger keeps its own rule on the trigger.
+ * Fires the evolution signal of a turn that reached the tool-call threshold. Fire-and-forget
+ * too; the threshold is the hard trigger's own (`cognitive.evolution.minToolCalls`, six by
+ * default since 2027-01-02 — three until then), read by every site that asks.
  */
 export function fireAfterTurnSignal(record: AfterTurnRecord, deps?: AfterTurnDeps): void {
-  if (!record.sessionKey || record.toolCalls.length < 3) {
+  if (
+    !record.sessionKey ||
+    !reachesEvolutionSignalThreshold(record.toolCalls.length, record.config)
+  ) {
     return;
   }
   void depsToUse(deps).then((d) => quietly(() => signalAfterTurn(record, d), "evolution signal"));

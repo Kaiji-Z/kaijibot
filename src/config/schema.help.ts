@@ -1596,7 +1596,9 @@ export const FIELD_HELP: Record<string, string> = {
   "cognitive.evolution":
     "Skill self-evolution settings controlling how KaijiBot detects complex repeated tasks and autonomously creates reusable skills.",
   "cognitive.evolution.enabled":
-    "Enable skill self-evolution (default: true). When true, complex tasks (3+ tool calls) trigger an evolution signal that the Agent evaluates to decide whether a reusable skill should be created.",
+    "Enable skill self-evolution (default: true). When true, a turn that passes the tool-call threshold (cognitive.evolution.minToolCalls) raises an evolution signal, and the Agent decides in the heartbeat that follows whether a reusable skill should be created — it tells the user only when it creates one.",
+  "cognitive.evolution.minToolCalls":
+    "How many tool calls a turn needs before it raises an evolution signal (default: 6; an integer from 1 to 100). The count is the only code-level filter — a noise filter, not a judgment of worth.",
   "cognitive.evolution.cooldownHours":
     "Minimum hours between evolution suggestions for the same domain (default: unset). Prevents skill-creation spam when the same complex task repeats rapidly.",
   "cognitive.evolution.maxSuggestionsPerDay":

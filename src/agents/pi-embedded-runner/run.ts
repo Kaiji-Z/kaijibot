@@ -6,6 +6,7 @@ import { maybeCapabilityThinkingFallback } from "../../agent-engine/thinking-lev
 import { ThinkingEvidenceStore } from "../../agent-engine/thinking-levels/evidence.js";
 import { thinkLevelForPiLevel } from "../../agent-engine/thinking-levels/tiers.js";
 import type { ThinkLevel } from "../../auto-reply/thinking.js";
+import { reachesEvolutionSignalThreshold } from "../../cognitive/evolution/min-tool-calls.js";
 import {
   ensureContextEnginesInitialized,
   resolveContextEngine,
@@ -1882,7 +1883,7 @@ export async function runEmbeddedPiAgent(
             // the entry a turn on a vendor's agent goes through too
             // (`cognitive/entry/after-turn.ts`), which needs none of the turn's words here and
             // lets the hard trigger keep its own rule on the trigger.
-            if (attempt.toolMetas.length >= 3) {
+            if (reachesEvolutionSignalThreshold(attempt.toolMetas.length, configForAfterTurn)) {
               void import("../../cognitive/entry/after-turn.js")
                 .then((entry) =>
                   entry.fireAfterTurnSignal({

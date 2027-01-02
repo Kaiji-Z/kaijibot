@@ -83,6 +83,12 @@ export type CognitiveConfig = {
     enabled?: boolean;
     /** Override model for quality gate judge (format: "provider/model"). When set, the judge uses a different model than the draft generator, reducing self-scoring bias. */
     qualityGateModel?: string;
+    /**
+     * How many tool calls a turn needs before it raises an evolution signal (default: 6;
+     * an integer from 1 to 100). The only code-level filter: a noise filter, not a judgment
+     * of worth — the Agent decides that in the heartbeat that follows.
+     */
+    minToolCalls?: number;
   };
   /** Correction memory settings */
   correction?: {

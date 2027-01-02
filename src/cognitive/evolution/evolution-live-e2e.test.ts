@@ -6,9 +6,9 @@
  *
  * What this tests:
  *   Phase 1: Hard-trigger signal generation (no LLM)
- *     - Signal enqueued for ≥3 user tool calls
+ *     - Signal enqueued once a turn reaches the tool-call threshold (six; `cognitive.evolution.minToolCalls`)
  *     - Signal format: concise, no tool sequence or raw error info
- *     - Skips for non-user triggers, <3 tools, no userId
+ *     - Skips for non-user triggers, fewer tool calls than the threshold, no userId
  *     - Requests heartbeat on original sessionKey
  *
  *   Phase 2: Store history + recentSuggestions (no LLM)
@@ -117,7 +117,7 @@ afterEach(() => {
 describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () => {
   const testSessionKey = "agent:main:ou_test_user";
 
-  it("enqueues concise signal for 3+ user-triggered tool calls", async () => {
+  it("enqueues concise signal for a turn past the tool-call threshold (user-triggered)", async () => {
     await evaluateHardTrigger({
       toolMetas: [
         { toolName: "web_search" },
@@ -156,6 +156,9 @@ describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () =
         { toolName: "feishu_doc_fetch" },
         { toolName: "feishu_doc_fetch", meta: "Error: permission denied" },
         { toolName: "feishu_wiki_create" },
+        { toolName: "feishu_doc_fetch" },
+        { toolName: "feishu_wiki_create" },
+        { toolName: "feishu_doc_fetch" },
       ],
       sessionKey: testSessionKey,
       trigger: "manual",
@@ -173,7 +176,14 @@ describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () =
   it("requests heartbeat with cognitive-evolution reason on original sessionKey", async () => {
     const customKey = "agent:main:user_abc123";
     await evaluateHardTrigger({
-      toolMetas: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }],
+      toolMetas: [
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+      ],
       sessionKey: customKey,
       trigger: "user",
       started: Date.now() - 5000,
@@ -190,7 +200,14 @@ describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () =
   it("skips for non-user triggers (cron, system, heartbeat)", async () => {
     for (const trigger of ["cron", "system", "heartbeat"]) {
       await evaluateHardTrigger({
-        toolMetas: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }],
+        toolMetas: [
+          { toolName: "a" },
+          { toolName: "b" },
+          { toolName: "c" },
+          { toolName: "a" },
+          { toolName: "b" },
+          { toolName: "c" },
+        ],
         sessionKey: testSessionKey,
         trigger,
         started: Date.now() - 5000,
@@ -201,9 +218,15 @@ describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () =
     expect(mockRequestHeartbeatNow).not.toHaveBeenCalled();
   });
 
-  it("skips for fewer than 3 tool calls", async () => {
+  it("skips for fewer tool calls than the threshold (six)", async () => {
     await evaluateHardTrigger({
-      toolMetas: [{ toolName: "a" }, { toolName: "b" }],
+      toolMetas: [
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+        { toolName: "a" },
+        { toolName: "b" },
+      ],
       sessionKey: testSessionKey,
       trigger: "user",
       started: Date.now() - 5000,
@@ -215,7 +238,14 @@ describe("Phase 1: hard-trigger signal generation via evaluateHardTrigger", () =
 
   it("skips when no userId can be resolved from sessionKey", async () => {
     await evaluateHardTrigger({
-      toolMetas: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }],
+      toolMetas: [
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+      ],
       sessionKey: "agent:main:feishu:group:oc_nosender",
       trigger: "user",
       started: Date.now() - 5000,

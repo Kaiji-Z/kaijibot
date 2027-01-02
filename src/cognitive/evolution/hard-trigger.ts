@@ -7,6 +7,7 @@ import {
   type CognitiveLocale,
 } from "../cognitive-locale.js";
 import { resolveCorrectionUserId } from "../correction/userid.js";
+import { resolveEvolutionMinToolCalls } from "./min-tool-calls.js";
 
 const log = createSubsystemLogger("cognitive/evolution/hard-trigger");
 
@@ -81,8 +82,12 @@ export async function evaluateHardTrigger(params: HardTriggerParams): Promise<vo
   const toolCalls = params.toolMetas
     .map((m) => m.toolName)
     .filter((name): name is string => typeof name === "string" && name.length > 0);
-  if (toolCalls.length < 3) {
-    log.debug("skipped: toolCalls < 3", { count: toolCalls.length });
+  const minToolCalls = resolveEvolutionMinToolCalls(params.config);
+  if (toolCalls.length < minToolCalls) {
+    log.debug("skipped: below the tool-call threshold", {
+      count: toolCalls.length,
+      minToolCalls,
+    });
     return;
   }
 

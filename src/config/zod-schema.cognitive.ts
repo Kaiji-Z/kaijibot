@@ -72,20 +72,29 @@ const DEPRECATED_EVOLUTION_KEYS = [
 ] as const;
 
 export const CognitiveEvolutionSchema = z
-  .preprocess((val) => {
-    if (val && typeof val === "object") {
-      const obj = val as Record<string, unknown>;
-      for (const key of DEPRECATED_EVOLUTION_KEYS) {
-        if (key in obj) {
-          console.warn(
-            `[kaijibot] config.cognitive.evolution.${key} is deprecated, ignored, and will be removed in a future version. Remove it from your kaijibot.json.`,
-          );
-          delete obj[key];
+  .preprocess(
+    (val) => {
+      if (val && typeof val === "object") {
+        const obj = val as Record<string, unknown>;
+        for (const key of DEPRECATED_EVOLUTION_KEYS) {
+          if (key in obj) {
+            console.warn(
+              `[kaijibot] config.cognitive.evolution.${key} is deprecated, ignored, and will be removed in a future version. Remove it from your kaijibot.json.`,
+            );
+            delete obj[key];
+          }
         }
       }
-    }
-    return val;
-  }, z.object({ enabled: z.boolean().default(true), qualityGateModel: z.string().optional() }).strict())
+      return val;
+    },
+    z
+      .object({
+        enabled: z.boolean().default(true),
+        qualityGateModel: z.string().optional(),
+        minToolCalls: z.number().int().min(1).max(100).optional(),
+      })
+      .strict(),
+  )
   .optional();
 
 export const CognitiveTasksSchema = z

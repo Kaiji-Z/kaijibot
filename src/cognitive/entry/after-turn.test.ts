@@ -34,6 +34,9 @@ const SENDER_BLOCK = [
   "```",
 ].join("\n");
 
+/** Six tool calls: the default threshold a turn needs to raise an evolution signal. */
+const SIX = ["read_file", "grep", "write", "edit", "exec", "web_search"];
+
 function record(overrides: Partial<AfterTurnRecord> = {}): AfterTurnRecord {
   return {
     sessionKey: "agent:main:main",
@@ -177,7 +180,7 @@ describe("after-turn write-back", () => {
     fireAfterTurn(
       record({
         trigger: "heartbeat",
-        toolCalls: [{ toolName: "read_file" }, { toolName: "grep" }, { toolName: "write" }],
+        toolCalls: SIX.map((toolName) => ({ toolName })),
       }),
       deps,
     );
@@ -189,7 +192,7 @@ describe("after-turn write-back", () => {
     // The hard trigger keeps its own rule on the trigger; the entry hands the turn over.
     expect(deps.calls.signals).toEqual([
       {
-        toolNames: ["read_file", "grep", "write"],
+        toolNames: SIX,
         sessionKey: "agent:main:main",
         trigger: "heartbeat",
       },
@@ -201,7 +204,7 @@ describe("after-turn write-back", () => {
     fireAfterTurn(
       record({
         senderId: undefined,
-        toolCalls: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }],
+        toolCalls: SIX.map((toolName) => ({ toolName })),
       }),
       withoutSender,
     );
@@ -223,21 +226,48 @@ describe("after-turn write-back", () => {
     expect(update).toHaveBeenCalledWith("main", "ou_lab", expect.any(Function));
   });
 
-  it("signals evolution only for a turn with three or more tool calls, by name", async () => {
-    const two = fakeDeps();
-    fireAfterTurn(record({ toolCalls: [{ toolName: "a" }, { toolName: "b" }] }), two);
-    await settle();
-    expect(two.calls.signals).toEqual([]);
-
-    const three = fakeDeps();
+  it("signals evolution only for a turn that reaches the tool-call threshold, by name", async () => {
+    // Six since 2027-01-02 (cognitive.evolution.minToolCalls; three until then): the entry's own
+    // look and the hard trigger read the same threshold, so a turn below it costs nothing.
+    const below = fakeDeps();
+    fireAfterTurn(record({ toolCalls: ["a", "b"].map((toolName) => ({ toolName })) }), below);
     fireAfterTurn(
-      record({ toolCalls: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }] }),
-      three,
+      record({ toolCalls: ["a", "b", "c", "d", "e"].map((toolName) => ({ toolName })) }),
+      below,
     );
     await settle();
-    expect(three.calls.signals).toEqual([
-      { toolNames: ["a", "b", "c"], sessionKey: "agent:main:main", trigger: "user" },
+    expect(below.calls.signals).toEqual([]);
+
+    const six = fakeDeps();
+    fireAfterTurn(record({ toolCalls: SIX.map((toolName) => ({ toolName })) }), six);
+    await settle();
+    expect(six.calls.signals).toEqual([
+      { toolNames: SIX, sessionKey: "agent:main:main", trigger: "user" },
     ]);
+  });
+
+  it("reads the threshold the turn's own config names", async () => {
+    const lowered = fakeDeps();
+    fireAfterTurn(
+      record({
+        toolCalls: ["a", "b", "c"].map((toolName) => ({ toolName })),
+        config: { cognitive: { evolution: { minToolCalls: 3 } } } as KaijiBotConfig,
+      }),
+      lowered,
+    );
+    await settle();
+    expect(lowered.calls.signals).toHaveLength(1);
+
+    const raised = fakeDeps();
+    fireAfterTurn(
+      record({
+        toolCalls: SIX.map((toolName) => ({ toolName })),
+        config: { cognitive: { evolution: { minToolCalls: 10 } } } as KaijiBotConfig,
+      }),
+      raised,
+    );
+    await settle();
+    expect(raised.calls.signals).toEqual([]);
   });
 
   it("never holds the reply and never throws: a failed write-back is logged, and the evolution signal still goes", async () => {
@@ -248,10 +278,7 @@ describe("after-turn write-back", () => {
     });
 
     expect(() =>
-      fireAfterTurn(
-        record({ toolCalls: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }] }),
-        deps,
-      ),
+      fireAfterTurn(record({ toolCalls: SIX.map((toolName) => ({ toolName })) }), deps),
     ).not.toThrow();
     await settle();
 

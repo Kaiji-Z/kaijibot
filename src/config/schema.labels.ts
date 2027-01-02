@@ -854,6 +854,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "cognitive.insight.sources.explicitTopics": "Insight Explicit Topics",
   "cognitive.evolution": "Skill Evolution",
   "cognitive.evolution.enabled": "Skill Evolution Enabled",
+  "cognitive.evolution.minToolCalls": "Evolution Signal Tool-Call Threshold",
   "cognitive.evolution.cooldownHours": "Evolution Cooldown (hours)",
   "cognitive.evolution.maxSuggestionsPerDay": "Evolution Max Suggestions/Day",
   "cognitive.feedback": "Feedback (Reserved)",

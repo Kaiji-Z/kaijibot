@@ -188,6 +188,9 @@ describe("Phase 1b: hard-trigger fires for operator session", () => {
         { toolName: "read_file" },
         { toolName: "web_search" },
         { toolName: "write_file" },
+        { toolName: "read_file" },
+        { toolName: "web_search" },
+        { toolName: "write_file" },
       ],
       sessionKey,
       trigger: "user",
@@ -206,7 +209,14 @@ describe("Phase 1b: hard-trigger fires for operator session", () => {
     const sessionKey = "agent:main:feishu:group:oc_nosender";
 
     await evaluateHardTrigger({
-      toolMetas: [{ toolName: "a" }, { toolName: "b" }, { toolName: "c" }],
+      toolMetas: [
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+        { toolName: "a" },
+        { toolName: "b" },
+        { toolName: "c" },
+      ],
       sessionKey,
       trigger: "user",
       started: Date.now(),
@@ -340,6 +350,9 @@ describe.skipIf(!isLive || !ZAI_API_KEY)(
       // Step 1: hard-trigger
       await evaluateHardTrigger({
         toolMetas: [
+          { toolName: "read_file" },
+          { toolName: "web_search" },
+          { toolName: "write_file" },
           { toolName: "read_file" },
           { toolName: "web_search" },
           { toolName: "write_file" },
