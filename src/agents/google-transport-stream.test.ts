@@ -169,7 +169,10 @@ describe("google transport stream", () => {
     });
   });
 
-  it("uses bearer auth when the Google api key is an OAuth JSON payload", async () => {
+  it("sends an OAuth JSON payload given as the API key as that key, never as a Bearer token", async () => {
+    // The Gemini CLI OAuth login that minted this payload is gone (2027-01-02): the transport
+    // does not turn a pasted token into a login.
+    const payload = JSON.stringify({ token: "oauth-token", projectId: "demo" });
     guardedFetchMock.mockResolvedValueOnce(buildSseResponse([]));
 
     const model = attachModelProviderRequestTransport(
@@ -200,21 +203,18 @@ describe("google transport stream", () => {
           messages: [{ role: "user", content: "hello", timestamp: 0 }],
         } as Parameters<typeof streamFn>[1],
         {
-          apiKey: JSON.stringify({ token: "oauth-token", projectId: "demo" }),
+          apiKey: payload,
         } as Parameters<typeof streamFn>[2],
       ),
     );
     await stream.result();
 
-    expect(guardedFetchMock).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: "Bearer oauth-token",
-          "Content-Type": "application/json",
-        }),
-      }),
-    );
+    const [, init] = guardedFetchMock.mock.calls[0] as [
+      string,
+      { headers: Record<string, string> },
+    ];
+    expect(init.headers["x-goog-api-key"]).toBe(payload);
+    expect(init.headers).not.toHaveProperty("Authorization");
   });
 
   it("builds direct Gemini payloads without negative fallback thinking budgets", () => {

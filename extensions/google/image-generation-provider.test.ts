@@ -118,9 +118,11 @@ describe("Google image-generation provider", () => {
     });
   });
 
-  it("accepts OAuth JSON auth and inline_data responses", async () => {
+  it("authenticates with the API key and reads inline_data responses", async () => {
+    // The Gemini CLI OAuth login is gone (2027-01-02): an API key is sent as the API key it is,
+    // never as a Bearer token.
     vi.spyOn(providerAuthRuntime, "resolveApiKeyForProvider").mockResolvedValue({
-      apiKey: JSON.stringify({ token: "oauth-token" }),
+      apiKey: "api-key-123",
       source: "profile",
       mode: "token",
     });
@@ -160,7 +162,9 @@ describe("Google image-generation provider", () => {
       }),
     );
     const [, init] = fetchMock.mock.calls[0];
-    expect(new Headers(init.headers).get("authorization")).toBe("Bearer oauth-token");
+    const headers = new Headers(init.headers);
+    expect(headers.get("x-goog-api-key")).toBe("api-key-123");
+    expect(headers.get("authorization")).toBeNull();
     expect(result).toEqual({
       images: [
         {

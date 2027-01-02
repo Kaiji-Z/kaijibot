@@ -1,0 +1,63 @@
+# C4 遗留命中清除 — 2027-01-02 — 操作者授权（AskUserQuestion 的 C4 回答：「改写判据，授权可以清除。…」）
+
+授权的范围是仓库级 grep 命中的 7 处（.goal/evidence/antigravity-quota/C4-red.txt 逐条记着日期与文件）。它没有点名 OpenClaw 时期的 CLI 后端、pnpm-lock.yaml、推送或发版——那些照旧不动。
+
+## 棘轮的计数怎么下来的（scripts/check-terms-red-line.mjs 的 LIMIT，只降不升）
+
+| 步骤 | 提交 | 计数 | 做了什么 |
+| --- | --- | --- | --- |
+| ① 闸门写成 | 9d597ccc | 7 / 上限 7 | 把 SPEC 的 grep 做成仓库级闸门，接进 pnpm check |
+| ② 测试数据 | c7635bba | 4 / 上限 4 | 两个测试支撑文件里的 Code Assist 地址换成不解析的保留主机 |
+| ③ google 插件自己的 OAuth 客户端 | 本文件所在提交 | 1 / 上限 1 | 见下 |
+| ④ Claude CLI 凭据路径 | 未做 | 1 | src/agents/cli-credentials.ts:13——是一整个子系统，等操作者定范围 |
+
+## ③ 做了什么（红 → 绿）
+
+**先拿红**
+- 把 LIMIT 从 4 拧到 1：node scripts/check-terms-red-line.mjs → 「Terms red line: hits=4 (limit 1)」，列出 extensions/google/oauth.shared.ts:10、:11，src/agents/cli-credentials.ts:13，src/infra/provider-usage.fetch.gemini.ts:21，exit 1。
+- extensions/google/index.test.ts 加一条反向钉子「registers the Google API-key provider and the Gemini CLI backend, and no OAuth client」：用真实入口注册，断言提供商只有 google、CLI 后端是 google-gemini-cli。红：expected [ 'google-gemini-cli', 'google' ] to deeply equal [ 'google' ]。
+
+**删的是什么**：KaijiBot 自己当 Google 的 OAuth 客户端（自己的 client id/secret 环境变量、PKCE + localhost:8085 回调）去换 token，再拿 token 调 Google 的 Code Assist 内部端点（cloudcode-pa.googleapis.com，含 v1internal:retrieveUserQuota 读额度）。插件自己的登录提示词就写着「unofficial integration … account restrictions or suspensions」。
+- 删除 15 个文件：extensions/google/ 下 oauth.ts、oauth.credentials.ts、oauth.flow.ts、oauth.http.ts、oauth.project.ts、oauth.runtime.ts、oauth.settings.ts、oauth.shared.ts、oauth.token.ts、oauth.test.ts、oauth-token-shared.ts、oauth-token-shared.test.ts、gemini-cli-provider.ts；src/infra/ 下 provider-usage.fetch.gemini.ts 与它的测试。
+- 注册与清单：extensions/google/index.ts 不再注册 google-gemini-cli 提供商；kaijibot.plugin.json 的 providers 只剩 google，去掉「Gemini CLI OAuth」的 wizard 选项，groupHint 改成「Gemini API key」；加 legacyPluginIds: ["google-gemini-cli"]，老的 plugins.entries.google-gemini-cli 仍归一到 google（以前靠 providers 里那一项，归一规则在 src/plugins/config-state.ts）。
+- 用量：UsageProviderId / PROVIDER_LABELS / usageProviders 去掉 google-gemini-cli 成员；src/infra/provider-usage.fetch.ts 与 src/plugin-sdk/provider-usage.ts 不再导出 fetchGeminiUsage；commands-status.ts 的 USAGE_OAUTH_ONLY_PROVIDERS、llm-key-probe.ts 的别名表各去掉一行。
+- 认证：src/infra/gemini-auth.ts 与 extensions/google/api.ts 的 parseGeminiAuth 只认 API key。原先「apiKey 是 {"token":…} JSON 就当 Bearer token 发」的分支，生产者（formatGoogleOauthApiKey）已随登录一起删了；粘贴这样一段 JSON 的人，现在它按 API key 原样发出。
+
+**保留的**（先核实过，不是顺带）
+- Gemini CLI 后端 extensions/google/cli-backend.ts：驱动厂商自家的 gemini 命令、用用户自己的登录。它不依赖 OAuth 提供商注册——isCliProvider（src/agents/model-selection.ts）只看 CLI 后端注册表，按提供商找插件（src/plugins/providers.ts）同时看 providers 和 cliBackends。
+- autoEnableWhenConfiguredProviders: ["google-gemini-cli"]：模型引用 google-gemini-cli/… 仍归 google 插件（CLI 后端的命名空间）。
+- src/gateway/model-pricing-cache.ts 的 "google-gemini-cli": "google"：给 CLI 后端的模型查价。src/agents/pi-embedded-helpers/google.ts 的 isGoogleModelApi：那是 pi-ai 的 API 名，不是提供商。
+
+**随功能一起删掉的断言**（如实列出，每一条断言的都是被删的那条路线本身）
+- extensions/google/index.test.ts：「owns Gemini CLI tool schema normalization」整条（normalizeToolSchemas 只挂在被删的提供商上）；「wires google-thinking stream hooks for direct and Gemini CLI providers」只剩 google 一例。
+- test/helpers/plugins/provider-runtime-contract.ts：describeGoogleProviderRuntimeContract 里 4 例（gemini cli 前向兼容、usage-token 解析、OAuth profile 格式化、额度抓取），夹具 providerIds 只剩 google。
+- test/helpers/plugins/plugin-registration-contract-cases.ts：google 的 providerIds 只剩 google。
+- src/infra/provider-usage.fetch.gemini.test.ts：随模块删除。
+- 改成新契约的：src/infra/gemini-auth.test.ts、extensions/google/api.test.ts、extensions/google/image-generation-provider.test.ts、src/agents/google-transport-stream.test.ts——JSON token 现在按 API key 发、没有 Authorization 头。
+- 换样本的（与被删提供商无关的通用机制测试）：provider-usage.load.test.ts 的样本提供商换成 minimax；provider-usage.auth.normalizes-keys.test.ts 的 OAuth 路径样本换成 github-copilot；provider-usage.shared.test.ts 的大小写/空格归一样本换成 openai-codex。
+
+**文档**（10 份）：docs/providers/google.md（「OAuth (Gemini CLI)」一节改成「Gemini CLI backend」，写明 2027-01-02 移除）、docs/providers/models.md、docs/providers/index.md、docs/concepts/model-providers.md、docs/help/faq.md（问题改成「怎么用 Gemini CLI 或 Antigravity 订阅」：CLI 后端，或 agy acp）、docs/help/testing.md、docs/cli/index.md、docs/plugins/architecture.md、docs/plugins/sdk-provider-plugins.md、AGENTS.md 的条款边界一条。
+
+## 判据命令与 lane（退出码）
+- node scripts/check-terms-red-line.mjs — 「Terms red line: hits=1 (limit 1)」，exit 0；剩的一处是 src/agents/cli-credentials.ts:13。
+- pnpm check — exit 0（tsgo + oxlint 0 warnings 0 errors；loop-layer importingFiles=0；terms red line 1/1）。
+- pnpm plugin-sdk:api:gen + pnpm config:docs:gen — 两个基线哈希都没变（provider-usage 不在锁定的模块表里；清单的 providers / providerAuthChoices 不是配置键）。pnpm check:ci — exit 0，「✅ every step passed (9/9)」。
+- pnpm format:check — exit 0。
+- pnpm test extensions/google — 13 files, 73 passed | 1 skipped。
+- pnpm test extensions — 435 passed | 6 skipped (441)；4033 passed | 19 skipped。
+- pnpm test src/infra — 317 files / 3610 passed | 7 skipped。src/plugin-sdk 49 / 278。src/wizard 9 / 77。src/memory-host-sdk 24 / 230。src/channels 85 / 578。src/plugins 112 / 1010。src/config 127 / 958。src/commands 214 / 1423。src/auto-reply 179 / 1792。
+- pnpm test src/agents — 第 1 跑 1 红：google-transport-stream.test.ts「uses bearer auth when the Google api key is an OAuth JSON payload」（断言的就是被删的 JSON→Bearer 分支，已改成新契约）；改后该文件 4/4。
+
+## 全量 pnpm test（单独跑，退出码为准）—— 跑了两次，如实记
+1. exit=1：13 个分片里 extensions 分片 2 个红——extensions/zai 与 extensions/openrouter 的 provider-runtime.contract.test.ts：「Error: provider google-gemini-cli was not registered」。不是缓存、不是环境：共享的运行时契约助手 test/helpers/plugins/provider-runtime-contract.ts 把 google 插件的夹具写成 providerIds: ["google", "google-gemini-cli"]，并用它跑 4 例针对被删提供商的契约。修法在「随功能一起删掉的断言」里。其余 12 个分片全绿。
+2. exit=0：13 个分片全绿——1938 个文件通过、29 个跳过；19101 个测试通过、193 个跳过。
+   unit 334 文件 / 4084 测试（148 跳过）· boundary 8 / 64 · bundled 1 / 67（5 跳过）· runtime-config 127 / 958（12 跳过）· plugin-sdk 49 / 278 · acp 33 / 328 · plugins 112 / 1010（5 跳过）· shared-core 41 / 371 · extensions 435 / 4033（19 跳过）· gateway 245 / 2623（2 跳过）· commands 214 / 1423 · infra 317 / 3610（7 跳过）· hooks 22 / 252
+
+## 分片之外的一条 lane：pnpm test src/plugins/contracts（13 个分片不跑它；plugins 分片明确 exclude 了 src/plugins/contracts/**）
+- exit=1：14 个文件 / 30 个测试红，全是 2026-04 就有的旧账，与这次删除无关——extensions/googlechat、telegram、discord、slack 等在本仓库没有源码（ENOENT: extensions/googlechat/src/config-schema.ts）；fal / comfy / deepgram / elevenlabs / duckduckgo 的「plugin record missing」；provider-family-plugin-tests.test.ts 的人工清单停在 2026-04-12（7d7d3427），而 41 个提供商扩展是 2026-04-17 才并进来的（85953072）：arcee、deepinfra 不在清单里，openrouter-thinking、tool-stream-default-on 两个 stream family 也没登记，ollama 与 openai 没有 plugin-boundary 测试。
+- 这次删除碰到其中一处：清单里 google 的 toolCompatFamilies: ["gemini"]（gemini 这个 tool-compat family 只挂在被删的提供商上）已去掉；改后 google 不再出现在该测试的 diff 里，剩下的仍是上面那些旧账。没有去动其余断言——那是另一件事，等操作者一句话。
+
+## 量到但没动、留给操作者定的
+- 第 ④ 处：src/agents/cli-credentials.ts 读 Claude CLI 的 .credentials.json（还有 Codex 的 auth.json、MiniMax 的 oauth_creds.json），也会写。用它的五个地方：auth-profiles/external-cli-sync.ts（每次加载 auth store 时把 Codex/MiniMax CLI 的凭据同步成 KaijiBot 的 OAuth profile——嵌入式循环拿订阅的 token 去调 API，正是「复用登录态调模型 API」那一路）、auth-profiles/oauth.ts（刷新后写回 Codex 的 auth.json）、cli-auth-epoch.ts（读凭据内容算纪元，CLI 后端据此重开会话）、commands/doctor-claude-cli.ts（诊断）、plugin-sdk/provider-auth.ts（对外导出）。删哪一层是产品决定。
+- OpenClaw 时期「Antigravity OAuth」的残留面（不在 grep 命中里，没有端点也没有凭据路径）：google 提供商的 hookAliases 仍列 google-antigravity（extensions/google/provider-registration.ts:26）；models.providers.google-antigravity 的策略键（extensions/google/provider-policy.ts:92、:134，src/agents/models-config.providers.policy.lookup.ts:18）；live 测试 src/agents/google-gemini-switch.live.test.ts；docs/help/testing.md:362 仍写着容器测试「stages the matching CLI auth material」。
+- config/secrets.baseline:11002 起仍是早已不存在的 extensions/google-gemini-cli-auth/oauth.test.ts 的条目（detect-secrets 的基线，没动）。

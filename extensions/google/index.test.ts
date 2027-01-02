@@ -5,17 +5,41 @@ import type {
   ProviderSanitizeReplayHistoryContext,
 } from "kaijibot/plugin-sdk/plugin-entry";
 import { describe, expect, it } from "vitest";
+import { createTestPluginApi } from "../../test/helpers/plugins/plugin-api.js";
 import {
   registerProviderPlugin,
   requireRegisteredProvider,
 } from "../../test/helpers/plugins/provider-registration.js";
-import { registerGoogleGeminiCliProvider } from "./gemini-cli-provider.js";
+import googlePlugin from "./index.js";
 import { registerGoogleProvider } from "./provider-registration.js";
+
+describe("google plugin entry", () => {
+  it("registers the Google API-key provider and the Gemini CLI backend, and no OAuth client", async () => {
+    // KaijiBot is not an OAuth client of Google's: the "Gemini CLI OAuth" provider (KaijiBot's own
+    // client id, Google's Code Assist endpoint) is gone. What stays is the Gemini CLI backend —
+    // the vendor's own `gemini` command, on the user's own login (AGENTS.md, Safety Notes).
+    const providerIds: string[] = [];
+    const cliBackendIds: string[] = [];
+
+    await googlePlugin.register(
+      createTestPluginApi({
+        registerProvider: (provider) => {
+          providerIds.push(provider.id);
+        },
+        registerCliBackend: (backend) => {
+          cliBackendIds.push(backend.id);
+        },
+      }),
+    );
+
+    expect(providerIds).toEqual(["google"]);
+    expect(cliBackendIds).toEqual(["google-gemini-cli"]);
+  });
+});
 
 const googleProviderPlugin = {
   register(api: Parameters<typeof registerGoogleProvider>[0]) {
     registerGoogleProvider(api);
-    registerGoogleGeminiCliProvider(api);
   },
 };
 
@@ -91,61 +115,13 @@ describe("google provider plugin hooks", () => {
     expect(customEntries[0]?.customType).toBe("google-turn-ordering-bootstrap");
   });
 
-  it("owns Gemini CLI tool schema normalization", async () => {
-    const { providers } = await registerProviderPlugin({
-      plugin: googleProviderPlugin,
-      id: "google",
-      name: "Google Provider",
-    });
-    const provider = requireRegisteredProvider(providers, "google-gemini-cli");
-
-    const [tool] =
-      provider.normalizeToolSchemas?.({
-        provider: "google-gemini-cli",
-        tools: [
-          {
-            name: "write_file",
-            description: "Write a file",
-            parameters: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                path: { type: "string", pattern: "^src/" },
-              },
-            },
-          },
-        ],
-      } as never) ?? [];
-
-    expect(tool).toMatchObject({
-      name: "write_file",
-      parameters: {
-        type: "object",
-        properties: {
-          path: { type: "string" },
-        },
-      },
-    });
-    expect(tool?.parameters).not.toHaveProperty("additionalProperties");
-    expect(
-      (tool?.parameters as { properties?: { path?: Record<string, unknown> } })?.properties?.path,
-    ).not.toHaveProperty("pattern");
-    expect(
-      provider.inspectToolSchemas?.({
-        provider: "google-gemini-cli",
-        tools: [tool],
-      } as never),
-    ).toEqual([]);
-  });
-
-  it("wires google-thinking stream hooks for direct and Gemini CLI providers", async () => {
+  it("wires google-thinking stream hooks for the direct provider", async () => {
     const { providers } = await registerProviderPlugin({
       plugin: googleProviderPlugin,
       id: "google",
       name: "Google Provider",
     });
     const googleProvider = requireRegisteredProvider(providers, "google");
-    const cliProvider = requireRegisteredProvider(providers, "google-gemini-cli");
     let capturedPayload: Record<string, unknown> | undefined;
 
     const baseStreamFn: StreamFn = (model, _context, options) => {
@@ -158,34 +134,29 @@ describe("google provider plugin hooks", () => {
       return {} as never;
     };
 
-    const runCase = (provider: typeof googleProvider, providerId: string) => {
-      const wrapped = provider.wrapStreamFn?.({
-        provider: providerId,
-        modelId: "gemini-3.1-pro-preview",
-        thinkingLevel: "high",
-        streamFn: baseStreamFn,
-      } as never);
+    const wrapped = googleProvider.wrapStreamFn?.({
+      provider: "google",
+      modelId: "gemini-3.1-pro-preview",
+      thinkingLevel: "high",
+      streamFn: baseStreamFn,
+    } as never);
 
-      void wrapped?.(
-        {
-          api: "google-generative-ai",
-          provider: providerId,
-          id: "gemini-3.1-pro-preview",
-        } as Model<"google-generative-ai">,
-        { messages: [] } as Context,
-        {},
-      );
+    void wrapped?.(
+      {
+        api: "google-generative-ai",
+        provider: "google",
+        id: "gemini-3.1-pro-preview",
+      } as Model<"google-generative-ai">,
+      { messages: [] } as Context,
+      {},
+    );
 
-      expect(capturedPayload).toMatchObject({
-        config: { thinkingConfig: { thinkingLevel: "HIGH" } },
-      });
-      const thinkingConfig = (
-        (capturedPayload as Record<string, unknown>).config as Record<string, unknown>
-      ).thinkingConfig as Record<string, unknown>;
-      expect(thinkingConfig).not.toHaveProperty("thinkingBudget");
-    };
-
-    runCase(googleProvider, "google");
-    runCase(cliProvider, "google-gemini-cli");
+    expect(capturedPayload).toMatchObject({
+      config: { thinkingConfig: { thinkingLevel: "HIGH" } },
+    });
+    const thinkingConfig = (
+      (capturedPayload as Record<string, unknown>).config as Record<string, unknown>
+    ).thinkingConfig as Record<string, unknown>;
+    expect(thinkingConfig).not.toHaveProperty("thinkingBudget");
   });
 });

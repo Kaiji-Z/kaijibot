@@ -43,7 +43,7 @@ export const pluginRegistrationContractCases = {
   },
   google: {
     pluginId: "google",
-    providerIds: ["google", "google-gemini-cli"],
+    providerIds: ["google"],
     webSearchProviderIds: ["gemini"],
     mediaUnderstandingProviderIds: ["google"],
     imageGenerationProviderIds: ["google"],

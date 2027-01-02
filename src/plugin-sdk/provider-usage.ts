@@ -9,7 +9,6 @@ export type {
 export {
   fetchClaudeUsage,
   fetchCodexUsage,
-  fetchGeminiUsage,
   fetchMinimaxUsage,
   fetchZaiUsage,
 } from "../infra/provider-usage.fetch.js";

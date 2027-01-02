@@ -623,20 +623,23 @@ for usage/billing and raise limits as needed.
 
   </Accordion>
 
-  <Accordion title="How do I set up Gemini CLI OAuth?">
-    Gemini CLI uses a **plugin auth flow**, not a client id or secret in `kaijibot.json`.
+  <Accordion title="How do I use Google's Gemini CLI or an Antigravity subscription with KaijiBot?">
+    Two supported ways, both on **the vendor's own login** — KaijiBot is not an OAuth client of Google's:
 
-    Steps:
+    - **Gemini CLI backend**: `google-gemini-cli/...` models run the local `gemini`
+      command on the login the Gemini CLI itself holds.
+      1. Install Gemini CLI locally so `gemini` is on `PATH`
+         - Homebrew: `brew install gemini-cli`
+         - npm: `npm install -g @google/gemini-cli`
+      2. Sign in with the Gemini CLI's own login
+      3. Pick a `google-gemini-cli/...` model. Details: [CLI backends](/gateway/cli-backends)
+    - **Google Antigravity (a subscription's quota)**: the bundled `antigravity`
+      backend drives Google's own agent over ACP. `/acp login` starts the sign-in,
+      `/acp doctor` checks it. Details: [ACP agents](/tools/acp-agents)
 
-    1. Install Gemini CLI locally so `gemini` is on `PATH`
-       - Homebrew: `brew install gemini-cli`
-       - npm: `npm install -g @google/gemini-cli`
-    2. Enable the plugin: `kaijibot plugins enable google`
-    3. Login: `kaijibot models auth login --provider google-gemini-cli --set-default`
-    4. Default model after login: `google-gemini-cli/gemini-3-flash-preview`
-    5. If requests fail, set `GOOGLE_CLOUD_PROJECT` or `GOOGLE_CLOUD_PROJECT_ID` on the gateway host
-
-    This stores OAuth tokens in auth profiles on the gateway host. Details: [Model providers](/concepts/model-providers).
+    The "Gemini CLI OAuth" provider — KaijiBot's own OAuth client to Google's Code
+    Assist endpoint, an unofficial integration — was removed on 2027-01-02. A
+    stored `google-gemini-cli` OAuth profile resolves to nothing now.
 
   </Accordion>
 

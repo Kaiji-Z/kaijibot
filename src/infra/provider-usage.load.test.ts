@@ -10,7 +10,7 @@ import {
 import type { ProviderUsageSnapshot } from "./provider-usage.types.js";
 
 type ProviderAuth = ProviderUsageAuth<typeof loadProviderUsageSummary>;
-const googleGeminiCliProvider = "google-gemini-cli" as unknown as ProviderAuth["provider"];
+const minimaxProvider = "minimax";
 const resolveProviderUsageSnapshotWithPluginMock = vi.hoisted(() =>
   vi.fn<typeof import("../plugins/provider-runtime.js").resolveProviderUsageSnapshotWithPlugin>(
     async () => null,
@@ -48,10 +48,10 @@ describe("provider-usage.load", () => {
               displayName: "GitHub Copilot",
               windows: [{ label: "Chat", usedPercent: 20 }],
             };
-          case googleGeminiCliProvider:
+          case minimaxProvider:
             return {
               provider,
-              displayName: "Gemini CLI",
+              displayName: "MiniMax",
               windows: [{ label: "Pro", usedPercent: 40 }],
             };
           case "openai-codex":
@@ -79,7 +79,7 @@ describe("provider-usage.load", () => {
       loadProviderUsageSummary,
       [
         { provider: "github-copilot", token: "copilot-token" },
-        { provider: googleGeminiCliProvider, token: "gemini-token" },
+        { provider: minimaxProvider, token: "minimax-token" },
         { provider: "openai-codex", token: "codex-token", accountId: "acc-1" },
         { provider: "xiaomi", token: "xiaomi-token" },
       ],
@@ -88,7 +88,7 @@ describe("provider-usage.load", () => {
 
     expect(summary.providers.map((provider) => provider.provider)).toEqual([
       "github-copilot",
-      googleGeminiCliProvider,
+      minimaxProvider,
       "openai-codex",
       "xiaomi",
     ]);
@@ -96,8 +96,8 @@ describe("provider-usage.load", () => {
       summary.providers.find((provider) => provider.provider === "github-copilot")?.windows,
     ).toEqual([{ label: "Chat", usedPercent: 20 }]);
     expect(
-      summary.providers.find((provider) => provider.provider === googleGeminiCliProvider)
-        ?.windows[0]?.label,
+      summary.providers.find((provider) => provider.provider === minimaxProvider)?.windows[0]
+        ?.label,
     ).toBe("Pro");
     expect(
       summary.providers.find((provider) => provider.provider === "openai-codex")?.windows[0]?.label,

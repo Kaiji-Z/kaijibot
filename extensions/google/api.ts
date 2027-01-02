@@ -6,7 +6,6 @@ import {
   applyAgentDefaultModelPrimary,
   type KaijiBotConfig,
 } from "kaijibot/plugin-sdk/provider-onboard";
-import { parseGoogleOauthApiKey } from "./oauth-token-shared.js";
 import { DEFAULT_GOOGLE_API_BASE_URL, normalizeGoogleApiBaseUrl } from "./provider-policy.js";
 export { normalizeAntigravityModelId, normalizeGoogleModelId } from "./model-id.js";
 export {
@@ -22,16 +21,6 @@ export {
 } from "./provider-policy.js";
 
 export function parseGeminiAuth(apiKey: string): { headers: Record<string, string> } {
-  const parsed = apiKey.startsWith("{") ? parseGoogleOauthApiKey(apiKey) : null;
-  if (parsed?.token) {
-    return {
-      headers: {
-        Authorization: `Bearer ${parsed.token}`,
-        "Content-Type": "application/json",
-      },
-    };
-  }
-
   return {
     headers: {
       "x-goog-api-key": apiKey,

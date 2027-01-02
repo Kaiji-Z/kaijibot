@@ -92,7 +92,7 @@ const PROVIDER_RUNTIME_CONTRACT_FIXTURES: readonly ProviderRuntimeContractFixtur
       }>(providerRuntimeContractModules.githubCopilotIndexModuleId),
   },
   {
-    providerIds: ["google", "google-gemini-cli"],
+    providerIds: ["google"],
     pluginId: "google",
     name: "Google",
     load: async () =>
@@ -382,100 +382,6 @@ export function describeGoogleProviderRuntimeContract() {
         baseUrl: "https://generativelanguage.googleapis.com",
         reasoning: true,
       });
-    });
-
-    it("owns gemini cli 3.1 forward-compat resolution", () => {
-      const provider = requireProviderContractProvider("google-gemini-cli");
-      const model = provider.resolveDynamicModel?.({
-        provider: "google-gemini-cli",
-        modelId: "gemini-3.1-pro-preview",
-        modelRegistry: {
-          find: (_provider: string, id: string) =>
-            id === "gemini-3-pro-preview"
-              ? createModel({
-                  id,
-                  api: "google-gemini-cli",
-                  provider: "google-gemini-cli",
-                  baseUrl: "https://cloudcode-pa.googleapis.com",
-                  reasoning: false,
-                  contextWindow: 1_048_576,
-                  maxTokens: 65_536,
-                })
-              : null,
-        } as never,
-      });
-
-      expect(model).toMatchObject({
-        id: "gemini-3.1-pro-preview",
-        provider: "google-gemini-cli",
-        reasoning: true,
-      });
-    });
-
-    it("owns usage-token parsing", async () => {
-      const provider = requireProviderContractProvider("google-gemini-cli");
-      await expect(
-        provider.resolveUsageAuth?.({
-          config: {} as never,
-          env: {} as NodeJS.ProcessEnv,
-          provider: "google-gemini-cli",
-          resolveApiKeyFromConfigAndStore: () => undefined,
-          resolveOAuthToken: async () => ({
-            token: '{"token":"google-oauth-token"}',
-            accountId: "google-account",
-          }),
-        }),
-      ).resolves.toEqual({
-        token: "google-oauth-token",
-        accountId: "google-account",
-      });
-    });
-
-    it("owns OAuth auth-profile formatting", () => {
-      const provider = requireProviderContractProvider("google-gemini-cli");
-
-      expect(
-        provider.formatApiKey?.({
-          type: "oauth",
-          provider: "google-gemini-cli",
-          access: "google-oauth-token",
-          refresh: "refresh-token",
-          expires: Date.now() + 60_000,
-          projectId: "proj-123",
-        }),
-      ).toBe('{"token":"google-oauth-token","projectId":"proj-123"}');
-    });
-
-    it("owns usage snapshot fetching", async () => {
-      const provider = requireProviderContractProvider("google-gemini-cli");
-      const mockFetch = createProviderUsageFetch(async (url) => {
-        if (url.includes("cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota")) {
-          return makeResponse(200, {
-            buckets: [
-              { modelId: "gemini-3.1-pro-preview", remainingFraction: 0.4 },
-              { modelId: "gemini-3.1-flash-preview", remainingFraction: 0.8 },
-            ],
-          });
-        }
-        return makeResponse(404, "not found");
-      });
-
-      const snapshot = await provider.fetchUsageSnapshot?.({
-        config: {} as never,
-        env: {} as NodeJS.ProcessEnv,
-        provider: "google-gemini-cli",
-        token: "google-oauth-token",
-        timeoutMs: 5_000,
-        fetchFn: mockFetch as unknown as typeof fetch,
-      });
-
-      expect(snapshot).toMatchObject({
-        provider: "google-gemini-cli",
-        displayName: "Gemini",
-      });
-      expect(snapshot?.windows[0]).toEqual({ label: "Pro", usedPercent: 60 });
-      expect(snapshot?.windows[1]?.label).toBe("Flash");
-      expect(snapshot?.windows[1]?.usedPercent).toBeCloseTo(20);
     });
   });
 }

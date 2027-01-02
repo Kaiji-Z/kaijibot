@@ -54,7 +54,7 @@ model as `provider/model`.
 
 - `anthropic-vertex` - implicit Anthropic on Google Vertex support when Vertex credentials are available; no separate onboarding auth choice
 - `copilot-proxy` - local VS Code Copilot Proxy bridge; use `kaijibot onboard --auth-choice copilot-proxy`
-- `google-gemini-cli` - unofficial Gemini CLI OAuth flow; requires a local `gemini` install (`brew install gemini-cli` or `npm install -g @google/gemini-cli`); default model `google-gemini-cli/gemini-3-flash-preview`; use `kaijibot onboard --auth-choice google-gemini-cli` or `kaijibot models auth login --provider google-gemini-cli --set-default`
+- `google-gemini-cli/...` models - the Gemini CLI **backend** (not a provider): the local `gemini` command on the login the Gemini CLI itself holds; see [CLI backends](/gateway/cli-backends). The "Gemini CLI OAuth" provider was removed on 2027-01-02.
 
 For the full provider catalog (xAI, Groq, Mistral, etc.) and advanced configuration,
 see [Model providers](/concepts/model-providers).

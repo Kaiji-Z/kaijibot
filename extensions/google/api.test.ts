@@ -94,12 +94,12 @@ describe("google generative ai helpers", () => {
     ).toBe("https://generativelanguage.googleapis.com");
   });
 
-  it("parses project-aware oauth auth payloads into bearer headers", () => {
-    expect(
-      parseGeminiAuth(JSON.stringify({ token: "oauth-token", projectId: "project-1" })),
-    ).toEqual({
+  it("sends a pasted OAuth JSON payload as the API key it was given, never as a Bearer token", () => {
+    // The Gemini CLI OAuth login that minted this payload is gone (2027-01-02).
+    const payload = JSON.stringify({ token: "oauth-token", projectId: "project-1" });
+    expect(parseGeminiAuth(payload)).toEqual({
       headers: {
-        Authorization: "Bearer oauth-token",
+        "x-goog-api-key": payload,
         "Content-Type": "application/json",
       },
     });
@@ -115,19 +115,19 @@ describe("google generative ai helpers", () => {
   });
 
   it("builds shared Google Generative AI HTTP request config", () => {
-    const oauthConfig = resolveGoogleGenerativeAiHttpRequestConfig({
-      apiKey: JSON.stringify({ token: "oauth-token" }),
+    const customOriginConfig = resolveGoogleGenerativeAiHttpRequestConfig({
+      apiKey: "api-key-123",
       baseUrl: "https://generativelanguage.googleapis.com",
       capability: "audio",
       transport: "media-understanding",
     });
-    expect(oauthConfig).toMatchObject({
+    expect(customOriginConfig).toMatchObject({
       baseUrl: "https://generativelanguage.googleapis.com/v1beta",
       allowPrivateNetwork: true,
     });
-    expect(Object.fromEntries(new Headers(oauthConfig.headers).entries())).toEqual({
-      authorization: "Bearer oauth-token",
+    expect(Object.fromEntries(new Headers(customOriginConfig.headers).entries())).toEqual({
       "content-type": "application/json",
+      "x-goog-api-key": "api-key-123",
     });
 
     const apiKeyConfig = resolveGoogleGenerativeAiHttpRequestConfig({

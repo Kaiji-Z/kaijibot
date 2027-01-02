@@ -15,7 +15,7 @@ Gemini Grounding.
 - Provider: `google`
 - Auth: `GEMINI_API_KEY` or `GOOGLE_API_KEY`
 - API: Google Gemini API
-- Alternative provider: `google-gemini-cli` (OAuth)
+- Model namespace `google-gemini-cli/...`: the Gemini CLI backend ([details](#gemini-cli-backend))
 
 ## Quick start
 
@@ -46,37 +46,24 @@ kaijibot onboard --non-interactive \
   --gemini-api-key "$GEMINI_API_KEY"
 ```
 
-## OAuth (Gemini CLI)
+## Gemini CLI backend
 
-An alternative provider `google-gemini-cli` uses PKCE OAuth instead of an API
-key. This is an unofficial integration; some users report account
-restrictions. Use at your own risk.
+`google-gemini-cli/...` model refs name the **Gemini CLI backend**: KaijiBot runs
+the local `gemini` command on your machine, on the login the Gemini CLI itself
+holds — KaijiBot never reads that login and calls no Google endpoint on its own.
+Setup and JSON notes: [CLI backends](/gateway/cli-backends).
 
-- Default model: `google-gemini-cli/gemini-3-flash-preview`
-- Alias: `gemini-cli`
 - Install prerequisite: local Gemini CLI available as `gemini`
   - Homebrew: `brew install gemini-cli`
   - npm: `npm install -g @google/gemini-cli`
-- Login:
 
-```bash
-kaijibot models auth login --provider google-gemini-cli --set-default
-```
-
-Environment variables:
-
-- `KAIJIBOT_GEMINI_OAUTH_CLIENT_ID`
-- `KAIJIBOT_GEMINI_OAUTH_CLIENT_SECRET`
-
-(Or the `GEMINI_CLI_*` variants.)
-
-If Gemini CLI OAuth requests fail after login, set
-`GOOGLE_CLOUD_PROJECT` or `GOOGLE_CLOUD_PROJECT_ID` on the gateway host and
-retry.
-
-If login fails before the browser flow starts, make sure the local `gemini`
-command is installed and on `PATH`. KaijiBot supports both Homebrew installs
-and global npm installs, including common Windows/npm layouts.
+Until 2027-01-02 the `google` plugin also registered a `google-gemini-cli`
+**provider**: KaijiBot's own OAuth client to Google's Code Assist endpoint, an
+unofficial integration that some users reported account restrictions for. It is
+gone. A stored `google-gemini-cli` OAuth profile resolves to nothing now —
+delete it, use a Gemini API key, or run Google's own agent over ACP
+([ACP agents](/tools/acp-agents)). A Google OAuth JSON payload pasted as an
+API key is sent as the API key it was typed as, never as a Bearer token.
 
 Gemini CLI JSON usage notes:
 
@@ -142,9 +129,9 @@ The bundled `google` image-generation provider defaults to
 - Edit mode: enabled, up to 5 input images
 - Geometry controls: `size`, `aspectRatio`, and `resolution`
 
-The OAuth-only `google-gemini-cli` provider is a separate text-inference
-surface. Image generation, media understanding, and Gemini Grounding stay on
-the `google` provider id.
+Image generation, media understanding, and Gemini Grounding are on the
+`google` provider id; `google-gemini-cli/...` is only the Gemini CLI backend's
+text-inference namespace.
 
 To use Google as the default image provider:
 

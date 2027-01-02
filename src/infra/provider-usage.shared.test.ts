@@ -28,7 +28,7 @@ describe("provider-usage.shared", () => {
 
   it.each([
     { value: "z-ai", expected: "zai" },
-    { value: " GOOGLE-GEMINI-CLI ", expected: "google-gemini-cli" },
+    { value: " OPENAI-CODEX ", expected: "openai-codex" },
     { value: "minimax-portal", expected: "minimax" },
     { value: "minimax-cn", expected: "minimax" },
     { value: "minimax-portal-cn", expected: "minimax" },

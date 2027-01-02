@@ -86,7 +86,7 @@ Looking for chat channel docs? See [Channels](/channels).
 
 ## Shared overview pages
 
-- [Additional bundled variants](/providers/models#additional-bundled-provider-variants) - Anthropic Vertex, Copilot Proxy, and Gemini CLI OAuth
+- [Additional bundled variants](/providers/models#additional-bundled-provider-variants) - Anthropic Vertex and Copilot Proxy
 - [Image Generation](/tools/image-generation) - Shared `image_generate` tool, provider selection, and failover
 - [Music Generation](/tools/music-generation) - Shared `music_generate` tool, provider selection, and failover
 - [Video Generation](/tools/video-generation) - Shared `video_generate` tool, provider selection, and failover

@@ -166,13 +166,11 @@ Current bundled examples:
   wrappers, provider-family metadata, bundled image-generation provider
   registration for `gpt-image-1`, and bundled video-generation provider
   registration for `sora-2`
-- `google` and `google-gemini-cli`: Gemini 3.1 forward-compat fallback,
-  native Gemini replay validation, bootstrap replay sanitation, tagged
-  reasoning-output mode, modern-model matching, bundled image-generation
-  provider registration for Gemini image-preview models, and bundled
-  video-generation provider registration for Veo models; Gemini CLI OAuth also
-  owns auth-profile token formatting, usage-token parsing, and quota endpoint
-  fetching for usage surfaces
+- `google`: Gemini 3.1 forward-compat fallback, native Gemini replay validation,
+  bootstrap replay sanitation, tagged reasoning-output mode, modern-model
+  matching, bundled image-generation provider registration for Gemini
+  image-preview models, and bundled video-generation provider registration for
+  Veo models
 - `moonshot`: shared transport, plugin-owned thinking payload normalization
 - `kilocode`: shared transport, plugin-owned request headers, reasoning payload
   normalization, proxy-Gemini thought-signature sanitation, and cache-TTL
@@ -350,23 +348,15 @@ KaijiBot ships with the pi‑ai catalog. These providers require **no**
   (or legacy `cached_content`) to forward a provider-native
   `cachedContents/...` handle; Gemini cache hits surface as KaijiBot `cacheRead`
 
-### Google Vertex and Gemini CLI
+### Google Vertex
 
-- Providers: `google-vertex`, `google-gemini-cli`
-- Auth: Vertex uses gcloud ADC; Gemini CLI uses its OAuth flow
-- Caution: Gemini CLI OAuth in KaijiBot is an unofficial integration. Some users have reported Google account restrictions after using third-party clients. Review Google terms and use a non-critical account if you choose to proceed.
-- Gemini CLI OAuth is shipped as part of the bundled `google` plugin.
-  - Install Gemini CLI first:
-    - `brew install gemini-cli`
-    - or `npm install -g @google/gemini-cli`
-  - Enable: `kaijibot plugins enable google`
-  - Login: `kaijibot models auth login --provider google-gemini-cli --set-default`
-  - Default model: `google-gemini-cli/gemini-3-flash-preview`
-  - Note: you do **not** paste a client id or secret into `kaijibot.json`. The CLI login flow stores
-    tokens in auth profiles on the gateway host.
-  - If requests fail after login, set `GOOGLE_CLOUD_PROJECT` or `GOOGLE_CLOUD_PROJECT_ID` on the gateway host.
-  - Gemini CLI JSON replies are parsed from `response`; usage falls back to
-    `stats`, with `stats.cached` normalized into KaijiBot `cacheRead`.
+- Provider: `google-vertex`
+- Auth: gcloud ADC
+- The `google-gemini-cli` provider (KaijiBot's own OAuth client to Google's Code
+  Assist endpoint) was removed on 2027-01-02. `google-gemini-cli/...` model refs
+  now name the Gemini CLI backend — the local `gemini` command on the user's own
+  login: [CLI backends](/gateway/cli-backends). Google's own agent over ACP:
+  [ACP agents](/tools/acp-agents).
 
 ### Z.AI (GLM)
 

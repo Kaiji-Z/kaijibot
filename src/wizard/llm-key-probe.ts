@@ -51,7 +51,7 @@ const PROVIDER_ALIASES: Record<string, readonly string[]> = {
   zai: ["zai", "z_ai", "zai-glm", "glm", "bigmodel", "chatglm"],
   deepseek: ["deepseek"],
   anthropic: ["anthropic", "claude"],
-  google: ["google", "gemini", "google-gemini-cli", "google_gemini"],
+  google: ["google", "gemini", "google_gemini"],
   qwen: ["qwen", "dashscope", "modelstudio", "alibaba", "tongyi", "qwencloud"],
 };
 

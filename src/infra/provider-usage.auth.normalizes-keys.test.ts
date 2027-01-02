@@ -207,22 +207,11 @@ const providerRuntimeMocks = vi.hoisted(() => ({
         return token ? { token } : null;
       }
 
-      if (params.provider === "google-gemini-cli") {
+      if (params.provider === "github-copilot") {
         const resolved = await params.context.resolveOAuthToken({
-          provider: "google-gemini-cli",
+          provider: "github-copilot",
         });
-        if (!resolved?.token) {
-          return null;
-        }
-        try {
-          const parsed = JSON.parse(resolved.token) as { token?: string };
-          const token = parsed.token ?? resolved.token;
-          return resolved.accountId ? { token, accountId: resolved.accountId } : { token };
-        } catch {
-          return resolved.accountId
-            ? { token: resolved.token, accountId: resolved.accountId }
-            : { token: resolved.token };
-        }
+        return resolved?.token ?? null;
       }
 
       return null;
@@ -537,33 +526,20 @@ describe("resolveProviderAuths key normalization", () => {
     });
   });
 
-  it.each([
-    {
-      name: "extracts google oauth token from JSON payload in token profiles",
-      token: '{"token":"google-oauth-token"}',
-      expectedToken: "google-oauth-token",
-    },
-    {
-      name: "keeps raw google token when token payload is not JSON",
-      token: "plain-google-token",
-      expectedToken: "plain-google-token",
-    },
-  ])("$name", async ({ token, expectedToken }) => {
-    const googleGeminiCliUsageProvider = "google-gemini-cli" as unknown as Parameters<
-      typeof resolveProviderAuths
-    >[0]["providers"][number];
+  it("resolves a plugin usage provider's token from token profiles", async () => {
+    const copilotUsageProvider = "github-copilot";
     await expectResolvedAuthsFromSuiteHome({
-      providers: [googleGeminiCliUsageProvider],
+      providers: [copilotUsageProvider],
       setup: async (home) => {
         await writeAuthProfiles(home, {
-          "google-gemini-cli:default": {
+          "github-copilot:default": {
             type: "token",
-            provider: "google-gemini-cli",
-            token,
+            provider: "github-copilot",
+            token: "copilot-oauth-token",
           },
         });
       },
-      expected: [{ provider: googleGeminiCliUsageProvider, token: expectedToken }],
+      expected: [{ provider: copilotUsageProvider, token: "copilot-oauth-token" }],
     });
   });
 

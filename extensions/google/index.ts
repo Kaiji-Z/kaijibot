@@ -2,7 +2,6 @@ import type { ImageGenerationProvider } from "kaijibot/plugin-sdk/image-generati
 import type { MediaUnderstandingProvider } from "kaijibot/plugin-sdk/media-understanding";
 import { definePluginEntry } from "kaijibot/plugin-sdk/plugin-entry";
 import { buildGoogleGeminiCliBackend } from "./cli-backend.js";
-import { registerGoogleGeminiCliProvider } from "./gemini-cli-provider.js";
 import { buildGoogleMusicGenerationProvider } from "./music-generation-provider.js";
 import { registerGoogleProvider } from "./provider-registration.js";
 import { createGeminiWebSearchProvider } from "./src/gemini-web-search-provider.js";
@@ -108,7 +107,6 @@ export default definePluginEntry({
   description: "Bundled Google plugin",
   register(api) {
     api.registerCliBackend(buildGoogleGeminiCliBackend());
-    registerGoogleGeminiCliProvider(api);
     registerGoogleProvider(api);
     api.registerImageGenerationProvider(createLazyGoogleImageGenerationProvider());
     api.registerMediaUnderstandingProvider(createLazyGoogleMediaUnderstandingProvider());
