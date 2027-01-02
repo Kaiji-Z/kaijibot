@@ -33,6 +33,7 @@ import {
   shouldWakeFromRestartSentinel,
 } from "./server-restart-sentinel.js";
 import { startGatewayMemoryBackend } from "./server-startup-memory.js";
+import { closeLeftoverRunningSessionsOnStartup } from "./session-running-reconciliation.js";
 
 const SESSION_LOCK_STALE_MS = 30 * 60 * 1000;
 
@@ -97,6 +98,11 @@ export async function startGatewaySidecars(params: {
   } catch (err) {
     params.log.warn(`session lock cleanup failed on startup: ${String(err)}`);
   }
+
+  // Before any channel can start a run: a session row that still says `running` belongs to a
+  // previous process (one that died mid-run, or an end its writer never received). Left alone it
+  // shows the bot 「在干活」 for days — a production row survived two restarts that way.
+  await closeLeftoverRunningSessionsOnStartup({ cfg: params.cfg, warn: params.log.warn });
 
   // Start Gmail watcher if configured (hooks.gmail.account).
   await startGmailWatcherWithLogs({
