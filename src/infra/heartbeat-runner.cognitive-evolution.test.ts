@@ -1,3 +1,5 @@
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heartbeatRunnerTelegramPlugin } from "../../test/helpers/infra/heartbeat-runner-channel-plugins.js";
 import type { KaijiBotConfig } from "../config/config.js";
@@ -231,6 +233,93 @@ describe("cognitive-evolution system event delivery through base session (no iso
         expect(sendTelegram).not.toHaveBeenCalled();
       },
       { prefix: "kaijibot-evo-5-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
+    );
+  });
+
+  it("leaves a record when the signal is dismissed — the machine keeps what the user is not told", async () => {
+    // The operator's rule of 2027-01-02: evolve → tell the user; do not evolve → tell no one,
+    // but leave a record. The record is the runner's to write — the agent's silence is the
+    // outcome, and nothing depends on the model remembering to call a tool.
+    await withTempHeartbeatSandbox(
+      async ({ tmpDir, storePath, replySpy }) => {
+        const { cfg, sessionKey } = await createConfig(tmpDir, storePath);
+        const sendTelegram = vi.fn().mockResolvedValue({
+          messageId: "m1",
+          chatId: "-100155462274",
+        });
+        replySpy.mockResolvedValue({ text: "HEARTBEAT_OK" });
+        enqueueSystemEvent(EVOLUTION_SIGNAL_TEXT, { sessionKey });
+        const { resolveConfigDir } = await import("../utils.js");
+        const auditPath = join(resolveConfigDir(), "cognitive", "evolution", "audit.jsonl");
+        await rm(auditPath, { force: true });
+
+        await runHeartbeatOnce({
+          cfg,
+          agentId: "main",
+          reason: "cognitive-evolution",
+          deps: {
+            getReplyFromConfig: replySpy,
+            telegram: sendTelegram,
+            getQueueSize: () => 0,
+            nowMs: () => Date.now(),
+          },
+        });
+
+        const entries = (await readFile(auditPath, "utf8"))
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>);
+        const record = entries.find((entry) => entry.operation === "evolution_signal_dismissed");
+        expect(record).toMatchObject({
+          operation: "evolution_signal_dismissed",
+          actor: "heartbeat",
+          target: sessionKey,
+          outcome: "skipped",
+          agentId: "main",
+        });
+        expect(record?.metadata).toMatchObject({
+          signal: EVOLUTION_SIGNAL_TEXT,
+          toolCalls: 3,
+          uniqueTools: 3,
+          durationSec: 4.2,
+        });
+        expect(sendTelegram).not.toHaveBeenCalled();
+      },
+      { prefix: "kaijibot-evo-7-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
+    );
+  });
+
+  it("leaves no dismissal record when the agent answers the signal with words", async () => {
+    await withTempHeartbeatSandbox(
+      async ({ tmpDir, storePath, replySpy }) => {
+        const { cfg, sessionKey } = await createConfig(tmpDir, storePath);
+        const sendTelegram = vi.fn().mockResolvedValue({
+          messageId: "m1",
+          chatId: "-100155462274",
+        });
+        replySpy.mockResolvedValue({ text: "这个模式值得做成技能，我来生成草稿。" });
+        enqueueSystemEvent(EVOLUTION_SIGNAL_TEXT, { sessionKey });
+        const { resolveConfigDir } = await import("../utils.js");
+        const auditPath = join(resolveConfigDir(), "cognitive", "evolution", "audit.jsonl");
+        await rm(auditPath, { force: true });
+
+        await runHeartbeatOnce({
+          cfg,
+          agentId: "main",
+          reason: "cognitive-evolution",
+          deps: {
+            getReplyFromConfig: replySpy,
+            telegram: sendTelegram,
+            getQueueSize: () => 0,
+            nowMs: () => Date.now(),
+          },
+        });
+
+        // A skill the agent made is the tool's own audit entry; a dismissal is the runner's.
+        await expect(readFile(auditPath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+        expect(sendTelegram).toHaveBeenCalledTimes(1);
+      },
+      { prefix: "kaijibot-evo-8-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
     );
   });
 

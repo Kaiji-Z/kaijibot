@@ -867,6 +867,34 @@ export async function runHeartbeatOnce(opts: {
         ?.slice("insight:".length) ?? null)
     : null;
   const insightOutcomeDep = opts.deps?.onInsightDeliveryOutcome;
+  // The record of a dismissed evolution signal (cognitive/evolution/signal-record.ts): written
+  // by the runner, never by the agent — a failure is logged and reaches no one.
+  const recordDismissedEvolutionSignal = async (
+    signalText: string,
+    replyText: string | undefined,
+  ) => {
+    if (!signalText.trim()) {
+      return;
+    }
+    try {
+      const { resolveConfigDir } = await import("../utils.js");
+      const { resolveCognitiveUserId } = await import("../cognitive/identity.js");
+      const { recordEvolutionSignalDismissed } =
+        await import("../cognitive/evolution/signal-record.js");
+      const userId = resolveCognitiveUserId(sessionKey);
+      await recordEvolutionSignalDismissed({
+        configDir: resolveConfigDir(),
+        agentId,
+        sessionKey,
+        signalText,
+        ...(userId ? { userId } : {}),
+        reply: replyText,
+      });
+    } catch (err) {
+      log.error("evolution signal dismissal record failed", { error: formatErrorMessage(err) });
+    }
+  };
+
   const reportInsightOutcome = async (delivered: boolean) => {
     if (!insightIdForOutcome || !insightOutcomeDep) {
       return;
@@ -1196,6 +1224,15 @@ export async function runHeartbeatOnce(opts: {
         indicatorType: visibility.useIndicator ? resolveIndicatorType("ok-token") : undefined,
       });
       await updateTaskTimestamps();
+      // An evolution signal the agent dismissed stays on record (the operator's rule of
+      // 2027-01-02): a pattern not worth a skill is told to no one, but not forgotten.
+      if (hasEvolutionSignal && replyPayload.text?.trim()) {
+        await recordDismissedEvolutionSignal(
+          preflight.pendingEventEntries.find((event) => isEvolutionSignalEvent(event.text))?.text ??
+            "",
+          replyPayload.text,
+        );
+      }
       consumeInspectedSystemEvents();
       return { status: "ran", durationMs: Date.now() - startedAt };
     }
