@@ -1,17 +1,17 @@
 
-> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> kaijibot@2027.1.2-1 test /Users/kaiji/dev/kaijibot
 > node scripts/test-projects.mjs src/cognitive/evolution/evolution-heartbeat-live.test.ts
 
 
  RUN  v4.1.12 /Users/kaiji/dev/kaijibot
 
- ❯ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests | 6 failed) 1418ms
-     × Agent calls evaluate_skill_evolution when given evolution prompt 327ms
-     × Agent responds to user in natural language after tool result 166ms
-     × old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline) 140ms
-     × full 2-turn flow: tool call → natural language response 485ms
-     × a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing 148ms
-     × no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing 151ms
+ ❯ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests | 6 failed) 1104ms
+     × Agent calls evaluate_skill_evolution when given evolution prompt 312ms
+     × Agent responds to user in natural language after tool result 165ms
+     × old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline) 158ms
+     × full 2-turn flow: tool call → natural language response 146ms
+     × a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing 176ms
+     × no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing 145ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
 
@@ -96,7 +96,7 @@ Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33
 
  Test Files  1 failed (1)
       Tests  6 failed (6)
-   Start at  19:53:53
-   Duration  1.47s (transform 6ms, setup 5ms, import 10ms, tests 1.42s, environment 0ms)
+   Start at  19:58:37
+   Duration  1.16s (transform 8ms, setup 5ms, import 11ms, tests 1.10s, environment 0ms)
 
  ELIFECYCLE  Test failed. See above for more details.
