@@ -1,0 +1,40 @@
+# C1 red — the four documents as they stood at deac5299 (the commit before C1), read with `git show b673d291^:<file>` on 2027-01-02
+#
+# A document item's red is the wrong statement itself. C1 changed no test; what follows is the pre-C1 text, verbatim,
+# with its line numbers in that commit. Each claim was false for the tree it described: A2–A7 had already shipped the
+# antigravity backend, and none of these four documents said so.
+
+## docs/tools/acp-agents.md (849 lines at deac5299; "Antigravity" 0 times, "agy" 0 times)
+L2:   summary: "Use ACP runtime sessions for Codex, Claude Code, Cursor, Gemini CLI, KaijiBot ACP, and other harness agents"
+L14:  [Agent Client Protocol (ACP)](https://agentclientprotocol.com/) sessions let KaijiBot run external coding harnesses (for example Pi, Claude Code, Codex, Cursor, Copilot, KaijiBot ACP, OpenCode, Gemini CLI, and other supported A…
+L16:  If you ask KaijiBot in plain language to "run this in Codex" or "start Claude Code in a thread", KaijiBot should route that request to the ACP runtime (not the native sub-agent runtime). …
+L28:  | Run Codex, Claude Code, Gemini CLI, or another external harness _through_ KaijiBot | This page: ACP agents | Chat-bound sessions, `/acp spawn`, `sessions_spawn({ runtime: "acp" })`, background tasks, runtime d…
+L32:  ## Does this work out of the box?
+L34:  Usually, yes.
+L36:  - Fresh installs now ship the bundled `acpx` runtime plugin enabled by default.
+L37:  - The bundled `acpx` plugin prefers its plugin-local pinned `acpx` binary.
+L38:  - On startup, KaijiBot probes that binary and self-repairs it if needed.
+L39:  - Start with `/acp doctor` if you want a fast readiness check.
+L103: ## How ACP runs Claude Code
+L108: 2. bundled `acpx` runtime plugin
+      — false for this tree: no `extensions/acpx` exists in the repo (the bundled vendor backend is `extensions/antigravity`), the page's subject was agents the goal forbids (Claude Code, Codex), and the one route that works — agy over `agy acp` on the user's own sign-in — was absent from the page entirely.
+
+## docs/cli/acp.md (at deac5299)
+L35:  external harness such as Codex or Claude Code through `acpx`.
+L40:  - KaijiBot should launch Codex/Claude/Gemini as an ACP harness: use `/acp spawn` and [ACP Agents](/tools/acp-agents)
+L42:  ## Compatibility Matrix — rows L44–L56: core bridge flow, session list, loadSession, prompt content, session modes, session info and usage, tool streaming, per-session MCP, client filesystem, client terminal, session plans; **no row for a prompt into a vendor-backed session** (0 of those rows mention vendor / Antigravity / agy)
+L123: - This ACP bridge policy is separate from ACPX harness permissions. If you run KaijiBot through the `acpx` backend, `plugins.entries.acpx.config.permissionMode=approve-all` is the break-glass “yolo” switch for that harness session.
+L173: ## Use from `acpx` (Codex, Claude, other ACP clients)
+L216: This is the easiest way to let Codex, Claude Code, or another ACP-aware client …
+      — the bridge's page said KaijiBot runs Codex / Claude Code through an acpx backend that is not bundled, and its matrix did not say what happens to a prompt that reaches a bot set on the vendor's agent.
+
+## docs/ACCEPTANCE.md (at deac5299)
+      head: "-> Frozen happy-path + reverse acceptance for the 5 core KaijiBot workflows." — the doc already carried §8–§11; the head counted five.
+      §11's reverse acceptance, L431: "- After a switch between backends (Antigravity ↔ embedded): the new backend cannot recall a fact from before the switch, or — when the conversation excerpt handed over was cut — the reply invents the part that was left out."
+      — the cross-backend switch (B2, deac5299) was one negative line inside §11; no "## 12." heading existed (`grep -c '^## 12\.'` → 0): no happy path, no passes-iff, no section of its own.
+
+## AGENTS.md (at deac5299)
+      Project Structure: no `src/acp/` entry for the control plane (the string `src/acp/` occurs once, at L449, inside the per-turn-context bullet: `extractReplayChunks` in `src/acp/translator.ts`); no "Vendor agents (ACP backends)" category (0 hits) — the tree's `extensions/antigravity` was nowhere named;
+      End-to-End Message Flow: one path, the embedded loop — no vendor-agent path through the `reply_dispatch` hook;
+      Config: no ACP keys ("acp.enabled" 0 hits);
+      Collaboration / Safety Notes: no terms boundary for vendor agents ("Vendor agents stay inside the vendor's terms" 0 hits).

@@ -1,0 +1,4 @@
+# A4 green — 登录与探测, two sub-items (2027-01-01 16:31–16:37 +0800) — index over the two green files of record
+A4a (A4a-green.txt): pnpm test extensions/antigravity — 7 files, 47 passed (probe 4); commands-acp 8; dispatch-acp 37; src/acp 30 files / 294 passed.
+A4b (A4b-green.txt): pnpm test extensions/antigravity — 7 files, 50 passed (runtime +3); commands-acp 5 files / 37 passed; commands-acp.sign-in 40; src/acp 30 / 294; src/plugin-sdk 49 files / 278 passed; the plugin SDK API baseline regenerated (A4b's signIn is on the SDK surface).
+Not verified on a real sign-in round-trip, by design: the flow was checked against agy's output shape with a fake agy (a real Google code would sign the operator in again) — recorded in the SPEC's A4b note.

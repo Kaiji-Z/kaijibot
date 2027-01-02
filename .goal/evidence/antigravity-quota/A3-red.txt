@@ -1,0 +1,26 @@
+# A3 red — 控制面补洞, six sub-items (2027-01-01 15:29–16:21 +0800), each with its own red file of record
+#
+# The sub-items were committed one at a time (a, b, c, d, e, f); this file is the index the completion criterion names
+# (`<编号>-red.txt`), quoting each sub-item's first red line. Nothing here is new evidence — the verbatim runs are the
+# six files below.
+
+A3a — src/acp/control-plane/manager.launch-input.test.ts (A3a-red.txt)
+  × carries the bot's identity, the MCP servers and the extra environment to the backend when a session starts
+  × passes nothing of the kind when the caller gave none, so a backend's own defaults stand (green from the start: 1 failed | 1 passed)
+A3b — src/auto-reply/reply/acp-projector.plan.test.ts (A3b-red.txt)
+  × shows a plan by default: the first snapshot of a turn, then the finished one, and not every step between
+  × shows each snapshot of a turn again once a new turn begins
+  × treats a plan without its entries as an ordinary status line          (3 failed | 1 passed)
+A3c — extensions/antigravity/index.test.ts against HEAD's index.ts (A3c-red.txt)
+  × registers the ACP runtime backend and the reply_dispatch hook only in full mode
+  × hands a reply dispatch to the ACP dispatch and returns what it returns (2 failed | 1 passed)
+A3d — src/acp/runtime/registry.test.ts (A3d-red.txt)
+  × says which plugin to enable, and no particular one, when the backend is missing
+  AssertionError: expected 'ACP runtime backend is not configured…' to match /enable the plugin that provides/   (1 failed | 7 passed; then diagnostics × 1)
+A3e — src/acp/runtime/turn-transcript.test.ts (A3e-red.txt)
+  Error: Cannot find module './turn-transcript.js' imported from …/src/acp/runtime/turn-transcript.test.ts (Tests no tests)
+  × records the turn in the session transcript under the backend and model that did it (dispatch-acp, 1 failed)
+A3f — src/acp/control-plane/agent-default.test.ts (A3f-red.txt)
+  Error: Cannot find module './agent-default.js' imported from …/src/acp/control-plane/agent-default.test.ts (Tests no tests)
+  × starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it
+  × answers the first message with the reason when the ACP session cannot start (dispatch-acp, 2 failed)

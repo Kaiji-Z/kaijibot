@@ -1,0 +1,10 @@
+# A4 red — 登录与探测, two sub-items (2027-01-01 16:29–16:34 +0800) — index over the two red files of record
+A4a — extensions/antigravity/src/probe.test.ts + runtime.test.ts (A4a-red.txt)
+  × doctor says whether Antigravity is signed in, how to sign in when it is not, and what is left of the quota
+  × carries the quota with a session's status, for the transcript's reply metadata
+  × points a sign-in needed on the first message at /acp login
+  Error: Cannot find module './probe.ts' imported from …/extensions/antigravity/src/probe.test.ts
+A4b — extensions/antigravity/src/runtime.test.ts (A4b-red.txt)
+  × signs in from the chat: starts agy's no-browser login, gives out the link, takes the code, and forgets what it knew
+  × says what agy said when the code is wrong, and when agy ends without giving a link
+  × gives up on a sign-in that waited too long for its code                         (3 failed)

@@ -1,0 +1,8 @@
+# A3 green — 控制面补洞, six sub-items (2027-01-01 15:34–16:25 +0800) — index over the six green files of record
+A3a (A3a-green.txt): pnpm test src/acp — 28 files, 278 passed; extensions/antigravity 5 files, 36 passed; src/plugin-sdk 49 files, 278 passed.
+A3b (A3b-green.txt): acp-projector + acp-stream-settings exit 0; src/auto-reply/reply — 140 files, 1202 passed; src/acp 28 / 278; antigravity 5 / 36; plugin-sdk 49 / 278.
+A3c (A3c-green.txt): pnpm test extensions/antigravity — 6 files, 39 passed; src/plugin-sdk 2 files, 3 passed; the registry tests as they stood.
+A3d (A3d-green.txt): registry.test.ts 8 passed; diagnostics 3; commands-acp 5; a second diagnostics file 21; src/acp 28 files / 279 passed; src/commands 4 files / 33 passed.
+A3e (A3e-green.txt): turn-transcript.test.ts 7 passed; dispatch-acp 34; a projector file 2; commands-acp 8; src/acp 29 files / 286 passed; antigravity 6 files / 40 passed.
+A3f (A3f-green.txt): agent-default.test.ts 7 passed; dispatch-acp 37; src/acp 30 files / 293 passed; commands-acp 5 files / 64 passed; src/commands 34 passed | 1 skipped; src/plugin-sdk 54 files, 363 passed | 6 skipped.
+No existing assertion was changed in A3 (each red was a new test or a missing module).
