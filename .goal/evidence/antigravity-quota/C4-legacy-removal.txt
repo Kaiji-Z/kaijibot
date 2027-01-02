@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | ① 闸门写成 | 9d597ccc | 7 / 上限 7 | 把 SPEC 的 grep 做成仓库级闸门，接进 pnpm check |
 | ② 测试数据 | c7635bba | 4 / 上限 4 | 两个测试支撑文件里的 Code Assist 地址换成不解析的保留主机 |
-| ③ google 插件自己的 OAuth 客户端 | 本文件所在提交 | 1 / 上限 1 | 见下 |
+| ③ google 插件自己的 OAuth 客户端 | 9ea3f2d8 | 1 / 上限 1 | 见下 |
 | ④ Claude CLI 凭据路径 | 未做 | 1 | src/agents/cli-credentials.ts:13——是一整个子系统，等操作者定范围 |
 
 ## ③ 做了什么（红 → 绿）
@@ -61,3 +61,17 @@
 - 第 ④ 处：src/agents/cli-credentials.ts 读 Claude CLI 的 .credentials.json（还有 Codex 的 auth.json、MiniMax 的 oauth_creds.json），也会写。用它的五个地方：auth-profiles/external-cli-sync.ts（每次加载 auth store 时把 Codex/MiniMax CLI 的凭据同步成 KaijiBot 的 OAuth profile——嵌入式循环拿订阅的 token 去调 API，正是「复用登录态调模型 API」那一路）、auth-profiles/oauth.ts（刷新后写回 Codex 的 auth.json）、cli-auth-epoch.ts（读凭据内容算纪元，CLI 后端据此重开会话）、commands/doctor-claude-cli.ts（诊断）、plugin-sdk/provider-auth.ts（对外导出）。删哪一层是产品决定。
 - OpenClaw 时期「Antigravity OAuth」的残留面（不在 grep 命中里，没有端点也没有凭据路径）：google 提供商的 hookAliases 仍列 google-antigravity（extensions/google/provider-registration.ts:26）；models.providers.google-antigravity 的策略键（extensions/google/provider-policy.ts:92、:134，src/agents/models-config.providers.policy.lookup.ts:18）；live 测试 src/agents/google-gemini-switch.live.test.ts；docs/help/testing.md:362 仍写着容器测试「stages the matching CLI auth material」。
 - config/secrets.baseline:11002 起仍是早已不存在的 extensions/google-gemini-cli-auth/oauth.test.ts 的条目（detect-secrets 的基线，没动）。
+
+## 最终树上的完成判据 (7)（HEAD 9ea3f2d8，pnpm build 与 pnpm ui:i18n:check 单独跑；此前这两条最后一次有记录是 C3-green.txt 的「HEAD 952ff6ab + working tree」，之后 9ea3f2d8 删了 15 个源文件并改了 google 插件清单）
+- pnpm check — exit 0（tsgo + oxlint：0 warnings, 0 errors；loop-layer importingFiles=0；Terms red line: hits=1 (limit 1)）。在 helper 的格式修正之后重跑的。
+- pnpm check:ci — exit 0，「✅ every step passed (9/9)」。
+- pnpm format:check — exit 0（oxfmt --check --threads=1：All matched files use the correct format）。
+- pnpm ui:i18n:check — exit 0（「zh-CN: clean (fallbacks=0)」）。
+- pnpm build — exit 0（「Control UI built successfully」）；构建产物跟着删除走：dist/extensions/google 下没有 oauth*、gemini-cli-provider，入口 dist/extensions/google/index.js 不再引用 google-gemini-cli，清单带 legacyPluginIds。dist 不入库，构建后树仍是干净的。
+- 全量 pnpm test — exit 0（本文件上一节的第 2 跑：13 个分片，1938 个文件，19101 个测试）。
+- 两条接进 CI 的判据也重跑过：pnpm test extensions/antigravity（acp 分片 33 / 328、extensions 分片 435 / 4033 全绿里）、pnpm test src/plugin-sdk（49 / 278）。
+
+## 没做的
+- 第 ④ 处（src/agents/cli-credentials.ts:13）等操作者定范围；建议是只删「拿别家 CLI 的凭据来调 API」的同步与写回（auth-profiles/external-cli-sync.ts、oauth.ts 的写回），纪元与 doctor 留着。不在本轮代做。
+- 实验室目录（/tmp/kaijibot-lab-a6、/tmp/b2-lab、/tmp/a7-diag）与 10 个 ~/.gemini/sessions/kaijibot-* 槽位在本证据提交之后清理，见下一条记录。
+
