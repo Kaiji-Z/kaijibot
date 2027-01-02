@@ -9,7 +9,8 @@
 // 7 when the gate was written — the google plugin's own OAuth client to Google's Code Assist
 // endpoint (extensions/google/oauth.shared.ts), the quota read on the same endpoint
 // (src/infra/provider-usage.fetch.gemini.ts), a Claude CLI credentials path
-// (src/agents/cli-credentials.ts), and the endpoint as test data in two test-support files.
+// (src/agents/cli-credentials.ts), and the endpoint as test data in two test-support files;
+// 4 when the test data took a reserved host that resolves nowhere.
 
 // Usage: node scripts/check-terms-red-line.mjs [--list]
 
@@ -23,7 +24,7 @@ const PATTERN =
   /daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli\/.*(token|credential)|\.credentials\.json/;
 const ROOTS = ["src", "extensions"];
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "dist-runtime"]);
-const LIMIT = 7;
+const LIMIT = 4;
 
 function typescriptFiles(dir) {
   const out = [];
