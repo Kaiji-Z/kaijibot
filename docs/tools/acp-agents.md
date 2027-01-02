@@ -131,11 +131,10 @@ Antigravity's terms forbid using the credentials Antigravity provides in third-p
 - It does not read or copy agy's credential files, does not call Antigravity's internal endpoints, does not modify agy, and does not reuse a subscription's login state to call a model API.
 - Each KaijiBot runs on the sign-in of the person who signed in on that machine.
 
-The code is checked for this — the following must find nothing (grep exits 1):
+The code is checked for this, at two scopes:
 
-```bash
-grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src extensions --include='*.ts' | grep -v "\.test\.ts"
-```
+- **This route's own code must be clean.** `src/acp/terms-red-line.test.ts` runs the pattern `daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json` over `src/acp` and `extensions/antigravity` on every test run and fails on any hit.
+- **The whole tree is a ratchet.** `scripts/check-terms-red-line.mjs` (run by `pnpm check`) runs the same pattern over all of `src` and `extensions` and fails when the count rises. It counted 7 when it was written on 2027-01-02 — OpenClaw-era routes elsewhere in the tree, none on this one — and the operator authorized removing them; the google plugin's own OAuth client to Google's Code Assist endpoint is gone, and one hit remains (a Claude CLI credentials path in the external-CLI credential subsystem, awaiting the operator's decision).
 
 ### Channels
 
