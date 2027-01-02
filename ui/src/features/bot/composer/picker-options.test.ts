@@ -144,10 +144,10 @@ describe("vendorGroup — a conversation on a vendor's own agent (C2)", () => {
   });
 
   it("keeps a conversation that has not started there yet as the vendor with no model to list", () => {
-    // A bot configured for the vendor, before its first message: there is no session to read
-    // the account's models off yet.
+    // A conversation switched to the vendor, before its first message: there is no session to
+    // read the account's models off yet.
     const group = vendorGroup({
-      conversation: "configured",
+      conversation: "switched",
       backend: "antigravity",
       current: null,
       models: [],
@@ -255,11 +255,11 @@ describe("pickerAgents — the picker's first row", () => {
     expect(agents[1]?.providers[0]?.vendor).toEqual({ current: "gemini-4-carbon-low" });
   });
 
-  it("a configured bot before its first message has no live session: the reading is asked for, not the page's empty answer", () => {
+  it("a switched conversation before its first message has no live session: the reading is asked for, not the page's empty answer", () => {
     const agents = pickerAgents({
       own,
       vendor: {
-        conversation: "configured",
+        conversation: "switched",
         backend: "antigravity",
         current: null,
         models: [],

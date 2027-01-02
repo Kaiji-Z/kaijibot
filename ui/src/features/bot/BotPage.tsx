@@ -142,10 +142,9 @@ export function BotPage() {
   // as a provider beside an id (live 2026-12-22), so a reload shows what was picked before, and
   // every pick arrives through `sessions.changed`. A row with no model yet means the bot's.
   const botModel = bot?.model?.primary;
-  // A conversation on a vendor's own agent says so (C2): the vendor, and the model once its
-  // session runs — `agents.list` names a configured provider's first model as such a bot's
-  // nominal default, which is not what the conversation runs on. A switch names the vendor's
-  // model on the row itself, and that stands.
+  // A conversation switched to a vendor's own agent says so (C2): the vendor, and the model
+  // once its session runs. A switch names the vendor's model on the row itself, and that
+  // stands; 恢复默认 names the bot's model and takes the conversation back.
   const vendor = useVendorConversation(sessionKey, bots.rows[sessionKey]?.updatedAt);
   const rowModel = modelRefOfRow(bots.rows[sessionKey]);
   const onVendor = vendor !== null && !(rowModel ?? "").startsWith(`${vendor.backend}/`);
@@ -415,7 +414,7 @@ export function BotPage() {
           botName={bot?.name ?? botId}
           running={sessionRun.state === "working" || sessionRun.state === "waiting"}
           model={sessionModel}
-          defaultModel={vendor?.conversation === "configured" ? undefined : botModel}
+          defaultModel={botModel}
           vendor={vendor}
           thinkingLevel={bots.rows[sessionKey]?.thinkingLevel}
           onSend={() => {}}

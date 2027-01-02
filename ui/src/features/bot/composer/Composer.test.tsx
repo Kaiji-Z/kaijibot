@@ -554,12 +554,12 @@ describe("Composer", () => {
     view.unmount();
   });
 
-  it("a bot configured for a vendor, before its first message, reads the vendor's models with no session to switch, and a pick sends the command", async () => {
+  it("a conversation switched to a vendor, before its first message, reads the vendor's models with no session to switch, and a pick sends the command", async () => {
     const view = await boot(false, {
       model: undefined,
-      defaultModel: undefined,
+      defaultModel: "zai/glm-5.3-flash",
       vendor: {
-        conversation: "configured",
+        conversation: "switched",
         backend: "antigravity",
         current: null,
         models: [],
@@ -588,7 +588,8 @@ describe("Composer", () => {
       source: "probe",
     });
     expect(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low")).toBeDefined();
-    expect(screen.queryByTestId("model-option-default")).toBeNull();
+    // The bot has a model of its own: the way back stands in the picker.
+    expect(screen.getByTestId("model-option-default")).toBeDefined();
 
     fireEvent.click(screen.getByTestId("model-option-antigravity/gemini-4-carbon-low"));
     await waitFor(() => expect(lastFrame("chat.send")).toBeDefined());

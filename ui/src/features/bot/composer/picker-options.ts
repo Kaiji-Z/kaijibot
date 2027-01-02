@@ -20,8 +20,8 @@ export type PickerGroup = {
 };
 
 /**
- * A conversation that comes to a vendor's own agent — switched to it, or its bot configured
- * for it — and the account's models as the session's agent states them (C2).
+ * A conversation that comes to a vendor's own agent — switched to it — and the account's
+ * models as the session's agent states them (C2).
  */
 export type PickerVendor = AcpSessionVendor;
 
@@ -109,7 +109,7 @@ export function pickerAgents(params: {
     kaijibot,
     ...ids.map((id): PickerAgent => {
       // The page's answer stands while the conversation runs on the vendor with a session; a
-      // configured bot before its first message has none, and the reading is asked for.
+      // switched conversation before its first message has none, and the reading is asked for.
       const live =
         params.vendor &&
         params.vendor.backend === id &&

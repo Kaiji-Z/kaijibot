@@ -2,15 +2,15 @@ export type GatewayRequest = <T = unknown>(method: string, params?: unknown) => 
 
 // A conversation that runs on a vendor's own agent (C2, `.goal/SPEC-antigravity-quota.md`):
 // what its model picker asks the gateway. `acp.session.models` says whether the conversation
-// comes to the vendor — switched to it, or its bot configured for it — and lists the account's
-// models as the session's agent states them; `acp.session.model` switches the live session to
+// comes to the vendor — switched to it, never by its bot's configuration since 2027-01-02 — and
+// lists the account's models as the session's agent states them; `acp.session.model` switches the live session to
 // one of them, what `/acp model` does.
 
 export type AcpSessionModel = { id: string; name?: string };
 
-/** A conversation that comes to a vendor's own agent: switched to it, or its bot configured for it. */
+/** A conversation that comes to a vendor's own agent: it was switched to it. */
 export type AcpSessionVendor = {
-  conversation: "switched" | "configured";
+  conversation: "switched";
   backend: string;
   /** The model the live session runs, as its agent states it; null before there is a session. */
   current: string | null;
@@ -46,7 +46,10 @@ export async function fetchAcpSessionModels(
     return null;
   }
   const res = asRecord(raw);
-  if (!res || (res.conversation !== "switched" && res.conversation !== "configured")) {
+  // `configured` (a bot's own conversation, by its configuration) was answered by the gateways
+  // of v2027.1.2 alone, for the one day it existed; a conversation that is not switched is not on
+  // a vendor's agent.
+  if (!res || res.conversation !== "switched") {
     return null;
   }
   const backend = asString(res.backend);

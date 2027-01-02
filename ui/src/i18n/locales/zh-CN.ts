@@ -705,8 +705,6 @@ export const zh_CN: TranslationMap = {
     modelInherit: "跟随默认（{model}）",
     modelNone: "不设置",
     modelProvider: "提供商",
-    modelRuntime: "默认运行在",
-    modelRuntimeKaijibot: "KaijiBot（自己的模型）",
     modelPrimary: "主模型",
     modelFallbacks: "备选模型",
     fallbackAdd: "加一条备选",

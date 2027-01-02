@@ -2,7 +2,6 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { useI18n } from "../../../i18n/index.ts";
-import { fetchAcpBackends } from "../../../rpc/acp.ts";
 import {
   fetchAgentConfigContext,
   fetchConfiguredProviders,
@@ -11,7 +10,6 @@ import {
   type AgentConfigContext,
   type ModelCatalogEntry,
 } from "../../../rpc/system-data.ts";
-import { agentLabel } from "../../bot/composer/picker-options.ts";
 import {
   contextSuffix,
   modelRefOf,
@@ -26,27 +24,14 @@ import {
 // config patch (the old UI saved the whole config form; the array shape forbids a small
 // merge patch — evidence R24 #5–#7).
 //
-// 「默认运行在」 (2027-01-02, .goal/SPEC-model-picker-vendor.md §3.4) stands over the model:
-// KaijiBot's own models, or a vendor's own agent — the config's `agents.list[].runtime` union,
-// which the config form draws as a string box and so could not be set from here. The model stays
-// the bot's (a group and a scheduled job run on it); a conversation of the chat page can still
-// switch models any time from its picker. Drawn only when there is a vendor to name, or the
-// bot already runs on one.
+// A bot defaults to KaijiBot's own models only. 「默认运行在」 stood here for one day
+// (2027-01-02, .goal/SPEC-model-picker-vendor.md §3.4) and wrote `agents.list[].runtime` to put
+// the bot's own conversations on a vendor's agent; the operator ended it the same day — a
+// vendor's agent is a conversation's own choice (the chat page's model picker, `/model`), and a
+// bot's heartbeats and jobs stay on KaijiBot's agent. The key keeps its older meaning in the
+// config (the defaults of a binding of type acp); a save here leaves it as it is.
 
 type Draft = { primary: string | null; fallbacks: string[] };
-
-/** "" is KaijiBot's own models; otherwise the backend the bot is set on. */
-const KAIJIBOT_RUNTIME = "";
-
-function runtimeBackendOf(runtime: unknown, backends: readonly string[]): string {
-  if (!runtime || typeof runtime !== "object" || (runtime as { type?: unknown }).type !== "acp") {
-    return KAIJIBOT_RUNTIME;
-  }
-  const acp = (runtime as { acp?: { backend?: unknown } }).acp;
-  // An ACP bot that names no backend runs on the configured one: the first registered stands in
-  // for it, and a save names it outright.
-  return typeof acp?.backend === "string" && acp.backend ? acp.backend : (backends[0] ?? "");
-}
 
 function draftOf(model: unknown): Draft {
   if (typeof model === "string") {
@@ -78,9 +63,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  /** The registered vendor backends; none until the gateway names them, or none are there. */
-  const [backends, setBackends] = useState<string[]>([]);
-  const [runtime, setRuntime] = useState(KAIJIBOT_RUNTIME as string);
 
   useEffect(() => {
     if (!connected) {
@@ -89,18 +71,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
     let cancelled = false;
     setLoading(true);
     setError(null);
-    // Asked on its own: a gateway without the method must not hold the tab's load.
-    fetchAcpBackends(request)
-      .then((named) => {
-        if (!cancelled) {
-          setBackends((named ?? []).map((backend) => backend.id));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setBackends([]);
-        }
-      });
     Promise.all([
       fetchModelsCatalog(request, false),
       fetchConfiguredProviders(request),
@@ -116,7 +86,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
         setContext(agentContext);
         const next = draftOf(agentContext.entry?.model);
         setDraft(next);
-        setRuntime(runtimeBackendOf(agentContext.entry?.runtime, backends));
         setDirty(false);
         const slash = next.primary?.indexOf("/") ?? -1;
         setProvider(slash > 0 ? next.primary!.slice(0, slash) : (configured[0] ?? ""));
@@ -139,10 +108,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
   const providerNames = providerIdsOf(models);
   const providerModels = modelsOfProvider(models, provider);
   const defaultsPrimary = draftOf(context?.defaults?.model).primary;
-  // The stored backend is an option whether or not the gateway names it: a stale setting reads
-  // as what it is. With nothing to name and nothing stored, there is no field.
-  const runtimeOptions = [...new Set([...backends, ...(runtime ? [runtime] : [])])];
-
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -151,14 +116,7 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
         primary: draft.primary || null,
         fallbacks: draft.fallbacks.filter((entry) => entry && entry !== draft.primary),
       };
-      const nextRuntime = runtime;
       await patchAgentEntry(request, agentId, (entry) => {
-        if (nextRuntime) {
-          entry.runtime = { type: "acp", acp: { backend: nextRuntime } };
-        } else {
-          // As the model's inherit: explicit null so the merge patch DELETES a saved runtime.
-          entry.runtime = entry.runtime != null ? null : undefined;
-        }
         if (next.fallbacks.length > 0) {
           entry.model = { primary: next.primary, fallbacks: next.fallbacks };
         } else if (next.primary) {
@@ -172,20 +130,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
       });
       setDraft(next);
       setDirty(false);
-      // What was written stands as the context's: a later clear finds the key to delete.
-      setContext((previous) =>
-        previous
-          ? {
-              ...previous,
-              entry: previous.entry
-                ? {
-                    ...previous.entry,
-                    runtime: nextRuntime ? { type: "acp", acp: { backend: nextRuntime } } : null,
-                  }
-                : previous.entry,
-            }
-          : previous,
-      );
       onSaved?.();
     } catch (cause) {
       setError(String(cause).slice(0, 200));
@@ -206,26 +150,6 @@ export function BotsModelTab({ agentId, onSaved }: { agentId: string; onSaved?: 
       ) : null}
       {loading ? <p className="system-empty">{t("action.loading")}</p> : null}
       <div className="bots-model__fields">
-        {runtimeOptions.length > 0 ? (
-          <label className="bots-form__field">
-            <span>{t("bots.modelRuntime")}</span>
-            <select
-              value={runtime}
-              data-testid="bots-runtime-select"
-              onChange={(event) => {
-                setRuntime(event.target.value);
-                setDirty(true);
-              }}
-            >
-              <option value={KAIJIBOT_RUNTIME}>{t("bots.modelRuntimeKaijibot")}</option>
-              {runtimeOptions.map((backend) => (
-                <option key={backend} value={backend}>
-                  {agentLabel(backend)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         <label className="bots-form__field">
           <span>{t("bots.modelProvider")}</span>
           <select

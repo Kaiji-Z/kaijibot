@@ -244,12 +244,11 @@ describe("BotPage composer chips", () => {
     });
   });
 
-  it("a bot set on a vendor's own agent shows that vendor on the chip, not a model of KaijiBot's the bot does not have", async () => {
-    // C2 (.goal/SPEC-antigravity-quota.md): `agents.list` names a configured provider's first
-    // model as an ACP bot's nominal default (the gateway's fallback for a bot without a model),
-    // while the conversation runs on the vendor's agent. The page asks the gateway where the
-    // conversation runs (`acp.session.models`); the chip says the vendor — and the model once
-    // its session runs. With no model of KaijiBot's to go back to, 恢复默认 is not offered.
+  it("a conversation switched to a vendor before its first message shows that vendor on the chip, and offers the way back", async () => {
+    // C2 (.goal/SPEC-antigravity-quota.md): the conversation was switched to the vendor's agent
+    // and has no session there yet. The page asks the gateway where the conversation runs
+    // (`acp.session.models`); the chip says the vendor — and the model once its session runs.
+    // 恢复默认 is offered: it names the bot's model and takes the conversation back.
     act(() => {
       stores.bots.getState().agentList({
         bots: [{ id: "main", name: "main", model: { primary: "zai/glm-5.3-flash" } }],
@@ -266,7 +265,7 @@ describe("BotPage composer chips", () => {
         socket.receive({ type: "res", id: frame.id ?? "", ok: true, payload });
       if (frame.method === "acp.session.models") {
         answer({
-          conversation: "configured",
+          conversation: "switched",
           backend: "antigravity",
           current: null,
           models: [],
@@ -310,7 +309,8 @@ describe("BotPage composer chips", () => {
     expect(screen.getByTestId("model-agent-antigravity").getAttribute("aria-selected")).toBe(
       "true",
     );
-    expect(screen.queryByTestId("model-option-default")).toBeNull();
+    // The way back: the bot's model, by name.
+    expect(screen.getByTestId("model-option-default").textContent).toContain("zai/glm-5.3-flash");
     // 「先读后搬」: with no session yet the models are read for this conversation; a vendor that
     // cannot be read says why, with the way on.
     await waitFor(() => {

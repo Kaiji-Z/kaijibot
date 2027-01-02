@@ -4,11 +4,9 @@ import { fetchAcpSessionModels, type AcpSessionVendor } from "../../../rpc/acp.t
 import type { PickerVendor } from "./picker-options.ts";
 
 // Where a conversation runs, as the gateway reads it (C2, `.goal/SPEC-antigravity-quota.md`):
-// on a vendor's own agent — switched to it, or its bot configured for it — or on KaijiBot's
-// own models. The page asks when it opens the conversation and again whenever its row changes
-// (a `/model` switch, a pick), and hands the answer to the composer: the model chip says the
-// vendor for a bot set on one — `agents.list` names a configured provider's first model as such
-// a bot's nominal default, a model the conversation does not run on — and the picker lists the
+// on a vendor's own agent — switched to it — or on KaijiBot's own models. The page asks when
+// it opens the conversation and again whenever its row changes (a `/model` switch, a pick), and
+// hands the answer to the composer: the model chip says the vendor, and the picker lists the
 // account's models as its group.
 
 /** What the gateway answered about the vendor, kept as the picker shows it. */
