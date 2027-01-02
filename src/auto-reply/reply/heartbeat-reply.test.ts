@@ -5,10 +5,11 @@ import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { getHeartbeatReplyFromConfig } from "./heartbeat-reply.js";
 
 /**
- * A heartbeat's turn on a bot that runs on a vendor's agent answers on ACP — by the dispatch a
- * message takes (the `reply_dispatch` hook the dispatcher reads), not by a second way of running
- * a turn. A message's dispatch delivers through a channel; a heartbeat delivers by its own
- * rules, so the dispatcher here only collects.
+ * A heartbeat's turn on a conversation that runs on a vendor's agent (switched to it) answers on
+ * ACP — by the dispatch a message takes (the `reply_dispatch` hook the dispatcher reads), not by
+ * a second way of running a turn. A message's dispatch delivers through a channel; a heartbeat
+ * delivers by its own rules, so the dispatcher here only collects. Which conversations those are
+ * is the hook's own reading (`resolveAcpConversation`); the config here only lets ACP dispatch.
  */
 
 const hookRunner = vi.hoisted(() => ({
@@ -30,10 +31,7 @@ const ctx = {
   OriginatingChannel: "feishu",
   OriginatingTo: "ou_lab",
 } as unknown as MsgContext;
-const cfg = {
-  acp: { enabled: true },
-  agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
-} as unknown as KaijiBotConfig;
+const cfg = { acp: { enabled: true } } as unknown as KaijiBotConfig;
 const opts = { isHeartbeat: true } as GetReplyOptions;
 
 /** What a claim looks like: the hook's result, and the words it handed the dispatcher. */

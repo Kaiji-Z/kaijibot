@@ -15,10 +15,10 @@ import { resolveDefaultModel } from "./directive-handling.defaults.js";
  * The model a reply runs on, resolved where the reply pipeline used to resolve it — before
  * anything else.
  *
- * A bot that runs on a vendor's agent (`agents.list[].runtime.type = "acp"`) names no model of
- * its own: its conversations are answered there, by the dispatch, which never comes here. Its
- * KaijiBot commands do (`/acp model`), and the command layer that answers them needs no model.
- * So on a turn that is one of KaijiBot's own commands the missing model is not an error here:
+ * A conversation that runs on a vendor's agent (switched to it with `/model <vendor>/<model>`)
+ * is answered there by the dispatch, which never comes here. Its KaijiBot commands do
+ * (`/acp model`), and the command layer that answers them needs no model — and a bot may name
+ * none. So on a turn that is one of KaijiBot's own commands the missing model is not an error here:
  * the pipeline goes on with the empty default, as the command menus do on a fresh install, and
  * the error comes back in the result — raised where the turn would reach the model, exactly
  * where it would have failed.

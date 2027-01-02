@@ -384,9 +384,8 @@ export async function tryDispatchAcpReply(params: {
   // transcript is.
   const { readAcpSessionEntry } = await loadDispatchAcpSessionRuntime();
   const sessionEntry = readAcpSessionEntry({ cfg: params.cfg, sessionKey })?.entry;
-  // A conversation that runs on a vendor's agent: its bot is configured for it, or it was
-  // switched to it (`/model <vendor>/<model>`). Every turn of it is the vendor's, except its
-  // KaijiBot commands.
+  // A conversation that runs on a vendor's agent: it was switched to it
+  // (`/model <vendor>/<model>`). Every turn of it is the vendor's, except its KaijiBot commands.
   const acpConversation = resolveAcpConversation({ cfg: params.cfg, sessionKey, sessionEntry });
   const commandText = resolveAcpCommandCandidateText(params.ctx);
 

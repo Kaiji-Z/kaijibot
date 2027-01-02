@@ -837,83 +837,25 @@ describe("persistInlineDirectives internal exec scope gate", () => {
   });
 });
 
-describe("a conversation whose bot runs a vendor's agent (agents.list[].runtime.type = acp)", () => {
-  // The bot's default is the vendor's agent, not a model of KaijiBot's own: `/model <provider>/<model>`
-  // names a model of KaijiBot's own and the conversation keeps it — also when that model is the one
-  // the embedded path falls back to for a bot without a model (the first configured provider's
-  // first model), which it reads as "the default" for a bot of its own loop and takes the choice
-  // off for. Found in the lab on 2027-01-02: the choice came off and the conversation went back to
-  // the vendor's agent.
+describe("a bot whose config names an ACP runtime reads /model as a bot of the embedded loop", () => {
+  // Until 2027-01-02 `agents.list[].runtime.type = "acp"` put a bot's own conversations on a
+  // vendor's agent, and `/model <provider>/<model>` of a model of KaijiBot's own was kept as the
+  // conversation's choice: the bot had no default model of its own. Since the operator's decision
+  // of that day a bot runs KaijiBot's own agent whatever its config says, and its default model
+  // takes the choice off as for any bot of the embedded loop.
   const allowedModelKeys = new Set(["anthropic/claude-opus-4-6", "openai/gpt-4o"]);
 
-  function vendorAgentConfig(): KaijiBotConfig {
+  function legacyAcpRuntimeConfig(): KaijiBotConfig {
     return {
       commands: { text: true },
       agents: { defaults: {}, list: [{ id: "main", runtime: { type: "acp" } }] },
     } as unknown as KaijiBotConfig;
   }
 
-  it("a /model command alone keeps the model as the choice and says it was set", async () => {
+  it("a /model command alone naming the default model takes the choice off, and says so", async () => {
     const sessionEntry = createSessionEntry();
     const result = await handleDirectiveOnly({
-      cfg: vendorAgentConfig(),
-      directives: parseInlineDirectives("/model anthropic/claude-opus-4-6"),
-      sessionKey: "agent:main:dm:1",
-      storePath: undefined,
-      elevatedEnabled: false,
-      elevatedAllowed: false,
-      defaultProvider: "anthropic",
-      defaultModel: "claude-opus-4-6",
-      aliasIndex: baseAliasIndex(),
-      allowedModelKeys,
-      allowedModelCatalog: [],
-      resetModelOverride: false,
-      provider: "anthropic",
-      model: "claude-opus-4-6",
-      initialModelLabel: "anthropic/claude-opus-4-6",
-      formatModelSwitchEvent: (label) => `Switched to ${label}`,
-      sessionEntry,
-      sessionStore: { "agent:main:dm:1": sessionEntry },
-    });
-
-    expect(sessionEntry.providerOverride).toBe("anthropic");
-    expect(sessionEntry.modelOverride).toBe("claude-opus-4-6");
-    expect(result?.text).toContain("Model set to anthropic/claude-opus-4-6");
-    expect(result?.text).not.toContain("reset to default");
-  });
-
-  it("a message that carries the command keeps the model too", async () => {
-    const sessionEntry = createSessionEntry();
-    const directives = parseInlineDirectives("/model anthropic/claude-opus-4-6 hello there");
-    await persistInlineDirectives({
-      directives,
-      effectiveModelDirective: directives.rawModelDirective,
-      cfg: vendorAgentConfig(),
-      agentDir: TEST_AGENT_DIR,
-      sessionEntry,
-      sessionStore: { "agent:main:dm:1": sessionEntry },
-      sessionKey: "agent:main:dm:1",
-      elevatedEnabled: false,
-      elevatedAllowed: false,
-      defaultProvider: "anthropic",
-      defaultModel: "claude-opus-4-6",
-      aliasIndex: baseAliasIndex(),
-      allowedModelKeys,
-      provider: "anthropic",
-      model: "claude-opus-4-6",
-      initialModelLabel: "anthropic/claude-opus-4-6",
-      formatModelSwitchEvent: (label) => label,
-      agentCfg: undefined,
-    });
-
-    expect(sessionEntry.providerOverride).toBe("anthropic");
-    expect(sessionEntry.modelOverride).toBe("claude-opus-4-6");
-  });
-
-  it("a bot of the embedded loop keeps its reading: its default model takes the choice off", async () => {
-    const sessionEntry = createSessionEntry();
-    const result = await handleDirectiveOnly({
-      cfg: baseConfig(),
+      cfg: legacyAcpRuntimeConfig(),
       directives: parseInlineDirectives("/model anthropic/claude-opus-4-6"),
       sessionKey: "agent:main:dm:1",
       storePath: undefined,
@@ -938,13 +880,11 @@ describe("a conversation whose bot runs a vendor's agent (agents.list[].runtime.
     expect(result?.text).toContain("Model reset to default (anthropic/claude-opus-4-6)");
   });
 
-  it("a bot switched off ACP by policy is a bot of the embedded loop for this", async () => {
+  it("a /model command naming another model keeps it as the choice, and says it was set", async () => {
     const sessionEntry = createSessionEntry();
-    const cfg = vendorAgentConfig();
-    cfg.acp = { enabled: false };
     const result = await handleDirectiveOnly({
-      cfg,
-      directives: parseInlineDirectives("/model anthropic/claude-opus-4-6"),
+      cfg: legacyAcpRuntimeConfig(),
+      directives: parseInlineDirectives("/model openai/gpt-4o"),
       sessionKey: "agent:main:dm:1",
       storePath: undefined,
       elevatedEnabled: false,
@@ -963,7 +903,37 @@ describe("a conversation whose bot runs a vendor's agent (agents.list[].runtime.
       sessionStore: { "agent:main:dm:1": sessionEntry },
     });
 
+    expect(sessionEntry.providerOverride).toBe("openai");
+    expect(sessionEntry.modelOverride).toBe("gpt-4o");
+    expect(result?.text).toContain("Model set to openai/gpt-4o");
+    expect(result?.text).not.toContain("reset to default");
+  });
+
+  it("a message that carries the command reads the same", async () => {
+    const sessionEntry = createSessionEntry();
+    const directives = parseInlineDirectives("/model anthropic/claude-opus-4-6 hello there");
+    await persistInlineDirectives({
+      directives,
+      effectiveModelDirective: directives.rawModelDirective,
+      cfg: legacyAcpRuntimeConfig(),
+      agentDir: TEST_AGENT_DIR,
+      sessionEntry,
+      sessionStore: { "agent:main:dm:1": sessionEntry },
+      sessionKey: "agent:main:dm:1",
+      elevatedEnabled: false,
+      elevatedAllowed: false,
+      defaultProvider: "anthropic",
+      defaultModel: "claude-opus-4-6",
+      aliasIndex: baseAliasIndex(),
+      allowedModelKeys,
+      provider: "anthropic",
+      model: "claude-opus-4-6",
+      initialModelLabel: "anthropic/claude-opus-4-6",
+      formatModelSwitchEvent: (label) => label,
+      agentCfg: undefined,
+    });
+
     expect(sessionEntry.providerOverride).toBeUndefined();
-    expect(result?.text).toContain("Model reset to default (anthropic/claude-opus-4-6)");
+    expect(sessionEntry.modelOverride).toBeUndefined();
   });
 });

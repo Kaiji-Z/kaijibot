@@ -90,7 +90,7 @@ function sessionOnBackend(
   return resolution;
 }
 
-/** Whether the conversation's turns run on this backend: switched to it, or its bot configured for it. */
+/** Whether the conversation's turns run on this backend: it was switched to it. */
 function conversationRunsOnBackend(
   cfg: KaijiBotConfig,
   sessionKey: string,
@@ -100,7 +100,7 @@ function conversationRunsOnBackend(
   if (!conversation) {
     return false;
   }
-  return (conversation.backend ?? cfg.acp?.backend ?? "").toLowerCase() === backendId;
+  return conversation.backend.toLowerCase() === backendId;
 }
 
 /**

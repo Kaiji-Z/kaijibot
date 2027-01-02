@@ -22,7 +22,12 @@ export type AcpSessionModel = { id: string; name?: string };
 
 export const AcpSessionModelsResultSchema = Type.Object(
   {
-    /** How the conversation comes to the vendor: switched to it, or its bot configured for it; null when it does not run on one. */
+    /**
+     * How the conversation comes to the vendor: switched to it; null when it does not run on one.
+     * `configured` is kept for clients of v2027.1.2, the one release whose gateways answered it
+     * (a bot's own conversation, by its configuration, until the operator ended that on
+     * 2027-01-02); no gateway answers it since.
+     */
     conversation: Type.Union([Type.Literal("switched"), Type.Literal("configured"), Type.Null()]),
     backend: Type.Optional(Type.String()),
     current: Type.Optional(Type.Union([NonEmptyString, Type.Null()])),

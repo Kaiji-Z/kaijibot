@@ -11,11 +11,11 @@ import { buildBareSessionResetPrompt } from "./session-reset-prompt.js";
 import { initSessionState } from "./session.js";
 
 /**
- * `/new` and `/reset` in the conversation of a bot that runs on a vendor's agent.
+ * `/new` and `/reset` in a conversation that runs on a vendor's agent.
  *
  * On the embedded path get-reply.ts answers them before the model runs: the session is reset
  * (`initSessionState`) and the reset hooks run (the finished session's summary, the corrections
- * it taught). The dispatch owns every turn of such a bot's own conversation, so it answers them
+ * it taught). The dispatch owns every turn of such a conversation, so it answers them
  * itself — the same way, with the same functions. Then the vendor's side follows: the session
  * on the vendor's agent is closed, so that this turn, and the conversation after it, start a
  * new one with nothing of the old one — as the embedded reset rotates the conversation under

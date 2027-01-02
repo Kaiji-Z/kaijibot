@@ -16,7 +16,7 @@ import type { PersonaTree } from "../types.js";
 
 /**
  * What a turn that is over teaches the cognitive layer, through one entry — whichever backend
- * answered. The embedded loop and a bot that runs on a vendor's agent both hand the same record
+ * answered. The embedded loop and a conversation that runs on a vendor's agent both hand the same record
  * here: the user's words, the assistant's, the turn's tool calls. From it the persona is read
  * (with the implicit feedback in the reply and the attribution of an answer to a recent
  * insight), the fragments are collected, and a turn with three or more tool calls is put before

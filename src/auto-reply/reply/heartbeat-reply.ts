@@ -9,7 +9,7 @@ import { createReplyDispatcher } from "./reply-dispatcher.js";
 /**
  * The reply to a heartbeat's turn, whichever way the conversation answers.
  *
- * A bot that runs on a vendor's agent answers on ACP by the dispatch a message takes — the
+ * A conversation that runs on a vendor's agent answers on ACP by the dispatch a message takes — the
  * `reply_dispatch` hook the dispatcher reads (`tryDispatchAcpReply`): the session starts or
  * resumes, the turn runs, the transcript is written as the backend's. The heartbeat runner calls
  * the reply resolver directly, which the dispatcher's hook stage never sees, so the stage is run
@@ -71,7 +71,7 @@ export async function getHeartbeatReplyFromConfig(
 
   // A session that could not answer says why, and the dispatch hands the reason to the channel
   // in place of a reply. The heartbeat records a failure, as it does when the embedded reply
-  // throws — and the embedded loop never stands in for a bot that runs elsewhere.
+  // throws — and the embedded loop never stands in for a conversation that runs elsewhere.
   const failure = collected.find((payload) => payload.isError === true);
   if (failure && collected.every((payload) => payload.text === failure.text)) {
     throw new Error(normalizeOptionalString(failure.text) || "ACP turn failed before completion.");

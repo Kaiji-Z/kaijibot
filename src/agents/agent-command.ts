@@ -1,4 +1,3 @@
-import { startAcpSessionForConfiguredAgent } from "../acp/control-plane/agent-default.js";
 import { getAcpSessionManager, type AcpSessionResolution } from "../acp/control-plane/manager.js";
 import { resolveAcpAgentPolicyError, resolveAcpDispatchPolicyError } from "../acp/policy.js";
 import { toAcpRuntimeError } from "../acp/runtime/errors.js";
@@ -199,10 +198,10 @@ function normalizeExplicitOverrideInput(raw: string, kind: "provider" | "model")
 }
 
 /**
- * The model an invalid `--thinking` value is reported against. A bot that runs on a vendor's
- * agent (ACP) names no model of its own, and a hint must not stop it before its branch: the model
- * when one is configured, undefined when none is — the hint then names the generic levels. The
- * model a run really uses is resolved the hard way where it is used (the embedded branch).
+ * The model an invalid `--thinking` value is reported against: the model when one is configured,
+ * undefined when none is — the hint then names the generic levels, and must not stop the run
+ * before its branch. The model a run really uses is resolved the hard way where it is used (the
+ * embedded branch).
  */
 function resolveThinkingHintModel(
   cfg: KaijiBotConfig,
@@ -222,12 +221,11 @@ function resolveThinkingHintModel(
 }
 
 /**
- * The ACP session the command runs on, or none. A session the conversation already has is taken
- * as it resolves. A bot configured with `agents.list[].runtime.type = "acp"` answers its own
- * conversations on ACP — the CLI's explicit session and the OpenAI-compatible HTTP surfaces'
- * conversations among them — so its first message starts the session here, by the same reading
- * the gateway dispatch uses; a session that cannot start is the reason the command fails, never
- * a run on another model in its place.
+ * The ACP session the command runs on, or none: the session the conversation already has, as it
+ * resolves. The command starts none — a conversation comes to a vendor's agent by being switched
+ * to it (`/model <vendor>/<model>`), and the switch starts the session; until 2027-01-02 a bot
+ * configured with `agents.list[].runtime.type = "acp"` had its first message here start one, and
+ * the operator ended that the same day.
  */
 async function resolveAgentCommandAcpSession(params: {
   cfg: KaijiBotConfig;
@@ -238,19 +236,7 @@ async function resolveAgentCommandAcpSession(params: {
     return null;
   }
   const acpManager = getAcpSessionManager();
-  const current = acpManager.resolveSession({ cfg, sessionKey });
-  if (current.kind !== "none") {
-    return current;
-  }
-  try {
-    return await startAcpSessionForConfiguredAgent({ cfg, sessionKey, manager: acpManager });
-  } catch (error) {
-    throw toAcpRuntimeError({
-      error,
-      fallbackCode: "ACP_SESSION_INIT_FAILED",
-      fallbackMessage: "ACP session could not start.",
-    });
-  }
+  return acpManager.resolveSession({ cfg, sessionKey });
 }
 
 async function prepareAgentCommandExecution(

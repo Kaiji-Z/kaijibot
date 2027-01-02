@@ -138,15 +138,15 @@ describe("acp.session.models", () => {
     expect(mocks.listSessionModels).not.toHaveBeenCalled();
   });
 
-  it("names the vendor with no models when its session is not there yet — a configured bot's conversation before the first message", async () => {
-    mocks.resolveAcpConversation.mockReturnValue({ kind: "configured", backend: "antigravity" });
+  it("names the vendor with no models when its session is not there yet — a switched conversation before its first message", async () => {
+    mocks.resolveAcpConversation.mockReturnValue({ kind: "switched", backend: "antigravity" });
     mocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: key });
 
     const [ok, payload] = await call("acp.session.models", { sessionKey: key });
 
     expect(ok).toBe(true);
     expect(payload).toEqual({
-      conversation: "configured",
+      conversation: "switched",
       backend: "antigravity",
       current: null,
       models: [],
@@ -216,7 +216,7 @@ describe("acp.session.model", () => {
   });
 
   it("takes the id as given from an agent that lists no models", async () => {
-    mocks.resolveAcpConversation.mockReturnValue({ kind: "configured" });
+    mocks.resolveAcpConversation.mockReturnValue({ kind: "switched", backend: "antigravity" });
     mocks.listSessionModels.mockRejectedValue(
       new AcpRuntimeError("ACP_BACKEND_UNSUPPORTED_CONTROL", "lists none"),
     );

@@ -53,11 +53,6 @@ export function resolveModelSelectionFromDirective(params: {
   allowedModelKeys: Set<string>;
   allowedModelCatalog: Array<{ provider: string; id?: string; name?: string }>;
   provider: string;
-  /**
-   * The conversation's bot runs a vendor's agent (`isAcpConfiguredAgent`): the bot's default is
-   * that agent, so no model of KaijiBot's own is "the default" that takes the choice off.
-   */
-  botRunsVendorAgent?: boolean;
 }): {
   modelSelection?: ModelDirectiveSelection;
   profileOverride?: string;
@@ -164,14 +159,5 @@ export function resolveModelSelectionFromDirective(params: {
     profileOverride = profileResolved.profileId;
   }
 
-  // A bot that runs a vendor's agent has no model of KaijiBot's own as its default — a model
-  // named is the conversation's choice and stays. Without this, the model a bot without one
-  // falls back to (the first configured provider's first model) was read as "the default", the
-  // choice came off and the conversation went back to the vendor (lab, 2027-01-02).
-  const selection =
-    modelSelection && params.botRunsVendorAgent && modelSelection.isDefault
-      ? { ...modelSelection, isDefault: false }
-      : modelSelection;
-
-  return { modelSelection: selection, profileOverride };
+  return { modelSelection, profileOverride };
 }

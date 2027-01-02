@@ -503,78 +503,44 @@ describe("tryDispatchAcpReply", () => {
     expect(cognitiveMocks.fireAfterTurn).not.toHaveBeenCalled();
   });
 
-  it("starts the ACP session of an ACP bot's main conversation on its first message, with no spawn before it", async () => {
-    const mainKey = "agent:main:main";
-    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
-    managerMocks.initializeSession.mockImplementation(async () => {
-      managerMocks.resolveSession.mockReturnValue({
-        kind: "ready",
-        sessionKey: mainKey,
-        meta: createAcpSessionMeta(),
-      });
-      return {
-        runtime: {},
-        handle: { sessionKey: mainKey, backend: "acpx", runtimeSessionName: "runtime:1" },
-        meta: createAcpSessionMeta(),
-      };
-    });
-    const cfg = createAcpTestConfig({
-      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
+  it("leaves a bot whose config names an ACP runtime to the embedded loop: the setting is not read for a conversation", async () => {
+    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: "agent:main:main" });
+    // Until 2027-01-02 this very config started the vendor's session on the conversation's first
+    // message; since the operator's decision of that day a conversation comes to a vendor's agent
+    // only by being switched to it.
+    const legacyAcpBot = createAcpTestConfig({
+      agents: { list: [{ id: "main", runtime: { type: "acp", acp: { backend: "antigravity" } } }] },
     } as KaijiBotConfig);
 
-    const result = await runDispatch({ bodyForAgent: "hello", cfg, sessionKeyOverride: mainKey });
-
-    expect(managerMocks.initializeSession).toHaveBeenCalledTimes(1);
-    expect(managerMocks.initializeSession).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionKey: mainKey, agent: "main", mode: "persistent" }),
-    );
-    expect(managerMocks.runTurn).toHaveBeenCalledTimes(1);
-    expect(result).not.toBeNull();
-  });
-
-  it("leaves a bot that is not configured for ACP to the embedded loop", async () => {
-    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: "agent:main:main" });
     const result = await runDispatch({
       bodyForAgent: "hello",
+      cfg: legacyAcpBot,
       sessionKeyOverride: "agent:main:main",
     });
+
     expect(managerMocks.initializeSession).not.toHaveBeenCalled();
     expect(managerMocks.runTurn).not.toHaveBeenCalled();
     expect(result).toBeNull();
   });
 
-  it("answers the first message with the reason when the ACP session cannot start", async () => {
-    managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: "agent:main:main" });
-    managerMocks.initializeSession.mockRejectedValue(
-      new AcpRuntimeError("ACP_BACKEND_UNAVAILABLE", "Antigravity needs a sign-in."),
-    );
-    const cfg = createAcpTestConfig({
-      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
-    } as KaijiBotConfig);
-    const { dispatcher } = createDispatcher();
-
-    const result = await runDispatch({
-      bodyForAgent: "hello",
-      cfg,
-      dispatcher,
-      sessionKeyOverride: "agent:main:main",
-    });
-
-    expect(managerMocks.runTurn).not.toHaveBeenCalled();
-    expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isError: true,
-        text: expect.stringContaining("sign-in"),
-      }),
-    );
-    expect(result).not.toBeNull();
-  });
-
-  describe("a reset in the conversation of a bot configured to run on a vendor's agent", () => {
+  describe("a reset in a conversation switched to a vendor's agent", () => {
     const mainKey = "agent:main:main";
-    const cfg = createAcpTestConfig({
-      agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
-    } as KaijiBotConfig);
+    const cfg = createAcpTestConfig() as KaijiBotConfig;
+    /** The store says the conversation was switched to the vendor's agent, on this model. */
+    function switchedConversation() {
+      sessionMetaMocks.readAcpSessionEntry.mockReturnValue({
+        cfg,
+        storePath: "/tmp/sessions.json",
+        sessionKey: mainKey,
+        storeSessionKey: mainKey,
+        entry: {
+          sessionId: "session-1",
+          providerOverride: "antigravity",
+          modelOverride: "gemini-4-carbon-low",
+          modelOverrideSource: "user",
+        },
+      } as AcpSessionStoreEntry);
+    }
     const readyMeta = createAcpSessionMeta({
       backend: "antigravity",
       agent: "main",
@@ -631,6 +597,7 @@ describe("tryDispatchAcpReply", () => {
 
     it("answers a bare /new with a new session on both sides: KaijiBot's, reset the usual way, and the vendor agent's", async () => {
       mockSessionThatStartsFreshAfterClose();
+      switchedConversation();
       mockResetState("");
 
       // The operator, whom the dispatcher marks as allowed to command. The turn's body carries
@@ -674,6 +641,7 @@ describe("tryDispatchAcpReply", () => {
 
     it("answers /new with a message with the message, on the new session", async () => {
       mockSessionThatStartsFreshAfterClose();
+      switchedConversation();
       mockResetState("what is in the plan?");
 
       await runDispatch({
@@ -696,6 +664,7 @@ describe("tryDispatchAcpReply", () => {
 
     it("ignores a reset from a sender who is not authorized, as the embedded path does — nothing is reset, nothing runs", async () => {
       mockSessionThatStartsFreshAfterClose();
+      switchedConversation();
       const result = await runDispatch({
         bodyForAgent: "/new",
         cfg,
@@ -808,7 +777,32 @@ describe("tryDispatchAcpReply", () => {
       expect(result).not.toBeNull();
     });
 
-    it("leaves a conversation switched back to an embedded model to the embedded loop, whatever its bot is configured for", async () => {
+    it("answers the switched conversation's first message with the reason when the session cannot start", async () => {
+      managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
+      sessionMetaMocks.readAcpSessionEntry.mockReturnValue(conversationEntry(switchedEntry));
+      managerMocks.initializeSession.mockRejectedValue(
+        new AcpRuntimeError("ACP_BACKEND_UNAVAILABLE", "Antigravity needs a sign-in."),
+      );
+      const { dispatcher } = createDispatcher();
+
+      const result = await runDispatch({
+        bodyForAgent: "hello",
+        cfg,
+        dispatcher,
+        sessionKeyOverride: mainKey,
+      });
+
+      expect(managerMocks.runTurn).not.toHaveBeenCalled();
+      expect(dispatcher.sendFinalReply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isError: true,
+          text: expect.stringContaining("sign-in"),
+        }),
+      );
+      expect(result).not.toBeNull();
+    });
+
+    it("leaves a conversation switched back to an embedded model to the embedded loop, whatever its bot's config says", async () => {
       managerMocks.resolveSession.mockReturnValue({ kind: "none", sessionKey: mainKey });
       sessionMetaMocks.readAcpSessionEntry.mockReturnValue(
         conversationEntry({
@@ -818,11 +812,13 @@ describe("tryDispatchAcpReply", () => {
           modelOverrideSource: "user",
         }),
       );
-      const acpBot = createAcpTestConfig({
+      // A bot whose config names an ACP runtime (until 2027-01-02 this put the conversation on the
+      // vendor's agent): the conversation's own choice is all that is read.
+      const legacyAcpBot = createAcpTestConfig({
         agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
       } as KaijiBotConfig);
 
-      for (const config of [cfg, acpBot]) {
+      for (const config of [cfg, legacyAcpBot]) {
         const result = await runDispatch({
           bodyForAgent: "hello",
           cfg: config,
@@ -1197,8 +1193,8 @@ describe("tryDispatchAcpReply", () => {
       });
 
       it("keeps the session the conversation already has on the same vendor, and leaves that sentence out: the session has the conversation", async () => {
-        // A bot configured for the vendor, its conversation with its session; another model of
-        // the same vendor is named.
+        // A conversation switched to the vendor, with its session; another model of the same
+        // vendor is named.
         const { entry, store, storePath } = await conversationStore();
         mockSwitchState(storePath, entry, store);
         managerMocks.resolveSession.mockReturnValue({
@@ -1443,16 +1439,16 @@ describe("tryDispatchAcpReply", () => {
           expect(managerMocks.initializeSession).not.toHaveBeenCalled();
         });
 
-        it("lets a configured ACP bot's conversation go the same way: the conversation's choice stands over its bot's", async () => {
+        it("lets a conversation of a bot whose config names an ACP runtime go the same way: only the conversation's choice is read", async () => {
           const { entry, store, storePath } = await conversationStore();
           mockSwitchedState(storePath, entry, store);
-          const acpBot = createAcpTestConfig({
+          const legacyAcpBot = createAcpTestConfig({
             agents: { list: [{ id: "main", runtime: { type: "acp" } }] },
           } as KaijiBotConfig);
 
           const result = await runDispatch({
             bodyForAgent: "/model zai/glm-5.4",
-            cfg: acpBot,
+            cfg: legacyAcpBot,
             sessionKeyOverride: mainKey,
             ctxOverrides: {
               CommandBody: "/model zai/glm-5.4",

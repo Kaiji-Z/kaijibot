@@ -110,8 +110,8 @@ export function shouldBypassAcpDispatchForCommand(
     return false;
   }
 
-  // In a conversation that runs on a vendor's agent — its bot configured for it, or switched to
-  // it — every turn is that agent's, except these, which are KaijiBot's own and never a prompt
+  // In a conversation that runs on a vendor's agent — switched to it — every turn is that
+  // agent's, except these, which are KaijiBot's own and never a prompt
   // for the vendor: a reset the dispatch answers itself (KaijiBot's session reset the usual way,
   // a new session on the vendor's side too — dispatch-acp-reset.ts); the `/acp …` commands and
   // every other `/model …` (a model of KaijiBot's own takes the conversation back to the embedded

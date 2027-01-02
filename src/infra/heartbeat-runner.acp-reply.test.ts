@@ -7,8 +7,9 @@ import { seedMainSessionStore, withTempHeartbeatSandbox } from "./heartbeat-runn
 
 /**
  * The turn of a heartbeat goes through the heartbeat's own resolver — the one that answers on
- * ACP when the bot runs on a vendor's agent, and falls through to the embedded reply otherwise.
- * A test that injects `getReplyFromConfig` keeps answering the embedded way.
+ * ACP when the conversation runs on a vendor's agent (switched to it), and falls through to the
+ * embedded reply otherwise. A test that injects `getReplyFromConfig` keeps answering the
+ * embedded way.
  */
 
 const runtime = vi.hoisted(() => ({
@@ -30,7 +31,6 @@ function cfgWithHeartbeat(storePath: string, workspace: string): KaijiBotConfig 
         workspace,
         heartbeat: { every: "30m", target: "none" },
       },
-      list: [{ id: "main", runtime: { type: "acp", acp: { backend: "antigravity" } } }],
     },
     session: { store: storePath },
   } as unknown as KaijiBotConfig;

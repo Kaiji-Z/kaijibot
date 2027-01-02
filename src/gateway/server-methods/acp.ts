@@ -22,8 +22,8 @@ import { assertValidParams } from "./validation.js";
 
 // The Control UI's model picker on a conversation that runs on a vendor's agent (C2,
 // .goal/SPEC-antigravity-quota.md): what `/acp model` lists and does, over the gateway.
-// `acp.session.models` says whether the conversation comes to the vendor (switched to it, or
-// its bot configured for it) and lists the account's models as the session's agent states them;
+// `acp.session.models` says whether the conversation comes to the vendor (switched to it) and
+// lists the account's models as the session's agent states them;
 // `acp.session.model` switches the live session to one of them and keeps the choice with the
 // conversation, as `/model <vendor>/<model>` leaves it. A conversation that does not run on a
 // vendor's agent is told so — nothing is started for it; the way there is the `/model` command.
@@ -62,8 +62,8 @@ export const acpSessionHandlers: GatewayRequestHandlers = {
       ...(backend ? { backend } : {}),
     };
     const manager = getAcpSessionManager();
-    // Before the conversation's first message on a configured bot there is no session to read
-    // the account's models off; said in so many words, not as the failure it would read as.
+    // Before a switched conversation's first message there is no session to read the account's
+    // models off; said in so many words, not as the failure it would read as.
     if (manager.resolveSession({ cfg, sessionKey }).kind !== "ready") {
       respond(
         true,

@@ -11,35 +11,15 @@ import type { AcpSessionResolution } from "./manager.types.js";
 import { buildAcpSessionIdentityPrompt } from "./session-identity.js";
 
 /**
- * A bot configured with `agents.list[].runtime.type = "acp"` answers its own conversations on
- * ACP: the first message of a conversation starts the session, with no `/acp spawn` before it.
- * The binding rules read the same setting (`acp-configured-binding-consumer.ts`) for a channel
- * binding; this is the reading for a conversation that belongs to the bot itself.
+ * Where a conversation comes to run on a vendor's agent: by being switched to it
+ * (`/model <vendor>/<model>`, kept with the conversation in the session store), never by its
+ * bot's configuration. Until 2027-01-02 a bot configured with `agents.list[].runtime.type =
+ * "acp"` answered its own conversations on a vendor's agent from the first message, heartbeats
+ * included; the operator ended that the same day — a bot runs KaijiBot's own agent, and the
+ * vendor's is a conversation's own choice. That config key keeps its older meaning, the defaults
+ * of a `bindings` entry of type acp (`acp-configured-binding-consumer.ts`), and is not read for
+ * a conversation.
  */
-
-export type AgentAcpRuntimeDefault = {
-  backend?: string;
-  cwd?: string;
-};
-
-/** The ACP runtime an agent is configured with; null when the agent runs the embedded loop. */
-export function resolveAgentAcpRuntimeDefault(
-  cfg: KaijiBotConfig,
-  agentId: string,
-): AgentAcpRuntimeDefault | null {
-  const agent = cfg.agents?.list?.find(
-    (entry) => entry.id?.trim().toLowerCase() === agentId.trim().toLowerCase(),
-  );
-  if (!agent || agent.runtime?.type !== "acp") {
-    return null;
-  }
-  const backend = normalizeText(agent.runtime.acp?.backend);
-  const cwd = normalizeText(agent.runtime.acp?.cwd);
-  return {
-    ...(backend ? { backend } : {}),
-    ...(cwd ? { cwd } : {}),
-  };
-}
 
 /**
  * A conversation with one interlocutor: the main conversation, a direct conversation, the
@@ -63,33 +43,16 @@ export function isDirectConversationSessionKey(sessionKey: string): boolean {
   );
 }
 
-/**
- * The conversation the dispatch answers on ACP for the bot itself: a conversation with one
- * interlocutor, of a bot configured for ACP, under a policy that lets it dispatch. Every turn of
- * such a conversation is the vendor agent's — and KaijiBot's own commands in it are not prompts.
- */
-export function isAcpConfiguredAgentConversation(params: {
-  cfg: KaijiBotConfig;
-  sessionKey: string;
-}): boolean {
-  return resolveAcpConversation(params)?.kind === "configured";
-}
-
-/** How a conversation comes to run on a vendor's agent: its bot is configured for it, or it was switched to it. */
-export type AcpConversation =
-  | { kind: "configured"; backend?: string }
-  | { kind: "switched"; backend: string };
+/** How a conversation comes to run on a vendor's agent: it was switched to it. */
+export type AcpConversation = { kind: "switched"; backend: string };
 
 /**
  * Where the turns of a conversation with one interlocutor run, as the dispatch reads it: on a
  * vendor's agent when the conversation was switched to one (`/model <vendor>/<model>`, kept with
- * the conversation in the session store as the embedded `/model` keeps a choice) or when its bot
- * is configured for it; otherwise — null — the embedded loop's, as it always was.
- *
- * The conversation's own choice stands over its bot's: an ACP bot's conversation switched to a
- * model of KaijiBot's own runs the embedded loop, and a bot with a model of its own answers a
- * conversation switched to a vendor's agent there. A group, a job and a spawned session are no
- * conversation to switch; a policy that forbids dispatch ends the question.
+ * the conversation in the session store as the embedded `/model` keeps a choice); otherwise —
+ * null — the embedded loop's, whatever its bot's configuration says. A group, a job and a
+ * spawned session are no conversation to switch; a policy that forbids dispatch ends the
+ * question.
  */
 export function resolveAcpConversation(params: {
   cfg: KaijiBotConfig;
@@ -107,24 +70,14 @@ export function resolveAcpConversation(params: {
     params.sessionEntry ??
     readAcpSessionEntry({ cfg: params.cfg, sessionKey: params.sessionKey })?.entry;
   const switchedTo = normalizeText(entry?.providerOverride);
-  if (switchedTo) {
-    const backend = switchedTo.toLowerCase();
-    return getAcpRuntimeBackend(backend) ? { kind: "switched", backend } : null;
-  }
-  const runtimeDefault = resolveAgentAcpRuntimeDefault(
-    params.cfg,
-    resolveAgentIdFromSessionKey(params.sessionKey),
-  );
-  if (!runtimeDefault) {
+  if (!switchedTo) {
     return null;
   }
-  return {
-    kind: "configured",
-    ...(runtimeDefault.backend ? { backend: runtimeDefault.backend } : {}),
-  };
+  const backend = switchedTo.toLowerCase();
+  return getAcpRuntimeBackend(backend) ? { kind: "switched", backend } : null;
 }
 
-/** Whether a conversation with one interlocutor runs on a vendor's agent — configured or switched. */
+/** Whether a conversation with one interlocutor runs on a vendor's agent. */
 export function isAcpConversation(params: {
   cfg: KaijiBotConfig;
   sessionKey: string;
@@ -134,40 +87,13 @@ export function isAcpConversation(params: {
 }
 
 /**
- * Starts the ACP session of a conversation when its bot is configured for ACP, and returns what
- * the manager resolves afterwards (ready once it started). A conversation that already has its
- * session, or that is not an ACP bot's own, resolves as it would have — `none` for the latter,
- * which the caller then answer the way it would have without ACP. A session that cannot start
- * throws the manager's error, which says why (no backend, a sign-in needed…).
- */
-export async function startAcpSessionForConfiguredAgent(params: {
-  cfg: KaijiBotConfig;
-  sessionKey: string;
-  manager: AcpSessionManagerLike;
-  /** For a session that replaces one a reset closed: the model the conversation was switched to. */
-  runtimeOptions?: Partial<AcpSessionRuntimeOptions>;
-}): Promise<AcpSessionResolution> {
-  const { cfg, sessionKey } = params;
-  const none: AcpSessionResolution = { kind: "none", sessionKey };
-  if (!isAcpConfiguredAgentConversation({ cfg, sessionKey })) {
-    return none;
-  }
-  return startConversationAcpSession({
-    cfg,
-    sessionKey,
-    manager: params.manager,
-    ...(params.runtimeOptions ? { runtimeOptions: params.runtimeOptions } : {}),
-  });
-}
-
-/**
- * Starts the ACP session of a conversation that runs on a vendor's agent — configured for it, or
- * switched to it — and returns what the manager resolves afterwards (ready once it started). A
- * conversation that already has its session is left as it resolves. A conversation of the
- * embedded loop's resolves `none`, which the caller answers the way it would have without ACP,
- * unless the caller names the backend: a switch names it, and then the session starts there
- * whatever the conversation ran on before. A session that cannot start throws the manager's
- * error, which says why (no backend, a sign-in needed…).
+ * Starts the ACP session of a conversation that runs on a vendor's agent — switched to it — and
+ * returns what the manager resolves afterwards (ready once it started). A conversation that
+ * already has its session is left as it resolves. A conversation of the embedded loop's resolves
+ * `none`, which the caller answers the way it would have without ACP, unless the caller names the
+ * backend: a switch names it, and then the session starts there whatever the conversation ran on
+ * before. A session that cannot start throws the manager's error, which says why (no backend, a
+ * sign-in needed…).
  */
 export async function startConversationAcpSession(params: {
   cfg: KaijiBotConfig;
@@ -211,16 +137,13 @@ export async function startConversationAcpSession(params: {
   if (policyError) {
     throw policyError;
   }
-  const runtimeDefault = resolveAgentAcpRuntimeDefault(cfg, agentId);
-  const workspaceDir = runtimeDefault?.cwd ?? resolveAgentWorkspaceDir(cfg, agentId);
+  // The bot's workspace, as for any conversation of its; a runtime cwd its config names is a
+  // binding's default, not this session's.
+  const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
   const runtimeOptions = { ...params.runtimeOptions };
   // A switched conversation starts on the model it was switched to — after a restart too, before
   // any command names it again.
-  if (
-    !normalizeText(runtimeOptions.model) &&
-    conversation?.kind === "switched" &&
-    params.sessionEntry
-  ) {
+  if (!normalizeText(runtimeOptions.model) && conversation && params.sessionEntry) {
     const model = normalizeText(params.sessionEntry.modelOverride);
     if (model) {
       runtimeOptions.model = model;
@@ -232,10 +155,7 @@ export async function startConversationAcpSession(params: {
     agent: agentId,
     mode: "persistent",
     cwd: workspaceDir,
-    backendId:
-      namedBackend ||
-      (conversation?.kind === "switched" ? conversation.backend : conversation?.backend) ||
-      cfg.acp?.backend,
+    backendId: namedBackend || conversation?.backend || cfg.acp?.backend,
     // Who the assistant is goes with the session as it starts (session-identity.ts). A text
     // that cannot be read must not keep the conversation from starting.
     systemPromptAppend: await resolveSessionIdentityAppend({ cfg, agentId, workspaceDir }),
