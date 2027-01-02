@@ -7327,7 +7327,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                           const: "embedded",
                           title: "Agent Runtime Type",
                           description:
-                            'Runtime type for this agent: "embedded" (default KaijiBot runtime) or "acp" (ACP harness defaults).',
+                            'Runtime type for this agent: "embedded" (KaijiBot\'s own runtime) or "acp" (ACP defaults for its bindings of type acp).',
                         },
                       },
                       required: ["type"],
@@ -7341,7 +7341,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                           const: "acp",
                           title: "Agent Runtime Type",
                           description:
-                            'Runtime type for this agent: "embedded" (default KaijiBot runtime) or "acp" (ACP harness defaults).',
+                            'Runtime type for this agent: "embedded" (KaijiBot\'s own runtime) or "acp" (ACP defaults for its bindings of type acp).',
                         },
                         acp: {
                           type: "object",
@@ -7356,20 +7356,20 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                               type: "string",
                               title: "Agent ACP Backend",
                               description:
-                                "Optional ACP backend override for this agent's ACP sessions (falls back to global acp.backend).",
+                                "Optional ACP backend override for this agent's bindings of type acp (falls back to global acp.backend).",
                             },
                             mode: {
                               type: "string",
                               enum: ["persistent", "oneshot"],
                               title: "Agent ACP Mode",
                               description:
-                                "Optional ACP session mode default for this agent (persistent or oneshot).",
+                                "Optional ACP session mode default for this agent's bindings of type acp (persistent or oneshot).",
                             },
                             cwd: {
                               type: "string",
                               title: "Agent ACP Working Directory",
                               description:
-                                "Optional default working directory for this agent's ACP sessions.",
+                                "Optional default working directory for this agent's bindings of type acp.",
                             },
                           },
                           additionalProperties: false,
@@ -7384,7 +7384,7 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
                   ],
                   title: "Agent Runtime",
                   description:
-                    "Optional runtime descriptor for this agent. Use embedded for default KaijiBot execution or acp for external ACP harness defaults.",
+                    "Optional runtime descriptor for this agent. `embedded` is KaijiBot's own runtime; `acp` holds the defaults of this agent's `bindings` entries of type acp. It does not change where the agent's own conversations run: they run on KaijiBot's agent, and a conversation goes to a vendor's agent with /model <vendor>/<model>.",
                 },
                 soul: {
                   type: "object",
@@ -23660,12 +23660,12 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.list[].runtime": {
       label: "Agent Runtime",
-      help: "Optional runtime descriptor for this agent. Use embedded for default KaijiBot execution or acp for external ACP harness defaults.",
+      help: "Optional runtime descriptor for this agent. `embedded` is KaijiBot's own runtime; `acp` holds the defaults of this agent's `bindings` entries of type acp. It does not change where the agent's own conversations run: they run on KaijiBot's agent, and a conversation goes to a vendor's agent with /model <vendor>/<model>.",
       tags: ["advanced"],
     },
     "agents.list[].runtime.type": {
       label: "Agent Runtime Type",
-      help: 'Runtime type for this agent: "embedded" (default KaijiBot runtime) or "acp" (ACP harness defaults).',
+      help: 'Runtime type for this agent: "embedded" (KaijiBot\'s own runtime) or "acp" (ACP defaults for its bindings of type acp).',
       tags: ["advanced"],
     },
     "agents.list[].runtime.acp": {
@@ -23680,17 +23680,17 @@ export const GENERATED_BASE_CONFIG_SCHEMA: BaseConfigSchemaResponse = {
     },
     "agents.list[].runtime.acp.backend": {
       label: "Agent ACP Backend",
-      help: "Optional ACP backend override for this agent's ACP sessions (falls back to global acp.backend).",
+      help: "Optional ACP backend override for this agent's bindings of type acp (falls back to global acp.backend).",
       tags: ["advanced"],
     },
     "agents.list[].runtime.acp.mode": {
       label: "Agent ACP Mode",
-      help: "Optional ACP session mode default for this agent (persistent or oneshot).",
+      help: "Optional ACP session mode default for this agent's bindings of type acp (persistent or oneshot).",
       tags: ["advanced"],
     },
     "agents.list[].runtime.acp.cwd": {
       label: "Agent ACP Working Directory",
-      help: "Optional default working directory for this agent's ACP sessions.",
+      help: "Optional default working directory for this agent's bindings of type acp.",
       tags: ["advanced"],
     },
     "agents.list[].thinkingDefault": {

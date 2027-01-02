@@ -1,7 +1,7 @@
 ---
-summary: "Run a bot on a vendor's own agent — Google Antigravity (agy) — over ACP; sessions, controls and permissions"
+summary: "Run a conversation on a vendor's own agent — Google Antigravity (agy) — over ACP; sessions, controls and permissions"
 read_when:
-  - Setting a bot on your Antigravity subscription through agy acp
+  - Moving a conversation to your Antigravity subscription through agy acp
   - Signing in, checking readiness (/acp doctor) and permissions
   - Operating /acp commands from chat and moving a conversation between backends
   - Troubleshooting ACP backend and plugin wiring
@@ -31,36 +31,26 @@ Not quite — three steps, in this order:
 
 1. **Install Antigravity** on the machine KaijiBot runs on, so its CLI `agy` is there (`agy --version`; verified with 1.6.7, the handshake wants ≥ 1.5.5).
 2. **Sign in** — once, as yourself: `agy login` in a terminal, or `/acp login` from the chat (it sends you the sign-in link and takes the code back). The sign-in belongs to agy's home directory, see [Where agy looks for its sign-in](#where-agy-looks-for-its-sign-in).
-3. **Set a bot on it** — `agents.list[].runtime.type = "acp"` (below), then `/acp doctor`.
+3. **Check it** — `/acp doctor`. A bot then runs KaijiBot's own models as before; a conversation goes to the vendor from the chat with `/model antigravity/<model>`, or from the Control UI's model picker (智能体 → Antigravity → 模型).
 
 The `antigravity` plugin is bundled and enabled by default; there is nothing to install into KaijiBot.
 
 ## Antigravity (Google)
 
-### Set a bot on the vendor's agent
+### Move a conversation to the vendor's agent
 
-```json5
-{
-  acp: { enabled: true },
-  agents: {
-    list: [
-      {
-        id: "main",
-        runtime: {
-          type: "acp",
-          acp: { backend: "antigravity" },
-        },
-      },
-    ],
-  },
-}
+A bot defaults to KaijiBot's own models — there is no bot-level setting. A conversation with one interlocutor (the main conversation, a DM, the Control UI's, the OpenAI-compatible API's, the CLI's) goes to the vendor's agent when it is switched to it, and comes back the same way:
+
+```
+/model antigravity/gemini-4-carbon-low      ← the session starts on the vendor, on that model
+/model zai/glm-5.4                          ← the vendor's session is released; KaijiBot's model answers
 ```
 
-- `acp.backend` may be set once globally instead of per bot; `acp.enabled: false` turns the whole route off (the bot answers on its own model, as before).
-- A bot on a vendor's agent needs no model of its own. Its conversations with one interlocutor — the main conversation, a DM, the Control UI's, the OpenAI-compatible API's, the CLI's — are answered by agy from the first message on; no `/acp spawn` before it.
-- Groups, scheduled jobs and spawned sessions are **not** the bot's own conversation: they are not answered by the vendor's agent. Give the bot a model of its own if it has those.
-- The session runs in the bot's workspace (`agents.list[].runtime.acp.cwd`, else the workspace).
-- From the Control UI: 系统 › 机器人 › 模型 › 「默认运行在」 writes the same (2027-01-02) — KaijiBot, or a registered vendor; the model stays the bot's.
+- `acp.backend` names the backend once globally; `acp.enabled: false` turns the whole route off (a switched conversation then answers on KaijiBot's model, as any other).
+- The Control UI's model picker does the same (智能体 → Antigravity → 模型; 先读后搬, nothing moves until a model is picked).
+- Groups, scheduled jobs and spawned sessions are never a vendor's: they run on the bot's own model.
+- The session runs in the bot's workspace.
+- Until 2027-01-02 a bot could be set on the vendor's agent by `agents.list[].runtime.type = "acp"`: every DM and the Control UI's conversation ran on the vendor from the first message, and so did their heartbeats — on an agent that has none of KaijiBot's tools (no `evaluate_skill_evolution`, no memory or Feishu tools) or conventions. The operator ended it the same day: a vendor's agent is a conversation's own choice, and a bot's heartbeats and jobs stay on KaijiBot's agent. The key keeps its older meaning — the defaults of a `bindings` entry of type acp ([Runtime defaults per agent](#runtime-defaults-per-agent)) — and is not read for a conversation.
 
 ### What such a conversation gets
 
@@ -243,7 +233,7 @@ For non-ephemeral workflows, configure persistent ACP bindings in top-level `bin
 
 ### Runtime defaults per agent
 
-Use `agents.list[].runtime` to define ACP defaults once per agent:
+Use `agents.list[].runtime` to define ACP defaults once per agent. These are the defaults of the `bindings` entries of type acp below; since 2027-01-02 they do not put the bot's own conversations on a vendor's agent (see [Move a conversation to the vendor's agent](#move-a-conversation-to-the-vendors-agent)):
 
 - `agents.list[].runtime.type="acp"`
 - `agents.list[].runtime.acp.backend` (the bundled one is `antigravity`)

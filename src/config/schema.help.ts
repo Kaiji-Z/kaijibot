@@ -209,19 +209,19 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.list[].fastModeDefault":
     "Optional per-agent default for fast mode. Applies when no per-message or session fast-mode override is set.",
   "agents.list[].runtime":
-    "Optional runtime descriptor for this agent. Use embedded for default KaijiBot execution or acp for external ACP harness defaults.",
+    "Optional runtime descriptor for this agent. `embedded` is KaijiBot's own runtime; `acp` holds the defaults of this agent's `bindings` entries of type acp. It does not change where the agent's own conversations run: they run on KaijiBot's agent, and a conversation goes to a vendor's agent with /model <vendor>/<model>.",
   "agents.list[].runtime.type":
-    'Runtime type for this agent: "embedded" (default KaijiBot runtime) or "acp" (ACP harness defaults).',
+    'Runtime type for this agent: "embedded" (KaijiBot\'s own runtime) or "acp" (ACP defaults for its bindings of type acp).',
   "agents.list[].runtime.acp":
     "ACP runtime defaults for this agent when runtime.type=acp. Binding-level ACP overrides still take precedence per conversation.",
   "agents.list[].runtime.acp.agent":
     "Optional ACP harness agent id to use for this KaijiBot agent (for example codex, claude, cursor, gemini, kaijibot).",
   "agents.list[].runtime.acp.backend":
-    "Optional ACP backend override for this agent's ACP sessions (falls back to global acp.backend).",
+    "Optional ACP backend override for this agent's bindings of type acp (falls back to global acp.backend).",
   "agents.list[].runtime.acp.mode":
-    "Optional ACP session mode default for this agent (persistent or oneshot).",
+    "Optional ACP session mode default for this agent's bindings of type acp (persistent or oneshot).",
   "agents.list[].runtime.acp.cwd":
-    "Optional default working directory for this agent's ACP sessions.",
+    "Optional default working directory for this agent's bindings of type acp.",
   "agents.list[].identity.avatar":
     "Avatar image path (relative to the agent workspace only) or a remote URL/data URL.",
   "agents.defaults.heartbeat.suppressToolErrorWarnings":

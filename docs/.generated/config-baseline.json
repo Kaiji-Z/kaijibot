@@ -6313,7 +6313,7 @@
         "advanced"
       ],
       "label": "Agent Runtime",
-      "help": "Optional runtime descriptor for this agent. Use embedded for default KaijiBot execution or acp for external ACP harness defaults.",
+      "help": "Optional runtime descriptor for this agent. `embedded` is KaijiBot's own runtime; `acp` holds the defaults of this agent's `bindings` entries of type acp. It does not change where the agent's own conversations run: they run on KaijiBot's agent, and a conversation goes to a vendor's agent with /model <vendor>/<model>.",
       "hasChildren": true
     },
     {
@@ -6355,7 +6355,7 @@
         "advanced"
       ],
       "label": "Agent ACP Backend",
-      "help": "Optional ACP backend override for this agent's ACP sessions (falls back to global acp.backend).",
+      "help": "Optional ACP backend override for this agent's bindings of type acp (falls back to global acp.backend).",
       "hasChildren": false
     },
     {
@@ -6369,7 +6369,7 @@
         "advanced"
       ],
       "label": "Agent ACP Working Directory",
-      "help": "Optional default working directory for this agent's ACP sessions.",
+      "help": "Optional default working directory for this agent's bindings of type acp.",
       "hasChildren": false
     },
     {
@@ -6387,7 +6387,7 @@
         "advanced"
       ],
       "label": "Agent ACP Mode",
-      "help": "Optional ACP session mode default for this agent (persistent or oneshot).",
+      "help": "Optional ACP session mode default for this agent's bindings of type acp (persistent or oneshot).",
       "hasChildren": false
     },
     {
@@ -6401,7 +6401,7 @@
         "advanced"
       ],
       "label": "Agent Runtime Type",
-      "help": "Runtime type for this agent: \"embedded\" (default KaijiBot runtime) or \"acp\" (ACP harness defaults).",
+      "help": "Runtime type for this agent: \"embedded\" (KaijiBot's own runtime) or \"acp\" (ACP defaults for its bindings of type acp).",
       "hasChildren": false
     },
     {
