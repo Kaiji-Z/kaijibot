@@ -119,10 +119,11 @@ export async function startConversationAcpSession(params: {
   if (!isDirectConversationSessionKey(sessionKey)) {
     return none;
   }
+  const sessionEntry = params.sessionEntry ?? readAcpSessionEntry({ cfg, sessionKey })?.entry;
   const conversation = resolveAcpConversation({
     cfg,
     sessionKey,
-    ...(params.sessionEntry ? { sessionEntry: params.sessionEntry } : {}),
+    ...(sessionEntry ? { sessionEntry } : {}),
   });
   if (!conversation && !namedBackend) {
     return none;
@@ -142,9 +143,11 @@ export async function startConversationAcpSession(params: {
   const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
   const runtimeOptions = { ...params.runtimeOptions };
   // A switched conversation starts on the model it was switched to — after a restart too, before
-  // any command names it again.
-  if (!normalizeText(runtimeOptions.model) && conversation && params.sessionEntry) {
-    const model = normalizeText(params.sessionEntry.modelOverride);
+  // any command names it again, whoever starts the session (the dispatch, the picker's reading).
+  // A model named for another backend is not this conversation's choice on this one.
+  const backendId = namedBackend || conversation?.backend;
+  if (!normalizeText(runtimeOptions.model) && conversation && backendId === conversation.backend) {
+    const model = normalizeText(sessionEntry?.modelOverride);
     if (model) {
       runtimeOptions.model = model;
     }
@@ -155,7 +158,7 @@ export async function startConversationAcpSession(params: {
     agent: agentId,
     mode: "persistent",
     cwd: workspaceDir,
-    backendId: namedBackend || conversation?.backend || cfg.acp?.backend,
+    backendId,
     // Who the assistant is goes with the session as it starts (session-identity.ts). A text
     // that cannot be read must not keep the conversation from starting.
     systemPromptAppend: await resolveSessionIdentityAppend({ cfg, agentId, workspaceDir }),

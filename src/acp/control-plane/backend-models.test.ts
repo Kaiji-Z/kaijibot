@@ -178,6 +178,56 @@ describe("resolveAcpBackendModels", () => {
     expect(after?.entry?.providerOverride).toBeUndefined();
   });
 
+  it("revives a switched conversation that lost its session on the model it was switched to, and keeps that session", async () => {
+    // After a gateway restart a switched conversation keeps its entry — the vendor and the model
+    // it was switched to — and has no live session. The picker's reading (the vendor's cell, asked
+    // for) starts the conversation's own session again: on that model, not on the vendor's
+    // default, and it stays — the next message runs on it.
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: backendWith({}) });
+    await seedEntry(switchedEntry());
+    const manager = fakeManager();
+
+    await resolveAcpBackendModels({
+      cfg: modelBot,
+      sessionKey: key,
+      backend: "antigravity",
+      manager: manager as never,
+      now,
+    });
+
+    expect(manager.initializeSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionKey: key,
+        agent: "main",
+        backendId: "antigravity",
+        runtimeOptions: { model: "gemini-4-carbon-low" },
+      }),
+    );
+    expect(manager.closeSession).not.toHaveBeenCalled();
+  });
+
+  it("does not carry a switched conversation's model to a session started on another backend", async () => {
+    registerAcpRuntimeBackend({ id: "antigravity", runtime: backendWith({}) });
+    registerAcpRuntimeBackend({ id: "other-vendor", runtime: backendWith({}) });
+    await seedEntry(switchedEntry());
+    const manager = fakeManager();
+
+    await resolveAcpBackendModels({
+      cfg: modelBot,
+      sessionKey: key,
+      backend: "other-vendor",
+      manager: manager as never,
+      now,
+    });
+
+    const started = manager.initializeSession.mock.calls[0]?.[0] as {
+      backendId?: string;
+      runtimeOptions?: { model?: string };
+    };
+    expect(started?.backendId).toBe("other-vendor");
+    expect(started?.runtimeOptions?.model).toBeUndefined();
+  });
+
   it("answers from the cache while the list is fresh, and probes again once it is not", async () => {
     registerAcpRuntimeBackend({ id: "antigravity", runtime: backendWith({}) });
     const manager = fakeManager();

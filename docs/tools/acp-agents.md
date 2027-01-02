@@ -50,6 +50,7 @@ A bot defaults to KaijiBot's own models — there is no bot-level setting. A con
 - The Control UI's model picker does the same (智能体 → Antigravity → 模型; 先读后搬, nothing moves until a model is picked).
 - Groups, scheduled jobs and spawned sessions are never a vendor's: they run on the bot's own model.
 - The session runs in the bot's workspace.
+- A switched conversation keeps its choice across a gateway restart: its next message, a `/model`, or the picker's reading of the vendor's cell starts the session again on the model it was switched to (review 2027-01-02: the picker's reading used to start it on the vendor's default model and keep it).
 - Until 2027-01-02 a bot could be set on the vendor's agent by `agents.list[].runtime.type = "acp"`: every DM and the Control UI's conversation ran on the vendor from the first message, and so did their heartbeats — on an agent that has none of KaijiBot's tools (no `evaluate_skill_evolution`, no memory or Feishu tools) or conventions. The operator ended it the same day: a vendor's agent is a conversation's own choice, and a bot's heartbeats and jobs stay on KaijiBot's agent. The key keeps its older meaning — the defaults of a `bindings` entry of type acp ([Runtime defaults per agent](#runtime-defaults-per-agent)) — and is not read for a conversation.
 
 ### What such a conversation gets
