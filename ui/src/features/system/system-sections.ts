@@ -101,6 +101,8 @@ export const SECTION_METHODS: Readonly<Record<string, readonly string[]>> = {
     "tools.effective",
     "tools.catalog",
     "models.list",
+    // The bot model tab's 「默认运行在」 names the vendor backends (2027-01-02).
+    "acp.backends",
   ],
   models: [
     "models.list",

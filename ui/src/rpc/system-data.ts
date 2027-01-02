@@ -397,6 +397,9 @@ export type ConfigAgentEntry = {
     alsoAllow?: string[] | null;
     deny?: string[] | null;
   } | null;
+  /** Where the bot runs: the embedded loop (`embedded`, or no key), or a vendor's own agent
+   *  (`acp`) — the config's own union (src/config/zod-schema.agent-runtime.ts). */
+  runtime?: { type: "embedded" } | { type: "acp"; acp?: { backend?: string | null } } | null;
 };
 
 type MutableConfig = {

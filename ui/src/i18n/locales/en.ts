@@ -751,6 +751,8 @@ export const en: TranslationMap = {
     modelInherit: "Inherit default ({model})",
     modelNone: "Not set",
     modelProvider: "Provider",
+    modelRuntime: "Runs on by default",
+    modelRuntimeKaijibot: "KaijiBot (its own model)",
     modelPrimary: "Primary model",
     modelFallbacks: "Fallbacks",
     fallbackAdd: "Add fallback",

@@ -230,6 +230,85 @@ describe("BotsSection", () => {
     expect(entry?.model).toBe("zai/glm-5.1");
   });
 
+  it("the model tab sets where the bot runs by default — a vendor's agent through the config patch — and back to KaijiBot deletes it", async () => {
+    // 「默认运行在」(.goal/SPEC-model-picker-vendor.md §3.4): the bot's conversations run on
+    // the vendor's own agent by default; the model stays the bot's for what runs on KaijiBot.
+    rig = await SystemRig.start({
+      ...responders(),
+      "acp.backends": () => ({ backends: [{ id: "antigravity", healthy: true }] }),
+    });
+    render(<BotsSection />);
+    await rig.settle();
+    fireEvent.click(screen.getByTestId("bots-tab-model"));
+    await waitAnswered(() => {
+      expect(screen.getByTestId("bots-runtime-select")).toBeDefined();
+    });
+    const select = screen.getByTestId("bots-runtime-select") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(select.textContent).toContain("KaijiBot");
+    expect(select.textContent).toContain("Antigravity");
+
+    fireEvent.change(select, { target: { value: "antigravity" } });
+    fireEvent.click(screen.getByTestId("bots-model-save"));
+    await waitAnswered(() => {
+      expect(rig.sentMethods()).toContain("config.patch");
+    });
+    const readEntry = () =>
+      (
+        JSON.parse(String(rig.frames("config.patch").at(-1)?.params?.raw)) as {
+          agents?: { list?: Array<{ id?: string; model?: unknown; runtime?: unknown }> };
+        }
+      ).agents?.list?.find((candidate) => candidate.id === "main");
+    expect(readEntry()?.runtime).toEqual({ type: "acp", acp: { backend: "antigravity" } });
+    // The model is the bot's still, in the tab's own write shape: a group and a scheduled job
+    // run on it.
+    expect(readEntry()?.model).toBe("zai/glm-5.3-flash");
+
+    // Back to KaijiBot: the key goes out as an explicit null — the merge patch's delete.
+    await rig.settle();
+    fireEvent.change(screen.getByTestId("bots-runtime-select"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("bots-model-save"));
+    await waitAnswered(() => {
+      expect(rig.frames("config.patch").length).toBeGreaterThan(1);
+    });
+    expect(readEntry()?.runtime).toBeNull();
+  });
+
+  it("with no vendor to name the runtime field is not drawn; a bot already on one still reads it", async () => {
+    await renderSection();
+    fireEvent.click(screen.getByTestId("bots-tab-model"));
+    await rig.settle();
+    expect(screen.queryByTestId("bots-runtime-select")).toBeNull();
+
+    cleanup();
+    // A second gateway for the second half: the first one's socket goes first.
+    rig.stop();
+    diskConfig = {
+      ...baseConfig(),
+      agents: {
+        ...baseConfig().agents,
+        list: [
+          {
+            id: "main",
+            name: "main",
+            model: { primary: "zai/glm-5.3-flash" },
+            runtime: { type: "acp", acp: { backend: "antigravity" } },
+          },
+          { id: "writer" },
+        ],
+      },
+    };
+    await renderSection();
+    fireEvent.click(screen.getByTestId("bots-tab-model"));
+    await rig.settle();
+    const select = screen.getByTestId("bots-runtime-select") as HTMLSelectElement;
+    // The stored backend is an option whether or not the gateway names it: a stale setting
+    // reads as what it is.
+    expect(select.value).toBe("antigravity");
+    expect(select.textContent).toContain("KaijiBot");
+    expect(select.textContent).toContain("Antigravity");
+  });
+
   it("the tools tab shows the effective set and writes the deny override", async () => {
     await renderSection();
     fireEvent.click(screen.getByTestId("bots-tab-tools"));

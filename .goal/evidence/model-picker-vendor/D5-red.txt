@@ -1,0 +1,6 @@
+15:     × the model tab sets where the bot runs by default — a vendor's agent through the config patch — and back to KaijiBot deletes it 1069ms
+16:     × with no vendor to name the runtime field is not drawn; a bot already on one still reads it 68ms
+21:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+24:TestingLibraryElementError: Unable to find an element by: [data-testid="bots-runtime-select"]
+506: Test Files  1 failed (1)
+507:      Tests  2 failed | 9 passed (11)
