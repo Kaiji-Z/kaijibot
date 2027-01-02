@@ -74,6 +74,53 @@ export function markCronSessionPreRun(params: {
   params.entry.systemSent = true;
 }
 
+/** How a cron job's run ended, as far as its session row is concerned. */
+export type CronRunEndOutcome = "ok" | "error" | "aborted";
+
+const RUN_STATUS_BY_OUTCOME: Record<CronRunEndOutcome, SessionEntry["status"]> = {
+  ok: "done",
+  error: "failed",
+  // The cron service aborts a run for one reason: its timeout (executeJobCoreWithTimeout).
+  aborted: "timeout",
+};
+
+/**
+ * The job marks its own session row `running`. The row is what the Control UI reads for 「在干活」,
+ * and until 2027-01-02 only the gateway's chat path wrote it, off agent events and on a best
+ * effort — a run whose end event never reached the writer left the row `running` for days (a
+ * production row survived two restarts that way). The fields are the ones that writer sets, so
+ * the two never disagree; `abortedLastRun` is left to it (it is a subagent flag).
+ */
+export function markCronSessionRunStarted(params: {
+  entry: MutableCronSessionEntry;
+  nowMs: number;
+}) {
+  params.entry.status = "running";
+  params.entry.startedAt = params.nowMs;
+  params.entry.endedAt = undefined;
+  params.entry.runtimeMs = undefined;
+  params.entry.updatedAt = params.nowMs;
+}
+
+/**
+ * The job settles its own row with its own outcome when it ends, whatever became of the agent
+ * events. The runtime is this run's — the end minus the start `markCronSessionRunStarted` wrote.
+ */
+export function markCronSessionRunEnded(params: {
+  entry: MutableCronSessionEntry;
+  outcome: CronRunEndOutcome;
+  nowMs: number;
+}) {
+  const endedAt = params.nowMs;
+  const startedAt = params.entry.startedAt;
+  params.entry.status = RUN_STATUS_BY_OUTCOME[params.outcome];
+  params.entry.endedAt = endedAt;
+  if (typeof startedAt === "number" && Number.isFinite(startedAt) && startedAt <= endedAt) {
+    params.entry.runtimeMs = endedAt - startedAt;
+  }
+  params.entry.updatedAt = endedAt;
+}
+
 export function syncCronSessionLiveSelection(params: {
   entry: MutableCronSessionEntry;
   liveSelection: CronLiveSelection;

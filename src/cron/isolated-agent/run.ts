@@ -22,8 +22,11 @@ import { executeCronRun, type CronExecutionResult } from "./run-executor.js";
 import {
   createPersistCronSessionEntry,
   markCronSessionPreRun,
+  markCronSessionRunEnded,
+  markCronSessionRunStarted,
   persistCronSkillsSnapshotIfChanged,
   type CronLiveSelection,
+  type CronRunEndOutcome,
   type MutableCronSession,
   type PersistCronSessionEntry,
 } from "./run-session-state.js";
@@ -403,6 +406,7 @@ async function prepareCronRunContext(params: {
     persistSessionEntry,
   });
 
+  markCronSessionRunStarted({ entry: cronSession.sessionEntry, nowMs: Date.now() });
   markCronSessionPreRun({ entry: cronSession.sessionEntry, provider, model });
   try {
     await persistSessionEntry();
@@ -665,6 +669,24 @@ export async function runCronIsolatedAgentTurn(params: {
     return prepared.result;
   }
 
+  // The row said `running` since pre-run; the job's own outcome settles it on every way out,
+  // whether or not the agent's end event reached the gateway's writer. Best-effort like the
+  // other writes: a store that cannot be written fails no job.
+  const settleSessionRow = async (outcome: CronRunEndOutcome) => {
+    markCronSessionRunEnded({
+      entry: prepared.context.cronSession.sessionEntry,
+      outcome,
+      nowMs: Date.now(),
+    });
+    try {
+      await prepared.context.persistSessionEntry();
+    } catch (err) {
+      logWarn(
+        `[cron:${params.job.id}] Failed to persist the session entry's run status: ${String(err)}`,
+      );
+    }
+  };
+
   try {
     const execution = await executeCronRun({
       cfg: params.cfg,
@@ -694,15 +716,19 @@ export async function runCronIsolatedAgentTurn(params: {
       timeoutMs: prepared.context.timeoutMs,
     });
     if (isAborted()) {
+      await settleSessionRow("aborted");
       return prepared.context.withRunSession({ status: "error", error: abortReason() });
     }
-    return await finalizeCronRun({
+    const result = await finalizeCronRun({
       prepared: prepared.context,
       execution,
       abortReason,
       isAborted,
     });
+    await settleSessionRow(result.status === "ok" ? "ok" : isAborted() ? "aborted" : "error");
+    return result;
   } catch (err) {
+    await settleSessionRow(isAborted() ? "aborted" : "error");
     return prepared.context.withRunSession({ status: "error", error: String(err) });
   }
 }
