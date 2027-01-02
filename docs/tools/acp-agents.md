@@ -60,6 +60,7 @@ The `antigravity` plugin is bundled and enabled by default; there is nothing to 
 - A bot on a vendor's agent needs no model of its own. Its conversations with one interlocutor — the main conversation, a DM, the Control UI's, the OpenAI-compatible API's, the CLI's — are answered by agy from the first message on; no `/acp spawn` before it.
 - Groups, scheduled jobs and spawned sessions are **not** the bot's own conversation: they are not answered by the vendor's agent. Give the bot a model of its own if it has those.
 - The session runs in the bot's workspace (`agents.list[].runtime.acp.cwd`, else the workspace).
+- From the Control UI: 系统 › 机器人 › 模型 › 「默认运行在」 writes the same (2027-01-02) — KaijiBot, or a registered vendor; the model stays the bot's.
 
 ### What such a conversation gets
 
@@ -75,6 +76,7 @@ The `antigravity` plugin is bundled and enabled by default; there is nothing to 
 
 - `/acp model` lists the account's models and which one the session runs; `/acp model <id>` switches the live session to another one (the session stays, the context stays). The account's ids name a family with a level (`gemini-4-carbon-low`).
 - `/model antigravity/<id>` moves **any** conversation with one interlocutor to the vendor's agent — from a bot that runs the embedded loop too. What was said before travels inside the first turn there, once (a budgeted excerpt of the transcript, no model summary), and the user is told so; from then on the conversation is the vendor's.
+- **From the chat page's model picker** (Control UI, 2027-01-02): the picker has three levels, 智能体 → 提供商 → 模型, with `Antigravity` an agent beside `KaijiBot`. Opening it reads the account's models for this conversation without moving it (`acp.backend.models`: the live session, a ten-minute reading, or a probe session that is closed again), and picking one sends `/model antigravity/<id>` in the conversation — the same command, with the same acknowledgement. A vendor that cannot be read says why, with the way on (`/acp login`, the install command, retry). On the vendor, a pick of KaijiBot's model or 「恢复默认」 sends `/model <provider>/<model>`, which releases the vendor's session.
 - `/model <provider>/<model>` of a model of KaijiBot's own takes the conversation back: the vendor's session is closed, the embedded loop answers from the transcript (the fact from before is there). `/model default` is not a command — name the model.
 - A bot configured for the vendor has no model of KaijiBot's own as its default: `/model zai/glm` on its conversation is a choice that stays, until `/model antigravity/<id>` or `/new`.
 

@@ -59,13 +59,13 @@
 
 ## 4. 条目（红 → 绿，证据在 `.goal/evidence/model-picker-vendor/`）
 
-- [ ] D1 核心：`listAcpRuntimeBackends()`；`resolveAcpBackendModels`（活会话 / 缓存 / 探针读后关 / 中途被搬则不关 / 失败 → reason + doctor / TTL）。
-- [ ] D2 网关：`acp.backends`（READ）、`acp.backend.models`（ADMIN）：处理器、schema、校验器、方法表、归类、测试、`docs/gateway/protocol.md`。
-- [ ] D3 界面：`rpc/acp.ts`、`PickerAgent`、`ModelPicker` 智能体行与厂商三态、样式 nowrap、测试。
-- [ ] D4 `Composer`：六种挑选分流 + 测试。
-- [ ] D5 机器人页「默认运行在」+ 测试。
-- [ ] D6 登记：method-notes、system-sections、i18n（en + zh-CN）、coverage、terminology。
-- [ ] D7 文档：`docs/web/control-ui.md`、`docs/tools/acp-agents.md`、`AGENTS.md`、`docs/ACCEPTANCE.md`。
+- [x] D1 核心：`listAcpRuntimeBackends()`；`resolveAcpBackendModels`（活会话 / 缓存 / 探针读后关 / 中途被搬则不关 / 失败 → reason + doctor / TTL）。
+- [x] D2 网关：`acp.backends`（READ）、`acp.backend.models`（ADMIN）：处理器、schema、校验器、方法表、归类、测试、`docs/gateway/protocol.md`。
+- [x] D3 界面：`rpc/acp.ts`、`PickerAgent`、`ModelPicker` 智能体行与厂商三态、样式 nowrap、测试。
+- [x] D4 `Composer`：六种挑选分流 + 测试。
+- [x] D5 机器人页「默认运行在」+ 测试。
+- [x] D6 登记：method-notes、system-sections、i18n（en + zh-CN）、coverage、terminology。
+- [x] D7 文档：`docs/web/control-ui.md`、`docs/tools/acp-agents.md`、`AGENTS.md`、`docs/ACCEPTANCE.md`。
 - [ ] D8 门禁与实验室：`pnpm check`、`check:ci`（基线）、`format:check`、`ui:i18n:check`、`build`；车道 acp / gateway / auto-reply / ui；实验室浏览器 320–480 px 两语言。
 
 ## 5. 规则
