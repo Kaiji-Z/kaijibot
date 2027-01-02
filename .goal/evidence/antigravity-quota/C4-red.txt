@@ -1,0 +1,33 @@
+C4 条款红线自检 — 红证据（2027-01-02）
+
+规格的命令：grep -rnE "daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli/.*(token|credential)|\.credentials\.json" src extensions --include'=*.ts' | grep -v "\.test\.ts"
+期望：无命中（grep 退出码 1）。
+
+实际：7 处命中（退出码 0）—— /tmp/c4-grep.txt 原样：
+
+src/infra/provider-usage.fetch.gemini.ts:21:    "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
+src/agents/cli-credentials.ts:13:const CLAUDE_CLI_CREDENTIALS_RELATIVE_PATH = ".claude/.credentials.json";
+src/agents/pi-embedded-runner/model.test-harness.ts:88:  baseUrl: "https://cloudcode-pa.googleapis.com",
+src/agents/pi-embedded-runner/model.test-harness.ts:101:  baseUrl: "https://cloudcode-pa.googleapis.com",
+src/agents/pi-embedded-runner/model.provider-runtime.test-support.ts:11:const GOOGLE_GEMINI_CLI_BASE_URL = "https://cloudcode-pa.googleapis.com";
+extensions/google/oauth.shared.ts:10:export const CODE_ASSIST_ENDPOINT_PROD = "https://cloudcode-pa.googleapis.com";
+extensions/google/oauth.shared.ts:11:export const CODE_ASSIST_ENDPOINT_DAILY = "https://daily-cloudcode-pa.sandbox.googleapis.com";
+
+每一处最后一次被改的提交（git log -1 -- <file>）：
+  src/infra/provider-usage.fetch.gemini.ts        7d7d3427 2026-04-12
+  src/agents/cli-credentials.ts                   7d7d3427 2026-04-12
+  src/agents/pi-embedded-runner/model.test-harness.ts  7d7d3427 2026-04-12
+  src/agents/pi-embedded-runner/model.provider-runtime.test-support.ts  c316e566 2026-06-18
+  extensions/google/oauth.shared.ts               85953072 2026-04-17 feat: integrate 41 LLM provider extensions from OpenClaw upstream
+  git log --since=2026-12-30 -- <这五个文件>：空 —— 本目标（A1 起）一处没碰过它们。
+
+它们是什么：
+  - extensions/google/oauth.shared.ts：google 提供商插件（OpenClaw 上游原样集成）的 OAuth —— 用 Gemini CLI 的登录换 token 去调 Code Assist 端点；
+    src/infra/provider-usage.fetch.gemini.ts：同一条路的额度读取（v1internal:retrieveUserQuota）。
+  - src/agents/cli-credentials.ts：Claude CLI 凭据文件的相对路径常量（OpenClaw 时期的 CLI 后端）。
+  - model.test-harness.ts / model.provider-runtime.test-support.ts：测试支撑文件（不带 .test. 后缀）里的同一个 baseUrl。
+
+本目标写的代码（src/acp、extensions/antigravity）上同一条 grep：0 命中（含测试文件也是 0）。
+
+结论：字面判据没有满足，而且在目标的禁碰范围内（「OpenClaw 时期的 CLI 后端 … 不当模板，也不删」；只许动规格点名的文件）——
+不改这七处，就不可能让全仓 grep 为空。是否删除 / 停用这条 OpenClaw 时期的「订阅登录态直连模型 API」路线，是操作者的决定，不由本目标代做。

@@ -1,0 +1,30 @@
+# C3 green — 2027-01-02 — HEAD 952ff6ab + working tree（C3 的两个基线哈希与 config-baseline.json；系统页的改动未提交、不在本项之内，但树里带着，下面每一条都是在这样的树上跑的）
+
+## 判据里的命令（退出码）
+- node scripts/regression-flag-diff.mjs src/acp --flag acp.enabled — exit 0：Tests run: 327 (on) / 327 (off)；Stable 327 pass；Feature-only 0；Skipped 0；Always-broken 0；🔴 REGRESSIONS 0；「✅ No regressions introduced by acp.enabled=on.」（这一项从头就是绿，见 C3-red.txt 第三节）
+- pnpm check — exit 0（tsgo + oxlint：0 warnings, 0 errors；boundary checks 过；loop-layer importingFiles=0）
+- pnpm check:ci — exit 0：「✅ every step passed (9/9)」。之前两次红（第 4 步 plugin SDK API 基线、第 6 步配置基线，见 C3-red.txt）；重新生成后：OK docs/.generated/plugin-sdk-api-baseline.sha256、config:docs:check 过。生成物：plugin-sdk 基线 50f6c3e3… → d559eb9b…（只有两条记录的 sourceLine：PluginHookReplyDispatchContext 2657→2663、PluginHookReplyDispatchResult 2672→2678，声明一字未改——B3 的 trigger 字段让它们下移 6 行）；配置基线 d5393024… → 439ce143…（core、channel 两份没变，plugin 那份多两条：plugins.entries.antigravity.config.agyHome、.geminiDir——A6a/A6e 的键，A5 之后没再生成）。
+- pnpm format:check — exit 0（docs/web/control-ui.md 一处由 oxfmt 重排了表格对齐）；pnpm ui:i18n:check — exit 0（zh-CN: clean, fallbacks=0）
+- pnpm build — exit 0（Control UI built successfully）
+
+## 范围内的 lane
+- pnpm test src/acp — 32 files, 327 passed
+- pnpm test extensions/antigravity — 10 files, 73 passed
+- pnpm test src/plugin-sdk — 49 files, 278 passed
+- pnpm test src/auto-reply/reply/dispatch-acp.test.ts — 61 passed（按字面的 `pnpm test src/auto-reply/reply/dispatch-acp` 匹配不到测试文件：exit 0 但空跑，B2 已记）
+- pnpm test ui/src（系统页改动所在的 lane）— 147 files, 1348 passed
+
+## 全量 pnpm test（单独跑，退出码为准）—— 跑了三次，如实记
+1. exit=1：12 个分片里 extensions 分片 10 个套件失败：knowledge-wiki ×5（ingest / lint / markdown / query / wiki-writer）、google ×2（music / video generation provider）、openrouter 与 zai 的 provider-runtime.contract、memory-lancedb 的 index；全部是「Cannot find module '/extensions/<包>/node_modules/<依赖>/…' imported from …/vitest/dist/module-evaluator.js」。其余 11 个分片全绿。
+   根因（查到并验证）：不是代码、不是依赖漂移，是 vitest 的磁盘模块缓存过期——node_modules/.experimental-vitest-cache（所有 lane 在非 Windows 上默认开着，vitest/vitest.performance-config.ts 的 loadVitestExperimentalConfig），里面 2027-01-01 03:14–03:17（.modules.yaml 03:11 那次安装的窗口里）写入的转写结果把 import 改写成了 extensions/<包>/node_modules/<依赖>，而仓库从 2026-04 起就是 hoisted 布局（.npmrc node-linker=hoisted），这些路径从没存在过；缓存的失效标记里有 node_modules/.pnpm/lock.yaml，hoisted 布局下没有这个文件，所以它看不见重装。
+   验证：KAIJIBOT_VITEST_FS_MODULE_CACHE=0 pnpm test extensions/knowledge-wiki/src/markdown.test.ts → 5 passed；同一个 import 用纯 Vite 的解析器直接问，答的是 node_modules/yaml/dist/index.js（正确的根路径）。处置：删掉 node_modules/.experimental-vitest-cache（git 忽略的缓存，自动重建），10 个文件逐个重跑全过（5 / 4 / 1 / 3 / 2 / 16 / 15 / 9 / 8 / 16）。
+2. exit=1：只剩 1 个失败——src/agent-engine/engine-parity.test.ts > S6: idle timeout「expected 846 to be greater than or equal to 1000」（1 秒空闲超时，机器忙时量到 846 ms；当时实验网关、脚本模型、无头 Chrome 都还在跑）。extensions 分片 437 passed | 6 skipped（443）——第一轮的 10 个全好了。单跑该文件：36 passed。本目标没碰过 src/agent-engine（最后改动 2026-12-05）；一条负载下的计时抖动，不改断言，记在这里。
+3. exit=0：停掉实验网关、脚本模型、无头 Chrome 之后单独跑——12 个分片全绿：1907 个文件通过、29 个跳过；18799 个测试通过、198 个跳过。
+   unit 333 文件 / 4083 测试（148 跳过）· boundary 8 / 64 · bundled 1 / 67（5 跳过）· runtime-config 127 / 958（12 跳过）· plugin-sdk 49 / 278 · plugins 112 / 1010（5 跳过）· shared-core 41 / 371 · extensions 437 / 4056（19 跳过）· gateway 245 / 2623（2 跳过）· commands 214 / 1423 · infra 318 / 3614（7 跳过）· hooks 22 / 252
+
+## 12 个分片之外、本目标碰过的两条 lane
+- pnpm test src/auto-reply — 179 files, 1792 passed
+- pnpm test src/agents — 601 files passed | 2 skipped (603)；5769 passed | 15 skipped (5784)
+
+## 记一笔（SPEC 第 1.2 节第 45 行）
+- src/acp 车道（vitest/vitest.acp.config.ts）不在 12 个分片里；建议加进 vitest/vitest.test-shards.mjs 与 vitest.config.ts 的 rootVitestProjects（两处同步）——两个文件在点名清单之外，不在本目标里改，等操作者一句话。
