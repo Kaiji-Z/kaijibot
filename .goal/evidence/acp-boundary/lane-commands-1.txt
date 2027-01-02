@@ -1,0 +1,932 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/commands
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────╮
+│                        │
+│  - gateway.auth.extra  │
+│  - bridge              │
+│                        │
+├────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  browser configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Config warnings ─────────────────────────────────────────────────╮
+│                                                                   │
+│  - plugins.allow: plugin not found: telegram (stale config entry  │
+│    ignored; remove it from plugins config)                        │
+│                                                                   │
+├───────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────╮
+│                                                   │
+│  browser tool referenced, enabled automatically.  │
+│                                                   │
+├───────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────╮
+│                                                         │
+│  - plugins.allow: removed 1 stale plugin id (telegram)  │
+│                                                         │
+├─────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────╮
+│                                             │
+│  matrix configured, enabled automatically.  │
+│                                             │
+├─────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────╮
+│                                                            │
+│  - plugins.entries: removed 1 stale plugin entry (matrix)  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  browser configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ────────────────────────────────────────────╮
+│                                                                          │
+│  - channels.discord: channels.discord.streamMode,                        │
+│    channels.discord.streaming (scalar), chunkMode, blockStreaming,       │
+│    draftChunk, and blockStreamingCoalesce are legacy; use                │
+│    channels.discord.streaming.{mode,chunkMode,preview.chunk,block.enabl  │
+│    ed,block.coalesce}                                                    │
+│    instead. Run "kaijibot doctor --fix".                                 │
+│                                                                          │
+├──────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────╮
+│                                                                     │
+│  Moved channels.discord.streaming (boolean) →                       │
+│  channels.discord.streaming.mode (partial).                         │
+│  Migration applied, but config still invalid; fix remaining issues  │
+│  manually.                                                          │
+│                                                                     │
+├─────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ────────────────────────────────────────────╮
+│                                                                          │
+│  - channels.googlechat: channels.googlechat.streamMode is legacy and no  │
+│    longer used; it is removed on load.                                   │
+│  - channels.googlechat.accounts:                                         │
+│    channels.googlechat.accounts.<id>.streamMode is legacy and no longer  │
+│    used; it is removed on load.                                          │
+│                                                                          │
+├──────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────────────────╮
+│                                                                       │
+│  Removed channels.googlechat.streamMode (legacy key no longer used).  │
+│  Removed channels.googlechat.accounts.work.streamMode (legacy key no  │
+│  longer used).                                                        │
+│  Migration applied, but config still invalid; fix remaining issues    │
+│  manually.                                                            │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────╮
+│                                                 │
+│  googlechat configured, enabled automatically.  │
+│                                                 │
+├─────────────────────────────────────────────────╯
+│
+◇  Doctor warnings ─────────────────────────────────────────────────────╮
+│                                                                       │
+│  - channels.googlechat: accounts.default is missing and no valid      │
+│    account-scoped binding exists for configured accounts (work).      │
+│    Channel-only bindings (no accountId) match only default. Add       │
+│    bindings[].match.accountId for one of these accounts (or "*"), or  │
+│    add channels.googlechat.accounts.default.                          │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor warnings ───────────────────────────────────────────────────────╮
+│                                                                         │
+│  - plugins.entries.googlechat: stale plugin reference "googlechat" was  │
+│    found.                                                               │
+│  - Run "kaijibot doctor --fix" to remove stale plugins.allow and        │
+│    plugins.entries ids.                                                 │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor ─────────────────────────────────────────────────────╮
+│                                                              │
+│  Run "kaijibot doctor --fix" to migrate legacy config keys.  │
+│  Run "kaijibot doctor --fix" to apply these changes.         │
+│                                                              │
+├──────────────────────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ──────────────────────────────────────────╮
+│                                                                        │
+│  - channels.slack: channels.slack.channels.<id>.allow is legacy; use   │
+│    channels.slack.channels.<id>.enabled instead. Run "kaijibot doctor  │
+│    --fix".                                                             │
+│  - channels.googlechat: channels.googlechat.groups.<id>.allow is       │
+│    legacy; use channels.googlechat.groups.<id>.enabled instead. Run    │
+│    "kaijibot doctor --fix".                                            │
+│  - channels.discord: channels.discord.guilds.<id>.channels.<id>.allow  │
+│    is legacy; use channels.discord.guilds.<id>.channels.<id>.enabled   │
+│    instead. Run "kaijibot doctor --fix".                               │
+│                                                                        │
+├────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────╮
+│                                                                     │
+│  Moved channels.slack.channels.ops.allow →                          │
+│  channels.slack.channels.ops.enabled.                               │
+│  Moved channels.googlechat.groups.spaces/aaa.allow →                │
+│  channels.googlechat.groups.spaces/aaa.enabled.                     │
+│  Moved channels.discord.guilds.100.channels.general.allow →         │
+│  channels.discord.guilds.100.channels.general.enabled.              │
+│  Migration applied, but config still invalid; fix remaining issues  │
+│  manually.                                                          │
+│                                                                     │
+├─────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────╮
+│                                                 │
+│  slack configured, enabled automatically.       │
+│  googlechat configured, enabled automatically.  │
+│  discord configured, enabled automatically.     │
+│                                                 │
+├─────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────────╮
+│                                                                         │
+│  - plugins.entries: removed 3 stale plugin entries (slack, googlechat,  │
+│    discord)                                                             │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────╮
+│                                                           │
+│  - channels.discord.allowFrom: set to ["*"] (required by  │
+│    dmPolicy="open")                                       │
+│                                                           │
+├───────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────╮
+│                                            │
+│  slack configured, enabled automatically.  │
+│                                            │
+├────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────────────────╮
+│                                                                       │
+│  - channels.slack.allowFrom: added "*" (required by dmPolicy="open")  │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────╮
+│                                                           │
+│  - plugins.entries: removed 1 stale plugin entry (slack)  │
+│                                                           │
+├───────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────╮
+│                                                           │
+│  - channels.discord.allowFrom: set to ["*"] (required by  │
+│    dmPolicy="open")                                       │
+│                                                           │
+├───────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+stdout | src/commands/auth-choice.moonshot.test.ts > applyAuthChoice (moonshot) > keeps the .cn baseUrl when setDefaultModel is false
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────────╮
+│                                                                         │
+│  - channels.discord.accounts.work.allowFrom: set to ["*"] (required by  │
+│    dmPolicy="open")                                                     │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────╮
+│                                               │
+│  telegram configured, enabled automatically.  │
+│                                               │
+├───────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────────────────────╮
+│                                                              │
+│  - plugins.entries: removed 1 stale plugin entry (telegram)  │
+│                                                              │
+├──────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────────────────────────────╮
+│                                                                       │
+│  - channels.telegram.allowFrom: restored 1 sender entry from pairing  │
+│    store (dmPolicy="allowlist").                                      │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ──────────────────────────────╮
+│                                               │
+│  whatsapp configured, enabled automatically.  │
+│                                               │
+├───────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────────────────────╮
+│                                                              │
+│  - plugins.entries: removed 1 stale plugin entry (whatsapp)  │
+│                                                              │
+├──────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────────────╮
+│                                                                        │
+│  - channels.whatsapp.groups.123@g.us.toolsBySender: migrated 1 legacy  │
+│    key to typed id: entries (owner (kept existing id:owner), alice ->  │
+│    id:alice).                                                          │
+│  - channels.whatsapp.groups.123@g.us.toolsBySender: removed 1 legacy   │
+│    key where typed id: entries already existed.                        │
+│                                                                        │
+├────────────────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────╮
+│                                                 │
+│  googlechat configured, enabled automatically.  │
+│                                                 │
+├─────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────╮
+│                                                                │
+│  - channels.googlechat.dmPolicy: set to "open" (migrated from  │
+│    channels.googlechat.dm.policy)                              │
+│  - channels.googlechat.allowFrom: set to ["*"] (required by    │
+│    dmPolicy="open")                                            │
+│                                                                │
+├────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────╮
+│                                                                │
+│  - plugins.entries: removed 1 stale plugin entry (googlechat)  │
+│                                                                │
+├────────────────────────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ──────────────────────────────────────╮
+│                                                                    │
+│  - heartbeat: top-level heartbeat is not a valid config path; use  │
+│    agents.defaults.heartbeat (cadence/target/model settings) or    │
+│    channels.defaults.heartbeat (showOk/showAlerts/useIndicator).   │
+│                                                                    │
+├────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────╮
+│                                                │
+│  Moved heartbeat → agents.defaults.heartbeat.  │
+│                                                │
+├────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/auth-choice.moonshot.test.ts (2 tests) 5494ms
+     ✓ keeps the .cn baseUrl when setDefaultModel is false  5001ms
+     ✓ sets the default model when setDefaultModel is true  493ms
+│
+◇  Legacy config keys detected ────────────────────────────────────────╮
+│                                                                      │
+│  - gateway.bind: gateway.bind host aliases (for example              │
+│    0.0.0.0/localhost) are legacy; use bind modes                     │
+│    (lan/loopback/custom/tailnet/auto) instead. Run "kaijibot doctor  │
+│    --fix".                                                           │
+│                                                                      │
+├──────────────────────────────────────────────────────────────────────╯
+stdout | src/commands/agent.runtime-config.test.ts > agentCommand runtime config > creates a session entry when deriving from --to
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |commands| src/commands/agent.runtime-config.test.ts (3 tests) 5258ms
+     ✓ creates a session entry when deriving from --to  5160ms
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  Normalized gateway.bind "0.0.0.0" → "lan".  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ────────────────────────────────────────────╮
+│                                                                          │
+│  - session.threadBindings: session.threadBindings.ttlHours was renamed   │
+│    to session.threadBindings.idleHours. Run "kaijibot doctor --fix".     │
+│  - channels: channels.<id>.threadBindings.ttlHours was renamed to        │
+│    channels.<id>.threadBindings.idleHours. Run "kaijibot doctor --fix".  │
+│                                                                          │
+├──────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────╮
+│                                                                     │
+│  Moved session.threadBindings.ttlHours →                            │
+│  session.threadBindings.idleHours.                                  │
+│  Moved channels.discord.threadBindings.ttlHours →                   │
+│  channels.discord.threadBindings.idleHours.                         │
+│  Moved channels.discord.accounts.alpha.threadBindings.ttlHours →    │
+│  channels.discord.accounts.alpha.threadBindings.idleHours.          │
+│  Migration applied, but config still invalid; fix remaining issues  │
+│  manually.                                                          │
+│                                                                     │
+├─────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────╮
+│                                              │
+│  discord configured, enabled automatically.  │
+│                                              │
+├──────────────────────────────────────────────╯
+│
+◇  Doctor warnings ─────────────────────────────────────────────────────╮
+│                                                                       │
+│  - channels.discord: accounts.default is missing and no valid         │
+│    account-scoped binding exists for configured accounts (alpha).     │
+│    Channel-only bindings (no accountId) match only default. Add       │
+│    bindings[].match.accountId for one of these accounts (or "*"), or  │
+│    add channels.discord.accounts.default.                             │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  - plugins.entries: removed 1 stale plugin entry (discord)  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Legacy config keys detected ──────────────────────────────────────╮
+│                                                                    │
+│  - heartbeat: top-level heartbeat is not a valid config path; use  │
+│    agents.defaults.heartbeat (cadence/target/model settings) or    │
+│    channels.defaults.heartbeat (showOk/showAlerts/useIndicator).   │
+│                                                                    │
+├────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────╮
+│                                                             │
+│  Moved heartbeat visibility → channels.defaults.heartbeat.  │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────╮
+│                                                 │
+│  googlechat configured, enabled automatically.  │
+│                                                 │
+├─────────────────────────────────────────────────╯
+│
+◇  Doctor warnings ─────────────────────────────────────────────────────╮
+│                                                                       │
+│  - channels.googlechat: accounts.default is missing and no valid      │
+│    account-scoped binding exists for configured accounts (work).      │
+│    Channel-only bindings (no accountId) match only default. Add       │
+│    bindings[].match.accountId for one of these accounts (or "*"), or  │
+│    add channels.googlechat.accounts.default.                          │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────────────────────────────╮
+│                                                                         │
+│  - channels.googlechat.accounts.work.dmPolicy: set to "open" (migrated  │
+│    from channels.googlechat.accounts.work.dm.policy)                    │
+│  - channels.googlechat.accounts.work.allowFrom: set to ["*"] (required  │
+│    by dmPolicy="open")                                                  │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────╮
+│                                                                │
+│  - plugins.entries: removed 1 stale plugin entry (googlechat)  │
+│                                                                │
+├────────────────────────────────────────────────────────────────╯
+│
+◇  Config ───────────────────────────────────────────────────╮
+│                                                            │
+│  Config invalid; doctor will run with best-effort config.  │
+│                                                            │
+├────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ────────────────────────────────╮
+│                                                 │
+│  googlechat configured, enabled automatically.  │
+│                                                 │
+├─────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────╮
+│                                                                │
+│  - channels.googlechat.dmPolicy: set to "open" (migrated from  │
+│    channels.googlechat.dm.policy)                              │
+│                                                                │
+├────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ───────────────────────────────────────────────╮
+│                                                                │
+│  - plugins.entries: removed 1 stale plugin entry (googlechat)  │
+│                                                                │
+├────────────────────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/doctor-config-flow.test.ts (54 tests) 6590ms
+     ✓ preserves invalid config for doctor repairs  1764ms
+     ✓ does not warn on mutable account allowlists when dangerous name matching is inherited  546ms
+ ✓ |commands| src/commands/onboard-non-interactive.gateway.test.ts (13 tests) 2560ms
+     ✓ writes gateway token auth into config  1341ms
+ ✓ |commands| src/commands/onboard-non-interactive.provider-auth.test.ts (33 tests) 2165ms
+ ✓ |commands| src/commands/onboard-non-interactive.workspace-provider-choice-guard.test.ts (1 test) 3702ms
+     ✓ does not let an untrusted workspace plugin hijack the bundled openai auth choice  3701ms
+ ✓ |commands| src/commands/doctor-config-flow.missing-default-account-bindings.integration.test.ts (3 tests) 2009ms
+     ✓ emits a doctor warning when named accounts have no valid account-scoped bindings  1833ms
+ ✓ |commands| src/commands/onboard-channels.post-write.test.ts (2 tests) 2005ms
+     ✓ collects onboarding post-write hooks and runs them against the final config  2002ms
+ ✓ |commands| src/commands/onboard-channels.failure-isolation.test.ts (2 tests) 1989ms
+     ✓ shows an error note and finishes instead of aborting when a channel configure throws  1981ms
+(node:85885) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |commands| src/commands/auth-choice.test.ts (29 tests) 2009ms
+ ✓ |commands| src/commands/doctor-legacy-config.migrations.test.ts (33 tests) 1788ms
+ ✓ |commands| src/commands/agent.test.ts (37 tests) 2025ms
+ ✓ |commands| src/commands/gateway-status.test.ts (21 tests) 575ms
+ ✓ |commands| src/commands/doctor-config-flow.include-warning.test.ts (1 test) 1774ms
+     ✓ surfaces include confinement hint for escaped include paths  1774ms
+ ✓ |commands| src/commands/doctor-state-migrations.test.ts (25 tests) 522ms
+     ✓ migrates legacy sessions into agents/<id>/sessions  405ms
+ ✓ |commands| src/commands/doctor-config-flow.safe-bins.test.ts (3 tests) 1519ms
+     ✓ scaffolds missing custom safe-bin profiles on repair but skips interpreter bins  1410ms
+ ✓ |commands| src/commands/agent-via-gateway.test.ts (5 tests) 469ms
+ ✓ |commands| src/commands/doctor.update-repair-no-restart.test.ts (3 tests) 464ms
+ ✓ |commands| src/commands/agents.bind.commands.test.ts (7 tests) 416ms
+     ✓ lists all bindings by default  412ms
+ ✓ |commands| src/commands/message.test.ts (8 tests) 395ms
+ ✓ |commands| src/commands/channels.remove.test.ts (1 test) 329ms
+ ✓ |commands| src/commands/channels.add.test.ts (7 tests) 312ms
+ ✓ |commands| src/commands/health.snapshot.test.ts (6 tests) 310ms
+ ✓ |commands| src/commands/agent.acp.test.ts (12 tests) 409ms
+ ✓ |commands| src/commands/onboard-auth.credentials.test.ts (9 tests) 313ms
+ ✓ |commands| src/commands/onboard-auth.test.ts (11 tests) 129ms
+ ✓ |commands| src/commands/agent.cli-provider.test.ts (3 tests) 268ms
+ ✓ |commands| src/commands/doctor.migrates-slack-discord-dm-policy-aliases.test.ts (1 test) 111ms
+ ✓ |commands| src/commands/doctor-security.test.ts (20 tests) 77ms
+ ✓ |commands| src/commands/doctor.matrix-migration.test.ts (1 test) 106ms
+ ✓ |commands| src/commands/doctor-legacy-config.test.ts (6 tests) 67ms
+ ✓ |commands| src/commands/channels.adds-non-default-telegram-account.test.ts (21 tests) 88ms
+ ✓ |commands| src/commands/health.test.ts (5 tests) 65ms
+ ✓ |commands| src/commands/channel-account-context.test.ts (5 tests) 65ms
+ ✓ |commands| src/commands/health.command.coverage.test.ts (2 tests) 65ms
+ ✓ |commands| src/commands/auth-choice.apply-helpers.test.ts (13 tests) 60ms
+ ✓ |commands| src/commands/models.list.auth-sync.test.ts (2 tests) 65ms
+ ✓ |commands| src/commands/message.default-agent.test.ts (2 tests) 59ms
+ ✓ |commands| src/commands/channels.status.command-flow.test.ts (2 tests) 55ms
+ ✓ |commands| src/commands/configure.wizard.test.ts (8 tests) 49ms
+ ✓ |commands| src/commands/doctor-state-integrity.linux-storage.test.ts (6 tests) 51ms
+ ✓ |commands| src/commands/onboard-custom.test.ts (29 tests) 50ms
+ ✓ |commands| src/commands/backup.test.ts (12 tests) 36ms
+ ✓ |commands| src/commands/doctor-state-integrity.test.ts (9 tests) 43ms
+ ✓ |commands| src/commands/backup-verify.test.ts (8 tests) 29ms
+ ✓ |commands| src/commands/auth-choice-options.test.ts (10 tests) 18ms
+│
+◇  Cron ───────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  Legacy cron job storage detected at                                         │
+│  /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor-cron-z0ar  │
+│  iJ/cron/jobs.json.                                                          │
+│  - 1 job still uses legacy `notify: true` webhook fallback                   │
+│  Repair with kaijibot doctor --fix to normalize the store before the         │
+│  next scheduler run.                                                         │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  Cron store normalized at                                                    │
+│  /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor-cron-z0ar  │
+│  iJ/cron/jobs.json.                                                          │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Cron ───────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  Legacy cron job storage detected at                                         │
+│  /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor-cron-DVSL  │
+│  DU/cron/jobs.json.                                                          │
+│  - 1 job still uses `schedule.cron`                                          │
+│  - 1 job still uses top-level delivery fields                                │
+│  Repair with kaijibot doctor --fix to normalize the store before the         │
+│  next scheduler run.                                                         │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Doctor changes ─────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  Cron store normalized at                                                    │
+│  /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor-cron-DVSL  │
+│  DU/cron/jobs.json.                                                          │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/doctor-cron.test.ts (5 tests) 20ms
+ ✓ |commands| src/commands/model-picker.test.ts (11 tests) 35ms
+ ✓ |commands| src/commands/flows.test.ts (4 tests) 24ms
+ ✓ |commands| src/commands/oauth-tls-preflight.test.ts (4 tests) 12ms
+ ✓ |commands| src/commands/oauth-tls-preflight.doctor.test.ts (4 tests) 11ms
+│
+◇  Plugin manifests ───────────────────────────────────────────────────────────╮
+│                                                                              │
+│  Legacy plugin manifest capability keys detected.                            │
+│  - /private/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor  │
+│  -plugin-manifests-fIodGg/openai/kaijibot.plugin.json:                       │
+│    moved speechProviders to contracts.speechProviders                        │
+│  - /private/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor  │
+│  -plugin-manifests-fIodGg/openai/kaijibot.plugin.json:                       │
+│    moved mediaUnderstandingProviders to                                      │
+│    contracts.mediaUnderstandingProviders                                     │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/doctor-plugin-manifests.test.ts (3 tests) 10ms
+│
+◇  Doctor changes ─────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  - /private/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor  │
+│  -plugin-manifests-fIodGg/openai/kaijibot.plugin.json:                       │
+│    moved speechProviders to contracts.speechProviders                        │
+│  - /private/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-doctor  │
+│  -plugin-manifests-fIodGg/openai/kaijibot.plugin.json:                       │
+│    moved mediaUnderstandingProviders to                                      │
+│    contracts.mediaUnderstandingProviders                                     │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/daemon-install-helpers.test.ts (21 tests) 13ms
+ ✓ |commands| src/commands/doctor-session-locks.test.ts (2 tests) 6ms
+ ✓ |commands| src/commands/doctor-gateway-daemon-flow.test.ts (4 tests) 23ms
+ ✓ |commands| src/commands/agent.delivery.test.ts (11 tests) 6ms
+ ✓ |commands| src/commands/doctor-gateway-auth-token.test.ts (13 tests) 6ms
+ ✓ |commands| src/commands/doctor-gateway-services.test.ts (12 tests) 6ms
+ ✓ |commands| src/commands/doctor-memory-search.test.ts (21 tests) 5ms
+ ✓ |commands| src/commands/doctor-cron-store-migration.test.ts (11 tests) 5ms
+ ✓ |commands| src/commands/gateway-install-token.test.ts (10 tests) 4ms
+ ✓ |commands| src/commands/doctor-workspace-status.test.ts (6 tests) 4ms
+ ✓ |commands| src/commands/onboard-hooks.test.ts (5 tests) 3ms
+ ✓ |commands| src/commands/onboard-helpers.test.ts (17 tests) 4ms
+ ✓ |commands| src/commands/configure.gateway.test.ts (11 tests) 4ms
+ ✓ |commands| src/commands/agent.legacy-acp-runtime.test.ts (2 tests) 40ms
+ ✓ |commands| src/commands/agents.bind.matrix.integration.test.ts (1 test) 388ms
+     ✓ uses matrix plugin binding resolver when accountId is omitted  387ms
+ ✓ |commands| src/commands/models/list.status.test.ts (10 tests) 334ms
+ ✓ |commands| src/commands/status.test.ts (18 tests) 347ms
+ ✓ |commands| src/commands/doctor/shared/legacy-config-migrate.test.ts (36 tests) 208ms
+ ✓ |commands| src/commands/models/list.list-command.forward-compat.test.ts (9 tests) 195ms
+ ✓ |commands| src/commands/onboard-search.providers.test.ts (5 tests) 106ms
+ ✓ |commands| src/commands/doctor/shared/legacy-config-write-ownership.test.ts (1 test) 110ms
+ ✓ |commands| src/commands/setup.test.ts (3 tests) 1405ms
+     ✓ writes gateway.mode=local on first run  1304ms
+ ✓ |commands| src/commands/reset.test.ts (2 tests) 76ms
+ ✓ |commands| src/commands/doctor/shared/legacy-config-migrate.provider-shapes.test.ts (5 tests) 79ms
+ ✓ |commands| src/commands/doctor/repair-sequencing.test.ts (2 tests) 99ms
+ ✓ |commands| src/commands/models/shared.test.ts (3 tests) 65ms
+ ✓ |commands| src/commands/doctor/shared/legacy-web-search-migrate.test.ts (3 tests) 75ms
+ ✓ |commands| src/commands/agent/session-store.test.ts (3 tests) 87ms
+ ✓ |commands| src/commands/doctor/shared/preview-warnings.test.ts (7 tests) 64ms
+ ✓ |commands| src/commands/status.link-channel.test.ts (2 tests) 64ms
+ ✓ |commands| src/commands/doctor/shared/open-policy-allowfrom.test.ts (5 tests) 75ms
+ ✓ |commands| src/commands/doctor/shared/empty-allowlist-scan.test.ts (2 tests) 62ms
+ ✓ |commands| src/commands/doctor/channel-capabilities.test.ts (4 tests) 63ms
+ ✓ |commands| src/commands/doctor/shared/empty-allowlist-policy.test.ts (4 tests) 66ms
+ ✓ |commands| src/commands/status-all/channels.mattermost-token-summary.test.ts (7 tests) 65ms
+ ✓ |commands| src/commands/status.scan.test.ts (9 tests) 48ms
+ ✓ |commands| src/commands/sessions.test.ts (5 tests) 50ms
+ ✓ |commands| src/commands/sessions-cleanup.test.ts (5 tests) 26ms
+ ✓ |commands| src/commands/sessions.default-agent-store.test.ts (4 tests) 44ms
+ ✓ |commands| src/commands/status.scan.fast-json.test.ts (5 tests) 26ms
+ ✓ |commands| src/commands/models/list.probe.targets.test.ts (6 tests) 46ms
+ ✓ |commands| src/commands/chutes-oauth.test.ts (4 tests) 14ms
+ ✓ |commands| src/commands/status.summary.test.ts (3 tests) 24ms
+ ✓ |commands| src/commands/doctor-bundled-plugin-runtime-deps.test.ts (11 tests) 24ms
+ ✓ |commands| src/commands/sessions.model-resolution.test.ts (2 tests) 31ms
+ ✓ |commands| src/commands/status.summary.runtime.test.ts (6 tests) 32ms
+ ✓ |commands| src/commands/auth-choice-legacy.test.ts (2 tests) 19ms
+ ✓ |commands| src/commands/models/list.auth-overview.test.ts (4 tests) 22ms
+ ✓ |commands| src/commands/channel-setup/channel-plugin-resolution.test.ts (2 tests) 17ms
+ ✓ |commands| src/commands/doctor/shared/channel-legacy-config-migrate.test.ts (1 test) 18ms
+ ✓ |commands| src/commands/tasks.test.ts (3 tests) 18ms
+ ✓ |commands| src/commands/models/list.probe.test.ts (4 tests) 11ms
+ ✓ |commands| src/commands/models/auth.test.ts (14 tests) 12ms
+ ✓ |commands| src/commands/backup.atomic.test.ts (3 tests) 12ms
+ ✓ |commands| src/commands/zai-endpoint-detect.test.ts (1 test) 11ms
+ ✓ |commands| src/commands/status.scan-overview.test.ts (2 tests) 6ms
+ ✓ |commands| src/commands/onboard-search.test.ts (26 tests) 11ms
+ ✓ |commands| src/commands/doctor/shared/config-flow-steps.test.ts (3 tests) 10ms
+ ✓ |commands| src/commands/channel-setup/plugin-install.test.ts (17 tests) 6ms
+│
+◇  Auth profiles ─────────────────────────────────────────────────────────╮
+│                                                                         │
+│  - Auth: migrate anthropic:default → anthropic:user@example.com (OAuth  │
+│    profile id)                                                          │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────╯
+ ✓ |commands| src/commands/doctor-auth.deprecated-cli-profiles.test.ts (1 test) 7ms
+ ✓ |commands| src/commands/status-all/format.test.ts (12 tests) 6ms
+ ✓ |commands| src/commands/gateway-status/helpers.test.ts (14 tests) 6ms
+ ✓ |commands| src/commands/status.scan.shared.test.ts (3 tests) 5ms
+ ✓ |commands| src/commands/sandbox.test.ts (19 tests) 6ms
+ ✓ |commands| src/commands/agents.identity.test.ts (7 tests) 7ms
+ ✓ |commands| src/commands/onboard-remote.test.ts (8 tests) 5ms
+ ✓ |commands| src/commands/status-overview-rows.test.ts (2 tests) 5ms
+ ✓ |commands| src/commands/doctor-config-analysis.test.ts (3 tests) 5ms
+ ✓ |commands| src/commands/doctor/shared/exec-safe-bins.test.ts (5 tests) 4ms
+ ✓ |commands| src/commands/openai-codex-oauth.test.ts (6 tests) 4ms
+ ✓ |commands| src/commands/status.command-report-data.test.ts (1 test) 5ms
+ ✓ |commands| src/commands/onboard-non-interactive/local/auth-choice.plugin-providers.test.ts (5 tests) 4ms
+ ✓ |commands| src/commands/status.scan-memory.test.ts (1 test) 4ms
+ ✓ |commands| src/commands/status.scan-execute.test.ts (1 test) 4ms
+ ✓ |commands| src/commands/status-runtime-shared.test.ts (12 tests) 4ms
+ ✓ |commands| src/commands/status-overview-surface.test.ts (4 tests) 5ms
+ ✓ |commands| src/commands/doctor-bootstrap-size.test.ts (2 tests) 4ms
+ ✓ |commands| src/commands/doctor-claude-cli.test.ts (4 tests) 4ms
+ ✓ |commands| src/commands/status-all/report-lines.test.ts (1 test) 4ms
+ ✓ |commands| src/commands/auth-choice.preferred-provider.test.ts (5 tests) 4ms
+ ✓ |commands| src/commands/onboard.test.ts (7 tests) 4ms
+ ✓ |commands| src/commands/configure.daemon.test.ts (6 tests) 4ms
+ ✓ |commands| src/commands/dashboard.links.test.ts (6 tests) 4ms
+ ✓ |commands| src/commands/auth-choice.apply.plugin-provider.test.ts (6 tests) 4ms
+ ✓ |commands| src/commands/doctor/shared/channel-doctor.test.ts (2 tests) 4ms
+ ✓ |commands| src/commands/doctor/shared/bundled-plugin-load-paths.test.ts (8 tests) 3ms
+ ✓ |commands| src/commands/sandbox-explain.test.ts (2 tests) 4ms
+ ✓ |commands| src/commands/configure.gateway-auth.prompt-auth-config.test.ts (4 tests) 4ms
+ ✓ |commands| src/commands/status-json.test.ts (2 tests) 3ms
+ ✓ |commands| src/commands/status.service-summary.test.ts (4 tests) 3ms
+ ✓ |commands| src/commands/agents.test.ts (7 tests) 4ms
+ ✓ |commands| src/commands/channels/capabilities.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/channels.resolve.test.ts (2 tests) 3ms
+ ✓ |commands| src/commands/status-json-runtime.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/doctor/shared/stale-plugin-config.test.ts (5 tests) 3ms
+ ✓ |commands| src/commands/onboard-non-interactive/local/daemon-install.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/onboard-interactive.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/configure.gateway-auth.test.ts (14 tests) 3ms
+ ✓ |commands| src/commands/agent/session.test.ts (8 tests) 3ms
+ ✓ |commands| src/commands/onboard-non-interactive/api-keys.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/openai-model-default.test.ts (8 tests) 3ms
+ ✓ |commands| src/commands/status.scan.config-shared.test.ts (4 tests) 3ms
+ ✓ |commands| src/commands/models/load-config.test.ts (2 tests) 3ms
+ ✓ |commands| src/commands/status.update.test.ts (8 tests) 2ms
+ ✓ |commands| src/commands/uninstall.test.ts (2 tests) 3ms
+ ✓ |commands| src/commands/cleanup-utils.test.ts (5 tests) 3ms
+ ✓ |commands| src/commands/status.command-sections.test.ts (6 tests) 3ms
+ ✓ |commands| src/commands/config-validation.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/agents.add.test.ts (3 tests) 3ms
+ ✓ |commands| src/commands/doctor-cron-legacy-delivery.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/dashboard.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/status-json-payload.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/doctor-config-flow.missing-explicit-default-account.test.ts (7 tests) 2ms
+ ✓ |commands| src/commands/channels.config-only-status-output.test.ts (4 tests) 3ms
+ ✓ |commands| src/commands/sandbox-formatters.test.ts (31 tests) 2ms
+ ✓ |commands| src/commands/channel-setup/discovery.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/models.auth.provider-resolution.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/doctor-config-flow.missing-default-account-bindings.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/status.command-report.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/doctor-prompter.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/onboard-auth.config-shared.test.ts (6 tests) 2ms
+ ✓ |commands| src/commands/onboard-non-interactive/local/auth-choice.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/node-daemon-install-helpers.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/doctor-browser.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/daemon-install-runtime-warning.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/doctor-state-integrity.cloud-storage.test.ts (6 tests) 2ms
+ ✓ |commands| src/commands/models.bundled-provider-data.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/doctor/finalize-config-flow.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/backup.create-verify.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/doctor-sandbox.warns-sandbox-enabled-without-docker.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/doctor-platform-notes.launchctl-env-overrides.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/status-all/diagnosis.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/status-json-command.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/status.node-mode.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/doctor-platform-notes.startup-optimization.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/doctor/shared/legacy-x-search-migrate.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/doctor/shared/allowlist-policy-repair.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/onboard-skills.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/doctor-auth.hints.test.ts (7 tests) 2ms
+ ✓ |commands| src/commands/daemon-install-plan.shared.test.ts (4 tests) 2ms
+ ✓ |commands| src/commands/doctor/shared/legacy-tools-by-sender.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/status.gateway-connection.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/doctor/emit-notes.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/session-store-targets.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/status-all/report-tables.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/doctor-repair-mode.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/doctor/shared/legacy-web-fetch-migrate.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/auth-choice.apply.api-providers.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/channel-setup/registry.test.ts (2 tests) 2ms
+ ✓ |commands| src/commands/status.summary.redaction.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/onboard-config.test.ts (5 tests) 2ms
+ ✓ |commands| src/commands/doctor/shared/config-mutation-state.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/status-all/gateway.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/status-overview-values.test.ts (3 tests) 2ms
+ ✓ |commands| src/commands/status-all/text-report.test.ts (1 test) 1ms
+ ✓ |commands| src/commands/status-all/channels-table.test.ts (1 test) 1ms
+ ✓ |commands| src/commands/onboard-non-interactive/local/auth-choice-inference.test.ts (1 test) 1ms
+ ✓ |commands| src/commands/status.format.test.ts (3 tests) 1ms
+ ✓ |commands| src/commands/status.scan-result.test.ts (1 test) 2ms
+ ✓ |commands| src/commands/text-format.test.ts (3 tests) 1ms
+ ✓ |commands| src/commands/doctor/shared/allowlist.test.ts (2 tests) 1ms
+ ✓ |commands| src/commands/android-install.test.ts (24 tests) 66048ms
+     ✓ runs all 10 steps and writes the boot script  3003ms
+     ✓ launches onboard without a confirmation prompt in interactive mode  3002ms
+     ✓ skips onboard prompt entirely in non-interactive mode  3002ms
+     ✓ installs nodejs-lts when node is missing  3001ms
+     ✓ upgrades node when version is below 22  3001ms
+     ✓ installs a missing required package  3002ms
+     ✓ installs the termux-api commands when they are missing  3001ms
+     ✓ goes on when the termux-api commands cannot be installed  3001ms
+     ✓ keeps the imagemagick warning about image features  3002ms
+     ✓ warns when Termux:Boot is not installed  3001ms
+     ✓ confirms when Termux:Boot is present  3003ms
+     ✓ points at the GitHub release when the Termux:API app is not installed  3003ms
+     ✓ confirms when the Termux:API app is present  3003ms
+     ✓ shows xiaomi-specific instructions  3001ms
+     ✓ shows samsung-specific instructions  3003ms
+     ✓ shows huawei-specific instructions  3002ms
+     ✓ shows vivo-specific instructions  3002ms
+     ✓ shows oppo-specific instructions  3003ms
+     ✓ shows google/pixel-specific instructions  3002ms
+     ✓ falls back to default instructions for unknown OEM  3002ms
+     ✓ appends allow-external-apps when not present  3003ms
+     ✓ does not rewrite when already set  3003ms
+
+ Test Files  214 passed (214)
+      Tests  1413 passed (1413)
+   Start at  17:27:55
+   Duration  66.13s (transform 1.46s, setup 673ms, import 25.76s, tests 118.11s, environment 9ms)
+

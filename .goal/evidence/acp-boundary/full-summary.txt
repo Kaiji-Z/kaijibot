@@ -1,0 +1,3 @@
+full-suite exit=0
+ui exit=0
+DONE

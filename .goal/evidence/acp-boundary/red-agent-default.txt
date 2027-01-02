@@ -1,0 +1,40 @@
+  {
+-   "kind": "none",
++   "kind": "ready",
++   "meta": {
++     "agent": "main",
++     "backend": "antigravity",
++     "cwd": "/ws/bot",
++     "identity": {
++       "lastUpdatedAt": 1798881764761,
++       "source": "ensure",
++       "state": "pending",
++     },
++     "lastActivityAt": 1798881764761,
++     "mode": "persistent",
++     "runtimeOptions": {
++       "cwd": "/ws/bot",
++     },
++     "runtimeSessionName": "antigravity:agent:main:main",
++     "state": "idle",
++   },
+    "sessionKey": "agent:main:main",
+  }
+
+ ❯ src/acp/control-plane/agent-default.test.ts:439:24
+    437|     });
+    438|
+    439|     expect(resolution).toEqual({ kind: "none", sessionKey: "agent:main…
+       |                        ^
+    440|     expect(ensureSession).not.toHaveBeenCalled();
+    441|     expect(loadSessionStore(path.join(dir, "sessions.json"))["agent:ma…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 8 passed (12)
+   Start at  17:22:44
+   Duration  639ms (transform 233ms, setup 8ms, import 424ms, tests 163ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

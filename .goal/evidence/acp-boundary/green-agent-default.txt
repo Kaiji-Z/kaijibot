@@ -1,0 +1,6 @@
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  17:27:26
+   Duration  393ms (transform 119ms, setup 7ms, import 274ms, tests 78ms, environment 0ms)
+

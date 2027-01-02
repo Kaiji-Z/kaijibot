@@ -1,0 +1,45 @@
+            "defaults": Object {
+              "heartbeat": Object {
+                "every": "5m",
+                "target": "last",
+              },
+              "workspace": "/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-evo-5-Aks4jN",
+            },
+          },
+          "channels": Object {
+            "telegram": Object {
+              "allowFrom": Array [
+                "*",
+              ],
+            },
+          },
+          "session": Object {
+            "store": "/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-evo-5-Aks4jN/sessions.json",
+          },
+        },
+        "verbose": false,
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ prefix src/infra/heartbeat-runner.cognitive-evolution.test.ts:230:34
+    228|         expect(peekSystemEventEntries(sessionKey)).toHaveLength(0);
+    229|         // Nothing reaches the channel: neither the token nor a stand-…
+    230|         expect(sendTelegram).not.toHaveBeenCalled();
+       |                                  ^
+    231|       },
+    232|       { prefix: "kaijibot-evo-5-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"…
+ ❯ withTempHeartbeatSandbox src/infra/heartbeat-runner.test-utils.ts:80:12
+ ❯ src/infra/heartbeat-runner.cognitive-evolution.test.ts:200:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 24 passed (26)
+   Start at  17:26:14
+   Duration  1.85s (transform 673ms, setup 16ms, import 1.70s, tests 123ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

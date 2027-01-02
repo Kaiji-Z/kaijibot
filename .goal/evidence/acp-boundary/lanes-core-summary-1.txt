@@ -1,0 +1,6 @@
+acp exit=0
+auto-reply exit=1
+commands exit=0
+gateway exit=0
+infra exit=0
+DONE

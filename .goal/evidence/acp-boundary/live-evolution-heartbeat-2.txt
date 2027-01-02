@@ -1,0 +1,67 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-heartbeat-live.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent calls evaluate_skill_evolution when given evolution prompt
+
+  ═══ Turn 1: Tool Call ═══
+  content: 
+  tool_calls: evaluate_skill_evolution
+  tool args: domain=knowledge_management, uniqueToolCount=8
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent responds to user in natural language after tool result
+
+  ═══ Turn 2: User Response ═══
+  content: 我刚分析了刚才的会议纪要归档流程（搜索会议 → 提取纪要 → 创建知识库文档 → 建跟踪任务），发现这是一个很适合复用的任务模式，已经为你生成了一个技能草稿：
+
+**📋 meeting-archive（会议纪要归档）**
+- 触发方式：如“帮我归档会议纪要”、“整理上次评审记录到知识库”
+- 功能：自动搜索会议、提取纪要、写入飞书知识库并创建跟踪任务
+
+要保存这个技能吗？保存后下次直接说一句话就
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)
+
+  ═══ Baseline: Old Prompt ═══
+  content: 
+  tool_calls: evaluate_skill_evolution
+  isHeartbeatOk: false
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > full 2-turn flow: tool call → natural language response
+
+  ═══ Full Flow ═══
+  Turn 1: called evaluate_skill_evolution
+  Turn 2: 刚完成了那次会议纪要归档的任务，我注意到这个流程模式挺值得复用的（检索会议 → 整理纪要 → 建 Wiki 页 → 创建跟进任务），复杂度评估 0.72。我已经生成了一个技能草稿 **meeting-archive**（归档会议纪要到飞书知识库并创建跟踪任务）。
+
+考虑到现在挺晚了，不用急着回复——你想把它保存下来吗？保存后下次说一句"帮我归档会议纪要"就能直接跑整个流程。如果想调整细节（比如默认
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing
+
+  ═══ Not Worth It ═══
+  content: HEARTBEAT_OK
+  tool_calls: (none)
+  silent: true
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing
+
+  ═══ No Evolution Tools ═══
+  content: HEARTBEAT_OK
+  tool_calls: (none)
+  silent: true
+
+ ✓ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests) 73445ms
+     ✓ Agent calls evaluate_skill_evolution when given evolution prompt  21903ms
+     ✓ Agent responds to user in natural language after tool result  3406ms
+     ✓ old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)  21854ms
+     ✓ full 2-turn flow: tool call → natural language response  17470ms
+     ✓ a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing  3777ms
+     ✓ no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing  5034ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  17:47:54
+   Duration  73.51s (transform 10ms, setup 6ms, import 13ms, tests 73.44s, environment 0ms)
+

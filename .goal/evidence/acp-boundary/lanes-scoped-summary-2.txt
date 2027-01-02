@@ -1,0 +1,3 @@
+auto-reply exit=0
+agents exit=0
+DONE

@@ -1,0 +1,25 @@
+Finished in 8.2s on 8992 files with 128 rules using 1 threads.
+
+> kaijibot@2027.1.2 lint:webhook:no-low-level-body-read /Users/kaiji/dev/kaijibot
+> node scripts/check-webhook-auth-body-order.mjs
+
+
+> kaijibot@2027.1.2 lint:auth:no-pairing-store-group /Users/kaiji/dev/kaijibot
+> node scripts/check-no-pairing-store-group-auth.mjs
+
+
+> kaijibot@2027.1.2 lint:auth:pairing-account-scope /Users/kaiji/dev/kaijibot
+> node scripts/check-pairing-account-scope.mjs
+
+
+> kaijibot@2027.1.2 check:loop-layer-usage /Users/kaiji/dev/kaijibot
+> node scripts/check-loop-layer-usage.mjs
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+> kaijibot@2027.1.2 check:terms-red-line /Users/kaiji/dev/kaijibot
+> node scripts/check-terms-red-line.mjs
+
+Terms red line: hits=0 (limit 0)

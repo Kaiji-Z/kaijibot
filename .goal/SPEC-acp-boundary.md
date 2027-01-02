@@ -1,0 +1,61 @@
+# ACP 边界：厂商智能体只在会话层 · 进化心跳不值得就静默（2027-01-02）
+
+> 状态：**完成**（2027-01-02 晚立项并完成；代码在 `8be314ad` 之上的工作树里，等操作者的提交指令）。
+> 来源：操作者当晚报的两件事，与随后的三项选择（第 2 节）。证据在 `.goal/evidence/acp-boundary/`。
+> 它改动了 `.goal/SPEC-antigravity-quota.md`（「机器人配置在厂商上」那一读法）与 `.goal/SPEC-model-picker-vendor.md`（§3.4 机器人页「默认运行在」），两份规格各加了一行后续说明。
+
+## 1. 查清的事实
+
+- **机器人页**：「默认运行在」写进配置是成功的（生产上 λ汪汪λ 当时带着 `runtime: { type: "acp", acp: { backend: "antigravity" } }`，它的飞书私聊确实跑在 agy 上）；下面「提供商 / 模型」两个下拉与概况页签的「模型」一行读的都是机器人自己的 `agents.list[].model`，界面上没有第二处显示 `runtime`——「不刷新」是设计缺口，不是写入失败。
+- **认知层与 runtime**：洞察的生成与推送、画像提取、记忆整理、会话小结都直接调模型 API（`src/cognitive/evolution/standalone-generate.ts`，模型取机器人自己的），不经过智能体循环；经过智能体的只有技能进化那次心跳。群聊与定时任务本就留在 KaijiBot（`resolveAcpConversation` 只对一人对话生效）。机器人级默认真正改变的是：这个机器人的每段私聊 / 对话页会话从第一句起跑在厂商的智能体上，**这些会话的心跳（含进化心跳）也跑在厂商上**。
+- **「每句话都跟一条技能进化」**：厂商的智能体内部读文件、跑 shell、搜网页都记作工具调用（当天会话里四条实质消息分别是 4 次读文件、8 次读文件、10 次网页搜索……），`src/cognitive/evolution/hard-trigger.ts` 的 ≥3 次就触发进化信号；心跳跟着会话跑在厂商上（`src/auto-reply/reply/heartbeat-reply.ts`）；心跳提示词（`src/infra/heartbeat-events-filter.ts`）写着「无论哪种情况，都必须输出一段自然语言回复给用户」，厂商又没有 `evaluate_skill_evolution`，只能照办——7 分钟里 3 次「主人，刚才系统触发了一条技能进化提示，我评估了一下……不值得保存」，每条都发到了飞书，还各花一次厂商额度。runner 还有意不让进化信号的 `HEARTBEAT_OK` 被当作静默（怕信号被吞），所以光改提示词不够。
+
+## 2. 操作者的决定（2027-01-02，三问三答）
+
+1. **机器人级默认：移除并清理。** 机器人只能默认 KaijiBot 自带 API key 的模型；核心不再读 `agents.list[].runtime` 决定一段会话跑在哪；生产上 λ汪汪λ 的这条设置删掉。理由（操作者原话）：洞察要在我们自己的项目里跑，不能出到 Antigravity，所以只有会话层才能切过去，更符合 ACP 的边界。
+2. **系统轮次（心跳 / 进化信号 / 定时任务）在已切到厂商的会话里：保持现状**，跟着会话走。
+3. **进化心跳「不值得也回一句」：改成不值得就静默。**
+
+## 3. 做了什么
+
+- **核心**：`resolveAcpConversation` 只剩 `switched`（`src/acp/control-plane/agent-default.ts`）；删掉 `resolveAgentAcpRuntimeDefault`、`isAcpConfiguredAgentConversation`、`startAcpSessionForConfiguredAgent`（同文件）、`isAcpConfiguredAgent`（`src/acp/policy.ts`）、`/model` 指令里的 `botRunsVendorAgent` 分支（`directive-handling.*`）；`kaijibot agent` 命令只接会话已有的会话，不再起（`src/agents/agent-command.ts`）。协议里 `conversation` 的 `"configured"` 字面量保留（给 v2027.1.2 的客户端），网关不再答它。`agents.list[].runtime` 这个键**保留**：它是 OpenClaw 时期 `bindings` 里 `type: "acp"` 绑定的默认值（`acp-configured-binding-consumer.ts`），与机器人自己的会话无关——所以没有加「加载时警告」（选项里那句写早了），只改了配置帮助文案（`src/config/schema.help.ts`，基线已重生成）。
+- **进化心跳**：提示词改为「值得 → 调工具再说；不值得 / 没有这些工具 → 只回 `HEARTBEAT_OK`」（中英），首句不变（显示规则靠它认）；`src/infra/heartbeat-runner.ts` 不再把进化信号的 `HEARTBEAT_OK` 还原成消息发出去。
+- **界面**：机器人页去掉「默认运行在」（`ui/src/features/system/bots/BotsModelTab.tsx`，两条 i18n 键删除）；对话页的厂商分支只剩「切过去的会话」（`ui/src/rpc/acp.ts`、`picker-options.ts`、`BotPage.tsx`、`use-vendor-conversation.ts`）；模型保存不再碰 `runtime`，配置里残留的原样留着。
+- **文档**：`AGENTS.md`（ACP 一节、消息流、配置、进化一节）、`docs/tools/acp-agents.md`、`docs/web/control-ui.md`、`docs/ACCEPTANCE.md`（§2 加 Silence 行与反向一条，§11/§12 的「配置在厂商上」改为 Legacy config）。
+
+## 4. 验证
+
+见文末「验证记录」。
+
+## 5. 留着的（操作者知情）
+
+- 已切到厂商的会话里，厂商轮次仍会按它自己的工具调用触发进化信号，并花一次厂商心跳——这是第 2 项「保持现状」的直接后果。提示词让没有工具的智能体只回 `HEARTBEAT_OK`，所以不再出声，但那一次厂商轮次的额度照花。要省掉它，就是「厂商轮次不发进化信号」（曾作为选项，未选）。
+- 已登录态的「先读后搬 → 搬过去」浏览器路径仍只有单测覆盖（上一目标留下的）。
+
+## 验证记录（2027-01-02，证据在 `.goal/evidence/acp-boundary/`）
+
+先红后绿，红在实现之前：
+
+| 步骤                                                   | 文件                         | 结果             |
+| ------------------------------------------------------ | ---------------------------- | ---------------- |
+| 边界（红）：`agent-default.test.ts` 以新规则改写后先跑 | `red-agent-default.txt`      | 4 失败 / 8 通过  |
+| 静默（红）：新提示词用例 + runner 静默用例先跑         | `red-evolution-prompt.txt`   | 2 失败 / 24 通过 |
+| 边界（绿）                                             | `green-agent-default.txt`    | 12 / 12          |
+| 静默（绿）                                             | `green-evolution-prompt.txt` | 20 / 20          |
+
+门禁（最终树）：`pnpm tsgo` 0、`pnpm lint` 0 警告 0 错误、`pnpm format:check` 0、`pnpm check` 干净（terms red line `hits=0 (limit 0)`）、`pnpm check:ci` 9/9（基线、文档路径、文档链接 2793 / 0 断）、`pnpm build` 成功。
+
+车道：
+
+| 车道                                                                                                                                                         | 文件 / 测试                                                                                                                                                                                                                                                              | 证据                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| 完整 `pnpm test`（13 分片）                                                                                                                                  | 全部 exit 0（unit 335 / 4089，boundary 8 / 64，bundled 1 / 67，runtime-config 127 / 958，plugin-sdk 49 / 278，acp 34 / 333，plugins 112 / 1010，shared-core 41 / 371，extensions 434 / 4020，gateway 245 / 2628，commands 214 / 1413，infra 317 / 3613，hooks 22 / 252） | `full-suite.txt`、`full-summary.txt` |
+| 界面 `pnpm test ui`                                                                                                                                          | 148 / 1363                                                                                                                                                                                                                                                               | `lane-ui.txt`                        |
+| `src/auto-reply`（不在 13 分片里；第一轮 `lane-auto-reply-1.txt` 两条 bypass 用例失败，是测试夹具写错——mock 对任何会话键都答「已切换」，改对后整条车道复跑） | 179 / 1788                                                                                                                                                                                                                                                               | `lane-auto-reply-2.txt`              |
+| `src/agents`（`agent-command.ts` 改过，不在 13 分片里）                                                                                                      | 598 / 5745（15 跳过）                                                                                                                                                                                                                                                    | `lane-agents-1.txt`                  |
+
+真模型（`KAIJIBOT_LIVE_TEST=1 pnpm test src/cognitive/evolution/evolution-heartbeat-live.test.ts`，单独跑，两轮）：6 / 6、6 / 6。这一轮给套件**加了**两条用例（原有四条的断言一字未动）：不值得的模式（3 次工具调用、改一处错别字）→ 只回 `HEARTBEAT_OK`、零工具调用；没有进化工具、只有厂商自己的工具（`read_file` / `web_search`）→ 同样只回 `HEARTBEAT_OK`，连厂商的工具也没调。「静默」用交付路径自己的 `stripHeartbeatToken` 判（`heartbeat` 模式、默认 300 字），即 runner 真的不会发出去。原有四条在新提示词下照旧：值得的信号仍调 `evaluate_skill_evolution`，工具结果之后仍用自然语言回用户、不含 `HEARTBEAT_OK`。证据 `live-evolution-heartbeat-1.txt`、`live-evolution-heartbeat-2.txt`。
+
+生产：没有写。网关日志显示操作者当天 17:11:01 自己在控制界面把 λ汪汪λ 改了回去（`config.patch write actor=kaijibot-control-ui`，随后热重载 `agents.list`），只读核对配置里已没有任何 `runtime`。那段对话的 agy 会话可能还开着，到网关重启或在那段对话里发 `/model zai/glm-5.3-flash` 为止。
+
+未做：真浏览器。机器人页去掉一个字段、对话页厂商分支收窄，只有单测覆盖。

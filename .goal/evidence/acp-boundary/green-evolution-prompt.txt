@@ -1,0 +1,8 @@
+
+ ✓ |infra| src/infra/heartbeat-events-filter.test.ts (20 tests) 2ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  17:27:16
+   Duration  51ms (transform 6ms, setup 6ms, import 8ms, tests 2ms, environment 0ms)
+

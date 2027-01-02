@@ -1,0 +1,80 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-heartbeat-live.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent calls evaluate_skill_evolution when given evolution prompt
+
+  ═══ Turn 1: Tool Call ═══
+  content: 收到进化信号。先做判断分析：
+
+**任务模式分析：**
+- 工具序列 `feishu_vc_search → feishu_vc_notes → feishu_doc_fetch → feishu_wiki_create → feishu_doc_write → feishu_task_create` 呈现出清晰的固定流程：**会议纪要提取 → 知识库归档 → 跟进任务创建**
+- 8 次调用、5 种工具、跨会议/文档/任务三个域，复杂度明显高于一次性简单请求
+- 飞书企业用户的周会/评审会归档是高频重复场景，具备明显复用价值
+- `feishu_doc_write` 出现过错误，固化成技能还能内置重试逻辑，降低失败率
+
+结论：值得生成技能草稿。调用评估工具：
+  tool_calls: evaluate_skill_evolution
+  tool args: domain=knowledge_management, uniqueToolCount=5
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent responds to user in natural language after tool result
+
+  ═══ Turn 2: User Response ═══
+  content: 刚完成会议纪要归档的任务，我注意到这个流程挺有复用价值的（检索会议记录 → 提取纪要 → 写入知识库 → 创建跟踪任务），已经帮你生成了一个技能草稿：
+
+**会议纪要归档（meeting-archive）**
+- 触发方式：说“帮我归档会议纪要”或“整理上次评审记录到知识库”即可
+- 功能：自动检索会议记录、归档到飞书知识库，并创建后续跟踪任务
+
+要保存这个技能吗？保存后下次一句话就能完成整套流程
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)
+
+  ═══ Baseline: Old Prompt ═══
+  content: 
+  tool_calls: evaluate_skill_evolution
+  isHeartbeatOk: false
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > full 2-turn flow: tool call → natural language response
+
+  ═══ Full Flow ═══
+  Turn 1: called evaluate_skill_evolution
+  Turn 2: 我刚回顾了这次任务流程，发现它是一个很典型的可复用模式 📋
+
+**「meeting-archive」技能草稿已生成：**
+- 归档会议纪要到飞书知识库（Wiki 节点 + 结构化文档）
+- 自动创建跟进任务
+- 触发语示例：「帮我归档会议纪要」「整理上次评审记录到知识库」
+
+复杂度评分 0.72，模式足够通用，值得沉淀下来。顺带一提，这次过程中 `feishu_doc_write` 出现过一次错
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing
+
+  ═══ Not Worth It ═══
+  content: HEARTBEAT_OK
+  tool_calls: (none)
+  silent: true
+
+stdout | src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing
+
+  ═══ No Evolution Tools ═══
+  content: HEARTBEAT_OK
+  tool_calls: (none)
+  silent: true
+
+ ✓ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests) 99773ms
+     ✓ Agent calls evaluate_skill_evolution when given evolution prompt  22077ms
+     ✓ Agent responds to user in natural language after tool result  3075ms
+     ✓ old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)  37334ms
+     ✓ full 2-turn flow: tool call → natural language response  27904ms
+     ✓ a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing  4448ms
+     ✓ no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing  4934ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  17:45:27
+   Duration  99.86s (transform 33ms, setup 5ms, import 38ms, tests 99.77s, environment 0ms)
+

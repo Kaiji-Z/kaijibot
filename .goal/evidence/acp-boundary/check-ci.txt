@@ -1,0 +1,40 @@
+    at nextResolveSimple (/Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:4:1004)
+    at /Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:3:2630
+    at /Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:3:1542
+    at resolveTsPaths (/Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:4:760) {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+}
+Failed to read config at /Users/kaiji/.kaijibot/kaijibot.json Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './compat' is not defined by "exports" in /Users/kaiji/dev/kaijibot/node_modules/@earendil-works/pi-ai/package.json
+    at exportsNotFound (node:internal/modules/esm/resolve:282:10)
+    at packageExportsResolve (node:internal/modules/esm/resolve:573:13)
+    at resolveExports (node:internal/modules/cjs/loader:765:36)
+    at Module._findPath (node:internal/modules/cjs/loader:832:31)
+    at node:internal/modules/cjs/loader:1596:27
+    at m._resolveFilename (file:///Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-B7jrtLTO.mjs:1:789)
+    at nextResolveSimple (/Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:4:1004)
+    at /Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:3:2630
+    at /Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:3:1542
+    at resolveTsPaths (/Users/kaiji/dev/kaijibot/node_modules/tsx/dist/register-D46fvsV_.cjs:4:760) {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+}
+(node:92940) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+▶ pnpm check:import-cycles
+
+> kaijibot@2027.1.2 check:import-cycles /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/check-import-cycles.ts
+
+Import cycle check: 0 runtime value cycle(s).
+(node:92993) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+▶ pnpm docs:check-links
+
+> kaijibot@2027.1.2 docs:check-links /Users/kaiji/dev/kaijibot
+> node scripts/docs-link-audit.mjs
+
+checked_internal_links=2793
+broken_links=0
+
+✅ every step passed (9/9).

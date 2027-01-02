@@ -1,0 +1,253 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/auto-reply
+
+[test] queued behind the local heavy-check lock held by test, pid 465, cwd /Users/kaiji/dev/kaijibot...
+[test] still waiting 15s for the local heavy-check lock held by test, pid 465, cwd /Users/kaiji/dev/kaijibot...
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/auto-reply/reply.directive.directive-behavior.prefers-alias-matches-fuzzy-selection-is-ambiguous.test.ts > directive behavior > stores auth profile overrides on /model directive
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+stdout | src/auto-reply/reply.directive.directive-behavior.defaults-think-low-reasoning-capable-models-no.test.ts > directive behavior > covers reasoning defaults for reasoning and non-reasoning models
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+stdout | src/auto-reply/reply.directive.directive-behavior.auto-is-default.test.ts > directive behavior: auto is the default thinking level > routes every user turn when nothing is configured
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.prefers-alias-matches-fuzzy-selection-is-ambiguous.test.ts (5 tests) 6611ms
+     ✓ supports unambiguous fuzzy model matches across /model forms  553ms
+     ✓ stores auth profile overrides on /model directive  5479ms
+     ✓ queues system events for model, elevated, and reasoning directives  338ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.auto-is-default.test.ts (5 tests) 10623ms
+     ✓ routes every user turn when nothing is configured  7023ms
+     ✓ an explicit /think level wins and is never routed  942ms
+     ✓ a configured thinkingDefault wins over auto  913ms
+     ✓ a heartbeat turn keeps the pre-auto level and is not routed  876ms
+     ✓ switching the router off restores the model capability default  868ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-acp.test.ts (60 tests) 4369ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.defaults-think-low-reasoning-capable-models-no.test.ts (9 tests) 11625ms
+     ✓ shows auto as the current level when nothing is configured, whatever the model  472ms
+     ✓ covers reasoning defaults for reasoning and non-reasoning models  6004ms
+     ✓ renders model list and status variants across catalog/config combinations  1096ms
+     ✓ ignores inline /model and /think directives while still running agent content  953ms
+     ✓ passes elevated defaults when sender is approved  813ms
+     ✓ persists /reasoning off on discord even when model defaults reasoning on  835ms
+     ✓ handles reply_to_current tags and explicit reply_to precedence  980ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-runtime-config.test.ts (1 test) 2881ms
+     ✓ keeps an already-resolved run config instead of reverting to a stale runtime snapshot  2881ms
+ ✓ |auto-reply| src/auto-reply/reply/session.test.ts (61 tests) 2587ms
+     ✓ uses RawBody for command extraction and reset triggers when Body contains wrapped context  1396ms
+ ✓ |auto-reply| src/auto-reply/inbound.test.ts (51 tests) 2294ms
+     ✓ prefers BodyForAgent over Body for group chats  1392ms
+     ✓ respects the channel's group requireMention setting  433ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.shows-current-verbose-level-verbose-has-no.test.ts (6 tests) 750ms
+     ✓ reports current directive defaults when no arguments are provided  320ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.applies-inline-reasoning-mixed-messages-acks-immediately.test.ts (4 tests) 837ms
+     ✓ keeps reserved command aliases from matching after trimming  330ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-info.tools.test.ts (8 tests) 654ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-mcp.test.ts (3 tests) 1945ms
+     ✓ writes MCP config and shows it back  1910ms
+ ✓ |auto-reply| src/auto-reply/dispatch.feedback.test.ts (19 tests) 617ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner.media-paths.test.ts (1 test) 492ms
+     ✓ normalizes final MEDIA replies against the run workspace  491ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-system-prompt.test.ts (1 test) 562ms
+     ✓ opts command tool builds into gateway subagent binding  561ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-from-config.test.ts (59 tests) 459ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-from-config.acp-abort.test.ts (1 test) 473ms
+     ✓ aborts ACP dispatch promptly when the caller abort signal fires  314ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-inline-actions.skip-when-config-empty.test.ts (8 tests) 454ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-plugins.toggle.test.ts (3 tests) 455ms
+     ✓ enables a discovered plugin  454ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.directive-behavior.shows-auto-thinking-tier.test.ts (2 tests) 432ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-session-lifecycle.test.ts (12 tests) 444ms
+     ✓ sets idle timeout for the focused thread-chat session  441ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.users.test.ts (3 tests) 413ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp.test.ts (40 tests) 397ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.fast-path.runtime.test.ts (1 test) 343ms
+     ✓ keeps old-style runtime tests fast with marked temp-home configs  340ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents/action-agents.test.ts (5 tests) 351ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.imports.test.ts (1 test) 325ms
+     ✓ does not load reset-model runtime on module import  325ms
+stderr | src/auto-reply/reply/followup-runner.test.ts > createFollowupRunner typing cleanup > calls both markRunComplete and markDispatchIdle on agent error
+Followup agent failed before reply: agent exploded
+
+ ✓ |auto-reply| src/auto-reply/reply/followup-runner.test.ts (19 tests) 351ms
+ ✓ |auto-reply| src/auto-reply/reply.triggers.trigger-handling.stages-inbound-media-into-sandbox-workspace.test.ts (3 tests) 253ms
+ ✓ |auto-reply| src/auto-reply/reply/session-updates.lifecycle.test.ts (1 test) 257ms
+ ✓ |auto-reply| src/auto-reply/reply/session.imports.test.ts (1 test) 208ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-status.test.ts (12 tests) 312ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-payloads.test.ts (14 tests) 232ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.media-only.test.ts (22 tests) 210ms
+ ✓ |auto-reply| src/auto-reply/reply/session.heartbeat-no-reset.test.ts (5 tests) 188ms
+ ✓ |auto-reply| src/auto-reply/skill-commands.test.ts (19 tests) 206ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.stable-system-prompt.test.ts (7 tests) 179ms
+ ✓ |auto-reply| src/auto-reply/reply/session-hooks-context.test.ts (7 tests) 171ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.config-override.test.ts (1 test) 162ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.display.test.ts (8 tests) 159ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner.misc.runreplyagent.test.ts (22 tests) 190ms
+ ✓ |auto-reply| src/auto-reply/reply/abort.test.ts (20 tests) 183ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.model-less-command.test.ts (4 tests) 167ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.before-agent-reply.test.ts (2 tests) 159ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.reset-hooks-fallback.test.ts (2 tests) 164ms
+ ✓ |auto-reply| src/auto-reply/reply/groups.test.ts (2 tests) 108ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-from-config.reply-dispatch.test.ts (2 tests) 127ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.fast-path.test.ts (5 tests) 145ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts (8 tests) 107ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-state.test.ts (32 tests) 115ms
+ ✓ |auto-reply| src/auto-reply/status.test.ts (52 tests) 96ms
+ ✓ |auto-reply| src/auto-reply/reply/route-reply.test.ts (23 tests) 70ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply.message-hooks.test.ts (5 tests) 105ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-acp-delivery.test.ts (16 tests) 93ms
+ ✓ |auto-reply| src/auto-reply/reply/followup-delivery.test.ts (7 tests) 62ms
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > falls back to channel allowFrom when provider allowlist resolution throws
+[command-auth] resolveAllowFrom threw for provider "telegram", falling back to config allowFrom: Error
+
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > commands.allowFrom > fails closed when provider inference hits unresolved SecretRef allowlists
+[command-auth] resolveAllowFrom threw for provider "telegram", falling back to config allowFrom: Error
+
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > commands.allowFrom > preserves provider resolution errors when inferred fallback allowFrom is empty
+[command-auth] resolveAllowFrom threw for provider "telegram", falling back to config allowFrom: Error
+
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > commands.allowFrom > fails closed for global commands.allowFrom when inference errors drop every provider
+[command-auth] resolveAllowFrom threw for provider "slack", falling back to config allowFrom: Error
+
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > commands.allowFrom > does not let an unrelated provider resolution error poison inferred commands.allowFrom
+[command-auth] resolveAllowFrom threw for provider "slack", falling back to config allowFrom: Error
+
+stderr | src/auto-reply/command-control.test.ts > resolveCommandAuthorization > commands.allowFrom > preserves default-account allowFrom on SecretRef fallback
+[command-auth] resolveAllowFrom threw for provider "telegram", falling back to config allowFrom: Error
+
+ ✓ |auto-reply| src/auto-reply/command-control.test.ts (41 tests) 72ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-export-session.test.ts (2 tests) 74ms
+ ✓ |auto-reply| src/auto-reply/reply/model-selection.test.ts (20 tests) 85ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-tasks.test.ts (6 tests) 73ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-approve.test.ts (16 tests) 69ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-payloads.test.ts (16 tests) 63ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp/context.test.ts (23 tests) 71ms
+ ✓ |auto-reply| src/auto-reply/reply.stage-sandbox-media.scp-remote-path.test.ts (1 test) 68ms
+ ✓ |auto-reply| src/auto-reply/reply/group-id.test.ts (9 tests) 66ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp.model.test.ts (4 tests) 65ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp/diagnostics.test.ts (3 tests) 64ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp.sign-in.test.ts (4 tests) 65ms
+ ✓ |auto-reply| src/auto-reply/reply/directive-handling.model.test.ts (34 tests) 64ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-context.test.ts (1 test) 64ms
+ ✓ |auto-reply| src/auto-reply/thinking.test.ts (26 tests) 49ms
+ ✓ |auto-reply| src/auto-reply/reply/inbound-meta.test.ts (26 tests) 64ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-core.test.ts (4 tests) 55ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-btw.test.ts (8 tests) 64ms
+ ✓ |auto-reply| src/auto-reply/reply/export-html/template.security.test.ts (5 tests) 49ms
+ ✓ |auto-reply| src/auto-reply/reply.block-streaming.test.ts (1 test) 40ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp/install-hints.test.ts (5 tests) 37ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-session-reset.test.ts (2 tests) 42ms
+ ✓ |auto-reply| src/auto-reply/commands-registry.test.ts (21 tests) 34ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-memory.test.ts (3 tests) 45ms
+ ✓ |auto-reply| src/auto-reply/reply/session-reset-model.test.ts (3 tests) 37ms
+ ✓ |auto-reply| src/auto-reply/reply/post-compaction-context.test.ts (26 tests) 29ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-utils.test.ts (52 tests) 13ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-execution.test.ts (28 tests) 21ms
+ ✓ |auto-reply| src/auto-reply/reply/session-reset-prompt.test.ts (4 tests) 10ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-info.test.ts (3 tests) 13ms
+ ✓ |auto-reply| src/auto-reply/reply/handover-excerpt.test.ts (20 tests) 9ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-plugins.install.test.ts (3 tests) 9ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-allowlist.test.ts (10 tests) 10ms
+ ✓ |auto-reply| src/auto-reply/reply/acp-projector.test.ts (22 tests) 9ms
+ ✓ |auto-reply| src/auto-reply/chunk.test.ts (56 tests) 7ms
+ ✓ |auto-reply| src/auto-reply/reply/session-fork.runtime.test.ts (3 tests) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.dedupe.test.ts (7 tests) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-media-paths.test.ts (7 tests) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-status.thinking-default.test.ts (4 tests) 16ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-flow.test.ts (9 tests) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/heartbeat-reply.test.ts (4 tests) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-plumbing.test.ts (28 tests) 5ms
+ ✓ |auto-reply| src/auto-reply/reply.directive.parse.test.ts (33 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/directive-handling.mixed-inline.test.ts (1 test) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-focus.test.ts (10 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-gating.test.ts (11 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-direct-runtime-config.test.ts (2 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-exec-overrides.test.ts (3 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-delivery.test.ts (5 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-run-registry.test.ts (4 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/inbound-dedupe.test.ts (1 test) 4ms
+ ✓ |auto-reply| src/auto-reply/envelope.test.ts (14 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/tool-meta.test.ts (6 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-context-report.test.ts (6 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/dispatch-acp-command-bypass.test.ts (21 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/tokens.test.ts (23 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/typing-persistence.test.ts (4 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-compact.test.ts (5 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-spawn-action.test.ts (9 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/strip-inbound-meta.test.ts (28 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/status.tools.test.ts (5 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-reset-hooks.test.ts (3 tests) 4ms
+ ✓ |auto-reply| src/auto-reply/heartbeat.test.ts (27 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/command-auth.owner-default.test.ts (6 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.collect.test.ts (7 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/auto-recall.test.ts (9 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/model.test.ts (25 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-utils.test.ts (8 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/session-updates.test.ts (2 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/acp-projector.plan.test.ts (4 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/subagents-utils.test.ts (8 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-plugins.test.ts (3 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-helpers.test.ts (6 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/session-usage.test.ts (3 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/inbound-context.test.ts (11 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/bash-command.stop.test.ts (5 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/fallback-state.test.ts (7 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-elevated.test.ts (4 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-memory.dedup.test.ts (15 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/session-delivery.test.ts (18 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/dispatch.test.ts (4 tests) 3ms
+ ✓ |auto-reply| src/auto-reply/thinking-pi-bridge.test.ts (8 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-plugin.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-setunset.test.ts (9 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run-queue.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/block-reply-pipeline.test.ts (7 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/heartbeat-filter.test.ts (8 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply.raw-body.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/conversation-label-generator.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/acp-stream-settings.test.ts (7 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/message-preprocess-hooks.test.ts (4 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-directive-aliases.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-tts.test.ts (4 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/directive-handling.levels.test.ts (9 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-steer.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-threading.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-abort-trigger.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/queue/cleanup.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-slash-parse.test.ts (8 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-acp/shared.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/media-note.test.ts (11 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/export-html/vendor.manifest.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/block-streaming.test.ts (4 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-inline.test.ts (8 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/routing-policy.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-parse.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-status.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-shared.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-routing.test.ts (6 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/directive-handling.auth.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/queue/state.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-info.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply.media-note.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/typing-policy.test.ts (5 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/commands-args.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-directives.reasoning.test.ts (3 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents-send.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-bash-alias.test.ts (1 test) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/directive-handling.model-picker.test.ts (2 tests) 2ms
+ ✓ |auto-reply| src/auto-reply/reply/commands-subagents/action-send.test.ts (1 test) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/origin-routing.test.ts (4 tests) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/mentions.test.ts (4 tests) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/queue-policy.test.ts (4 tests) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.cognitive-user-id.test.ts (1 test) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/reply-inline-whitespace.test.ts (1 test) 1ms
+ ✓ |auto-reply| src/auto-reply/reply/get-reply-run.exec-hint.test.ts (3 tests) 1ms
+
+ Test Files  179 passed (179)
+      Tests  1788 passed (1788)
+   Start at  17:49:08
+   Duration  30.89s (transform 1.83s, setup 613ms, import 27.33s, tests 58.04s, environment 7ms)
+
