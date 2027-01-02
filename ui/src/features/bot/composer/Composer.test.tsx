@@ -680,11 +680,15 @@ describe("Composer", () => {
         ok: false,
         code: "AGY_SIGN_IN_REQUIRED",
         message: "Antigravity is not signed in on this machine.",
+        // As the antigravity plugin reports a signed-out vendor (lab 2027-01-02): the field is
+        // its sign-in command, not an install — the way on is the sign-in chip alone.
+        installCommand: "agy login",
       },
     });
     const note = screen.getByTestId("model-backend-unavailable");
     expect(note.textContent).toContain("Antigravity 的模型读不出来");
     expect(note.textContent).toContain("not signed in");
+    expect(screen.queryByTestId("model-backend-install")).toBeNull();
     expect(screen.queryByTestId(/^model-option-antigravity\//)).toBeNull();
     // The way on is a command in the conversation, as `/acp login` typed would be.
     fireEvent.click(screen.getByTestId("model-backend-sign-in"));
@@ -708,6 +712,7 @@ describe("Composer", () => {
     expect(screen.queryByTestId("model-backend-sign-in")).toBeNull();
     fireEvent.click(screen.getByTestId("model-backend-install"));
     await waitFor(() => expect(countFrames("chat.send")).toBe(2));
+    // The command that says how — the doctor's install sentence is for a person, not a prompt.
     expect(lastFrame("chat.send")!.params).toMatchObject({ message: "/acp install" });
     view.unmount();
   });

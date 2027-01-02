@@ -1,7 +1,7 @@
 # 对话界面三层模型选择器（智能体 → 提供商 → 模型）· 机器人页「默认运行在」· 规格（SPEC）
 
 > 本文件是 goal 的自包含规格。goal 执行跨上下文压缩、换会话，以本文件为准。
-> 状态：**执行中**（2027-01-02 立项；操作者批准了计划，进度看第 4 节的勾选）。
+> 状态：**完成**（2027-01-02 立项并完成；操作者批准了计划，条目全部勾选，证据在 `.goal/evidence/model-picker-vendor/`）。
 > 来源：操作者 2027-01-02 的要求与两次选择（见 1.1）；探索结论见 `.goal/evidence/antigravity-quota/` 与本文件第 2 节。
 
 ## 1. 背景
@@ -66,7 +66,7 @@
 - [x] D5 机器人页「默认运行在」+ 测试。
 - [x] D6 登记：method-notes、system-sections、i18n（en + zh-CN）、coverage、terminology。
 - [x] D7 文档：`docs/web/control-ui.md`、`docs/tools/acp-agents.md`、`AGENTS.md`、`docs/ACCEPTANCE.md`。
-- [ ] D8 门禁与实验室：`pnpm check`、`check:ci`（基线）、`format:check`、`ui:i18n:check`、`build`；车道 acp / gateway / auto-reply / ui；实验室浏览器 320–480 px 两语言。
+- [x] D8 门禁与实验室：`pnpm check`、`check:ci`（基线）、`format:check`、`ui:i18n:check`、`build`；车道 acp / gateway / auto-reply / ui；实验室浏览器 320–480 px 两语言。
 
 ## 5. 规则
 

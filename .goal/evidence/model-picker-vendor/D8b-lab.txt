@@ -1,0 +1,54 @@
+D8b — 实验室浏览器（2027-01-02）
+=================================
+
+实验室：一次性网关，HOME 与 KAIJIBOT_HOME 都在 /tmp/kaijibot-lab-mpv 下，端口 18798；生产网关
+（launchd，18789，~/.kaijibot）没有碰。网关实际读的配置是 $KAIJIBOT_HOME/.kaijibot/kaijibot.json
+（KAIJIBOT_HOME 之下还会再套一层 .kaijibot）。ZCode 内置浏览器，320 / 390 / 480 宽，zh-CN 与 en。
+
+1. 对话页选择器：未登录的 Antigravity（picker-signed-out-{320,390,480}-{zh-CN,en}.png）
+   - 智能体行 KaijiBot | Antigravity：两格同一行，宽度在各分辨率下不变（72 / 89 px，高 25 px），不换行；
+     页面无横向溢出。
+   - 点 Antigravity → 真实的探针（实验室 HOME 下起 agy）→ 「Antigravity 的模型读不出来：Antigravity needs
+     a sign-in before it can answer. Send `/acp login` to sign in from here, or run `agy login` on the
+     machine KaijiBot runs on.」+「去登录」「再试一次」。英文同一条：「…could not be read…」+ Sign in / Try again。
+   - 实验室里发现并修掉的一处：未登录态多画了一个「安装」—— antigravity 的 doctor 在未登录时也带
+     installCommand: "agy login"（它其实是登录命令）。现在 doctor 带登录码（AGY_SIGN_IN_REQUIRED）就不画
+     「安装」；「安装」固定发 /acp install（doctor 里的安装说明是给人看的一句话，不是命令）。截图是修后的
+     构建（dist/control-ui，assets/index-Dr7F1LFO.js）。
+
+2. 「去登录」
+   - 第一次点击失败：Cannot find module …/dist/abort.runtime-*.js —— 重建 dist 时实验室网关还在跑，
+     内存里的模块表指向旧哈希的分包。实验室自身的缘故（真实部署是先停再起，pnpm gw:deploy），重启
+     实验室网关后不再出现。
+   - 重启后：选择器关闭，chat.send 发出 /acp login，对话里出现命令回复「🔐 Open this link to sign in to
+     Antigravity with Google, then send the authorization code back as /acp login <code> (it waits 5 minutes
+     for the code)」。链接没有打开（不代操作者登录），截图里也不保存。
+
+3. 机器人页「默认运行在」
+   - 系统 › 机器人 › main › 模型：下拉「默认运行在」= KaijiBot（自己的模型）/ Antigravity
+     （bots-runtime-390-zh-CN.png；英文 320 宽 bots-runtime-320-en.png，不溢出）。
+   - 选 Antigravity 保存 → 实验室 kaijibot.json：
+       agents.list = [{ "id": "main", "runtime": { "type": "acp", "acp": { "backend": "antigravity" } } }]
+   - 回到对话页：芯片「模型: antigravity」；选择器打开停在 Antigravity，读取后给出同一条未登录提示
+     （picker-vendor-bot-390-zh-CN.png，截图时隐藏了上面那条登录链接）。
+
+4. 没有在实验室做的（按计划）：已登录的真实路径（探针列出模型 → 挑一个搬过去）—— 由假后端单测覆盖
+   （backend-models.test.ts、Composer.test.tsx）；搬对话本身是 antigravity-quota 用真实账号验证过的
+   同一条命令路径。
+
+5. 顺带发现（不属于本目标，没有改动）：ui/src/features/activity/ActivityPage.test.tsx:1056
+   「a refused gap read is the banner …」偶尔挂。测试用回复的开始时刻（asked + 1000）算横幅的起点，
+   页面用的是缓冲区覆盖到的时刻——补读时回复行的时刻取它的结束（backfill.ts:138，end = start +
+   durationMs，即 asked + 2000）。两者落在不同分钟的那约 1 秒窗口里就失败（D8b-ui-lane.txt 的那一次：
+   期望 14:45，得到 14:46；车道 14:47:59 开跑）。单独复跑 25/25。修法是把期望改成回复的结束时刻
+   （covered = asked + 1000 + 1000），等操作者的话。
+
+6. 门禁（最终树：含「安装」修正）
+   - pnpm check 0/0，条款红线 1/1（D8b-check.txt）；pnpm check:ci exit 0，三个基线无漂移（D8b-check-ci.txt）；
+     format:check、ui:i18n:check 干净（D8b-format.txt、D8b-i18n.txt）；pnpm build exit 0（D8b-build.txt）。
+   - UI 车道 148 个文件 / 1363 条全绿（D8b-ui-lane.txt）；带着第 5 条那次抖动的第一次运行留作
+     D8b-ui-lane-flake.txt（1362/1363）。acp / gateway / auto-reply 车道自 55b163dc 起 src/ 下没有改动。
+
+7. 收摊：实验室网关已停，/tmp/kaijibot-lab-mpv 与 /tmp/kaijibot-lab-scripts-mpv 已删（删前看过：只有实验室的
+   home，15 MB；没有残留的 agy 进程；真实的 ~/.gemini/sessions 下没有实验室留下的槽位）；生产网关
+   （18789，launchd）全程只做过只读探测，仍在运行。

@@ -1,0 +1,10 @@
+
+> kaijibot@2027.1.1 ui:i18n:check /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/control-ui-i18n.ts check
+
+(node:46801) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+control-ui-i18n: command=check locales=1 provider=fallback-only model=n/a thinking=n/a timeout=2m 0s batch_chars=2000
+control-ui-i18n: [1/1] zh-CN: no provider configured, using English fallback for pending keys
+control-ui-i18n: [1/1] zh-CN: done changed=false fallbacks=0 elapsed=199ms
+zh-CN: clean (fallbacks=0)

@@ -308,12 +308,18 @@ export function ModelPicker({
                 {t("composer.modelBackendSignIn")}
               </button>
             ) : null}
-            {vendorState.doctor?.installCommand && onSendCommand ? (
+            {/* The way on when the vendor is not there yet: `/acp install` says how. A doctor's
+                installCommand is a sentence for a person, not a command to send — and a vendor
+                that is installed but signed out carries one too (`agy login`): the sign-in chip
+                is its way on, and no install is offered beside it. */}
+            {vendorState.doctor?.installCommand &&
+            vendorState.doctor?.code !== "AGY_SIGN_IN_REQUIRED" &&
+            onSendCommand ? (
               <button
                 type="button"
                 className="filter-chip composer__provider"
                 data-testid="model-backend-install"
-                onClick={() => onSendCommand(vendorState.doctor?.installCommand ?? "")}
+                onClick={() => onSendCommand("/acp install")}
               >
                 {t("composer.modelBackendInstall")}
               </button>
