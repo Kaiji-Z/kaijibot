@@ -1,0 +1,8 @@
+
+> kaijibot@2027.1.2 format:check /Users/kaiji/dev/kaijibot
+> oxfmt --check --threads=1
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 5926ms on 9879 files using 1 threads.

@@ -1,0 +1,4 @@
+
+> kaijibot@2027.1.2 tsgo /Users/kaiji/dev/kaijibot
+> node scripts/run-tsgo.mjs
+

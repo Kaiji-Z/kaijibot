@@ -1,0 +1,16 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/features/bot/BotPage.test.tsx
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+(node:24273) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/BotPage.test.tsx (17 tests) 1279ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  19:27:51
+   Duration  1.71s (transform 64ms, setup 5ms, import 193ms, tests 1.28s, environment 198ms)
+

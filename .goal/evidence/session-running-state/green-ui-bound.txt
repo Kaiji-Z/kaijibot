@@ -1,0 +1,15 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/bot-status.test.ts ui/src/domain/session-list.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/domain/bot-status.test.ts (20 tests) 4ms
+ ✓ |ui| ui/src/domain/session-list.test.ts (15 tests) 4ms
+
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+   Start at  19:26:13
+   Duration  282ms (transform 29ms, setup 11ms, import 45ms, tests 8ms, environment 425ms)
+

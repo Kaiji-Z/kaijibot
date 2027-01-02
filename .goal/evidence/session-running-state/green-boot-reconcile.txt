@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/session-running-reconciliation.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |gateway| src/gateway/session-running-reconciliation.test.ts (9 tests) 212ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  19:22:41
+   Duration  561ms (transform 140ms, setup 6ms, import 303ms, tests 212ms, environment 0ms)
+

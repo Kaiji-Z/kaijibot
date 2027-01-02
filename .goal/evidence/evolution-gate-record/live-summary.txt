@@ -1,0 +1,3 @@
+heartbeat-live exit=1
+live-e2e exit=0
+DONE

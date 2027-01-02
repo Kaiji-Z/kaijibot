@@ -1,0 +1,235 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |ui| ui/src/features/room/RoomPage.test.tsx (14 tests) 1311ms
+ ✓ |ui| ui/src/features/model-config/ModelConfigPanel.test.tsx (13 tests) 1653ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/composer/Composer.test.tsx (41 tests) 2703ms
+ ✓ |ui| ui/src/features/bot/BotPage.test.tsx (17 tests) 1260ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/components/MarkdownView.test.tsx (13 tests) 3281ms
+     ✓ a long reply typesets its first blocks; the rest is text until the reader asks for it  1500ms
+     ✓ a block's own words follow the page's language when it changes under a reply on screen  1673ms
+ ✓ |ui| ui/src/gateway/markdown.test.ts (43 tests) 1297ms
+     ✓ a long reply: the first blocks are typeset up to the parse limit, the rest is cut from where they end  987ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/inbox/InboxPage.test.tsx (21 tests) 976ms
+     ✓ a deep-linked card is scrolled to once; later attention events leave the reader where they are  586ms
+ ✓ |ui| ui/src/features/inbox/QuestionCard.test.tsx (6 tests) 948ms
+     ✓ a typed answer sends on the button and on Enter  810ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.deltas.test.tsx (5 tests) 867ms
+ ✓ |ui| ui/src/app/AppShell.test.tsx (32 tests) 839ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/system/bots/BotsSection.test.tsx (10 tests) 807ms
+ ✓ |ui| ui/src/features/system/security/SecuritySection.test.tsx (13 tests) 788ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.stream.test.tsx (3 tests) 692ms
+     ✓ a run that spoke before its tool call: the reply is on screen once, all the way through  355ms
+ ✓ |ui| ui/src/features/bot/info-panel/InfoPanel.test.tsx (11 tests) 769ms
+ ✓ |ui| ui/src/features/system/cognitive/CognitiveSection.test.tsx (8 tests) 623ms
+ ✓ |ui| ui/src/features/system/config/ConfigSection.test.tsx (10 tests) 669ms
+ ✓ |ui| ui/src/features/system/OpsSections.test.tsx (9 tests) 604ms
+ ✓ |ui| ui/src/features/bot/composer/attachments.test.tsx (8 tests) 601ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.commands.test.tsx (4 tests) 595ms
+     ✓ /new: a turn that did work before it leaves no block under the divider, nor above what follows  380ms
+ ✓ |ui| ui/src/features/system/cron/CronSection.test.tsx (6 tests) 535ms
+ ✓ |ui| ui/src/app/router.test.ts (33 tests) 528ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.submit.test.tsx (7 tests) 524ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/BotPage.history.test.tsx (4 tests) 432ms
+ ✓ |ui| ui/src/features/system/wizard/SetupWizard.test.tsx (6 tests) 443ms
+ ✓ |ui| ui/src/features/activity/ActivityPage.test.tsx (26 tests) 471ms
+ ✓ |ui| ui/src/features/bot/composer/Composer.draft.test.tsx (6 tests) 349ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/wiring/root-wiring.test.ts (8 tests) 315ms
+ ✓ |ui| ui/src/features/system/history/HistorySection.test.tsx (4 tests) 326ms
+ ✓ |ui| ui/src/features/system/users/UsersSection.test.tsx (6 tests) 367ms
+ ✓ |ui| ui/src/features/system/overview/OverviewSection.test.tsx (6 tests) 357ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/system/console/ConsoleSection.test.tsx (4 tests) 269ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.test.tsx (17 tests) 283ms
+ ✓ |ui| ui/src/features/system/devices/DevicesSection.test.tsx (5 tests) 302ms
+ ✓ |ui| ui/src/app/AppShell.drawer.test.tsx (3 tests) 306ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/system/coordination/CoordinationSection.test.tsx (2 tests) 234ms
+ ✓ |ui| ui/src/features/bot/BotPage.session-key.test.tsx (3 tests) 253ms
+ ✓ |ui| ui/src/app/AppShell.badge.test.tsx (7 tests) 191ms
+ ✓ |ui| ui/src/features/system/SystemPage.test.tsx (8 tests) 218ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/ConnectionStatusBadge.test.tsx (3 tests) 191ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/shell-drawers.test.tsx (4 tests) 188ms
+ ✓ |ui| ui/src/app/AppShell.users.test.tsx (6 tests) 253ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.live.test.tsx (1 test) 186ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/conversations/ConversationNav.test.tsx (14 tests) 175ms
+ ✓ |ui| ui/src/features/system/SystemInspector.test.tsx (9 tests) 163ms
+ ✓ |ui| ui/src/features/activity/ActivityNav.test.tsx (13 tests) 164ms
+ ✓ |ui| ui/src/features/home/HomePage.test.tsx (6 tests) 149ms
+ ✓ |ui| ui/src/features/system/skills/SkillsSection.test.tsx (2 tests) 144ms
+ ✓ |ui| ui/src/features/room/RoomsPage.test.tsx (2 tests) 144ms
+ ✓ |ui| ui/src/components/Sheet.test.tsx (4 tests) 128ms
+ ✓ |ui| ui/src/features/system/dialogues/DialoguesSection.test.tsx (2 tests) 140ms
+ ✓ |ui| ui/src/features/system/usage/UsageSection.test.tsx (2 tests) 135ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.work.test.tsx (5 tests) 133ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.test.tsx (18 tests) 129ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.states.test.tsx (8 tests) 134ms
+ ✓ |ui| ui/src/features/system/logs/LogsSection.test.tsx (2 tests) 133ms
+ ✓ |ui| ui/src/gateway/method-coverage.test.ts (4 tests) 136ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/settings/SettingsPage.test.tsx (5 tests) 110ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/run/WorkBlock.test.tsx (22 tests) 107ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/features/bot/run/RunActivity.test.tsx (8 tests) 110ms
+ ✓ |ui| ui/src/features/settings/SettingsNav.test.tsx (7 tests) 85ms
+ ✓ |ui| ui/src/components/code-copy.test.tsx (3 tests) 86ms
+ ✓ |ui| ui/src/features/system/tasks/TasksSection.test.tsx (1 test) 85ms
+ ✓ |ui| ui/src/components/AsciiLogo.test.tsx (6 tests) 75ms
+ ✓ |ui| ui/src/components/components.test.tsx (5 tests) 82ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.permissions.test.tsx (5 tests) 80ms
+ ✓ |ui| ui/src/features/inbox/InboxNav.test.tsx (12 tests) 69ms
+ ✓ |ui| ui/src/features/bot/timeline/stream-caret.test.ts (4 tests) 63ms
+ ✓ |ui| ui/src/i18n/test/translate.test.ts (12 tests) 62ms
+ ✓ |ui| ui/src/features/system/SystemSections.test.tsx (4 tests) 58ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/app/panes.test.tsx (10 tests) 52ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.edit.test.tsx (5 tests) 55ms
+ ✓ |ui| ui/src/components/markdown-table.test.ts (5 tests) 51ms
+ ✓ |ui| ui/src/features/bot/handoff-card.test.tsx (3 tests) 46ms
+ ✓ |ui| ui/src/features/bot/timeline/Timeline.regenerate.test.tsx (4 tests) 48ms
+ ✓ |ui| ui/src/features/home/HomePage.loading.test.tsx (3 tests) 39ms
+ ✓ |ui| ui/src/features/inbox/AttentionCard.completions.test.tsx (3 tests) 24ms
+ ✓ |ui| ui/src/gateway/gateway.test.ts (10 tests) 29ms
+ ✓ |ui| ui/src/state/activityBuffer.test.ts (8 tests) 26ms
+ ✓ |ui| ui/src/features/bot/run/CurrentStepBar.test.tsx (2 tests) 20ms
+ ✓ |ui| ui/src/features/home/NeedsYouStrip.test.tsx (4 tests) 27ms
+ ✓ |ui| ui/src/features/home/setup-card.test.tsx (5 tests) 17ms
+ ✓ |ui| ui/src/domain/work-block.test.ts (65 tests) 12ms
+ ✓ |ui| ui/src/features/system/FilePath.test.tsx (2 tests) 15ms
+ ✓ |ui| ui/src/app/topbar-layout.test.ts (15 tests) 8ms
+ ✓ |ui| ui/src/app/pane-prefs.test.ts (10 tests) 12ms
+ ✓ |ui| ui/src/features/system/system-layout.test.ts (8 tests) 8ms
+ ✓ |ui| ui/src/app/breakpoints.test.ts (7 tests) 9ms
+Not implemented: Window's focus() method
+ ✓ |ui| ui/src/features/notifications/install.test.tsx (7 tests) 8ms
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that restarted since the open decisions were seen names them 已失效
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a hello from a gateway that was up all along says nothing — they were handled elsewhere
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe
+
+stderr | ui/src/state/initial-sync.test.ts > createOnHello > a refused pull does not judge the record — the list is unknown, not empty
+[KaijiBot] initial pull incomplete: agents.list, sessions.list, sessions.subscribe, attention.list
+
+ ✓ |ui| ui/src/state/initial-sync.test.ts (15 tests) 7ms
+ ✓ |ui| ui/src/domain/timeline.test.ts (41 tests) 7ms
+ ✓ |ui| ui/src/features/notifications/notifier.test.ts (18 tests) 7ms
+ ✓ |ui| ui/src/app/bootstrap.test.ts (6 tests) 7ms
+ ✓ |ui| ui/src/components/clipboard.test.ts (3 tests) 6ms
+ ✓ |ui| ui/src/app/reconnect-backoff.test.ts (6 tests) 5ms
+ ✓ |ui| ui/src/features/system/system-sections.test.ts (7 tests) 6ms
+ ✓ |ui| ui/src/app/gateway-connection.test.ts (18 tests) 7ms
+ ✓ |ui| ui/src/state/chatStore.test.ts (15 tests) 7ms
+ ✓ |ui| ui/src/domain/room-timeline.test.ts (26 tests) 6ms
+ ✓ |ui| ui/src/features/activity/backfill.test.ts (16 tests) 6ms
+ ✓ |ui| ui/src/features/system/cron/schedule-text.test.ts (11 tests) 5ms
+ ✓ |ui| ui/src/features/bot/composer/speech-script.test.ts (10 tests) 5ms
+ ✓ |ui| ui/src/state/settingsStore.test.ts (12 tests) 5ms
+ ✓ |ui| ui/src/features/activity/board.test.ts (14 tests) 5ms
+ ✓ |ui| ui/src/features/activity/derive.test.ts (12 tests) 5ms
+ ✓ |ui| ui/src/state/draftStore.test.ts (12 tests) 5ms
+ ✓ |ui| ui/src/features/activity/diary.test.ts (15 tests) 5ms
+ ✓ |ui| ui/src/features/bot/composer/audio-playback.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/state/botsStore.test.ts (23 tests) 5ms
+ ✓ |ui| ui/src/features/model-config/model-config-rpc.test.ts (12 tests) 4ms
+ ✓ |ui| ui/src/domain/session-list.test.ts (15 tests) 4ms
+ ✓ |ui| ui/src/domain/stream-delta.test.ts (11 tests) 3ms
+ ✓ |ui| ui/src/features/bot/composer/composer-layout.test.ts (2 tests) 4ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/state/stores.test.ts (5 tests) 4ms
+ ✓ |ui| ui/src/domain/chat-commands-parity.test.ts (4 tests) 4ms
+ ✓ |ui| ui/src/domain/deep-link.test.ts (9 tests) 4ms
+ ✓ |ui| ui/src/domain/bot-status.test.ts (20 tests) 4ms
+ ✓ |ui| ui/src/features/bot/composer/picker-options.test.ts (19 tests) 3ms
+ ✓ |ui| ui/src/domain/run-steps.test.ts (8 tests) 3ms
+ ✓ |ui| ui/src/state/uiUserStore.test.ts (9 tests) 3ms
+ ✓ |ui| ui/src/features/activity/activity-params.test.ts (10 tests) 2ms
+ ✓ |ui| ui/src/domain/step-text.test.ts (7 tests) 3ms
+ ✓ |ui| ui/src/state/stale-decisions.test.ts (13 tests) 3ms
+ ✓ |ui| ui/src/features/model-config/favorites.test.ts (17 tests) 3ms
+ ✓ |ui| ui/src/domain/lead-line.test.ts (7 tests) 2ms
+ ✓ |ui| ui/src/state/chatStore.history.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/domain/reply-meta.test.ts (7 tests) 2ms
+ ✓ |ui| ui/src/gateway/event-bus.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/i18n/terminology.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/state/botsStore.mirror.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/state/attentionStore.test.ts (6 tests) 2ms
+ ✓ |ui| ui/src/state/coordinationStore.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/features/inbox/inbox-groups.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/domain/run-reason.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/gateway/token-store.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/rpc/health.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/features/activity/away.test.ts (2 tests) 2ms
+ ✓ |ui| ui/src/gateway/gateway-url.test.ts (6 tests) 2ms
+ ✓ |ui| ui/src/features/system/logs/log-line.test.ts (6 tests) 2ms
+ ✓ |ui| ui/src/domain/handoff.test.ts (5 tests) 2ms
+ ✓ |ui| ui/src/features/inbox/inbox-partition.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/features/system/cron/CronForm.body.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/domain/ui-user.test.ts (3 tests) 2ms
+(node:24334) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |ui| ui/src/domain/error-reason.test.ts (4 tests) 2ms
+ ✓ |ui| ui/src/app/display-prefs.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/features/inbox/action-error.test.ts (4 tests) 1ms
+ ✓ |ui| ui/src/gateway/capabilities.test.ts (3 tests) 2ms
+ ✓ |ui| ui/src/app/connection-label.test.ts (2 tests) 1ms
+ ✓ |ui| ui/src/state/bootStore.test.ts (3 tests) 1ms
+
+ Test Files  148 passed (148)
+      Tests  1370 passed (1370)
+   Start at  19:27:59
+   Duration  19.88s (transform 231ms, setup 455ms, import 8.80s, tests 32.60s, environment 32.19s)
+
+exit=0

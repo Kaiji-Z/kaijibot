@@ -1,0 +1,6 @@
+
+> kaijibot@2027.1.2 lint /Users/kaiji/dev/kaijibot
+> node scripts/run-oxlint.mjs
+
+Found 0 warnings and 0 errors.
+Finished in 8.1s on 8998 files with 128 rules using 1 threads.

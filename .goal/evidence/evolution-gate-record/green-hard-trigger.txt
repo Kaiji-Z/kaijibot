@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/hard-trigger.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |unit| src/cognitive/evolution/hard-trigger.test.ts (11 tests) 101ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  18:58:34
+   Duration  162ms (transform 42ms, setup 5ms, import 22ms, tests 101ms, environment 0ms)
+

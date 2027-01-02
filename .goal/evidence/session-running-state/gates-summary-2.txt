@@ -1,0 +1,8 @@
+lint exit=0
+format exit=0
+check exit=0
+check:ci exit=0
+lane-cognitive exit=0
+lane-agents exit=0
+lane-ui exit=0
+DONE

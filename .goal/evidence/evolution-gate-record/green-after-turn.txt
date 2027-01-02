@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/entry/after-turn.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |unit| src/cognitive/entry/after-turn.test.ts (8 tests) 132ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  18:59:27
+   Duration  285ms (transform 41ms, setup 4ms, import 114ms, tests 132ms, environment 0ms)
+

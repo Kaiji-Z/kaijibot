@@ -1,0 +1,139 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cron/isolated-agent/run.session-run-status.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |cron| src/cron/isolated-agent/run.session-run-status.test.ts (7 tests | 6 failed) 404ms
+     × says running while the run is in flight, and done once the run succeeds 401ms
+     × ends as failed when the run throws 1ms
+     × ends as failed when the agent returned an error payload 0ms
+     × ends as timeout when the job's abort signal fired 0ms
+     × persists the terminal status: the last store write carries it, an earlier one running 1ms
+     × persists the failed status too when the run throws 0ms
+     ✓ a failure to persist the terminal status never fails the job 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > says running while the run is in flight, and done once the run succeeds
+AssertionError: expected undefined to be 'running' // Object.is equality
+
+- Expected:
+"running"
+
++ Received:
+undefined
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:71:28
+     69|     expect(result.status).toBe("ok");
+     70|
+     71|     expect(midRun?.status).toBe("running");
+       |                            ^
+     72|     expect(midRun?.startedAt).toBeGreaterThanOrEqual(before);
+     73|     expect(midRun?.startedAt).toBeLessThanOrEqual(after);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > ends as failed when the run throws
+AssertionError: expected undefined to be 'failed' // Object.is equality
+
+- Expected:
+"failed"
+
++ Received:
+undefined
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:98:24
+     96|     expect(result.status).toBe("error");
+     97|     const row = snapshotEntry(cronSession.sessionEntry);
+     98|     expect(row.status).toBe("failed");
+       |                        ^
+     99|     expect(typeof row.endedAt).toBe("number");
+    100|     expect(typeof row.runtimeMs).toBe("number");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > ends as failed when the agent returned an error payload
+AssertionError: expected undefined to be 'failed' // Object.is equality
+
+- Expected:
+"failed"
+
++ Received:
+undefined
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:115:60
+    113|
+    114|     expect(result.status).toBe("error");
+    115|     expect(snapshotEntry(cronSession.sessionEntry).status).toBe("faile…
+       |                                                            ^
+    116|   });
+    117|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > ends as timeout when the job's abort signal fired
+AssertionError: expected undefined to be 'timeout' // Object.is equality
+
+- Expected:
+"timeout"
+
++ Received:
+undefined
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:134:60
+    132|
+    133|     expect(result.status).toBe("error");
+    134|     expect(snapshotEntry(cronSession.sessionEntry).status).toBe("timeo…
+       |                                                            ^
+    135|   });
+    136|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > persists the terminal status: the last store write carries it, an earlier one running
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:160:65
+    158|       );
+    159|
+    160|       expect(persisted.some((row) => row.status === "running")).toBe(t…
+       |                                                                 ^
+    161|       expect(persisted.at(-1)?.status).toBe("done");
+    162|       // Every write from the end on carries the end time, so a reader…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |cron| src/cron/isolated-agent/run.session-run-status.test.ts > runCronIsolatedAgentTurn — the job's session row carries its run status > persists the failed status too when the run throws
+AssertionError: expected undefined to be 'failed' // Object.is equality
+
+- Expected:
+"failed"
+
++ Received:
+undefined
+
+ ❯ src/cron/isolated-agent/run.session-run-status.test.ts:192:40
+    190|       );
+    191|
+    192|       expect(persisted.at(-1)?.status).toBe("failed");
+       |                                        ^
+    193|     } finally {
+    194|       restoreFastTestEnv(previousFastTestEnv);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  19:15:07
+   Duration  1.03s (transform 670ms, setup 15ms, import 570ms, tests 404ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

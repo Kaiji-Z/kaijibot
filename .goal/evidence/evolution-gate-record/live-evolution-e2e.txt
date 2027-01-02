@@ -1,0 +1,88 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-live-e2e.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3: skill creation pipeline — generate + dedup + save > generates skill via deterministic fallback, saves to disk, verifies file
+
+  ═══ Deterministic Skill ═══
+  Name: feishu-meeting-feishu-vc-search
+  Saved: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-evo-e2e-DkRGux/skills/agent/feishu-meeting-feishu-vc-search/SKILL.md
+  File size: 824 bytes
+  ════════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3: skill creation pipeline — generate + dedup + save > dedup: second similar skill is detected by lifecycle check
+
+  ═══ Dedup Detected ═══
+  Existing: feishu-data-export-feishu-base-list
+  Similarity: 0.81
+  ════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3.5: tool entry point — evaluate_skill_evolution > tool generates skill, saves to disk, returns status=saved
+
+  ═══ Tool Entry Point Skill ═══
+  Name: feishu-wiki-feishu-wiki-spaces
+  Provenance: agent
+  ═══════════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3.5: tool entry point — evaluate_skill_evolution > tool detects duplicate on second call with same domain
+
+  ═══ Dedup Round 2 ═══
+  Status: saved
+  ═══════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 4: full pipeline with real LLM > complex task → LLM generates skill → saved to disk with correct format
+
+  ═══ Live Skill Created ═══
+  Name: feishu-meeting-feishu-vc-search
+  Description: 归档产品评审会议纪要到飞书知识库并创建跟踪任务. Use when user needs similar feishu-meeting operations.
+  Triggers: feishu_vc_search 操作, feishu_vc_search task, feishu-meeting 流程, feishu-meeting workflow, feishu-meeting operations
+  Body lines: 18
+  Saved: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-evo-e2e-wB53kd/skills/agent/feishu-meeting-feishu-vc-search/SKILL.md
+  ════════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 4: full pipeline with real LLM > second round: similar task → dedup detected against first skill
+
+  ═══ Round 2 ═══
+  Skill 1: feishu-data-feishu-base-list
+  Skill 2: research-web-search
+  Dedup: shouldCreate=true, existing=none
+  ═════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 4: full pipeline with real LLM > LLM failure → deterministic fallback generates valid skill
+
+  ═══ Fallback Skill ═══
+  Name: weather-weather-get
+  Description: 查询天气（LLM失败场景）. Use when user needs similar weather operations.
+  ═══════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 4: full pipeline with real LLM > full lifecycle: create → use (touchSkill) → verify tracking
+
+  ═══ Lifecycle ═══
+  Skill: content-curation-tavily-search
+  Usage: 2
+  Last used: 2027-01-02T11:54:05.139Z
+  Stale: false
+  ══════════════════
+
+
+ ✓ |unit| src/cognitive/evolution/evolution-live-e2e.test.ts (19 tests) 9139ms
+     ✓ complex task → LLM generates skill → saved to disk with correct format  1958ms
+     ✓ second round: similar task → dedup detected against first skill  3633ms
+     ✓ LLM failure → deterministic fallback generates valid skill  1517ms
+     ✓ full lifecycle: create → use (touchSkill) → verify tracking  1798ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  19:53:55
+   Duration  9.28s (transform 43ms, setup 5ms, import 103ms, tests 9.14s, environment 0ms)
+

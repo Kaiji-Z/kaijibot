@@ -1,0 +1,11 @@
+
+> kaijibot@2027.1.2 format:check /Users/kaiji/dev/kaijibot
+> oxfmt --check --threads=1
+
+Checking formatting...
+
+.goal/SPEC-evolution-gate-record.md (4ms)
+
+Format issues found in above 1 files. Run without `--check` to fix.
+Finished in 5939ms on 9878 files using 1 threads.
+ ELIFECYCLE  Command failed with exit code 1.

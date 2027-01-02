@@ -1,0 +1,151 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs ui/src/domain/bot-status.test.ts ui/src/domain/session-list.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |ui| ui/src/domain/session-list.test.ts (15 tests | 1 failed) 6ms
+     ✓ lists the bot's own conversation first, then its sessions freshest first 1ms
+     ✓ a bot never talked to still lists its own conversation 0ms
+     ✓ room members and spawned children are not the user's to pick 0ms
+     ✓ a running session says so 0ms
+     × a running row older than any run can last does not say so 2ms
+     ✓ the bot's own conversation keeps its fixed title, whatever was said last 0ms
+     ✓ prefers the name the user gave, then the derived title, then the first line of the preview 0ms
+     ✓ a pinned session goes on top, before the bot's own; the rest keep their order 0ms
+     ✓ keeps the last message as plain words, whole, to find the session by 0ms
+     ✓ finds a session by its name or by its last message; a blank box lists them all 0ms
+     ✓ matches either way the case falls, and what the box has around the words 0ms
+     ✓ groups by day — pinned on top, then today, yesterday and earlier, none empty shown 0ms
+     ✓ a bot never talked to is a conversation of today 0ms
+     ✓ sessionMainKey follows the current user 0ms
+     ✓ the list puts the user's own conversation first and lists the dashboard sessions beside it 0ms
+ ❯ |ui| ui/src/domain/bot-status.test.ts (20 tests | 5 failed) 7ms
+     ✓ waiting: an open approval or question item beats everything 1ms
+     ✓ working, mid-join: only a running session row, no events → 在处理 (step.generic) 0ms
+     ✓ working with events: the step line comes from the run's last event; thinking wins 0ms
+     ✓ working: a run without steps shows the generic line and uses the row when no run started at 0ms
+     ✓ error: the newest failed run counts only while nothing newer started 0ms
+     ✓ idle: no activity shows the last preview; the injected-failure final makes an error run 0ms
+     ✓ the same runId's events after its end change nothing (steps, stream, thinking) 0ms
+     ✓ is not believed once the run the page saw on it has ended: the bot is idle, not working 0ms
+     ✓ is believed while nothing the page saw says otherwise — a run joined mid-flight 0ms
+     ✓ a newer run in flight makes it busy again; a stopped run settles its own session's row only 0ms
+     × is not believed: the bot is idle, not working for three days 3ms
+     × the bound is two hours — twice what a cron turn may take; inside it the row is believed 0ms
+     ✓ a run the page holds open is believed whatever the row's start says 0ms
+     × a row without a start is judged by its update time; one with neither is given the benefit 0ms
+     × a row that is not running is never running, whatever its times 0ms
+     × the idle card's last activity is the row's update, not its stale start 0ms
+     ✓ waiting > working > error > idle; within a state the default bot leads, then newest 0ms
+     ✓ seconds, minutes with leftover seconds, hours with leftover minutes 0ms
+     ✓ a day and more reads in days, with the leftover hours 0ms
+     ✓ a wait reads in whole minutes, then hours, then days 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > a running row older than any run can last > is not believed: the bot is idle, not working for three days
+AssertionError: expected 'working' to be 'idle' // Object.is equality
+
+Expected: "idle"
+Received: "working"
+
+ ❯ ui/src/domain/bot-status.test.ts:279:26
+    277|       NOW,
+    278|     );
+    279|     expect(status.state).toBe("idle");
+       |                          ^
+    280|     expect(sessionBusy(leftoverRow, [], NOW)).toBe(false);
+    281|     expect(runningRowBelieved(leftoverRow, NOW)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > a running row older than any run can last > the bound is two hours — twice what a cron turn may take; inside it the row is believed
+AssertionError: expected undefined to be 7200000 // Object.is equality
+
+- Expected:
+7200000
+
++ Received:
+undefined
+
+ ❯ ui/src/domain/bot-status.test.ts:285:34
+    283|
+    284|   it("the bound is two hours — twice what a cron turn may take; inside…
+    285|     expect(STALE_RUNNING_ROW_MS).toBe(2 * HOUR);
+       |                                  ^
+    286|     expect(runningRowBelieved(row({ status: "running", startedAt: NOW …
+    287|       true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > a running row older than any run can last > a row without a start is judged by its update time; one with neither is given the benefit
+TypeError: runningRowBelieved is not a function
+ ❯ ui/src/domain/bot-status.test.ts:303:12
+    301|
+    302|   it("a row without a start is judged by its update time; one with nei…
+    303|     expect(runningRowBelieved(row({ status: "running", updatedAt: NOW …
+       |            ^
+    304|     expect(runningRowBelieved(row({ status: "running", updatedAt: NOW …
+    305|       false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > a running row older than any run can last > a row that is not running is never running, whatever its times
+TypeError: runningRowBelieved is not a function
+ ❯ ui/src/domain/bot-status.test.ts:311:12
+    309|
+    310|   it("a row that is not running is never running, whatever its times",…
+    311|     expect(runningRowBelieved(row({ status: "done", startedAt: NOW - 1…
+       |            ^
+    312|     expect(runningRowBelieved(undefined, NOW)).toBe(false);
+    313|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |ui| ui/src/domain/bot-status.test.ts > a running row older than any run can last > the idle card's last activity is the row's update, not its stale start
+AssertionError: expected undefined to be -480000 // Object.is equality
+
+- Expected:
+-480000
+
++ Received:
+undefined
+
+ ❯ ui/src/domain/bot-status.test.ts:317:27
+    315|   it("the idle card's last activity is the row's update, not its stale…
+    316|     const status = deriveBotStatus({ bot: bot(), rows: [leftoverRow], …
+    317|     expect(status.lastAt).toBe(NOW - 10 * 60_000);
+       |                           ^
+    318|   });
+    319| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |ui| ui/src/domain/session-list.test.ts > listableSessions > a running row older than any run can last does not say so
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ ui/src/domain/session-list.test.ts:141:81
+    139|
+    140|     expect(listAt(startedAt + STALE).find((entry) => !entry.main)?.run…
+    141|     expect(listAt(startedAt + STALE + 1).find((entry) => !entry.main)?…
+       |                                                                                 ^
+    142|   });
+    143|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed | 29 passed (35)
+   Start at  19:25:18
+   Duration  506ms (transform 52ms, setup 11ms, import 61ms, tests 13ms, environment 842ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

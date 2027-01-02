@@ -1,0 +1,264 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ↓ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests | 6 skipped)
+ ✓ |unit| src/cognitive/tasks/aggregation.test.ts (3 tests) 1759ms
+     ✓ the released parent's next step prompt carries subtask results (full chain)  1486ms
+ ✓ |unit| src/cognitive/evolution/evolution-pipeline.integration.test.ts (39 tests) 2637ms
+     ✓ falls back to rule-based when LLM throws  1509ms
+ ✓ |unit| src/cognitive/evolution/llm-draft-generator.test.ts (55 tests) 3014ms
+     ✓ falls back to rule-based on unparseable LLM response  1502ms
+     ✓ falls back when LLM returns valid markdown but no frontmatter  1502ms
+ ✓ |unit| src/cognitive/insight/store.test.ts (21 tests) 1407ms
+       ✓ serializes concurrent saves from two store instances so neither record is lost  497ms
+ ✓ |unit| src/cognitive/evolution/skill-writer.test.ts (39 tests) 2156ms
+ ✓ |unit| src/cognitive/tasks/runner.test.ts (10 tests) 1603ms
+ ✓ |unit| src/cognitive/insight/fragment-store.test.ts (36 tests) 2031ms
+ ✓ |unit| src/cognitive/tasks/multi-agent.integration.test.ts (1 test) 589ms
+     ✓ splits into two subtasks, both agents execute, parent merges and delivers  588ms
+ ✓ |unit| src/cognitive/correction/store.test.ts (24 tests) 1018ms
+ ❯ |unit| src/cognitive/identity-live-e2e.test.ts (27 tests | 1 failed | 1 skipped) 1213ms
+     ✓ operator session: persona store creates file at persona/{agentId}/operator.json 85ms
+     ✓ operator session: correction store creates file at corrections/main/operator.json 38ms
+     ✓ operator session: evolution store creates file at evolution/main/operator.json 34ms
+     ✓ multi-agent: operator persona isolated per agentId 53ms
+     ✓ feishu user: persona stored at persona/main/ou_xxx.json (not operator) 37ms
+     ✓ wechat userId: channel-agnostic resolution 15ms
+     ✓ group session without sender: returns null 5ms
+     ✓ group session with sender: resolves sender userId 11ms
+     ✓ senderId takes priority over sessionKey 8ms
+     × evaluateHardTrigger enqueues signal for operator main session 15ms
+     ✓ evaluateHardTrigger skips group session without sender 5ms
+     ✓ resolveUserIdForSessionFile returns 'operator' for main session 20ms
+     ✓ resolveUserIdForSessionFile resolves wechat userId (channel-agnostic) 20ms
+     ✓ promotes unset dmScope→per-peer when feishu channel configured (explicit main is respected) 4ms
+     ✓ keeps main when no channels configured 9ms
+     ✓ respects explicit per-channel-peer 16ms
+     ✓ promotes when wechat configured 6ms
+     ✓ deliveryTo strips user: prefix 9ms
+     ✓ deliveryTo strips feishu: prefix 5ms
+     ✓ sessionKey fallback resolves operator from main 16ms
+     ✓ sessionKey fallback resolves feishu userId 17ms
+     ↓ operator session: hard-trigger → evolution tool → skill saved under operator path
+     ✓ isInsightEvent detects [Cognitive Insight] marker 9ms
+     ✓ buildInsightEventPrompt returns non-empty relay instruction 11ms
+     ✓ enqueueSystemEvent + drainFormattedSystemEvents produces correct format 263ms
+     ✓ shouldDropSystemEventUserMessage filters insight system event from chat history  487ms
+     ✓ findSessionKeyForUserId resolves operator session for insight delivery 15ms
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > loadOrCreate returns default persona from malformed JSON
+[PersonaStore] Malformed JSON for main/user-corrupt, ignoring
+
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > loadOrCreate returns default persona from malformed JSON
+[PersonaStore] Quarantined invalid persona to /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/cognitive-test-n5FLR7/cognitive/persona/main/user-corrupt.json.invalid.bak
+
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > loadOrCreate returns default persona from JSON with missing required fields
+[PersonaStore] Invalid persona JSON for main/user-missing, ignoring
+
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > loadOrCreate returns default persona from JSON with missing required fields
+[PersonaStore] Quarantined invalid persona to /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/cognitive-test-BxRMaV/cognitive/persona/main/user-missing.json.invalid.bak
+
+stdout | src/cognitive/persona/store.test.ts > PersonaStore > migrateFromFlatLayout > migrates Feishu open_id persona to main/ subdirectory
+[PersonaStore] Migrated 1 persona(s) to main/ subdirectory: ou_abc123
+
+stdout | src/cognitive/persona/store.test.ts > PersonaStore > migrateFromFlatLayout > is idempotent — no-ops on second call
+[PersonaStore] Migrated 1 persona(s) to main/ subdirectory: ou_xyz
+
+ ✓ |unit| src/cognitive/scheduler/proactive-scheduler.test.ts (127 tests) 294ms
+ ✓ |unit| src/cognitive/correction/pattern-promotion.test.ts (5 tests) 866ms
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > invalid persona quarantine > writes an .invalid.bak copy when the persona fails schema validation
+[PersonaStore] Invalid persona JSON for main/u-bad, ignoring
+
+stderr | src/cognitive/persona/store.test.ts > PersonaStore > invalid persona quarantine > writes an .invalid.bak copy when the persona fails schema validation
+[PersonaStore] Quarantined invalid persona to /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/cognitive-test-HVIp06/cognitive/persona/main/u-bad.json.invalid.bak
+
+ ✓ |unit| src/cognitive/persona/store.test.ts (25 tests) 1166ms
+Warning: A vi.hoisted() call in "/Users/kaiji/dev/kaijibot/src/cognitive/evolution/evolution-live-e2e.test.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.hoisted() call in "/Users/kaiji/dev/kaijibot/src/cognitive/evolution/evolution-live-e2e.test.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("../../utils.js") call in "/Users/kaiji/dev/kaijibot/src/cognitive/evolution/evolution-live-e2e.test.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("../../agents/tool-error-summary.js") call in "/Users/kaiji/dev/kaijibot/src/cognitive/evolution/evolution-live-e2e.test.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3: skill creation pipeline — generate + dedup + save > generates skill via deterministic fallback, saves to disk, verifies file
+
+  ═══ Deterministic Skill ═══
+  Name: feishu-meeting-feishu-vc-search
+  Saved: /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-evo-e2e-oUJM26/skills/agent/feishu-meeting-feishu-vc-search/SKILL.md
+  File size: 824 bytes
+  ════════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3: skill creation pipeline — generate + dedup + save > dedup: second similar skill is detected by lifecycle check
+
+  ═══ Dedup Detected ═══
+  Existing: feishu-data-export-feishu-base-list
+  Similarity: 0.81
+  ════════════════════════
+
+
+ ✓ |unit| src/cognitive/tasks/task-lifecycle.integration.test.ts (3 tests) 253ms
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3.5: tool entry point — evaluate_skill_evolution > tool generates skill, saves to disk, returns status=saved
+
+  ═══ Tool Entry Point Skill ═══
+  Name: feishu-wiki-feishu-wiki-spaces
+  Provenance: agent
+  ═══════════════════════════════
+
+
+stdout | src/cognitive/evolution/evolution-live-e2e.test.ts > Phase 3.5: tool entry point — evaluate_skill_evolution > tool detects duplicate on second call with same domain
+
+  ═══ Dedup Round 2 ═══
+  Status: saved
+  ═══════════════════════
+
+
+ ✓ |unit| src/cognitive/evolution/evolution-live-e2e.test.ts (19 tests | 4 skipped) 556ms
+ ✓ |unit| src/cognitive/tasks/store.test.ts (8 tests) 7947ms
+     ✓ evicts oldest terminal tasks above the per-user cap  7722ms
+ ✓ |unit| src/cognitive/insight/insight-pipeline.integration.test.ts (46 tests) 955ms
+ ✓ |unit| src/cognitive/evolution/skill-lifecycle.test.ts (17 tests) 716ms
+ ✓ |unit| src/cognitive/tasks/hierarchy.test.ts (4 tests) 464ms
+ ✓ |unit| src/cognitive/evolution/store.test.ts (13 tests) 453ms
+ ✓ |unit| src/cognitive/evolution/hard-trigger.test.ts (11 tests) 91ms
+ ✓ |unit| src/cognitive/entry/after-turn.test.ts (8 tests) 126ms
+ ✓ |unit| src/cognitive/tasks/delegation.test.ts (4 tests) 228ms
+ ✓ |unit| src/cognitive/evolution/engine.test.ts (9 tests) 220ms
+ ✓ |unit| src/cognitive/evolution/skill-usage-tracker.test.ts (4 tests) 126ms
+ ✓ |unit| src/cognitive/correction/store-sanitization.test.ts (6 tests) 74ms
+stderr | src/cognitive/evolution/skill-quality-gate.test.ts > evaluateSkillQuality > handles malformed LLM response safely
+[skill-quality-gate] evaluator response unparseable (attempt 1/2): judge response was not valid JSON (No JSON object found in LLM response); length=15, starts with: "not json at all"
+
+stderr | src/cognitive/evolution/skill-quality-gate.test.ts > evaluateSkillQuality > handles malformed LLM response safely
+[skill-quality-gate] evaluator response unparseable (attempt 2/2): judge response was not valid JSON (No JSON object found in LLM response); length=15, starts with: "not json at all"
+
+stderr | src/cognitive/evolution/skill-quality-gate.test.ts > evaluateSkillQuality > handles LLM throwing an error safely
+[skill-quality-gate] evaluator call failed (attempt 1/2): network down
+
+stderr | src/cognitive/evolution/skill-quality-gate.test.ts > evaluateSkillQuality > handles LLM throwing an error safely
+[skill-quality-gate] evaluator call failed (attempt 2/2): network down
+
+stderr | src/cognitive/evolution/skill-quality-gate.test.ts > evaluateSkillQuality > retries once with a stricter JSON instruction, then succeeds
+[skill-quality-gate] evaluator response unparseable (attempt 1/2): judge response was not valid JSON (No JSON object found in LLM response); length=43, starts with: "Sure! My evaluation follows below. {invalid"
+
+ ✓ |unit| src/cognitive/evolution/skill-quality-gate.test.ts (13 tests) 65ms
+ ✓ |unit| src/cognitive/scheduler/mode-selection.test.ts (19 tests) 36ms
+ ✓ |unit| src/cognitive/tasks/service.test.ts (5 tests) 49ms
+ ✓ |unit| src/cognitive/insight/pipeline.test.ts (7 tests) 110ms
+ ✓ |unit| src/cognitive/evolution/skill-injection-screen.test.ts (4 tests) 33ms
+ ✓ |unit| src/cognitive/identity-store-key.test.ts (2 tests) 29ms
+ ✓ |unit| src/cognitive/scheduler/human-cadence.sim.test.ts (6 tests) 64ms
+ ✓ |unit| src/cognitive/correction/pattern-registry.test.ts (3 tests) 23ms
+ ✓ |unit| src/cognitive/evolution/audit-log.test.ts (7 tests) 26ms
+ ✓ |unit| src/cognitive/evolution/audit-log.rotation.test.ts (4 tests) 13ms
+ ✓ |unit| src/cognitive/evolution/standalone-generate.test.ts (16 tests) 23ms
+ ✓ |unit| src/cognitive/insight/llm-engine.test.ts (102 tests) 15ms
+stderr | src/cognitive/evolution/skill-reviewer.test.ts > reviewSkill > handles malformed response safely
+[skill-reviewer] response unparseable (attempt 1/2): No JSON object found in LLM response
+
+stderr | src/cognitive/evolution/skill-reviewer.test.ts > reviewSkill > handles malformed response safely
+[skill-reviewer] response unparseable (attempt 2/2): No JSON object found in LLM response
+
+stderr | src/cognitive/evolution/skill-reviewer.test.ts > reviewSkill > handles LLM throwing an error safely
+[skill-reviewer] call failed (attempt 1/2): boom
+
+stderr | src/cognitive/evolution/skill-reviewer.test.ts > reviewSkill > handles LLM throwing an error safely
+[skill-reviewer] call failed (attempt 2/2): boom
+
+stderr | src/cognitive/evolution/skill-reviewer.test.ts > reviewSkill > retries once with a stricter JSON instruction, then succeeds
+[skill-reviewer] response unparseable (attempt 1/2): No JSON object found in LLM response
+
+ ✓ |unit| src/cognitive/evolution/skill-reviewer.test.ts (8 tests) 9ms
+ ✓ |unit| src/cognitive/insight/insight-improvements.test.ts (14 tests) 10ms
+ ✓ |unit| src/cognitive/persona/llm-extractor.test.ts (13 tests) 10ms
+ ✓ |unit| src/cognitive/feedback/preference-learner.test.ts (38 tests) 8ms
+ ✓ |unit| src/cognitive/persona/curator.test.ts (26 tests) 7ms
+ ✓ |unit| src/cognitive/insight/pipeline.integration.test.ts (7 tests) 9ms
+ ✓ |unit| src/cognitive/persona/extractor.test.ts (28 tests) 6ms
+ ✓ |unit| src/cognitive/scheduler/proactive-scheduler.pipeline.test.ts (8 tests) 7ms
+ ✓ |unit| src/cognitive/insight/llm-engine-refine.test.ts (50 tests) 6ms
+ ✓ |unit| src/cognitive/feedback/collector.test.ts (59 tests) 6ms
+ ✓ |unit| src/cognitive/insight/fragment-collector.test.ts (26 tests) 7ms
+ ✓ |unit| src/cognitive/scheduler/gate.test.ts (37 tests) 4ms
+ ✓ |unit| src/cognitive/context-writer.test.ts (19 tests) 5ms
+ ✓ |unit| src/cognitive/evolution-config-deprecation.test.ts (6 tests) 5ms
+ ✓ |unit| src/cognitive/insight/llm-engine-injection-filter.test.ts (8 tests) 5ms
+ ✓ |unit| src/cognitive/persona/preference-learner.test.ts (6 tests) 4ms
+ ✓ |unit| src/cognitive/insight/soul-weights.test.ts (16 tests) 4ms
+ ✓ |unit| src/cognitive/insight/content-similarity.test.ts (26 tests) 4ms
+ ✓ |unit| src/cognitive/insight/interest-inference.test.ts (18 tests) 4ms
+ ✓ |unit| src/cognitive/mode-router.test.ts (28 tests) 4ms
+ ✓ |unit| src/cognitive/persona/feishu-activity-source.test.ts (6 tests) 4ms
+ ✓ |unit| src/cognitive/insight/insight-quality.test.ts (24 tests | 1 skipped) 5ms
+ ✓ |unit| src/cognitive/insight/fragment-types.test.ts (23 tests) 4ms
+ ✓ |unit| src/cognitive/insight/cross-domain-mapper.test.ts (21 tests) 4ms
+ ✓ |unit| src/cognitive/scheduler/event-sources/evolution-source.test.ts (6 tests) 3ms
+ ✓ |unit| src/cognitive/correction/extractor.test.ts (12 tests) 3ms
+ ✓ |unit| src/cognitive/tasks/step-driver.test.ts (4 tests) 3ms
+ ✓ |unit| src/cognitive/feedback/trust-calculator.test.ts (11 tests) 3ms
+ ✓ |unit| src/cognitive/evolution/skill-draft-generator.test.ts (15 tests) 3ms
+ ✓ |unit| src/cognitive/insight/engine.test.ts (13 tests) 3ms
+ ✓ |unit| src/cognitive/correction/injector.test.ts (14 tests) 4ms
+ ✓ |unit| src/cognitive/persona/feishu-activity-mapper.test.ts (17 tests) 3ms
+ ✓ |unit| src/cognitive/persona/sentiment-detector.test.ts (25 tests) 3ms
+ ✓ |unit| src/cognitive/feedback/calibration.test.ts (19 tests) 3ms
+ ✓ |unit| src/cognitive/insight/llm-engine-contrastive.test.ts (10 tests) 3ms
+ ✓ |unit| src/cognitive/persona/contradiction-resolver.test.ts (11 tests) 3ms
+ ✓ |unit| src/cognitive/scheduler/event-sources/timer-source.test.ts (3 tests) 3ms
+ ✓ |unit| src/cognitive/identity.test.ts (35 tests) 3ms
+ ✓ |unit| src/cognitive/insight/llm-engine-freshness.test.ts (14 tests) 4ms
+ ✓ |unit| src/cognitive/evolution/judge-utils.test.ts (8 tests) 2ms
+ ✓ |unit| src/cognitive/scheduler/content-strategy.test.ts (10 tests) 2ms
+ ✓ |unit| src/cognitive/correction/userid.test.ts (12 tests) 2ms
+ ✓ |unit| src/cognitive/scheduler/event-sources/persona-change-source.test.ts (11 tests) 2ms
+ ✓ |unit| src/cognitive/persona/lifecycle.test.ts (14 tests) 2ms
+ ✓ |unit| src/cognitive/correction/extractor-runtime-patterns.test.ts (5 tests) 2ms
+ ✓ |unit| src/cognitive/cognitive-locale.test.ts (9 tests) 2ms
+ ✓ |unit| src/cognitive/scheduler/delivery-pacing.test.ts (11 tests) 2ms
+ ✓ |unit| src/cognitive/context-manifest.test.ts (6 tests) 2ms
+ ✓ |unit| src/cognitive/tasks/pacing.test.ts (4 tests) 2ms
+ ✓ |unit| src/cognitive/evolution/signal-record.test.ts (3 tests) 2ms
+ ✓ |unit| src/cognitive/insight/serendipity-scorer.test.ts (6 tests) 2ms
+ ✓ |unit| src/cognitive/persona/context-builder.test.ts (6 tests) 2ms
+ ✓ |unit| src/cognitive/evolution/skill-effectiveness.test.ts (3 tests) 2ms
+ ✓ |unit| src/cognitive/evolution/types.test.ts (1 test) 1ms
+ ↓ |unit| src/cognitive/evolution/evolution-live-quality.test.ts (5 tests | 5 skipped)
+ ↓ |unit| src/cognitive/evolution/skill-quality-gate-live.test.ts (3 tests | 3 skipped)
+ ↓ |unit| src/cognitive/insight/fragment-collector-live.test.ts (9 tests | 9 skipped)
+ ↓ |unit| src/cognitive/insight/insight-live-quality.test.ts (4 tests | 4 skipped)
+ ↓ |unit| src/cognitive/insight/insight-live-surprise.test.ts (2 tests | 2 skipped)
+ ↓ |unit| src/cognitive/scheduler/self-refine.test.ts (28 tests | 28 skipped)
+ ↓ |unit| src/cognitive/insight/insight-pipeline-live-eval.test.ts (1 test | 1 skipped)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/identity-live-e2e.test.ts > Phase 1b: hard-trigger fires for operator session > evaluateHardTrigger enqueues signal for operator main session
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/cognitive/identity-live-e2e.test.ts:200:20
+    198|
+    199|     const events = peekSystemEventEntries(sessionKey);
+    200|     expect(events).toHaveLength(1);
+       |                    ^
+    201|     expect(events[0]!.text).toContain("[Evolution Signal]");
+    202|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 91 passed | 8 skipped (100)
+      Tests  1 failed | 1578 passed | 64 skipped (1643)
+   Start at  19:38:24
+   Duration  11.80s (transform 768ms, setup 234ms, import 9.80s, tests 32.66s, environment 4ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

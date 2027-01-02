@@ -1,0 +1,30 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/gateway/session-running-reconciliation.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |gateway| src/gateway/session-running-reconciliation.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway| src/gateway/session-running-reconciliation.test.ts [ src/gateway/session-running-reconciliation.test.ts ]
+Error: Cannot find module './session-running-reconciliation.js' imported from /Users/kaiji/dev/kaijibot/src/gateway/session-running-reconciliation.test.ts
+ ❯ src/gateway/session-running-reconciliation.test.ts:8:1
+      6| import { loadSessionStore, saveSessionStore, updateSessionStore } from…
+      7| import type { SessionEntry } from "../config/sessions.js";
+      8| import { closeLeftoverRunningSessions } from "./session-running-reconc…
+       | ^
+      9|
+     10| // At gateway boot no run of this process is in flight, so a session r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  19:19:05
+   Duration  350ms (transform 146ms, setup 6ms, import 0ms, tests 0ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

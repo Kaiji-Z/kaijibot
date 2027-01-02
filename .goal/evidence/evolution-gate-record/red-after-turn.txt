@@ -1,0 +1,89 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/entry/after-turn.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |unit| src/cognitive/entry/after-turn.test.ts (8 tests | 2 failed) 116ms
+     ✓ hands the turn's user and assistant words to the extractor, the persona store and the fragments 14ms
+     ✓ cleans the words by the embedded loop's rule: a stored turn is the user's own words, 2,000 characters from the end 0ms
+     ✓ reads a person's turn only — a heartbeat's, a cron's or a memory run's words are the system's 0ms
+     ✓ does not read a heartbeat's turn, and still lets the evolution signal judge its tool calls 13ms
+     ✓ writes no persona for a turn nobody is behind (no sender), and names who spoke otherwise 29ms
+     × signals evolution only for a turn that reaches the tool-call threshold, by name 18ms
+     × reads the threshold the turn's own config names 27ms
+     ✓ never holds the reply and never throws: a failed write-back is logged, and the evolution signal still goes 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/entry/after-turn.test.ts > after-turn write-back > signals evolution only for a turn that reaches the tool-call threshold, by name
+AssertionError: expected [ { …(3) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "sessionKey": "agent:main:main",
++     "toolNames": [
++       "a",
++       "b",
++       "c",
++       "d",
++       "e",
++     ],
++     "trigger": "user",
++   },
++ ]
+
+ ❯ src/cognitive/entry/after-turn.test.ts:239:33
+    237|     );
+    238|     await settle();
+    239|     expect(below.calls.signals).toEqual([]);
+       |                                 ^
+    240|
+    241|     const six = fakeDeps();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| src/cognitive/entry/after-turn.test.ts > after-turn write-back > reads the threshold the turn's own config names
+AssertionError: expected [ { toolNames: [ …(6) ], …(2) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "sessionKey": "agent:main:main",
++     "toolNames": [
++       "read_file",
++       "grep",
++       "write",
++       "edit",
++       "exec",
++       "web_search",
++     ],
++     "trigger": "user",
++   },
++ ]
+
+ ❯ src/cognitive/entry/after-turn.test.ts:270:34
+    268|     );
+    269|     await settle();
+    270|     expect(raised.calls.signals).toEqual([]);
+       |                                  ^
+    271|   });
+    272|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  18:59:16
+   Duration  274ms (transform 43ms, setup 5ms, import 117ms, tests 116ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

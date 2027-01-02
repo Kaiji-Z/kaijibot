@@ -1,0 +1,102 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/evolution-heartbeat-live.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts (6 tests | 6 failed) 1418ms
+     × Agent calls evaluate_skill_evolution when given evolution prompt 327ms
+     × Agent responds to user in natural language after tool result 166ms
+     × old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline) 140ms
+     × full 2-turn flow: tool call → natural language response 485ms
+     × a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing 148ms
+     × no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing 151ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent calls evaluate_skill_evolution when given evolution prompt
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:186:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > Agent responds to user in natural language after tool result
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:242:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:265:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > full 2-turn flow: tool call → natural language response
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:294:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:328:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |unit| src/cognitive/evolution/evolution-heartbeat-live.test.ts > evolution heartbeat live: dedicated prompt > no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing
+Error: Usage limit reached for 5 hour. Your limit will reset at 2027-01-02 21:33:18
+ ❯ callLLMMessages src/cognitive/evolution/evolution-heartbeat-live.test.ts:170:11
+    168|   };
+    169|   if (data.error) {
+    170|     throw new Error(data.error.message);
+       |           ^
+    171|   }
+    172|   const choice = data.choices?.[0]?.message;
+ ❯ src/cognitive/evolution/evolution-heartbeat-live.test.ts:348:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  19:53:53
+   Duration  1.47s (transform 6ms, setup 5ms, import 10ms, tests 1.42s, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

@@ -1,0 +1,155 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/config
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |runtime-config| src/config/validation.allowed-values.test.ts (7 tests) 2026ms
+     ✓ keeps native enum messages while attaching allowed values metadata  2010ms
+ ✓ |runtime-config| src/config/config.schema-regressions.test.ts (18 tests | 4 skipped) 2010ms
+     ✓ accepts nested feishu group overrides  1987ms
+ ✓ |runtime-config| src/config/config.allowlist-requires-allowfrom.test.ts (9 tests | 4 skipped) 2011ms
+     ✓ rejects feishu dmPolicy="open" with non-wildcard allowFrom  2002ms
+ ✓ |runtime-config| src/config/plugin-auto-enable.core.test.ts (20 tests) 2745ms
+     ✓ keeps auto-enabled built-in channel config schema-valid  1859ms
+ ✓ |runtime-config| src/config/sessions/delivery-info.test.ts (5 tests) 1710ms
+     ✓ parses base session and thread/topic ids  1610ms
+ ✓ |runtime-config| src/config/config.legacy-config-detection.accepts-imessage-dmpolicy.test.ts (9 tests) 1560ms
+     ✓ does not auto-migrate claude-cli auth profile mode on load  1354ms
+ ✓ |runtime-config| src/config/zod-schema.signal-groups.test.ts (3 tests) 1988ms
+     ✓ accepts top-level feishu groups overrides  1983ms
+ ✓ |runtime-config| src/config/config.pruning-defaults.test.ts (7 tests) 1613ms
+     ✓ does not enable contextPruning by default  1381ms
+ ✓ |runtime-config| src/config/config.compaction-settings.test.ts (5 tests) 1468ms
+     ✓ preserves memory flush config values  1333ms
+ ✓ |runtime-config| src/config/mcp-config.test.ts (3 tests) 1475ms
+     ✓ writes and removes top-level mcp servers  1418ms
+ ✓ |runtime-config| src/config/model-alias-defaults.test.ts (8 tests) 1453ms
+     ✓ defaults anthropic provider and model api to anthropic-messages  1448ms
+ ✓ |runtime-config| src/config/mutate.test.ts (2 tests) 1412ms
+     ✓ mutates source config with optimistic hash protection  1368ms
+ ✓ |runtime-config| src/config/config.plugin-validation.test.ts (17 tests | 4 skipped) 568ms
+ ✓ |runtime-config| src/config/schema.base.generated.test.ts (4 tests) 668ms
+     ✓ matches the computed base config schema payload  666ms
+ ✓ |runtime-config| src/config/sessions/store.pruning.integration.test.ts (10 tests) 581ms
+ ✓ |runtime-config| src/config/plugin-auto-enable.providers.test.ts (11 tests) 650ms
+ ✓ |runtime-config| src/config/config.agent-concurrency-defaults.test.ts (4 tests) 1344ms
+     ✓ injects defaults on load  1338ms
+ ✓ |runtime-config| src/config/plugin-auto-enable.channels.test.ts (7 tests) 364ms
+ ✓ |runtime-config| src/config/channel-configured.test.ts (4 tests) 340ms
+     ✓ returns false for empty config and env  339ms
+ ✓ |runtime-config| src/config/validation.channel-metadata.test.ts (3 tests) 359ms
+ ✓ |runtime-config| src/config/doc-baseline.integration.test.ts (8 tests) 243ms
+ ✓ |runtime-config| src/config/config-misc.test.ts (45 tests) 366ms
+ ✓ |runtime-config| src/config/plugin-auto-enable.model-support.test.ts (2 tests) 203ms
+ ✓ |runtime-config| src/config/config.talk-validation.test.ts (5 tests) 182ms
+ ✓ |runtime-config| src/config/bundled-channel-config-runtime.test.ts (2 tests) 202ms
+ ✓ |runtime-config| src/config/talk-defaults.test.ts (1 test) 190ms
+ ✓ |runtime-config| src/config/sessions.store.imports.test.ts (1 test) 185ms
+ ✓ |runtime-config| src/config/runtime-schema.test.ts (4 tests) 132ms
+ ✓ |runtime-config| src/config/config.web-search-provider.test.ts (27 tests) 158ms
+ ✓ |runtime-config| src/config/sessions.test.ts (37 tests) 265ms
+ ✓ |runtime-config| src/config/sessions/transcript.test.ts (14 tests) 305ms
+ ✓ |runtime-config| src/config/zod-schema.providers.lazy-runtime.test.ts (4 tests) 92ms
+ ✓ |runtime-config| src/config/sessions/sessions.test.ts (19 tests) 120ms
+ ✓ |runtime-config| src/config/config.secrets-schema.test.ts (14 tests) 106ms
+ ✓ |runtime-config| src/config/config.legacy-config-provider-shapes.test.ts (2 tests) 75ms
+ ✓ |runtime-config| src/config/schema.test.ts (26 tests) 84ms
+ ✓ |runtime-config| src/config/load-channel-config-surface.test.ts (2 tests) 87ms
+ ✓ |runtime-config| src/config/sessions.cache.test.ts (9 tests) 88ms
+ ✓ |runtime-config| src/config/channel-webhook-and-actions.validation.test.ts (11 tests) 87ms
+ ✓ |runtime-config| src/config/channel-token-and-http.validation.test.ts (10 tests) 79ms
+ ✓ |runtime-config| src/config/thread-bindings-config-keys.test.ts (3 tests) 69ms
+ ✓ |runtime-config| src/config/sessions/explicit-session-key-normalization.test.ts (4 tests) 64ms
+ ✓ |runtime-config| src/config/schema.hints.test.ts (11 tests) 38ms
+ ✓ |runtime-config| src/config/sessions/store.session-key-normalization.test.ts (4 tests) 58ms
+ ✓ |runtime-config| src/config/config.multi-agent-agentdir-validation.test.ts (2 tests) 56ms
+ ✓ |runtime-config| src/config/redact-snapshot.test.ts (38 tests) 30ms
+ ✓ |runtime-config| src/config/sessions/targets.test.ts (13 tests) 33ms
+ ✓ |runtime-config| src/config/plugins-runtime-boundary.test.ts (3 tests) 24ms
+ ✓ |runtime-config| src/config/io.clobber-protection.test.ts (5 tests) 26ms
+ ✓ |runtime-config| src/config/schema.help.quality.test.ts (21 tests) 16ms
+ ✓ |runtime-config| src/config/config.sandbox-docker.test.ts (21 tests) 27ms
+ ✓ |runtime-config| src/config/io.write-config.test.ts (5 tests) 19ms
+ ✓ |runtime-config| src/config/talk.normalize.test.ts (6 tests) 16ms
+ ✓ |runtime-config| src/config/redact-snapshot.schema.test.ts (2 tests) 15ms
+ ✓ |runtime-config| src/config/config.hooks-module-paths.test.ts (6 tests) 16ms
+ ✓ |runtime-config| src/config/includes.test.ts (48 tests) 15ms
+ ✓ |runtime-config| src/config/config.identity-avatar.test.ts (3 tests) 15ms
+ ✓ |runtime-config| src/config/config.legacy-config-detection.rejects-routing-allowfrom.test.ts (8 tests) 14ms
+ ✓ |runtime-config| src/config/config.gateway-tailscale-bind.test.ts (4 tests) 13ms
+ ✓ |runtime-config| src/config/io.observe-recovery.test.ts (3 tests) 11ms
+ ✓ |runtime-config| src/config/config.backup-rotation.test.ts (4 tests) 14ms
+ ✓ |runtime-config| src/config/config.meta-timestamp-coercion.test.ts (5 tests) 12ms
+ ✓ |runtime-config| src/config/config.tools-alsoAllow.test.ts (3 tests) 10ms
+ ✓ |runtime-config| src/config/config.env-vars.test.ts (12 tests) 13ms
+ ✓ |runtime-config| src/config/validation.policy.test.ts (4 tests) 10ms
+ ✓ |runtime-config| src/config/web-search-codex-config.test.ts (3 tests) 10ms
+ ✓ |runtime-config| src/config/config.skills-entries-config.test.ts (6 tests) 7ms
+ ✓ |runtime-config| src/config/logging-max-file-bytes.test.ts (2 tests) 9ms
+ ✓ |runtime-config| src/config/zod-schema.agent-defaults.test.ts (9 tests) 6ms
+ ✓ |runtime-config| src/config/defaults.test.ts (4 tests) 6ms
+ ✓ |runtime-config| src/config/config.acp-binding-cutover.test.ts (7 tests) 7ms
+ ✓ |runtime-config| src/config/sessions/disk-budget.test.ts (2 tests) 6ms
+ ✓ |runtime-config| src/config/paths.test.ts (17 tests) 6ms
+ ✓ |runtime-config| src/config/sessions/store.pruning.test.ts (4 tests) 6ms
+ ✓ |runtime-config| src/config/zod-schema.talk.test.ts (6 tests) 6ms
+ ✓ |runtime-config| src/config/io.audit.test.ts (6 tests) 6ms
+ ✓ |runtime-config| src/config/zod-schema.typing-mode.test.ts (2 tests) 5ms
+ ✓ |runtime-config| src/config/browser-proxy-defaults.test.ts (4 tests) 6ms
+ ✓ |runtime-config| src/config/zod-schema.cron-retention.test.ts (3 tests) 6ms
+ ✓ |runtime-config| src/config/zod-schema.logging-levels.test.ts (2 tests) 5ms
+ ✓ |runtime-config| src/config/logging.test.ts (2 tests) 5ms
+ ✓ |runtime-config| src/config/io.compat.test.ts (5 tests) 5ms
+ ✓ |runtime-config| src/config/redact-snapshot.restore.test.ts (16 tests) 5ms
+ ✓ |runtime-config| src/config/env-substitution.test.ts (16 tests) 4ms
+ ✓ |runtime-config| src/config/zod-schema.session-maintenance-extensions.test.ts (5 tests) 4ms
+ ✓ |runtime-config| src/config/config.nix-integration-u3-u5-u9.test.ts (15 tests) 5ms
+ ✓ |runtime-config| src/config/normalize-paths.test.ts (1 test) 3ms
+ ✓ |runtime-config| src/config/io.write-prepare.test.ts (14 tests) 3ms
+ ✓ |runtime-config| src/config/group-policy.test.ts (13 tests) 3ms
+ ✓ |runtime-config| src/config/io.owner-display-secret.test.ts (3 tests) 3ms
+ ✓ |runtime-config| src/config/sessions/store-read.test.ts (1 test) 3ms
+ ✓ |runtime-config| src/config/cognitive-tasks-defaults.test.ts (4 tests) 3ms
+ ✓ |runtime-config| src/config/zod-schema.tts.test.ts (3 tests) 3ms
+ ✓ |runtime-config| src/config/runtime-snapshot.test.ts (7 tests) 3ms
+ ✓ |runtime-config| src/config/merge-patch.test.ts (6 tests) 3ms
+ ✓ |runtime-config| src/config/doc-baseline.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/io.invalid-config.test.ts (5 tests) 3ms
+ ✓ |runtime-config| src/config/io.eacces.test.ts (2 tests) 3ms
+ ✓ |runtime-config| src/config/io.shell-env-expected-keys.test.ts (1 test) 3ms
+ ✓ |runtime-config| src/config/env-preserve.test.ts (16 tests) 2ms
+ ✓ |runtime-config| src/config/soul-config-helpers.test.ts (10 tests) 3ms
+ ✓ |runtime-config| src/config/version.test.ts (9 tests) 2ms
+ ✓ |runtime-config| src/config/heartbeat-config-honor.inventory.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/runtime-overrides.test.ts (7 tests) 2ms
+ ✓ |runtime-config| src/config/channel-capabilities.test.ts (8 tests) 3ms
+ ✓ |runtime-config| src/config/runtime-group-policy.test.ts (7 tests) 2ms
+ ✓ |runtime-config| src/config/commands.test.ts (8 tests) 2ms
+ ✓ |runtime-config| src/config/sessions/session-key.test.ts (6 tests) 2ms
+ ✓ |runtime-config| src/config/sessions/store-migrations.test.ts (7 tests) 2ms
+ ✓ |runtime-config| src/config/allowed-values.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/issue-format.test.ts (4 tests) 2ms
+ ✓ |runtime-config| src/config/sessions/reset.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/zod-schema.markdown-tables.test.ts (2 tests) 3ms
+ ✓ |runtime-config| src/config/sessions/store.lock.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/cache-utils.test.ts (4 tests) 2ms
+ ✓ |runtime-config| src/config/context-visibility.test.ts (4 tests) 2ms
+ ✓ |runtime-config| src/config/sessions/artifacts.test.ts (5 tests) 2ms
+ ✓ |runtime-config| src/config/agent-dirs.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/merge-patch.proto-pollution.test.ts (4 tests) 2ms
+ ✓ |runtime-config| src/config/schema.shared.test.ts (2 tests) 2ms
+ ✓ |runtime-config| src/config/sessions/cache-fields.test.ts (4 tests) 1ms
+ ✓ |runtime-config| src/config/plugin-web-search-config.test.ts (2 tests) 1ms
+ ✓ |runtime-config| src/config/dangerous-name-matching.test.ts (4 tests) 1ms
+ ✓ |runtime-config| src/config/markdown-tables.test.ts (7 tests) 2ms
+ ✓ |runtime-config| src/config/legacy.shared.test.ts (1 test) 1ms
+ ✓ |runtime-config| src/config/redact-snapshot.raw.test.ts (3 tests) 1ms
+ ✓ |runtime-config| src/config/io.runtime-snapshot-write.test.ts (1 test) 1ms
+
+ Test Files  127 passed (127)
+      Tests  958 passed | 12 skipped (970)
+   Start at  19:38:36
+   Duration  11.81s (transform 694ms, setup 358ms, import 11.52s, tests 30.45s, environment 5ms)
+

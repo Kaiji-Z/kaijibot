@@ -1,0 +1,48 @@
+
+> kaijibot@2027.1.2 check /Users/kaiji/dev/kaijibot
+> pnpm check:no-conflict-markers && pnpm tool-display:check && pnpm tsgo && node scripts/prepare-extension-package-boundary-artifacts.mjs && pnpm lint && pnpm lint:webhook:no-low-level-body-read && pnpm lint:auth:no-pairing-store-group && pnpm lint:auth:pairing-account-scope && pnpm check:loop-layer-usage && pnpm check:terms-red-line
+
+
+> kaijibot@2027.1.2 check:no-conflict-markers /Users/kaiji/dev/kaijibot
+> node scripts/check-no-conflict-markers.mjs
+
+
+> kaijibot@2027.1.2 tool-display:check /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/tool-display.ts --check
+
+skip tool-display snapshot check; missing apps/shared/KaijiBotKit/Sources/KaijiBotKit/Resources
+
+> kaijibot@2027.1.2 tsgo /Users/kaiji/dev/kaijibot
+> node scripts/run-tsgo.mjs
+
+[plugin-sdk boundary dts] fresh; skipping
+[plugin-sdk package boundary dts] fresh; skipping
+[plugin-sdk boundary root shims] fresh; skipping
+
+> kaijibot@2027.1.2 lint /Users/kaiji/dev/kaijibot
+> node scripts/run-oxlint.mjs
+
+
+  x eslint(no-unused-vars): Variable 'AGENTS' is declared but never used. Unused variables should start with a '_'.
+    ,-[src/gateway/session-running-reconciliation.test.ts:20:7]
+ 19 | 
+ 20 | const AGENTS = ["main", "ops"] as const;
+    :       ^^^|^^
+    :          `-- 'AGENTS' is declared here
+ 21 | 
+    `----
+  help: Consider removing this declaration.
+
+  x eslint(no-unused-vars): Type 'SessionEntry' is imported but never used.
+   ,-[src/gateway/session-running-reconciliation.ts:1:53]
+ 1 | import { loadSessionStore, updateSessionStore, type SessionEntry } from "../config/sessions.js";
+   :                                                     ^^^^^^|^^^^^
+   :                                                           `-- 'SessionEntry' is imported here
+ 2 | import {
+   `----
+  help: Consider removing this import.
+
+Found 0 warnings and 2 errors.
+Finished in 7.2s on 8998 files with 128 rules using 1 threads.
+ ELIFECYCLE  Command failed with exit code 1.
+ ELIFECYCLE  Command failed with exit code 1.

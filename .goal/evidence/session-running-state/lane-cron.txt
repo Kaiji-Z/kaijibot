@@ -1,0 +1,140 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cron
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |cron| src/cron/service/timer.regression.test.ts (24 tests) 59ms
+ ✓ |cron| src/cron/isolated-agent/delivery-dispatch.double-announce.test.ts (34 tests) 115ms
+ ✓ |cron| src/cron/normalize.test.ts (52 tests) 8ms
+ ✓ |cron| src/cron/service.jobs.test.ts (46 tests) 7ms
+ ✓ |cron| src/cron/service.runs-one-shot-main-job-disables-it.test.ts (11 tests) 22ms
+ ✓ |cron| src/cron/isolated-agent/subagent-followup.test.ts (24 tests) 8ms
+ ✓ |cron| src/cron/isolated-agent/delivery-target.test.ts (20 tests) 7ms
+ ✓ |cron| src/cron/isolated-agent.model-formatting.test.ts (26 tests) 4ms
+ ✓ |cron| src/cron/service/ops.regression.test.ts (7 tests) 25ms
+ ✓ |cron| src/cron/service.restart-catchup.test.ts (8 tests) 23ms
+ ✓ |cron| src/cron/isolated-agent/run.skill-filter.test.ts (15 tests) 84ms
+ ✓ |cron| src/cron/service.issue-regressions.test.ts (9 tests) 24ms
+ ✓ |cron| src/cron/service/ops.test.ts (7 tests) 35ms
+ ✓ |cron| src/cron/isolated-agent/run.cron-model-override.test.ts (6 tests) 118ms
+ ✓ |cron| src/cron/isolated-agent/run.live-session-model-switch.test.ts (6 tests) 101ms
+ ✓ |cron| src/cron/service.read-ops-nonblocking.test.ts (3 tests) 16ms
+ ✓ |cron| src/cron/isolated-agent/run.cron-model-override-forwarding.test.ts (6 tests) 109ms
+ ✓ |cron| src/cron/isolated-agent/run.session-run-status.test.ts (7 tests) 83ms
+ ✓ |cron| src/cron/isolated-agent/session.test.ts (11 tests) 3ms
+ ✓ |cron| src/cron/run-log.test.ts (11 tests) 16ms
+ ✓ |cron| src/cron/service.issue-13992-regression.test.ts (10 tests) 4ms
+ ✓ |cron| src/cron/schedule.test.ts (22 tests) 6ms
+ ✓ |cron| src/cron/session-reaper.test.ts (16 tests) 73ms
+ ✓ |cron| src/cron/service.failure-alert.test.ts (4 tests) 26ms
+ ✓ |cron| src/cron/store.test.ts (12 tests) 14ms
+ ✓ |cron| src/cron/service.persists-delivered-status.test.ts (6 tests) 22ms
+ ✓ |cron| src/cron/delivery.test.ts (12 tests) 2ms
+stdout | src/cron/isolated-agent.direct-delivery-core-channels.test.ts > runCronIsolatedAgentTurn core-channel direct delivery > routes Slack text-only announce delivery through the outbound adapter
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.direct-delivery-core-channels.test.ts (4 tests) 6834ms
+     ✓ routes Slack text-only announce delivery through the outbound adapter  5910ms
+     ✓ routes Discord text-only announce delivery through the outbound adapter  334ms
+     ✓ routes iMessage text-only announce delivery through the outbound adapter  301ms
+ ✓ |cron| src/cron/service.every-jobs-fire.test.ts (3 tests) 22ms
+ ✓ |cron| src/cron/service/jobs.schedule-error-isolation.test.ts (8 tests) 7ms
+ ✓ |cron| src/cron/service.armtimer-tight-loop.test.ts (3 tests) 6ms
+ ✓ |cron| src/cron/service.session-reaper-in-finally.test.ts (3 tests) 80ms
+stdout | src/cron/isolated-agent.model-overrides.test.ts > runCronIsolatedAgentTurn model overrides > treats blank model overrides as unset
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.model-overrides.test.ts (6 tests) 6765ms
+     ✓ treats blank model overrides as unset  4933ms
+     ✓ applies model overrides with correct precedence  547ms
+     ✓ uses hooks.gmail.model and keeps precedence over stored session override  443ms
+     ✓ ignores hooks.gmail.model when not in the allowlist  403ms
+     ✓ passes through the resolved default thinking level  355ms
+ ✓ |cron| src/cron/isolated-agent/helpers.test.ts (22 tests) 3ms
+stdout | src/cron/isolated-agent.session-identity.test.ts > runCronIsolatedAgentTurn session identity > passes resolved agentDir to runEmbeddedPiAgent
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.session-identity.test.ts (5 tests) 6509ms
+     ✓ passes resolved agentDir to runEmbeddedPiAgent  4969ms
+     ✓ appends current time after the cron header line  404ms
+     ✓ uses agentId for workspace, session key, and store paths  370ms
+     ✓ starts a fresh session id for each cron run  398ms
+     ✓ preserves an existing cron session label  366ms
+ ✓ |cron| src/cron/service.issue-16156-list-skips-cron.test.ts (3 tests) 18ms
+ ✓ |cron| src/cron/service.rearm-timer-when-running.test.ts (2 tests) 10ms
+ ✓ |cron| src/cron/service/timer.test.ts (2 tests) 15ms
+ ✓ |cron| src/cron/service/store.test.ts (2 tests) 8ms
+ ✓ |cron| src/cron/service.skips-main-jobs-empty-systemevent-text.test.ts (3 tests) 12ms
+ ✓ |cron| src/cron/isolated-agent/run.fast-mode.test.ts (3 tests) 79ms
+ ✓ |cron| src/cron/isolated-agent/run.owner-auth.test.ts (1 test) 81ms
+ ✓ |cron| src/cron/isolated-agent/run.message-tool-policy.test.ts (5 tests) 80ms
+ ✓ |cron| src/cron/delivery.failure-notify.test.ts (4 tests) 5ms
+stdout | src/cron/isolated-agent.hook-content-wrapping.test.ts > runCronIsolatedAgentTurn hook content wrapping > wraps external hook content by default
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.hook-content-wrapping.test.ts (5 tests) 6491ms
+     ✓ wraps external hook content by default  4943ms
+     ✓ wraps normalized webhook hook content using preserved provenance  411ms
+     ✓ uses hooks.gmail.model for normalized Gmail hook provenance  406ms
+     ✓ keeps hooks.gmail unsafe-content opt-out for normalized Gmail hook provenance  359ms
+     ✓ skips external content wrapping when hooks.gmail opts out  371ms
+ ✓ |cron| src/cron/cron-protocol-conformance.test.ts (3 tests) 2ms
+ ✓ |cron| src/cron/service.jobs.top-of-hour-stagger.test.ts (6 tests) 4ms
+ ✓ |cron| src/cron/service.delivery-plan.test.ts (3 tests) 13ms
+ ✓ |cron| src/cron/service.main-job-passes-heartbeat-target-last.test.ts (2 tests) 13ms
+ ✓ |cron| src/cron/service.issue-17852-daily-skip.test.ts (3 tests) 3ms
+stdout | src/cron/isolated-agent.delivery-awareness.test.ts > runCronIsolatedAgentTurn cron delivery awareness > queues delivered isolated cron text for the next main-session turn
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.delivery-awareness.test.ts (2 tests) 5347ms
+     ✓ queues delivered isolated cron text for the next main-session turn  4947ms
+     ✓ uses the global main queue when session scope is global  400ms
+ ✓ |cron| src/cron/service.issue-19676-at-reschedule.test.ts (7 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent.helpers.test.ts (8 tests) 2ms
+ ✓ |cron| src/cron/service.heartbeat-ok-summary-suppressed.test.ts (2 tests) 12ms
+stdout | src/cron/isolated-agent.direct-delivery-forum-topics.test.ts > runCronIsolatedAgentTurn forum topic delivery > routes forum-topic telegram targets through the correct delivery path
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.direct-delivery-forum-topics.test.ts (3 tests) 5736ms
+     ✓ routes forum-topic telegram targets through the correct delivery path  4969ms
+     ✓ delivers all successful text chunks to forum-topic telegram targets  404ms
+     ✓ routes plain telegram targets through the correct delivery path  362ms
+ ✓ |cron| src/cron/isolated-agent/run.interim-retry.test.ts (3 tests) 85ms
+stdout | src/cron/isolated-agent.lane.test.ts > runCronIsolatedAgentTurn lane selection > moves the cron lane to nested for embedded runs
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.lane.test.ts (3 tests) 5802ms
+     ✓ moves the cron lane to nested for embedded runs  4951ms
+     ✓ defaults missing lanes to nested for embedded runs  450ms
+     ✓ preserves non-cron lanes for embedded runs  399ms
+ ✓ |cron| src/cron/service/jobs.apply-patch.test.ts (4 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent/skills-snapshot.test.ts (2 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent/delivery-dispatch.named-agent.test.ts (9 tests) 2ms
+ ✓ |cron| src/cron/service/state.test.ts (2 tests) 2ms
+ ✓ |cron| src/cron/service.store-load-invalid-main-job.test.ts (1 test) 6ms
+ ✓ |cron| src/cron/isolated-agent/run.payload-fallbacks.test.ts (3 tests) 80ms
+ ✓ |cron| src/cron/isolated-agent/run.sandbox-config-preserved.test.ts (2 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent.auth-profile-propagation.test.ts (1 test) 96ms
+stdout | src/cron/isolated-agent.isolated-auth-session-flag.test.ts > isolated cron resolveSessionAuthProfileOverride isNewSession (#62783) > passes isNewSession=false when sessionTarget is isolated
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |cron| src/cron/isolated-agent.isolated-auth-session-flag.test.ts (1 test) 4805ms
+     ✓ passes isNewSession=false when sessionTarget is isolated  4805ms
+ ✓ |cron| src/cron/service.issue-35195-backup-timing.test.ts (1 test) 7ms
+ ✓ |cron| src/cron/isolated-agent/run.session-key.test.ts (8 tests) 2ms
+ ✓ |cron| src/cron/service.get-job.test.ts (2 tests) 7ms
+ ✓ |cron| src/cron/service.prevents-duplicate-timers.test.ts (1 test) 11ms
+ ✓ |cron| src/cron/stagger.test.ts (4 tests) 2ms
+ ✓ |cron| src/cron/service.list-page-sort-guards.test.ts (2 tests) 2ms
+ ✓ |cron| src/cron/service.issue-22895-every-next-run.test.ts (2 tests) 1ms
+ ✓ |cron| src/cron/heartbeat-policy.test.ts (5 tests) 2ms
+ ✓ |cron| src/cron/normalize-job-identity.test.ts (4 tests) 1ms
+ ✓ |cron| src/cron/service/timeout-policy.test.ts (4 tests) 1ms
+
+ Test Files  76 passed (76)
+      Tests  602 passed (602)
+   Start at  19:33:51
+   Duration  66.07s (transform 1.28s, setup 232ms, import 13.25s, tests 50.09s, environment 3ms)
+

@@ -1,0 +1,15 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/hard-trigger.test.ts src/cognitive/entry/after-turn.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |unit| src/cognitive/evolution/hard-trigger.test.ts (11 tests) 106ms
+ ✓ |unit| src/cognitive/entry/after-turn.test.ts (8 tests) 143ms
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  19:02:39
+   Duration  283ms (transform 53ms, setup 9ms, import 104ms, tests 248ms, environment 0ms)
+

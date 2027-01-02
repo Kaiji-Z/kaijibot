@@ -1,0 +1,32 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cron/isolated-agent
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |cron| src/cron/isolated-agent/delivery-dispatch.double-announce.test.ts (34 tests) 111ms
+ ✓ |cron| src/cron/isolated-agent/delivery-target.test.ts (20 tests) 7ms
+ ✓ |cron| src/cron/isolated-agent/subagent-followup.test.ts (24 tests) 8ms
+ ✓ |cron| src/cron/isolated-agent/run.skill-filter.test.ts (15 tests) 144ms
+ ✓ |cron| src/cron/isolated-agent/session.test.ts (11 tests) 3ms
+ ✓ |cron| src/cron/isolated-agent/run.cron-model-override.test.ts (6 tests) 124ms
+ ✓ |cron| src/cron/isolated-agent/run.live-session-model-switch.test.ts (6 tests) 103ms
+ ✓ |cron| src/cron/isolated-agent/run.session-run-status.test.ts (7 tests) 80ms
+ ✓ |cron| src/cron/isolated-agent/run.cron-model-override-forwarding.test.ts (6 tests) 103ms
+ ✓ |cron| src/cron/isolated-agent/helpers.test.ts (22 tests) 3ms
+ ✓ |cron| src/cron/isolated-agent/run.message-tool-policy.test.ts (5 tests) 76ms
+ ✓ |cron| src/cron/isolated-agent/run.fast-mode.test.ts (3 tests) 80ms
+ ✓ |cron| src/cron/isolated-agent/run.interim-retry.test.ts (3 tests) 75ms
+ ✓ |cron| src/cron/isolated-agent/run.sandbox-config-preserved.test.ts (2 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent/delivery-dispatch.named-agent.test.ts (9 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent/skills-snapshot.test.ts (2 tests) 3ms
+ ✓ |cron| src/cron/isolated-agent/run.session-key.test.ts (8 tests) 2ms
+ ✓ |cron| src/cron/isolated-agent/run.owner-auth.test.ts (1 test) 76ms
+ ✓ |cron| src/cron/isolated-agent/run.payload-fallbacks.test.ts (3 tests) 73ms
+
+ Test Files  19 passed (19)
+      Tests  187 passed (187)
+   Start at  19:16:05
+   Duration  3.88s (transform 329ms, setup 53ms, import 2.17s, tests 1.07s, environment 1ms)
+

@@ -1,0 +1,14 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cron/isolated-agent/run.session-run-status.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |cron| src/cron/isolated-agent/run.session-run-status.test.ts (7 tests) 137ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  19:16:00
+   Duration  407ms (transform 141ms, setup 6ms, import 230ms, tests 137ms, environment 0ms)
+

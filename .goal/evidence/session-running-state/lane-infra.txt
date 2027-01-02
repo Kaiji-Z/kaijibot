@@ -1,0 +1,360 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/infra
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |infra| src/infra/host-env-security.test.ts (24 tests) 2086ms
+     ✓ blocks inherited GIT_SEQUENCE_EDITOR so git rebase -i cannot execute helper payloads  614ms
+     ✓ blocks inherited GIT_EXEC_PATH so git cannot execute helper payloads  405ms
+     ✓ blocks inherited GIT_TEMPLATE_DIR so git clone cannot install hook payloads  480ms
+     ✓ blocks CC overrides so make cannot execute a substituted compiler  512ms
+stderr | src/infra/gateway-graceful-stop-client.refusal.test.ts > the stop request against a real gateway > takes the config's token after refusing the credentials the caller brought
+gateway connect failed: GatewayClientRequestError: unauthorized: gateway token mismatch (set gateway.remote.token to match gateway.auth.token)
+
+ ✓ |infra| src/infra/gateway-graceful-stop-client.refusal.test.ts (3 tests) 1638ms
+     ✓ takes the config's token at once when the environment holds another one  1405ms
+ ✓ |infra| src/infra/device-pairing.test.ts (32 tests) 1228ms
+ ✓ |infra| src/infra/restart-stale-pids.test.ts (43 tests) 4016ms
+       ✓ does not report Windows pids as killed when taskkill fails  2000ms
+       ✓ treats Windows EPERM liveness checks as alive and still forces taskkill  2000ms
+ ✓ |infra| src/infra/gateway-graceful-stop-client.test.ts (22 tests) 1772ms
+     ✓ reports a timeout while the port stays taken  755ms
+     ✓ waits for the gateway process to leave after its port closed  503ms
+     ✓ reports a timeout when the port closed but the process outlives the budget  502ms
+ ✓ |infra| src/infra/state-migrations.test.ts (2 tests) 452ms
+     ✓ detects legacy sessions and agent files; channel legacy state stays with channel plugins  408ms
+ ✓ |infra| src/infra/device-bootstrap.test.ts (21 tests) 469ms
+ ✓ |infra| src/infra/outbound/message-action-spec.test.ts (24 tests) 313ms
+     ✓ resolves target presence for {"action":"read","params":{"messageId":"msg_123"},"ctx":{"channel":"feishu"},"expected":true}  310ms
+ ✓ |infra| src/infra/fs-safe.test.ts (30 tests) 494ms
+ ✓ |infra| src/infra/run-node.test.ts (17 tests) 231ms
+ ✓ |infra| src/infra/outbound/message-action-normalization.test.ts (13 tests) 329ms
+     ✓ normalizes message action input for {"input":{"action":"pin","args":{"channel":"feishu","messageId":"om_123"}},"expectedFields":{"messageId":"om_123"},"absentFields":["target","to"]}  326ms
+ ✓ |infra| src/infra/node-pairing.test.ts (9 tests) 247ms
+ ✓ |infra| src/infra/path-env.test.ts (11 tests) 239ms
+ ✓ |infra| src/infra/heartbeat-runner.respects-ackmaxchars-heartbeat-acks.test.ts (12 tests) 232ms
+ ✓ |infra| src/infra/provider-usage.auth.plugin.test.ts (1 test) 218ms
+ ✓ |infra| src/infra/provider-usage.auth.normalizes-keys.test.ts (19 tests) 197ms
+ ✓ |infra| src/infra/provider-usage.load.plugin.test.ts (1 test) 188ms
+ ✓ |infra| src/infra/exec-approval-surface.test.ts (10 tests) 170ms
+ ✓ |infra| src/infra/git-commit.test.ts (13 tests) 132ms
+ ✓ |infra| src/infra/update-startup.test.ts (10 tests) 112ms
+ ✓ |infra| src/infra/gateway-lock.test.ts (14 tests) 190ms
+ ✓ |infra| src/infra/outbound/message.channels.test.ts (8 tests) 153ms
+ ✓ |infra| src/infra/json-file.test.ts (14 tests) 101ms
+ ✓ |infra| src/infra/openclaw-migrator/openclaw-migrator.test.ts (83 tests) 213ms
+ ✓ |infra| src/infra/heartbeat-runner.ghost-reminder.test.ts (8 tests) 167ms
+ ✓ |infra| src/infra/outbound/message.test.ts (3 tests) 111ms
+ ✓ |infra| src/infra/exec-approval-channel-runtime.test.ts (13 tests) 113ms
+ ✓ |infra| src/infra/update-runner.test.ts (34 tests) 113ms
+ ✓ |infra| src/infra/heartbeat-runner.model-override.test.ts (9 tests) 122ms
+stdout | src/infra/heartbeat-runner.cognitive-bypass.test.ts > heartbeat runner cognitive delivery bypass > bypasses disabled check for cognitive-insight reason
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |infra| src/infra/archive.test.ts (15 tests) 71ms
+ ✓ |infra| src/infra/heartbeat-runner.cognitive-evolution.test.ts (8 tests) 104ms
+ ✓ |infra| src/infra/outbound/delivery-queue.reconnect-drain.test.ts (7 tests) 83ms
+ ✓ |infra| src/infra/heartbeat-runner.insight-delivery-chain.test.ts (8 tests) 98ms
+ ✓ |infra| src/infra/fs-pinned-write-helper.test.ts (3 tests) 92ms
+ ✓ |infra| src/infra/heartbeat-runner.silent-token-strip.test.ts (3 tests) 121ms
+ ✓ |infra| src/infra/outbound/message-action-runner.media.test.ts (15 tests) 151ms
+ ✓ |infra| src/infra/heartbeat-runner.returns-default-unset.test.ts (5 tests) 127ms
+ ✓ |infra| src/infra/system-presence.version.test.ts (6 tests) 72ms
+ ✓ |infra| src/infra/push-apns.store.test.ts (7 tests) 70ms
+ ✓ |infra| src/infra/json-files.test.ts (9 tests) 62ms
+ ✓ |infra| src/infra/outbound/message-action-runner.context.test.ts (20 tests) 72ms
+ ✓ |infra| src/infra/ports.test.ts (5 tests) 60ms
+ ✓ |infra| src/infra/state-migrations.orphan-keys.test.ts (8 tests) 65ms
+ ✓ |infra| src/infra/net/proxy-fetch.test.ts (10 tests) 60ms
+ ✓ |infra| src/infra/restart.test.ts (5 tests) 61ms
+ ✓ |infra| src/infra/control-ui-assets.test.ts (14 tests) 54ms
+ ✓ |infra| src/infra/jsonl-socket.test.ts (3 tests) 57ms
+ ✓ |infra| src/infra/lark-cli/postinstall-bundled-deps.test.ts (18 tests) 51ms
+ ✓ |infra| src/infra/outbound/session-binding-service.test.ts (11 tests) 50ms
+ ✓ |infra| src/infra/exec-approvals-analysis.test.ts (86 tests | 1 skipped) 51ms
+ ✓ |infra| src/infra/heartbeat-runner.degeneration-guard.test.ts (2 tests) 73ms
+ ✓ |infra| src/infra/outbound/channel-selection.test.ts (15 tests) 53ms
+ ✓ |infra| src/infra/outbound/agent-delivery.test.ts (6 tests) 46ms
+ ✓ |infra| src/infra/update-install-dir-in-use.test.ts (17 tests) 46ms
+ ✓ |infra| src/infra/outbound/current-conversation-bindings.test.ts (4 tests) 34ms
+ ✓ |infra| src/infra/heartbeat-runner.transcript-prune.test.ts (2 tests) 39ms
+ ✓ |infra| src/infra/archive-staging.test.ts (7 tests) 49ms
+ ✓ |infra| src/infra/heartbeat-runner.skips-busy-session-lane.test.ts (2 tests) 39ms
+ ✓ |infra| src/infra/heartbeat-runner.sender-prefers-delivery-target.test.ts (1 test) 49ms
+ ✓ |infra| src/infra/exec-approvals-allow-always.test.ts (38 tests) 37ms
+ ✓ |infra| src/infra/gaxios-fetch-compat.test.ts (3 tests) 34ms
+ ✓ |infra| src/infra/session-cost-usage.test.ts (17 tests) 32ms
+ ✓ |infra| src/infra/heartbeat-runner.acp-reply.test.ts (2 tests) 46ms
+ ✓ |infra| src/infra/net/fetch-guard.ssrf.test.ts (39 tests) 32ms
+ ✓ |infra| src/infra/voicewake.test.ts (3 tests) 25ms
+ ✓ |infra| src/infra/outbound/delivery-queue.recovery.test.ts (12 tests) 24ms
+ ✓ |infra| src/infra/boundary-path.test.ts (5 tests) 23ms
+ ✓ |infra| src/infra/install-package-dir.test.ts (6 tests) 24ms
+stderr | src/infra/session-maintenance-warning.test.ts > deliverSessionMaintenanceWarning > enqueues a system event when outbound delivery fails
+[session-maintenance-warning] Failed to deliver session maintenance warning: Error: boom
+
+ ✓ |infra| src/infra/session-maintenance-warning.test.ts (5 tests) 21ms
+ ✓ |infra| src/infra/exec-approvals-store.test.ts (13 tests) 22ms
+ ✓ |infra| src/infra/clawhub.test.ts (13 tests) 20ms
+ ✓ |infra| src/infra/dotenv.test.ts (23 tests) 23ms
+ ✓ |infra| src/infra/heartbeat-runner.subagent-session-guard.test.ts (1 test) 36ms
+ ✓ |infra| src/infra/update-global.test.ts (11 tests) 17ms
+ ✓ |infra| src/infra/windows-task-restart.test.ts (5 tests) 16ms
+ ✓ |infra| src/infra/provider-usage.fetch.claude.test.ts (13 tests) 15ms
+ ✓ |infra| src/infra/openclaw-migrator/brand-rewrite.test.ts (45 tests) 14ms
+ ✓ |infra| src/infra/system-presence.test.ts (5 tests) 15ms
+ ✓ |infra| src/infra/infra-runtime.test.ts (11 tests) 18ms
+ ✓ |infra| src/infra/outbound/channel-resolution.test.ts (9 tests) 13ms
+stderr | src/infra/heartbeat-runner.cognitive-bypass.test.ts > heartbeat runner cognitive delivery bypass > bypasses disabled check for cognitive-insight reason
+Embedded agent failed before reply: Unknown model: test/model
+
+ ✓ |infra| src/infra/provider-usage.fetch.shared.test.ts (9 tests) 16ms
+ ✓ |infra| src/infra/provider-usage.fetch.minimax.test.ts (14 tests) 15ms
+ ✓ |infra| src/infra/retry-after-capture.test.ts (40 tests) 14ms
+ ✓ |infra| src/infra/transport-ready.test.ts (6 tests) 13ms
+ ✓ |infra| src/infra/update-check.test.ts (17 tests) 15ms
+ ✓ |infra| src/infra/fetch.test.ts (16 tests) 14ms
+ ✓ |infra| src/infra/outbound/delivery-queue.storage.test.ts (11 tests) 15ms
+ ✓ |infra| src/infra/lark-cli/auto-disable.test.ts (17 tests) 14ms
+ ✓ |infra| src/infra/provider-usage.fetch.codex.test.ts (8 tests) 14ms
+ ✓ |infra| src/infra/provider-usage.fetch.zai.test.ts (5 tests) 14ms
+stderr | src/infra/heartbeat-runner.cognitive-bypass.test.ts > heartbeat runner cognitive delivery bypass > bypasses disabled check for cognitive-evolution reason
+Embedded agent failed before reply: Unknown model: test/model
+
+ ✓ |infra| src/infra/heartbeat-runner.cognitive-bypass.test.ts (3 tests) 11087ms
+     ✓ bypasses disabled check for cognitive-insight reason  10509ms
+     ✓ bypasses disabled check for cognitive-evolution reason  576ms
+ ✓ |infra| src/infra/install-source-utils.test.ts (16 tests) 13ms
+ ✓ |infra| src/infra/device-identity.state-dir.test.ts (4 tests) 9ms
+ ✓ |infra| src/infra/watchdog-guard.test.ts (13 tests) 14ms
+ ✓ |infra| src/infra/heartbeat-runner.insight-delivery-live.test.ts (5 tests | 4 skipped) 14ms
+ ✓ |infra| src/infra/heartbeat-events.test.ts (8 tests) 12ms
+ ✓ |infra| src/infra/npm-registry-config.test.ts (13 tests) 12ms
+ ✓ |infra| src/infra/exec-approvals-safe-bins.test.ts (52 tests) 16ms
+ ✓ |infra| src/infra/unhandled-rejections.fatal-detection.test.ts (7 tests) 9ms
+ ✓ |infra| src/infra/outbound/message-action-params.test.ts (7 tests) 12ms
+ ✓ |infra| src/infra/exec-command-resolution.test.ts (14 tests) 12ms
+ ✓ |infra| src/infra/system-events.test.ts (24 tests) 14ms
+ ✓ |infra| src/infra/git-root.test.ts (6 tests) 9ms
+ ✓ |infra| src/infra/brew.test.ts (7 tests) 8ms
+ ✓ |infra| src/infra/archive-helpers.test.ts (15 tests) 9ms
+ ✓ |infra| src/infra/bonjour.test.ts (11 tests) 8ms
+ ✓ |infra| src/infra/agent-events.test.ts (8 tests) 9ms
+ ✓ |infra| src/infra/secret-file.test.ts (12 tests) 9ms
+ ✓ |infra| src/infra/heartbeat-degeneration-guard.test.ts (8 tests) 9ms
+ ✓ |infra| src/infra/binaries.test.ts (2 tests) 3ms
+ ✓ |infra| src/infra/install-safe-path.test.ts (23 tests) 9ms
+ ✓ |infra| src/infra/exec-approval-session-target.test.ts (15 tests) 9ms
+ ✓ |infra| src/infra/watch-node.test.ts (9 tests) 9ms
+ ✓ |infra| src/infra/exec-approval-forwarder.test.ts (17 tests) 9ms
+ ✓ |infra| src/infra/outbound/targets.test.ts (57 tests) 8ms
+ ✓ |infra| src/infra/outbound/message-action-runner.plugin-dispatch.test.ts (9 tests) 9ms
+ ✓ |infra| src/infra/ports-probe.test.ts (6 tests) 8ms
+ ✓ |infra| src/infra/net/ssrf.dispatcher.test.ts (7 tests) 8ms
+ ✓ |infra| src/infra/heartbeat-runner.scheduler.test.ts (8 tests) 11ms
+ ✓ |infra| src/infra/machine-name.test.ts (2 tests) 6ms
+ ✓ |infra| src/infra/errors.test.ts (16 tests) 7ms
+ ✓ |infra| src/infra/provider-usage.shared.test.ts (19 tests) 7ms
+ ✓ |infra| src/infra/retry-policy.test.ts (7 tests) 6ms
+ ✓ |infra| src/infra/outbound/message-action-runner.core-send.test.ts (2 tests) 8ms
+ ✓ |infra| src/infra/path-alias-guards.test.ts (3 tests) 7ms
+ ✓ |infra| src/infra/tsdown-config.test.ts (3 tests) 7ms
+ ✓ |infra| src/infra/exec-approvals-config.test.ts (24 tests) 6ms
+ ✓ |infra| src/infra/restart-handoff.test.ts (10 tests) 6ms
+ ✓ |infra| src/infra/outbound/target-resolver.test.ts (6 tests) 8ms
+ ✓ |infra| src/infra/device-auth-store.test.ts (3 tests) 8ms
+ ✓ |infra| src/infra/exec-wrapper-resolution.test.ts (84 tests) 6ms
+ ✓ |infra| src/infra/retry.test.ts (14 tests) 6ms
+ ✓ |infra| src/infra/outbound/outbound-send-service.test.ts (10 tests) 6ms
+ ✓ |infra| src/infra/format-time/format-time.test.ts (60 tests) 7ms
+ ✓ |infra| src/infra/net/ssrf.test.ts (25 tests) 5ms
+ ✓ |infra| src/infra/hardlink-guards.test.ts (4 tests) 7ms
+ ✓ |infra| src/infra/outbound/cfg-threading.guard.test.ts (3 tests) 6ms
+ ✓ |infra| src/infra/heartbeat-wake.test.ts (13 tests) 8ms
+ ✓ |infra| src/infra/shell-env.test.ts (16 tests) 7ms
+ ✓ |infra| src/infra/net/ssrf.pinning.test.ts (16 tests) 7ms
+ ✓ |infra| src/infra/http-body.test.ts (12 tests) 6ms
+ ✓ |infra| src/infra/push-apns.auth.test.ts (7 tests) 6ms
+ ✓ |infra| src/infra/heartbeat-runner.cognitive-wake-fix.test.ts (6 tests) 9ms
+ ✓ |infra| src/infra/outbound/outbound-session.test.ts (26 tests) 7ms
+ ✓ |infra| src/infra/executable-path.test.ts (4 tests) 7ms
+ ✓ |infra| src/infra/device-identity.test.ts (3 tests) 7ms
+ ✓ |infra| src/infra/process-respawn.test.ts (15 tests) 6ms
+ ✓ |infra| src/infra/detect-package-manager.test.ts (5 tests) 5ms
+ ✓ |infra| src/infra/plugin-install-path-warnings.test.ts (6 tests) 5ms
+ ✓ |infra| src/infra/outbound/message-action-runner.send-validation.test.ts (7 tests) 6ms
+ ✓ |infra| src/infra/push-apns.relay.test.ts (11 tests) 6ms
+ ✓ |infra| src/infra/approval-handler-runtime.test.ts (8 tests) 6ms
+ ✓ |infra| src/infra/install-target.test.ts (4 tests) 5ms
+ ✓ |infra| src/infra/exec-approvals-policy.test.ts (43 tests) 5ms
+ ✓ |infra| src/infra/install-flow.test.ts (5 tests) 6ms
+ ✓ |infra| src/infra/tls/gateway.test.ts (4 tests) 5ms
+ ✓ |infra| src/infra/tailscale.test.ts (15 tests) 7ms
+ ✓ |infra| src/infra/tmp-kaijibot-dir.test.ts (16 tests) 5ms
+ ✓ |infra| src/infra/widearea-dns.test.ts (17 tests) 5ms
+ ✓ |infra| src/infra/push-apns.test.ts (10 tests) 5ms
+ ✓ |infra| src/infra/state-migrations.fs.test.ts (4 tests) 7ms
+ ✓ |infra| src/infra/outbound/target-normalization.test.ts (20 tests) 6ms
+ ✓ |infra| src/infra/kaijibot-root.test.ts (9 tests) 6ms
+ ✓ |infra| src/infra/restart-sentinel.test.ts (13 tests) 6ms
+ ✓ |infra| src/infra/package-json.test.ts (5 tests) 5ms
+ ✓ |infra| src/infra/safe-open-sync.test.ts (7 tests) 5ms
+ ✓ |infra| src/infra/exec-safe-bin-policy.test.ts (90 tests) 5ms
+ ✓ |infra| src/infra/system-run-command.test.ts (41 tests) 5ms
+ ✓ |infra| src/infra/exec-safe-bin-runtime-policy.test.ts (25 tests) 5ms
+ ✓ |infra| src/infra/approval-native-runtime.test.ts (4 tests) 6ms
+ ✓ |infra| src/infra/wsl.test.ts (13 tests) 5ms
+ ✓ |infra| src/infra/npm-pack-install.test.ts (13 tests) 5ms
+ ✓ |infra| src/infra/diagnostic-events.test.ts (5 tests) 5ms
+ ✓ |infra| src/infra/plugin-approval-forwarder.test.ts (12 tests) 5ms
+ ✓ |infra| src/infra/json-utf8-bytes.test.ts (7 tests) 4ms
+ ✓ |infra| src/infra/bonjour-discovery.test.ts (4 tests) 4ms
+ ✓ |infra| src/infra/pairing-token.test.ts (3 tests) 5ms
+ ✓ |infra| src/infra/lark-cli/profiles.test.ts (20 tests) 4ms
+ ✓ |infra| src/infra/state-migrations.state-dir.test.ts (3 tests) 5ms
+ ✓ |infra| src/infra/gateway-graceful-stop.test.ts (5 tests) 4ms
+ ✓ |infra| src/infra/boundary-file-read.test.ts (7 tests) 4ms
+ ✓ |infra| src/infra/stable-node-path.test.ts (3 tests) 6ms
+ ✓ |infra| src/infra/outbound/message-action-runner.poll.test.ts (4 tests) 5ms
+ ✓ |infra| src/infra/approval-handler-bootstrap.test.ts (6 tests) 5ms
+ ✓ |infra| src/infra/approval-native-route-coordinator.test.ts (3 tests) 4ms
+ ✓ |infra| src/infra/tailnet.test.ts (4 tests) 4ms
+ ✓ |infra| src/infra/restart.deferral-timeout.test.ts (5 tests) 4ms
+ ✓ |infra| src/infra/outbound/payloads.test.ts (13 tests) 4ms
+ ✓ |infra| src/infra/approval-gateway-resolver.test.ts (5 tests) 4ms
+ ✓ |infra| src/infra/exec-approval-reply.test.ts (31 tests) 4ms
+ ✓ |infra| src/infra/unhandled-rejections.test.ts (40 tests) 4ms
+ ✓ |infra| src/infra/runtime-guard.test.ts (8 tests) 4ms
+ ✓ |infra| src/infra/ssh-config.test.ts (6 tests) 4ms
+ ✓ |infra| src/infra/net/undici-global-dispatcher.test.ts (11 tests) 4ms
+ ✓ |infra| src/infra/outbound/session-context.test.ts (4 tests) 4ms
+ ✓ |infra| src/infra/infra-store.test.ts (2 tests) 4ms
+ ✓ |infra| src/infra/lark-cli/postinstall-skills.test.ts (14 tests) 4ms
+ ✓ |infra| src/infra/outbound/identity.test.ts (5 tests) 3ms
+ ✓ |infra| src/infra/env.test.ts (9 tests) 4ms
+ ✓ |infra| src/infra/resolve-system-bin.test.ts (21 tests) 3ms
+ ✓ |infra| src/infra/exec-approvals.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/system-run-approval-binding.test.ts (17 tests) 3ms
+ ✓ |infra| src/infra/gateway-processes.test.ts (6 tests) 3ms
+ ✓ |infra| src/infra/network-discovery-display.test.ts (4 tests) 3ms
+ ✓ |infra| src/infra/vitest-config.test.ts (19 tests) 3ms
+ ✓ |infra| src/infra/secure-random.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/provider-usage.load.test.ts (5 tests) 3ms
+ ✓ |infra| src/infra/update-package-manager.test.ts (2 tests) 4ms
+ ✓ |infra| src/infra/channel-summary.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/npm-integrity.test.ts (8 tests) 3ms
+ ✓ |infra| src/infra/exec-inline-eval.test.ts (26 tests) 3ms
+ ✓ |infra| src/infra/exec-safe-bin-trust.test.ts (6 tests) 3ms
+ ✓ |infra| src/infra/npm-registry-spec.test.ts (26 tests) 3ms
+ ✓ |infra| src/infra/scp-host.test.ts (37 tests) 3ms
+ ✓ |infra| src/infra/outbound/message-action-runner.threading.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/system-run-approval-context.test.ts (8 tests) 3ms
+ ✓ |infra| src/infra/build-stamp.test.ts (1 test) 3ms
+ ✓ |infra| src/infra/heartbeat-events-filter.test.ts (20 tests) 2ms
+ ✓ |infra| src/infra/update-channels.test.ts (32 tests) 3ms
+ ✓ |infra| src/infra/skills-remote.test.ts (6 tests) 3ms
+ ✓ |infra| src/infra/abort-pattern.test.ts (6 tests) 3ms
+ ✓ |infra| src/infra/exec-host.test.ts (3 tests) 3ms
+ ✓ |infra| src/infra/ports-format.test.ts (10 tests) 3ms
+ ✓ |infra| src/infra/heartbeat-active-hours.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/windows-install-roots.test.ts (9 tests) 3ms
+ ✓ |infra| src/infra/backoff.test.ts (4 tests) 3ms
+ ✓ |infra| src/infra/outbound/outbound.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/archive-path.test.ts (21 tests) 3ms
+ ✓ |infra| src/infra/outbound/bound-delivery-router.test.ts (5 tests) 3ms
+ ✓ |infra| src/infra/provider-usage.test.ts (5 tests) 3ms
+ ✓ |infra| src/infra/channel-activity.test.ts (4 tests) 3ms
+ ✓ |infra| src/infra/pairing-pending.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/heartbeat-reason.test.ts (41 tests) 2ms
+ ✓ |infra| src/infra/path-guards.test.ts (21 tests) 3ms
+ ✓ |infra| src/infra/install-from-npm-spec.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/outbound/sanitize-text.test.ts (15 tests) 2ms
+ ✓ |infra| src/infra/outbound/delivery-queue.policy.test.ts (22 tests) 2ms
+ ✓ |infra| src/infra/exec-wrapper-trust-plan.test.ts (7 tests) 2ms
+ ✓ |infra| src/infra/gateway-processes.port.test.ts (6 tests) 2ms
+ ✓ |infra| src/infra/clipboard.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/channel-runtime-context.test.ts (2 tests) 3ms
+ ✓ |infra| src/infra/pairing-files.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/fixed-window-rate-limit.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/outbound/envelope.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/canvas-host-url.test.ts (8 tests) 2ms
+ ✓ |infra| src/infra/channel-approval-auth.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/provider-usage.format.test.ts (10 tests) 2ms
+ ✓ |infra| src/infra/format-time/parse-offsetless-zoned-datetime.test.ts (8 tests) 2ms
+ ✓ |infra| src/infra/gateway-process-argv.test.ts (10 tests) 2ms
+ ✓ |infra| src/infra/home-dir.test.ts (21 tests) 2ms
+ ✓ |infra| src/infra/diagnostic-flags.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/ports-lsof.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/warning-filter.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/outbound/format.test.ts (14 tests) 2ms
+ ✓ |infra| src/infra/approval-turn-source.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/lark-cli/resolve.test.ts (7 tests) 3ms
+ ✓ |infra| src/infra/text-similarity.contract.test.ts (13 tests) 2ms
+ ✓ |infra| src/infra/abort-signal.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/lark-cli/install-skills.test.ts (6 tests) 2ms
+ ✓ |infra| src/infra/heartbeat-visibility.test.ts (13 tests) 2ms
+ ✓ |infra| src/infra/non-fatal-cleanup.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/path-prepend.test.ts (16 tests) 2ms
+ ✓ |infra| src/infra/outbound/directory-cache.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/channels-status-issues.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/os-summary.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/kaijibot-exec-env.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/outbound/channel-target.test.ts (6 tests) 2ms
+ ✓ |infra| src/infra/cli-root-options.test.ts (15 tests) 2ms
+ ✓ |infra| src/infra/approval-native-delivery.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/exec-allowlist-pattern.test.ts (10 tests | 1 skipped) 2ms
+ ✓ |infra| src/infra/outbound/conversation-id.test.ts (13 tests) 2ms
+ ✓ |infra| src/infra/net/proxy-env.test.ts (9 tests) 2ms
+ ✓ |infra| src/infra/bonjour-ciao.test.ts (7 tests) 2ms
+ ✓ |infra| src/infra/shell-inline-command.test.ts (9 tests) 2ms
+ ✓ |infra| src/infra/parse-finite-number.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/state-migrations.session-roundtrip.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/exec-safe-bin-semantics.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/install-mode-options.test.ts (6 tests) 2ms
+ ✓ |infra| src/infra/network-interfaces.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/exec-safety.test.ts (12 tests) 2ms
+ ✓ |infra| src/infra/exec-approval-command-display.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/outbound/target-errors.test.ts (13 tests) 2ms
+ ✓ |infra| src/infra/gateway-port-pattern.test.ts (10 tests) 2ms
+ ✓ |infra| src/infra/supervisor-markers.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/plain-object.test.ts (14 tests) 2ms
+ ✓ |infra| src/infra/outbound/targets-loaded.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/exec-allowlist-matching.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/outbound/abort.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/path-safety.test.ts (11 tests) 2ms
+ ✓ |infra| src/infra/is-main.test.ts (8 tests) 2ms
+ ✓ |infra| src/infra/dedupe.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/outbound/best-effort-delivery.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/vitest-e2e-config.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/system-message.test.ts (9 tests) 2ms
+ ✓ |infra| src/infra/system-run-normalize.test.ts (7 tests) 2ms
+ ✓ |infra| src/infra/approval-request-filters.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/google-api-base-url.test.ts (7 tests) 2ms
+ ✓ |infra| src/infra/changelog-unreleased.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/node-shell.test.ts (2 tests) 2ms
+ ✓ |infra| src/infra/gemini-auth.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/package-tag.test.ts (10 tests) 2ms
+ ✓ |infra| src/infra/tls/fingerprint.test.ts (3 tests) 1ms
+ ✓ |infra| src/infra/file-identity.test.ts (8 tests) 2ms
+ ✓ |infra| src/infra/map-size.test.ts (4 tests) 2ms
+ ✓ |infra| src/infra/ssh-tunnel.test.ts (3 tests) 2ms
+ ✓ |infra| src/infra/host-env-security.policy-parity.test.ts (2 tests | 1 skipped) 2ms
+ ✓ |infra| src/infra/runtime-status.test.ts (5 tests) 2ms
+ ✓ |infra| src/infra/net/hostname.test.ts (6 tests) 1ms
+ ✓ |infra| src/infra/bonjour-errors.test.ts (4 tests) 1ms
+ ✓ |infra| src/infra/outbound/thread-id.test.ts (7 tests) 2ms
+ ✓ |infra| src/infra/approval-errors.test.ts (4 tests) 1ms
+ ✓ |infra| src/infra/ws.test.ts (3 tests) 1ms
+ ✓ |infra| src/infra/approval-native-target-key.test.ts (2 tests) 1ms
+ ✓ |infra| src/infra/backup-create.test.ts (2 tests) 1ms
+ ✓ |infra| src/infra/approval-native-route-notice.test.ts (4 tests) 1ms
+ ✓ |infra| src/infra/prototype-keys.test.ts (1 test) 1ms
+ ✓ |infra| src/infra/outbound/tool-payload.test.ts (1 test) 1ms
+
+ Test Files  317 passed (317)
+      Tests  3615 passed | 7 skipped (3622)
+   Start at  19:38:06
+   Duration  17.18s (transform 1.93s, setup 988ms, import 25.72s, tests 30.82s, environment 13ms)
+

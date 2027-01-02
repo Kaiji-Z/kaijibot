@@ -1,0 +1,15 @@
+tsgo exit=0
+lint exit=1
+format exit=1
+check exit=1
+check:ci exit=0
+build exit=0
+lane-cron exit=0
+lane-gateway exit=0
+lane-infra exit=0
+lane-cognitive exit=1
+lane-config exit=0
+lane-auto-reply exit=0
+lane-agents exit=1
+full-suite exit=0
+DONE

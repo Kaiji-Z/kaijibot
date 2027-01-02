@@ -1,0 +1,99 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/cognitive/evolution/hard-trigger.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |unit| src/cognitive/evolution/hard-trigger.test.ts (11 tests | 3 failed) 117ms
+     ✓ enqueues evolution signal and requests heartbeat once a turn reaches six tool calls 86ms
+     × raises no signal below six tool calls — three used to be enough 3ms
+     × reads the threshold from cognitive.evolution.minToolCalls 1ms
+     × falls back to six when the configured threshold is not a usable integer 0ms
+     ✓ routes signal to original session, not heartbeat session 0ms
+     ✓ skips when trigger is not user/manual/undefined 0ms
+     ✓ skips when the cognitive layer or evolution is disabled 0ms
+     ✓ signal text includes stats but not tool sequence 0ms
+     ✓ signal text includes guidance for user review 0ms
+     ✓ signal includes existing skills when configDir has skills 26ms
+     ✓ signal works without configDir (backward compat) 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/cognitive/evolution/hard-trigger.test.ts > evaluateHardTrigger > raises no signal below six tool calls — three used to be enough
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 2 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      "[Evolution Signal] 刚完成的任务涉及 3 次工具调用（3 种），持续 5 秒。
+    
+    请根据对话上下文自主判断：这个任务模式是否值得做成可复用技能？
+    优先检查已有技能是否能覆盖——如果能，用 patch_skill 改进已有技能。
+    如果确实需要新技能，调用 evaluate_skill_evolution 工具生成技能草稿，然后让用户审核。
+    如果觉得不值得，忽略即可。",
+      Object {
+        "sessionKey": "agent:main:feishu:direct:ou_test",
+      },
+    ]
+
+  2nd vi.fn() call:
+
+    Array [
+      "[Evolution Signal] 刚完成的任务涉及 5 次工具调用（5 种），持续 5 秒。
+    
+    请根据对话上下文自主判断：这个任务模式是否值得做成可复用技能？
+    优先检查已有技能是否能覆盖——如果能，用 patch_skill 改进已有技能。
+    如果确实需要新技能，调用 evaluate_skill_evolution 工具生成技能草稿，然后让用户审核。
+    如果觉得不值得，忽略即可。",
+      Object {
+        "sessionKey": "agent:main:feishu:direct:ou_test",
+      },
+    ]
+
+
+Number of calls: 2
+
+ ❯ src/cognitive/evolution/hard-trigger.test.ts:55:29
+     53|     await evaluateHardTrigger(params(5));
+     54|
+     55|     expect(mockEnqueue).not.toHaveBeenCalled();
+       |                             ^
+     56|     expect(mockHeartbeat).not.toHaveBeenCalled();
+     57|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| src/cognitive/evolution/hard-trigger.test.ts > evaluateHardTrigger > reads the threshold from cognitive.evolution.minToolCalls
+TypeError: mockEnqueue.mock.calls[0][0].toContain is not a function
+ ❯ src/cognitive/evolution/hard-trigger.test.ts:76:53
+     74|
+     75|     expect(mockEnqueue).toHaveBeenCalledTimes(2);
+     76|     expect((mockEnqueue.mock.calls[0][0] as string).toContain("3 次工具调用…
+       |                                                     ^
+     77|     expect((mockEnqueue.mock.calls[1][0] as string).toContain("1 次工具调用…
+     78|     expect(DEFAULT_EVOLUTION_MIN_TOOL_CALLS).toBe(6);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| src/cognitive/evolution/hard-trigger.test.ts > evaluateHardTrigger > falls back to six when the configured threshold is not a usable integer
+TypeError: resolveEvolutionMinToolCalls is not a function
+ ❯ src/cognitive/evolution/hard-trigger.test.ts:84:12
+     82|     const { resolveEvolutionMinToolCalls } = await import("./hard-trig…
+     83|
+     84|     expect(resolveEvolutionMinToolCalls(undefined)).toBe(6);
+       |            ^
+     85|     expect(resolveEvolutionMinToolCalls({} as never)).toBe(6);
+     86|     expect(resolveEvolutionMinToolCalls({ cognitive: { evolution: { mi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+   Start at  18:57:59
+   Duration  190ms (transform 58ms, setup 5ms, import 23ms, tests 117ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

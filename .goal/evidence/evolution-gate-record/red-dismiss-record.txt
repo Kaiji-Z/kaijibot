@@ -1,0 +1,40 @@
+
+> kaijibot@2027.1.2 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/infra/heartbeat-runner.cognitive-evolution.test.ts
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ❯ |infra| src/infra/heartbeat-runner.cognitive-evolution.test.ts (8 tests | 1 failed) 105ms
+     ✓ runs agent turn directly in base session (no :heartbeat suffix) for cognitive-evolution reason 36ms
+     ✓ consumes events from base session after agent turn 14ms
+     ✓ consumes multiple events from base session 12ms
+     ✓ uses evolution-specific prompt instead of heartbeat prompt 12ms
+     ✓ stays silent when the agent answers the signal with HEARTBEAT_OK — not worth a skill is not news 1ms
+     × leaves a record when the signal is dismissed — the machine keeps what the user is not told 3ms
+     ✓ leaves no dismissal record when the agent answers the signal with words 13ms
+     ✓ delivers a real reply as before: worth a skill is news 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/heartbeat-runner.cognitive-evolution.test.ts > cognitive-evolution system event delivery through base session (no isolation) > leaves a record when the signal is dismissed — the machine keeps what the user is not told
+Error: ENOENT: no such file or directory, open '/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-vitest-55VME6/cognitive/evolution/audit.jsonl'
+ ❯ prefix src/infra/heartbeat-runner.cognitive-evolution.test.ts:268:26
+    266|         });
+    267|
+    268|         const entries = (await readFile(auditPath, "utf8"))
+       |                          ^
+    269|           .trim()
+    270|           .split("\n")
+ ❯ withTempHeartbeatSandbox src/infra/heartbeat-runner.test-utils.ts:80:12
+ ❯ src/infra/heartbeat-runner.cognitive-evolution.test.ts:243:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  19:04:16
+   Duration  1.94s (transform 692ms, setup 6ms, import 1.79s, tests 105ms, environment 0ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
