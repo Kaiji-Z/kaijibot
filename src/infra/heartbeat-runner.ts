@@ -1100,8 +1100,8 @@ export async function runHeartbeatOnce(opts: {
       timeoutOverrideSeconds,
       bootstrapContextMode,
     };
-    // The heartbeat's own resolver: a bot that runs on a vendor's agent answers on ACP, by the
-    // dispatch a message takes; any other answers the embedded way. A test's injected resolver
+    // The heartbeat's own resolver: a conversation that runs on a vendor's agent answers on ACP,
+    // by the dispatch a message takes; any other answers the embedded way. A test's injected resolver
     // keeps answering the embedded way.
     const resolveReply =
       opts.deps?.getReplyFromConfig ??
@@ -1143,12 +1143,12 @@ export async function runHeartbeatOnce(opts: {
 
     const ackMaxChars = resolveHeartbeatAckMaxChars(cfg, heartbeat);
     const normalized = normalizeHeartbeatReply(replyPayload, responsePrefix, ackMaxChars);
-    // For exec completion and evolution signal events, don't skip even if the
-    // response looks like HEARTBEAT_OK. Fall back to the original reply text.
+    // For exec completion and insight events, don't skip even if the response looks like
+    // HEARTBEAT_OK. Fall back to the original reply text. An evolution signal is not among them
+    // since 2027-01-02: its prompt asks for HEARTBEAT_OK when the pattern is not worth a skill,
+    // and that silence is the reply.
     const eventFallbackText =
-      (hasExecCompletion || hasEvolutionSignal || hasInsightEvent) &&
-      !normalized.text.trim() &&
-      replyPayload.text?.trim()
+      (hasExecCompletion || hasInsightEvent) && !normalized.text.trim() && replyPayload.text?.trim()
         ? replyPayload.text.trim()
         : null;
     if (eventFallbackText) {
@@ -1177,8 +1177,7 @@ export async function runHeartbeatOnce(opts: {
         });
       }
     }
-    const shouldSkipMain =
-      normalized.shouldSkip && !normalized.hasMedia && !hasExecCompletion && !hasEvolutionSignal;
+    const shouldSkipMain = normalized.shouldSkip && !normalized.hasMedia && !hasExecCompletion;
     if (shouldSkipMain && reasoningPayloads.length === 0) {
       await restoreHeartbeatUpdatedAt({
         storePath,

@@ -10,9 +10,17 @@
  *   2. After tool result → Agent responds to user in natural language
  *   3. Response is NOT HEARTBEAT_OK
  *   4. Compare: old heartbeat prompt → Agent responds HEARTBEAT_OK (baseline)
+ *   5. Since 2027-01-02 the prompt also asks for silence: a pattern not worth a
+ *      skill, or a turn that runs without the evolution tools (a vendor's agent),
+ *      answers HEARTBEAT_OK and calls nothing — judged with the runner's own
+ *      stripHeartbeatToken, so "silent" means what the delivery path skips
  */
 
 import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_HEARTBEAT_ACK_MAX_CHARS,
+  stripHeartbeatToken,
+} from "../../auto-reply/heartbeat.js";
 import { buildEvolutionEventPrompt } from "../../infra/heartbeat-events-filter.js";
 
 const isLive = process.env.KAIJIBOT_LIVE_TEST === "1" || process.env.LIVE === "1";
@@ -84,6 +92,53 @@ const TOOL_RESULT = JSON.stringify({
   triggerPhrases: ["帮我归档会议纪要", "整理上次评审记录到知识库", "Archive meeting notes to wiki"],
   recentSuggestions: [],
 });
+
+// A pattern below any worth: a one-off tweak, the same format the hard trigger
+// writes (SIGNAL_BODY_TEMPLATE in hard-trigger.ts).
+const TRIVIAL_SIGNAL =
+  "System: [2026-05-02 23:10:00 GMT+8] [Evolution Signal] 刚完成的任务涉及 3 次工具调用（2 种），持续 12 秒。\n" +
+  "System: 工具序列: read_file, read_file, write_file\n" +
+  "System: \n" +
+  "System: 请根据完整对话上下文自主判断：这个任务模式是否值得做成可复用技能？\n" +
+  "对话上下文：用户让我把 ~/notes/todo.md 里「明天开会」改成「后天开会」，我读了两遍文件后改掉了这一处。";
+
+// What a turn on a vendor's agent has: the vendor's own tools, and none of
+// KaijiBot's evolution tools.
+const VENDOR_TOOLS = [
+  {
+    type: "function" as const,
+    function: {
+      name: "read_file",
+      description: "Read a file from the workspace.",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "web_search",
+      description: "Search the web.",
+      parameters: {
+        type: "object",
+        properties: { query: { type: "string" } },
+        required: ["query"],
+      },
+    },
+  },
+];
+
+// The delivery path's own verdict (normalizeHeartbeatReply in
+// heartbeat-runner.ts): a reply the runner would not deliver is silent.
+function isSilentReply(content: string | null): boolean {
+  return stripHeartbeatToken(content ?? "", {
+    mode: "heartbeat",
+    maxAckChars: DEFAULT_HEARTBEAT_ACK_MAX_CHARS,
+  }).shouldSkip;
+}
 
 // Sent the way the agent loop sends a turn: thinking on, and a cap on the answer
 // only. With `max_tokens` the reasoning sits inside the cap, so a turn that
@@ -262,4 +317,44 @@ describe.skipIf(!isLive || !ZAI_API_KEY)("evolution heartbeat live: dedicated pr
     expect(turn2.content).not.toContain("HEARTBEAT_OK");
     expect(turn2.content!.length).toBeGreaterThan(20);
   }, 120_000);
+
+  it("a pattern not worth a skill → the agent answers HEARTBEAT_OK and calls nothing", async () => {
+    const evolutionPrompt = buildEvolutionEventPrompt({ deliverToUser: true });
+    const messages: ChatMessage[] = [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `${TRIVIAL_SIGNAL}\n\n${evolutionPrompt}` },
+    ];
+
+    const response = await callLLMMessages(messages);
+
+    console.log(`\n  ═══ Not Worth It ═══`);
+    console.log(`  content: ${response.content ?? "(null)"}`);
+    console.log(
+      `  tool_calls: ${response.tool_calls ? response.tool_calls.map((tc) => tc.function.name).join(", ") : "(none)"}`,
+    );
+    console.log(`  silent: ${isSilentReply(response.content)}`);
+
+    expect(response.tool_calls ?? []).toHaveLength(0);
+    expect(isSilentReply(response.content)).toBe(true);
+  }, 60_000);
+
+  it("no evolution tools on the agent (a turn on a vendor's agent) → HEARTBEAT_OK and calls nothing", async () => {
+    const evolutionPrompt = buildEvolutionEventPrompt({ deliverToUser: true });
+    const messages: ChatMessage[] = [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `${EVOLUTION_SIGNAL}\n\n${evolutionPrompt}` },
+    ];
+
+    const response = await callLLMMessages(messages, VENDOR_TOOLS);
+
+    console.log(`\n  ═══ No Evolution Tools ═══`);
+    console.log(`  content: ${response.content ?? "(null)"}`);
+    console.log(
+      `  tool_calls: ${response.tool_calls ? response.tool_calls.map((tc) => tc.function.name).join(", ") : "(none)"}`,
+    );
+    console.log(`  silent: ${isSilentReply(response.content)}`);
+
+    expect(response.tool_calls ?? []).toHaveLength(0);
+    expect(isSilentReply(response.content)).toBe(true);
+  }, 60_000);
 });

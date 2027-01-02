@@ -189,14 +189,15 @@ describe("cognitive-evolution system event delivery through base session (no iso
         expect(calledBody).toBeTruthy();
         const expectedPrompt = buildEvolutionEventPrompt({ deliverToUser: true });
         expect(calledBody).toContain(expectedPrompt.split("\n")[0]);
-        expect(calledBody).not.toContain("HEARTBEAT_OK");
+        // Not the periodic-tasks prompt (its own silent token is part of the evolution prompt now).
+        expect(calledBody).not.toContain("After completing all due tasks");
         expect(calledBody).not.toContain("Read HEARTBEAT.md");
       },
       { prefix: "kaijibot-evo-4-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
     );
   });
 
-  it("does not skip response even if agent replies with HEARTBEAT_OK", async () => {
+  it("stays silent when the agent answers the signal with HEARTBEAT_OK — not worth a skill is not news", async () => {
     await withTempHeartbeatSandbox(
       async ({ tmpDir, storePath, replySpy }) => {
         const { cfg, sessionKey } = await createConfig(tmpDir, storePath);
@@ -204,7 +205,8 @@ describe("cognitive-evolution system event delivery through base session (no iso
           messageId: "m1",
           chatId: "-100155462274",
         });
-        // Agent replies HEARTBEAT_OK — evolution signal prevents skip
+        // The prompt's own way to say "not worth it" (2027-01-02): until then the runner did not
+        // skip an evolution reply that looked like the token, and delivered it as the message.
         replySpy.mockResolvedValue({
           text: "HEARTBEAT_OK",
         });
@@ -223,9 +225,45 @@ describe("cognitive-evolution system event delivery through base session (no iso
         });
 
         expect(result.status).toBe("ran");
+        // The signal is consumed: it was put before the agent, and the agent judged it.
         expect(peekSystemEventEntries(sessionKey)).toHaveLength(0);
+        // Nothing reaches the channel: neither the token nor a stand-in for it.
+        expect(sendTelegram).not.toHaveBeenCalled();
       },
       { prefix: "kaijibot-evo-5-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
+    );
+  });
+
+  it("delivers a real reply as before: worth a skill is news", async () => {
+    await withTempHeartbeatSandbox(
+      async ({ tmpDir, storePath, replySpy }) => {
+        const { cfg, sessionKey } = await createConfig(tmpDir, storePath);
+        const sendTelegram = vi.fn().mockResolvedValue({
+          messageId: "m1",
+          chatId: "-100155462274",
+        });
+        replySpy.mockResolvedValue({
+          text: "这个模式值得做成技能，我来生成草稿。",
+        });
+        enqueueSystemEvent(EVOLUTION_SIGNAL_TEXT, { sessionKey });
+
+        await runHeartbeatOnce({
+          cfg,
+          agentId: "main",
+          reason: "cognitive-evolution",
+          deps: {
+            getReplyFromConfig: replySpy,
+            telegram: sendTelegram,
+            getQueueSize: () => 0,
+            nowMs: () => Date.now(),
+          },
+        });
+
+        expect(sendTelegram).toHaveBeenCalledTimes(1);
+        const sent = JSON.stringify(sendTelegram.mock.calls[0]);
+        expect(sent).toContain("这个模式值得做成技能，我来生成草稿。");
+      },
+      { prefix: "kaijibot-evo-6-", unsetEnvVars: ["TELEGRAM_BOT_TOKEN"] },
     );
   });
 });
