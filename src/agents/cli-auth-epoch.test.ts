@@ -6,52 +6,27 @@ import {
   setCliAuthEpochTestDeps,
 } from "./cli-auth-epoch.js";
 
+// The epoch is the auth profile's: a vendor CLI's own login is not read (2027-01-02), so a run
+// without a profile has none and the store is the only thing that moves it.
 describe("resolveCliAuthEpoch", () => {
   afterEach(() => {
     resetCliAuthEpochTestDeps();
   });
 
-  it("returns undefined when no local or auth-profile credentials exist", async () => {
+  it("returns undefined without an auth profile, and for a profile the store does not have", async () => {
     setCliAuthEpochTestDeps({
-      readClaudeCliCredentialsCached: () => null,
-      readCodexCliCredentialsCached: () => null,
       loadAuthProfileStoreForRuntime: () => ({
         version: 1,
         profiles: {},
       }),
     });
 
-    await expect(resolveCliAuthEpoch({ provider: "claude-cli" })).resolves.toBeUndefined();
-    await expect(
-      resolveCliAuthEpoch({
-        provider: "google-gemini-cli",
-        authProfileId: "google:work",
-      }),
-    ).resolves.toBeUndefined();
+    await expect(resolveCliAuthEpoch({})).resolves.toBeUndefined();
+    await expect(resolveCliAuthEpoch({ authProfileId: "  " })).resolves.toBeUndefined();
+    await expect(resolveCliAuthEpoch({ authProfileId: "google:work" })).resolves.toBeUndefined();
   });
 
-  it("changes when claude cli credentials change", async () => {
-    let access = "access-a";
-    setCliAuthEpochTestDeps({
-      readClaudeCliCredentialsCached: () => ({
-        type: "oauth",
-        provider: "anthropic",
-        access,
-        refresh: "refresh",
-        expires: 1,
-      }),
-    });
-
-    const first = await resolveCliAuthEpoch({ provider: "claude-cli" });
-    access = "access-b";
-    const second = await resolveCliAuthEpoch({ provider: "claude-cli" });
-
-    expect(first).toBeDefined();
-    expect(second).toBeDefined();
-    expect(second).not.toBe(first);
-  });
-
-  it("changes when auth profile credentials change", async () => {
+  it("changes when the auth profile's credential changes, and stays put while it does", async () => {
     let store: AuthProfileStore = {
       version: 1,
       profiles: {
@@ -68,10 +43,8 @@ describe("resolveCliAuthEpoch", () => {
       loadAuthProfileStoreForRuntime: () => store,
     });
 
-    const first = await resolveCliAuthEpoch({
-      provider: "google-gemini-cli",
-      authProfileId: "anthropic:work",
-    });
+    const first = await resolveCliAuthEpoch({ authProfileId: "anthropic:work" });
+    const again = await resolveCliAuthEpoch({ authProfileId: "anthropic:work" });
     store = {
       version: 1,
       profiles: {
@@ -84,61 +57,25 @@ describe("resolveCliAuthEpoch", () => {
         },
       },
     };
-    const second = await resolveCliAuthEpoch({
-      provider: "google-gemini-cli",
-      authProfileId: "anthropic:work",
-    });
+    const second = await resolveCliAuthEpoch({ authProfileId: "anthropic:work" });
 
     expect(first).toBeDefined();
+    expect(again).toBe(first);
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
   });
 
-  it("mixes local codex and auth-profile state", async () => {
-    let access = "local-access-a";
-    let refresh = "profile-refresh-a";
+  it("reads the store read-only, without a keychain prompt", async () => {
+    const loads: Array<unknown> = [];
     setCliAuthEpochTestDeps({
-      readCodexCliCredentialsCached: () => ({
-        type: "oauth",
-        provider: "openai-codex",
-        access,
-        refresh: "local-refresh",
-        expires: 1,
-        accountId: "acct-1",
-      }),
-      loadAuthProfileStoreForRuntime: () => ({
-        version: 1,
-        profiles: {
-          "openai:work": {
-            type: "oauth",
-            provider: "openai",
-            access: "profile-access",
-            refresh,
-            expires: 1,
-          },
-        },
-      }),
+      loadAuthProfileStoreForRuntime: (...args) => {
+        loads.push(args);
+        return { version: 1, profiles: {} };
+      },
     });
 
-    const first = await resolveCliAuthEpoch({
-      provider: "codex-cli",
-      authProfileId: "openai:work",
-    });
-    access = "local-access-b";
-    const second = await resolveCliAuthEpoch({
-      provider: "codex-cli",
-      authProfileId: "openai:work",
-    });
-    refresh = "profile-refresh-b";
-    const third = await resolveCliAuthEpoch({
-      provider: "codex-cli",
-      authProfileId: "openai:work",
-    });
+    await resolveCliAuthEpoch({ authProfileId: "anthropic:work" });
 
-    expect(first).toBeDefined();
-    expect(second).toBeDefined();
-    expect(third).toBeDefined();
-    expect(second).not.toBe(first);
-    expect(third).not.toBe(second);
+    expect(loads).toEqual([[undefined, { readOnly: true, allowKeychainPrompt: false }]]);
   });
 });

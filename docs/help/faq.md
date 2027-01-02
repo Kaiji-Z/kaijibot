@@ -547,13 +547,11 @@ Quick answers plus deeper troubleshooting for real-world setups (local dev, VPS,
   </Accordion>
 
   <Accordion title="Do you support Claude subscription auth (Claude Pro or Max)?">
-    Yes.
+    Through the `claude-cli` backend, which drives the vendor's own `claude`
+    command (`claude -p`) on the CLI's own sign-in. KaijiBot does not read what
+    Claude CLI keeps to log in, and does not reuse that login for API calls.
 
-    Anthropic staff told us this usage is allowed again, so KaijiBot treats
-    Claude CLI reuse and `claude -p` usage as sanctioned for this integration
-    unless Anthropic publishes a new policy.
-
-    Anthropic setup-token is still available as a supported KaijiBot token path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
+    Anthropic setup-token is available as a supported KaijiBot token path.
     For production or multi-user workloads, Anthropic API key auth is still the
     safer, more predictable choice. If you want other subscription-style hosted
     options in KaijiBot, see [OpenAI](/providers/openai), [Qwen / Model
@@ -2530,8 +2528,8 @@ for usage/billing and raise limits as needed.
     This means the run is pinned to an Anthropic auth profile, but the Gateway
     can't find it in its auth store.
 
-    - **Use Claude CLI**
-      - Run `kaijibot models auth login --provider anthropic --method cli --set-default` on the gateway host.
+    - **Use the Claude CLI backend (drives `claude` on its own sign-in)**
+      - Set the model to `claude-cli/claude-sonnet-4-6` in `agents.defaults.model.primary` (or as a fallback).
     - **If you want to use an API key instead**
       - Put `ANTHROPIC_API_KEY` in `~/.kaijibot/.env` on the **gateway host**.
       - Clear any pinned order that forces a missing profile:

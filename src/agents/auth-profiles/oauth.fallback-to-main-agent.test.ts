@@ -21,12 +21,6 @@ vi.mock("../../agent-engine/oauth-providers.js", async () => {
   };
 });
 
-vi.mock("../cli-credentials.js", () => ({
-  readCodexCliCredentialsCached: () => null,
-  readMiniMaxCliCredentialsCached: () => null,
-  resetCliCredentialCachesForTest: () => undefined,
-}));
-
 vi.mock("../../plugins/provider-runtime.runtime.js", () => ({
   buildProviderAuthDoctorHintWithPlugin: async () => null,
   formatProviderAuthProfileApiKeyWithPlugin: async (params: { context?: { access?: string } }) =>
@@ -40,7 +34,6 @@ vi.mock("../../plugins/provider-runtime.js", () => ({
 
 afterAll(() => {
   vi.doUnmock("../../agent-engine/oauth-providers.js");
-  vi.doUnmock("../cli-credentials.js");
   vi.doUnmock("../../plugins/provider-runtime.runtime.js");
   vi.doUnmock("../../plugins/provider-runtime.js");
 });

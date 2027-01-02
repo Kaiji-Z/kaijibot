@@ -77,11 +77,6 @@ vi.mock("../plugins/provider-runtime.js", async () => {
   };
 });
 
-vi.mock("./cli-credentials.js", () => ({
-  readCodexCliCredentialsCached: () => null,
-  readMiniMaxCliCredentialsCached: () => null,
-}));
-
 beforeEach(() => {
   clearRuntimeAuthProfileStoreSnapshots();
 });

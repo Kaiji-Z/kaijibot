@@ -349,7 +349,7 @@ describe("ensureAuthProfileStore", () => {
     }
   });
 
-  it("exposes Codex CLI auth without persisting copied tokens into auth-profiles.json", () => {
+  it("does not copy a Codex CLI login into auth profiles — the external-CLI sync is gone", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "kaijibot-codex-external-sync-"));
     const previousCodexHome = process.env.CODEX_HOME;
     const previousAgentDir = process.env.KAIJIBOT_AGENT_DIR;
@@ -383,13 +383,9 @@ describe("ensureAuthProfileStore", () => {
       clearRuntimeAuthProfileStoreSnapshots();
 
       const store = ensureAuthProfileStore(agentDir);
-      expect(store.profiles["openai-codex:default"]).toMatchObject({
-        type: "oauth",
-        provider: "openai-codex",
-        access: "codex-access-token",
-        refresh: "codex-refresh-token",
-      });
-
+      // Until 2027-01-02 the store read CODEX_HOME/auth.json and copied the login in; a vendor
+      // CLI's credential file is not read now, so the profile is not there.
+      expect(store.profiles["openai-codex:default"]).toBeUndefined();
       expect(fs.existsSync(path.join(agentDir, "auth-profiles.json"))).toBe(false);
     } finally {
       clearRuntimeAuthProfileStoreSnapshots();

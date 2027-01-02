@@ -2,19 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CLAUDE_CLI_PROFILE_ID } from "../agents/auth-profiles/constants.js";
-import type { AuthProfileStore } from "../agents/auth-profiles/types.js";
 import {
   noteClaudeCliHealth,
   resolveClaudeCliProjectDirForWorkspace,
 } from "./doctor-claude-cli.js";
-
-function createStore(profiles: AuthProfileStore["profiles"] = {}): AuthProfileStore {
-  return {
-    version: 1,
-    profiles,
-  };
-}
 
 async function withTempHome<T>(
   run: (params: { homeDir: string; workspaceDir: string }) => Promise<T> | T,
@@ -44,25 +35,21 @@ describe("resolveClaudeCliProjectDirForWorkspace", () => {
   });
 });
 
+// The note is about the CLI backend — the binary and the two directories. How the CLI is signed
+// in is its own business: since 2027-01-02 nothing reads its credentials, so the note has no
+// "headless auth" line and names no auth profile.
 describe("noteClaudeCliHealth", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("stays quiet when Claude CLI is not configured or detected", () => {
+  it("stays quiet when the Claude CLI backend is not configured", () => {
     const noteFn = vi.fn();
-    noteClaudeCliHealth(
-      {},
-      {
-        noteFn,
-        store: createStore(),
-        readClaudeCliCredentials: () => null,
-      },
-    );
+    noteClaudeCliHealth({}, { noteFn });
     expect(noteFn).not.toHaveBeenCalled();
   });
 
-  it("reports a healthy claude-cli setup with the resolved Claude project dir", async () => {
+  it("reports the binary, the sign-in rule and the two directories of a healthy setup", async () => {
     await withTempHome(({ homeDir, workspaceDir }) => {
       const projectDir = resolveClaudeCliProjectDirForWorkspace({ workspaceDir, homeDir });
       fs.mkdirSync(projectDir, { recursive: true });
@@ -80,19 +67,6 @@ describe("noteClaudeCliHealth", () => {
           homeDir,
           workspaceDir,
           noteFn,
-          store: createStore({
-            [CLAUDE_CLI_PROFILE_ID]: {
-              type: "oauth",
-              provider: "claude-cli",
-              access: "token-a",
-              refresh: "token-r",
-              expires: Date.now() + 60_000,
-            },
-          }),
-          readClaudeCliCredentials: () => ({
-            type: "oauth",
-            expires: Date.now() + 60_000,
-          }),
           resolveCommandPath: () => "/opt/homebrew/bin/claude",
         },
       );
@@ -101,25 +75,25 @@ describe("noteClaudeCliHealth", () => {
       expect(noteFn.mock.calls[0]?.[1]).toBe("Claude CLI");
       const body = String(noteFn.mock.calls[0]?.[0]);
       expect(body).toContain("Binary: /opt/homebrew/bin/claude.");
-      expect(body).toContain("Headless Claude auth: OK (oauth).");
-      expect(body).toContain(
-        `KaijiBot auth profile: ${CLAUDE_CLI_PROFILE_ID} (provider claude-cli).`,
-      );
+      expect(body).toContain("claude auth login");
       expect(body).toContain("Workspace:");
       expect(body).toContain("(writable).");
       expect(body).toContain("Claude project dir:");
       expect(body).toContain("(present).");
+      expect(body).not.toContain("Headless");
+      expect(body).not.toContain("auth profile");
+      expect(body).not.toContain("--method cli");
     });
   });
 
-  it("explains the exact bad wiring when the claude-cli auth profile is missing", async () => {
+  it("names the way on when the binary is missing and the project dir is not there yet", async () => {
     await withTempHome(({ homeDir, workspaceDir }) => {
       const noteFn = vi.fn();
       noteClaudeCliHealth(
         {
           agents: {
             defaults: {
-              model: { primary: "claude-cli/claude-sonnet-4-6" },
+              cliBackends: { "claude-cli": { command: "claude" } },
             },
           },
         },
@@ -127,52 +101,16 @@ describe("noteClaudeCliHealth", () => {
           homeDir,
           workspaceDir,
           noteFn,
-          store: createStore(),
-          readClaudeCliCredentials: () => ({
-            type: "oauth",
-            expires: Date.now() + 60_000,
-          }),
-          resolveCommandPath: () => "/opt/homebrew/bin/claude",
-        },
-      );
-
-      const body = String(noteFn.mock.calls[0]?.[0]);
-      expect(body).toContain("Headless Claude auth: OK (oauth).");
-      expect(body).toContain(`KaijiBot auth profile: missing (${CLAUDE_CLI_PROFILE_ID})`);
-      expect(body).toContain(
-        "kaijibot models auth login --provider anthropic --method cli --set-default",
-      );
-      expect(body).toContain(
-        "not created yet; it appears after the first Claude CLI turn in this workspace",
-      );
-    });
-  });
-
-  it("warns when Claude auth is not readable headlessly", async () => {
-    await withTempHome(({ homeDir, workspaceDir }) => {
-      const noteFn = vi.fn();
-      noteClaudeCliHealth(
-        {
-          agents: {
-            defaults: {
-              model: { primary: "claude-cli/claude-sonnet-4-6" },
-            },
-          },
-        },
-        {
-          homeDir,
-          workspaceDir,
-          noteFn,
-          store: createStore(),
-          readClaudeCliCredentials: () => null,
           resolveCommandPath: () => undefined,
         },
       );
 
       const body = String(noteFn.mock.calls[0]?.[0]);
       expect(body).toContain('Binary: command "claude" was not found on PATH.');
-      expect(body).toContain("Headless Claude auth: unavailable without interactive prompting.");
-      expect(body).toContain("claude auth login");
+      expect(body).toContain("agents.defaults.cliBackends.claude-cli.command");
+      expect(body).toContain(
+        "not created yet; it appears after the first Claude CLI turn in this workspace",
+      );
     });
   });
 });

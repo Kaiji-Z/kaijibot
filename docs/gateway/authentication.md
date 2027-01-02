@@ -1,5 +1,5 @@
 ---
-summary: "Model authentication: OAuth, API keys, Claude CLI reuse, and Anthropic setup-token"
+summary: "Model authentication: OAuth, API keys, the claude-cli backend, and Anthropic setup-token"
 read_when:
   - Debugging model auth or OAuth expiry
   - Documenting authentication or credential storage
@@ -9,7 +9,7 @@ title: "Authentication"
 # Authentication (Model Providers)
 
 <Note>
-This page covers **model provider** authentication (API keys, OAuth, Claude CLI reuse, and Anthropic setup-token). For **gateway connection** authentication (token, password, trusted-proxy), see [Configuration](/gateway/configuration) and [Trusted Proxy Auth](/gateway/trusted-proxy-auth).
+This page covers **model provider** authentication (API keys, OAuth, the `claude-cli` backend, and Anthropic setup-token). For **gateway connection** authentication (token, password, trusted-proxy), see [Configuration](/gateway/configuration) and [Trusted Proxy Auth](/gateway/trusted-proxy-auth).
 </Note>
 
 KaijiBot supports OAuth and API keys for model providers. For always-on gateway
@@ -59,17 +59,14 @@ API keys for daemon use: `kaijibot onboard`.
 See [Help](/help) for details on env inheritance (`env.shellEnv`,
 `~/.kaijibot/.env`, systemd/launchd).
 
-## Anthropic: Claude CLI and token compatibility
+## Anthropic: Claude CLI backend and token compatibility
 
-Anthropic setup-token auth is still available in KaijiBot as a supported token
-path. Anthropic staff has since told us that KaijiBot-style Claude CLI usage is
-allowed again, so KaijiBot treats Claude CLI reuse and `claude -p` usage as
-sanctioned for this integration unless Anthropic publishes a new policy. When
-Claude CLI reuse is available on the host, that is now the preferred path.
+Anthropic setup-token auth is available in KaijiBot as a supported token path.
+The `claude-cli` backend drives the vendor's own `claude` command on the CLI's
+own sign-in; KaijiBot does not read what Claude CLI keeps to log in.
 
-For long-lived gateway hosts, an Anthropic API key is still the most predictable
-setup. If you want to reuse an existing Claude login on the same host, use the
-Anthropic Claude CLI path in onboarding/configure.
+For long-lived gateway hosts, an Anthropic API key is the most predictable
+setup.
 
 Manual token entry (any provider; writes `auth-profiles.json` + updates config):
 
@@ -110,11 +107,11 @@ Optional ops scripts (systemd/Termux) are documented here:
 
 ## Anthropic note
 
-The Anthropic `claude-cli` backend is supported again.
+The Anthropic `claude-cli` backend is supported: it runs the vendor's own
+`claude` command in the workspace on the CLI's own sign-in.
 
-- Anthropic staff told us this KaijiBot integration path is allowed again.
-- KaijiBot therefore treats Claude CLI reuse and `claude -p` usage as sanctioned
-  for Anthropic-backed runs unless Anthropic publishes a new policy.
+- KaijiBot does not read the CLI's credential files and does not reuse its
+  login for API calls (2027-01-02).
 - Anthropic API keys remain the most predictable choice for long-lived gateway
   hosts and explicit server-side billing control.
 

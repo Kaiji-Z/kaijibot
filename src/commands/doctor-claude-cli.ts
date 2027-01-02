@@ -2,16 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
-import { CLAUDE_CLI_PROFILE_ID } from "../agents/auth-profiles/constants.js";
-import { resolveAuthStorePathForDisplay } from "../agents/auth-profiles/paths.js";
-import { ensureAuthProfileStore } from "../agents/auth-profiles/store.js";
-import type {
-  AuthProfileStore,
-  OAuthCredential,
-  TokenCredential,
-} from "../agents/auth-profiles/types.js";
-import { readClaudeCliCredentialsCached } from "../agents/cli-credentials.js";
-import { formatCliCommand } from "../cli/command-format.js";
 import type { KaijiBotConfig } from "../config/config.js";
 import { resolveExecutablePath } from "../infra/executable-path.js";
 import {
@@ -22,13 +12,16 @@ import {
 import { note } from "../terminal/note.js";
 import { shortenHomePath } from "../utils.js";
 
+// The doctor's note on the Claude CLI backend — KaijiBot driving the vendor's own `claude` command
+// in the workspace. It says whether the binary is there and whether the workspace and the
+// project dir Claude keeps for it are writable; how the CLI itself is signed in is the CLI's own
+// business (`claude auth login`), and its credential files are not read (2027-01-02 — the
+// "headless Claude auth" line and the auth profile that reused the CLI's login left with the
+// credential sync).
+
 const CLAUDE_CLI_PROVIDER = "claude-cli";
 const CLAUDE_PROJECTS_DIRNAME = path.join(".claude", "projects");
 const MAX_SANITIZED_PROJECT_LENGTH = 200;
-
-type ClaudeCliReadableCredential =
-  | Pick<OAuthCredential, "type" | "expires">
-  | Pick<TokenCredential, "type" | "expires">;
 
 type ClaudeCliDirHealth = "present" | "missing" | "not_directory" | "unreadable" | "readonly";
 
@@ -49,23 +42,9 @@ function hasClaudeCliConfigSignals(cfg: KaijiBotConfig): boolean {
     return true;
   }
   const backendConfig = cfg.agents?.defaults?.cliBackends ?? {};
-  if (
-    Object.keys(backendConfig).some(
-      (key) => normalizeOptionalLowercaseString(key) === CLAUDE_CLI_PROVIDER,
-    )
-  ) {
-    return true;
-  }
-  return Object.values(cfg.auth?.profiles ?? {}).some(
-    (profile) => profile?.provider === CLAUDE_CLI_PROVIDER,
+  return Object.keys(backendConfig).some(
+    (key) => normalizeOptionalLowercaseString(key) === CLAUDE_CLI_PROVIDER,
   );
-}
-
-function hasClaudeCliStoreSignals(store: AuthProfileStore): boolean {
-  if (store.profiles[CLAUDE_CLI_PROFILE_ID]) {
-    return true;
-  }
-  return Object.values(store.profiles).some((profile) => profile?.provider === CLAUDE_CLI_PROVIDER);
 }
 
 function resolveClaudeCliCommand(cfg: KaijiBotConfig): string {
@@ -142,13 +121,6 @@ function probeDirectoryHealth(dirPath: string): ClaudeCliDirHealth {
   return "present";
 }
 
-function formatCredentialLabel(credential: ClaudeCliReadableCredential): string {
-  if (credential.type === "oauth" || credential.type === "token") {
-    return credential.type;
-  }
-  return "unknown";
-}
-
 function formatWorkspaceHealthLine(workspaceDir: string, health: ClaudeCliDirHealth): string {
   const display = shortenHomePath(workspaceDir);
   if (health === "present") {
@@ -189,19 +161,11 @@ export function noteClaudeCliHealth(
     noteFn?: typeof note;
     env?: NodeJS.ProcessEnv;
     homeDir?: string;
-    store?: AuthProfileStore;
-    readClaudeCliCredentials?: () => ClaudeCliReadableCredential | null;
     resolveCommandPath?: (command: string, env?: NodeJS.ProcessEnv) => string | undefined;
     workspaceDir?: string;
   },
 ) {
-  const store = deps?.store ?? ensureAuthProfileStore(undefined, { allowKeychainPrompt: false });
-  const readClaudeCliCredentials =
-    deps?.readClaudeCliCredentials ??
-    (() => readClaudeCliCredentialsCached({ allowKeychainPrompt: false }));
-  const credential = readClaudeCliCredentials();
-
-  if (!hasClaudeCliConfigSignals(cfg) && !hasClaudeCliStoreSignals(store) && !credential) {
+  if (!hasClaudeCliConfigSignals(cfg)) {
     return;
   }
 
@@ -220,8 +184,6 @@ export function noteClaudeCliHealth(
   });
   const workspaceHealth = probeDirectoryHealth(workspaceDir);
   const projectDirHealth = probeDirectoryHealth(projectDir);
-  const authStorePath = resolveAuthStorePathForDisplay();
-  const storedProfile = store.profiles[CLAUDE_CLI_PROFILE_ID];
 
   const lines: string[] = [];
   const fixHints: string[] = [];
@@ -234,39 +196,9 @@ export function noteClaudeCliHealth(
       "- Fix: install Claude CLI or set agents.defaults.cliBackends.claude-cli.command to the real binary path.",
     );
   }
-
-  if (credential) {
-    lines.push(`- Headless Claude auth: OK (${formatCredentialLabel(credential)}).`);
-  } else {
-    lines.push("- Headless Claude auth: unavailable without interactive prompting.");
-    fixHints.push(
-      `- Fix: run ${formatCliCommand("claude auth login")}, then ${formatCliCommand(
-        "kaijibot models auth login --provider anthropic --method cli --set-default",
-      )}.`,
-    );
-  }
-
-  if (!storedProfile) {
-    lines.push(`- KaijiBot auth profile: missing (${CLAUDE_CLI_PROFILE_ID}) in ${authStorePath}.`);
-    fixHints.push(
-      `- Fix: run ${formatCliCommand(
-        "kaijibot models auth login --provider anthropic --method cli --set-default",
-      )}.`,
-    );
-  } else if (storedProfile.provider !== CLAUDE_CLI_PROVIDER) {
-    lines.push(
-      `- KaijiBot auth profile: ${CLAUDE_CLI_PROFILE_ID} is wired to provider "${storedProfile.provider}" instead of "${CLAUDE_CLI_PROVIDER}".`,
-    );
-    fixHints.push(
-      `- Fix: rerun ${formatCliCommand(
-        "kaijibot models auth login --provider anthropic --method cli --set-default",
-      )} to rewrite the profile cleanly.`,
-    );
-  } else {
-    lines.push(
-      `- KaijiBot auth profile: ${CLAUDE_CLI_PROFILE_ID} (provider ${CLAUDE_CLI_PROVIDER}).`,
-    );
-  }
+  lines.push(
+    "- Sign-in: the CLI's own (`claude auth login`); KaijiBot drives the command and does not read what it keeps to log in.",
+  );
 
   lines.push(formatWorkspaceHealthLine(workspaceDir, workspaceHealth));
   if (

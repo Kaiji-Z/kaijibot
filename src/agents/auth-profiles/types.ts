@@ -2,6 +2,11 @@ import type { KaijiBotConfig } from "../../config/config.js";
 import type { SecretRef } from "../../config/types.secrets.js";
 
 export type OAuthProvider = string;
+/**
+ * Legacy (2027-01-02): the external-CLI sync that set this was removed — it copied a vendor
+ * CLI's login (Codex `auth.json`, MiniMax `oauth_creds.json`) into the store to call the model
+ * API with it. A profile that still carries it is refused (auth-profiles/oauth.ts), never used.
+ */
 export type ExternalOAuthManager = "codex-cli" | "minimax-cli";
 
 export type OAuthCredentials = {
@@ -47,13 +52,7 @@ export type OAuthCredential = OAuthCredentials & {
   clientId?: string;
   email?: string;
   displayName?: string;
-  /**
-   * Compatibility/runtime metadata for CLI-managed OAuth entries.
-   *
-   * Core routing should prefer external-auth overlay contracts over direct
-   * branching on this field. Persisted stores may still carry it while older
-   * CLI sync paths remain supported.
-   */
+  /** Set by the removed external-CLI sync on a profile it managed; see ExternalOAuthManager. */
   managedBy?: ExternalOAuthManager;
 };
 

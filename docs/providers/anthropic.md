@@ -7,19 +7,20 @@ title: "Anthropic"
 
 # Anthropic (Claude)
 
-Anthropic builds the **Claude** model family and provides access via an API and
-Claude CLI. In KaijiBot, Anthropic API keys and Claude CLI reuse are both
-supported. Existing legacy Anthropic token profiles are still honored at
-runtime if they are already configured.
+Anthropic builds the **Claude** model family and provides access via an API.
+In KaijiBot, Anthropic API keys and the `claude-cli` backend (which drives the
+`claude` command) are both supported; the login a Claude CLI keeps on the host
+is never read (2027-01-02). Existing legacy Anthropic token profiles are still
+honored at runtime if they are already configured.
 
 <Warning>
-Anthropic staff told us KaijiBot-style Claude CLI usage is allowed again, so
-KaijiBot treats Claude CLI reuse and `claude -p` usage as sanctioned for this
-integration unless Anthropic publishes a new policy.
+KaijiBot drives the vendor's own `claude` command (`claude -p`, the
+`claude-cli` backend) on the CLI's own sign-in. It does not read the credentials
+Claude CLI keeps on the host and does not turn that login into an API
+credential — that route was removed on 2027-01-02.
 
-For long-lived gateway hosts, Anthropic API keys are still the clearest and
-most predictable production path. If you already use Claude CLI on the host,
-KaijiBot can reuse that login directly.
+For long-lived gateway hosts, Anthropic API keys are the clearest and most
+predictable production path.
 
 Anthropic's current public docs:
 
@@ -200,23 +201,21 @@ header while keeping the required OAuth betas.
 
 ## Claude CLI backend
 
-The bundled Anthropic `claude-cli` backend is supported in KaijiBot.
+The bundled Anthropic `claude-cli` backend is supported in KaijiBot: it runs the
+vendor's own `claude` command in the agent's workspace on the CLI's own sign-in.
 
-- Anthropic staff told us this usage is allowed again.
-- KaijiBot therefore treats Claude CLI reuse and `claude -p` usage as
-  sanctioned for this integration unless Anthropic publishes a new policy.
+- KaijiBot does not read what Claude CLI keeps to log in, and does not reuse
+  that login for API calls.
 - Anthropic API keys remain the clearest production path for always-on gateway
   hosts and explicit server-side billing control.
 - Setup and runtime details are in [/gateway/cli-backends](/gateway/cli-backends).
 
 ## Notes
 
-- Anthropic's public Claude Code docs still document direct CLI usage such as
-  `claude -p`, and Anthropic staff told us KaijiBot-style Claude CLI usage is
-  allowed again. We are treating that guidance as settled unless Anthropic
-  publishes a new policy change.
-- Anthropic setup-token remains available in KaijiBot as a supported token-auth path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
-- Auth details + reuse rules are in [/concepts/oauth](/concepts/oauth).
+- Anthropic's public Claude Code docs document direct CLI usage such as
+  `claude -p`; the `claude-cli` backend drives that command.
+- Anthropic setup-token remains available in KaijiBot as a supported token-auth path.
+- Auth details are in [/concepts/oauth](/concepts/oauth).
 
 ## Troubleshooting
 

@@ -338,8 +338,6 @@ export async function setupCliRunnerTestModule() {
 
 export function setupCliRunnerTestRegistry() {
   setCliAuthEpochTestDeps({
-    readClaudeCliCredentialsCached: () => null,
-    readCodexCliCredentialsCached: () => null,
     loadAuthProfileStoreForRuntime: () => ({ version: 1, profiles: {} }),
   });
   const registry = createEmptyPluginRegistry();

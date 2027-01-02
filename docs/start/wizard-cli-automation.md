@@ -192,7 +192,7 @@ kaijibot onboard --non-interactive \
   </Accordion>
 </AccordionGroup>
 
-Anthropic setup-token remains available as a supported onboarding token path, but KaijiBot now prefers Claude CLI reuse when available.
+Anthropic setup-token remains available as a supported onboarding token path.
 For production, prefer an Anthropic API key.
 
 ## Add another agent

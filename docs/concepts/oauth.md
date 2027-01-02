@@ -69,11 +69,10 @@ For static secret refs and runtime snapshot activation behavior, see [Secrets Ma
 ## Anthropic legacy token compatibility
 
 <Warning>
-Anthropic's public Claude Code docs say direct Claude Code use stays within
-Claude subscription limits, and Anthropic staff told us KaijiBot-style Claude
-CLI usage is allowed again. KaijiBot therefore treats Claude CLI reuse and
-`claude -p` usage as sanctioned for this integration unless Anthropic
-publishes a new policy.
+KaijiBot's `claude-cli` backend drives the vendor's own `claude` command
+(`claude -p`) on the CLI's own sign-in. It does not read the credentials Claude
+CLI keeps on the host and does not turn that login into an API credential —
+that route was removed on 2027-01-02.
 
 For Anthropic's current direct-Claude-Code plan docs, see [Using Claude Code
 with your Pro or Max
@@ -87,12 +86,13 @@ Plan](/providers/qwen), [MiniMax Coding Plan](/providers/minimax),
 and [Z.AI / GLM Coding Plan](/providers/glm).
 </Warning>
 
-KaijiBot also exposes Anthropic setup-token as a supported token-auth path, but it now prefers Claude CLI reuse and `claude -p` when available.
+KaijiBot also exposes Anthropic setup-token as a supported token-auth path.
 
 ## Anthropic Claude CLI migration
 
-KaijiBot supports Anthropic Claude CLI reuse again. If you already have a local
-Claude login on the host, onboarding/configure can reuse it directly.
+The old migration that copied a local Claude login into an auth profile was
+removed on 2027-01-02. Anthropic auth in KaijiBot is an API key, a setup-token,
+or the `claude-cli` backend.
 
 ## OAuth exchange (how login works)
 

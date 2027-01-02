@@ -1503,14 +1503,13 @@ Tip: the owner-only `gateway` runtime tool still refuses to rewrite `tools.exec.
 
 See [/concepts/models](/concepts/models) for fallback behavior and scanning strategy.
 
-Anthropic note: Anthropic staff told us KaijiBot-style Claude CLI usage is
-allowed again, so KaijiBot treats Claude CLI reuse and `claude -p` usage as
-sanctioned for this integration unless Anthropic publishes a new policy. For
-production, prefer an Anthropic API key or another supported
-subscription-style provider such as OpenAI Codex, Alibaba Cloud Model Studio
-Coding Plan, MiniMax Coding Plan, or Z.AI / GLM Coding Plan.
+Anthropic note: the `claude-cli` backend drives the vendor's own `claude`
+command (`claude -p`) on the CLI's own sign-in; KaijiBot does not read its
+credential files. For production, prefer an Anthropic API key or another
+supported subscription-style provider such as OpenAI Codex, Alibaba Cloud Model
+Studio Coding Plan, MiniMax Coding Plan, or Z.AI / GLM Coding Plan.
 
-Anthropic setup-token remains available as a supported token-auth path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
+Anthropic setup-token remains available as a supported token-auth path.
 
 ### `models` (root)
 
@@ -1620,7 +1619,7 @@ Notes:
 - `setup-token` and `paste-token` are generic token commands for providers that expose token auth methods.
 - `setup-token` requires an interactive TTY and runs the provider's token-auth method.
 - `paste-token` prompts for the token value and defaults to auth profile id `<provider>:manual` when `--profile-id` is omitted.
-- Anthropic `setup-token` / `paste-token` remain available as a supported KaijiBot token path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
+- Anthropic `setup-token` / `paste-token` remain available as a supported KaijiBot token path.
 
 ### `models auth order get|set|clear`
 

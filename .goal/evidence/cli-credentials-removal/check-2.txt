@@ -1,0 +1,50 @@
+
+> kaijibot@2027.1.1 check /Users/kaiji/dev/kaijibot
+> pnpm check:no-conflict-markers && pnpm tool-display:check && pnpm tsgo && node scripts/prepare-extension-package-boundary-artifacts.mjs && pnpm lint && pnpm lint:webhook:no-low-level-body-read && pnpm lint:auth:no-pairing-store-group && pnpm lint:auth:pairing-account-scope && pnpm check:loop-layer-usage && pnpm check:terms-red-line
+
+
+> kaijibot@2027.1.1 check:no-conflict-markers /Users/kaiji/dev/kaijibot
+> node scripts/check-no-conflict-markers.mjs
+
+
+> kaijibot@2027.1.1 tool-display:check /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/tool-display.ts --check
+
+skip tool-display snapshot check; missing apps/shared/KaijiBotKit/Sources/KaijiBotKit/Resources
+
+> kaijibot@2027.1.1 tsgo /Users/kaiji/dev/kaijibot
+> node scripts/run-tsgo.mjs
+
+[plugin-sdk boundary dts] fresh; skipping
+[plugin-sdk package boundary dts] fresh; skipping
+[plugin-sdk boundary root shims] fresh; skipping
+
+> kaijibot@2027.1.1 lint /Users/kaiji/dev/kaijibot
+> node scripts/run-oxlint.mjs
+
+Found 0 warnings and 0 errors.
+Finished in 7.0s on 8993 files with 128 rules using 1 threads.
+
+> kaijibot@2027.1.1 lint:webhook:no-low-level-body-read /Users/kaiji/dev/kaijibot
+> node scripts/check-webhook-auth-body-order.mjs
+
+
+> kaijibot@2027.1.1 lint:auth:no-pairing-store-group /Users/kaiji/dev/kaijibot
+> node scripts/check-no-pairing-store-group-auth.mjs
+
+
+> kaijibot@2027.1.1 lint:auth:pairing-account-scope /Users/kaiji/dev/kaijibot
+> node scripts/check-pairing-account-scope.mjs
+
+
+> kaijibot@2027.1.1 check:loop-layer-usage /Users/kaiji/dev/kaijibot
+> node scripts/check-loop-layer-usage.mjs
+
+Loop-layer usage:
+  importingFiles=0 (limit 0)
+  mockingTestFiles=0 (limit 0)
+
+> kaijibot@2027.1.1 check:terms-red-line /Users/kaiji/dev/kaijibot
+> node scripts/check-terms-red-line.mjs
+
+Terms red line: hits=0 (limit 0)

@@ -1,0 +1,58 @@
+
+> kaijibot@2027.1.1 check /Users/kaiji/dev/kaijibot
+> pnpm check:no-conflict-markers && pnpm tool-display:check && pnpm tsgo && node scripts/prepare-extension-package-boundary-artifacts.mjs && pnpm lint && pnpm lint:webhook:no-low-level-body-read && pnpm lint:auth:no-pairing-store-group && pnpm lint:auth:pairing-account-scope && pnpm check:loop-layer-usage && pnpm check:terms-red-line
+
+
+> kaijibot@2027.1.1 check:no-conflict-markers /Users/kaiji/dev/kaijibot
+> node scripts/check-no-conflict-markers.mjs
+
+
+> kaijibot@2027.1.1 tool-display:check /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/tool-display.ts --check
+
+skip tool-display snapshot check; missing apps/shared/KaijiBotKit/Sources/KaijiBotKit/Resources
+
+> kaijibot@2027.1.1 tsgo /Users/kaiji/dev/kaijibot
+> node scripts/run-tsgo.mjs
+
+[plugin-sdk boundary root shims] (node:55046) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+[plugin-sdk boundary root shims] (Use `node --trace-deprecation ...` to show where the warning was created)
+
+> kaijibot@2027.1.1 lint /Users/kaiji/dev/kaijibot
+> node scripts/run-oxlint.mjs
+
+
+  x eslint(no-unused-vars): Identifier 'CLAUDE_CLI_DEFAULT_ALLOWLIST_REFS' is imported but never used.
+    ,-[extensions/anthropic/register.runtime.ts:27:3]
+ 26 |   CLAUDE_CLI_BACKEND_ID,
+ 27 |   CLAUDE_CLI_DEFAULT_ALLOWLIST_REFS,
+    :   ^^^^^^^^^^^^^^^^|^^^^^^^^^^^^^^^^
+    :                   `-- 'CLAUDE_CLI_DEFAULT_ALLOWLIST_REFS' is imported here
+ 28 |   CLAUDE_CLI_DEFAULT_MODEL_REF,
+    `----
+  help: Consider removing this import.
+
+  x eslint(no-unused-vars): Identifier 'CLAUDE_CLI_DEFAULT_MODEL_REF' is imported but never used.
+    ,-[extensions/anthropic/register.runtime.ts:28:3]
+ 27 |   CLAUDE_CLI_DEFAULT_ALLOWLIST_REFS,
+ 28 |   CLAUDE_CLI_DEFAULT_MODEL_REF,
+    :   ^^^^^^^^^^^^^^|^^^^^^^^^^^^^
+    :                 `-- 'CLAUDE_CLI_DEFAULT_MODEL_REF' is imported here
+ 29 | } from "./cli-shared.js";
+    `----
+  help: Consider removing this import.
+
+  x eslint(no-unused-vars): Function 'shouldLogAuthStoreTiming' is declared but never used.
+     ,-[src/agents/auth-profiles/store.ts:169:10]
+ 168 | 
+ 169 | function shouldLogAuthStoreTiming(): boolean {
+     :          ^^^^^^^^^^^^|^^^^^^^^^^^
+     :                      `-- 'shouldLogAuthStoreTiming' is declared here
+ 170 |   return process.env.KAIJIBOT_DEBUG_INGRESS_TIMING === "1";
+     `----
+  help: Consider removing this declaration.
+
+Found 0 warnings and 3 errors.
+Finished in 7.9s on 8993 files with 128 rules using 1 threads.
+ ELIFECYCLE  Command failed with exit code 1.
+ ELIFECYCLE  Command failed with exit code 1.

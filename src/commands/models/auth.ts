@@ -428,8 +428,6 @@ export async function modelsAuthPasteTokenCommand(
   runtime.log(`Auth profile: ${profileId} (${provider}/token)`);
   if (provider === "anthropic") {
     runtime.log("Anthropic setup-token auth is supported in KaijiBot.");
-    runtime.log("KaijiBot prefers Claude CLI reuse when it is available on the host.");
-    runtime.log("Anthropic staff told us this KaijiBot path is allowed again.");
   }
 }
 

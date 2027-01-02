@@ -2,22 +2,18 @@ import crypto from "node:crypto";
 import { normalizeOptionalString } from "../shared/string-coerce.js";
 import { loadAuthProfileStoreForRuntime } from "./auth-profiles/store.js";
 import type { AuthProfileCredential, AuthProfileStore } from "./auth-profiles/types.js";
-import {
-  readClaudeCliCredentialsCached,
-  readCodexCliCredentialsCached,
-  type ClaudeCliCredential,
-  type CodexCliCredential,
-} from "./cli-credentials.js";
+
+// The auth epoch of a CLI backend run: a hash of the auth profile the run uses, so a changed
+// profile (a rotated key, another login) does not reuse the session state the old one prepared.
+// Until 2027-01-02 it also hashed the login a vendor's own CLI held in its credential files;
+// that part is gone with the credential sync — a vendor's own agent is driven through its
+// supported interface, and what it keeps to log in is not read here.
 
 type CliAuthEpochDeps = {
-  readClaudeCliCredentialsCached: typeof readClaudeCliCredentialsCached;
-  readCodexCliCredentialsCached: typeof readCodexCliCredentialsCached;
   loadAuthProfileStoreForRuntime: typeof loadAuthProfileStoreForRuntime;
 };
 
 const defaultCliAuthEpochDeps: CliAuthEpochDeps = {
-  readClaudeCliCredentialsCached,
-  readCodexCliCredentialsCached,
   loadAuthProfileStoreForRuntime,
 };
 
@@ -37,30 +33,6 @@ function hashCliAuthEpochPart(value: string): string {
 
 function encodeUnknown(value: unknown): string {
   return JSON.stringify(value ?? null);
-}
-
-function encodeClaudeCredential(credential: ClaudeCliCredential): string {
-  if (credential.type === "oauth") {
-    return JSON.stringify([
-      "oauth",
-      credential.provider,
-      credential.access,
-      credential.refresh,
-      credential.expires,
-    ]);
-  }
-  return JSON.stringify(["token", credential.provider, credential.token, credential.expires]);
-}
-
-function encodeCodexCredential(credential: CodexCliCredential): string {
-  return JSON.stringify([
-    credential.type,
-    credential.provider,
-    credential.access,
-    credential.refresh,
-    credential.expires,
-    credential.accountId ?? null,
-  ]);
 }
 
 function encodeAuthProfileCredential(credential: AuthProfileCredential): string {
@@ -103,26 +75,6 @@ function encodeAuthProfileCredential(credential: AuthProfileCredential): string 
   }
 }
 
-function getLocalCliCredentialFingerprint(provider: string): string | undefined {
-  switch (provider) {
-    case "claude-cli": {
-      const credential = cliAuthEpochDeps.readClaudeCliCredentialsCached({
-        ttlMs: 5000,
-        allowKeychainPrompt: false,
-      });
-      return credential ? hashCliAuthEpochPart(encodeClaudeCredential(credential)) : undefined;
-    }
-    case "codex-cli": {
-      const credential = cliAuthEpochDeps.readCodexCliCredentialsCached({
-        ttlMs: 5000,
-      });
-      return credential ? hashCliAuthEpochPart(encodeCodexCredential(credential)) : undefined;
-    }
-    default:
-      return undefined;
-  }
-}
-
 function getAuthProfileCredential(
   store: AuthProfileStore,
   authProfileId: string | undefined,
@@ -133,34 +85,23 @@ function getAuthProfileCredential(
   return store.profiles[authProfileId];
 }
 
+/** The epoch of a run's auth profile; undefined when the run has none. */
 export async function resolveCliAuthEpoch(params: {
-  provider: string;
   authProfileId?: string;
 }): Promise<string | undefined> {
-  const provider = params.provider.trim();
   const authProfileId = normalizeOptionalString(params.authProfileId);
-  const parts: string[] = [];
-
-  const localFingerprint = getLocalCliCredentialFingerprint(provider);
-  if (localFingerprint) {
-    parts.push(`local:${provider}:${localFingerprint}`);
-  }
-
-  if (authProfileId) {
-    const store = cliAuthEpochDeps.loadAuthProfileStoreForRuntime(undefined, {
-      readOnly: true,
-      allowKeychainPrompt: false,
-    });
-    const credential = getAuthProfileCredential(store, authProfileId);
-    if (credential) {
-      parts.push(
-        `profile:${authProfileId}:${hashCliAuthEpochPart(encodeAuthProfileCredential(credential))}`,
-      );
-    }
-  }
-
-  if (parts.length === 0) {
+  if (!authProfileId) {
     return undefined;
   }
-  return hashCliAuthEpochPart(parts.join("\n"));
+  const store = cliAuthEpochDeps.loadAuthProfileStoreForRuntime(undefined, {
+    readOnly: true,
+    allowKeychainPrompt: false,
+  });
+  const credential = getAuthProfileCredential(store, authProfileId);
+  if (!credential) {
+    return undefined;
+  }
+  return hashCliAuthEpochPart(
+    `profile:${authProfileId}:${hashCliAuthEpochPart(encodeAuthProfileCredential(credential))}`,
+  );
 }

@@ -130,5 +130,5 @@ Notes:
   `--profile-id`.
 - `paste-token --expires-in <duration>` stores an absolute token expiry from a
   relative duration such as `365d` or `12h`.
-- Anthropic note: Anthropic staff told us KaijiBot-style Claude CLI usage is allowed again, so KaijiBot treats Claude CLI reuse and `claude -p` usage as sanctioned for this integration unless Anthropic publishes a new policy.
-- Anthropic `setup-token` / `paste-token` remain available as a supported KaijiBot token path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
+- Anthropic note: the `claude-cli` backend drives the vendor's own `claude` command (`claude -p`) on its own sign-in; KaijiBot does not read its credential files.
+- Anthropic `setup-token` / `paste-token` remain available as a supported KaijiBot token path.

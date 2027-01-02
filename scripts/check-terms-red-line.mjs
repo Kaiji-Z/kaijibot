@@ -11,7 +11,9 @@
 // (src/infra/provider-usage.fetch.gemini.ts), a Claude CLI credentials path
 // (src/agents/cli-credentials.ts), and the endpoint as test data in two test-support files;
 // 4 when the test data took a reserved host that resolves nowhere; 1 when the google plugin's
-// own OAuth client to the Code Assist endpoint left with its quota read.
+// own OAuth client to the Code Assist endpoint left with its quota read; 0 on 2027-01-02 when
+// the last one left — the Claude CLI credentials module and the sync, the doctor line and the
+// anthropic plugin's CLI-auth seam that read it. LIMIT stays 0: never up again.
 
 // Usage: node scripts/check-terms-red-line.mjs [--list]
 
@@ -25,7 +27,7 @@ const PATTERN =
   /daily-cloudcode-pa|cloudcode-pa\.googleapis|antigravity-cli\/.*(token|credential)|\.credentials\.json/;
 const ROOTS = ["src", "extensions"];
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "dist-runtime"]);
-const LIMIT = 1;
+const LIMIT = 0;
 
 function typescriptFiles(dir) {
   const out = [];

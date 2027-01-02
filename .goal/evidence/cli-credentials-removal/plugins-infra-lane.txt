@@ -1,0 +1,149 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/infra/provider-usage.auth.normalizes-keys.test.ts src/agents/models-config.skips-writing-models-json-no-env-token.test.ts src/plugins
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |infra| src/infra/provider-usage.auth.normalizes-keys.test.ts (19 tests) 303ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  15:41:07
+   Duration  455ms (transform 165ms, setup 6ms, import 109ms, tests 303ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |agents| src/agents/models-config.skips-writing-models-json-no-env-token.test.ts (4 tests) 18ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:41:08
+   Duration  378ms (transform 109ms, setup 6ms, import 317ms, tests 18ms, environment 0ms)
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+ ✓ |plugins| src/plugins/conversation-binding.test.ts (15 tests) 644ms
+ ✓ |plugins| src/plugins/web-search-providers.runtime.test.ts (18 tests) 650ms
+ ✓ |plugins| src/plugins/install.test.ts (35 tests) 689ms
+ ✓ |plugins| src/plugins/marketplace.test.ts (24 tests) 304ms
+ ✓ |plugins| src/plugins/plugin-graceful-init-failure.test.ts (5 tests) 356ms
+ ✓ |plugins| src/plugins/memory-runtime.test.ts (4 tests) 336ms
+ ✓ |plugins| src/plugins/loader.test.ts (72 tests | 5 skipped) 1071ms
+     ✓ can scope bundled provider loads to deepseek without hanging  345ms
+ ✓ |plugins| src/plugins/install.path.test.ts (6 tests) 327ms
+ ✓ |plugins| src/plugins/web-fetch-providers.runtime.test.ts (6 tests) 299ms
+ ✓ |plugins| src/plugins/install.npm-spec.test.ts (6 tests) 284ms
+ ✓ |plugins| src/plugins/bundled-channel-config-metadata.test.ts (9 tests) 226ms
+ ✓ |plugins| src/plugins/tools.optional.test.ts (15 tests) 170ms
+ ✓ |plugins| src/plugins/providers.test.ts (31 tests) 160ms
+ ✓ |plugins| src/plugins/bundle-mcp.test.ts (3 tests) 154ms
+ ✓ |plugins| src/plugins/hook-runner-global.test.ts (2 tests) 133ms
+ ✓ |plugins| src/plugins/loader.git-path-regression.test.ts (1 test) 115ms
+ ✓ |plugins| src/plugins/sdk-alias.test.ts (37 tests) 141ms
+ ✓ |plugins| src/plugins/discovery.test.ts (29 tests) 68ms
+ ✓ |plugins| src/plugins/setup-registry.test.ts (4 tests) 84ms
+ ✓ |plugins| src/plugins/status.test.ts (20 tests) 87ms
+ ✓ |plugins| src/plugins/public-surface-loader.test.ts (2 tests) 115ms
+ ✓ |plugins| src/plugins/manifest-registry.test.ts (28 tests) 119ms
+ ✓ |plugins| src/plugins/runtime/load-context.test.ts (2 tests) 77ms
+ ✓ |plugins| src/plugins/bundle-commands.test.ts (1 test) 81ms
+ ✓ |plugins| src/plugins/runtime/runtime-registry-loader.test.ts (2 tests) 84ms
+ ✓ |plugins| src/plugins/commands.test.ts (18 tests) 78ms
+ ✓ |plugins| src/plugins/cli.test.ts (12 tests) 67ms
+ ✓ |plugins| src/plugins/runtime/metadata-registry-loader.test.ts (2 tests) 55ms
+ ✓ |plugins| src/plugins/loader.cli-metadata.test.ts (10 tests) 78ms
+ ✓ |plugins| src/plugins/bundled-plugin-metadata.test.ts (14 tests) 68ms
+stderr | src/plugins/copy-bundled-plugin-metadata.test.ts > copyBundledPluginMetadata > omits missing declared skill paths and removes stale generated outputs
+[bundled-plugin-metadata] skipping missing skill path /var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-bundled-plugin-missing-skill-jhGRzN/node_modules/@tloncorp/tlon-skill (plugin tlon)
+
+ ✓ |plugins| src/plugins/copy-bundled-plugin-metadata.test.ts (11 tests) 39ms
+ ✓ |plugins| src/plugins/provider-runtime.test.ts (17 tests) 51ms
+ ✓ |plugins| src/plugins/clawhub.test.ts (37 tests) 55ms
+ ✓ |plugins| src/plugins/stage-bundled-plugin-runtime.test.ts (10 tests) 36ms
+ ✓ |plugins| src/plugins/doctor-contract-registry.test.ts (1 test) 31ms
+ ✓ |plugins| src/plugins/schema-validator.test.ts (10 tests) 26ms
+ ✓ |plugins| src/plugins/stage-bundled-plugin-runtime-deps.test.ts (5 tests) 42ms
+ ✓ |plugins| src/plugins/cli.browser-plugin.integration.test.ts (2 tests) 45ms
+ ✓ |plugins| src/plugins/web-provider-public-artifacts.explicit-fast-path.test.ts (1 test) 26ms
+ ✓ |plugins| src/plugins/loader.runtime-registry.test.ts (8 tests) 28ms
+ ✓ |plugins| src/plugins/bundled-dir.test.ts (10 tests) 20ms
+ ✓ |plugins| src/plugins/bundle-manifest.test.ts (14 tests) 21ms
+ ✓ |plugins| src/plugins/loader.bundle.test.ts (5 tests) 23ms
+ ✓ |plugins| src/plugins/runtime/runtime-tasks.test.ts (3 tests) 23ms
+ ✓ |plugins| src/plugins/provider-public-artifacts.test.ts (1 test) 15ms
+ ✓ |plugins| src/plugins/uninstall.test.ts (35 tests) 12ms
+ ✓ |plugins| src/plugins/bundled-plugin-naming.test.ts (4 tests) 13ms
+ ✓ |plugins| src/plugins/manifest.channel-config-surface.test.ts (2 tests) 8ms
+ ✓ |plugins| src/plugins/web-provider-public-artifacts.test.ts (2 tests) 12ms
+ ✓ |plugins| src/plugins/runtime/runtime-taskflow.test.ts (4 tests) 12ms
+ ✓ |plugins| src/plugins/update.test.ts (16 tests) 6ms
+ ✓ |plugins| src/plugins/manifest.json5-tolerance.test.ts (7 tests) 7ms
+ ✓ |plugins| src/plugins/capability-provider-runtime.test.ts (12 tests) 7ms
+ ✓ |plugins| src/plugins/bundle-claude-inspect.test.ts (7 tests) 7ms
+ ✓ |plugins| src/plugins/bundled-capability-metadata.test.ts (2 tests) 7ms
+ ✓ |plugins| src/plugins/config-schema.test.ts (6 tests) 5ms
+ ✓ |plugins| src/plugins/wired-hooks-inbound-claim.test.ts (7 tests) 5ms
+ ✓ |plugins| src/plugins/services.test.ts (2 tests) 5ms
+ ✓ |plugins| src/plugins/hooks.security.test.ts (15 tests) 4ms
+ ✓ |plugins| src/plugins/runtime/runtime-model-auth.runtime.test.ts (3 tests) 4ms
+ ✓ |plugins| src/plugins/runtime/index.test.ts (15 tests) 8ms
+ ✓ |plugins| src/plugins/provider-self-hosted-setup.test.ts (3 tests) 5ms
+ ✓ |plugins| src/plugins/http-registry.test.ts (7 tests) 4ms
+ ✓ |plugins| src/plugins/memory-state.test.ts (11 tests) 4ms
+ ✓ |plugins| src/plugins/hooks.before-agent-reply.test.ts (8 tests) 4ms
+ ✓ |plugins| src/plugins/runtime/runtime-channel.test.ts (5 tests) 5ms
+ ✓ |plugins| src/plugins/config-state.test.ts (40 tests) 4ms
+ ✓ |plugins| src/plugins/slots.test.ts (23 tests) 3ms
+ ✓ |plugins| src/plugins/wired-hooks-compaction.test.ts (8 tests) 3ms
+ ✓ |plugins| src/plugins/provider-wizard.test.ts (7 tests) 3ms
+ ✓ |plugins| src/plugins/lazy-service-module.test.ts (5 tests) 3ms
+ ✓ |plugins| src/plugins/hooks.model-override-wiring.test.ts (6 tests) 4ms
+ ✓ |plugins| src/plugins/wired-hooks-subagent.test.ts (6 tests) 3ms
+ ✓ |plugins| src/plugins/compaction-provider.test.ts (12 tests) 3ms
+ ✓ |plugins| src/plugins/registry.dual-kind-memory-gate.test.ts (4 tests) 3ms
+ ✓ |plugins| src/plugins/hooks.before-agent-start.test.ts (11 tests) 3ms
+ ✓ |plugins| src/plugins/wired-hooks-llm.test.ts (3 tests) 3ms
+ ✓ |plugins| src/plugins/provider-auth-choices.test.ts (7 tests) 3ms
+ ✓ |plugins| src/plugins/wired-hooks-reply-dispatch.test.ts (2 tests) 3ms
+ ✓ |plugins| src/plugins/runtime.test.ts (10 tests) 3ms
+ ✓ |plugins| src/plugins/runtime.channel-pin.test.ts (9 tests) 3ms
+ ✓ |plugins| src/plugins/hooks.before-tool-call.test.ts (8 tests) 3ms
+ ✓ |plugins| src/plugins/wired-hooks-message.test.ts (4 tests) 3ms
+ ✓ |plugins| src/plugins/provider-replay-helpers.test.ts (9 tests) 3ms
+ ✓ |plugins| src/plugins/channel-plugin-ids.test.ts (7 tests) 3ms
+ ✓ |plugins| src/plugins/memory-embedding-provider-runtime.test.ts (3 tests) 3ms
+ ✓ |plugins| src/plugins/hooks.sync-only.test.ts (2 tests) 3ms
+ ✓ |plugins| src/plugins/source-display.test.ts (4 tests) 3ms
+ ✓ |plugins| src/plugins/provider-validation.test.ts (3 tests) 2ms
+ ✓ |plugins| src/plugins/bundled-sources.test.ts (7 tests) 2ms
+ ✓ |plugins| src/plugins/wired-hooks-session.test.ts (3 tests) 2ms
+ ✓ |plugins| src/plugins/runtime/gateway-request-scope.test.ts (2 tests) 2ms
+ ✓ |plugins| src/plugins/wired-hooks-gateway.test.ts (3 tests) 2ms
+ ✓ |plugins| src/plugins/min-host-version.test.ts (9 tests) 2ms
+ ✓ |plugins| src/plugins/logger.test.ts (4 tests) 2ms
+ ✓ |plugins| src/plugins/memory-embedding-providers.test.ts (6 tests) 2ms
+ ✓ |plugins| src/plugins/pi-package-graph.test.ts (2 tests) 2ms
+ ✓ |plugins| src/plugins/provider-discovery.test.ts (6 tests) 2ms
+ ✓ |plugins| src/plugins/hooks.before-install.test.ts (2 tests) 3ms
+ ✓ |plugins| src/plugins/loader-sdk-import-guardrails.test.ts (1 test) 2ms
+ ✓ |plugins| src/plugins/provider-catalog.test.ts (7 tests) 2ms
+ ✓ |plugins| src/plugins/provider-model-helpers.test.ts (5 tests) 2ms
+ ✓ |plugins| src/plugins/enable.test.ts (6 tests) 2ms
+ ✓ |plugins| src/plugins/public-surface-runtime.test.ts (2 tests) 2ms
+ ✓ |plugins| src/plugins/hooks.phase-hooks.test.ts (3 tests) 2ms
+ ✓ |plugins| src/plugins/captured-registration.test.ts (1 test) 2ms
+ ✓ |plugins| src/plugins/installs.test.ts (4 tests) 2ms
+ ✓ |plugins| src/plugins/config-policy.test.ts (3 tests) 2ms
+ ✓ |plugins| src/plugins/config-contracts.test.ts (1 test) 2ms
+ ✓ |plugins| src/plugins/provider-registry-shared.test.ts (2 tests) 2ms
+ ✓ |plugins| src/plugins/runtime-live-state-guardrails.test.ts (0 test) 0ms
+ ✓ |plugins| src/plugins/provider-auth-choice-helpers.test.ts (2 tests) 2ms
+
+ Test Files  112 passed (112)
+      Tests  1010 passed | 5 skipped (1015)
+   Start at  15:41:08
+   Duration  4.39s (transform 650ms, setup 338ms, import 5.27s, tests 7.85s, environment 5ms)
+

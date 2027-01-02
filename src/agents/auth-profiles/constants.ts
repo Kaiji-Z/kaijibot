@@ -21,7 +21,4 @@ export const AUTH_STORE_LOCK_OPTIONS = {
   stale: 30_000,
 } as const;
 
-export const EXTERNAL_CLI_SYNC_TTL_MS = 15 * 60 * 1000;
-export const EXTERNAL_CLI_NEAR_EXPIRY_MS = 10 * 60 * 1000;
-
 export const log = createSubsystemLogger("agents/auth-profiles");

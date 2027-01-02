@@ -318,14 +318,6 @@ describe("buildAuthChoiceOptions", () => {
   it("can include legacy aliases in cli help choices", () => {
     resolveManifestProviderAuthChoices.mockReturnValue([
       {
-        pluginId: "anthropic",
-        providerId: "anthropic",
-        methodId: "cli",
-        choiceId: "anthropic-cli",
-        choiceLabel: "Anthropic Claude CLI",
-        deprecatedChoiceIds: ["claude-cli"],
-      },
-      {
         pluginId: "openai",
         providerId: "openai-codex",
         methodId: "oauth",
@@ -340,8 +332,10 @@ describe("buildAuthChoiceOptions", () => {
       includeSkip: true,
     }).split("|");
 
-    expect(cliChoices).toContain("claude-cli");
+    // The aliases come from the real plugin manifests (resolveLegacyAuthChoiceAliasesForCli):
+    // openai's codex-cli is the one declared since the anthropic cli choice left (2027-01-02).
     expect(cliChoices).toContain("codex-cli");
+    expect(cliChoices).not.toContain("claude-cli");
   });
 
   it("keeps static cli help choices off the plugin-backed catalog", () => {

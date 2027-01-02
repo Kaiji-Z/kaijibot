@@ -1,0 +1,76 @@
+CLI 凭据子系统删除（2027-01-02，操作者把第 3 项交给我决定）
+================================================================
+
+决定：整块删除。依据是项目规则（AGENTS.md「Vendor agents stay inside the vendor's
+terms」）：厂商自己的智能体只走它受支持的接口，绝不读它的凭据文件、绝不拿订阅的登录态
+直接调模型 API。这块代码是 OpenClaw 时期留下的读 / 写 / 复制 Claude Code、Codex、
+MiniMax 命令行工具登录态的代码，正是规则点名的那一类；棘轮（scripts/check-terms-red-line.mjs）
+之前还剩 1 个命中（src/agents/cli-credentials.ts:13，`.claude/.credentials.json`），
+降到 0（LIMIT 1 → 0，按规则只会降不会升）。
+
+删了什么
+--------
+- src/agents/cli-credentials.ts（743 行）+ 测试（473 行）：读 Claude CLI 的
+  `~/.claude/.credentials.json` 与 macOS Keychain（Claude Code-credentials）、Codex 的
+  `auth.json`、MiniMax 的 `oauth_creds.json`，并会写回（Codex 刷新后的令牌写回 auth.json）。
+- src/agents/auth-profiles/external-cli-sync.ts（196 行）+ 测试（269 行）：每次读 store 时把
+  这些 CLI 凭据同步进 auth profiles，刷新后再写回。
+- auth-profiles/oauth.ts：外部托管分支（读外部 CLI 凭据、刷新、写回、过期提示）整段删除；
+  buildOAuthApiKey 加一把闸：带 managedBy 的旧档案一律拒绝（「no longer read here; sign in
+  again with an API key or the provider's own login」），不会再拿旧副本去调 API。
+- auth-profiles/store.ts / profiles.ts：删掉 syncExternalCli 选项、所有同步调用、以及只为
+  每分钟重同步而存在的 15 分钟缓存 TTL（syncedAtMs / EXTERNAL_CLI_SYNC_TTL_MS /
+  EXTERNAL_CLI_NEAR_EXPIRY_MS）；缓存现在只看 auth 文件的 mtime。
+- cli-auth-epoch.ts：去掉读 CLI 凭据的本地指纹，只保留 auth profile 的哈希；prepare.ts 的
+  CLI 后端调用相应不再传 provider。
+- commands/doctor-claude-cli.ts：去掉 headless auth 行与 auth profile 行，保留二进制 /
+  工作区 / 项目目录检查；新增一行说明登录归 CLI 自己（claude auth login），KaijiBot 不读。
+- plugin-sdk/provider-auth.ts：去掉 readClaudeCliCredentialsCached 导出。
+- extensions/anthropic：删 cli-auth-seam.ts、cli-migration.ts（+ 测试）；register.runtime.ts
+  去掉 cli 认证方式、synthetic auth、迁移函数、setup-token 提示里「prefer Claude CLI reuse /
+  staff told us allowed」两句和 `--method cli` 建议；plugin.json 去掉 method:"cli" 的认证选项；
+  extensions/anthropic/index.test.ts 删三条旧测试、加一条「不再提供 cli 认证方式 / 无
+  synthetic auth」的钉子。
+- src/commands/models/auth.ts：setup-token 只留一句 "Anthropic setup-token auth is supported
+  in KaijiBot."；models/auth.test.ts 改为断言旧两句不再打印。
+- 测试：删 auth-profiles.readonly-sync.test.ts（整文件是同步测试）；重写
+  auth-profiles.store-cache.test.ts（只以 mtime 验缓存，不再有 TTL 同步）；
+  ensureauthprofilestore 的 Codex 测试改成「不再复制 Codex 登录」的反向钉子；
+  oauth.openai-codex-refresh-fallback.test.ts 两条例改用例换成「managedBy 档案被拒绝」；
+  六个文件的陈旧 vi.mock（cli-credentials / external-cli-sync）清掉；
+  auth-choice-legacy / auth-choice-options 改为只剩 codex-cli 一个清单别名；
+  cli-auth-epoch.test.ts、doctor-claude-cli.test.ts 按新形状重写。
+- 文档：docs/providers/anthropic.md、concepts/oauth.md、gateway/authentication.md、
+  help/faq.md、cli/index.md、cli/models.md、concepts/model-providers.md、reference/wizard.md、
+  start/wizard-cli-automation.md、reference/api-usage-costs.md、concepts/models.md、
+  concepts/session-pruning.md、gateway/heartbeat.md —— 去掉「Claude CLI reuse 被批准 / 首选」
+  「staff told us allowed again」与 `--method cli`，改成：CLI 后端驱动 claude -p，登录归 CLI，
+  KaijiBot 不读凭据文件；oauth.md 的迁移节改写为已删除。AGENTS.md 安全段与脚本注释同步。
+- scripts/check-terms-red-line.mjs：LIMIT 1 → 0；注释记下 1 → 0 这一步。
+
+保留了（合规路线，未动）
+------------------------
+- CLI 后端：claude-cli / codex / gemini（驱动厂商自己的命令行工具 `claude -p` 等）、
+  agents.defaults.cliBackends、extensions/*/cli-backend.ts、hookAliases claude-cli。
+- KaijiBot 自己的登录方式：API key、setup-token、各插件自己的 OAuth 流程、auth profile 存储
+  / 刷新 / 指纹（epoch 的 profile 哈希）、doctor 的二进制与目录检查。
+
+门禁（最终树）
+--------------
+- pnpm check: 0 warnings / 0 errors；Terms red line: hits=0 (limit 0)（check-2.txt）。
+- pnpm check:ci exit 0（check-ci-2.txt）：doc-paths 119/119、两个基线 OK（SDK API / config）、
+  docs 链接 2793 条 0 断。format:check 干净。
+- pnpm build exit 0（build.txt）。
+- 完整 pnpm test（13 分片）exit 0（full-suite.txt）。
+- 另跑（不在 13 分片内的车道）：src/agents 598 文件 / 5745 测试绿（agents-lane-3.txt）；
+  src/flows 的 doctor-health-contributions / provider-flow 8 条绿；src/plugins + infra 单测
+  112 文件 / 1010 条绿（plugins-infra-lane.txt）。
+- 生产只读检查：主模型 zai/glm-5.3-flash，models.providers 只有 deepseek/openrouter/zai，
+  无 cliBackends，无 auth-profiles.json —— 这次删除不影响生产运行时。
+
+仍未定的（不在这次授权范围，留给操作者）
+----------------------------------------
+- 更大的「厂商 OAuth 登录换订阅额度」家族（openai-codex 的 chatgpt.com/backend-api、
+  minmax OAuth、anthropic setup-token 本身）—— 涉及产品形态与用户既有登录方式，操作者此前
+  明说「方向未定」，这次没有动；棘轮的模式也没覆盖这一类。
+- src/plugins/contracts 车道自 2026-04 起就红（与本改动无关）。

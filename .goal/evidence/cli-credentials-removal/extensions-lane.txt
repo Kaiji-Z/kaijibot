@@ -1,0 +1,618 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs extensions
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stdout | extensions/feishu/src/monitor.webhook-security.test.ts > Feishu webhook security hardening > rejects webhook mode without verificationToken
+feishu: starting 1 account(s): missing-token
+
+stdout | extensions/feishu/src/monitor.webhook-security.test.ts > Feishu webhook security hardening > rejects webhook mode without verificationToken
+feishu[missing-token]: bot open_id resolved: bot_open_id
+
+stdout | extensions/feishu/src/monitor.webhook-security.test.ts > Feishu webhook security hardening > rejects webhook mode without encryptKey
+feishu: starting 1 account(s): missing-encrypt-key
+
+stdout | extensions/feishu/src/monitor.webhook-security.test.ts > Feishu webhook security hardening > rejects webhook mode without encryptKey
+feishu[missing-encrypt-key]: bot open_id resolved: bot_open_id
+
+ ✓ |extensions| extensions/feishu/src/monitor.webhook-security.test.ts (8 tests) 5269ms
+     ✓ drops slow-body webhook requests within the tightened pre-auth timeout  5059ms
+ ✓ |extensions| extensions/openai/openai-provider.test.ts (10 tests) 5606ms
+     ✓ owns Codex wrapper composition for responses payloads  5598ms
+stdout | unknown test
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |extensions| extensions/google/video-generation-provider.test.ts (3 tests) 10007ms
+     ✓ submits generation and returns inline video bytes  10005ms
+ ✓ |extensions| extensions/vydra/plugin-registration.contract.test.ts (8 tests) 6046ms
+     ✓ keeps bundled speech ownership explicit  1572ms
+     ✓ keeps bundled image-generation ownership explicit  1018ms
+     ✓ keeps bundled video-generation ownership explicit  3424ms
+ ✓ |extensions| extensions/minimax/plugin-registration.contract.test.ts (9 tests) 6211ms
+     ✓ keeps bundled speech ownership explicit  1740ms
+     ✓ keeps bundled media-understanding ownership explicit  894ms
+     ✓ keeps bundled video-generation ownership explicit  3341ms
+stdout | unknown test
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |extensions| extensions/google/plugin-registration.contract.test.ts (8 tests) 3834ms
+     ✓ keeps bundled media-understanding ownership explicit  737ms
+     ✓ keeps bundled video-generation ownership explicit  2843ms
+stdout | unknown test
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |extensions| extensions/alibaba/plugin-registration.contract.test.ts (2 tests) 3632ms
+     ✓ keeps bundled video-generation ownership explicit  3631ms
+ ✓ |extensions| extensions/runway/plugin-registration.contract.test.ts (2 tests) 3641ms
+     ✓ keeps bundled video-generation ownership explicit  3640ms
+ ✓ |extensions| extensions/byteplus/plugin-registration.contract.test.ts (3 tests) 3534ms
+     ✓ keeps bundled video-generation ownership explicit  3532ms
+ ✓ |extensions| extensions/together/plugin-registration.contract.test.ts (3 tests) 3549ms
+     ✓ keeps bundled video-generation ownership explicit  3547ms
+ ✓ |extensions| extensions/xai/plugin-registration.contract.test.ts (5 tests) 3594ms
+     ✓ keeps bundled video-generation ownership explicit  3592ms
+ ✓ |extensions| extensions/memory-core/src/tools.memory-save.test.ts (42 tests) 20065ms
+     ✓ falls back to append_new on LLM timeout  10002ms
+     ✓ defaults to append_new on LLM timeout  10005ms
+ ✓ |extensions| extensions/qwen/plugin-registration.contract.test.ts (5 tests) 3473ms
+     ✓ keeps bundled media-understanding ownership explicit  703ms
+     ✓ keeps bundled video-generation ownership explicit  2768ms
+stdout | unknown test
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+stderr | extensions/venice/models.test.ts > venice-models > falls back to static catalog after retry budget is exhausted
+[venice-models] Discovery failed: TypeError: fetch failed, using static catalog
+
+ ✓ |extensions| extensions/venice/models.test.ts (10 tests) 1826ms
+     ✓ retries transient fetch failures before succeeding  812ms
+     ✓ falls back to static catalog after retry budget is exhausted  1011ms
+ ✓ |extensions| extensions/browser/src/browser/server.agent-contract-form-layout-act-commands.test.ts (19 tests) 2008ms
+     ✓ agent contract: form + layout act commands  482ms
+ ✓ |extensions| extensions/browser/src/browser/routes/agent.snapshot.test.ts (8 tests) 1607ms
+     ✓ returns original targetId when old target still exists (no swap)  802ms
+     ✓ prefers non-stale targetId when multiple tabs share the URL  803ms
+ ✓ |extensions| extensions/gradium/plugin-registration.contract.test.ts (1 test) 925ms
+     ✓ keeps bundled speech ownership explicit  924ms
+ ✓ |extensions| extensions/browser/src/browser/server.agent-contract-snapshot-endpoints.test.ts (2 tests) 1304ms
+     ✓ agent contract: snapshot endpoints  395ms
+     ✓ agent contract: navigation + common act commands  907ms
+ ✓ |extensions| extensions/browser/src/browser/server.post-tabs-open-profile-unknown-returns-404.test.ts (3 tests) 633ms
+     ✓ POST /tabs/open?profile=unknown returns 404  419ms
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > returns Buffer starting with PNG magic bytes
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz-js not installed
+
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > returns a valid capability value
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz-js not installed
+
+ ✓ |extensions| extensions/kindle-portal/src/http/api-json.test.ts (13 tests) 503ms
+     ✓ returns 200 with snapshot shape on success  499ms
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > falls back to handrolled when dot and viz both fail
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz wasm broken
+
+ ✓ |extensions| extensions/antigravity/src/runtime.test.ts (25 tests) 1231ms
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > 3-node graph produces a non-trivial PNG (>1KB)
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz-js not installed
+
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > respects pngWidth option (IHDR width === requested)
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz-js not installed
+
+stderr | extensions/kindle-portal/src/map/png-renderer.test.ts > renderGraphPng > uses default width 758 when pngWidth omitted
+png-renderer: @viz-js/viz unavailable or render failed, falling back — viz-js not installed
+
+ ✓ |extensions| extensions/kindle-portal/src/map/png-renderer.test.ts (19 tests) 400ms
+ ✓ |extensions| extensions/feishu/src/bot.test.ts (52 tests) 589ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.waits-next-download-saves-it.test.ts (6 tests) 457ms
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > rejects invalid signatures with 401 instead of empty 200
+[info]: [ 'event-dispatch is ready' ]
+
+ ✓ |extensions| extensions/memory-core/src/memory/manager.meta-persistence.test.ts (3 tests) 402ms
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > rejects missing signature headers with 401
+[info]: [ 'event-dispatch is ready' ]
+
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > rejects malformed short signatures with 401
+[info]: [ 'event-dispatch is ready' ]
+
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > returns 401 for unsigned invalid json before parsing
+[info]: [ 'event-dispatch is ready' ]
+
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > returns 400 for signed invalid json after signature validation
+[info]: [ 'event-dispatch is ready' ]
+
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > accepts signed plaintext url_verification challenges end-to-end
+[info]: [ 'event-dispatch is ready' ]
+
+ ✓ |extensions| extensions/zai/provider-runtime.contract.test.ts (4 tests) 298ms
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > accepts signed non-challenge events and reaches the dispatcher
+[info]: [ 'event-dispatch is ready' ]
+
+stderr | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > accepts signed non-challenge events and reaches the dispatcher
+[warn]: [ 'no unknown.event handle' ]
+
+stdout | extensions/feishu/src/monitor.webhook-e2e.test.ts > Feishu webhook signed-request e2e > accepts signed encrypted url_verification challenges end-to-end
+[info]: [ 'event-dispatch is ready' ]
+
+ ✓ |extensions| extensions/feishu/src/monitor.webhook-e2e.test.ts (8 tests) 445ms
+ ✓ |extensions| extensions/deepinfra/provider.contract.test.ts (2 tests) 391ms
+     ✓ loads bundled providers without import-time registry failure  390ms
+ ✓ |extensions| extensions/feishu/src/drive.test.ts (19 tests) 313ms
+ ✓ |extensions| extensions/feishu/src/vc.test.ts (8 tests) 308ms
+ ✓ |extensions| extensions/feishu/src/send.reply-fallback.test.ts (10 tests) 314ms
+ ✓ |extensions| extensions/feishu/src/tool-account-routing.test.ts (7 tests) 310ms
+ ✓ |extensions| extensions/sherpa-speech/asr.test.ts (13 tests) 651ms
+     ✓ runs the CLI against transcoded audio and returns the transcript  513ms
+ ✓ |extensions| extensions/openrouter/provider-runtime.contract.test.ts (1 test) 280ms
+ ✓ |extensions| extensions/feishu/src/docx.account-selection.test.ts (2 tests) 315ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts (2 tests) 304ms
+ ✓ |extensions| extensions/browser/src/browser/chrome.test.ts (21 tests) 313ms
+ ✓ |extensions| extensions/feishu/src/task.test.ts (8 tests) 301ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.vector-incremental.test.ts (1 test) 292ms
+ ✓ |extensions| extensions/minimax/music-generation-provider.test.ts (4 tests) 302ms
+ ✓ |extensions| extensions/deepinfra/video-generation-provider.test.ts (4 tests) 299ms
+ ✓ |extensions| extensions/feishu/src/media.test.ts (30 tests) 307ms
+ ✓ |extensions| extensions/openai/openai-codex-provider.test.ts (8 tests) 280ms
+stderr | extensions/feishu/src/reply-dispatcher.test.ts > createFeishuReplyDispatcher progress panel > never engages without item events even past the threshold
+[typing] TTL exceeded (60000ms), auto-stopping typing indicator
+
+stderr | extensions/feishu/src/reply-dispatcher.test.ts > createFeishuReplyDispatcher progress panel > keeps the typing reaction when the card never engages
+[typing] TTL exceeded (60000ms), auto-stopping typing indicator
+
+ ✓ |extensions| extensions/feishu/src/reply-dispatcher.test.ts (55 tests) 292ms
+ ✓ |extensions| extensions/minimax/video-generation-provider.test.ts (2 tests) 254ms
+ ✓ |extensions| extensions/byteplus/video-generation-provider.test.ts (1 test) 250ms
+ ✓ |extensions| extensions/xai/video-generation-provider.test.ts (2 tests) 247ms
+ ✓ |extensions| extensions/feishu/src/chat.test.ts (2 tests) 292ms
+ ✓ |extensions| extensions/alibaba/video-generation-provider.test.ts (2 tests) 237ms
+ ✓ |extensions| extensions/runway/video-generation-provider.test.ts (3 tests) 251ms
+ ✓ |extensions| extensions/together/video-generation-provider.test.ts (2 tests) 237ms
+ ✓ |extensions| extensions/memory-core/src/cli.test.ts (35 tests) 228ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.tab-selection-state.test.ts (7 tests) 249ms
+ ✓ |extensions| extensions/microsoft/tts.test.ts (2 tests) 192ms
+ ✓ |extensions| extensions/feishu/src/send-target.test.ts (4 tests) 188ms
+ ✓ |extensions| extensions/feishu/src/monitor.acp-init-failure.lifecycle.test.ts (2 tests) 207ms
+ ✓ |extensions| extensions/feishu/src/monitor.reply-once.lifecycle.test.ts (2 tests) 207ms
+ ✓ |extensions| extensions/feishu/src/monitor.broadcast.reply-once.lifecycle.test.ts (2 tests) 261ms
+ ✓ |extensions| extensions/memory-core/src/short-term-promotion.test.ts (53 tests) 180ms
+ ✓ |extensions| extensions/diffs/src/tool-render-output.test.ts (1 test) 131ms
+ ✓ |extensions| extensions/diffs/src/render.test.ts (6 tests) 153ms
+ ✓ |extensions| extensions/memory-core/src/memory/qmd-manager.test.ts (86 tests) 136ms
+ ✓ |extensions| extensions/feishu/src/monitor.bot-menu.lifecycle.test.ts (2 tests) 150ms
+ ✓ |extensions| extensions/feishu/src/bot.broadcast.test.ts (6 tests) 126ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.screenshots-element-selector.test.ts (6 tests) 105ms
+ ✓ |extensions| extensions/firecrawl/src/firecrawl-tools.test.ts (25 tests) 115ms
+ ✓ |extensions| extensions/feishu/src/monitor.card-action.lifecycle.test.ts (2 tests) 117ms
+ ✓ |extensions| extensions/feishu/src/monitor.bot-menu.test.ts (4 tests) 109ms
+ ✓ |extensions| extensions/qwen/provider-discovery.contract.test.ts (1 test) 109ms
+ ✓ |extensions| extensions/knowledge-wiki/src/ingest.test.ts (15 tests) 118ms
+ ✓ |extensions| extensions/sherpa-speech/model-manager.test.ts (9 tests) 76ms
+ ✓ |extensions| extensions/ollama/src/setup.test.ts (16 tests) 64ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.watcher-config.test.ts (2 tests) 105ms
+ ✓ |extensions| extensions/qwen/video-generation-provider.test.ts (3 tests) 79ms
+ ✓ |extensions| extensions/browser/src/browser/screenshot.test.ts (2 tests) 80ms
+ ✓ |extensions| extensions/memory-core/src/memory-overhaul.integration.test.ts (13 tests) 73ms
+ ✓ |extensions| extensions/memory-core/src/memory/index.test.ts (8 tests | 3 skipped) 74ms
+ ✓ |extensions| extensions/browser/src/browser/trash.test.ts (2 tests) 70ms
+ ✓ |extensions| extensions/memory-lancedb/index.test.ts (16 tests) 72ms
+ ✓ |extensions| extensions/diffs/src/tool.test.ts (18 tests) 78ms
+ ✓ |extensions| extensions/lmstudio/src/stream.test.ts (5 tests) 55ms
+ ✓ |extensions| extensions/browser/src/browser/cdp.test.ts (30 tests) 48ms
+ ✓ |extensions| extensions/memory-core/src/tools.recall-tracking.test.ts (3 tests) 55ms
+ ✓ |extensions| extensions/feishu/src/monitor.cleanup.test.ts (3 tests) 54ms
+ ✓ |extensions| extensions/microsoft-foundry/index.test.ts (25 tests) 52ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.last-file-chooser-arm-wins.test.ts (3 tests) 55ms
+ ✓ |extensions| extensions/browser/src/browser/pw-session.connections.test.ts (2 tests) 54ms
+stderr | extensions/diffs/src/config.test.ts > resolveDiffsPluginDefaults > keeps loader-applied schema defaults from shadowing aliases and quality-derived defaults
+unknown format "uri" ignored in schema at path "#/properties/viewerBaseUrl"
+unknown format "uri" ignored in schema at path "#/properties/viewerBaseUrl"
+
+stderr | extensions/diffs/src/config.test.ts > diffs plugin schema surfaces > rejects invalid viewerBaseUrl values at manifest-validation time too
+unknown format "uri" ignored in schema at path "#/properties/viewerBaseUrl"
+unknown format "uri" ignored in schema at path "#/properties/viewerBaseUrl"
+
+ ✓ |extensions| extensions/diffs/src/config.test.ts (32 tests) 38ms
+ ✓ |extensions| extensions/vydra/image-generation-provider.test.ts (2 tests) 185ms
+ ✓ |extensions| extensions/vydra/video-generation-provider.test.ts (3 tests) 429ms
+     ✓ submits veo3 jobs and downloads the completed video  422ms
+ ✓ |extensions| extensions/xai/x-search.test.ts (8 tests) 54ms
+ ✓ |extensions| extensions/browser/src/browser/server.evaluate-disabled-does-not-block-storage.test.ts (1 test) 41ms
+ ✓ |extensions| extensions/diffs/src/store.test.ts (24 tests) 37ms
+ ✓ |extensions| extensions/minimax/image-generation-provider.test.ts (3 tests) 50ms
+ ✓ |extensions| extensions/ollama/src/provider-models.test.ts (8 tests) 32ms
+ ✓ |extensions| extensions/gradium/tts.test.ts (4 tests) 32ms
+ ✓ |extensions| extensions/openai/media-understanding-provider.test.ts (3 tests) 32ms
+ ✓ |extensions| extensions/mistral/media-understanding-provider.test.ts (3 tests) 31ms
+ ✓ |extensions| extensions/google/media-understanding-provider.video.test.ts (3 tests) 37ms
+ ✓ |extensions| extensions/lmstudio/src/setup.test.ts (30 tests) 34ms
+ ✓ |extensions| extensions/moonshot/media-understanding-provider.test.ts (2 tests) 31ms
+ ✓ |extensions| extensions/qwen/media-understanding-provider.test.ts (1 test) 31ms
+ ✓ |extensions| extensions/gradium/speech-provider.test.ts (6 tests) 32ms
+ ✓ |extensions| extensions/browser/src/browser/server.auth-token-gates-http.test.ts (1 test) 31ms
+ ✓ |extensions| extensions/memory-core/src/tools.citations.test.ts (13 tests) 31ms
+ ✓ |extensions| extensions/kindle-portal/src/tools.test.ts (18 tests) 27ms
+ ✓ |extensions| extensions/xai/code-execution.test.ts (4 tests) 31ms
+ ✓ |extensions| extensions/openshell/src/openshell-core.test.ts (9 tests) 29ms
+ ✓ |extensions| extensions/knowledge-wiki/src/wiki-writer.test.ts (16 tests) 31ms
+ ✓ |extensions| extensions/memory-lancedb/config.test.ts (2 tests) 22ms
+ ✓ |extensions| extensions/vydra/speech-provider.test.ts (2 tests) 26ms
+ ✓ |extensions| extensions/memory-core/src/config.test.ts (1 test) 22ms
+ ✓ |extensions| extensions/browser/src/browser/pw-session.create-page.navigation-guard.test.ts (16 tests) 25ms
+ ✓ |extensions| extensions/browser/src/browser/bridge-server.auth.test.ts (4 tests) 25ms
+ ✓ |extensions| extensions/ollama/src/web-search-provider.test.ts (7 tests) 20ms
+ ✓ |extensions| extensions/lmstudio/src/runtime.test.ts (14 tests) 20ms
+ ✓ |extensions| extensions/knowledge-wiki/src/query.test.ts (8 tests) 21ms
+ ✓ |extensions| extensions/ollama/src/stream-runtime.test.ts (42 tests) 19ms
+ ✓ |extensions| extensions/memory-core/src/tools.memory-tidy.test.ts (32 tests) 17ms
+ ✓ |extensions| extensions/antigravity/src/launch.test.ts (10 tests) 17ms
+ ✓ |extensions| extensions/diffs/src/browser.test.ts (5 tests) 19ms
+ ✓ |extensions| extensions/knowledge-wiki/src/lint.test.ts (9 tests) 19ms
+ ✓ |extensions| extensions/browser/src/browser/control-auth.auto-token.test.ts (12 tests) 18ms
+ ✓ |extensions| extensions/openai/speech-provider.test.ts (6 tests) 13ms
+ ✓ |extensions| extensions/memory-core/src/consolidation.test.ts (14 tests) 16ms
+ ✓ |extensions| extensions/knowledge-wiki/src/scanner.test.ts (13 tests) 18ms
+ ✓ |extensions| extensions/browser/src/browser/paths.test.ts (17 tests) 19ms
+ ✓ |extensions| extensions/openshell/src/mirror.test.ts (7 tests) 18ms
+ ✓ |extensions| extensions/kindle-portal/src/html/svg-graph.test.ts (43 tests) 19ms
+ ✓ |extensions| extensions/openrouter/video-generation-provider.test.ts (14 tests) 15ms
+ ✓ |extensions| extensions/kindle-portal/src/map/wiki-reader.test.ts (10 tests) 15ms
+ ✓ |extensions| extensions/openrouter/music-generation-provider.test.ts (6 tests | 1 skipped) 13ms
+ ✓ |extensions| extensions/openrouter/media-understanding-provider.test.ts (8 tests) 13ms
+ ✓ |extensions| extensions/zai/detect.test.ts (1 test) 11ms
+ ✓ |extensions| extensions/knowledge-wiki/src/vault.test.ts (7 tests) 14ms
+ ✓ |extensions| extensions/wechat/src/messaging/process-message.authorization.test.ts (7 tests) 8ms
+ ✓ |extensions| extensions/feishu/src/monitor.reaction.test.ts (23 tests) 16ms
+ ✓ |extensions| extensions/google/image-generation-provider.test.ts (8 tests) 14ms
+ ✓ |extensions| extensions/memory-core/src/memory/qmd-manager.slugified-paths.test.ts (3 tests) 13ms
+ ✓ |extensions| extensions/openrouter/image-generation-provider.test.ts (7 tests) 12ms
+ ✓ |extensions| extensions/openai/tts.test.ts (9 tests) 13ms
+ ✓ |extensions| extensions/lmstudio/src/models.test.ts (9 tests) 12ms
+ ✓ |extensions| extensions/memory-core/index.test.ts (12 tests) 12ms
+ ✓ |extensions| extensions/browser/src/browser/proxy-files.test.ts (2 tests) 14ms
+ ✓ |extensions| extensions/google/api.test.ts (8 tests) 12ms
+ ✓ |extensions| extensions/memory-core/src/memory/search-manager.test.ts (16 tests) 12ms
+ ✓ |extensions| extensions/openrouter/speech-provider.test.ts (4 tests) 11ms
+ ✓ |extensions| extensions/perplexity/src/perplexity-web-search-provider.test.ts (11 tests) 11ms
+ ✓ |extensions| extensions/kindle-portal/src/map/persona-reader.test.ts (8 tests) 12ms
+ ✓ |extensions| extensions/browser/src/browser-tool.test.ts (39 tests) 12ms
+ ✓ |extensions| extensions/openai/image-generation-provider.test.ts (4 tests) 12ms
+ ✓ |extensions| extensions/huggingface/models.test.ts (7 tests) 11ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.readonly-recovery.test.ts (7 tests) 12ms
+ ✓ |extensions| extensions/memory-core/src/flush-plan.test.ts (12 tests) 12ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.snapshot.navigate-guard.test.ts (4 tests) 11ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.existing-session.test.ts (1 test) 12ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-search.test.ts (7 tests) 10ms
+stderr | extensions/feishu/src/outbound.test.ts > feishuOutbound.sendText local-image auto-convert > falls back to plain text if local-image media send fails
+[feishu] local image path auto-send failed: Error: upload failed
+    at /Users/kaiji/dev/kaijibot/extensions/feishu/src/outbound.test.ts:131:47
+    at async file:///Users/kaiji/dev/kaijibot/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
+
+ ✓ |extensions| extensions/feishu/src/outbound.test.ts (18 tests) 10ms
+ ✓ |extensions| extensions/feishu/src/docx.test.ts (17 tests) 10ms
+ ✓ |extensions| extensions/memory-core/src/memory-events.test.ts (1 test) 10ms
+ ✓ |extensions| extensions/memory-core/src/concept-vocabulary.test.ts (4 tests) 9ms
+ ✓ |extensions| extensions/antigravity/src/session-slot.test.ts (5 tests) 9ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.ensure-browser-available.waits-for-cdp-ready.test.ts (4 tests) 9ms
+ ✓ |extensions| extensions/feishu/src/channel.test.ts (46 tests) 10ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.interactions.navigation-guard.test.ts (14 tests) 9ms
+ ✓ |extensions| extensions/deepinfra/image-generation-provider.test.ts (3 tests) 8ms
+stderr | extensions/kilocode/provider-models.test.ts > discoverKilocodeModels (fetch path) > falls back to static catalog on network error
+[kilocode-models] Discovery failed: Error: network error, using static catalog
+
+stderr | extensions/kilocode/provider-models.test.ts > discoverKilocodeModels (fetch path) > falls back to static catalog on HTTP error
+[kilocode-models] Failed to discover models: HTTP 500, using static catalog
+
+stderr | extensions/kilocode/provider-models.test.ts > discoverKilocodeModels (fetch path) > keeps a later valid duplicate when an earlier entry is malformed
+[kilocode-models] Skipping malformed model entry "kilo/auto": TypeError: Cannot read properties of undefined (reading 'prompt')
+
+ ✓ |extensions| extensions/kilocode/provider-models.test.ts (8 tests) 10ms
+ ✓ |extensions| extensions/browser/src/browser/routes/dispatcher.abort.test.ts (2 tests) 10ms
+ ✓ |extensions| extensions/browser/src/browser/pw-session.get-page-for-targetid.extension-fallback.test.ts (3 tests) 8ms
+ ✓ |extensions| extensions/feishu/src/monitor.comment.test.ts (10 tests) 8ms
+stderr | extensions/deepinfra/provider-models.test.ts > discoverDeepInfraModels > falls back to the static catalog on network errors
+[deepinfra-models] Discovery failed: Error: network error, using static catalog
+
+stderr | extensions/deepinfra/provider-models.test.ts > discoverDeepInfraModels > falls back without caching malformed successful model list payloads
+[deepinfra-models] No models found from DeepInfra API, using static catalog
+
+ ✓ |extensions| extensions/deepinfra/provider-models.test.ts (7 tests) 9ms
+ ✓ |extensions| extensions/browser/src/node-host/invoke-browser.test.ts (11 tests) 8ms
+ ✓ |extensions| extensions/feishu/src/streaming-card.test.ts (25 tests) 9ms
+ ✓ |extensions| extensions/feishu/src/config-schema.test.ts (25 tests) 8ms
+ ✓ |extensions| extensions/deepinfra/speech-provider.test.ts (3 tests) 9ms
+ ✓ |extensions| extensions/knowledge-wiki/src/status.test.ts (7 tests) 8ms
+ ✓ |extensions| extensions/memory-core/src/consolidation-route.test.ts (34 tests) 8ms
+ ✓ |extensions| extensions/browser/src/browser/profiles-service.test.ts (12 tests) 8ms
+ ✓ |extensions| extensions/zai/index.test.ts (31 tests) 8ms
+ ✓ |extensions| extensions/memory-core/src/memory-index.test.ts (29 tests) 8ms
+ ✓ |extensions| extensions/feishu/src/client.test.ts (13 tests) 8ms
+ ✓ |extensions| extensions/browser/src/browser/client-fetch.loopback-auth.test.ts (12 tests) 7ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.atomic-reindex.test.ts (2 tests) 8ms
+ ✓ |extensions| extensions/memory-core/src/memory-repair.test.ts (48 tests) 8ms
+ ✓ |extensions| extensions/feishu/src/message-unavailable.test.ts (66 tests) 8ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.read-file.test.ts (6 tests) 7ms
+ ✓ |extensions| extensions/feishu/src/probe.test.ts (16 tests) 7ms
+ ✓ |extensions| extensions/chutes/models.test.ts (10 tests) 7ms
+ ✓ |extensions| extensions/deepinfra/onboard.test.ts (14 tests) 7ms
+ ✓ |extensions| extensions/browser/src/browser/client.test.ts (7 tests) 7ms
+ ✓ |extensions| extensions/microsoft/speech-provider.test.ts (9 tests) 6ms
+ ✓ |extensions| extensions/feishu/src/flush-controller.test.ts (19 tests) 6ms
+ ✓ |extensions| extensions/feishu/src/qr-authorize.test.ts (15 tests) 6ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.remote-profile-tab-ops.playwright.test.ts (6 tests) 7ms
+ ✓ |extensions| extensions/minimax/speech-provider.test.ts (27 tests) 6ms
+ ✓ |extensions| extensions/kindle-portal/src/http/router.test.ts (35 tests) 6ms
+ ✓ |extensions| extensions/kindle-portal/src/service.test.ts (13 tests) 5ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli-state.option-collisions.test.ts (9 tests) 6ms
+ ✓ |extensions| extensions/kilocode/onboard.test.ts (14 tests) 6ms
+ ✓ |extensions| extensions/memory-core/src/memory-migrate.test.ts (27 tests) 6ms
+ ✓ |extensions| extensions/llm-task/src/llm-task-tool.test.ts (13 tests) 7ms
+ ✓ |extensions| extensions/browser/src/browser/config.test.ts (40 tests) 6ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-verify.test.ts (6 tests) 18ms
+ ✓ |extensions| extensions/knowledge-wiki/src/file-state.test.ts (13 tests) 7ms
+ ✓ |extensions| extensions/arcee/index.test.ts (6 tests) 6ms
+ ✓ |extensions| extensions/memory-core/src/consolidation-extract.test.ts (28 tests) 5ms
+ ✓ |extensions| extensions/deepseek/index.test.ts (11 tests) 6ms
+ ✓ |extensions| extensions/openrouter/index.test.ts (19 tests | 1 skipped) 6ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.remote-profile-tab-ops.fallback.test.ts (5 tests) 6ms
+ ✓ |extensions| extensions/feishu/src/bot.card-action.test.ts (12 tests) 6ms
+ ✓ |extensions| extensions/browser/src/security-audit.test.ts (6 tests) 6ms
+ ✓ |extensions| extensions/browser/src/browser/navigation-guard.test.ts (17 tests) 6ms
+ ✓ |extensions| extensions/kindle-portal/src/html/templates.test.ts (56 tests) 5ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli-manage.timeout-option.test.ts (5 tests) 6ms
+ ✓ |extensions| extensions/xai/web-search.test.ts (29 tests) 5ms
+ ✓ |extensions| extensions/google/google-shared.test.ts (11 tests | 1 skipped) 5ms
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > starts account probes sequentially to avoid startup bursts
+feishu: starting 3 account(s): alpha, beta, gamma
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > starts account probes sequentially to avoid startup bursts
+feishu: abort signal received during startup preflight; stopping startup
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > does not refetch bot info after a failed sequential preflight
+feishu: starting 2 account(s): alpha, beta
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > does not refetch bot info after a failed sequential preflight
+feishu[alpha]: bot open_id resolved: unknown
+feishu[alpha]: bot open_id unknown; starting background retry (delays: 60s, 120s, 300s, 600s, 900s)
+feishu[alpha]: requireMention group messages stay gated until bot identity recovery succeeds
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > does not refetch bot info after a failed sequential preflight
+feishu: abort signal received during startup preflight; stopping startup
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > does not refetch bot info after a failed sequential preflight
+feishu[alpha]: starting WebSocket connection...
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > stops sequential preflight when aborted during probe
+feishu: starting 2 account(s): alpha, beta
+
+stdout | extensions/feishu/src/monitor.startup.test.ts > Feishu monitor startup preflight > stops sequential preflight when aborted during probe
+feishu: abort signal received during startup preflight; stopping startup
+
+ ✓ |extensions| extensions/feishu/src/monitor.startup.test.ts (4 tests) 5ms
+ ✓ |extensions| extensions/feishu/src/setup-surface.test.ts (12 tests) 5ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli-manage.test.ts (5 tests) 5ms
+ ✓ |extensions| extensions/feishu/src/card-error.test.ts (62 tests) 5ms
+ ✓ |extensions| extensions/feishu/src/policy.test.ts (17 tests) 5ms
+ ✓ |extensions| extensions/talk-voice/index.test.ts (12 tests) 5ms
+ ✓ |extensions| extensions/memory-core/src/tools.test.ts (3 tests) 5ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.loopback-direct-ws.test.ts (3 tests) 6ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.clamps-timeoutms-scrollintoview.test.ts (6 tests) 5ms
+ ✓ |extensions| extensions/memory-core/src/memory/hybrid.test.ts (10 tests) 5ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-embedding-policy.test.ts (7 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/public-artifacts.test.ts (2 tests) 5ms
+ ✓ |extensions| extensions/browser/src/browser/cdp-proxy-bypass.test.ts (19 tests) 5ms
+ ✓ |extensions| extensions/browser/src/browser/browser-utils.test.ts (25 tests) 5ms
+ ✓ |extensions| extensions/memory-core/src/topic-manager.test.ts (14 tests) 4ms
+ ✓ |extensions| extensions/webhooks/src/config.test.ts (3 tests) 5ms
+ ✓ |extensions| extensions/browser/src/gateway/browser-request.profile-from-body.test.ts (9 tests) 5ms
+ ✓ |extensions| extensions/ollama/src/stream.test.ts (7 tests) 5ms
+ ✓ |extensions| extensions/kindle-portal/src/config.test.ts (19 tests) 5ms
+ ✓ |extensions| extensions/memory-core/src/memory/temporal-decay.test.ts (6 tests) 5ms
+ ✓ |extensions| extensions/browser/src/browser/chrome-mcp.test.ts (10 tests) 5ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli-inspect.test.ts (5 tests) 5ms
+ ✓ |extensions| extensions/browser/src/browser/routes/agent.existing-session.test.ts (5 tests) 5ms
+ ✓ |extensions| extensions/openshell/src/config.test.ts (7 tests) 5ms
+ ✓ |extensions| extensions/wechat/src/monitor/abortable-sleep.test.ts (3 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/semantic-merge.test.ts (18 tests) 4ms
+ ✓ |extensions| extensions/browser/src/browser/server.auth-fail-closed.test.ts (3 tests) 5ms
+ ✓ |extensions| extensions/feishu/src/card-types.test.ts (28 tests) 5ms
+ ✓ |extensions| extensions/feishu/src/subagent-hooks.test.ts (11 tests) 4ms
+ ✓ |extensions| extensions/browser/src/browser/pw-session.test.ts (6 tests) 5ms
+ ✓ |extensions| extensions/kindle-portal/src/monitor/fleet-state.test.ts (28 tests) 4ms
+ ✓ |extensions| extensions/kindle-portal/src/monitor/snapshot-source.test.ts (12 tests) 4ms
+ ✓ |extensions| extensions/knowledge-wiki/src/config.test.ts (19 tests) 4ms
+ ✓ |extensions| extensions/feishu/src/send.test.ts (13 tests) 4ms
+ ✓ |extensions| extensions/kindle-portal/src/html/es5-lint.test.ts (25 tests) 4ms
+ ✓ |extensions| extensions/feishu/src/comment-handler.test.ts (4 tests) 5ms
+ ✓ |extensions| extensions/knowledge-wiki/src/markdown.test.ts (5 tests) 4ms
+ ✓ |extensions| extensions/diffs/src/language-hints.test.ts (7 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/memory/mmr.test.ts (25 tests) 4ms
+ ✓ |extensions| extensions/anthropic/stream-wrappers.test.ts (12 tests) 4ms
+ ✓ |extensions| extensions/feishu/src/accounts.test.ts (22 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-targeted-sync.test.ts (3 tests) 4ms
+ ✓ |extensions| extensions/fireworks/index.test.ts (5 tests) 4ms
+ ✓ |extensions| extensions/kindle-portal/src/map/graph-builder.test.ts (19 tests) 4ms
+ ✓ |extensions| extensions/minimax/index.test.ts (5 tests) 4ms
+ ✓ |extensions| extensions/feishu/src/docx-batch-insert.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/profiles.test.ts (34 tests) 4ms
+ ✓ |extensions| extensions/diffs/src/render-target.test.ts (4 tests) 4ms
+ ✓ |extensions| extensions/knowledge-wiki/src/claim-health.test.ts (2 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/topic-types.test.ts (21 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/topic-registry.test.ts (11 tests) 3ms
+ ✓ |extensions| extensions/memory-core/src/memory/semantic-dedup.test.ts (13 tests) 4ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.reset.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/knowledge-wiki/src/compiler.test.ts (15 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.browser-ssrf-guard.test.ts (6 tests) 4ms
+ ✓ |extensions| extensions/google/music-generation-provider.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/directory.test.ts (6 tests) 3ms
+ ✓ |extensions| extensions/xai/stream.test.ts (15 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/tools-config.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.stop-running-browser.test.ts (3 tests) 4ms
+ ✓ |extensions| extensions/memory-core/src/memory-types.test.ts (36 tests) 3ms
+ ✓ |extensions| extensions/kilocode/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/card-ux-launcher.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/lmstudio/index.test.ts (7 tests) 3ms
+ ✓ |extensions| extensions/wechat/src/messaging/dm-authorization.test.ts (13 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/probe.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/antigravity/index.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/chutes/implicit-provider.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/wechat/src/auth/accounts.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/pw-role-snapshot.test.ts (7 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.interactions.batch.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/mistral/api.test.ts (13 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/cdp.screenshot-params.test.ts (8 tests) 3ms
+ ✓ |extensions| extensions/kindle-portal/src/monitor/status-fetcher.test.ts (7 tests) 3ms
+ ✓ |extensions| extensions/google/index.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.hot-reload-profiles.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/kindle-portal/src/http/auth.test.ts (26 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/session-tab-registry.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/anthropic/index.test.ts (7 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/agent-profiles.test.ts (14 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/bot.checkBotMentioned.test.ts (18 tests) 3ms
+ ✓ |extensions| extensions/github-copilot/stream.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/anthropic/cli-shared.test.ts (10 tests) 3ms
+ ✓ |extensions| extensions/kindle-portal/src/monitor/scope-resolver.test.ts (11 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/tool-result.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/kindle-portal/src/monitor/event-collector.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/minimax/onboard.test.ts (9 tests) 3ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-embedding-cache.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.interactions.set-input-files.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/memory-core/src/memory/recall-verify.test.ts (12 tests) 3ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.sync-errors-do-not-crash.test.ts (1 test) 3ms
+ ✓ |extensions| extensions/feishu/src/progress-tracker.test.ts (18 tests) 3ms
+ ✓ |extensions| extensions/xai/index.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/zai/model-definitions.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/kimi-coding/stream.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/minimax/src/minimax-web-search-provider.test.ts (17 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/thread-bindings.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/async.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-cache.test.ts (3 tests) 3ms
+ ✓ |extensions| extensions/google/provider-models.test.ts (11 tests) 3ms
+ ✓ |extensions| extensions/feishu/src/typing.test.ts (25 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/server-lifecycle.test.ts (4 tests) 3ms
+ ✓ |extensions| extensions/qwen/stream.test.ts (14 tests) 3ms
+ ✓ |extensions| extensions/moonshot/src/kimi-web-search-provider.test.ts (8 tests) 3ms
+ ✓ |extensions| extensions/qwen/provider-catalog.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/kimi-coding/implicit-provider.test.ts (5 tests) 3ms
+ ✓ |extensions| extensions/deepseek/provider-policy-api.test.ts (11 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/pw-tools-core.interactions.evaluate.abort.test.ts (2 tests) 3ms
+ ✓ |extensions| extensions/antigravity/src/compatibility.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/deepinfra/index.test.ts (6 tests) 2ms
+ ✓ |extensions| extensions/xai/onboard.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/control-service.plugin-disabled.test.ts (1 test) 3ms
+ ✓ |extensions| extensions/antigravity/src/events.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/bot.stripBotMention.test.ts (11 tests) 2ms
+ ✓ |extensions| extensions/mistral/realtime-transcription-provider.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/minimax/model-definitions.test.ts (10 tests) 2ms
+ ✓ |extensions| extensions/openai/openai-codex-cli-auth.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/prompt-section.test.ts (10 tests) 2ms
+ ✓ |extensions| extensions/browser/src/cli/browser-cli-actions-input/shared.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/mistral/onboard.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/post.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/groq/index.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/xai/src/tool-auth-shared.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/moonshot/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/plugin-enabled.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/anthropic-vertex/index.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/pw-session.page-cdp.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/deepinfra/media-understanding-provider.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-reindex-state.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/routes/basic.existing-session.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-source-state.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/fireworks/stream.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/opencode/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/moonshot/provider-catalog.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/bot.helpers.test.ts (11 tests) 2ms
+ ✓ |extensions| extensions/openai/transport-policy.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/models.test.ts (7 tests) 2ms
+ ✓ |extensions| extensions/opencode-go/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/zai/onboard.test.ts (3 tests | 1 skipped) 2ms
+ ✓ |extensions| extensions/wechat/src/targets.test.ts (8 tests) 2ms
+ ✓ |extensions| extensions/openai/default-models.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/xiaomi/onboard.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/kindle-portal/src/map/strength.test.ts (10 tests) 2ms
+ ✓ |extensions| extensions/antigravity/src/approval-asker.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/venice/index.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/browser/src/browser/routes/agent.snapshot.plan.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/opencode-go/onboard.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/openai/openai-codex-auth-identity.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/control-auth.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/card-interaction.test.ts (6 tests) 2ms
+ ✓ |extensions| extensions/anthropic-vertex/region.adc.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/volcengine/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/qwen/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/openshell/src/backend.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/memory-lancedb/lancedb-runtime.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/opencode/onboard.test.ts (2 tests) 4ms
+ ✓ |extensions| extensions/openrouter/stream.test.ts (6 tests) 2ms
+ ✓ |extensions| extensions/openai/realtime-transcription-provider.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/byteplus/index.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/routes/agent.storage.test.ts (6 tests) 2ms
+ ✓ |extensions| extensions/anthropic-vertex/provider-discovery.import-guard.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/browser/src/plugin-service.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/docx-table-ops.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/xai/api.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/anthropic-vertex/region.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.async-search.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/chrome-mcp.snapshot.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/request-policy.test.ts (11 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/tool-account.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-fts-state.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/approval-auth.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-status-state.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/cdp-timeouts.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/monitor.reaction.lifecycle.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-session-sync-state.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/routes/agent.shared.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/google/default-model.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/mistral/model-definitions.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/xai/src/responses-tool-shared.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-batch-state.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/google/model-id.test.ts (9 tests) 2ms
+ ✓ |extensions| extensions/anthropic/provider-policy-api.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.vector-dedupe.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/google/web-search-provider.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/litellm/onboard.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/device-pair/pair-command-auth.test.ts (3 tests) 1ms
+ ✓ |extensions| extensions/xai/src/tool-config-shared.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/chrome.launch-args.test.ts (1 test) 1ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.mistral-provider.test.ts (5 tests) 2ms
+ ✓ |extensions| extensions/huggingface/index.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/vercel-ai-gateway/provider-catalog.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/google/provider-policy-api.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/browser/src/browser/url-pattern.test.ts (4 tests) 2ms
+ ✓ |extensions| extensions/feishu/src/reasoning-preview.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/server-context.lifecycle.test.ts (3 tests) 2ms
+ ✓ |extensions| extensions/browser/src/browser/errors.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/ollama/src/provider-models.ssrf.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager-search-preflight.test.ts (3 tests) 1ms
+ ✓ |extensions| extensions/kimi-coding/provider-catalog.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/feishu/index.test.ts (2 tests) 1ms
+ ✓ |extensions| extensions/feishu/src/external-keys.test.ts (3 tests) 1ms
+ ✓ |extensions| extensions/feishu/src/monitor.state.defaults.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/deepinfra/memory-embedding-adapter.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/antigravity/src/config.test.ts (1 test) 1ms
+ ✓ |extensions| extensions/kindle-portal/src/manifest.test.ts (2 tests) 1ms
+ ✓ |extensions| extensions/memory-core/src/memory/qmd-compat.test.ts (2 tests) 1ms
+ ✓ |extensions| extensions/memory-core/src/memory/provider-adapter-registration.test.ts (2 tests) 2ms
+ ✓ |extensions| extensions/nvidia/provider-catalog.test.ts (1 test) 1ms
+ ✓ |extensions| extensions/ollama/provider-discovery.import-guard.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/openai/realtime-voice-provider.test.ts (1 test) 2ms
+ ✓ |extensions| extensions/deepinfra/provider-policy-api.test.ts (2 tests) 1ms
+ ✓ |extensions| extensions/memory-core/src/memory/manager.session-reindex.test.ts (1 test) 1ms
+ ✓ |extensions| extensions/image-generation-core/src/runtime.test.ts (2 tests) 1ms
+ ✓ |extensions| extensions/diffs/src/manifest.test.ts (1 test) 1ms
+ ✓ |extensions| extensions/xai/model-id.test.ts (3 tests) 1ms
+ ↓ |extensions| extensions/byteplus/live.test.ts (1 test | 1 skipped)
+ ↓ |extensions| extensions/openrouter/onboard.test.ts (2 tests | 2 skipped)
+ ✓ |extensions| extensions/kilocode/implicit-provider.test.ts (1 test) 1ms
+ ↓ |extensions| extensions/knowledge-wiki/src/wiki-live.test.ts (1 test | 1 skipped)
+ ↓ |extensions| extensions/memory-core/src/consolidation-live-quality.test.ts (6 tests | 6 skipped)
+ ✓ |extensions| extensions/wechat/index.test.ts (1 test) 1ms
+ ↓ |extensions| extensions/browser/src/browser/login-session-persistence.integration.test.ts (1 test | 1 skipped)
+ ↓ |extensions| extensions/browser/src/browser/browser-task.integration.test.ts (1 test | 1 skipped)
+
+ Test Files  434 passed | 6 skipped (440)
+      Tests  4020 passed | 19 skipped (4039)
+   Start at  15:41:29
+   Duration  52.48s (transform 2.60s, setup 1.46s, import 86.73s, tests 105.75s, environment 18ms)
+

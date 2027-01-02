@@ -585,7 +585,7 @@ describe("modelsAuthLoginCommand", () => {
     });
   });
 
-  it("writes pasted Anthropic setup-tokens and logs the preference note", async () => {
+  it("writes pasted Anthropic setup-tokens and logs the note, without the removed CLI-reuse line", async () => {
     const runtime = createRuntime();
     mocks.clackText.mockResolvedValue(`sk-ant-oat01-${"a".repeat(80)}`);
 
@@ -603,10 +603,10 @@ describe("modelsAuthLoginCommand", () => {
     expect(runtime.log).toHaveBeenCalledWith(
       "Anthropic setup-token auth is supported in KaijiBot.",
     );
-    expect(runtime.log).toHaveBeenCalledWith(
+    expect(runtime.log).not.toHaveBeenCalledWith(
       "KaijiBot prefers Claude CLI reuse when it is available on the host.",
     );
-    expect(runtime.log).toHaveBeenCalledWith(
+    expect(runtime.log).not.toHaveBeenCalledWith(
       "Anthropic staff told us this KaijiBot path is allowed again.",
     );
   });

@@ -1,0 +1,873 @@
+
+> kaijibot@2027.1.1 test /Users/kaiji/dev/kaijibot
+> node scripts/test-projects.mjs src/agents
+
+
+ RUN  v4.1.12 /Users/kaiji/dev/kaijibot
+
+stderr | src/agents/subagent-announce.timeout.test.ts > subagent announce timeout config > retries gateway timeout for externally delivered completion announces before giving up
+Subagent completion direct announce failed for run run-completion-timeout-retry: gateway timeout after 120000ms
+
+ ✓ |agents| src/agents/subagent-announce.timeout.test.ts (14 tests) 4565ms
+     ✓ uses 120s timeout by default for direct announce agent call  456ms
+     ✓ honors configured announce timeout for direct announce agent call  457ms
+     ✓ honors configured announce timeout for completion direct agent call  457ms
+     ✓ regression, supports cron announceType without declaration order errors  457ms
+     ✓ regression, keeps child announce internal when requester is a cron run session  456ms
+     ✓ regression, routes child announce to parent session instead of grandparent when parent session still exists  454ms
+     ✓ regression, falls back to grandparent only when parent subagent session is missing  454ms
+     ✓ uses partial progress on timeout when the child only made tool calls  458ms
+     ✓ prefers visible assistant progress over a later raw tool result  456ms
+     ✓ prefers later visible assistant progress over an earlier NO_REPLY marker  457ms
+stdout | src/agents/models-config.overrides.test.ts > planKaijiBotModelsJson with discovery overrides > injects modelOverrides when discovery cache exists
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |agents| src/agents/models-config.overrides.test.ts (8 tests) 6151ms
+     ✓ injects modelOverrides when discovery cache exists  6057ms
+ ✓ |agents| src/agents/pi-embedded-runner/model.startup-retry.test.ts (2 tests) 6777ms
+     ✓ retries once after clearing the provider-runtime hook cache  6402ms
+     ✓ does not clear the hook cache during steady-state misses  374ms
+stdout | unknown test
+[sherpa-speech] downloading sherpa-onnx runtime sherpa-onnx-v1.13.6-osx-universal2-shared.tar.bz2 ...
+
+ ✓ |agents| src/agents/subagent-registry.test.ts (9 tests) 3895ms
+     ✓ completes a registered run across timing persistence, lifecycle status, and announce cleanup  3342ms
+ ✓ |agents| src/agents/pi-embedded-runner/compact.native.test.ts (5 tests) 3559ms
+     ✓ summarizes the older exchanges on the engine's session and keeps the recent one  3286ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.lifecycle.test.ts (5 tests) 3747ms
+     ✓ sessions_spawn runs cleanup flow after subagent completion  3415ms
+ ✓ |agents| src/agents/subagent-registry.persistence.resume.test.ts (1 test) 3456ms
+     ✓ persists runs to disk and resumes after restart  3344ms
+ ✓ |agents| src/agents/cli-runner.spawn.test.ts (14 tests) 3328ms
+     ✓ loads workspace bootstrap files into the Claude CLI system prompt  3264ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.cache-retention-default.test.ts (19 tests) 3277ms
+     ✓ returns 'short' for Anthropic when not configured  2551ms
+     ✓ returns undefined for non-Anthropic providers  423ms
+ ✓ |agents| src/agents/transcript-policy.policy.test.ts (2 tests) 3202ms
+     ✓ uses images-only sanitization without tool-call id rewriting for OpenAI models  3014ms
+ ✓ |agents| src/agents/pi-embedded-runner/extensions.test.ts (8 tests) 3031ms
+     ✓ stays out of a session whose provider has no prompt cache to protect  2745ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.openrouter-cache-control.test.ts (6 tests) 3093ms
+     ✓ injects cache_control into system message for OpenRouter Anthropic models  2854ms
+ ✓ |agents| src/agents/pi-embedded-runner/kilocode.test.ts (3 tests) 2981ms
+     ✓ allows anthropic models  2741ms
+ ✓ |agents| src/agents/pi-embedded-runner/sanitize-session-history.tool-result-details.test.ts (1 test) 2446ms
+     ✓ strips toolResult.details so untrusted payloads are not fed back to the model  2446ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/native-context-pruning.test.ts (13 tests) 2564ms
+     ✓ is present in cache-ttl mode and keys the pruner's runtime by the store it was built with  2511ms
+ ✓ |agents| src/agents/subagent-announce.test.ts (6 tests) 2288ms
+     ✓ keeps lifecycle hooks enabled when deleting a completed session-mode child session  457ms
+     ✓ uses origin.provider for channel-specific queue settings in active announce delivery  457ms
+     ✓ keeps completion direct announce session-only when requester origin is webchat  457ms
+     ✓ keeps nested subagent completion announces channel-less in session-only mode  457ms
+     ✓ falls back to stored delivery target when mocked completion origins omit to  457ms
+ ✓ |agents| src/agents/compaction.truncation.test.ts (6 tests) 1663ms
+     ✓ still retries an ordinary failure three times before giving up  1658ms
+ ✓ |agents| src/agents/pi-bundle-mcp-runtime.test.ts (6 tests) 1912ms
+     ✓ disposes startup-in-flight runtimes without leaking MCP processes  1124ms
+ ✓ |agents| src/agents/cli-backends.test.ts (18 tests) 1528ms
+     ✓ defaults codex-cli to workspace-write for fresh and resume runs  1419ms
+ ✓ |agents| src/agents/tools/sessions-send-helpers.test.ts (5 tests) 1538ms
+     ✓ lets plugins own session-derived target shapes  1533ms
+ ✓ |agents| src/agents/tools/sessions-send-tool.a2a.test.ts (2 tests) 1580ms
+     ✓ omits threadId for non-topic sessions  1578ms
+ ✓ |agents| src/agents/bash-tools.exec.approval-id.test.ts (29 tests) 1511ms
+     ✓ runs a skill wrapper chain without prompting when the wrapper is allowlisted  491ms
+ ✓ |agents| src/agents/tools/ask-user-tool.test.ts (6 tests) 1015ms
+     ✓ the question's timeout becomes the don't-ask-again text  1012ms
+ ✓ |agents| src/agents/subagent-spawn.attachments.test.ts (15 tests) 1412ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn-depth-limits.test.ts (9 tests) 1221ms
+     ✓ allows depth-1 callers when maxSpawnDepth is 2  408ms
+ ✓ |agents| src/agents/bash-tools.exec.background-abort.test.ts (5 tests) 719ms
+ ✓ |agents| src/agents/model-fallback.test.ts (64 tests) 634ms
+ ✓ |agents| src/agents/bash-tools.test.ts (25 tests) 862ms
+stderr | src/agents/models-config.providers.ollama.test.ts > Ollama provider > should use native ollama api type
+Ollama could not be reached at http://127.0.0.1:11434.
+
+ ✓ |agents| src/agents/skills.test.ts (18 tests) 639ms
+ ✓ |agents| src/agents/models-config.providers.ollama.test.ts (10 tests) 655ms
+ ✓ |agents| src/agents/pi-bundle-mcp-tools.materialize.test.ts (5 tests) 651ms
+ ✓ |agents| src/agents/sandbox/fs-bridge.e2e-docker.test.ts (1 test) 691ms
+     ✓ writes through docker exec using the pinned mutation helper  691ms
+ ✓ |agents| src/agents/auth-profiles/oauth.fallback-to-main-agent.test.ts (7 tests) 596ms
+ ✓ |agents| src/agents/bash-tools.exec.path.test.ts (26 tests) 542ms
+ ✓ |agents| src/agents/context.eager-warmup.test.ts (5 tests) 531ms
+ ✓ |agents| src/agents/tools/message-tool.test.ts (30 tests) 629ms
+     ✓ scopes command-time secret resolution to the selected channel/account  343ms
+ ✓ |agents| src/agents/subagent-registry.persistence.test.ts (12 tests) 543ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.context-pruning.test.ts (2 tests) 584ms
+     ✓ passes the pruner as the session's transformContext in cache-ttl mode on an eligible model  581ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.vision-fallback.test.ts (8 tests) 517ms
+ ✓ |agents| src/agents/sandbox/validate-sandbox-security.test.ts (29 tests) 495ms
+ ✓ |agents| src/agents/bash-tools.exec.script-preflight.test.ts (57 tests | 4 skipped) 471ms
+ ✓ |agents| src/agents/skills.loadworkspaceskillentries.test.ts (14 tests) 383ms
+ ✓ |agents| src/agents/bash-tools.exec-host-shared.test.ts (11 tests) 443ms
+ ✓ |agents| src/agents/tools/image-generate-tool.test.ts (18 tests) 463ms
+ ✓ |agents| src/agents/tools/evolution-suggest-tool.test.ts (18 tests) 465ms
+ ✓ |agents| src/agents/subagent-registry.steer-restart.test.ts (15 tests) 443ms
+ ✓ |agents| src/agents/skills.build-workspace-skills-prompt.syncs-merged-skills-into-target-workspace.test.ts (8 tests) 376ms
+ ✓ |agents| src/agents/sandbox/fs-bridge-mutation-helper.test.ts (11 tests) 465ms
+ ✓ |agents| src/agents/tools/sessions-spawn-tool.test.ts (12 tests) 409ms
+ ✓ |agents| src/agents/bash-tools.exec.pty-fallback.test.ts (1 test) 392ms
+ ✓ |agents| src/agents/bash-tools.exec.pty-cleanup.test.ts (2 tests) 389ms
+ ✓ |agents| src/agents/tools/evolution-patch-tool.test.ts (9 tests) 418ms
+ ✓ |agents| src/agents/skills-install-uv-python-env-override.poc.test.ts (1 test) 412ms
+     ✓ does not propagate UV_PYTHON from workspace dotenv into uv tool install execution  411ms
+ ✓ |agents| src/agents/bash-tools.exec.pty-fallback-failure.test.ts (1 test) 378ms
+ ✓ |agents| src/agents/models-config.providers.ollama-autodiscovery.test.ts (3 tests) 395ms
+     ✓ auto-registers ollama provider when models are discovered locally  393ms
+ ✓ |agents| src/agents/skills-install.download.test.ts (8 tests) 395ms
+ ❯ |agents| src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts (8 tests | 2 failed) 405ms
+     ✓ falls back to cached access token when openai-codex refresh fails on accountId extraction 19ms
+     ✓ persists plugin-refreshed openai-codex credentials before returning 23ms
+     × prefers fresh Codex CLI credentials when the stored default profile is expired 52ms
+     × refreshes expired Codex-managed credentials and persists them back to auth-profiles 25ms
+     ✓ adopts fresher stored credentials after refresh_token_reused 20ms
+     ✓ retries Codex refresh once after refresh_token_reused updates only the stored refresh token 33ms
+     ✓ keeps throwing for non-codex providers on the same refresh error 47ms
+     ✓ does not use fallback for unrelated openai-codex refresh errors 49ms
+ ✓ |agents| src/agents/skills.buildworkspaceskillsnapshot.test.ts (9 tests) 338ms
+ ✓ |agents| src/agents/models-config.fills-missing-provider-apikey-from-env-var.test.ts (1 test) 353ms
+     ✓ fills missing provider.apiKey from env var name when models exist  352ms
+ ✓ |agents| src/agents/model-auth.test.ts (38 tests) 286ms
+ ✓ |agents| src/agents/apply-patch.test.ts (17 tests) 305ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.overflow-compaction.test.ts (20 tests) 305ms
+ ✓ |agents| src/agents/skills-install-fallback.test.ts (4 tests) 323ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.overflow-compaction.loop.test.ts (15 tests) 297ms
+ ✓ |agents| src/agents/tools/web-fetch.ssrf.test.ts (6 tests) 309ms
+ ✓ |agents| src/agents/models-config.providers.qianfan.test.ts (1 test) 305ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.codex-server-error-fallback.test.ts (1 test) 282ms
+ ✓ |agents| src/agents/context.lookup.test.ts (15 tests) 287ms
+ ✓ |agents| src/agents/acp-spawn.test.ts (35 tests | 1 skipped) 136ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.timeout-triggered-compaction.test.ts (15 tests) 293ms
+ ❯ |agents| src/agents/auth-profiles.store-cache.test.ts (3 tests | 3 failed) 281ms
+     × reuses the synced auth store while auth-profiles.json is unchanged 163ms
+     × refreshes the cached auth store after auth-profiles.json changes 59ms
+     × re-syncs external CLI credentials after the cache ttl when auth-profiles.json is absent 59ms
+ ✓ |agents| src/agents/skills-install.test.ts (6 tests) 253ms
+ ✓ |agents| src/agents/subagent-control.test.ts (20 tests) 272ms
+ ✓ |agents| src/agents/cli-runner/bundle-mcp.test.ts (8 tests) 289ms
+ ✓ |agents| src/agents/pi-embedded-runner/usage-reporting.test.ts (5 tests) 279ms
+ ✓ |agents| src/agents/sandbox/registry.test.ts (7 tests) 287ms
+ ✓ |agents| src/agents/pi-tool-definition-adapter.logging.test.ts (2 tests) 276ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.vision-models-dev-hint.test.ts (5 tests) 282ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.think-level-final.test.ts (6 tests) 286ms
+ ✓ |agents| src/agents/sandbox/fs-bridge.shell.test.ts (8 tests) 240ms
+ ✓ |agents| src/agents/sandbox/fs-bridge.anchored-ops.test.ts (8 tests) 269ms
+ ✓ |agents| src/agents/auth-profiles.markauthprofilefailure.test.ts (11 tests) 188ms
+ ✓ |agents| src/agents/pi-embedded-runner/run.incomplete-turn.test.ts (8 tests) 281ms
+ ✓ |agents| src/agents/tools/sessions-list-tool.test.ts (10 tests) 251ms
+ ✓ |agents| src/agents/pi-embedded-runner/compact.hooks.test.ts (26 tests) 246ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/setup.test.ts (9 tests) 260ms
+ ✓ |agents| src/agents/model-auth.profiles.test.ts (36 tests | 1 skipped) 259ms
+ ✓ |agents| src/agents/models-config.providers.vercel-ai-gateway.test.ts (3 tests) 250ms
+ ✓ |agents| src/agents/pi-embedded-runner.openai-tool-id-preservation.test.ts (2 tests) 256ms
+ ✓ |agents| src/agents/sandbox/fs-bridge.boundary.test.ts (7 tests) 236ms
+stderr | src/agents/pi-tool-definition-adapter.after-tool-call.fires-once.test.ts > after_tool_call fires exactly once in embedded runs > fires after_tool_call exactly once on error when both adapter and handler are active
+[tools] exec failed: tool failed raw_params={"command":"fail"}
+
+ ✓ |agents| src/agents/pi-tool-definition-adapter.after-tool-call.fires-once.test.ts (4 tests) 236ms
+ ✓ |agents| src/agents/auth-profiles.chutes.test.ts (1 test) 209ms
+ ✓ |agents| src/agents/pi-embedded-runner.sanitize-session-history.policy.test.ts (3 tests) 223ms
+ ✓ |agents| src/agents/pi-embedded-runner.sanitize-session-history.test.ts (32 tests) 226ms
+ ✓ |agents| src/agents/pi-auth-json.test.ts (9 tests) 151ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.zai-tool-stream.test.ts (5 tests) 209ms
+ ✓ |agents| src/agents/kaijibot-tools.session-status.test.ts (34 tests) 215ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.cron-note.test.ts (4 tests) 194ms
+ ✓ |agents| src/agents/subagent-spawn.test.ts (4 tests) 209ms
+ ✓ |agents| src/agents/subagent-spawn.model-session.test.ts (1 test) 197ms
+ ✓ |agents| src/agents/subagent-spawn.workspace.test.ts (6 tests) 228ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.allowlist.test.ts (16 tests) 232ms
+ ✓ |agents| src/agents/simple-completion-transport.test.ts (3 tests) 198ms
+ ✓ |agents| src/agents/sessions-spawn-hooks.test.ts (10 tests) 213ms
+ ✓ |agents| src/agents/pi-model-discovery.synthetic-auth.test.ts (1 test) 177ms
+stderr | src/agents/model-catalog.test.ts > loadModelCatalog > retries after import failure without poisoning the cache
+[model-catalog] Failed to load model catalog: Error: boom
+
+stderr | src/agents/model-catalog.test.ts > loadModelCatalog > returns partial results on discovery errors
+[model-catalog] Failed to load model catalog: Error: boom
+
+stderr | src/agents/model-catalog.test.ts > loadModelCatalog > live discovery failure does not break catalog
+[model-catalog] Live model discovery skipped: Error: live discovery module failed to load
+
+ ✓ |agents| src/agents/model-fallback.probe.test.ts (20 tests) 208ms
+ ✓ |agents| src/agents/model-catalog.test.ts (13 tests) 190ms
+ ✓ |agents| src/agents/auth-profiles/oauth.test.ts (15 tests) 209ms
+ ✓ |agents| src/agents/sandbox/manage.test.ts (2 tests) 209ms
+ ✓ |agents| src/agents/model-auth-markers.test.ts (6 tests) 177ms
+ ✓ |agents| src/agents/sandbox/docker.config-hash-recreate.test.ts (6 tests) 176ms
+ ✓ |agents| src/agents/pi-tools.safe-bins.test.ts (6 tests) 195ms
+ ✓ |agents| src/agents/acp-spawn-parent-stream.test.ts (7 tests) 185ms
+ ✓ |agents| src/agents/transcript-policy.test.ts (24 tests) 173ms
+ ✓ |agents| src/agents/models-config.providers.auth-provenance.test.ts (5 tests) 197ms
+ ✓ |agents| src/agents/pi-embedded-runner/sessions-yield.orchestration.test.ts (3 tests) 194ms
+[session-write-lock] releasing lock held for 1000ms (max=1ms): /private/var/folders/9s/gsvvlbp11214lc602m1_4qw80000gn/T/kaijibot-lock-I0ZBZj/session.jsonl.lock
+(node:55732) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |agents| src/agents/sessions-spawn-threadid.test.ts (2 tests) 150ms
+ ✓ |agents| src/agents/session-write-lock.test.ts (19 tests) 182ms
+ ✓ |agents| src/agents/pi-embedded-runner/transcript-rewrite.test.ts (5 tests) 158ms
+ ❯ |agents| src/agents/auth-profiles.readonly-sync.test.ts (1 test | 1 failed) 168ms
+     × syncs external CLI credentials in-memory without writing auth-profiles.json in read-only mode 167ms
+ ✓ |agents| src/agents/model-discovery-modelsdev.test.ts (13 tests) 169ms
+ ✓ |agents| src/agents/skills.build-workspace-skills-prompt.prefers-workspace-skills-managed-skills.test.ts (3 tests) 133ms
+ ✓ |agents| src/agents/subagent-registry.announce-loop-guard.test.ts (5 tests) 153ms
+ ✓ |agents| src/agents/sandbox/browser.create.test.ts (5 tests) 158ms
+ ✓ |agents| src/agents/model-discovery-live.test.ts (19 tests) 153ms
+ ✓ |agents| src/agents/pi-project-settings.bundle.test.ts (4 tests) 147ms
+ ✓ |agents| src/agents/pi-hooks/compaction-safeguard.test.ts (83 tests) 149ms
+ ✓ |agents| src/agents/live-target-matcher.test.ts (3 tests) 137ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn-default-timeout.test.ts (2 tests) 134ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.compaction.test.ts (3 tests) 138ms
+ ✓ |agents| src/agents/bash-tools.process.send-keys.test.ts (4 tests) 149ms
+ ✓ |agents| src/agents/sandbox-skills.test.ts (2 tests) 149ms
+ ✓ |agents| src/agents/agent-command.live-model-switch.test.ts (8 tests) 132ms
+ ✓ |agents| src/agents/models-config.providers.moonshot.test.ts (3 tests) 139ms
+ ✓ |agents| src/agents/sandbox/ssh.test.ts (6 tests) 147ms
+ ✓ |agents| src/agents/tools/nodes-tool.test.ts (11 tests) 137ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/llm-idle-timeout.test.ts (20 tests) 141ms
+ ✓ |agents| src/agents/compaction.tool-result-details.test.ts (2 tests) 132ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn-applies-thinking-default.test.ts (2 tests) 165ms
+ ✓ |agents| src/agents/auth-profiles.store.save.test.ts (6 tests) 132ms
+ ✓ |agents| src/agents/bash-tools.process.supervisor.test.ts (4 tests) 130ms
+ ✓ |agents| src/agents/skills.agents-skills-directory.test.ts (3 tests) 121ms
+ ✓ |agents| src/agents/sandbox/ssh.spawn-env.test.ts (3 tests) 117ms
+ ✓ |agents| src/agents/simple-completion-runtime.test.ts (18 tests) 116ms
+ ✓ |agents| src/agents/models-config.runtime-source-snapshot.test.ts (7 tests) 138ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.memory-flush-forwarding.test.ts (2 tests) 105ms
+ ✓ |agents| src/agents/sandbox.resolveSandboxContext.test.ts (4 tests) 113ms
+ ❯ |agents| src/agents/auth-profiles.ensureauthprofilestore.test.ts (19 tests | 1 failed) 50ms
+     ✓ migrates legacy auth.json and deletes it (PR #368) 14ms
+     ✓ merges main auth profiles into agent store and keeps agent overrides 1ms
+     ✓ normalizes auth-profiles credential aliases with canonical-field precedence: 'mode/apiKey aliases map to type/key' 1ms
+     ✓ normalizes auth-profiles credential aliases with canonical-field precedence: 'canonical type overrides conflicting …' 0ms
+     ✓ normalizes auth-profiles credential aliases with canonical-field precedence: 'canonical key overrides conflicting a…' 0ms
+     ✓ normalizes auth-profiles credential aliases with canonical-field precedence: 'canonical profile shape remains uncha…' 0ms
+     ✓ normalizes mode/apiKey aliases while migrating legacy auth.json 11ms
+     ✓ merges legacy oauth.json into auth-profiles.json 11ms
+     × exposes Codex CLI auth without persisting copied tokens into auth-profiles.json 4ms
+     ✓ does not write inherited auth stores during secrets runtime reads 1ms
+     ✓ logs one warning with aggregated reasons for rejected auth-profiles entries 1ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'migrates SecretRef object in `key` to…' (#58861) 1ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'deletes non-string non-SecretRef `key…' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'does not overwrite existing `keyRef` …' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'overwrites malformed `keyRef` with mi…' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'preserves valid string `key` values u…' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'migrates SecretRef object in `token` …' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'deletes non-string non-SecretRef `tok…' (#58861) 0ms
+     ✓ normalizes secret-backed auth profile fields during store load: 'preserves valid string `token` values…' (#58861) 0ms
+ ✓ |agents| src/agents/sandbox/remote-fs-bridge.test.ts (4 tests) 95ms
+ ✓ |agents| src/agents/tools/image-tool.test.ts (35 tests) 168ms
+ ✓ |agents| src/agents/model-discovery.vision-input.test.ts (9 tests) 114ms
+ ✓ |agents| src/agents/bash-tools.exec-runtime.test.ts (28 tests) 103ms
+ ✓ |agents| src/agents/model-selection.test.ts (89 tests) 116ms
+ ✓ |agents| src/agents/pi-embedded-runner/context-engine-maintenance.test.ts (3 tests) 103ms
+ ✓ |agents| src/agents/tools/evolution-archive-tool.test.ts (13 tests) 85ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.calls-onblockreplyflush-before-tool-execution-start-preserve.test.ts (5 tests) 109ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn-default-timeout-absent.test.ts (1 test) 96ms
+stderr | src/agents/tools/evolution-delete-tool.test.ts > createEvolutionDeleteTool > deletes a skill and returns status
+[vitest] The vi.fn() mock did not use 'function' or 'class' in its implementation, see https://vitest.dev/api/vi#vi-spyon for examples.
+
+ ✓ |agents| src/agents/tools/evolution-delete-tool.test.ts (6 tests) 89ms
+ ✓ |agents| src/agents/pi-embedded-runner/openrouter-model-capabilities.test.ts (6 tests) 94ms
+ ✓ |agents| src/agents/auth-profiles/session-override.test.ts (3 tests) 79ms
+ ✓ |agents| src/agents/pi-tools.read.workspace-root-guard.test.ts (6 tests) 97ms
+ ✓ |agents| src/agents/bash-tools.exec.pty.test.ts (2 tests) 97ms
+ ✓ |agents| src/agents/tools/task-tool.test.ts (8 tests) 96ms
+ ✓ |agents| src/agents/model-selection.plugin-runtime.test.ts (2 tests) 80ms
+ ✓ |agents| src/agents/tool-images.test.ts (5 tests) 95ms
+ ✓ |agents| src/agents/tools/web-tools.fetch.test.ts (15 tests) 126ms
+ ✓ |agents| src/agents/models-config.providers.anthropic-vertex.test.ts (9 tests) 79ms
+ ✓ |agents| src/agents/models-config.merge.test.ts (11 tests) 79ms
+ ✓ |agents| src/agents/live-auth-keys.test.ts (2 tests) 88ms
+ ✓ |agents| src/agents/tools/pdf-tool.model-config.test.ts (5 tests) 72ms
+ ✓ |agents| src/agents/live-model-switch.test.ts (19 tests) 80ms
+ ✓ |agents| src/agents/skills.compact-skill-paths.test.ts (2 tests) 65ms
+ ✓ |agents| src/agents/anthropic-transport-stream.test.ts (3 tests) 78ms
+ ✓ |agents| src/agents/openai-ws-stream.test.ts (99 tests) 81ms
+ ✓ |agents| src/agents/context-optimization.verification.test.ts (40 tests) 71ms
+ ✓ |agents| src/agents/prompt-composition.test.ts (4 tests) 72ms
+ ✓ |agents| src/agents/models-config.providers.auth-aliases.test.ts (4 tests) 77ms
+ ✓ |agents| src/agents/pi-model-discovery.auth.test.ts (4 tests) 79ms
+ ✓ |agents| src/agents/pi-embedded-runner/tool-result-truncation.test.ts (30 tests) 74ms
+ ✓ |agents| src/agents/tools-effective-inventory.test.ts (6 tests) 67ms
+ ✓ |agents| src/agents/tools/gateway.test.ts (13 tests) 64ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.tools.test.ts (20 tests) 75ms
+ ✓ |agents| src/agents/tools/context-show-tool.test.ts (8 tests) 66ms
+ ✓ |agents| src/agents/bash-tools.exec-foreground-failures.test.ts (1 test) 70ms
+ ✓ |agents| src/agents/skills/plugin-skills.test.ts (6 tests) 60ms
+ ✓ |agents| src/agents/tools/sessions.test.ts (23 tests) 64ms
+ ✓ |agents| src/agents/sandbox-create-args.test.ts (15 tests) 65ms
+ ✓ |agents| src/agents/tools/pdf-tool.test.ts (11 tests) 54ms
+ ✓ |agents| src/agents/system-prompt.test.ts (60 tests) 72ms
+ ✓ |agents| src/agents/tools/web-search-provider-common.test.ts (1 test) 57ms
+ ✓ |agents| src/agents/workspace.test.ts (16 tests) 58ms
+ ✓ |agents| src/agents/model-auth-label.test.ts (3 tests) 64ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.messages.test.ts (19 tests) 58ms
+ ✓ |agents| src/agents/skills/refresh.test.ts (1 test) 53ms
+ ✓ |agents| src/agents/models-config.providers.nvidia.test.ts (8 tests) 44ms
+ ✓ |agents| src/agents/tools/web-fetch.cf-markdown.test.ts (7 tests) 47ms
+ ✓ |agents| src/agents/pi-tools-agent-config.test.ts (23 tests) 52ms
+ ✓ |agents| src/agents/models-config.providers.plugin-allowlist-compat.test.ts (2 tests) 42ms
+ ✓ |agents| src/agents/google-transport-stream.test.ts (4 tests) 50ms
+ ✓ |agents| src/agents/models-config.providers.stepfun.test.ts (4 tests) 52ms
+ ✓ |agents| src/agents/pi-embedded-runner/skills-runtime.integration.test.ts (2 tests) 37ms
+ ✓ |agents| src/agents/auth-profiles.resolve-auth-profile-order.does-not-prioritize-lastgood-round-robin-ordering.test.ts (12 tests) 46ms
+ ✓ |agents| src/agents/openai-responses.reasoning-replay.test.ts (4 tests) 56ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.scope.test.ts (4 tests) 46ms
+ ✓ |agents| src/agents/kaijibot-tools.camera.test.ts (23 tests) 45ms
+ ✓ |agents| src/agents/session-tool-result-guard.tool-result-persist-hook.test.ts (3 tests) 45ms
+ ✓ |agents| src/agents/tools/web-tools.readability.test.ts (2 tests) 44ms
+ ✓ |agents| src/agents/skills.build-workspace-skills-prompt.applies-bundled-allowlist-without-affecting-workspace-skills.test.ts (1 test) 39ms
+ ✓ |agents| src/agents/command/session-store.test.ts (1 test) 35ms
+ ✓ |agents| src/agents/models-config.uses-first-github-copilot-profile-env-tokens.test.ts (6 tests) 48ms
+ ✓ |agents| src/agents/tool-images.log.test.ts (2 tests) 38ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.steer-failure-clears-suppression.test.ts (1 test) 35ms
+ ✓ |agents| src/agents/auth-profiles/order.test.ts (2 tests) 24ms
+ ✓ |agents| src/agents/simple-completion-runtime.selection.test.ts (6 tests) 39ms
+ ✓ |agents| src/agents/models-config.providers.google-antigravity.test.ts (4 tests) 43ms
+ ✓ |agents| src/agents/tools/web-fetch-visibility.test.ts (41 tests) 41ms
+ ✓ |agents| src/agents/models-config.providers.live-filter.test.ts (3 tests) 33ms
+ ✓ |agents| src/agents/pi-tools.workspace-paths.test.ts (8 tests) 39ms
+ ✓ |agents| src/agents/auth-profiles.resolve-auth-profile-order.uses-stored-profiles-no-config-exists.test.ts (14 tests) 35ms
+ ✓ |agents| src/agents/kaijibot-tools.sessions.test.ts (13 tests) 39ms
+ ✓ |agents| src/agents/compaction.summarize-fallback.test.ts (2 tests) 35ms
+ ✓ |agents| src/agents/cli-runner.helpers.test.ts (18 tests) 34ms
+ ✓ |agents| src/agents/minimax-vlm.normalizes-api-key.test.ts (3 tests) 34ms
+ ✓ |agents| src/agents/command/attempt-execution.acp-transcript.test.ts (2 tests) 38ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/images.test.ts (38 tests) 34ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.lifecycle.compaction-reconcile.test.ts (1 test) 35ms
+ ✓ |agents| src/agents/tools/web-fetch.provider-fallback.test.ts (2 tests) 32ms
+ ✓ |agents| src/agents/models-config.normalizes-gemini-3-ids-preview-google-providers.test.ts (4 tests) 30ms
+ ✓ |agents| src/agents/codex-native-web-search.test.ts (13 tests) 19ms
+ ✓ |agents| src/agents/models-config.write-serialization.test.ts (1 test) 31ms
+ ✓ |agents| src/agents/skills.buildworkspaceskillstatus.test.ts (5 tests) 24ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/preemptive-compaction.test.ts (7 tests) 26ms
+ ✓ |agents| src/agents/auth-profiles.cooldown-auto-expiry.test.ts (6 tests) 26ms
+ ✓ |agents| src/agents/subagent-list.test.ts (4 tests) 22ms
+ ✓ |agents| src/agents/tools/web-result-compact.test.ts (4 tests) 14ms
+ ✓ |agents| src/agents/bootstrap-files.test.ts (22 tests) 21ms
+ ✓ |agents| src/agents/compaction.test.ts (17 tests) 22ms
+ ✓ |agents| src/agents/system-prompt-stability.test.ts (4 tests) 19ms
+ ✓ |agents| src/agents/auth-profiles/usage.test.ts (75 tests) 20ms
+ ✓ |agents| src/agents/tools/dialogue-list-tool.test.ts (12 tests) 16ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.subscribeembeddedpisession.test.ts (26 tests) 20ms
+ ✓ |agents| src/agents/workspace.bootstrap-cache.test.ts (7 tests) 19ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-g.test.ts (4 tests) 18ms
+ ✓ |agents| src/agents/anthropic-vertex-stream.test.ts (11 tests) 18ms
+ ✓ |agents| src/agents/auth-profiles.resolve-auth-profile-order.normalizes-z-ai-aliases-auth-order.test.ts (4 tests) 19ms
+ ✓ |agents| src/agents/pi-embedded-runner/session-truncation.test.ts (9 tests) 16ms
+ ✓ |agents| src/agents/models-config.providers.normalize-keys.test.ts (7 tests) 17ms
+ ✓ |agents| src/agents/models-config.skips-writing-models-json-no-env-token.test.ts (4 tests) 16ms
+ ✓ |agents| src/agents/model-discovery-providers.test.ts (39 tests) 16ms
+ ✓ |agents| src/agents/pi-tools.workspace-only-false.test.ts (9 tests) 14ms
+ ✓ |agents| src/agents/pi-tools.sandbox-mounted-paths.workspace-only.test.ts (4 tests) 14ms
+ ✓ |agents| src/agents/skills-clawhub.test.ts (15 tests) 13ms
+ ✓ |agents| src/agents/sandbox-paths.test.ts (22 tests) 14ms
+ ✓ |agents| src/agents/provider-fetch-wrapper.test.ts (18 tests) 13ms
+ ✓ |agents| src/agents/pi-embedded-runner/google-prompt-cache.test.ts (4 tests) 13ms
+ ✓ |agents| src/agents/tools/session-transcript-tool.test.ts (12 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-helpers.isbillingerrormessage.test.ts (97 tests) 13ms
+ ✓ |agents| src/agents/openai-transport-stream.test.ts (44 tests) 12ms
+ ✓ |agents| src/agents/tools/web-search.redirect.test.ts (2 tests) 12ms
+ ✓ |agents| src/agents/skills-status.test.ts (1 test) 14ms
+ ✓ |agents| src/agents/system-prompt-params.test.ts (5 tests) 12ms
+ ✓ |agents| src/agents/models-config.providers.static.test.ts (2 tests) 11ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.test.ts (83 tests) 13ms
+ ✓ |agents| src/agents/workspace.load-extra-bootstrap-files.test.ts (5 tests) 11ms
+ ✓ |agents| src/agents/identity-avatar.test.ts (10 tests) 12ms
+ ✓ |agents| src/agents/model-scan.test.ts (3 tests) 12ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-d.test.ts (3 tests) 12ms
+ ✓ |agents| src/agents/auth-profiles.resolve-auth-profile-order.orders-by-lastused-no-explicit-order-exists.test.ts (2 tests) 13ms
+ ✓ |agents| src/agents/tools/web-guarded-fetch.test.ts (2 tests) 11ms
+ ✓ |agents| src/agents/openai-ws-connection.test.ts (38 tests) 13ms
+ ✓ |agents| src/agents/pi-embedded-error-observation.test.ts (14 tests) 10ms
+ ✓ |agents| src/agents/sandbox/workspace.test.ts (3 tests) 10ms
+ ✓ |agents| src/agents/pi-embedded-runner/model.test.ts (42 tests) 10ms
+ ✓ |agents| src/agents/chutes-oauth.flow.test.ts (3 tests) 10ms
+ ✓ |agents| src/agents/pi-embedded-runner/runs.test.ts (9 tests) 8ms
+ ✓ |agents| src/agents/kaijibot-gateway-tool.test.ts (15 tests) 10ms
+ ✓ |agents| src/agents/failover-error.test.ts (54 tests) 10ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-c.test.ts (10 tests) 9ms
+ ✓ |agents| src/agents/tools/video-generate-tool.test.ts (10 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.lifecycle.test.ts (8 tests) 9ms
+ ✓ |agents| src/agents/command/attempt-execution.test.ts (17 tests) 12ms
+ ✓ |agents| src/agents/pi-tools.read.host-edit-recovery.test.ts (6 tests) 9ms
+ ✓ |agents| src/agents/tools/sessions-resolution.test.ts (16 tests) 9ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-f.test.ts (4 tests) 9ms
+ ✓ |agents| src/agents/tools/cron-tool.test.ts (45 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/payloads.errors.test.ts (29 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.suppresses-message-end-block-replies-message-tool.test.ts (5 tests) 9ms
+ ✓ |agents| src/agents/transport-dispatch-context.test.ts (4 tests) 9ms
+ ✓ |agents| src/agents/pi-embedded-helpers.sanitizeuserfacingtext.test.ts (81 tests) 8ms
+ ✓ |agents| src/agents/pi-hooks/compaction-instructions.test.ts (35 tests) 8ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.waits-multiple-compaction-retries-before-resolving.test.ts (8 tests) 8ms
+ ✓ |agents| src/agents/pi-project-settings.test.ts (11 tests) 7ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.tools.media.test.ts (17 tests) 8ms
+ ✓ |agents| src/agents/tools/music-generate-tool.test.ts (7 tests) 8ms
+stderr | src/agents/pi-tool-definition-adapter.test.ts > pi tool definition adapter > wraps tool errors into a tool result
+[tools] boom failed: nope raw_params={}
+
+stderr | src/agents/pi-tool-definition-adapter.test.ts > pi tool definition adapter > normalizes exec tool aliases in error results
+[tools] exec failed: nope raw_params={}
+
+stderr | src/agents/pi-tool-definition-adapter.test.ts > pi tool definition adapter > surfaces a four-field error envelope by throwing when visibleToolErrors is true
+[tools] read_file failed: ENOENT: no such file raw_params={"path":"missing.txt"}
+
+ ✓ |agents| src/agents/pi-tool-definition-adapter.test.ts (14 tests) 8ms
+ ✓ |agents| src/agents/pi-embedded-utils.test.ts (45 tests) 7ms
+ ✓ |agents| src/agents/bash-tools.exec-host-node.test.ts (2 tests) 7ms
+ ✓ |agents| src/agents/compaction.identifier-preservation.test.ts (6 tests) 8ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.emits-block-replies-text-end-does-not.test.ts (7 tests) 7ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.lifecycle-billing-error.test.ts (1 test) 7ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.block-reply-rejections.test.ts (2 tests) 8ms
+ ✓ |agents| src/agents/btw.test.ts (13 tests) 7ms
+ ✓ |agents| src/agents/system-prompt-debug.test.ts (25 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/auth-controller.test.ts (2 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.splits-long-single-line-fenced-blocks-reopen.test.ts (4 tests) 7ms
+ ✓ |agents| src/agents/tool-loop-detection.test.ts (30 tests) 6ms
+ ✓ |agents| src/agents/bash-tools.exec-host-gateway.test.ts (6 tests) 6ms
+ ✓ |agents| src/agents/bash-tools.exec-approval-followup.test.ts (14 tests) 6ms
+ ✓ |agents| src/agents/shell-utils.test.ts (11 tests) 6ms
+ ✓ |agents| src/agents/tool-display.test.ts (20 tests) 6ms
+ ✓ |agents| src/agents/cli-runner.reliability.test.ts (5 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/native-compaction-hook.test.ts (10 tests) 6ms
+ ✓ |agents| src/agents/subagent-registry-lifecycle.test.ts (5 tests) 6ms
+ ✓ |agents| src/agents/run-wait.test.ts (12 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.filters-final-suppresses-output-without-start-tag.test.ts (5 tests) 6ms
+ ✓ |agents| src/agents/session-tool-result-guard.test.ts (24 tests) 6ms
+ ✓ |agents| src/agents/internal-runtime-context.test.ts (3 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.reply-tags.test.ts (3 tests) 6ms
+stderr | src/agents/pi-tool-definition-adapter.after-tool-call.test.ts > pi tool definition adapter after_tool_call > does not fire after_tool_call from the adapter on error
+[tools] exec failed: boom raw_params={"cmd":"ls"}
+
+ ✓ |agents| src/agents/pi-tool-definition-adapter.after-tool-call.test.ts (3 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.does-not-emit-duplicate-block-replies-text.test.ts (5 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.keeps-indented-fenced-blocks-intact.test.ts (2 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.reopens-fenced-blocks-splitting-inside-them.test.ts (2 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-runner/model.forward-compat.errors-and-overrides.test.ts (17 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.emits-reasoning-as-separate-message-enabled.test.ts (5 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.streams-soft-chunks-paragraph-preference.test.ts (2 tests) 6ms
+ ✓ |agents| src/agents/channel-tools.test.ts (4 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-runner/manual-compaction-boundary.test.ts (2 tests) 6ms
+ ✓ |agents| src/agents/tool-policy-pipeline.test.ts (11 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-helpers.formatassistanterrortext.test.ts (37 tests) 6ms
+ ✓ |agents| src/agents/session-file-repair.test.ts (4 tests) 6ms
+ ✓ |agents| src/agents/tools/nodes-utils.test.ts (5 tests) 5ms
+ ✓ |agents| src/agents/sandbox/ssh-backend.test.ts (5 tests) 5ms
+ ✓ |agents| src/agents/command/delivery.test.ts (4 tests) 5ms
+ ✓ |agents| src/agents/model-compat.test.ts (42 tests) 5ms
+ ✓ |agents| src/agents/provider-attribution.test.ts (25 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner.compaction-safety-timeout.test.ts (15 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.includes-canvas-action-metadata-tool-summaries.test.ts (3 tests) 5ms
+ ✓ |agents| src/agents/agent-scope.test.ts (26 tests) 6ms
+ ✓ |agents| src/agents/pi-embedded-runner/thinking.test.ts (15 tests) 5ms
+ ✓ |agents| src/agents/skills/compact-format.test.ts (18 tests) 5ms
+ ✓ |agents| src/agents/provider-request-config.test.ts (18 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.keeps-assistanttexts-final-answer-block-replies-are.test.ts (2 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner.guard.waitforidle-before-flush.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/subagent-orphan-recovery.test.ts (14 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/native-session.test.ts (13 tests) 5ms
+ ✓ |agents| src/agents/pi-tools.policy.test.ts (30 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.context-engine.test.ts (15 tests) 5ms
+ ✓ |agents| src/agents/skills.e2e-test-helpers.test.ts (3 tests) 4ms
+ ✓ |agents| src/agents/tools/video-generate-background.test.ts (5 tests) 5ms
+ ✓ |agents| src/agents/bootstrap-budget.test.ts (16 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/compaction-retry-aggregate-timeout.test.ts (7 tests) 5ms
+ ✓ |agents| src/agents/skills.summarize-skill-description.test.ts (1 test) 5ms
+ ✓ |agents| src/agents/pi-embedded-runner/model.inline-provider.test.ts (11 tests) 4ms
+ ✓ |agents| src/agents/tools/music-generate-background.test.ts (5 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.does-not-duplicate-text-end-repeats-full.test.ts (2 tests) 4ms
+ ✓ |agents| src/agents/tool-call-id.test.ts (14 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-helpers.validate-turns.test.ts (25 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.does-not-append-text-end-content-is.test.ts (3 tests) 5ms
+ ✓ |agents| src/agents/auth-profiles/quota-probe.test.ts (28 tests) 4ms
+ ✓ |agents| src/agents/bash-tools.shared.test.ts (3 tests) 4ms
+ ✓ |agents| src/agents/memory-search.test.ts (22 tests) 5ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.does-not-call-onblockreplyflush-callback-is-not.test.ts (1 test) 4ms
+ ✓ |agents| src/agents/pi-embedded-helpers/provider-error-patterns.test.ts (22 tests) 4ms
+ ✓ |agents| src/agents/workspace-templates.test.ts (2 tests) 4ms
+ ✓ |agents| src/agents/tool-policy.test.ts (24 tests) 4ms
+ ✓ |agents| src/agents/models-config.providers.policy.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/sandbox/docker.windows.test.ts (3 tests) 4ms
+ ✓ |agents| src/agents/sandbox/tool-policy.test.ts (8 tests) 4ms
+ ✓ |agents| src/agents/runtime-plugins.test.ts (2 tests) 4ms
+stderr | src/agents/subagent-announce-queue.test.ts > subagent-announce-queue > retries failed sends without dropping queued announce items
+announce queue drain failed for announce:test:retry (attempt 1, retry in 2s): Error: gateway timeout after 60000ms
+
+stderr | src/agents/subagent-announce-queue.test.ts > subagent-announce-queue > preserves queue summary state across failed summary delivery retries
+announce queue drain failed for announce:test:summary-retry (attempt 1, retry in 2s): Error: gateway timeout after 60000ms
+
+stderr | src/agents/subagent-announce-queue.test.ts > subagent-announce-queue > retries collect-mode batches without losing queued items
+announce queue drain failed for announce:test:collect-retry (attempt 1, retry in 2s): Error: gateway timeout after 60000ms
+
+stderr | src/agents/subagent-announce-queue.test.ts > subagent-announce-queue > uses debounce floor for retries when debounce exceeds backoff
+announce queue drain failed for announce:test:retry-debounce-floor (attempt 1, retry in 5s): Error: transient timeout
+
+ ✓ |agents| src/agents/subagent-announce-queue.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/models-config.providers.cloudflare-ai-gateway.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/kaijibot-tools.sessions-visibility.test.ts (3 tests) 9ms
+ ✓ |agents| src/agents/tools/mcp-config-tool.test.ts (16 tests) 4ms
+ ✓ |agents| src/agents/tools/pdf-native-providers.test.ts (12 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/payloads.test.ts (12 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-runner-extraparams-openrouter.test.ts (5 tests) 4ms
+ ✓ |agents| src/agents/bash-tools.exec-approval-request.test.ts (5 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-runner/tool-result-context-guard.test.ts (11 tests) 4ms
+ ✓ |agents| src/agents/session-transcript-repair.test.ts (25 tests) 4ms
+ ✓ |agents| src/agents/tools/pdf-tool.helpers.test.ts (21 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-helpers.sanitize-session-messages-images.removes-empty-assistant-text-blocks-but-preserves.test.ts (15 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.code-span-awareness.test.ts (3 tests) 4ms
+ ✓ |agents| src/agents/bash-tools.process.poll-timeout.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-e.test.ts (4 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.tools.media.test.ts (32 tests) 4ms
+ ✓ |agents| src/agents/cache-trace.test.ts (7 tests) 4ms
+ ✓ |agents| src/agents/pi-tools.deferred-followup-guidance.test.ts (2 tests) 4ms
+ ✓ |agents| src/agents/pi-tools.read.host-edit-access.test.ts (1 test) 4ms
+ ✓ |agents| src/agents/models-config.providers.discovery-auth.test.ts (3 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.context-injection.test.ts (6 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.handlers.compaction.engine.test.ts (6 tests) 4ms
+ ✓ |agents| src/agents/context.test.ts (13 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/prompt-cache-observability.test.ts (6 tests) 4ms
+ ✓ |agents| src/agents/kaijibot-tools.plugin-context.test.ts (12 tests) 4ms
+ ✓ |agents| src/agents/tools/web-tools.enabled-defaults.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/tools/tts-tool.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-helpers.buildbootstrapcontextfiles.test.ts (16 tests) 3ms
+ ✓ |agents| src/agents/sandbox-explain.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/pi-tools.create-kaijibot-coding-tools.adds-claude-style-aliases-schemas-without-dropping-b.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/forced-thinking.test.ts (6 tests) 3ms
+ ✓ |agents| src/agents/compaction.retry.test.ts (5 tests) 3ms
+ ✓ |agents| src/agents/bootstrap-cache.test.ts (5 tests) 3ms
+ ✓ |agents| src/agents/subagent-announce-dispatch.test.ts (11 tests) 3ms
+ ✓ |agents| src/agents/pi-hooks/context-pruning/pruner.test.ts (10 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-block-chunker.test.ts (8 tests) 4ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.kilocode.test.ts (9 tests) 3ms
+ ✓ |agents| src/agents/session-slug.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner.guard.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/tools/sessions-access.test.ts (12 tests) 3ms
+ ✓ |agents| src/agents/pi-hooks/context-pruning.test.ts (12 tests) 3ms
+ ✓ |agents| src/agents/tools/cron-tool.flat-params.test.ts (1 test) 3ms
+ ✓ |agents| src/agents/sandbox/docker.execDockerRaw.enoent.test.ts (1 test) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.google.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/extra-params.ollama.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/subagent-depth.test.ts (9 tests) 3ms
+ ✓ |agents| src/agents/tools/assistant-phase-text.test.ts (6 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.session-abort-settle.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/proxy-stream-wrappers.test.ts (7 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/model.forward-compat.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/tools/cron-tool.schema.test.ts (13 tests) 3ms
+ ✓ |agents| src/agents/subagent-announce.capture-completion-reply.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/skills/bundled-dir.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/session-tool-result-guard.transcript-events.test.ts (1 test) 3ms
+ ✓ |agents| src/agents/github-copilot-token.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/auth-profiles/external-oauth.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/cooldown-override.test.ts (10 tests) 3ms
+ ✓ |agents| src/agents/subagent-registry-completion.test.ts (7 tests) 3ms
+ ✓ |agents| src/agents/sandbox/fs-paths.test.ts (7 tests) 3ms
+ ✓ |agents| src/agents/pi-settings.test.ts (8 tests) 3ms
+ ✓ |agents| src/agents/kaijibot-tools.subagents.sessions-spawn.model.test.ts (10 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.stop-reason-recovery.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/agent-paths.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/openai-reasoning-effort.test.ts (22 tests) 3ms
+ ✓ |agents| src/agents/openai-responses-payload-policy.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/sandbox/config-hash.test.ts (10 tests) 3ms
+ ✓ |agents| src/agents/models-config.file-mode.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/tools/cognitive-feedback-tool.test.ts (7 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner.get-dm-history-limit-from-session-key.returns-undefined-sessionkey-is-undefined.test.ts (18 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/stream-resolution.test.ts (8 tests) 3ms
+ ✓ |agents| src/agents/skills/frontmatter.test.ts (7 tests) 3ms
+ ✓ |agents| src/agents/sanitize-for-prompt.test.ts (9 tests) 3ms
+ ✓ |agents| src/agents/bash-process-registry.test.ts (8 tests) 3ms
+ ✓ |agents| src/agents/auth-health.test.ts (5 tests) 3ms
+ ✓ |agents| src/agents/pi-tools.params.test.ts (9 tests) 3ms
+ ✓ |agents| src/agents/pi-tools.schema.test.ts (9 tests) 3ms
+ ✓ |agents| src/agents/anthropic-payload-policy.test.ts (6 tests) 3ms
+ ✓ |agents| src/agents/exec-defaults.test.ts (5 tests) 3ms
+ ✓ |agents| src/agents/subagent-registry-queries.test.ts (11 tests) 3ms
+ ✓ |agents| src/agents/kaijibot-tools.browser-plugin.integration.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-helpers/failover-matches.test.ts (12 tests) 3ms
+ ✓ |agents| src/agents/provider-transport-stream.test.ts (3 tests) 3ms
+ ✓ |agents| src/agents/cli-output.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/workspace-run.test.ts (8 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/usage-accumulator.test.ts (12 tests) 2ms
+ ✓ |agents| src/agents/transport-stream-shared.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/tools/common.params.test.ts (14 tests) 2ms
+ ✓ |agents| src/agents/sandbox-merge.test.ts (6 tests) 3ms
+ ✓ |agents| src/agents/auth-profiles/state-observation.test.ts (1 test) 3ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.subscribe-embedded-pi-session.suppresses-commentary-phase-output.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/pi-embedded-runner/system-prompt.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/tools/web-search.test.ts (16 tests) 3ms
+ ✓ |agents| src/agents/tools/sessions-yield-tool.test.ts (4 tests) 3ms
+ ✓ |agents| src/agents/tools/music-generate-tool.status.test.ts (2 tests) 3ms
+ ✓ |agents| src/agents/tools/video-generate-tool.status.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/sandbox/docker-backend.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/history-image-prune.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/custom-api-registry.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/usage.test.ts (20 tests) 2ms
+ ✓ |agents| src/agents/sandbox/sanitize-env-vars.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/identity.per-channel-prefix.test.ts (23 tests) 2ms
+ ✓ |agents| src/agents/command-poll-backoff.test.ts (14 tests) 2ms
+ ✓ |agents| src/agents/tool-fs-policy.test.ts (12 tests) 2ms
+ ✓ |agents| src/agents/sandbox-media-paths.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.cache-ttl.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/skills-runtime.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/context-window-guard.test.ts (11 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.post-turn-words.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/schema/clean-for-gemini.test.ts (10 tests) 2ms
+ ✓ |agents| src/agents/kaijibot-tools.agents.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/tools/common.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/video-generation-task-status.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/compaction-runtime-context.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/sandbox/workspace-mounts.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/schema/clean-for-xai.test.ts (8 tests) 2ms
+ ✓ |agents| src/agents/exec-approval-result.test.ts (13 tests) 2ms
+ ✓ |agents| src/agents/skills.resolveskillspromptforrun.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/tool-error-summary.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.thinking-level.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/model-ref-profile.test.ts (13 tests) 2ms
+ ✓ |agents| src/agents/sandbox-tool-policy.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/cli-session.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/path-policy.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/command/session.resolve-session-key.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-helpers/thinking.test.ts (10 tests) 2ms
+ ✓ |agents| src/agents/pty-keys.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner-extraparams-resolve.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/models-json-load-error.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/mcp-transport-config.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/failover-policy.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/minimax-docs.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/tool-policy.plugin-only-allowlist.test.ts (8 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/cache-ttl.test.ts (11 tests) 2ms
+ ✓ |agents| src/agents/tools/update-plan-tool.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/sandbox/browser.novnc-url.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/auth-profiles/credential-state.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/models-config.applies-config-env-vars.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/spawned-context.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/chutes-oauth.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/anthropic-payload-log.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/bash-tools.build-docker-exec-args.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/cli-auth-epoch.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.prompt-helpers.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/system-prompt.memory.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/identity.human-delay.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.tools.extract.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/heartbeat-system-prompt.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/loop-switches.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner.limithistoryturns.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/reasoning-effort-utils.test.ts (8 tests) 2ms
+ ✓ |agents| src/agents/compaction.token-sanitize.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/usage.normalization.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/pi-tools.model-provider-collision.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/tool-mutation.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/model-selection-display.test.ts (8 tests) 2ms
+ ✓ |agents| src/agents/bootstrap-files.soul.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/minimax-stream-wrappers.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/models-config.providers.secrets.bedrock-apikey.test.ts (9 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/compaction-timeout.test.ts (8 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner.resolvesessionagentids.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/kaijibot-tools.image-generation.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/tools/media-tool-shared.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/skills.env-path-guidance.test.ts (6 tests | 1 skipped) 2ms
+ ✓ |agents| src/agents/openai-ws-message-conversion.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/sandbox/host-paths.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/kaijibot-tools.video-generation.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/system-prompt-report.test.ts (7 tests) 2ms
+ ✓ |agents| src/agents/session-transcript-repair.attachments.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/compaction.identifier-policy.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/untrusted-marking.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/test-helpers/pi-tools-sandbox-context.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/owner-display.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/bootstrap-hooks.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/tools/checkpoint-tool.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/subagent-announce-delivery.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/skills/filter.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/auth-profiles.getsoonestcooldownexpiry.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/system-prompt-cache-boundary.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/identity.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/moonshot-stream-wrappers.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/pi-embedded-utils.strip-model-special-tokens.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/identity-file.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/subagent-registry-cleanup.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/kaijibot-tools.pdf-registration.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/agent-loop-smoke.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner.get-dm-history-limit-from-session-key.falls-back-provider-default-per-dm-not.test.ts (5 tests) 2ms
+ ✓ |agents| src/agents/sandbox/bind-spec.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/failover-observation.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/fast-mode.test.ts (4 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-subscribe.tools.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/lanes.test.ts (6 tests) 2ms
+ ✓ |agents| src/agents/models-config.preserves-explicit-reasoning-override.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner.buildembeddedsandboxinfo.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.bootstrap-warning.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/tool-catalog.test.ts (1 test) 2ms
+ ✓ |agents| src/agents/live-model-errors.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/acp-binding-architecture.guardrail.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/session-manager-cache.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/kaijibot-tools.owner-authorization.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/models-config.providers.minimax.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner.splitsdktools.test.ts (2 tests) 2ms
+ ✓ |agents| src/agents/live-test-helpers.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/image-sanitization.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/sandbox/context.user-fallback.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/prompt-cache-retention.test.ts (4 tests) 1ms
+ ✓ |agents| src/agents/pi-bundle-mcp-names.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner.history-limit-from-session-key.test.ts (3 tests) 2ms
+ ✓ |agents| src/agents/models-config.providers.policy.lookup.test.ts (4 tests) 1ms
+ ✓ |agents| src/agents/failover-policy.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/tools/pdf-tool.model-catalog.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-helpers/bootstrap.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/content-blocks.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-tools.message-provider-policy.test.ts (4 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/message-action-discovery-input.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/system-prompt-override.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/lanes.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/compact-reasons.test.ts (4 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.websocket.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/anthropic-cache-control-payload.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/run/attempt.spawn-workspace.sessions-spawn.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/kaijibot-tools.update-plan.test.ts (4 tests) 1ms
+ ✓ |agents| src/agents/model-tool-support.test.ts (3 tests) 1ms
+ ✓ |agents| src/agents/workspace.defaults.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/sandbox/backend.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/auth-profiles/display.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/pi-embedded-runner/history.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/auth-profiles.doctor.test.ts (1 test) 1ms
+ ✓ |agents| src/agents/runtime-auth-refresh.test.ts (2 tests) 1ms
+ ✓ |agents| src/agents/tools/soul-preset-tool.test.ts (1 test) 1ms
+ ↓ |agents| src/agents/skills.sherpa-onnx-tts-bin.test.ts (1 test | 1 skipped)
+ ↓ |agents| src/agents/context-optimization-live-quality.test.ts (7 tests | 7 skipped)
+ ✓ |agents| src/agents/pi-embedded-runner.createsystempromptoverride.test.ts (2 tests) 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents| src/agents/auth-profiles.ensureauthprofilestore.test.ts > ensureAuthProfileStore > exposes Codex CLI auth without persisting copied tokens into auth-profiles.json
+AssertionError: expected undefined to match object { type: 'oauth', …(3) }
+
+- Expected:
+{
+  "access": "codex-access-token",
+  "provider": "openai-codex",
+  "refresh": "codex-refresh-token",
+  "type": "oauth",
+}
+
++ Received:
+undefined
+
+ ❯ src/agents/auth-profiles.ensureauthprofilestore.test.ts:386:54
+    384|
+    385|       const store = ensureAuthProfileStore(agentDir);
+    386|       expect(store.profiles["openai-codex:default"]).toMatchObject({
+       |                                                      ^
+    387|         type: "oauth",
+    388|         provider: "openai-codex",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles.readonly-sync.test.ts > auth profiles read-only external CLI sync > syncs external CLI credentials in-memory without writing auth-profiles.json in read-only mode
+AssertionError: expected "vi.fn()" to be called with arguments: [ Any<Object>, …(1) ]
+
+Number of calls: 0
+
+ ❯ src/agents/auth-profiles.readonly-sync.test.ts:64:48
+     62|       const loaded = loadAuthProfileStoreForRuntime(agentDir, { readOn…
+     63|
+     64|       expect(mocks.syncExternalCliCredentials).toHaveBeenCalledWith(
+       |                                                ^
+     65|         expect.any(Object),
+     66|         expect.objectContaining({ log: false }),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles.store-cache.test.ts > auth profile store cache > reuses the synced auth store while auth-profiles.json is unchanged
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ src/agents/auth-profiles.store-cache.test.ts:95:48
+     93|       ensureAuthProfileStore(agentDir);
+     94|
+     95|       expect(mocks.syncExternalCliCredentials).toHaveBeenCalledTimes(1…
+       |                                                ^
+     96|     });
+     97|   });
+ ❯ withAgentDirEnv src/agents/auth-profiles.store-cache.test.ts:38:12
+ ❯ src/agents/auth-profiles.store-cache.test.ts:89:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles.store-cache.test.ts > auth profile store cache > refreshes the cached auth store after auth-profiles.json changes
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ src/agents/auth-profiles.store-cache.test.ts:111:48
+    109|       const reloaded = ensureAuthProfileStore(agentDir);
+    110|
+    111|       expect(mocks.syncExternalCliCredentials).toHaveBeenCalledTimes(2…
+       |                                                ^
+    112|       expect(reloaded.profiles["openai:default"]).toMatchObject({
+    113|         key: "sk-test-2",
+ ❯ withAgentDirEnv src/agents/auth-profiles.store-cache.test.ts:38:12
+ ❯ src/agents/auth-profiles.store-cache.test.ts:100:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles.store-cache.test.ts > auth profile store cache > re-syncs external CLI credentials after the cache ttl when auth-profiles.json is absent
+AssertionError: expected undefined to match object { access: 'access-1' }
+
+- Expected:
+{
+  "access": "access-1",
+}
+
++ Received:
+undefined
+
+ ❯ src/agents/auth-profiles.store-cache.test.ts:143:54
+    141|       const second = ensureAuthProfileStore(agentDir);
+    142|
+    143|       expect(first.profiles["openai-codex:default"]).toMatchObject({ a…
+       |                                                      ^
+    144|       expect(second.profiles["openai-codex:default"]).toMatchObject({ …
+    145|       expect(mocks.syncExternalCliCredentials).toHaveBeenCalledTimes(1…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts > resolveApiKeyForProfile openai-codex refresh fallback > prefers fresh Codex CLI credentials when the stored default profile is expired
+AssertionError: promise rejected "Error: OAuth token refresh failed for ope…" instead of resolving
+ ❯ src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts:250:6
+    248|         agentDir,
+    249|       }),
+    250|     ).resolves.toEqual({
+       |      ^
+    251|       apiKey: "fresh-cli-access-token",
+    252|       provider: "openai-codex",
+
+Caused by: Error: OAuth token refresh failed for openai-codex: Failed to extract accountId from token. Please try again or re-authenticate.
+ ❯ resolveApiKeyForProfile src/agents/auth-profiles/oauth.ts:562:11
+ ❯ src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts:244:5
+
+Caused by: Error: Failed to extract accountId from token
+ ❯ src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts:122:13
+ ❯ src/agents/auth-profiles/oauth.ts:259:26
+ ❯ src/agents/auth-profiles/oauth.ts:260:12
+ ❯ withFileLock src/plugin-sdk/file-lock.ts:205:12
+ ❯ refreshOAuthTokenWithLock src/agents/auth-profiles/oauth.ts:211:10
+ ❯ resolveApiKeyForProfile src/agents/auth-profiles/oauth.ts:454:20
+ ❯ src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts:244:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |agents| src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts > resolveApiKeyForProfile openai-codex refresh fallback > refreshes expired Codex-managed credentials and persists them back to auth-profiles
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ src/agents/auth-profiles/oauth.openai-codex-refresh-fallback.test.ts:305:42
+    303|       email: undefined,
+    304|     });
+    305|     expect(writeCodexCliCredentialsMock).toHaveBeenCalledTimes(1);
+       |                                          ^
+    306|     expect(writeCodexCliCredentialsMock).toHaveBeenCalledWith(
+    307|       expect.objectContaining({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  4 failed | 595 passed | 2 skipped (601)
+      Tests  7 failed | 5741 passed | 15 skipped (5763)
+   Start at  15:32:35
+   Duration  70.30s (transform 1.93s, setup 1.72s, import 73.51s, tests 113.86s, environment 24ms)
+
+ ELIFECYCLE  Test failed. See above for more details.

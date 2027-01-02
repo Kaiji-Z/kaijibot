@@ -2,12 +2,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { KaijiBotConfig } from "../../config/config.js";
 import type { AuthProfileStore } from "./types.js";
 
-vi.mock("../cli-credentials.js", () => ({
-  readCodexCliCredentialsCached: () => null,
-  readMiniMaxCliCredentialsCached: () => null,
-  resetCliCredentialCachesForTest: () => undefined,
-}));
-
 vi.mock("../../plugins/provider-runtime.runtime.js", () => ({
   formatProviderAuthProfileApiKeyWithPlugin: async (params: { context?: { access?: string } }) =>
     params.context?.access,
@@ -112,7 +106,6 @@ async function expectResolvedApiKey(params: {
 beforeAll(loadOAuthModuleForTest);
 
 afterAll(() => {
-  vi.doUnmock("../cli-credentials.js");
   vi.doUnmock("../../plugins/provider-runtime.runtime.js");
 });
 

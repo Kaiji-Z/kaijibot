@@ -1,0 +1,7 @@
+
+> kaijibot@2027.1.1 plugin-sdk:api:check /Users/kaiji/dev/kaijibot
+> node --import tsx scripts/generate-plugin-sdk-api-baseline.ts --check
+
+(node:60789) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+OK docs/.generated/plugin-sdk-api-baseline.sha256

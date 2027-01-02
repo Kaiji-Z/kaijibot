@@ -31,9 +31,8 @@ KaijiBot features that can generate provider usage or paid API calls.
   `stats`, normalizes `stats.cached` into `cacheRead`, and derives input tokens
   from `stats.input_tokens - stats.cached` when needed.
 
-Anthropic note: Anthropic staff told us KaijiBot-style Claude CLI usage is
-allowed again, so KaijiBot treats Claude CLI reuse and `claude -p` usage as
-sanctioned for this integration unless Anthropic publishes a new policy.
+Anthropic note: the `claude-cli` backend drives the vendor's own `claude`
+command on its own sign-in; KaijiBot does not read its credential files.
 Anthropic still does not expose a per-message dollar estimate that KaijiBot can
 show in `/usage full`.
 

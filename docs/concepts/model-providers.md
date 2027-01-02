@@ -272,8 +272,8 @@ KaijiBot ships with the pi‑ai catalog. These providers require **no**
 - Example model: `anthropic/claude-opus-4-6`
 - CLI: `kaijibot onboard --auth-choice apiKey`
 - Direct public Anthropic requests support the shared `/fast` toggle and `params.fastMode`, including API-key and OAuth-authenticated traffic sent to `api.anthropic.com`; KaijiBot maps that to Anthropic `service_tier` (`auto` vs `standard_only`)
-- Anthropic note: Anthropic staff told us KaijiBot-style Claude CLI usage is allowed again, so KaijiBot treats Claude CLI reuse and `claude -p` usage as sanctioned for this integration unless Anthropic publishes a new policy.
-- Anthropic setup-token remains available as a supported KaijiBot token path, but KaijiBot now prefers Claude CLI reuse and `claude -p` when available.
+- Anthropic note: the `claude-cli` backend drives the vendor's own `claude` command on its own sign-in; KaijiBot does not read its credential files.
+- Anthropic setup-token remains available as a supported KaijiBot token path.
 
 ```json5
 {

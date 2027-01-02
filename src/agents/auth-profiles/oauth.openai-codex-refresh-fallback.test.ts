@@ -19,14 +19,6 @@ const { getOAuthApiKeyMock } = vi.hoisted(() => ({
   }),
 }));
 
-const { readCodexCliCredentialsCachedMock } = vi.hoisted(() => ({
-  readCodexCliCredentialsCachedMock: vi.fn<() => OAuthCredential | null>(() => null),
-}));
-
-const { writeCodexCliCredentialsMock } = vi.hoisted(() => ({
-  writeCodexCliCredentialsMock: vi.fn(() => true),
-}));
-
 const {
   refreshProviderOAuthCredentialWithPluginMock,
   formatProviderAuthProfileApiKeyWithPluginMock,
@@ -37,13 +29,6 @@ const {
   ),
   formatProviderAuthProfileApiKeyWithPluginMock: vi.fn(() => undefined),
   buildProviderAuthDoctorHintWithPluginMock: vi.fn(async () => undefined),
-}));
-
-vi.mock("../cli-credentials.js", () => ({
-  readCodexCliCredentialsCached: readCodexCliCredentialsCachedMock,
-  writeCodexCliCredentials: writeCodexCliCredentialsMock,
-  readMiniMaxCliCredentialsCached: () => null,
-  resetCliCredentialCachesForTest: () => undefined,
 }));
 
 vi.mock("../../agent-engine/oauth-providers.js", async () => {
@@ -72,7 +57,6 @@ vi.mock("../../plugins/provider-runtime.js", () => ({
 
 afterAll(() => {
   vi.doUnmock("../../agent-engine/oauth-providers.js");
-  vi.doUnmock("../cli-credentials.js");
   vi.doUnmock("../../plugins/provider-runtime.runtime.js");
   vi.doUnmock("../../plugins/provider-runtime.js");
 });
@@ -121,10 +105,6 @@ describe("resolveApiKeyForProfile openai-codex refresh fallback", () => {
     getOAuthApiKeyMock.mockImplementation(async () => {
       throw new Error("Failed to extract accountId from token");
     });
-    readCodexCliCredentialsCachedMock.mockReset();
-    readCodexCliCredentialsCachedMock.mockReturnValue(null);
-    writeCodexCliCredentialsMock.mockReset();
-    writeCodexCliCredentialsMock.mockReturnValue(true);
     refreshProviderOAuthCredentialWithPluginMock.mockReset();
     refreshProviderOAuthCredentialWithPluginMock.mockResolvedValue(undefined);
     formatProviderAuthProfileApiKeyWithPluginMock.mockReset();
@@ -215,7 +195,7 @@ describe("resolveApiKeyForProfile openai-codex refresh fallback", () => {
     });
   });
 
-  it("prefers fresh Codex CLI credentials when the stored default profile is expired", async () => {
+  it("refuses a profile the removed external-CLI sync managed (managedBy), without refreshing it", async () => {
     const profileId = "openai-codex:default";
     saveAuthProfileStore(
       {
@@ -224,22 +204,15 @@ describe("resolveApiKeyForProfile openai-codex refresh fallback", () => {
           [profileId]: {
             type: "oauth",
             provider: "openai-codex",
-            access: "expired-access-token",
-            refresh: "expired-refresh-token",
-            expires: Date.now() - 60_000,
+            access: "copied-access-token",
+            refresh: "copied-refresh-token",
+            expires: Date.now() + 86_400_000,
+            managedBy: "codex-cli",
           },
         },
       },
       agentDir,
     );
-    readCodexCliCredentialsCachedMock.mockReturnValueOnce({
-      type: "oauth",
-      provider: "openai-codex",
-      access: "fresh-cli-access-token",
-      refresh: "fresh-cli-refresh-token",
-      expires: Date.now() + 86_400_000,
-      accountId: "acct-cli",
-    });
 
     await expect(
       resolveApiKeyForProfile({
@@ -247,87 +220,8 @@ describe("resolveApiKeyForProfile openai-codex refresh fallback", () => {
         profileId,
         agentDir,
       }),
-    ).resolves.toEqual({
-      apiKey: "fresh-cli-access-token",
-      provider: "openai-codex",
-      email: undefined,
-    });
-
+    ).rejects.toThrow(/no longer read/);
     expect(refreshProviderOAuthCredentialWithPluginMock).not.toHaveBeenCalled();
-    expect(writeCodexCliCredentialsMock).not.toHaveBeenCalled();
-  });
-
-  it("refreshes expired Codex-managed credentials and persists them back to auth-profiles", async () => {
-    const profileId = "openai-codex:default";
-    saveAuthProfileStore(
-      {
-        version: 1,
-        profiles: {
-          [profileId]: {
-            type: "oauth",
-            provider: "openai-codex",
-            access: "expired-access-token",
-            refresh: "expired-refresh-token",
-            expires: Date.now() - 60_000,
-          },
-        },
-      },
-      agentDir,
-    );
-    readCodexCliCredentialsCachedMock.mockReturnValue({
-      type: "oauth",
-      provider: "openai-codex",
-      access: "still-expired-cli-access-token",
-      refresh: "still-expired-cli-refresh-token",
-      expires: Date.now() - 30_000,
-      accountId: "acct-cli",
-    });
-    refreshProviderOAuthCredentialWithPluginMock.mockResolvedValueOnce({
-      type: "oauth",
-      provider: "openai-codex",
-      access: "rotated-cli-access-token",
-      refresh: "rotated-cli-refresh-token",
-      expires: Date.now() + 86_400_000,
-      accountId: "acct-rotated",
-    });
-
-    const result = await resolveApiKeyForProfile({
-      store: ensureAuthProfileStore(agentDir),
-      profileId,
-      agentDir,
-    });
-
-    expect(result).toEqual({
-      apiKey: "rotated-cli-access-token",
-      provider: "openai-codex",
-      email: undefined,
-    });
-    expect(writeCodexCliCredentialsMock).toHaveBeenCalledTimes(1);
-    expect(writeCodexCliCredentialsMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "oauth",
-        provider: "openai-codex",
-        access: "rotated-cli-access-token",
-        refresh: "rotated-cli-refresh-token",
-        accountId: "acct-rotated",
-        managedBy: "codex-cli",
-      }),
-    );
-
-    const persisted = await readPersistedStore(agentDir);
-    expect(persisted.profiles[profileId]).toMatchObject({
-      type: "oauth",
-      provider: "openai-codex",
-      access: "rotated-cli-access-token",
-      refresh: "rotated-cli-refresh-token",
-      accountId: "acct-rotated",
-    });
-    expect(persisted.profiles[profileId]).not.toEqual(
-      expect.objectContaining({
-        provider: "openai-codex",
-        access: "expired-access-token",
-      }),
-    );
   });
 
   it("adopts fresher stored credentials after refresh_token_reused", async () => {
