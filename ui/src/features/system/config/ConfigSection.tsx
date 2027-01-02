@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGatewayConnection } from "../../../app/useGatewayConnection.ts";
 import { Button } from "../../../components/Button.tsx";
 import { useI18n } from "../../../i18n/index.ts";
@@ -156,6 +156,21 @@ function SchemaNodeView({
                   {...childProps}
                 />
               );
+            }
+            // While a search is on, a group it finds nothing in does not stand: with every head
+            // standing over the matches, the overview's 「配置 Embedding 模型」 landed 6,700 px
+            // above the embedding fields (36 empty heads, lab at 320 px, 2027-01-02).
+            if (
+              searchActive === true &&
+              !matchesNodeSearch({
+                schema: childSchema,
+                value: childValue[childKey],
+                path: [childKey],
+                hints,
+                criteria,
+              })
+            ) {
+              return null;
             }
             const open = searchActive === true || openGroups?.has(childKey) === true;
             const groupMeta = resolveFieldMeta([childKey], childSchema, hints);
@@ -489,7 +504,7 @@ function DynamicMapEditor({
   );
 }
 
-export function ConfigSection() {
+export function ConfigSection({ initialQuery }: { initialQuery?: string } = {}) {
   const { t } = useI18n();
   const connection = useGatewayConnection();
   const connected = connection.status === "connected";
@@ -500,7 +515,8 @@ export function ConfigSection() {
   const [unsupported, setUnsupported] = useState<string[]>([]);
   const [showAnalyze, setShowAnalyze] = useState(false);
   const [form, setForm] = useState<FormState>({ form: {}, dirty: false });
-  const [query, setQuery] = useState("");
+  // A search carried in by the page's address (`?q=`) starts the form on what it finds.
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [revealedPaths, setRevealedPaths] = useState(new Set<string>());
   const [openGroups, setOpenGroups] = useState(new Set<string>());
@@ -559,6 +575,22 @@ export function ConfigSection() {
       .then((catalog) => setModels(catalog.map((model) => `${model.provider}/${model.id}`)))
       .catch(() => undefined);
   }, [connected, request]);
+
+  // Arriving with a search in the address (the overview's 「配置 Embedding 模型」), the first
+  // field it finds is brought into view — once: over it stand the ancestor groups' help texts,
+  // 1,600 px of them on a phone (lab, 320 px, 2027-01-02), and a way out that lands off-screen is
+  // not one. A later reload of the form does not move the page under the person.
+  const treeRef = useRef<HTMLDivElement | null>(null);
+  const broughtFirstFieldIntoView = useRef(false);
+  useEffect(() => {
+    if (!initialQuery || !schema || broughtFirstFieldIntoView.current) {
+      return;
+    }
+    broughtFirstFieldIntoView.current = true;
+    treeRef.current
+      ?.querySelector<HTMLElement>("input, select, textarea")
+      ?.scrollIntoView?.({ block: "center" });
+  }, [initialQuery, schema]);
 
   const criteria = useMemo(() => parseConfigSearchQuery(query), [query]);
   const sensitiveCount = useMemo(
@@ -715,8 +747,9 @@ export function ConfigSection() {
       </div>
 
       {/* The quick fields read an empty config while the file is broken (their ticks would be
-          defaults, not what the user set), so they wait with the tree until the file is fixed. */}
-      {showQuick && !fileBroken ? (
+          defaults, not what the user set), so they wait with the tree until the file is fixed.
+          They are a browsing aid: while a search is on, the matches come first. */}
+      {showQuick && !searchActive && !fileBroken ? (
         <div className="cfg-quick" data-testid="cfg-quick">
           {QUICK_FIELDS.map((entry) => {
             const raw = getValueAtPath(form.form, entry.path);
@@ -836,7 +869,7 @@ export function ConfigSection() {
       {loading && !snapshot ? <p className="cfg-loading">{t("system.loading")}</p> : null}
 
       {schema && !fileBroken ? (
-        <div className="cfg-tree" data-testid="cfg-tree">
+        <div className="cfg-tree" data-testid="cfg-tree" ref={treeRef}>
           <SchemaNodeView
             schema={schema}
             value={form.form}

@@ -3,8 +3,6 @@ import { METHOD_NOTES } from "../../gateway/method-notes.ts";
 import { i18n } from "../../i18n/index.ts";
 import {
   ALL_SECTION_METHODS,
-  isQuickSection,
-  QUICK_SECTIONS,
   sectionById,
   sectionDescriptionKey,
   sectionsOf,
@@ -12,6 +10,7 @@ import {
   SYSTEM_GROUPS,
   SYSTEM_SECTIONS,
 } from "./system-sections.ts";
+import * as systemSections from "./system-sections.ts";
 
 // The system page's table of contents (spec §5.9, §14.3): the groups, their sections, what each
 // is for, and the methods behind it. The details column shows all of it; this keeps the data
@@ -66,14 +65,12 @@ describe("the system page's sections", () => {
     expect(SYSTEM_GROUPS.at(-1)).toBe("advanced");
   });
 
-  it("the 常用 row names five real sections, in its own order, none under 高级", () => {
-    expect(QUICK_SECTIONS).toEqual(["overview", "bots", "models", "cognitive", "security"]);
-    for (const id of QUICK_SECTIONS) {
-      expect(sectionById(id)?.group, id).not.toBe("advanced");
-    }
-    expect(isQuickSection("overview")).toBe(true);
-    expect(isQuickSection("config")).toBe(false);
-    expect(isQuickSection("nope")).toBe(false);
+  it("no 常用 row stands above the groups: every section is listed once, under its group", () => {
+    // 2027-01-02 (the operator): the 常用 row of 2027-01-01 repeated five sections that stood
+    // in the groups below it. 安全, which the row lifted from eighteenth place, is in 接入与安全.
+    expect("QUICK_SECTIONS" in systemSections).toBe(false);
+    expect("isQuickSection" in systemSections).toBe(false);
+    expect(sectionsOf("access").map((entry) => entry.id)).toContain("security");
   });
 
   it("every section says what it is for, in both languages", async () => {

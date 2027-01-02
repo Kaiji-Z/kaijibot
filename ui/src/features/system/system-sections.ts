@@ -67,22 +67,6 @@ export const SYSTEM_SECTIONS: readonly SystemSection[] = [
 /** The group whose pages stand folded at the end of the list until asked for. */
 export const FOLDED_GROUP: SystemGroup = "advanced";
 
-/**
- * The 常用 row (2027-01-01): what a person opens most days, ahead of the groups — the list is
- * two screens long on a phone, and 「安全」 (the command permission) stood eighteenth.
- */
-export const QUICK_SECTIONS: readonly string[] = [
-  "overview",
-  "bots",
-  "models",
-  "cognitive",
-  "security",
-];
-
-export function isQuickSection(id: string | null | undefined): boolean {
-  return id != null && QUICK_SECTIONS.includes(id);
-}
-
 export function sectionsOf(group: SystemGroup): readonly SystemSection[] {
   return SYSTEM_SECTIONS.filter((entry) => entry.group === group);
 }

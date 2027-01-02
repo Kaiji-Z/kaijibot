@@ -204,7 +204,6 @@ export const en: TranslationMap = {
       "Bots messaging each other have a turn cap, so two of them can't go on forever.",
     coordNoteSpawnCap: "Each session runs at most 5 concurrent subtasks.",
     group: {
-      quick: "Quick access",
       everyday: "Everyday",
       automation: "Automation",
       maintenance: "Setup & maintenance",
@@ -283,7 +282,11 @@ export const en: TranslationMap = {
       sessions: "Sessions",
       channels: "Channels",
       agents: "Bots",
-      noChannels: "No channels configured.",
+      noChannels: "The gateway reports no channel instance right now.",
+      channelsLink: "See Channels for each channel's setup and sign-in state",
+      channelRunning: "Running",
+      channelStopped: "Not running",
+      channelUnconfigured: "Not set up",
       sessionCount: "{count} sessions",
       presence: "Presence",
       presenceCount: "{count} online",
@@ -292,11 +295,11 @@ export const en: TranslationMap = {
       cognitiveOn: "on · {users} users · {domains} domains · {insights} insights",
       cognitiveOff: "off",
       memory: "Memory",
-      memoryOk: "working ({provider})",
-      memoryNoModel:
-        "Memory isn't up yet because no model is configured. It comes up on its own once one is.",
-      memorySetup: "Set up a model",
-      memoryFail: "Memory is down: {error}",
+      memoryOk: "Semantic search is on ({provider})",
+      memoryNoEmbedding:
+        "Semantic search is off: no embedding model is configured. Memory is still written down; search goes by keyword only.",
+      memorySetup: "Set up an embedding model",
+      memoryFail: "Semantic search failed: {error}",
       unavailable: "The health summary is unavailable.",
     },
     devices: {

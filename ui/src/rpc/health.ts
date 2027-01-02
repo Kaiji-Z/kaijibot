@@ -5,12 +5,59 @@ import type { GatewayRequest } from "./attention.ts";
 // HealthSummary; the view keeps the fields the section renders, with the channel map flattened
 // in the gateway's own channel order.
 
+/**
+ * How a channel stands, read off what the gateway's health map carries for it (`configured`,
+ * `running`, a `probe`, a `lastError` — never a state word):
+ * - `unconfigured`: not set up.
+ * - `running`: its instance is up.
+ * - `stopped`: set up, not running, nothing said against it.
+ * - `error`: not running, and a probe or its last error says why (`detail`).
+ * - `unknown`: the row says nothing.
+ */
+export type ChannelHealthState = "unconfigured" | "running" | "stopped" | "error" | "unknown";
+
 export type ChannelHealthView = {
   id: string;
   label: string;
-  state: string;
+  state: ChannelHealthState;
+  /** Why a channel is not running: the first line of its probe's error or its last error. */
   detail?: string;
 };
+
+/** The first line of an error, cut to 120 characters. */
+function firstLine(text: unknown): string | undefined {
+  return typeof text === "string" && text.trim()
+    ? text.trim().split("\n")[0].slice(0, 120)
+    : undefined;
+}
+
+function channelState(channel: Record<string, unknown>): {
+  state: ChannelHealthState;
+  detail?: string;
+} {
+  const detail = firstLine(asObject(channel.probe)?.error) ?? firstLine(channel.lastError);
+  if (channel.configured === false) {
+    return { state: "unconfigured" };
+  }
+  if (channel.running === true) {
+    return { state: "running" };
+  }
+  if (channel.configured === true || channel.running === false) {
+    return detail ? { state: "error", detail } : { state: "stopped" };
+  }
+  // An older gateway's state word.
+  const legacy = typeof channel.state === "string" ? channel.state : "";
+  if (/^(connected|running|ok)$/i.test(legacy)) {
+    return { state: "running" };
+  }
+  if (/^(stopped|disconnected|disabled|offline)$/i.test(legacy)) {
+    return { state: "stopped" };
+  }
+  if (/^(error|failed|unauthorized)$/i.test(legacy)) {
+    return { state: "error", detail: legacy };
+  }
+  return { state: "unknown" };
+}
 
 export type AgentHealthView = {
   agentId: string;
@@ -43,11 +90,12 @@ export function mapHealthSummary(raw: unknown): HealthSummaryView | null {
       continue;
     }
     const channel = asObject(channelsById[id]) ?? {};
+    const { state, detail } = channelState(channel);
     channels.push({
       id,
       label: typeof labels[id] === "string" ? (labels[id] as string) : id,
-      state: typeof channel.state === "string" ? channel.state : "unknown",
-      ...(typeof channel.detail === "string" ? { detail: channel.detail } : {}),
+      state,
+      ...(detail ? { detail } : {}),
     });
   }
   const agentsRaw = Array.isArray(health.agents) ? health.agents : [];

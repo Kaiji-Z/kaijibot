@@ -11,19 +11,8 @@ import { styleOf, stylesheetRules } from "../../test-fixtures/css-rules.ts";
 const rules = stylesheetRules(path.join(import.meta.dirname, "../../styles/index.css"));
 const style = (selector: string) => styleOf(rules, selector);
 
-describe("the section list's 常用 chips", () => {
-  it("a chip's label never wraps: the chip stands its size and the row wraps instead", () => {
-    // Five ways in above the fold on a phone; a label left to shrink breaks one character a
-    // line (the top bar's lesson, 2026-12-25).
-    expect(style(".system-quick__item").flex).toBe("none");
-    expect(style(".system-quick__item")["white-space"]).toBe("nowrap");
-    expect(style(".system-quick__label")["white-space"]).toBe("nowrap");
-    // The row is the one that gives.
-    expect(style(".system-quick").display).toBe("flex");
-    expect(style(".system-quick")["flex-wrap"]).toBe("wrap");
-  });
-
-  it("the 高级 fold's keys never wrap either", () => {
+describe("the 高级 fold", () => {
+  it("its keys never wrap", () => {
     for (const selector of [".system-advanced-toggle", ".pane-nav__fold"]) {
       expect(style(selector)["white-space"], selector).toBe("nowrap");
       expect(style(selector).display, selector).toBe("flex");
@@ -32,7 +21,7 @@ describe("the section list's 常用 chips", () => {
 });
 
 describe("a sentence where a value goes", () => {
-  it("the overview's memory note wraps under its name, left-aligned", () => {
+  it("the overview's memory note wraps under its name, left-aligned, its button on one line", () => {
     // `.system-list__row > :last-child` is right-aligned in the narrow column a phone leaves
     // beside the name; a sentence carrying a button takes the full row under the name.
     expect(style(".system-list__row--stack")["flex-wrap"]).toBe("wrap");

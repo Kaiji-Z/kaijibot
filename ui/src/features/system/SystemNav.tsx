@@ -34,7 +34,6 @@ import { useI18n } from "../../i18n/index.ts";
 import {
   FOLDED_GROUP,
   GROUP_LABEL_KEYS,
-  QUICK_SECTIONS,
   sectionById,
   sectionsOf,
   SYSTEM_GROUPS,
@@ -99,22 +98,6 @@ export function SystemNav() {
   );
   return (
     <div className="pane-nav" data-testid="system-nav">
-      <div className="pane-nav__section" data-testid="system-nav-group">
-        <NavSectionTitle title={t("system.group.quick")} />
-        {QUICK_SECTIONS.map((id) => {
-          const entry = sectionById(id);
-          return entry ? (
-            <NavRow
-              key={entry.id}
-              testId={`system-quick-${entry.id}`}
-              active={entry.id === current}
-              onPick={() => pick(entry.id)}
-              tile={sectionTile(entry.id)}
-              name={t(entry.labelKey)}
-            />
-          ) : null;
-        })}
-      </div>
       {SYSTEM_GROUPS.filter((group) => group !== FOLDED_GROUP).map((group) => (
         <div className="pane-nav__section" key={group} data-testid="system-nav-group">
           <NavSectionTitle title={t(GROUP_LABEL_KEYS[group])} />

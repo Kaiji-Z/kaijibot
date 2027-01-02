@@ -1,6 +1,6 @@
 // @vitest-environment-options {"url": "http://127.0.0.1:5174/system?section=config"}
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../../i18n/index.ts";
 import { SystemRig, type Responder } from "../../../test-fixtures/system-rig.tsx";
 import { REDACTED_PLACEHOLDER } from "../../config-form/schema-shared.ts";
@@ -293,6 +293,53 @@ describe("ConfigSection", () => {
     });
     expect(screen.getByTestId("cfg-dirty-strip").textContent).toContain("No changes");
     expect(screen.getByTestId("cfg-restart-note").textContent).toContain("restarts on its own");
+  });
+
+  it("a search handed in by the page's address opens the form on what it finds and brings the first field into view — the overview's memory row comes this way", async () => {
+    // 2027-01-02: 「配置 Embedding 模型」 on the overview navigates to 配置 with a query; the form
+    // opens on those fields instead of standing folded. The first field is scrolled into view:
+    // the ancestor groups' help texts stood 1,600 px over it on a phone (lab, 320 px).
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      rig = await SystemRig.start(responders());
+      render(<ConfigSection initialQuery="websearch" />);
+      await rig.settle();
+      await waitFor(() => {
+        expect(screen.getByTestId("cfg-search")).toBeDefined();
+      });
+      expect((screen.getByTestId("cfg-search") as HTMLInputElement).value).toBe("websearch");
+      const apiKey = screen.getByTestId("cfg-websearch.apiKey");
+      expect(apiKey).toBeDefined();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.instances[0]).toBe(
+        apiKey.querySelector("input, select, textarea"),
+      );
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("a search leaves only the groups it finds standing, and the quick strip waits until it is cleared", async () => {
+    // 2027-01-02: with every group head standing over the matches, the overview's 「配置 Embedding
+    // 模型」 landed 6,700 px above the embedding fields (lab, 320 px, 36 heads). A group the search
+    // finds nothing in does not stand while the search is on; the quick strip — a browsing aid —
+    // waits with it.
+    rig = await SystemRig.start(responders());
+    render(<ConfigSection />);
+    await rig.settle();
+    await waitFor(() => {
+      expect(screen.getByTestId("cfg-group-cognitive")).toBeDefined();
+    });
+    expect(screen.getByTestId("cfg-quick")).toBeDefined();
+    fireEvent.change(screen.getByTestId("cfg-search"), { target: { value: "enabled" } });
+    expect(screen.getByTestId("cfg-group-cognitive")).toBeDefined();
+    expect(screen.queryByTestId("cfg-group-websearch")).toBeNull();
+    expect(screen.queryByTestId("cfg-quick")).toBeNull();
+    fireEvent.change(screen.getByTestId("cfg-search"), { target: { value: "" } });
+    expect(screen.getByTestId("cfg-group-websearch")).toBeDefined();
+    expect(screen.getByTestId("cfg-quick")).toBeDefined();
   });
 
   it("filters the tree with the search box", async () => {

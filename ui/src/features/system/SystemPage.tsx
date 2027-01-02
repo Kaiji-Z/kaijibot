@@ -28,7 +28,6 @@ import {
   DEFAULT_SECTION,
   FOLDED_GROUP,
   GROUP_LABEL_KEYS,
-  QUICK_SECTIONS,
   sectionById,
   sectionsOf,
   SYSTEM_GROUPS,
@@ -56,7 +55,7 @@ import { WizardSection } from "./wizard/WizardSection.tsx";
 // The build-time note that ended the list (「其余分区随后续卡片到来。」 — "cards" named the spec's
 // task cards) is gone.
 
-function SectionBody({ section }: { section: string | null }) {
+function SectionBody({ section, query }: { section: string | null; query?: string }) {
   if (section === "overview") {
     return <OverviewSection />;
   }
@@ -91,7 +90,9 @@ function SectionBody({ section }: { section: string | null }) {
     return <DialoguesSection />;
   }
   if (section === "config") {
-    return <ConfigSection />;
+    // A search carried in the address (`?q=`) opens the form on what it finds — the overview's
+    // memory row comes this way for the memorySearch fields.
+    return <ConfigSection initialQuery={query} />;
   }
   if (section === "update") {
     return <UpdateSection />;
@@ -191,29 +192,6 @@ export function SystemPage() {
           <h1 className="page-system__title">{t("system.title")}</h1>
         ) : null}
         <div className="system-section-list" data-testid="system-section-list">
-          <p className="system-subnav__group-title">{t("system.group.quick")}</p>
-          <div className="system-quick" data-testid="system-quick" role="group">
-            {QUICK_SECTIONS.map((id) => {
-              const entry = sectionById(id);
-              if (!entry) {
-                return null;
-              }
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className="system-quick__item"
-                  data-testid={`system-quick-${entry.id}`}
-                  onClick={() => openSection(entry.id)}
-                >
-                  <span className="system-quick__icon" aria-hidden>
-                    {sectionTile(entry.id)}
-                  </span>
-                  <span className="system-quick__label">{t(entry.labelKey)}</span>
-                </button>
-              );
-            })}
-          </div>
           {SYSTEM_GROUPS.filter((group) => group !== FOLDED_GROUP).map((group) => (
             <Fragment key={group}>
               <p className="system-subnav__group-title">{t(GROUP_LABEL_KEYS[group])}</p>
@@ -256,7 +234,7 @@ export function SystemPage() {
       ) : null}
       <div className="system-layout" data-layout={layout}>
         <div className="system-content">
-          <SectionBody section={section} />
+          <SectionBody section={section} query={route.params.q} />
         </div>
       </div>
     </section>

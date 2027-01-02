@@ -176,19 +176,24 @@ describe("SystemPage", () => {
     expect(screen.queryByTestId("system-logs")).toBeNull();
   });
 
-  // 2027-01-01 (the 系统 page review, the operator's pick): the list leads with a 常用 row, folds
-  // the developer pages under 高级, and no longer ends with the build-time placeholder note.
-  it("on the phone the list leads with 常用, folds config and console under 高级, and carries no placeholder note", async () => {
+  // 2027-01-01 (the 系统 page review, the operator's pick): the developer pages fold under 高级
+  // and the list no longer ends with the build-time placeholder note. 2027-01-02 (the operator):
+  // the 常用 row that led the list is gone — it repeated the groups below it.
+  it("on the phone the list leads with the groups — no 常用 row — folds config and console under 高级, and carries no placeholder note", async () => {
     layoutMedia.set("phone");
     window.history.replaceState(window.history.state, "", "/system");
     await boot();
     const list = screen.getByTestId("system-section-list");
-    // The 常用 row: five entries with their own test ids, so the groups keep theirs.
+    expect(screen.queryByTestId("system-quick")).toBeNull();
     for (const id of ["overview", "bots", "models", "cognitive", "security"]) {
-      expect(screen.getByTestId(`system-quick-${id}`).textContent).toContain(
-        i18n.t(`system.section.${id}`),
-      );
+      expect(screen.queryByTestId(`system-quick-${id}`)).toBeNull();
+      // Each is a row of its group, once.
+      expect(screen.getAllByTestId(`system-section-${id}`)).toHaveLength(1);
     }
+    // The list opens on the first group's title, then the first section.
+    const first = list.firstElementChild;
+    expect(first?.textContent).toBe(i18n.t("system.group.everyday"));
+    expect(first?.nextElementSibling?.getAttribute("data-testid")).toBe("system-section-overview");
     // The placeholder note is gone.
     expect(screen.queryByText(i18n.t("system.moreComing"))).toBeNull();
     expect(document.querySelector(".system-more-note")).toBeNull();
@@ -209,17 +214,16 @@ describe("SystemPage", () => {
     });
   });
 
-  it("in the selector column 常用 stands first, and 高级 opens by itself when one of its pages is open", async () => {
+  it("in the selector column the groups stand from the first — no 常用 row — and 高级 opens by itself when one of its pages is open", async () => {
     window.history.replaceState(window.history.state, "", "/system?section=overview");
     await boot();
     const nav = screen.getByTestId("system-nav");
-    // 常用 first: its entries come before the first group's title in document order.
-    const quick = screen.getByTestId("system-quick-overview");
-    const everydayRow = screen.getByTestId("system-section-bots");
-    expect(
-      quick.compareDocumentPosition(everydayRow) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(nav).toBeTruthy();
+    // No 常用 row above the groups; the first group's title leads.
+    expect(nav.querySelector('[data-testid="system-quick-overview"]')).toBeNull();
+    expect(nav.firstElementChild?.textContent).toContain(i18n.t("system.group.everyday"));
+    for (const id of ["overview", "bots", "models", "cognitive", "security"]) {
+      expect(screen.getAllByTestId(`system-section-${id}`)).toHaveLength(1);
+    }
     // overview is open and is not one of 高级's: the fold stands closed.
     expect(screen.getByTestId("system-advanced-toggle").getAttribute("aria-expanded")).toBe(
       "false",
