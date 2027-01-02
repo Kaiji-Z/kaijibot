@@ -42,7 +42,7 @@ KaijiBot 的用户买了别家的会员（Google Antigravity 等），希望用�
    - 信封合法但已知类型的载荷不合规，算「未识别、保留」，不算拒绝——与 Orca 的 `readAcpSessionEvent` 一致。`_meta.isReplay` 只在是 `true` 时算回放，`_meta` 里别的形状不拒收。
    - 握手（`initialize` / `authenticate` / `session/list` / 开会话）在没有全局超时时自带 60 秒上限（`ACP_HANDSHAKE_TIMEOUT_MS`）：一个不说话的 agent 不能一直占着一个对话。轮次（`prompt`）默认无上限，由调用方的 signal 或 `timeoutMs` 决定。
    - 权限请求只对「本连接启动的那个会话」问调用方（Orca 的规则）；一个连接一个会话、一个进程一个连接。
-   - `src/acp` 车道不在 `pnpm test` 的 12 个分片里（CI 不跑）；本目标的回归用 `pnpm test src/acp` 范围内跑，C3 时记一笔是否加进分片。**C3 记（2027-01-02）：建议加。** `vitest/vitest.acp.config.ts`（32 文件 / 327 测试，约一分钟）加进 `vitest/vitest.test-shards.mjs` 与 `vitest.config.ts` 的 `rootVitestProjects`（两处必须同步，文件头的注释写着）；这两个文件在点名清单之外，不在本目标里改——控制面是 KaijiBot 自己的代码，CI 不跑它的回归说不过去，等操作者一句话。
+   - `src/acp` 车道不在 `pnpm test` 的 12 个分片里（CI 不跑）；本目标的回归用 `pnpm test src/acp` 范围内跑，C3 时记一笔是否加进分片。**C3 记（2027-01-02）：建议加。** `vitest/vitest.acp.config.ts`（32 文件 / 327 测试，约一分钟）加进 `vitest/vitest.test-shards.mjs` 与 `vitest.config.ts` 的 `rootVitestProjects`（两处必须同步，文件头的注释写着）；这两个文件在点名清单之外，所以本目标里没动——控制面是 KaijiBot 自己的代码，CI 不跑它的回归说不过去，等操作者一句话。**操作者同日答应**：`vitest/vitest.acp.config.ts` 已加进两个清单（第 13 个分片，权重 40），`src/scripts/test-projects.test.ts` 加两条钉（全量含 acp；两个清单一致）。
    - 协议字段以 SDK 0.18.0 为准核对过：`session/set_config_option` 请求是 `{ sessionId, configId, value }`、响应是 `{ configOptions }`；`set_mode` / `set_model` 的响应只有 `_meta`（是否切换成功靠 `current_mode_update` 通知，A2 要用）；权限选项的 kind 是 `allow_once` / `allow_always` / `reject_once` / `reject_always`；`toolCall.content` 是数组；MCP HTTP 服务器要带 `type: "http"` 与 `headers`。
    - 写假 agent 时踩过的两点，A2 的测试会再用到：权限请求必须带 `id`（不带 id 的会被 SDK 当通知，回 method not found）；线上日志由子进程写，断言要等它在日志里出现。
 9. **A2 插件的取舍（2027-01-01 执行中定，依据 Orca `antigravity-acp-launch-spec.ts` 的宿主登录路线）**：

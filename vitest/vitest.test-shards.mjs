@@ -12,6 +12,7 @@ export const fullSuiteVitestShards = [
   "vitest/vitest.bundled.config.ts",
   "vitest/vitest.runtime-config.config.ts",
   "vitest/vitest.plugin-sdk.config.ts",
+  "vitest/vitest.acp.config.ts",
   "vitest/vitest.plugins.config.ts",
   "vitest/vitest.shared-core.config.ts",
   "vitest/vitest.extensions.config.ts",

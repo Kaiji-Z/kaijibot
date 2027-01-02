@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 type RunPlan = {
@@ -724,5 +724,27 @@ describe("test-projects lane integrity", () => {
     for (const [config] of FULL_SUITE_CONFIG_WEIGHT) {
       expect(shardConfigs.has(config), config).toBe(true);
     }
+  });
+
+  // 2027-01-02, the operator's word: the ACP control plane is KaijiBot's own code and its
+  // lane stood outside the shards, so CI never ran its 327 tests — only a scoped run did.
+  it("the full suite includes the ACP lane", () => {
+    expect(listFullSuiteShardConfigs()).toContain("vitest/vitest.acp.config.ts");
+  });
+
+  it("the shard list and vitest.config.ts's rootVitestProjects name the same configs", () => {
+    // The two lists are kept in sync by hand (the shard file's header says so); a divergence
+    // would make `pnpm test` and the root config run different suites without anyone noticing.
+    const rootConfig = readFileSync(new URL("../../vitest.config.ts", import.meta.url), "utf8");
+    const shardConfigs = listFullSuiteShardConfigs();
+    for (const config of shardConfigs) {
+      expect(rootConfig, config).toContain(`"${config}"`);
+    }
+    const rootProjects = rootConfig.slice(
+      rootConfig.indexOf("export const rootVitestProjects"),
+      rootConfig.indexOf("] as const"),
+    );
+    const named = rootProjects.match(/"vitest\/[^"]+\.config\.ts"/gu) ?? [];
+    expect(named.map((quoted) => quoted.slice(1, -1))).toEqual(shardConfigs);
   });
 });

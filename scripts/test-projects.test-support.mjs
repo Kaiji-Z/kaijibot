@@ -104,6 +104,7 @@ export const FULL_SUITE_CONFIG_WEIGHT = new Map([
   ["vitest/vitest.plugins.config.ts", 82],
   ["vitest/vitest.bundled.config.ts", 80],
   ["vitest/vitest.plugin-sdk.config.ts", 46],
+  ["vitest/vitest.acp.config.ts", 40],
   ["vitest/vitest.boundary.config.ts", 34],
 ]);
 const BROAD_CHANGED_RERUN_PATTERNS = [
