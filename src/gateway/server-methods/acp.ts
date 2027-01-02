@@ -11,6 +11,7 @@ import {
   ErrorCodes,
   errorShape,
   validateAcpBackendModelsParams,
+  validateAcpBackendsParams,
   validateAcpSessionModelParams,
   validateAcpSessionModelsParams,
 } from "../protocol/index.js";
@@ -199,7 +200,10 @@ export const acpSessionHandlers: GatewayRequestHandlers = {
     }
   },
 
-  "acp.backends": async ({ respond }) => {
+  "acp.backends": async ({ params, respond }) => {
+    if (!assertValidParams(params, validateAcpBackendsParams, "acp.backends", respond)) {
+      return;
+    }
     respond(true, { backends: listAcpRuntimeBackends() }, undefined);
   },
 

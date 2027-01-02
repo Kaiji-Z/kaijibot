@@ -350,4 +350,11 @@ describe("acp.backend.models", () => {
     expect(error?.code).toBe(ErrorCodes.INVALID_REQUEST);
     expect(mocks.resolveAcpBackendModels).not.toHaveBeenCalled();
   });
+
+  it("refuses params it cannot read", async () => {
+    const [ok, , error] = await call("acp.backends", { sessionKey: key });
+    expect(ok).toBe(false);
+    expect(error?.code).toBe(ErrorCodes.INVALID_REQUEST);
+    expect(mocks.listAcpRuntimeBackends).not.toHaveBeenCalled();
+  });
 });

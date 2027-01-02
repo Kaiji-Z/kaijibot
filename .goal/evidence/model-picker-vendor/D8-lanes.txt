@@ -1,0 +1,14 @@
+=== pnpm test src/acp
+45: Test Files  34 passed (34)
+46:      Tests  339 passed (339)
+=== pnpm test src/gateway
+337: FAIL  |gateway| src/gateway/protocol/console-examples.test.ts > the Control UI console's example params (ui/src/gateway/method-notes.ts) > every example passes the gateway's own param validator
+338: FAIL  |gateway| src/gateway/protocol/console-examples.test.ts > the Control UI console's example params (ui/src/gateway/method-notes.ts) > every example passes the gateway's own param validator
+360: Test Files  1 failed | 244 passed (245)
+361:      Tests  1 failed | 2626 passed | 2 skipped (2629)
+=== pnpm test src/auto-reply
+247: Test Files  179 passed (179)
+248:      Tests  1792 passed (1792)
+=== pnpm test ui
+230: Test Files  148 passed (148)
+231:      Tests  1363 passed (1363)

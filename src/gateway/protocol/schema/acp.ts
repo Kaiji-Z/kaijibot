@@ -61,6 +61,10 @@ export type AcpSessionModelResult = { ok: true; backend?: string; model: string 
 // the picker shows — the reason, and the vendor's own diagnosis when its session could not
 // start — not a failed request.
 
+export const AcpBackendsParamsSchema = Type.Object({}, { additionalProperties: false });
+
+export type AcpBackendsParams = Record<string, never>;
+
 export const AcpBackendInfoSchema = Type.Object(
   { id: NonEmptyString, healthy: Type.Boolean() },
   { additionalProperties: false },
