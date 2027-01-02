@@ -3,6 +3,7 @@ import { AcpRuntimeError } from "./errors.js";
 import {
   __testing,
   getAcpRuntimeBackend,
+  listAcpRuntimeBackends,
   registerAcpRuntimeBackend,
   requireAcpRuntimeBackend,
   unregisterAcpRuntimeBackend,
@@ -121,6 +122,31 @@ describe("acp runtime registry", () => {
     registerAcpRuntimeBackend({ id: "acpx", runtime: createRuntimeStub() });
     unregisterAcpRuntimeBackend("acpx");
     expect(getAcpRuntimeBackend("acpx")).toBeNull();
+  });
+
+  it("lists the registered backends in the order they came, each with whether it is healthy", () => {
+    // The Control UI's picker names one agent per registered backend (.goal/SPEC-model-picker-vendor.md).
+    expect(listAcpRuntimeBackends()).toEqual([]);
+    registerAcpRuntimeBackend({
+      id: "Antigravity",
+      runtime: createRuntimeStub(),
+      healthy: () => true,
+    });
+    registerAcpRuntimeBackend({ id: "acpx", runtime: createRuntimeStub() });
+    registerAcpRuntimeBackend({
+      id: "down",
+      runtime: createRuntimeStub(),
+      healthy: () => false,
+    });
+
+    expect(listAcpRuntimeBackends()).toEqual([
+      { id: "antigravity", healthy: true },
+      { id: "acpx", healthy: true },
+      { id: "down", healthy: false },
+    ]);
+
+    unregisterAcpRuntimeBackend("acpx");
+    expect(listAcpRuntimeBackends().map((backend) => backend.id)).toEqual(["antigravity", "down"]);
   });
 
   it("keeps backend state on a global registry for cross-loader access", () => {

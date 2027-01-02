@@ -102,6 +102,18 @@ export function requireAcpRuntimeBackend(id?: string): AcpRuntimeBackend {
   return backend;
 }
 
+/**
+ * The registered backends in the order they were registered, each with whether it is healthy —
+ * one agent per backend to the Control UI's picker (.goal/SPEC-model-picker-vendor.md). Ids only:
+ * a backend carries no display name; the picker says the id.
+ */
+export function listAcpRuntimeBackends(): Array<{ id: string; healthy: boolean }> {
+  return [...ACP_BACKENDS_BY_ID.values()].map((backend) => ({
+    id: backend.id,
+    healthy: isBackendHealthy(backend),
+  }));
+}
+
 export const __testing = {
   resetAcpRuntimeBackendsForTests() {
     ACP_BACKENDS_BY_ID.clear();
